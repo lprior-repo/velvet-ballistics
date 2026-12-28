@@ -113,7 +113,7 @@ vb_storage/inputs/	uncovered	-	-	no model of the submission commit: the journal 
 vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	39	3e78c2e3cd7a19a3
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
-velvet_ballistics/ipc_serve.rs	uncovered	-	-	the replay that this row used to name, durable::ipc_durability_replays_tlc_acknowledgements, was measured and never enters these functions	3	499a62a3c1272f6e
+velvet_ballistics/ipc_serve.rs	uncovered	-	-	the replay that this row used to name, durable::ipc_durability_replays_tlc_acknowledgements, was measured and never enters these functions	2	f8b0fe9102faa973
 velvet_ballistics/step_helpers.rs	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	1	b31ba391b4e3552d
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
 vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
@@ -485,3 +485,4 @@ vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a
 vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
 velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
 velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
+velvet_ballistics/ipc_serve.rs::IpcJournalService::turn	unmeasured	ServeTurn	ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries	-	1	4b46f54b9d5b7bca

@@ -1,0 +1,3 @@
+first|duplicate|0|65|1
+last|duplicate|64|1|0
+none|alive|65|0|0

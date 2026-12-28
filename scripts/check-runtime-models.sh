@@ -558,6 +558,11 @@ INVARIANTS TypeOK DropWroteNothing EndedMeansOver OnlyALiveRunStops FinishedRuns
 PROPERTIES DeadRunsAreNotQueued QueueDrains
 CFG
 
+check_model ServeTurn 9 6 velvet_ballistics/tests/fixtures/serve_turn.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK FlushBoundary TickBetweenFlushes
+CFG
+
 check_model StartupIsolation 24938 13310 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS Runs = {r1, r2, r3} Places = 1 WaitLimit = 1 Rule = "new"
@@ -883,6 +888,8 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant ServeTurn FlushBoundary 'skip final batch' 's/OTHER -> 65/OTHER -> 64/'
+check_mutant ServeTurn TickBetweenFlushes 'tick despite first refusal' 's/THEN 1 ELSE 0/THEN 0 ELSE 0/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \

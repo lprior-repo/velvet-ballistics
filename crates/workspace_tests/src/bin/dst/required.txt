@@ -253,3 +253,4 @@ shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path
 shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path
 recovery_cuts_replay_every_tlc_path
+ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries

@@ -255,3 +255,6 @@ fn a_turn_waits_for_the_next_work_of_the_engine_at_most() -> TestResult {
     check_assert_eq!(turn_wait(limit, now, after(500)), limit);
     Ok(())
 }
+
+#[path = "ipc_serve_tests/serve_turn.rs"]
+mod serve_turn;
