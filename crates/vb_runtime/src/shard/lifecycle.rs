@@ -109,6 +109,10 @@ pub(crate) mod tests {
         include!("lifecycle_tests/ended_runs_model.rs");
     }
     #[cfg(not(kani))]
+    mod journal_cursor_model {
+        include!("lifecycle_tests/journal_cursor_model.rs");
+    }
+    #[cfg(not(kani))]
     mod terminal_model {
         include!("lifecycle_tests/terminal_model.rs");
     }

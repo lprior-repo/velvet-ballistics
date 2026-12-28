@@ -23,7 +23,8 @@ check_model() (
     grep -Fx 'Model checking completed. No error has been found.' tlc.log
     grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
     grep -F 'The depth of the complete state graph search is' tlc.log
-    if grep -Eq '^PROPERT(Y|IES)( |$)' expected; then
+    # A view is sound for action properties only, and TLC checks those without this line.
+    if grep -Eq '^PROPERT(Y|IES)( |$)' expected && ! grep -q '^VIEW ' expected; then
         grep -F 'Finished checking temporal properties' tlc.log
     fi
     [[ -n $fixture ]] || exit 0
@@ -685,7 +686,7 @@ INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow LatchHolds
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model JournalQueue 1805 1575 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
+check_model JournalQueue 2398 1938 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry ClosedStaysClosed
 CHECK_DEADLOCK FALSE
@@ -769,6 +770,14 @@ check_model WriteBatch 2282 400 vb_storage/tests/fixtures/write_batch.txt <<'CFG
 SPECIFICATION Spec
 INVARIANT TypeOK
 PROPERTIES OnlyACommitWrites SpoiledWritesNothing LastWordCounts FirstWriterWins
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model JournalCursor 1644 294 vb_runtime/tests/fixtures/journal_cursor.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NothingTwice KnowsItsPlace AttemptsNeverFall
+PROPERTIES RefusedChangesNothing ChargedIsWritten
 CHECK_DEADLOCK FALSE
 VIEW Seen
 CFG
@@ -905,6 +914,19 @@ check_mutant WriteBatch LastWordCounts 'a removal always wins over an entry of t
     's/-> \[d EXCEPT !.index = TRUE\]/-> IF Count("unindex") = 1 THEN d ELSE [d EXCEPT !.index = TRUE]/'
 check_mutant WriteBatch FirstWriterWins 'a commit does not look for the event again' \
     '/^Commit ==/,/^Refuse/s/ELSE IF Count("event") = 1 \/\\ disk.event THEN/ELSE IF FALSE THEN/'
+
+check_mutant JournalCursor NothingTwice 'a full journal keeps the row of the batch that fits' \
+    "s/Capacity THEN Keep(\"Full\")/Capacity THEN reply' = \"Full\" \/\\\\ rows' = Append(rows, attempt) \/\\\\ UNCHANGED <<cursor, attempt, charged, written>>/"
+check_mutant JournalCursor KnowsItsPlace 'a batch moves the cursor by one' \
+    "s/cursor' = cursor + count/cursor' = cursor + 1/"
+check_mutant JournalCursor AttemptsNeverFall 'a new shard goes on in the first attempt' \
+    "s/attempt' = rows\[Len(rows)\]/attempt' = 1/"
+check_mutant JournalCursor RefusedChangesNothing 'a command over the budget is charged' \
+    "s/(Keep(\"Over\") \/\\\\ Step/(reply' = \"Over\" \/\\\\ charged' = charged + 1 \/\\\\ UNCHANGED <<rows, cursor, attempt, written>> \/\\\\ Step/"
+check_mutant JournalCursor ChargedIsWritten 'a command is charged for its first row only' \
+    "s/charged' = charged + cost/charged' = charged + (IF cost = 0 THEN 0 ELSE 1)/"
+check_mutant JournalQueue StoppedIsDry 'a stop reports success with rows left in the queue' \
+    "/^Stop(op) ==/,/^RefusedStop/s/pending' = <<>> \/\\\\ disk' = disk + Sum(pending)/UNCHANGED <<pending, disk>>/"
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"
