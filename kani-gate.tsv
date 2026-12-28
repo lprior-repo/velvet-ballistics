@@ -297,13 +297,13 @@ vb_ipc	kani_flag_validation::decode_integration::model_zero_flags_always_valid	0
 vb_ipc	kani_flag_validation::decode_integration::production_impl_no_panic	0.462	no	default
 vb_ipc	kani_ipc_decode_order::kani_harness_ipc_decode_order	4.447	no	default
 vb_ipc	kani_ipc_decode_order::kani_harness_ipc_magic_before_version	4.574	no	default
-vb_ipc	kani_ipc_decode_order::kani_harness_ipc_reserved_nonzero_before_payload_len	597.91	no	default
+vb_ipc	kani_ipc_decode_order::kani_harness_ipc_reserved_nonzero_before_payload_len	4.201	no	default
 vb_ipc	kani_ipc_header::kani_ipc_header_decode_valid	159.6	no	default
 vb_ipc	kani_ipc_header::kani_ipc_header_decode_various_commands	176.38	no	default
 vb_ipc	kani_ipc_header::kani_ipc_header_preserves_all_fields	164.48	no	default
 vb_ipc	kani_ipc_header::kani_ipc_header_rejects_bad_magic	2.220	no	default
 vb_ipc	kani_ipc_header::kani_ipc_header_rejects_bad_version	66.24	no	default
-vb_ipc	kani_ipc_header::kani_ipc_header_rejects_reserved_nonzero	80.08	no	default
+vb_ipc	kani_ipc_header::kani_ipc_header_rejects_reserved_nonzero	2.437	no	default
 vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_exactly_at_limit	5.629	no	default
 vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_large_with_large_max	4.321	no	default
 vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_within_bound	5.023	no	default
