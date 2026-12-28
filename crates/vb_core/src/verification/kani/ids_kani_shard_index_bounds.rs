@@ -32,10 +32,8 @@ fn shard_index_u64_max() {
     let result = run_id.shard_index(shard_count);
 
     if shard_count > 0 {
-        kani::assert(
-            result < shard_count,
-            "u64::MAX key must route to valid shard index",
-        );
+        // shard_index_bounded proves the range separately for every run ID,
+        // including MAX. Check the exact remainder here, not just its range.
         if let Some(expected) = u64::MAX.checked_rem(shard_count) {
             kani::assert(
                 result == expected,
