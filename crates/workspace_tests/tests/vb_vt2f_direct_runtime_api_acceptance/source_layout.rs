@@ -1,4 +1,4 @@
-use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 use super::source_wait::SOURCE;
 use super::*;
@@ -99,10 +99,24 @@ fn absent_timeout_and_same_id_alias() -> Result<(), String> {
     let wait_no_timeout = no_timeout
         .replace("ask:", "wait:")
         .replace("prompt:", "event:");
-    let refused = compile(&wait_no_timeout);
-    ensure!(
-        matches!(&refused, Err(message) if message.contains("wait.timeout") && message.contains("no event can be delivered")),
-        "a wait on an event alone must be refused, got {refused:?}"
+    let Err(errors) = compile_workflow(wait_no_timeout.as_bytes()) else {
+        return Err("a wait on an event alone must be refused".into());
+    };
+    let [
+        vb_compile::CompileError::StepFieldShape {
+            step,
+            field,
+            expected,
+        },
+    ] = errors.0.as_slice()
+    else {
+        return Err(format!("wrong refusal: {errors:?}"));
+    };
+    try_assert_eq!(*step, 2)?;
+    try_assert_eq!(*field, "wait.timeout")?;
+    try_assert_eq!(
+        *expected,
+        "set, because no event can be delivered yet and the wait would never end"
     )?;
 
     let same_id_alias = SOURCE
