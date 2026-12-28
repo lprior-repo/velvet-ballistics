@@ -166,6 +166,7 @@ vb_core	kani_index_access::value_store_handles::symbol_handle_valid_after_insert
 vb_core	kani_reduce_repeat_invariants::frame_slot_taint_roundtrip	34.786	no	default
 vb_core	kani_reduce_repeat_invariants::frame_write_taint_preserves_value	14.147	no	default
 vb_core	kani_reduce_repeat_invariants::loop_region_ordering	5.420	yes	default
+vb_core	kani_reduce_repeat_invariants::loop_regions_disjoint_or_nested	8.666	yes	default
 vb_core	kani_reduce_repeat_invariants::slotcell_discriminator_coherence	0.35	no	default
 vb_core	kani_reduce_repeat_invariants::slotcell_empty_is_coherent	0.06	no	default
 vb_core	kani_reduce_repeat_invariants::slotcell_value_roundtrip	0.277	no	default
