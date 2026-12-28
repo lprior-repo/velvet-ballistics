@@ -29,6 +29,10 @@ Open by original reason: 11 unfinished, 0 without evidence, 0 caught by a differ
 
 **Why 11 remain.** Six queue and terminal-state proofs, two action-tracker proofs, two empty-events callers and the snapshot dimension proof timed out. The runtime empty-events retry reached the 600-second outer limit even with one checked unwind and an empty slice. Splitting these decisions further would require changes under the protected shard types or storage recovery paths. No such change is included. Three native runtime regressions rejected ten individual faults in queue depth, FIFO capacity, terminal membership, cleanup and error priority. The recovery regressions check ownership, missing evidence, dimensions and matching action pairs. These results are supplementary, not Kani passes.
 
+**Review follow-up.** The initial `set_pc_rejects_out_of_bounds` mutation rejected a valid PC. A fresh fault passing one *extra* step instead admitted the first illegal PC. The exact proof passed in 4.830s and rejected that fault at the `InvalidProgramCounter` assertion in 5.487s. Splitting queue construction by capacity and reducing tracker keys to concrete boundaries still timed out. An experimental observer that failed if empty input reached seed construction also timed out. None of those trial edits ship.
+
+**Census runner defect.** The default instrumented build exposed only 66 of 70 named tests. The four missing replays belong to `handled_failure_crash_matrix`, `recovery_cuts`, and `vb_7x0ol_probe_registered_executor`. The full runner now builds these targets too and uses consistent byte ordering for `sort` and `comm`. The four exact tests passed and recorded 77 function hits. Removing each target from discovery loses one, one and two tests respectively. These measurements do not claim ownership of the underlying recovery work.
+
 **Open selectors (not counted).** Use the exact names below to locate the rows in the ledger.
 
 - vb_runtime: verify_is_queue_full_consistent_with_length
