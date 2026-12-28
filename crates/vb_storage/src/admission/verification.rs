@@ -8,6 +8,7 @@ use vb_core::{CompiledWorkflow, RuntimePolicy, WorkflowDigest, WorkflowParts};
 
 pub(crate) const EVIDENCE_VERSION: u16 = 3;
 
+#[path = "verification/evidence_check.rs"]
 mod evidence_check;
 #[path = "verification/executor_profile.rs"]
 mod executor_profile;

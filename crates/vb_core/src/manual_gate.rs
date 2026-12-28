@@ -1,16 +1,16 @@
 #![forbid(unsafe_code)]
 
-mod receipt_shape;
-mod gate_identity;
 mod approver;
 mod authorization;
 mod binding;
 mod bound;
 mod decision;
 mod gate;
+mod gate_identity;
 mod identifiers;
 mod kinds;
 mod receipt;
+mod receipt_shape;
 mod record;
 
 pub use approver::{ApproverId, ApproverRole, MAX_APPROVER_TEXT_LEN};

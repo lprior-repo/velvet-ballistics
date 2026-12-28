@@ -4,10 +4,10 @@ use crate::budget::{BudgetTraversalError, WholeWorkflowBudget};
 use crate::ids::StepIdx;
 use crate::workflow::{CompiledNode, CompiledNodeKind as K, ResourceContract};
 
-mod loop_width;
-mod lane_bounds;
 mod compose;
 mod engine;
+mod lane_bounds;
+mod loop_width;
 mod metrics;
 mod output;
 mod scope;
