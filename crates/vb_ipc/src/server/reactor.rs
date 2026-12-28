@@ -4,35 +4,20 @@ use super::helpers::MagicValidationState;
 use super::impl_::{MAX_CLIENTS, SERVER_TOKEN};
 use super::listener_policy::{self, AcceptOutcome, AcceptStep};
 use super::poll_policy::{self, Mode};
-use super::{ClientConnection, ClosePolicy, IpcServer, IpcServerError, WorkflowResolver};
+use super::{IpcServer, IpcServerError, WorkflowResolver};
 use arrayvec::ArrayVec;
+use clients::{accept_stream, new_client};
 use mio::{Interest, Token};
 use std::time::{Duration, Instant};
 use vb_runtime::runtime::Runtime;
+
+mod clients;
 
 #[cfg(test)]
 #[path = "deadline_dst.rs"]
 mod deadline_dst;
 
 impl IpcServer {
-    /// Connections closed to make room for a newcomer.
-    #[must_use]
-    pub const fn displaced_clients(&self) -> u64 {
-        self.displaced_clients
-    }
-
-    #[must_use]
-    pub const fn rejected_clients(&self) -> u64 {
-        self.rejected_clients
-    }
-
-    #[must_use]
-    pub fn has_pending_responses(&self) -> bool {
-        self.clients
-            .values()
-            .any(|client| !client.write_buffer.is_empty())
-    }
-
     pub fn take_client_error(&mut self) -> Option<IpcServerError> {
         self.last_client_error.take()
     }
@@ -106,16 +91,6 @@ impl IpcServer {
         for token in expired {
             self.remove_client(token);
         }
-    }
-
-    fn has_ready_work(&self) -> bool {
-        (!self.shutdown_requested && self.accept_ready)
-            || self.clients.values().any(|client| {
-                client.write_ready
-                    || (!self.shutdown_requested
-                        && client.read_ready
-                        && client.write_buffer.is_empty())
-            })
     }
 
     fn record_events(&mut self) {
@@ -233,16 +208,6 @@ impl IpcServer {
         Ok(())
     }
 
-    fn client_tokens(&self, first: usize) -> Result<ArrayVec<usize, MAX_CLIENTS>, IpcServerError> {
-        let mut tokens = ArrayVec::new();
-        for token in self.clients.keys().copied().filter(|token| *token >= first) {
-            tokens
-                .try_push(token)
-                .map_err(|_| IpcServerError::TooManyClients)?;
-        }
-        Ok(tokens)
-    }
-
     fn service_clients(
         &mut self,
         runtime: &mut Runtime,
@@ -311,14 +276,6 @@ impl IpcServer {
 
 /// The accept call of mio 1.2 decodes the address of the peer and panics when a
 /// path fills all 108 bytes of it. The standard library only stores the address.
-fn accept_stream(
-    listener: &std::os::unix::net::UnixListener,
-) -> std::io::Result<mio::net::UnixStream> {
-    let (stream, _) = listener.accept()?;
-    stream.set_nonblocking(true)?;
-    Ok(mio::net::UnixStream::from_std(stream))
-}
-
 fn accept_outcome<T>(accepted: &std::io::Result<T>) -> AcceptOutcome {
     use std::io::ErrorKind::{Interrupted, InvalidInput, WouldBlock};
     const BAD_DESCRIPTOR: i32 = 9;
@@ -331,18 +288,5 @@ fn accept_outcome<T>(accepted: &std::io::Result<T>) -> AcceptOutcome {
             _ if source.raw_os_error() == Some(BAD_DESCRIPTOR) => AcceptOutcome::Broken,
             _ => AcceptOutcome::Failed,
         },
-    }
-}
-
-fn new_client(stream: mio::net::UnixStream) -> ClientConnection {
-    ClientConnection {
-        stream,
-        read_buffer: Vec::new(),
-        write_buffer: Vec::new(),
-        magic_state: MagicValidationState::AwaitingMagic,
-        read_ready: true,
-        write_ready: false,
-        close_policy: ClosePolicy::KeepAlive,
-        last_activity: super::now(),
     }
 }
