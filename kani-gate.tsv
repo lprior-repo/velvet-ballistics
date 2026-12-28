@@ -39,7 +39,7 @@ vb_core	frame::checked_pc_assignment	32.446	no	default
 vb_core	frame::execution_charge	11.346	no	default
 vb_core	frame::parallel_in_flight_kani::add_parallel_in_flight_no_panic	8.502	no	default
 vb_core	frame::parallel_in_flight_kani::sub_parallel_in_flight_no_panic	13.905	no	default
-vb_core	frame::read_slot_no_panic	49.45	no	default
+vb_core	frame::read_slot_no_panic	30.566	no	default
 vb_core	frame::rearm_bounds::handler_progress	0.19	no	default
 vb_core	frame::set_pc_no_panic	0.043	no	default
 vb_core	frame::set_pc_rejects_out_of_bounds	160.19	no	default
