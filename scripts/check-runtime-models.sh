@@ -575,7 +575,7 @@ INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
 CFG
 
-check_model WaitDeadline 4184 1672 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
+check_model WaitDeadline 5130 2050 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     Full = {0, 1, 3}
@@ -672,9 +672,9 @@ PROPERTY DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model DelayedRetry 451 451 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+check_model DelayedRetry 397 394 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut GivesUpOnlyAtTheLimit EndsOnce
+INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
 CHECK_DEADLOCK FALSE
 CFG
@@ -811,14 +811,24 @@ check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission
     's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
 check_mutant WriterLease NoWriterAfterDoubt 'giving a lease back clears the doubt about its run' \
     "s/seated' = (IF r \\\\in doubt THEN seated ELSE/seated' = (IF FALSE THEN seated ELSE/"
-check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch uses up the due timer' \
-    "s/^Refuse(op, enabled) == \/\\\\ enabled/Refuse(op, enabled) == \/\\\\ enabled \/\\\\ due' = FALSE/; s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ UNCHANGED <<phase, attempt, rows>> \/\\\\ Step(op)/"
+check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch counts as an attempt' \
+    "s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ attempt' = 2 \/\\\\ UNCHANGED <<phase, due, rows>> \/\\\\ Step(op)/"
 check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
-    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = FALSE/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = due/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+check_mutant DelayedRetry ExpiredStaysDue 'a restart forgets that the timer was due' \
+    "s/due' = due\$/due' = FALSE/"
+check_mutant DelayedRetry OneTicketPerResolution 'a late report issues another ticket' \
+    "s/reply' = \"Late\" \/\\\\ UNCHANGED <<phase, attempt, due, rows>>/reply' = \"Late\" \/\\\\ rows' = [rows EXCEPT !.A = @ + 1] \/\\\\ UNCHANGED <<phase, attempt, due>>/"
+check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'the last attempt is never made' \
+    's/IF attempt < MaxAttempts$/IF attempt < MaxAttempts - 1/'
+check_mutant DelayedRetry EndsOnce 'a completed action can complete again' \
+    "s/\/\\\\ phase' = \"Finished\"/\/\\\\ phase' = phase/"
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
     's/ELSE Min(RowLeft + 1, full)/ELSE full/'
+check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes a retry wait longer' \
+    's/^Armed == IF ~dated THEN full/Armed == IF ~dated THEN full ELSE IF kind = "Retry" THEN Max(RowLeft, 0) + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
-    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..full/arm \\in 0..(full + 3)/'
+    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

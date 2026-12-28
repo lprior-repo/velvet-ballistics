@@ -212,6 +212,6 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 #[test]
 fn delayed_retry_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/delayed_retry.txt");
-    assert_eq!(replay(rows, first_attempt, step)?, 183);
+    assert_eq!(replay(rows, first_attempt, step)?, 164);
     Ok(())
 }

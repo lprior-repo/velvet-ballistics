@@ -43,9 +43,8 @@ Tick == /\ phase = "Waiting" /\ (due \/ (Times("tick") = 0 /\ log[Len(log)] = "c
         /\ Step("tick")
 Refuse(op, enabled) == /\ enabled /\ Calm /\ Refusals = 0 /\ reply' = "Refused"
                        /\ UNCHANGED <<phase, attempt, due, rows>> /\ Step(op)
-\* The deadline survives. A timer that was due is armed again for one more
-\* millisecond, so the first tick after a restart does not fire it.
-Crash == /\ Calm /\ Times("crash") = 0 /\ due' = FALSE
+\* The deadline survives, so a timer that was due is due again after the restart.
+Crash == /\ Calm /\ Times("crash") = 0 /\ due' = due
          /\ reply' = (IF phase \in {"Acting", "Waiting"} THEN "Recovered" ELSE "Over")
          /\ UNCHANGED <<phase, attempt, rows>> /\ Step("crash")
 Late == /\ Calm /\ Refusals + Times("crash") = 0 /\ rows.A + rows.T > 1 /\ phase \in {"Acting", "Waiting"}
@@ -61,6 +60,8 @@ TypeOK == /\ phase \in {"Acting", "Waiting", "Failed", "Finished"} /\ attempt \i
 \* Counted in the journal and in what happened outside, not in the phase.
 OneTicketPerResolution == rows.A = rows.W + 1 /\ rows.A <= MaxAttempts
 EveryDelayRunsOut == rows.W <= rows.T /\ rows.T <= rows.W + 1 /\ rows.W <= Times("expire")
+\* Every expiry that no ticket has answered yet still makes the timer due.
+ExpiredStaysDue == Times("expire") > rows.W => due
 GivesUpOnlyAtTheLimit == rows.F > 0 => Times("fail") = MaxAttempts
 EndsOnce == rows.F + rows.S <= 1
 RefusedChangesNothing == [][reply' \in {"Refused", "Late"} => UNCHANGED <<phase, attempt, rows, due>>]_vars

@@ -141,6 +141,7 @@ fn boundary(
             step,
             generation: seq.get(),
             deadline_unix_ms: 42,
+            delay_ms: 10,
             failed_fencing_token: 1,
         }),
         5 => B::from_waiting_timer(timer),
