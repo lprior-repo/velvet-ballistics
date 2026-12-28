@@ -383,10 +383,10 @@ vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_con
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_path_coverage	0.47	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_before_insert	68.23	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	4.20	no	default
-vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_action_ticket_fields_non_overflow	278.7	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_action_ticket_fields_non_overflow	32.267	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_all_attempt_combinations_handled	281.59	no	default
-vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_attempt_comparison_panic_free	273.21	no	default
-vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_future_attempt_rejected_or_normalized	309.34	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_attempt_comparison_panic_free	10.531	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_future_attempt_rejected_or_normalized	26.494	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_capacity_enforced	264.01	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_retry_fence_no_overflow	373.3	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_single_terminal_event_invariant	103.02	no	default
@@ -394,7 +394,7 @@ vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_stale_attempt
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_stale_authority_no_mutation	490.32	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_typed_missing_run_error	0.69	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_zero_attempt_rejected	253.33	no	default
-vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_zero_capacity_rejected	246.05	no	default
+vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_zero_capacity_rejected	10.069	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_zero_policy_max_rejected	356.2	no	default
 vb_runtime	verification::kani::kani_engine_signals::kani_drive_budget_exhausted_signal_terminates_loop	2.63	no	default
 vb_runtime	verification::kani::kani_engine_signals::kani_drive_continue_keeps_loop_running	2.99	no	default
