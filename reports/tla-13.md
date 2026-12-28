@@ -37,3 +37,10 @@ Both clean archive replays passed. Four single-fault archive runs failed: no
 entry flush consumed the inspection on refusal (0 pending instead of 1), no
 tick left it pending (1 instead of 0), no final flush returned alive instead of
 duplicate, and no install refused the present-name workflow. Total 8/8 rejected.
+
+Final gates at `699b71894`: the initial dispatch check caught missing action
+registrations. After registering both `Next` operators and recompiling, the exact
+shipping check and all 89 dst tests passed. Full all-feature workspace recheck:
+19,611 passed, 0 failed, 4 ignored. Runtime models, production binding (project
+Verus 0.2026.12.13), inner drift, Flux guards, formatting and product clippy with
+`-D warnings` passed. No repository-wide LLVM remeasurement or liveness claim.
