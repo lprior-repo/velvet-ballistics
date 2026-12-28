@@ -4,6 +4,7 @@ use crate::budget::{BudgetTraversalError, WholeWorkflowBudget};
 use crate::ids::StepIdx;
 use crate::workflow::{CompiledNode, CompiledNodeKind as K, ResourceContract};
 
+mod choice_peak;
 mod compose;
 mod engine;
 mod lane_bounds;

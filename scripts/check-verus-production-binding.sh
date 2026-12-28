@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel choice_peak vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/choice_peak.rs \
+    choice_peak::peak choice_peak::shape arbitrary_choice shape_reordered
 verify_kernel record_binding vb_core/src/manual_gate.rs vb_core/src/manual_gate/record_binding.rs \
     record_binding::same_gate record_binding::paired record_binding::extend compare no_repair
 verify_kernel evidence_check vb_storage/src/admission/verification.rs vb_storage/src/admission/verification/evidence_check.rs \

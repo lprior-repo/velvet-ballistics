@@ -61,3 +61,6 @@ mod loop_width;
 
 #[path = "../../crates/vb_core/src/manual_gate/gate_identity.rs"]
 mod gate_identity;
+
+#[path = "../../crates/vb_core/src/budget/concurrent/choice_peak.rs"]
+mod choice_peak;

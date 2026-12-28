@@ -1184,6 +1184,11 @@ verus_registry:
     verus: verification/verus/record_binding.rs
     production: crates/vb_core/src/manual_gate/record_binding.rs
 
+  - id: PO-VERUS-284
+    description: "A choice peak bounds every branch and is attained for nonempty choices. Regrouping shape maxima preserves the result."
+    verus: verification/verus/choice_peak.rs
+    production: crates/vb_core/src/budget/concurrent/choice_peak.rs
+
   - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs
