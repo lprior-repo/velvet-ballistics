@@ -9,7 +9,7 @@ pub use vb_core::workflow::{
 pub const MAX_CAPABILITY_NAME_BYTES: usize = 128;
 
 mod gate_07;
-mod gate_08;
+pub(crate) mod gate_08;
 pub(crate) mod gate_09;
 pub(crate) mod gate_10;
 mod gate_10_refs;

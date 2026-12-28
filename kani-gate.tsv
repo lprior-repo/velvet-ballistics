@@ -582,7 +582,9 @@ vb_validate	verification::kani_capability::duplicate_detection_first_index_is_al
 vb_validate	verification::kani_capability::duplicate_indexes_are_ordered_when_second_index_is_after_first	16.407	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	9.182	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	2.477	no	default
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_no_panic_bounded_inputs	50.482	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected	7.946	no	default
+vb_validate	verification::kani_gate_08_accessor::kani_gate_08_valid_bounded_parts_pass	47.727	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_valid_index_without_symbols_pass	7.217	no	default
 vb_validate	verification::kani_gate_08_single::verify_field_symbol_bound_is_complete_for_small_values	6.787	no	default
 vb_validate	verification::kani_gate_08_single::verify_index_sentinel_classification_is_complete	7.288	no	default
@@ -594,7 +596,9 @@ vb_validate	verification::kani_gate_08_structural::kani_gate_08_arbitrary_resour
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_constants_with_symbols	9.112	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_empty_nodes_valid_accessors_pass	15.147	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_expressions_with_accessor_refs	14.567	no	default
-vb_validate	verification::kani_gate_08_structural::kani_gate_08_full_structure_no_panic	953.26	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_full_structure_no_panic	7.979	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_many_accessors_varied_depths	21.153	no	default
+vb_validate	verification::kani_gate_08_structural::kani_gate_08_mixed_accessor_paths	52.632	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_step_names_independent_of_slots	13.794	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_structure_coverage	70.024	no	default
 vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	0.582	no	default

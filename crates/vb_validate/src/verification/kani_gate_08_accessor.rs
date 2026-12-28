@@ -9,14 +9,55 @@ use vb_core::workflow::{AccessorProgram, PathSegment, ResourceContract, Workflow
 // 0..=3 table and path bounds (empty, singleton, interior and final entries)
 // without generating unrelated recursive workflow values. This is a bounded
 // table proof, not a claim about the separate path depth limit of 16.
-pub(super) fn bounded_parts() -> WorkflowParts {
-    let accessors: Box<[AccessorProgram]> = match kani::any::<u8>() {
-        0 => Box::new([]),
-        1 => Box::new([kani::any()]),
-        2 => Box::new([kani::any(), kani::any()]),
-        _ => Box::new([kani::any(), kani::any(), kani::any()]),
-    };
-    workflow_parts_with_accessors(accessors, kani::any(), kani::any())
+struct BoundedPath {
+    root: SlotIdx,
+    segments: [PathSegment; 3],
+    depth: usize,
+}
+impl BoundedPath {
+    fn any() -> Self {
+        Self {
+            root: kani::any(),
+            segments: kani::any(),
+            depth: usize::from(kani::any::<u8>().min(3)),
+        }
+    }
+    fn view(&self) -> (SlotIdx, &[PathSegment]) {
+        (self.root, &self.segments[..self.depth])
+    }
+    fn valid(&self, slots: u16, symbols: u32) -> bool {
+        self.root.get() < slots
+            && self.segments.iter().enumerate().all(|(i, s)| {
+                i >= self.depth
+                    || match s {
+                        PathSegment::Field(symbol) => symbol.get() < symbols,
+                        PathSegment::Index(index) => *index != u32::MAX,
+                        _ => false,
+                    }
+            })
+    }
+}
+
+fn bounded_parts() -> (bool, bool) {
+    let table = [BoundedPath::any(), BoundedPath::any(), BoundedPath::any()];
+    let len = usize::from(kani::any::<u8>().min(3));
+    let accessors = &table[..len];
+    let slots: u16 = kani::any();
+    let symbols: u32 = kani::any();
+    kani::cover(accessors.is_empty(), "zero accessors covered");
+    kani::cover(accessors.len() == 3, "three accessors covered");
+    kani::cover(
+        accessors.iter().any(|a| a.depth == 3),
+        "three path segments covered",
+    );
+    let valid = accessors.iter().all(|a| a.valid(slots, symbols));
+    let accepted = crate::gates::gate_08::validate_paths(
+        accessors.iter().map(BoundedPath::view),
+        slots,
+        symbols,
+    )
+    .is_ok();
+    (accepted, valid)
 }
 
 pub(super) fn valid_paths(parts: &WorkflowParts) -> bool {
@@ -34,14 +75,11 @@ pub(super) fn valid_paths(parts: &WorkflowParts) -> bool {
 // Both nested iterators take at most three steps plus their final check.
 #[kani::unwind(4)]
 fn kani_gate_08_valid_bounded_parts_pass() {
-    let parts = bounded_parts();
-    let valid = valid_paths(&parts);
-    let result = validate_gate_08_accessor_path_segments(&parts);
+    let (accepted, valid) = bounded_parts();
     kani::assert(
-        result.is_ok() == valid,
+        accepted == valid,
         "Gate 8 accepts exactly the valid bounded paths",
     );
-    std::mem::forget(parts);
 }
 
 #[kani::proof]
@@ -69,21 +107,8 @@ fn kani_gate_08_valid_index_without_symbols_pass() {
 // Three accessors/segments plus a terminating iterator check.
 #[kani::unwind(4)]
 fn kani_gate_08_no_panic_bounded_inputs() {
-    let parts = bounded_parts();
-
-    kani::cover(parts.accessors.is_empty(), "zero accessors covered");
-    kani::cover(parts.accessors.len() == 3, "three accessors covered");
-    kani::cover(
-        parts
-            .accessors
-            .iter()
-            .any(|accessor| accessor.path.len() == 3),
-        "three path segments covered",
-    );
-
-    let result = validate_gate_08_accessor_path_segments(&parts);
-    assert_eq!(result.is_ok(), valid_paths(&parts));
-    std::mem::forget(parts);
+    let (accepted, valid) = bounded_parts();
+    assert_eq!(accepted, valid);
 }
 
 #[kani::proof]
