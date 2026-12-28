@@ -376,7 +376,7 @@ vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exa
 vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	4.11	no	default
 vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no	default
 vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	80.42	no	default
-vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no	default
+vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	0.084	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no	default
 vb_runtime	shard::tests::kani_proofs::verify_shard_config_new_zero_capacity_always_rejected	2.20	no	default
 vb_runtime	verification::kani::for_each_checks::kani_for_each_join_passthrough	48.91	no	default
@@ -411,7 +411,7 @@ vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_apply_stat
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_drive_failure_preserves_journal	0.206	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	0.08	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	0.04	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	0.195	no	default
 vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	2.64	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_answer_ask_unknown_run_returns_not_found	2.66	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_bounded	0.19	no	default
