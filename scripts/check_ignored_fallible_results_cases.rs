@@ -32,6 +32,11 @@ const CASES: &[Case] = &[
         &["DISCARD-001:1"],
     ),
     case(
+        "discarded-journal-call",
+        &[(LIB, "pub fn flush() { queue.flush_batch_durable(&journal); }")],
+        &["DISCARD-001:1"],
+    ),
+    case(
         "let-underscore",
         &[(LIB, "pub fn f() { let _ = fallible_result(); }")],
         &["DISCARD-002:1"],
