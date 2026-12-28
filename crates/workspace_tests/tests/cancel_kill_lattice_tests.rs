@@ -951,3 +951,71 @@ fn cancel_after_kill_is_idempotent() -> Result<(), String> {
 
     Ok(())
 }
+
+#[test]
+fn kill_on_a_completed_run_changes_nothing() -> Result<(), String> {
+    let journal = Arc::new(VolatileRuntimeJournal::new());
+    let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
+        .map_err(|error| format!("valid test configuration: {error:?}"))?;
+    let run = RunId::new(70007);
+    try_assert_eq!(
+        runtime.submit_direct(run, finished_workflow("finished", 0xA1)?),
+        Ok(())
+    )?;
+    tick_count(&mut runtime, 2)?;
+    let snapshot = || {
+        journal
+            .snapshot()
+            .map_err(|e| format!("journal snapshot failed: {e:?}"))
+    };
+    let events = snapshot()?;
+    let counters = runtime.counters_snapshot();
+    try_assert_eq!(counters.runs_completed, 1)?;
+
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
+    tick_and_drain(&mut runtime)?;
+
+    try_assert_eq!(snapshot()?, events)?;
+    let after = runtime.counters_snapshot();
+    try_assert_eq!(after.runs_completed, 1)?;
+    try_assert_eq!(after.runs_failed, counters.runs_failed)?;
+    Ok(())
+}
+
+#[test]
+fn action_failure_after_kill_returns_error() -> Result<(), String> {
+    let journal = Arc::new(VolatileRuntimeJournal::new());
+    let mut runtime = Runtime::new(shard_count(1)?, relaxed_config(), journal.clone())
+        .map_err(|error| format!("valid test configuration: {error:?}"))?;
+    let run = RunId::new(70008);
+    let workflow = action_then_finish_workflow("action_then_finish", 0xA3, ActionId::new(7), None)?;
+    try_assert_eq!(submit_action_then_finish(&runtime, run, workflow), Ok(()))?;
+    tick_count(&mut runtime, 2)?;
+    let ticket = runtime
+        .lookup_pending_action_ticket(run, 0)
+        .ok_or("expected pending action ticket before kill")?;
+
+    try_assert_eq!(runtime.kill_run(run), Ok(()))?;
+    tick_and_drain(&mut runtime)?;
+    let killed = journal
+        .snapshot()
+        .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
+
+    let failure = ActionFailure {
+        code: ActionFailureCode::Rejected,
+        retry_policy: RetryPolicy::NonRetryable,
+        taint: Taint::Clean,
+        detail: None,
+        encoded_len: 0,
+    };
+    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
+    try_assert_eq!(
+        runtime.tick_all(),
+        Err(vb_runtime::RuntimeError::InvalidActionCompletion)
+    )?;
+    let after = journal
+        .snapshot()
+        .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
+    try_assert_eq!(after, killed, "a stale failure must not be journaled")?;
+    Ok(())
+}

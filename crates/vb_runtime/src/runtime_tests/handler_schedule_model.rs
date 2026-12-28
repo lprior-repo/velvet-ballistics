@@ -1,5 +1,6 @@
 use crate::journal::StorageRuntimeJournal;
 use crate::runtime::batch_port;
+use crate::runtime::power;
 use crate::runtime::tlc_paths::{Check, replay};
 use std::sync::atomic::{AtomicBool, Ordering};
 use vb_core::workflow::{ErrorRouting, node};
@@ -25,6 +26,14 @@ struct Server {
     refuse: Arc<AtomicBool>,
     half: Arc<AtomicBool>,
     clock: (Instant, u64),
+    handed: Handed,
+}
+
+/// The ticket and the question as they were first handed out.
+#[derive(Default)]
+struct Handed {
+    ticket: std::cell::OnceCell<ActionTicket>,
+    ask: std::cell::OnceCell<crate::shard::AskTicket>,
 }
 
 fn handler(kind: &str) -> Check<CompiledNodeKind> {
@@ -148,6 +157,7 @@ fn empty(kind: &str) -> Check<Server> {
         refuse: Arc::new(AtomicBool::new(false)),
         half: Arc::new(AtomicBool::new(false)),
         clock: (Instant::now(), 1_000),
+        handed: Handed::default(),
     })
 }
 
@@ -212,6 +222,7 @@ fn stopped(kind: &str, seed: &Seed) -> Check<Server> {
     let durability = vb_storage::DurabilityProfile::Strict;
     db.append_runtime_admission_batch(admission, &seed.inputs, durability)?;
     db.append_strict_batch(rest)?;
+    power::lose(server.dir.path(), Arc::new(db))?;
     Ok(server)
 }
 
@@ -299,6 +310,20 @@ fn held(server: &Server) -> Check<bool> {
         assert_eq!(entry.generation, row + 1, "a timer counts from its row");
     }
     let ask = runtime.current_pending_ask_ticket(RUN);
+    // Whatever happened to the server, it is still the ticket and the question that
+    // somebody outside already works on.
+    if let (Some(ticket), Some(db)) = (ticket, &server.db) {
+        let rows = db.events_for_run_full(RUN)?;
+        let stored = rows.iter().rev().find_map(|row| match row {
+            J::ActionScheduledTicket { ticket, .. } => Some(*ticket),
+            _ => None,
+        });
+        assert_eq!(Some(ticket), stored);
+        assert_eq!(ticket, *server.handed.ticket.get_or_init(|| ticket));
+    }
+    if let Some(ask) = ask {
+        assert_eq!(ask, *server.handed.ask.get_or_init(|| ask));
+    }
     let seen = (ticket.is_some(), timer, ask.is_some());
     let own = match server.kind.as_str() {
         "Action" => (true, None, false),
@@ -324,6 +349,7 @@ fn observe(server: &Server, reply: &str) -> Check<String> {
             &reopened
         }
     };
+    power::assert_synced(db)?;
     let rows = db.events_for_run_full(RUN)?;
     let count = |wanted: fn(&J) -> bool| rows.iter().filter(|row| wanted(row)).count();
     let finished = count(|row| matches!(row, J::RunFinished { .. }));
@@ -381,7 +407,7 @@ fn step(server: &mut Server, op: &str) -> Check<String> {
             }
             "crash" => {
                 server.runtime = None;
-                server.db = None;
+                power::lose(server.dir.path(), server.db.take().ok_or("journal")?)?;
                 Ok("-")
             }
             _ => Err("unknown operation".into()),

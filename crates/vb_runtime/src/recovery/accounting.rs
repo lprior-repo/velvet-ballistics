@@ -1,5 +1,5 @@
 #[cfg(test)]
-use super::readers::{ActionAttempts, IssuedActions};
+use super::readers::{ActionAttempts};
 use super::readers::{HighestToken, JournalBytes, read};
 use crate::{RuntimeError, RuntimeResult};
 
@@ -24,12 +24,6 @@ pub(crate) fn recover_journal_bytes_written(
     events: &[vb_storage::JournalEvent],
 ) -> RuntimeResult<u64> {
     read(JournalBytes::default(), events).total()
-}
-
-/// The tickets that the last run attempt of a journal has issued.
-#[cfg(test)]
-pub(crate) fn recover_issued(events: &[vb_storage::JournalEvent]) -> crate::shard::Issued {
-    read(IssuedActions::default(), events).count()
 }
 
 /// Highest action fencing token journaled for a run. Zero when none is recorded.

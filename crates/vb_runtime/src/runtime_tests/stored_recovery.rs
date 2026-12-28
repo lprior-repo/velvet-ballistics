@@ -300,7 +300,10 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
 /// Update this after an edit that reads and replays every row as before. If the same rows
 /// now lead to another state, raise `RULES_VERSION` too: images of older code are then
 /// ignored.
-const REVIEWED_RULES: (u32, &str) = (1, "");
+const REVIEWED_RULES: (u32, &str) = (
+    1,
+    "62a0b9389f61794f84becef68807e232cae68fff0b341d86473dc6f03192f674",
+);
 
 fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
@@ -328,6 +331,8 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
         "src/recovery/readers.rs",
         "src/runtime/recovery_product",
         "src/runtime/retry_recovery",
+        "src/runtime/retry_recovery.rs",
+        "src/runtime/retry_validation.rs",
         "src/runtime/recovery_collect_binding.rs",
         "src/manual_gate/bound_recovery.rs",
         "src/manual_gate/replay.rs",

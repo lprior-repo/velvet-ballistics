@@ -179,7 +179,7 @@ pub(crate) fn run_silent_return_case(label: &str, path: &str) -> bool {
         Ok(code) => code,
         Err(error) => return report_failure(label, &format!("check: {error}")),
     };
-    let expected = [("IgnoredOrSkippedTest", path)];
+    let expected = [("IgnoredOrSkippedTest", path), ("RemovedAssertion", path)];
     let findings_ok = expect_findings(label, &findings, &expected);
     println!("SelfTest:{label}: exit expected=1 actual={exit}");
     findings_ok && exit == 1

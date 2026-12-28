@@ -3,20 +3,22 @@
 use vb_core::ids::StepIdx;
 use vb_core::workflow::CompiledNodeKind;
 
-use crate::shard::boundary_kernel::{self, Pause, TimedStep, TimerUse};
+use crate::shard::boundary_kernel::{self, Awaited, Pause, TimedStep, TimerUse};
 use crate::shard::types::{PendingTimer, PendingTimerKind};
 use crate::{RuntimeError, RuntimeResult};
 
 pub fn timer_registration_required(state: &crate::shard::types::RunState, step: StepIdx) -> bool {
-    let Some(node) = state.workflow.node(step) else {
-        return false;
+    let awaited = match state.workflow.node(step).map(|node| &node.kind) {
+        Some(CompiledNodeKind::WaitUntil { .. }) => Awaited::Time,
+        Some(CompiledNodeKind::WaitEvent { timeout_slot, .. }) => Awaited::Event {
+            may_time_out: timeout_slot.slot().is_some(),
+        },
+        Some(CompiledNodeKind::Ask { timeout_slot, .. }) => Awaited::Answer {
+            may_time_out: timeout_slot.slot().is_some(),
+        },
+        _ => Awaited::Nothing,
     };
-    match node.kind {
-        CompiledNodeKind::WaitUntil { .. } => true,
-        CompiledNodeKind::WaitEvent { timeout_slot, .. }
-        | CompiledNodeKind::Ask { timeout_slot, .. } => timeout_slot.slot().is_some(),
-        _ => false,
-    }
+    boundary_kernel::needs_timer(awaited)
 }
 
 pub fn advance_after_timer_fire(
@@ -54,19 +56,19 @@ pub fn wait_fire_without_successor(
     state: &crate::shard::types::RunState,
     timer: PendingTimer,
 ) -> bool {
-    timer.kind == PendingTimerKind::Wait && wait_without_successor(state, timer.step)
+    state.workflow.node(timer.step).is_some_and(|node| {
+        boundary_kernel::timer_ends_run(timer_use(timer.kind), timed_step(node))
+    })
 }
 
 pub(crate) fn wait_without_successor(
     state: &crate::shard::types::RunState,
     step: vb_core::ids::StepIdx,
 ) -> bool {
-    state.workflow.node(step).is_some_and(|node| {
-        matches!(
-            node.kind,
-            CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. }
-        ) && node.routing.next.step().is_none()
-    })
+    state
+        .workflow
+        .node(step)
+        .is_some_and(|node| boundary_kernel::timer_ends_run(TimerUse::Wait, timed_step(node)))
 }
 
 pub fn validate_timer_fire(
@@ -77,7 +79,19 @@ pub fn validate_timer_fire(
         .workflow
         .node(timer.step)
         .ok_or(RuntimeError::InvalidTimerFire)?;
-    let step = match &node.kind {
+    boundary_kernel::timer_may_fire(
+        timer_use(timer.kind),
+        timed_step(node),
+        timer.step.get(),
+        state.frame.pc().get(),
+        pause_at(state, timer.step),
+    )
+    .then_some(())
+    .ok_or(RuntimeError::InvalidTimerFire)
+}
+
+pub(crate) fn timed_step(node: &vb_core::workflow::CompiledNode) -> TimedStep {
+    match &node.kind {
         CompiledNodeKind::WaitUntil { .. } | CompiledNodeKind::WaitEvent { .. } => {
             TimedStep::Wait {
                 followed: node.routing.next.step().is_some(),
@@ -90,16 +104,7 @@ pub fn validate_timer_fire(
             delays_retry: node.retry.is_some_and(|policy| policy.delay_ms > 0),
         },
         _ => TimedStep::Other,
-    };
-    boundary_kernel::timer_may_fire(
-        timer_use(timer.kind),
-        step,
-        timer.step.get(),
-        state.frame.pc().get(),
-        pause_at(state, timer.step),
-    )
-    .then_some(())
-    .ok_or(RuntimeError::InvalidTimerFire)
+    }
 }
 
 pub(crate) fn timer_use(kind: PendingTimerKind) -> TimerUse {

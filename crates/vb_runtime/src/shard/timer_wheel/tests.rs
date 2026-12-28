@@ -177,3 +177,20 @@ fn default_is_empty() {
     let wheel = TimerWheel::default();
     assert!(wheel.is_empty());
 }
+
+#[cfg(not(kani))]
+proptest::proptest! {
+    /// Every arming of a run has the number after the one before it, whatever
+    /// other runs do.
+    #[test]
+    fn armings_of_a_run_are_counted(runs in proptest::collection::vec(0_u64..4, 0..40)) {
+        let mut wheel = TimerWheel::new();
+        let deadline = std::time::Instant::now();
+        for (at, id) in runs.iter().enumerate() {
+            proptest::prop_assert_eq!(wheel.insert(run(*id), deadline, PendingTimerKind::Wait), Ok(()));
+            let armed = runs.iter().take(at + 1).filter(|other| *other == id).count();
+            let entry = wheel.get_entry(run(*id)).map(|entry| entry.generation);
+            proptest::prop_assert_eq!(entry, Some(u64::try_from(armed)?));
+        }
+    }
+}

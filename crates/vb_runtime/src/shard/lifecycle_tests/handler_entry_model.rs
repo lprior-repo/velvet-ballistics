@@ -6,7 +6,6 @@ use std::sync::atomic::Ordering;
 use vb_core::StepState;
 use vb_core::action::ActionContract;
 use vb_core::capability::CapabilitySet;
-use vb_core::engine::{EngineError, ErrorHandlerOutcome, route_error_handler};
 use vb_core::ids::{BranchCount, BranchIdx};
 use vb_core::workflow::ErrorRouting;
 
@@ -20,14 +19,56 @@ const ACTION: ActionId = ActionId::new(0);
 const INPUT: SlotIdx = SlotIdx::new(0);
 const ERROR: SlotIdx = SlotIdx::new(3);
 
-/// The block of the model: two lanes behind step 1, joined at step 6. The step that will
-/// fail is the action.
-fn plan(failed: u16, handler: u16, named: bool, block: bool) -> Check<CompiledWorkflow> {
+/// What the step that will fail is. A worker reports the action. The engine fails the
+/// other two by itself, because the input is neither a truth value nor a time: a choice
+/// in the step loop of the core, and a wait where the runtime dispatches it.
+#[derive(Clone, Copy, PartialEq)]
+enum Fails {
+    Action,
+    Choice,
+    Wait,
+}
+
+fn failing(fails: Fails, next: u16) -> CompiledNodeKind {
+    use CompiledNodeKind as K;
+    let next = StepIdx::new(next);
+    match fails {
+        Fails::Action => K::Do {
+            action: ACTION,
+            input: INPUT,
+        },
+        Fails::Choice => K::ChooseSlot {
+            branches: Box::from([vb_core::workflow::SlotBranch {
+                condition: INPUT,
+                target: next,
+            }]),
+            otherwise: vb_core::workflow::BranchContinuation::Target(next),
+        },
+        Fails::Wait => K::WaitUntil {
+            deadline_slot: INPUT,
+        },
+    }
+}
+
+/// The block of the model: two lanes behind step 1, joined at step 6. The handler of a
+/// failure of the engine is an action, so the run stands still at it.
+fn plan(
+    fails: Fails,
+    failed: u16,
+    handler: u16,
+    named: bool,
+    block: bool,
+) -> Check<CompiledWorkflow> {
     use CompiledNodeKind as K;
     let (join, lanes) = (StepIdx::new(6), SlotIdx::new(4));
     let set = |index, next| {
         let value = ConstIdx::new(0);
-        step(index, K::SetConst { value }, Some(1), Some(next))
+        let kind = if fails != Fails::Action && index == handler {
+            failing(Fails::Action, next)
+        } else {
+            K::SetConst { value }
+        };
+        step(index, kind, Some(1), Some(next))
     };
     let branch = |index: u16| {
         let kind = K::TogetherBranch {
@@ -42,11 +83,10 @@ fn plan(failed: u16, handler: u16, named: bool, block: bool) -> Check<CompiledWo
         if index != failed {
             return set(index, next);
         }
-        let kind = K::Do {
-            action: ACTION,
-            input: INPUT,
-        };
-        let mut node = step(index, kind, Some(2), Some(next));
+        let output = (fails == Fails::Action).then_some(2);
+        let next = (fails != Fails::Choice).then_some(next);
+        let kind = failing(fails, next.unwrap_or(index + 1));
+        let mut node = step(index, kind, output, next);
         node.routing.error = ErrorRouting::Handler {
             handler: StepIdx::new(handler),
             error_slot: named.then_some(ERROR),
@@ -114,42 +154,12 @@ fn frame(state: &RunState, failed: u16, charged: u64) -> Check<String> {
     ))
 }
 
-fn enter(cause: &str, failed: u16, handler: u16, named: bool) -> Check<String> {
-    let mut shard = Shard::new(small_config())?;
-    submit_run(
-        &mut shard,
-        RUN,
-        plan(failed, handler, named, true)?,
-        &[(INPUT, SlotValue::I64(1))],
-    );
-    let ticket = shard.pending_action_get(RUN).ok_or("no ticket")?;
-    assert_eq!(ticket.step, StepIdx::new(failed));
-    let mut state = shard.run_state_get(RUN).cloned().ok_or("no run")?;
-    let (lanes, charged) = (state.frame.parallel_in_flight(), state.frame.executed());
-    assert_eq!(state.frame.step_state(ticket.step)?, StepState::Running);
-    if cause == "action" {
-        let failure = ActionFailureCode::Rejected.into();
-        let preflight =
-            crate::shard::lifecycle::preflight_action_failure(&state, ticket, &failure)?;
-        crate::shard::lifecycle::apply_action_failure_preflight(&mut state, &preflight)?;
-    } else {
-        // What the engine does with a step that failed by itself, in this order.
-        state.frame.mark_failed(ticket.step)?;
-        let error = EngineError::InternalInvariantViolation {
-            reason: "test".into(),
-        };
-        let outcome = route_error_handler(&state.workflow, &mut state.frame, ticket.step, &error)?;
-        assert_eq!(outcome, ErrorHandlerOutcome::Routed);
-    }
-    Ok(format!("{lanes}|{}", frame(&state, failed, charged)?))
-}
+type Runtime = crate::runtime::Runtime;
 
-/// The server dies behind the row of the failed action, before a step of the handler is written.
-fn recover(named: bool, block: bool) -> Check<String> {
+fn submit(plan: CompiledWorkflow, stop: &str) -> Check<Server> {
     let dir = tempfile::tempdir()?;
     let port = Arc::<Port>::default();
-    let (db, mut runtime) = open(&dir, &port, "action")?;
-    let plan = plan(0, 8, named, block)?;
+    let (db, runtime) = open(&dir, &port, stop)?;
     let contracts: Box<[ActionContract]> =
         crate::shard::tests::test_fixtures::contracts_through(ACTION)
             .into_vec()
@@ -168,51 +178,117 @@ fn recover(named: bool, block: bool) -> Check<String> {
     runtime.submit_direct_with_inputs_grants_and_contracts(
         RUN,
         plan,
-        Box::from([(INPUT, SlotValue::I64(1))]),
+        Box::from([(INPUT, SlotValue::Null)]),
         CapabilitySet::empty(),
         contracts,
     )?;
-    assert_eq!(runtime.tick_all(), Ok(true));
-    let shard = runtime.shard_for_test(RUN)?;
-    let ticket = shard.pending_action_get(RUN).ok_or("no ticket")?;
-    let state = shard.run_state_get(RUN).ok_or("no run")?;
-    let charged = state.frame.executed();
-    port.refuse.store(true, Ordering::SeqCst);
-    runtime.fail_action_from_ipc(ticket, ActionFailureCode::Rejected.into())?;
-    assert_eq!(runtime.tick_all(), Err(FULL));
-    let state = |runtime: &crate::runtime::Runtime| {
-        runtime
-            .inspect_run_state(RUN)
-            .map(|state| state.frame.clone())
-    };
-    let live = state(&runtime)?;
-    let server = restart(
-        Server {
-            dir,
-            db,
-            runtime,
-            port,
-        },
-        "action",
-    )?;
+    Ok(Server {
+        dir,
+        db,
+        runtime,
+        port,
+    })
+}
+
+fn state(runtime: &Runtime) -> Check<&RunState> {
+    Ok(runtime.inspect_run_state(RUN)?)
+}
+
+/// The frame before and behind the hand-over, and the same frame after a restart.
+struct Seen {
+    entered: String,
+    recovered: String,
+}
+
+fn seen(
+    server: Server,
+    stop: &str,
+    failed: u16,
+    before: Option<vb_core::RunFrame>,
+) -> Check<Seen> {
+    let (lanes, charged) = before.map_or((0, 0), |frame| {
+        (frame.parallel_in_flight(), frame.executed())
+    });
+    let live = state(&server.runtime)?.frame.clone();
+    let entered = frame(state(&server.runtime)?, failed, charged)?;
+    let server = restart(server, stop)?;
     let recovered = state(&server.runtime)?;
-    assert_eq!(recovered, live, "the restart moved the run");
-    let seen = frame(server.runtime.inspect_run_state(RUN)?, 0, charged)?;
-    Ok(seen)
+    assert_eq!(recovered.frame, live, "the restart moved the run");
+    Ok(Seen {
+        entered: format!("{lanes}|{entered}"),
+        recovered: frame(recovered, failed, charged)?,
+    })
+}
+
+/// A worker reports the failure. The journal refuses the step behind it, so the server
+/// dies with nothing but the row of the failure.
+fn action_fails(failed: u16, handler: u16, named: bool, block: bool) -> Check<Seen> {
+    let plan = plan(Fails::Action, failed, handler, named, block)?;
+    let mut server = submit(plan, "action")?;
+    assert_eq!(server.runtime.tick_all(), Ok(true));
+    let shard = server.runtime.shard_for_test(RUN)?;
+    let ticket = shard.pending_action_get(RUN).ok_or("no ticket")?;
+    let before = state(&server.runtime)?.frame.clone();
+    assert_eq!(before.step_state(ticket.step)?, StepState::Running);
+    assert_eq!(ticket.step, StepIdx::new(failed));
+    server.port.refuse.store(true, Ordering::SeqCst);
+    let failure = ActionFailureCode::Rejected.into();
+    server.runtime.fail_action_from_ipc(ticket, failure)?;
+    assert_eq!(server.runtime.tick_all(), Err(FULL));
+    seen(server, "action", failed, Some(before))
+}
+
+/// The engine fails the step while it drives the run one step a tick, and stops at the
+/// ticket of the handler.
+fn engine_fails(fails: Fails, failed: u16, handler: u16, named: bool) -> Check<Seen> {
+    let mut server = submit(plan(fails, failed, handler, named, true)?, "continue")?;
+    let mut before = None;
+    for _ in 0..8 {
+        assert_eq!(server.runtime.tick_all(), Ok(true));
+        let ticket = server.runtime.shard_for_test(RUN)?.pending_action_get(RUN);
+        if let Some(ticket) = ticket {
+            assert_eq!(ticket.step, StepIdx::new(handler));
+            return seen(server, "continue", failed, before);
+        }
+        let frame = &state(&server.runtime)?.frame;
+        if frame.pc() == StepIdx::new(failed) {
+            before = Some(frame.clone());
+        }
+    }
+    Err("the run did not come to its handler".into())
+}
+
+fn hand_over(fields: &[&str]) -> Check<Seen> {
+    let &[cause, failed, handler, named, ..] = fields else {
+        return Err("short row".into());
+    };
+    let (failed, handler, named) = (failed.parse()?, handler.parse()?, named == "slot");
+    let same = |one: Seen, other: Seen| {
+        assert_eq!(one.entered, other.entered);
+        assert_eq!(one.recovered, other.recovered);
+        one
+    };
+    Ok(match cause {
+        "action" if failed == 0 => same(
+            // The summary of the rows restores a plan without a block, the replay one with it.
+            action_fails(failed, handler, named, true)?,
+            action_fails(failed, handler, named, false)?,
+        ),
+        "action" => action_fails(failed, handler, named, true)?,
+        _ => same(
+            engine_fails(Fails::Choice, failed, handler, named)?,
+            engine_fails(Fails::Wait, failed, handler, named)?,
+        ),
+    })
 }
 
 fn observe(fields: &[&str]) -> Check<String> {
-    Ok(match *fields {
-        ["enter", cause, failed, handler, named, ..] => {
-            let seen = enter(cause, failed.parse()?, handler.parse()?, named == "slot")?;
-            format!("enter|{cause}|{failed}|{handler}|{named}|{seen}")
-        }
-        ["recover", named, ..] => {
-            // The summary of the rows restores a plan without a block, the replay one with it.
-            let seen = recover(named == "slot", false)?;
-            assert_eq!(recover(named == "slot", true)?, seen);
-            format!("recover|{named}|{seen}")
-        }
+    let (kind, rest) = fields.split_first().ok_or("empty row")?;
+    let seen = hand_over(rest)?;
+    let named = rest.get(..4).ok_or("short row")?.join("|");
+    Ok(match *kind {
+        "enter" => format!("enter|{named}|{}", seen.entered),
+        "recover" => format!("recover|{named}|{}", seen.recovered),
         _ => return Err(format!("row {fields:?}").into()),
     })
 }
@@ -229,7 +305,7 @@ fn handler_entry_replays_every_tlc_row() -> Check {
                 other => wrong.push(format!("model {row}: engine {other:?}")),
             }
         }
-        assert_eq!(rows, 14);
+        assert_eq!(rows, 24);
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
         Ok(())
     })

@@ -141,6 +141,13 @@ impl Runtime {
         Ok((rows.workflow()?, rows.next_seq()?))
     }
 
+    #[cfg(test)]
+    pub(crate) fn place_behind(
+        events: &[vb_storage::JournalEvent],
+    ) -> RuntimeResult<vb_storage::EventSeq> {
+        read(RowsRead::default(), events).next_seq()
+    }
+
     fn load_recovery_events(
         journal: &vb_storage::FjallJournal,
         run: RunId,

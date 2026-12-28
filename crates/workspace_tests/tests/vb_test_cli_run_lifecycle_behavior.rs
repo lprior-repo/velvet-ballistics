@@ -36,6 +36,18 @@ fn run_vb(args: &[&str]) -> Result<Output, Box<dyn std::error::Error>> {
     Ok(run_vb_internal(args)?.0)
 }
 
+/// The command succeeded and printed what it is for on its standard output.
+fn require_printed(output: &Output, expected: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    ensure!(
+        output.status.success() && stdout.contains(expected),
+        "expected {expected:?}, got {:?}\nstdout: {stdout}\nstderr: {stderr}",
+        output.status.code()
+    )?;
+    Ok(())
+}
+
 #[test]
 fn cli_help_command_succeeds() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&["help"])?;
@@ -70,8 +82,12 @@ fn cli_version_command_succeeds() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn cli_no_command_shows_help() -> Result<(), Box<dyn std::error::Error>> {
     let output = run_vb(&[])?;
-    let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-    ensure!(has_output, "should produce some output")?;
+    ensure!(
+        output.status.code() == Some(2) && output.stdout.is_empty(),
+        "no command is a usage error: {output:?}"
+    )?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    ensure!(stderr.contains("commands:"), "help expected: {stderr}")?;
     Ok(())
 }
 
@@ -699,8 +715,7 @@ mod doctor_command {
     #[test]
     fn cli_doctor_without_db_runs() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["doctor"])?;
-        let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        ensure!(has_output, "doctor should produce output")?;
+        require_printed(&output, "doctor:")?;
         let stderr = String::from_utf8_lossy(&output.stderr);
         ensure!(
             !stderr.contains("missing argument: --db"),
@@ -927,8 +942,7 @@ mod agent_context_command {
     #[test]
     fn cli_agent_context_without_args_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["agent-context"])?;
-        let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        ensure!(has_output, "agent-context should produce output")?;
+        require_printed(&output, "\"active_gates\"")?;
         Ok(())
     }
 
@@ -953,8 +967,7 @@ mod action_command {
     #[test]
     fn cli_action_list_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["action", "list"])?;
-        let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        ensure!(has_output, "action list should produce output")?;
+        require_printed(&output, "id\tidempotency\tretry_safety")?;
         Ok(())
     }
 
@@ -1025,8 +1038,7 @@ mod system_status_command {
     #[test]
     fn cli_system_status_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["system", "status"])?;
-        let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        ensure!(has_output, "system status should produce output")?;
+        require_printed(&output, "system_status:")?;
         Ok(())
     }
 
@@ -1071,8 +1083,7 @@ mod status_command {
     #[test]
     fn cli_status_without_args_succeeds() -> Result<(), Box<dyn std::error::Error>> {
         let output = run_vb(&["status"])?;
-        let has_output = !output.stdout.is_empty() || !output.stderr.is_empty();
-        ensure!(has_output, "status should produce output")?;
+        require_printed(&output, "command_queue: depth=0")?;
         Ok(())
     }
 

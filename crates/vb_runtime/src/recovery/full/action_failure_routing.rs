@@ -12,6 +12,8 @@ use crate::shard::helpers::find_error_handler_for_failure;
 
 mod handler_reach;
 mod prefix;
+#[cfg(test)]
+mod tests;
 use handler_reach::{Route, Row, Stage};
 use prefix::FailedActionPrefix;
 
@@ -112,7 +114,6 @@ fn started_handler_pc(
     let steps = Route {
         handler: route.handler.get(),
         work: route.handler_body.unwrap_or(route.handler).get(),
-        wrapped: route.handler_body.is_some(),
     };
     let (mut stage, mut last) = (Stage::Failed, failed_at.get());
     for event in tail {

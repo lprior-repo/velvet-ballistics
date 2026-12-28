@@ -373,6 +373,30 @@ fn serve(entries: &mut [Option<Timer>], steps: &mut [Option<Owner>], moves: &[Mo
     (first, Ghost(set))
 }
 
+/// Runs that ask for a timer, each with whether it has one. No run that has a
+/// timer is refused, the table never goes over its capacity, and a new timer
+/// that is let in always finds a place.
+fn let_in(asks: &[bool], capacity: usize, table: usize) -> (out: usize)
+    ensures out <= capacity, out <= table,
+{
+    let mut used: usize = 0;
+    let mut i: usize = 0;
+    while i < asks.len()
+        invariant i <= asks@.len(), used <= capacity, used <= table,
+        decreases asks@.len() - i,
+    {
+        let may = timer_table::may_set(asks[i], used, capacity, table);
+        assert(asks@[i as int] ==> may);
+        if may && !asks[i] {
+            let place = timer_table::places(None, None, used);
+            assert(place == Some((used, used, (used + 1) as usize)) && used < table);
+            if let Some((_, _, more)) = place { used = more; }
+        }
+        i += 1;
+    }
+    used
+}
+
 /// A run stands at one place of the ordered table at most.
 proof fn one_place(table: Seq<Option<Timer>>, len: int, set: Map<u64, u64>, run: u64)
     requires holds(table, len, set),

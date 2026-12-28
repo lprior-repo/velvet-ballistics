@@ -1,4 +1,4 @@
-use super::{RUN, TestResult, fixture, rows, runtime};
+use super::{RUN, TestResult, crashed_after_resume, rows, runtime};
 use std::{path::Path, sync::Arc};
 use vb_runtime::{RuntimeError, journal::StorageRuntimeJournal};
 use vb_storage::{EventSeq, FjallJournal, JournalError, JournalEvent};
@@ -37,7 +37,7 @@ fn admission_metadata_ignores_non_ir_compatibility_evidence() -> TestResult {
 
 fn admission_compatibility_ignores(foreign_run: bool) -> TestResult {
     let directory = tempfile::tempdir()?;
-    let (journal, live, _) = fixture::crashed(directory.path(), true)?;
+    let (journal, live) = crashed_after_resume(directory.path())?;
     let original = journal.events_for_run_full(RUN)?;
     let expected = vb_runtime::recovery::hydrate_run_admission_from_events(&original)
         .ok_or("issued admission missing")?;
@@ -154,7 +154,7 @@ fn exact_storage_refusal(journal: &FjallJournal, expected: &JournalError) -> Tes
 
 fn refuses(damage: Damage) -> TestResult {
     let directory = tempfile::tempdir()?;
-    let (journal, live, _) = fixture::crashed(directory.path(), true)?;
+    let (journal, live) = crashed_after_resume(directory.path())?;
     let prefix = journal.events_for_run_full(RUN)?;
     let completion = prefix
         .iter()

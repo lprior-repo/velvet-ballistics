@@ -28,7 +28,7 @@ fuzz_target!(|data: &[u8]| {
         } else if ticket.step != StepIdx::ZERO {
             (Err(RuntimeError::InvalidActionCompletion), current)
         } else if previous < ticket.capacity {
-            (Ok(true), previous + 1)
+            (Ok(true), previous.saturating_add(1))
         } else {
             (Ok(false), previous)
         };

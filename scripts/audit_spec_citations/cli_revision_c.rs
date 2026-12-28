@@ -1,6 +1,5 @@
 use super::*;
 use std::fs;
-use std::io::Write;
 use std::path::Path;
 use std::process::Output;
 
@@ -153,58 +152,62 @@ fn registry_fallback_rejects_two_indexes_but_literal_wins() -> TestResult {
     counts(&output, 1, 0)
 }
 
-pub(super) fn traversal_first_suffix() -> TestResult {
-    let root = make_fixture_dir("suffix-traversal-order")?;
+pub(super) fn ambiguous_suffix_is_refused() -> TestResult {
+    let root = make_fixture_dir("suffix-ambiguous")?;
     write_file(&root, "crates/z/src/main.rs", "fn Zebrasignal() {}\n")?;
     write_file(&root, "crates/a/src/main.rs", "fn Alphasignal() {}\n")?;
-    let order = fs::read_dir(root.join("crates"))?
-        .map(|entry| entry.map(|entry| entry.file_name()))
-        .collect::<Result<Vec<_>, _>>()?;
-    let first = order.last().ok_or("no reference directory entries")?;
-    let (symbol, other) = match first.to_str() {
-        Some("z") => ("Zebrasignal", "Alphasignal"),
-        Some("a") => ("Alphasignal", "Zebrasignal"),
-        _ => return Err("unexpected reference directory".into()),
-    };
-    let trace = format!("created=z,a; read_dir={order:?}; CPython3.14 LIFO first={first:?}\n");
-    write_file(&root, "traversal-reference.txt", &trace)?;
-    writeln!(std::io::stdout().lock(), "{}: {trace}", root.display())?;
-    write_spec(&root, "src/main.rs:1", symbol)?;
-    check_pass(
-        &run_scanner(&root, &["verification/verus/test_spec.rs"])?,
-        "test_spec.rs",
-        1,
-    )?;
-    write_spec(&root, "src/main.rs:1", other)?;
+    for symbol in ["Zebrasignal", "Alphasignal"] {
+        write_spec(&root, "src/main.rs:1", symbol)?;
+        let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+        check_fail(&output, "ambiguous/unresolvable short path src/main.rs")?;
+        counts(&output, 0, 1)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn shallow_match_does_not_hide_a_nested_one() -> TestResult {
+    let root = make_fixture_dir("suffix-shallow-and-deep")?;
+    write_file(&root, "crates/z/src/main.rs", "fn Zebrasignal() {}\n")?;
+    write_file(&root, "crates/z/src/a/src/main.rs", "fn Alphasignal() {}\n")?;
+    write_spec(&root, "src/main.rs:1", "Zebrasignal")?;
     let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
-    check_fail(
-        &output,
-        &format!(
-            "crates/{}/src/main.rs:1-1 span contains none",
-            first.to_string_lossy()
-        ),
+    check_fail(&output, "ambiguous/unresolvable short path src/main.rs")?;
+    counts(&output, 0, 1)
+}
+
+#[test]
+fn the_words_of_the_cited_path_vouch_for_nothing() -> TestResult {
+    let root = make_fixture_dir("path-words")?;
+    write_file(
+        &root,
+        "crates/queue/flush.rs",
+        "fn unrelated_thing(flush: u8) {}\n",
     )?;
+    write_spec(&root, "crates/queue/flush.rs:1", "lease_expiry_kernel")?;
+    let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+    check_fail(&output, "it defines [\"unrelated_thing\"]")?;
     counts(&output, 1, 1)
 }
 
 #[test]
-fn shallow_match_precedes_nested_lexical_candidate() -> TestResult {
-    let root = make_fixture_dir("suffix-shallow-before-deep")?;
-    write_file(&root, "crates/z/src/main.rs", "fn Zebrasignal() {}\n")?;
-    write_file(&root, "crates/z/src/a/src/main.rs", "fn Alphasignal() {}\n")?;
-    write_spec(&root, "src/main.rs:1", "Zebrasignal")?;
-    check_pass(
-        &run_scanner(&root, &["verification/verus/test_spec.rs"])?,
-        "test_spec.rs",
-        1,
+fn mirrors_below_the_top_directory_are_audited() -> TestResult {
+    let root = make_fixture_dir("nested-mirror")?;
+    write_file(&root, "crates/a/lib.rs", "fn right() {}\nfn moved() {}\n")?;
+    write_file(
+        &root,
+        "verification/verus/inner/deep/mirror.rs",
+        "// crates/a/lib.rs:1 for moved\n",
     )?;
-    write_spec(&root, "src/main.rs:1", "Alphasignal")?;
-    let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
-    check_fail(
-        &output,
-        "crates/z/src/main.rs:1-1 span contains none of context idents",
+    check_fail(&run_scanner(&root, &[])?, "inner/deep/mirror.rs: line 1")?;
+    write_file(
+        &root,
+        "scripts/spec-citations-stale.txt",
+        "verification/verus/inner/deep/mirror.rs|crates/a/lib.rs:1-1\n",
     )?;
-    counts(&output, 1, 1)
+    assert_eq!(run_scanner(&root, &[])?.status.code(), Some(0));
+    write_file(&root, "crates/a/lib.rs", "fn moved() {}\n")?;
+    check_fail(&run_scanner(&root, &[])?, "not wrong any more")
 }
 
 #[test]
@@ -247,4 +250,23 @@ fn explicit_path_spelling_keeps_original_string_dedup_identity() -> TestResult {
     let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
     check_pass(&output, "test_spec.rs", 3)?;
     counts(&output, 3, 0)
+}
+
+#[test]
+fn a_wrong_citation_fails_wherever_the_comment_stands() -> TestResult {
+    let root = make_fixture_dir("citation-forms")?;
+    make_basic_workspace(&root)?;
+    let cited = "crates/test/src/main.rs";
+    for text in [
+        format!("/*\n {cited}:100 make_widget\n*/\n"),
+        format!("fn make_widget() {{}} // {cited}:100\n"),
+        format!("// {cited}#L100 make_widget\n"),
+        format!("// {cited} line 100 make_widget\n"),
+        format!("// {cited}, lines 1-100 make_widget\n"),
+    ] {
+        write_file(&root, "verification/verus/test_spec.rs", &text)?;
+        let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+        check_fail(&output, "out of range")?;
+    }
+    Ok(())
 }

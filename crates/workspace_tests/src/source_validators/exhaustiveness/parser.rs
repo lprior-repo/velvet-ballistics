@@ -88,28 +88,31 @@ fn brace_step(depth: u32, (offset, ch): (usize, char)) -> ControlFlow<Result<usi
     }
 }
 
+/// The names of all variants, read by the Rust parser: text that is not an enum body is an error.
 pub(crate) fn extract_enum_variants(body: &str) -> Result<Vec<String>, String> {
-    let variant_re = Regex::new(r"^([A-Z][A-Za-z0-9_]*)\b(?:\s*[({,]|$)")
-        .map_err(|e| format!("variant regex: {}", e))?;
-    let variants = body
-        .split([
-            '\n', '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}',
+    let body = body.replace(
+        [
+            '\r', '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{1f}', '\u{85}', '\u{2028}',
             '\u{2029}',
-        ])
-        .map(|line| line.trim_matches(crate::source_text::legacy_whitespace))
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .filter_map(|line| variant_re.captures(line))
-        .filter_map(|cap| cap.get(1).map(|name| name.as_str().to_owned()))
-        .fold(Vec::new(), append_unique);
-    Ok(variants)
+        ],
+        "\n",
+    );
+    let item = syn::parse_str::<syn::ItemEnum>(&format!("enum Parsed {{ {body} }}"))
+        .map_err(|error| format!("enum body does not parse: {error}"))?;
+    let names = item
+        .variants
+        .iter()
+        .map(|variant| variant.ident.to_string());
+    Ok(names.fold(Vec::new(), append_unique))
 }
 
 pub(crate) fn find_mentioned_variants(body: &str, type_name: &str) -> Result<Vec<String>, String> {
     let escaped = regex::escape(type_name);
     let pattern = format!(r"\b{}::([A-Z][A-Za-z0-9_]*)\b", escaped);
     let re = Regex::new(&pattern).map_err(|e| format!("mention regex: {}", e))?;
+    let code = strip_strings(body)?;
     let mentioned = re
-        .captures_iter(body)
+        .captures_iter(&code)
         .filter_map(|cap| cap.get(1).map(|name| name.as_str().to_owned()))
         .fold(Vec::new(), append_unique);
     Ok(mentioned)
@@ -122,22 +125,39 @@ fn append_unique(mut names: Vec<String>, name: String) -> Vec<String> {
     names
 }
 
+/// Whether an oracle lets an error pass instead of refusing it: in an arm that matches every
+/// variant, or by ending before it looked at the variant.
 pub(crate) fn has_graceful_wildcard(body: &str) -> Result<bool, String> {
-    let patterns = [
-        r"_\s*=>\s*\{\s*\}",
-        r"_\s*=>\s*Ok\s*\(\s*\(\s*\)\s*\)",
-        r"_\s*=>\s*\(\s*\)",
-    ];
+    let code = strip_strings(body)?;
+    let arm = wildcard_regex(
+        r"(?s)(?:^|[,{}|])\s*(?:_|[a-z][a-z0-9_]*)\s*(?:\bif\b[^=]*(?:==[^=]*)?)?=>\s*(\{\s*\}|\([^)]*\)|[^,}]*)",
+    )?;
+    let alternative = wildcard_regex(r"\|\s*_\s*\)")?;
+    let early =
+        wildcard_regex(r"\bif\s+(?:true|false)\b|\breturn\s*(?:;|\}|true\b|Ok\(\s*\(\s*\)\s*\))")?;
+    let leaves = wildcard_regex(r"\breturn\s+Err\(|\bpanic!|\bunreachable!|\babort\(")?;
+    let refuses = wildcard_regex(r"^(?:false\b|Err\(|prop_assert!\(false\b)|::fail\(")?;
+    let refused = |action: &str| {
+        let action = action.trim().trim_start_matches('{');
+        let value = action.rsplit(';').next().unwrap_or_default().trim();
+        leaves.is_match(action) || refuses.is_match(value)
+    };
+    let graceful = arm
+        .captures_iter(&code)
+        .filter_map(|found| found.get(1))
+        .any(|action| !refused(action.as_str()));
+    Ok(graceful || alternative.is_match(&code) || early.is_match(&code))
+}
 
-    patterns.iter().try_fold(false, |matched, pattern| {
-        if matched {
-            Ok(true)
-        } else {
-            Regex::new(pattern)
-                .map(|re| re.is_match(body))
-                .map_err(|e| format!("wildcard regex: {}", e))
-        }
-    })
+fn wildcard_regex(pattern: &str) -> Result<Regex, String> {
+    Regex::new(pattern).map_err(|error| format!("wildcard regex: {error}"))
+}
+
+/// What a string says is not code.
+fn strip_strings(text: &str) -> Result<String, String> {
+    let string =
+        Regex::new(r#"(?s)"(?:[^"\\]|\\.)*""#).map_err(|error| format!("string regex: {error}"))?;
+    Ok(string.replace_all(text, "\"\"").into_owned())
 }
 
 #[cfg(test)]

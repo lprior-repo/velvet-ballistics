@@ -1,5 +1,8 @@
 use super::super::Runtime;
 use super::RegisteredExecutionError;
+use super::gate_authority::grant_route::{Authority, Check, check_for};
+use super::gate_authority::only;
+use crate::shard::helpers::gate_binding::{Compared, first_difference};
 use crate::shard::lifecycle::RegisteredActionContext;
 use vb_core::manual_gate::{BoundApprovalReceipt, GateBinding, GateDigest};
 use vb_core::{ActionTicket, ScopedDispatch, ScopedGrant, ScopedGrantAuthority};
@@ -13,12 +16,15 @@ pub(super) fn verify_live_dispatch(
     ticket: ActionTicket,
 ) -> Result<(), RegisteredExecutionError> {
     let events = run_events(runtime, ticket.run)?;
-    match (presented.scoped.authority(), presented.gate_approval) {
-        (ScopedGrantAuthority::TrustedNonGate, None) => {
-            reject_gated_action(&events, ticket)?;
-            Ok(())
-        }
-        (ScopedGrantAuthority::BoundGate { receipt_digest }, Some(approval)) => {
+    let authority = presented.scoped.authority();
+    let shown = presented.gate_approval;
+    match (
+        check_for(route_authority(authority), shown.is_some()),
+        authority,
+        shown,
+    ) {
+        (Check::NoGate, _, _) => reject_gated_action(&events, ticket),
+        (Check::Approval, ScopedGrantAuthority::BoundGate { receipt_digest }, Some(approval)) => {
             verify_bound_dispatch(
                 &events,
                 approval,
@@ -32,6 +38,14 @@ pub(super) fn verify_live_dispatch(
     }
 }
 
+fn route_authority(authority: ScopedGrantAuthority) -> Authority {
+    match authority {
+        ScopedGrantAuthority::TrustedNonGate => Authority::Plain,
+        ScopedGrantAuthority::BoundGate { .. } => Authority::Gate,
+        ScopedGrantAuthority::Untrusted => Authority::Untrusted,
+    }
+}
+
 pub(super) fn verify_reconcile(
     runtime: &Runtime,
     scoped: &ScopedGrant,
@@ -39,13 +53,16 @@ pub(super) fn verify_reconcile(
     ticket: ActionTicket,
 ) -> Result<(), RegisteredExecutionError> {
     let events = run_events(runtime, ticket.run)?;
-    match scoped.authority() {
-        ScopedGrantAuthority::TrustedNonGate => reject_gated_action(&events, ticket),
-        ScopedGrantAuthority::BoundGate { receipt_digest } => {
+    let authority = scoped.authority();
+    // A repeat finds the approval of a gate in the journal, so none is shown.
+    let from_gate = matches!(authority, ScopedGrantAuthority::BoundGate { .. });
+    match (check_for(route_authority(authority), from_gate), authority) {
+        (Check::NoGate, _) => reject_gated_action(&events, ticket),
+        (Check::Approval, ScopedGrantAuthority::BoundGate { receipt_digest }) => {
             let approval = super::gate_authority::unique_durable_approval(&events, receipt_digest)?;
             verify_bound_dispatch(&events, approval, receipt_digest, scoped, context, ticket)
         }
-        ScopedGrantAuthority::Untrusted => Err(ExecutorError::Unauthorized.into()),
+        _ => Err(ExecutorError::Unauthorized.into()),
     }
 }
 
@@ -171,7 +188,14 @@ fn verify_live_binding(
         input_digest: input,
         attempt: ticket.run_attempt,
     };
-    if !expected.is_valid() || expected != approval.binding || policy != expected_policy {
+    let difference = first_difference(Compared {
+        same_artifact: approval.binding.artifact_digest == expected.artifact_digest,
+        bound_attempt: approval.binding.attempt,
+        run_attempt: ticket.run_attempt,
+        same_policy: approval.binding.policy_digest == expected_policy && policy == expected_policy,
+        same_input: approval.binding.input_digest == input,
+    });
+    if !expected.is_valid() || difference.is_some() {
         return Err(ExecutorError::Unauthorized.into());
     }
     Ok(())
@@ -197,7 +221,7 @@ fn unique_admission_binding(
     events: &[JournalEvent],
     run: vb_core::RunId,
 ) -> Result<(RunInputBinding, RunPolicyPin), RegisteredExecutionError> {
-    let mut admissions = events.iter().filter_map(|event| match event {
+    only(events.iter().filter_map(|event| match event {
         JournalEvent::RunAdmission {
             run: event_run,
             input_digest,
@@ -211,10 +235,5 @@ fn unique_admission_binding(
             ..
         } if *event_run == run => Some((*input_digest, *policy_pin)),
         _ => None,
-    });
-    let admission = admissions.next().ok_or(ExecutorError::Unauthorized)?;
-    if admissions.next().is_some() {
-        return Err(ExecutorError::Unauthorized.into());
-    }
-    Ok(admission)
+    }))
 }

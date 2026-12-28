@@ -40,11 +40,11 @@ mod tests {
     use vb_core::RunId;
 
     #[test]
-    fn decode_payload_rejects_trailing_bytes_after_unit_variant() {
+    fn decode_payload_rejects_trailing_bytes_after_unit_variant() -> Result<(), String> {
         let encoded = postcard::to_allocvec(&IpcPayload::Health);
         assert!(encoded.is_ok(), "encoding Health should succeed");
         let Ok(mut bytes) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         bytes.push(0x00);
 
@@ -54,21 +54,22 @@ mod tests {
             "payload with trailing byte should fit bound"
         );
         let Ok(bounded) = bounded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
 
         assert_eq!(decode_payload(&bounded), Err(IpcError::PayloadDecodeFailed));
+        Ok(())
     }
 
     #[test]
-    fn decode_payload_rejects_trailing_bytes_after_struct_variant() {
+    fn decode_payload_rejects_trailing_bytes_after_struct_variant() -> Result<(), String> {
         let payload = IpcPayload::CancelRun {
             run_id: RunId::new(7),
         };
         let encoded = postcard::to_allocvec(&payload);
         assert!(encoded.is_ok(), "encoding CancelRun should succeed");
         let Ok(mut bytes) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         bytes.extend_from_slice(&[0xDE, 0xAD]);
 
@@ -78,28 +79,30 @@ mod tests {
             "payload with trailing bytes should fit bound"
         );
         let Ok(bounded) = bounded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
 
         assert_eq!(decode_payload(&bounded), Err(IpcError::PayloadDecodeFailed));
+        Ok(())
     }
 
     #[test]
-    fn decode_payload_roundtrips_valid_payload() {
+    fn decode_payload_roundtrips_valid_payload() -> Result<(), String> {
         let payload = IpcPayload::InspectRun {
             run_id: RunId::new(42),
         };
         let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
         assert!(encoded.is_ok(), "encoding InspectRun should succeed");
         let Ok(encoded) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
 
         assert_eq!(decode_payload(&encoded), Ok(payload));
+        Ok(())
     }
 
     #[test]
-    fn encode_payload_rejects_oversized_payload_with_exact_bounds() {
+    fn encode_payload_rejects_oversized_payload_with_exact_bounds() -> Result<(), String> {
         let payload = IpcPayload::CancelRun {
             run_id: RunId::new(99),
         };
@@ -107,7 +110,7 @@ mod tests {
             postcard::serialize_with_flavor(&payload, postcard::ser_flavors::Size::default());
         assert!(raw_len.is_ok(), "measuring encoded size should succeed");
         let Ok(raw_len) = raw_len else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
 
         let tiny_limit = MaxPayloadBytes::new(NonZeroUsize::MIN);
@@ -119,10 +122,11 @@ mod tests {
                 limit: tiny_limit.get(),
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn encode_payload_accepts_payload_at_exact_bound() {
+    fn encode_payload_accepts_payload_at_exact_bound() -> Result<(), String> {
         let payload = IpcPayload::CancelRun {
             run_id: RunId::new(99),
         };
@@ -130,20 +134,21 @@ mod tests {
             postcard::serialize_with_flavor(&payload, postcard::ser_flavors::Size::default());
         assert!(raw_len.is_ok(), "measuring encoded size should succeed");
         let Ok(raw_len) = raw_len else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let exact_limit = NonZeroUsize::new(raw_len);
         assert!(exact_limit.is_some(), "encoded length should be non-zero");
         let Some(exact_limit) = exact_limit else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
 
         let encoded = encode_payload(&payload, MaxPayloadBytes::new(exact_limit));
         assert!(encoded.is_ok(), "encoding at exact bound should succeed");
         let Ok(encoded) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         assert_eq!(encoded.bytes().len(), raw_len);
         assert_eq!(decode_payload(&encoded), Ok(payload));
+        Ok(())
     }
 }

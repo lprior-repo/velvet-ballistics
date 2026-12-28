@@ -18,6 +18,14 @@ fn timed_suspension(
     .ok_or_else(|| proptest::test_runner::TestCaseError::fail("timer workflow"))
 }
 
+fn lose_power(
+    dir: &std::path::Path,
+    db: std::sync::Arc<vb_storage::FjallJournal>,
+) -> proptest::test_runner::TestCaseResult {
+    crate::runtime::power::lose(dir, db)
+        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))
+}
+
 /// Submits one timed wait or ask through a strict runtime on Fjall and leaves the process.
 fn suspend_timer(
     kind: PendingTimerKind,
@@ -35,10 +43,11 @@ fn suspend_timer(
             vb_core::RuntimePolicy::Strict,
             &[],
         )?;
-        let mut live = strict_cold_timer_runtime(journal)?;
+        let mut live = strict_cold_timer_runtime(journal.clone())?;
         live.submit_direct(DEADLINE_RUN, workflow)?;
         proptest::prop_assert_eq!(live.tick_all(), Ok(true));
-        Ok(())
+        drop(live);
+        lose_power(path.path(), journal)
     })?;
     Ok(SuspendedTimer { path, step, kind })
 }
@@ -83,7 +92,7 @@ fn suspend_retry(
             vb_core::RuntimePolicy::Strict,
             &contracts,
         )?;
-        let mut live = strict_cold_timer_runtime(journal)?;
+        let mut live = strict_cold_timer_runtime(journal.clone())?;
         live.submit_direct_with_inputs_grants_and_contracts(
             DEADLINE_RUN,
             workflow,
@@ -102,7 +111,8 @@ fn suspend_retry(
             armed.checked_duration_since(clock.instant),
             Some(full + Duration::from_millis(1))
         );
-        Ok(())
+        drop(live);
+        lose_power(path.path(), journal)
     })?;
     Ok(SuspendedTimer {
         path,

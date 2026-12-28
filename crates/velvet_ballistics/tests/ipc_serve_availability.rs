@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use vb_ipc::client::IpcClient;
 use vb_ipc::server::IpcResponse as Reply;
 use vb_ipc::{IpcCommand, IpcPayload, MaxPayloadBytes};
+use vb_storage::{FjallJournal, JournalEvent};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -187,12 +188,10 @@ fn store_without_durability(db: &Path, text: &str) -> TestResult {
 }
 
 #[test]
-fn a_long_run_without_suspension_leaves_the_server_running() -> TestResult {
+fn a_long_run_without_suspension_finishes_and_leaves_the_server_running() -> TestResult {
     let dir = tempfile::tempdir()?;
     submit(dir.path(), &chain(400), "strict")?;
-    let mut server = Server::start(dir.path(), "a")?;
-    std::thread::sleep(Duration::from_secs(2));
-    server.require_running("a 400-step run")
+    require_finished(dir.path(), 8, "a 400-step run")
 }
 
 #[test]
@@ -207,12 +206,36 @@ fn several_long_runs_resumed_at_startup_leave_the_server_running() -> TestResult
 }
 
 #[test]
-fn a_short_strict_run_leaves_the_server_running() -> TestResult {
+fn a_short_strict_run_finishes_and_leaves_the_server_running() -> TestResult {
     let dir = tempfile::tempdir()?;
     submit(dir.path(), &chain(20), "strict")?;
-    let mut server = Server::start(dir.path(), "a")?;
-    std::thread::sleep(Duration::from_secs(1));
-    server.require_running("a 20-step run")
+    require_finished(dir.path(), 2, "a 20-step run")
+}
+
+/// Serves for some seconds, then reads the last event of the only run. The journal can be
+/// read only while no server holds it.
+fn require_finished(dir: &Path, seconds: u64, stage: &str) -> TestResult {
+    let mut server = Server::start(dir, "a")?;
+    std::thread::sleep(Duration::from_secs(seconds));
+    server.require_running(stage)?;
+    server.health()?;
+    drop(server);
+    match last_event(dir)? {
+        Some(JournalEvent::RunFinished { .. }) => Ok(()),
+        other => Err(format!("{stage} did not finish; its last event is {other:?}").into()),
+    }
+}
+
+fn last_event(dir: &Path) -> TestResult<Option<JournalEvent>> {
+    let journal = FjallJournal::open(&dir.join("db"), None)?;
+    let mut run = None;
+    let rows = std::num::NonZeroUsize::MAX;
+    journal.try_for_each_startup_run_bounded(rows, rows, |found| {
+        run = Some(found);
+        Ok::<(), vb_storage::JournalError>(())
+    })?;
+    let run = run.ok_or("the submission left no run")?;
+    Ok(journal.events_for_run(run.run)?.pop())
 }
 
 fn signal(server: &Server, name: &str) -> TestResult {

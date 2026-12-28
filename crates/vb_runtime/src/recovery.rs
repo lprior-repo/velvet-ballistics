@@ -49,7 +49,7 @@ pub(crate) use accounting::{
 
 #[cfg(test)]
 pub(crate) use accounting::{
-    hydrate_run_budget_origin, recover_action_attempts, recover_issued, validate_recovered_lifetime,
+    hydrate_run_budget_origin, recover_action_attempts, validate_recovered_lifetime,
 };
 #[cfg(test)]
 pub(crate) use full::validate_current_admission;

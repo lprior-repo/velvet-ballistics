@@ -332,3 +332,68 @@ fn find_mentioned_variants_deduplicates_repeated_mentions() -> Result<(), String
     velvet_ballistics_workspace_tests::ensure!(mentioned.contains(&"VarThree".to_owned()))?;
     Ok(())
 }
+
+#[test]
+fn variants_with_discriminants_and_several_on_a_line_are_all_read() -> Result<(), String> {
+    let variants =
+        extract_enum_variants("Full = 3, Empty,\n#[error(\"x, Y\")] Late(u8), Torn { at: u8 }")?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(variants, ["Full", "Empty", "Late", "Torn"])?;
+    Ok(())
+}
+
+#[test]
+fn text_that_is_not_an_enum_body_is_an_error() {
+    assert!(extract_enum_variants("Full, => Empty").is_err());
+}
+
+#[test]
+fn every_wildcard_that_lets_an_error_pass_is_graceful() -> Result<(), String> {
+    for arm in [
+        "_ => true",
+        "_ => return,",
+        "_ => { log(); }",
+        "other => drop(other)",
+        "_ if ready() => {}",
+        "_ => { count_failures(); Ok(()) }",
+        "_ => { note(false); true }",
+        "_ => { expect(\"Err(\"); Ok(()) }",
+    ] {
+        let body = format!("match error {{ E::A => check(), {arm} }}");
+        velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard(&body)?, "{arm}")?;
+    }
+    velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard(
+        "matches!(error, E::A | _)"
+    )?)?;
+    for arm in [
+        "_ => std::process::abort(),",
+        "_ => false",
+        "_ => Err(TestCaseError::fail(\"x\"))",
+        "_ => { log(); return Err(E::Unknown); }",
+        "_ => { log(); Err(E::Unknown) }",
+    ] {
+        let body = format!("match error {{ E::A => check(), {arm} }}");
+        velvet_ballistics_workspace_tests::ensure!(!has_graceful_wildcard(&body)?, "{arm}")?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_variant_named_only_in_a_string_is_not_checked() -> Result<(), String> {
+    let body = r#"match error { E::Full => note("E::Late \" E::Torn"), _ => false }"#;
+    velvet_ballistics_workspace_tests::try_assert_eq!(find_mentioned_variants(body, "E")?, ["Full"])
+}
+
+#[test]
+fn an_oracle_that_ends_before_its_match_lets_every_error_pass() -> Result<(), String> {
+    for start in [
+        "if true { return true; }",
+        "if false { check(); }",
+        "if quick() { return Ok(()); }",
+        "return true;",
+    ] {
+        let body = format!("{start} match error {{ E::A => check(), E::B => false }}");
+        velvet_ballistics_workspace_tests::ensure!(has_graceful_wildcard(&body)?, "{start}")?;
+    }
+    let body = "if wrong { return Err(E); } match error { E::A => check(), E::B => false }";
+    velvet_ballistics_workspace_tests::ensure!(!has_graceful_wildcard(body)?)
+}

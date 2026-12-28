@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 
 const EXPECTED_MEMBERS: &[&str] = &[
+    "crates/kani_support",
     "crates/vb_core",
     "crates/vb_http",
     "crates/vb_yaml",
@@ -40,6 +41,7 @@ const FORBIDDEN_FEATURE_NAMES: &[&str] = &[
 ];
 
 const EXPECTED_PACKAGE_NAMES: &[(&str, &str)] = &[
+    ("crates/kani_support", "kani_support"),
     ("crates/vb_core", "vb_core"),
     ("crates/vb_http", "vb_http"),
     ("crates/vb_yaml", "vb_yaml"),
@@ -166,53 +168,6 @@ fn feature_names(manifest: &str) -> BTreeSet<String> {
     names
 }
 
-fn dependency_names(manifest: &str) -> BTreeSet<String> {
-    let mut in_dependencies = false;
-    let mut names = BTreeSet::new();
-    manifest.lines().for_each(|line| {
-        let trimmed = line.trim();
-        if trimmed.starts_with('[') {
-            in_dependencies = matches!(
-                trimmed,
-                "[dependencies]" | "[dev-dependencies]" | "[build-dependencies]"
-            );
-            return;
-        }
-        if !in_dependencies || !trimmed.contains('=') || trimmed.starts_with('#') {
-            return;
-        }
-        if let Some((name, rest)) = trimmed.split_once('=') {
-            let dep_name = name.trim();
-            if !dep_name.is_empty() {
-                names.insert(dep_name.to_owned());
-            }
-            if rest.contains("package") {
-                quoted_values_in_line(rest)
-                    .first()
-                    .cloned()
-                    .into_iter()
-                    .for_each(|value| {
-                        names.insert(value);
-                    });
-            }
-            if rest.contains("path") {
-                quoted_values_in_line(rest)
-                    .into_iter()
-                    .last()
-                    .into_iter()
-                    .for_each(|value| {
-                        if let Some(alias) = value.trim_end_matches('/').rsplit('/').next() {
-                            if !alias.is_empty() {
-                                names.insert(alias.to_owned());
-                            }
-                        }
-                    });
-            }
-        }
-    });
-    names
-}
-
 fn expected_set(values: &[&str]) -> BTreeSet<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
 }
@@ -250,6 +205,8 @@ fn read_manifest(root: &Path, member_path: &str, failures: &mut Vec<String>) -> 
 }
 
 mod check_workspace_assertions_driver;
+mod shipped_packages;
+mod shipped_packages_cases;
 
 fn main() {
     std::process::exit(check_workspace_assertions_driver::run());

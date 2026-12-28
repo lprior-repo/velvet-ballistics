@@ -1,6 +1,7 @@
 use super::*;
 use crate::recovery::readers::{CollectRows, JournalBytes, RowReader, RunTenant};
 use crate::run_checkpoint::RunCheckpointV1;
+use crate::runtime::retry_recovery::checkpoint_place::{Claim, Record};
 use std::num::NonZeroU16;
 use vb_storage::JournalEvent;
 use vb_storage::recovery::complete_scalar::RetryRewindPoint;
@@ -157,17 +158,37 @@ impl RetriedRows {
             return Err(checkpoint_mismatch());
         };
         let checkpoint = decode_durable_checkpoint(payload, payload_digest)?;
-        validate_retry_checkpoint_attempt(run, durable_run, *attempt, &checkpoint)?;
-        validate_checkpoint_prior_position(&checkpoint, seq)?;
-        let failed_attempt = self
-            .last_failure
-            .filter(|(of, seq, _)| *of == run && *seq == checkpoint.prior_seq)
-            .map(|(_, _, attempt)| attempt);
-        validate_preceding_failure(failed_attempt, &checkpoint)?;
+        let (claim, record) =
+            self.checkpoint_record(run, (*durable_run, *attempt, seq.get()), &checkpoint);
+        require_place(retry_recovery::checkpoint_place::belongs(claim, record))?;
         if checkpoint.retry_step != *step {
             return Err(checkpoint_mismatch());
         }
         Ok(checkpoint)
+    }
+
+    /// The checkpoint is the newest row, so what failed is what failed last.
+    fn checkpoint_record(
+        &self,
+        run: RunId,
+        (durable_run, attempt, at): (RunId, u16, u64),
+        checkpoint: &RunCheckpointV1,
+    ) -> (Claim, Record) {
+        let claim = Claim {
+            prior: checkpoint.prior_seq,
+            attempt: checkpoint.run_attempt.get(),
+        };
+        let failure = self
+            .last_failure
+            .filter(|(of, seq, _)| *of == run && *seq == checkpoint.prior_seq);
+        let record = Record {
+            same_run: durable_run == run,
+            attempt,
+            at,
+            head: Some(at),
+            failed: failure.map(|(_, _, attempt)| attempt),
+        };
+        (claim, record)
     }
 }
 
