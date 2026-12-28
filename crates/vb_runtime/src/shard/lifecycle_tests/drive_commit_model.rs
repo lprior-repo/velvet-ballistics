@@ -18,22 +18,22 @@ use crate::runtime::tlc_paths::Check;
 use crate::runtime::{Runtime, batch_port};
 use crate::shard::helpers::timer::with_test_time;
 
-const RUN: RunId = RunId::new(80_100);
+pub(super) const RUN: RunId = RunId::new(80_100);
 const ACTION: ActionId = ActionId::new(0);
-const FULL: RuntimeError = RuntimeError::JournalFull { capacity: 0 };
+pub(super) const FULL: RuntimeError = RuntimeError::JournalFull { capacity: 0 };
 
 /// The journal of the run under test: what was offered to it, and whether it refuses a drive.
 #[derive(Default)]
-struct Port {
-    refuse: AtomicBool,
+pub(super) struct Port {
+    pub(super) refuse: AtomicBool,
     offered: Mutex<Vec<String>>,
 }
 
-struct Server {
-    dir: tempfile::TempDir,
-    db: Arc<FjallJournal>,
-    runtime: Runtime,
-    port: Arc<Port>,
+pub(super) struct Server {
+    pub(super) dir: tempfile::TempDir,
+    pub(super) db: Arc<FjallJournal>,
+    pub(super) runtime: Runtime,
+    pub(super) port: Arc<Port>,
 }
 
 fn squeeze(codes: impl Iterator<Item = char>) -> String {
@@ -81,7 +81,7 @@ fn stored_codes(rows: &[JournalEvent]) -> String {
     }))
 }
 
-fn step(
+pub(super) fn step(
     index: u16,
     kind: CompiledNodeKind,
     output: Option<u16>,
@@ -180,7 +180,7 @@ fn contracts(plan: &CompiledWorkflow) -> Box<[ActionContract]> {
         .collect()
 }
 
-fn open(
+pub(super) fn open(
     dir: &tempfile::TempDir,
     port: &Arc<Port>,
     stop: &str,
@@ -332,7 +332,7 @@ fn drive(server: &mut Server, refuse: bool) -> Check<String> {
 }
 
 /// Restarts on what is on disk and lets the shard serve the recovery, but not the next drive.
-fn restart(server: Server, stop: &str) -> Check<Server> {
+pub(super) fn restart(server: Server, stop: &str) -> Check<Server> {
     let Server {
         dir,
         db,
