@@ -514,6 +514,8 @@ caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs '        .iter
         .find(|event| reschedule_kernel' failed_ticket_schedule 'the oldest schedule of the step is compared'
 caller_mutant vb_storage/src/recovery/replay/core.rs 'let order = sequence::judge(event.run_id() == run, expected, seq);' \
     'let order = sequence::judge(event.run_id() == run, seq, seq);' number_behind 'a handed history may have gaps'
+caller_mutant vb_storage/src/codec/mod.rs 'sequence::judge(event.run_id() == run, expected.get(), event.seq().get())' 'sequence::judge(true, expected.get(), event.seq().get())' \
+    validate_replayed_event 'replay accepts a different run'
 caller_mutant vb_storage/src/journal/replay.rs 'one_number(key_seq.get(), envelope_seq, event.seq().get())' \
     'one_number(key_seq.get(), key_seq.get(), event.seq().get())' validate_replay_key_sequence 'the envelope number is not compared'
 caller_mutant vb_storage/src/inputs/submission.rs 'digest == self.inputs.artifact_digest(),' 'true,' \
