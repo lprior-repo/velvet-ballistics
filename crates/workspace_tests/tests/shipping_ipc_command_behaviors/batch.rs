@@ -4,7 +4,7 @@ use super::{TestResult, open, raw_rows, submit_pending, tick_pending};
 use std::{path::Path, sync::Arc};
 use vb_core::{RunId, SlotIdx, SlotValue, Taint};
 use vb_runtime::journal::{RuntimeJournal, RuntimeJournalEvent, StorageRuntimeJournal};
-use vb_storage::{DurableActionOutcome, FjallJournal, JournalEvent};
+use vb_storage::{DurableActionOutcome, EventSeq, FjallJournal, JournalEvent};
 
 fn runtime_event(event: &JournalEvent) -> TestResult<RuntimeJournalEvent> {
     match event {
@@ -116,6 +116,21 @@ fn action_index(event: &JournalEvent) -> TestResult<Vec<u8>> {
     Ok(vb_storage::keys::index_action_key(ticket.action, ticket.run, ticket.step)?.to_vec())
 }
 
+/// The rows of the run in front of `first`: the journal takes no row behind a hole.
+fn write_rows_before(
+    issuer: &FjallJournal,
+    journal: &FjallJournal,
+    run: RunId,
+    first: EventSeq,
+) -> TestResult {
+    for event in issuer.events_for_run_full(run)? {
+        if event.seq() < first {
+            journal.append_strict(&event)?;
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn storage_runtime_batch_commits_exact_issued_events_and_action_index() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -130,6 +145,7 @@ fn storage_runtime_batch_commits_exact_issued_events_and_action_index() -> TestR
         .ok_or("missing issued schedule bytes")?;
     let path = dir.path().join("batch");
     let journal = Arc::new(FjallJournal::open(&path, None)?);
+    write_rows_before(&issuer, &journal, run, started.seq())?;
     let adapter = StorageRuntimeJournal::strict(Arc::clone(&journal));
     adapter.append_sequenced_batch(
         &[runtime_event(&started)?, runtime_event(&scheduled)?],
@@ -162,10 +178,10 @@ fn storage_runtime_batch_late_duplicate_preserves_all_keyspaces() -> TestResult 
         .ok_or("missing issued completion bytes")?;
     let path = dir.path().join("batch");
     let journal = Arc::new(FjallJournal::open(&path, None)?);
-    let adapter = StorageRuntimeJournal::strict(Arc::clone(&journal));
-    adapter.append_sequenced(runtime_event(&completed)?, completed.seq())?;
+    write_rows_before(&issuer, &journal, run, scheduled.seq())?;
+    // The journal itself refuses this row, because the one before it is missing.
+    journal.insert_event_unchecked(&completed)?;
     ensure!(!journal.has_action_index_entry(&index)?)?;
-    drop(adapter);
     drop(journal);
     let before = raw_rows(&path)?;
     let journal = Arc::new(FjallJournal::open(&path, None)?);

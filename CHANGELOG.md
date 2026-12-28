@@ -18,10 +18,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The idempotency key of an action holds its step. A key of an older release stays valid for the call that it was made for.
 - A secret joined with a random or time-dependent value stays secret.
 - Plans that were submitted as parts are refused when a lane writes a slot of its parent, reads the result of its own join, or counts on the counter of a loop around it. The compiler never makes such a plan.
-- **Do not go back to an older build once a run has passed a timed wait or a timed question on this one.** The older build refuses the history of such a run.
+- **Do not go back to an older build while runs of this one are open.** The older build refuses the history of a run that has passed a timed wait or a timed question, and of a run that retried an action in one pass of a loop and went on to the next pass. It sets such a run aside.
+- Every pass of a loop starts an action at attempt 1 with all its attempts. Runs of an older build that go on counting stay readable.
+- A history ends before it is longer than a start can read (65,535 rows). A live run above 64,491 rows is failed with `HistoryFull` at its next work, also one of an older database, and a run above 65,532 rows is set aside.
+- The journal refuses a row that would leave a hole in the history of a run.
+- A startup reads only the last rows of a finished run, so its time does not grow with the length of old histories.
+- A shutdown that could not write everything ends with an error instead of success.
 
 ### Fixed
 
+- One transient failure in a pass of a loop does not take a retry away from the later passes.
+- The failure of an action and the start of its handler are written together, so a crash between them cannot lose the run.
+- A run near the row limit cannot stop the server from starting.
+- A failed run with a retry checkpoint is reported as failed, not as running.
 - A run whose action failed for the last time goes on with its handler when the server dies before the handler starts, or dies again after it has started.
 - A run of a tenant with a retry timer or an operator retry is recovered.
 - A run goes on after the registered call that waited at a restart was reconciled. Its next registered call used to be refused for ever.
