@@ -195,10 +195,10 @@ fn execute_do_returns_unknown_action_for_unregistered_action()
 }
 
 #[test]
-fn execute_do_without_contract_fails_closed_without_ticket() {
+fn execute_do_without_contract_fails_closed_without_ticket() -> Result<(), String> {
     let mut run = match RunFrame::new(RunId::new(42), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     assert_eq!(
         run.write_slot(SlotIdx::new(0), vb_core::SlotValue::I64(0)),
@@ -218,4 +218,5 @@ fn execute_do_without_contract_fails_closed_without_ticket() {
         Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
             if action == ActionId::new(7)
     ));
+    Ok(())
 }

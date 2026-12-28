@@ -3,6 +3,8 @@ use vb_core::RunId;
 
 #[path = "merge_kernel.rs"]
 mod merge_kernel;
+#[path = "move_kernel.rs"]
+pub(crate) mod move_kernel;
 use merge_kernel::Merge;
 pub(crate) use merge_kernel::MigrationRunCounts;
 

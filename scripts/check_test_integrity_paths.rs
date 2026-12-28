@@ -1,4 +1,3 @@
-
 pub(crate) fn is_test_path(path: &str) -> bool {
     path.ends_with(".rs")
         && (is_module_test_path(path)
@@ -28,7 +27,9 @@ fn is_module_test_path(path: &str) -> bool {
     let Some(after_src) = path_after_src(path) else {
         return false;
     };
-    is_src_tests_rs_path(after_src) || is_src_tests_child_path(after_src)
+    is_src_tests_rs_path(after_src)
+        || is_src_tests_child_path(after_src)
+        || is_named_test_path(after_src)
 }
 
 fn path_after_src(path: &str) -> Option<&str> {
@@ -51,9 +52,17 @@ fn is_src_tests_child_path(after_src: &str) -> bool {
     } else {
         return false;
     };
-    !child.is_empty() && child.ends_with(".rs") && !child.contains('/')
+    !child.is_empty() && child.ends_with(".rs")
 }
 
+/// `shard/lease_tests.rs` and everything below `shard/lifecycle_tests/`.
+fn is_named_test_path(after_src: &str) -> bool {
+    let mut parts = after_src.rsplit('/');
+    let file = parts.next().unwrap_or_default();
+    file.ends_with("_tests.rs")
+        || file.ends_with("_test.rs")
+        || parts.any(|directory| directory.ends_with("_tests"))
+}
 
 pub(crate) fn has_exact_assertion(text: &str) -> bool {
     [
@@ -211,13 +220,20 @@ fn signal_tokens(text: &str) -> Vec<String> {
 
 pub(crate) fn has_compile_only(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
-    [
-        "no_run",
-        "compile_only",
-        "compile-only",
-        "smoke only",
-        "compile smoke",
-    ]
-    .iter()
-    .any(|needle| lower.contains(needle))
+    let doc_test =
+        lower.contains("```") && signal_tokens(&lower).iter().any(|token| token == "no_run");
+    doc_test
+        || [
+            "compile_only",
+            "compile-only",
+            "smoke only",
+            "compile smoke",
+        ]
+        .iter()
+        .any(|needle| lower.contains(needle))
+}
+
+/// A review or a table about tests. No tool compiles it, so what it quotes is no test.
+pub(crate) fn is_prose(path: &str) -> bool {
+    path.starts_with("docs/") && (path.ends_with(".md") || path.ends_with(".tsv"))
 }

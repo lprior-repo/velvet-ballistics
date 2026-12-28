@@ -817,3 +817,13 @@ fn whitespace_only_waiver_id_not_passing() {
             .any(|f| f.contains("no passing closure row"))
     );
 }
+
+#[test]
+fn a_parent_without_a_closed_child_is_not_a_pass() {
+    let outcome = validate_closed_children(Path::new("."), &[], &[]);
+    assert_eq!(
+        outcome.failures,
+        ["no closed child: nothing was checked".to_owned()]
+    );
+    assert_eq!(outcome.closed_count, 0);
+}

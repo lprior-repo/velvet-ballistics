@@ -10,6 +10,8 @@ use vb_runtime::{
 };
 use vb_storage::{FjallJournal, JournalEvent};
 
+#[path = "runtime_strict_resume_crash_prefix/corruption.rs"]
+mod corruption;
 #[path = "runtime_strict_resume_crash_prefix/cut.rs"]
 mod cut;
 
@@ -174,6 +176,23 @@ fn dispatch(
     };
     live.complete_action_with_output(ticket, ready)?;
     Ok((live, ticket, ready))
+}
+
+/// A process that stopped right after its completed action and its resume became durable.
+fn crashed_after_resume(path: &Path) -> TestResult<(Arc<FjallJournal>, Runtime)> {
+    let case = Case {
+        input: 42,
+        output: 73,
+        taint: Taint::Random,
+        copy_result: true,
+    };
+    let journal = Arc::new(FjallJournal::open(path, None)?);
+    let port = Arc::new(cut::CutJournal::new(journal.clone()));
+    let (mut live, _ticket, _ready) = dispatch(&journal, port, case)?;
+    assert_poisoned_tick(&mut live);
+    live.resume_run(RUN)?;
+    assert_poisoned_tick(&mut live);
+    Ok((journal, live))
 }
 
 fn crash_prefix(interrupted: bool) -> TestResult {

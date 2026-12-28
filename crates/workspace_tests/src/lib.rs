@@ -11,6 +11,8 @@ mod parser;
 pub mod quality;
 #[path = "../../boundary_inventory/src/record.rs"]
 mod record;
+#[path = "bin/dst/replay_exact.rs"]
+pub mod replay_exact;
 #[path = "../../boundary_inventory/src/status.rs"]
 mod status;
 pub mod test_util;

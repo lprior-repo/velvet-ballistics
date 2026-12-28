@@ -197,18 +197,18 @@ mod trailing_bytes_tests {
     use vb_core::RunId;
 
     #[test]
-    fn decode_frame_payload_rejects_trailing_bytes_after_unit_variant() {
+    fn decode_frame_payload_rejects_trailing_bytes_after_unit_variant() -> Result<(), String> {
         let encoded = postcard::to_allocvec(&crate::IpcPayload::Health);
         assert!(encoded.is_ok(), "encoding Health should succeed");
         let Ok(mut bytes) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         bytes.push(0x00);
 
         let payload_len = u32::try_from(bytes.len());
         assert!(payload_len.is_ok(), "payload length should fit in u32");
         let Ok(payload_len) = payload_len else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, payload_len);
 
@@ -216,24 +216,25 @@ mod trailing_bytes_tests {
             decode_frame_payload(&header, &bytes),
             Err(IpcError::PayloadDecodeFailed)
         );
+        Ok(())
     }
 
     #[test]
-    fn decode_frame_payload_rejects_trailing_bytes_after_struct_variant() {
+    fn decode_frame_payload_rejects_trailing_bytes_after_struct_variant() -> Result<(), String> {
         let payload = crate::IpcPayload::CancelRun {
             run_id: RunId::new(7),
         };
         let encoded = postcard::to_allocvec(&payload);
         assert!(encoded.is_ok(), "encoding CancelRun should succeed");
         let Ok(mut bytes) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         bytes.extend_from_slice(&[0xDE, 0xAD]);
 
         let payload_len = u32::try_from(bytes.len());
         assert!(payload_len.is_ok(), "payload length should fit in u32");
         let Ok(payload_len) = payload_len else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let header = IpcFrameHeader::new(IpcCommand::CancelRun, 0, 2, payload_len);
 
@@ -241,5 +242,6 @@ mod trailing_bytes_tests {
             decode_frame_payload(&header, &bytes),
             Err(IpcError::PayloadDecodeFailed)
         );
+        Ok(())
     }
 }

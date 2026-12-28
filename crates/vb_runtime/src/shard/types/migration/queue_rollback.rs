@@ -53,10 +53,8 @@ impl ShardCommandQueue {
             .as_ref()
             .is_some_and(MigrationRollback::is_complete);
         if !complete
-            || self.migration.stage.len() != 0
-            || source.migration.stage.len() != 0
-            || self.inner.len() != self.migration.original_len
-            || source.inner.len() != source.migration.original_len
+            || !move_kernel::is_restored(self.migration_side())
+            || !move_kernel::is_restored(source.migration_side())
         {
             return Err(migration_invariant("migration_rollback_incomplete"));
         }

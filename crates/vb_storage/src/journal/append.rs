@@ -49,7 +49,7 @@ impl FjallJournal {
         if self.consume_persist_failure_for_test() {
             return Err(JournalError::StrictDurabilityFailed);
         }
-        self.database.persist(fjall::PersistMode::SyncAll)?;
+        self.disk.sync(&self.database)?;
         Ok(())
     }
 }

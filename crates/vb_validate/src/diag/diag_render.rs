@@ -12,19 +12,6 @@ pub fn diagnostic_from_error(error: &ValidationError) -> Diagnostic {
     diagnostic_from_parts(code, message, Severity::Error, Span::ZERO)
 }
 
-fn diagnostic_fallback_symbolic() -> SymbolicCode {
-    use std::sync::OnceLock;
-    static FALLBACK: OnceLock<SymbolicCode> = OnceLock::new();
-    *FALLBACK.get_or_init(
-        || match SymbolicCode::from_static("MISSING_REQUIRED_FIELD") {
-            Some(c) => c,
-            None => {
-                std::process::abort();
-            }
-        },
-    )
-}
-
 fn diagnostic_from_parts(
     code: DiagnosticCode,
     message: String,
@@ -34,9 +21,14 @@ fn diagnostic_from_parts(
     match code.symbolic_code() {
         Some(sc) => Diagnostic::new(sc, message.into(), severity, span, None),
         None => {
-            let fallback = diagnostic_fallback_symbolic();
             let annotated = format!("[unregistered {:04X}] {}", code.code(), message);
-            Diagnostic::new(fallback, annotated.into(), severity, span, None)
+            Diagnostic::new(
+                SymbolicCode::MISSING_REQUIRED_FIELD,
+                annotated.into(),
+                severity,
+                span,
+                None,
+            )
         }
     }
 }

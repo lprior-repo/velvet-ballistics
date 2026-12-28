@@ -21,7 +21,7 @@ Bit(f, item) == IF item \in Stored(f) THEN 1 ELSE 0
 Step(op) == /\ path' = Append(path, op)
             /\ PrintT("VBROW:" \o Text(path') \o "|" \o reply' \o "|" \o ToString(Inputs(file'))
                       \o ToString(Bit(file', "a0") + Bit(file', "a1")) \o ToString(Bit(file', "b"))
-                      \o "|" \o ToString(Len(queue')))
+                      \o "|" \o ToString(Len(queue')) \o "|" \o ToString(Len(file') - synced'))
 
 Batch(group) == CASE group = "queue1" -> <<"I1", "a0", "a1">> [] group = "queue2" -> <<"I2", "a0", "a1">>
                   [] OTHER -> <<"b">>
@@ -73,6 +73,9 @@ TypeOK == Len(queue) <= 2 /\ synced \in 0..Len(file) /\ promised \subseteq {"I1"
 \* their run do not exist.
 Together == /\ "a0" \in Stored(file) <=> "a1" \in Stored(file)
             /\ "a0" \in Stored(file) <=> Inputs(file) # 0
+\* A promise is made only behind the sync that covers it. The replay asks production
+\* after every step how many batches are not synced.
+PromisesAreSynced == promised \subseteq Stored(SubSeq(file, 1, synced))
 \* What was acknowledged behind a sync outlives a power loss.
 PromisesSurvive == promised \subseteq Stored(file)
 \* Inputs that anyone can read are never exchanged for others.

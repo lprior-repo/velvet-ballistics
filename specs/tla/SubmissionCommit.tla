@@ -22,7 +22,8 @@ Bit(f, item) == IF Has(f, item) > 0 THEN item ELSE "-"
 Step(op) == /\ path' = Append(path, op)
             /\ PrintT("VBROW:" \o Text(path') \o "|" \o reply' \o "|" \o Bit(file', "S") \o "|"
                       \o ToString(Has(file', "N")) \o ToString(Has(file', "C")) \o Bit(file', "D") \o "|" \o Bit(file', "I")
-                      \o Bit(file', "H") \o Bit(file', "W") \o Bit(file', "X") \o Bit(file', "A"))
+                      \o Bit(file', "H") \o Bit(file', "W") \o Bit(file', "X") \o Bit(file', "A")
+                      \o "|" \o ToString(Len(file') - synced'))
 Keep(why) == reply' = why /\ UNCHANGED <<file, synced, promised>>
 Write(op, batch, strict) ==
     /\ Len(file) < Batches /\ file' = Append(file, batch) /\ reply' = "Ok"
@@ -55,5 +56,8 @@ RunIsWhole == /\ (Has(file, "H") > 0 => \A item \in {"S", "C", "I", "W", "X"} : 
 \* The counter stands at the number of artifacts that were numbered.
 EveryNumberHasItsArtifact == Has(file, "N") = Has(file, "C")
 OneSubmission == Has(file, "H") <= 1
+\* A promise is made only behind the sync that covers it. The replay asks production
+\* after every step how many batches are not synced.
+PromisesAreSynced == promised <= synced
 PromisesSurvive == promised <= Len(file)
 ====

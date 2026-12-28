@@ -175,7 +175,7 @@
     }
 
     #[test]
-    fn decode_rejects_corrupt_header_checksum() {
+    fn decode_rejects_corrupt_header_checksum() -> Result<(), String> {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -189,7 +189,7 @@
             128,
         );
         let Ok(mut encoded) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         if let Some(byte) = encoded.get_mut(56) {
             *byte ^= 1;
@@ -198,10 +198,11 @@
         let decoded = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
 
         assert!(matches!(decoded, Err(JournalError::HeaderChecksumMismatch)));
+        Ok(())
     }
 
     #[test]
-    fn decode_rejects_corrupt_payload_digest() {
+    fn decode_rejects_corrupt_payload_digest() -> Result<(), String> {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -215,7 +216,7 @@
             128,
         );
         let Ok(mut encoded) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         if let Some(byte) = encoded.get_mut(60) {
             *byte ^= 1;
@@ -224,10 +225,11 @@
         let decoded = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
 
         assert!(matches!(decoded, Err(JournalError::PayloadDigestMismatch)));
+        Ok(())
     }
 
     #[test]
-    fn decode_rejects_payload_before_allocation() {
+    fn decode_rejects_payload_before_allocation() -> Result<(), String> {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -241,16 +243,17 @@
             128,
         );
         let Ok(encoded) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
 
         let decoded = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 1);
 
         assert!(matches!(decoded, Err(JournalError::PayloadTooLarge { .. })));
+        Ok(())
     }
 
     #[test]
-    fn decode_rejects_bad_magic_and_unknown_kind() {
+    fn decode_rejects_bad_magic_and_unknown_kind() -> Result<(), String> {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
             seq: EventSeq::new(0),
@@ -264,7 +267,7 @@
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
         let Ok(mut bad_magic) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         if let Some(byte) = bad_magic.get_mut(0) {
             *byte ^= 1;
@@ -285,7 +288,7 @@
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
         let Ok(mut unknown_kind) = encoded else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         if let Some(byte) = unknown_kind.get_mut(6) {
             *byte = 200;
@@ -303,6 +306,7 @@
             decoded,
             Err(JournalError::UnknownRecordKind { .. })
         ));
+        Ok(())
     }
 
     #[test]

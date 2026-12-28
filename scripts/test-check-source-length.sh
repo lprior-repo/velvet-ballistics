@@ -49,8 +49,8 @@ assert_eq 'production: crates/vb_core/src/foo/bar.rs' \
 assert_eq 'production: crates/vb_core/src/foo/bar/baz.rs' \
   production "$(sl_categorize crates/vb_core/src/foo/bar/baz.rs)"
 
-assert_eq 'production: scripts/forbidden_scan.rs' \
-  production "$(sl_categorize scripts/forbidden_scan.rs)"
+assert_eq 'production: scripts/production_graph.rs' \
+  production "$(sl_categorize scripts/production_graph.rs)"
 
 assert_eq 'production: scripts/check-workspace-assertions.rs' \
   production "$(sl_categorize scripts/check-workspace-assertions.rs)"

@@ -4,13 +4,20 @@
 use vstd::prelude::*;
 
 /// The steps that the plan names for a failure. A handler that is a wrapper
-/// leaves the work to another step; any other handler does it itself.
+/// leaves the work to another step; any other handler does it itself. So does a
+/// wrapper whose body is itself, which a stored plan may have.
 #[derive(Clone, Copy)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(super) struct Route {
     pub(super) handler: u16,
     pub(super) work: u16,
-    pub(super) wrapped: bool,
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (route.work != route.handler),
+))]
+const fn wrapped(route: Route) -> bool {
+    route.work != route.handler
 }
 
 /// How far the journal says that the handler of a failure came.
@@ -61,13 +68,13 @@ pub(super) enum Row {
         (Stage::Failed, Row::Started { step, fits: true }) =>
             if step == route.handler { Some(Stage::HandlerBegan) } else { None },
         (Stage::HandlerBegan | Stage::WrapperDone, Row::Started { step, fits: true }) =>
-            if route.wrapped && step == route.work { Some(Stage::WorkBegan) } else { None },
+            if route.work != route.handler && step == route.work { Some(Stage::WorkBegan) } else { None },
         (Stage::HandlerBegan, Row::Succeeded { step, fits: true }) =>
-            if route.wrapped && step == route.handler { Some(Stage::WrapperDone) } else { None },
+            if route.work != route.handler && step == route.handler { Some(Stage::WrapperDone) } else { None },
         (Stage::HandlerBegan, Row::Asked { step, fits: true }) =>
-            if !route.wrapped && step == route.work { Some(Stage::Asking) } else { None },
+            if route.work == route.handler && step == route.work { Some(Stage::Asking) } else { None },
         (Stage::HandlerBegan, Row::Timed { step }) =>
-            if !route.wrapped && step == route.work { Some(Stage::Timed) } else { None },
+            if route.work == route.handler && step == route.work { Some(Stage::Timed) } else { None },
         (Stage::WorkBegan, Row::Timed { step }) =>
             if step == route.work { Some(Stage::Timed) } else { None },
         (Stage::WorkBegan | Stage::Timed, Row::Asked { step, fits: true }) =>
@@ -82,16 +89,16 @@ pub(super) const fn next_stage(route: Route, stage: Stage, row: Row) -> Option<S
             (step == route.handler, Stage::HandlerBegan)
         }
         (Stage::HandlerBegan | Stage::WrapperDone, Row::Started { step, fits: true }) => {
-            (route.wrapped && step == route.work, Stage::WorkBegan)
+            (wrapped(route) && step == route.work, Stage::WorkBegan)
         }
         (Stage::HandlerBegan, Row::Succeeded { step, fits: true }) => {
-            (route.wrapped && step == route.handler, Stage::WrapperDone)
+            (wrapped(route) && step == route.handler, Stage::WrapperDone)
         }
         (Stage::HandlerBegan, Row::Asked { step, fits: true }) => {
-            (!route.wrapped && step == route.work, Stage::Asking)
+            (!wrapped(route) && step == route.work, Stage::Asking)
         }
         (Stage::HandlerBegan, Row::Timed { step }) => {
-            (!route.wrapped && step == route.work, Stage::Timed)
+            (!wrapped(route) && step == route.work, Stage::Timed)
         }
         (Stage::WorkBegan, Row::Timed { step }) => (step == route.work, Stage::Timed),
         (Stage::WorkBegan | Stage::Timed, Row::Asked { step, fits: true }) => {

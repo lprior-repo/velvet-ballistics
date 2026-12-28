@@ -114,6 +114,11 @@ pub(crate) mod scenarios {
         include!("runtime_tests/emergency_deny_model.rs");
     }
 
+    mod action_calls_model {
+        use super::*;
+        include!("shard/action_calls_model.rs");
+    }
+
     mod contract_choice_tests {
         use super::*;
         include!("runtime_tests/contract_choice_tests.rs");

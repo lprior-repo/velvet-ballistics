@@ -8,6 +8,7 @@ mod taint;
 pub use display::SlotValueDisplay;
 pub use finite::FiniteF64;
 pub use slot::{ConstValue, SlotValue};
+pub use taint::covers_taint;
 pub use taint::{SlotCell, Taint, carries_secret, join_taint};
 
 #[cfg(test)]

@@ -111,5 +111,8 @@ fn field_error(step: usize, field: &'static str, expected: &'static str) -> Comp
 }
 
 #[cfg(test)]
+#[path = "canonical_repeat_edge_tests.rs"]
+mod edge_tests;
+#[cfg(test)]
 #[path = "canonical_repeat_tests.rs"]
 mod tests;

@@ -130,15 +130,11 @@ impl Shard {
         let Some(budget) = admission.budget() else {
             return Ok(());
         };
-        if state.collect_states.total_items_consumed() > u64::from(budget.max_gather_items) {
-            return Err(crate::engine::types::RuntimeEngineError::Core(
-                vb_core::engine::EngineError::BudgetExceeded {
-                    budget: "gather_items",
-                    limit: u64::from(budget.max_gather_items),
-                },
-            ));
-        }
-        Ok(())
+        require_within(
+            "gather_items",
+            state.collect_states.total_items_consumed(),
+            u64::from(budget.max_gather_items),
+        )
     }
 
     fn apply_drive_result(

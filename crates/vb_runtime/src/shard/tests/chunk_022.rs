@@ -1,7 +1,7 @@
 #[test]
-fn shard_command_submit_inequality_different_run_id() {
+fn shard_command_submit_inequality_different_run_id() -> Result<(), String> {
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let a = ShardCommand::Submit {
         run: super::RunId::new(10),
@@ -14,12 +14,13 @@ fn shard_command_submit_inequality_different_run_id() {
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
     assert_ne!(a, b);
+    Ok(())
 }
 
 #[test]
-fn shard_command_submit_with_inputs_equality() {
+fn shard_command_submit_with_inputs_equality() -> Result<(), String> {
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let inputs: Box<[(SlotIdx, vb_core::value::SlotValue)]> =
         Box::from([(SlotIdx::new(0), vb_core::value::SlotValue::I64(7))]);
@@ -36,12 +37,13 @@ fn shard_command_submit_with_inputs_equality() {
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
     assert_eq!(a, b);
+    Ok(())
 }
 
 #[test]
-fn shard_command_submit_with_inputs_inequality_different_inputs() {
+fn shard_command_submit_with_inputs_inequality_different_inputs() -> Result<(), String> {
     let Some(wf) = finished_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let a = ShardCommand::SubmitWithInputs {
         run: super::RunId::new(5),
@@ -56,6 +58,7 @@ fn shard_command_submit_with_inputs_inequality_different_inputs() {
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
     assert_ne!(a, b);
+    Ok(())
 }
 
 #[test]

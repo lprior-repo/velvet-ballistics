@@ -15,16 +15,16 @@ struct Store<'a> {
     journal: &'a FjallJournal,
     run: RunId,
     accepted: u64,
-    alone: u64,
 }
 
 fn store(journal: &FjallJournal, run: u64) -> Check<Store<'_>> {
+    // What the paths before this one left behind is none of this one's rows.
+    journal.persist_strict()?;
     Ok(Store {
         queue: JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?,
         journal,
         run: RunId::new(run),
         accepted: 0,
-        alone: 0,
     })
 }
 
@@ -37,25 +37,18 @@ fn row(run: RunId, seq: u64) -> JournalEvent {
     }
 }
 
-fn send(store: &mut Store<'_>, rows: u64) -> Check<&'static str> {
-    let end = store.accepted + rows;
-    let result = if rows == 1 {
-        store.alone += 1;
-        // A strict row makes the flush that takes it sync the disk.
-        if store.alone.is_multiple_of(2) {
-            store.queue.enqueue_strict(row(store.run, store.accepted))
-        } else {
-            store
-                .queue
-                .enqueue_journaled(row(store.run, store.accepted))
+fn send(store: &mut Store<'_>, op: &str) -> Check<&'static str> {
+    let next = row(store.run, store.accepted);
+    let (rows, result) = match op {
+        "put" => (1, store.queue.enqueue_journaled(next)),
+        "sure" => (1, store.queue.enqueue_strict(next)),
+        _ => {
+            let rows = if op == "pair" { 2 } else { 3 };
+            let group = (store.accepted..store.accepted + rows).map(|seq| row(store.run, seq));
+            (rows, store.queue.enqueue_journaled_batch(group.collect()))
         }
-    } else {
-        store.queue.enqueue_journaled_batch(
-            (store.accepted..end)
-                .map(|seq| row(store.run, seq))
-                .collect(),
-        )
     };
+    let end = store.accepted + rows;
     match result {
         Ok(()) => {
             store.accepted = end;
@@ -76,12 +69,17 @@ fn serve(store: &Store<'_>, op: &str) -> Check<&'static str> {
     let result = match op {
         "stop" | "refuse-stop" => store.queue.shutdown_durable(store.journal),
         "stop-unsynced" => store.queue.shutdown(store.journal),
+        "flush-durable" => store.queue.flush_batch_durable(store.journal),
         _ => store.queue.flush_batch(store.journal),
     };
     match result {
         Ok(report) => {
             assert_eq!(report.written, report.drained);
-            Ok(if op == "flush" { "Wrote" } else { "Stopped" })
+            Ok(if op.starts_with("flush") {
+                "Wrote"
+            } else {
+                "Stopped"
+            })
         }
         Err(JournalError::Fjall(_)) if refuse => Ok("Failed"),
         Err(error) => Err(error.into()),
@@ -90,9 +88,7 @@ fn serve(store: &Store<'_>, op: &str) -> Check<&'static str> {
 
 fn step<'a>(mut store: Store<'a>, op: &str) -> Check<(Store<'a>, String)> {
     let reply = match op {
-        "put" => send(&mut store, 1)?,
-        "pair" => send(&mut store, 2)?,
-        "triple" => send(&mut store, 3)?,
+        "put" | "sure" | "pair" | "triple" => send(&mut store, op)?,
         _ => serve(&store, op)?,
     };
     let counts = store.queue.pending_profile_counts()?;
@@ -112,7 +108,11 @@ fn step<'a>(mut store: Store<'a>, op: &str) -> Check<(Store<'a>, String)> {
         Err(error) => return Err(error.into()),
     };
     let room = store.queue.free_event_room()?;
-    let seen = format!("{reply}|{pending}|{}|{gate}|{room}", disk.len());
+    let safe = match store.journal.unsynced_bytes()? {
+        0 => "synced",
+        _ => "loose",
+    };
+    let seen = format!("{reply}|{pending}|{}|{gate}|{room}|{safe}", disk.len());
     Ok((store, seen))
 }
 
@@ -126,6 +126,6 @@ fn journal_queue_replays_every_tlc_path() -> Check {
         paths.set(paths.get() + 1);
         store(&journal, paths.get())
     };
-    assert_eq!(replay(rows, start, step)?, 1370);
+    assert_eq!(replay(rows, start, step)?, 4603);
     Ok(())
 }

@@ -242,6 +242,9 @@ include!("runtime/shutdown_shard.rs");
 pub(crate) mod batch_port;
 #[path = "runtime/live_policy_dispatch.rs"]
 mod live_policy_dispatch;
+#[cfg(test)]
+#[path = "runtime_tests/power.rs"]
+pub(crate) mod power;
 #[path = "runtime/registered_executor.rs"]
 mod registered_executor;
 #[cfg(test)]

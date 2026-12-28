@@ -26,6 +26,7 @@ impl EventReplayLimit {
 }
 pub struct FjallJournal {
     pub(crate) database: fjall::Database,
+    pub(crate) disk: crate::disk::Disk,
     pub(crate) workflow_source: fjall::Keyspace,
     pub(crate) compiled_ir: fjall::Keyspace,
     pub(crate) run_header: fjall::Keyspace,

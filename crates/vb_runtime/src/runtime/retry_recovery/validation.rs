@@ -66,7 +66,7 @@ pub(super) fn validate_checkpoint_admission(
         },
     )?;
     validate_derived_admission(admission, &recovered.artifact)?;
-    validate_admission_matches_prefix(admission, &prefix.admission)
+    validate_admission_matches_prefix(admission, prefix)
 }
 
 fn validate_derived_admission(
@@ -93,14 +93,16 @@ fn validate_derived_admission(
 
 fn validate_admission_matches_prefix(
     admission: &crate::admission::RunAdmission,
-    recorded: &crate::admission::RunAdmission,
+    prefix: &RecoveryPrefixEvidence,
 ) -> RuntimeResult<()> {
+    let recorded = &prefix.admission;
     if admission.artifact_digest() != recorded.artifact_digest()
         || admission.policy() != recorded.policy()
         || admission.policy_pin() != recorded.policy_pin()
         || admission.budget() != recorded.budget()
         || admission.granted_capabilities() != recorded.granted_capabilities()
-        || admission.tenant() != recorded.tenant()
+        // The tenant has a row of its own, and only the checkpoint holds both.
+        || admission.tenant() != crate::recovery::hydrate_run_tenant(&prefix.events)
     {
         return Err(invalid(
             "checkpoint admission differs from durable admission",

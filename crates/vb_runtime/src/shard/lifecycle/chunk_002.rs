@@ -1,3 +1,5 @@
+use crate::shard::helpers::ask_reply::{self, Judged, Reply, Room};
+
 enum DriveApplyFailure {
     BeforeCommit(RuntimeError),
     AfterCommit(RuntimeError),
@@ -52,21 +54,27 @@ impl Shard {
             .run_state_get(answer.ticket.run())
             .ok_or(RuntimeError::RunNotFound)?;
         let contract = state.workflow.resource_contract();
-        if answer.taint == Taint::Secret && !contract.allows_secret_results.allows() {
-            return Err(RuntimeError::SecretResultNotAllowed);
+        let reply = Reply {
+            secret: answer.taint == Taint::Secret,
+            bytes: answer.encoded_len,
+            slot: answer.answer_slot.as_usize(),
+            resume: answer.ticket.resume_step.as_usize(),
+        };
+        let room = Room {
+            secrets: contract.allows_secret_results.allows(),
+            bytes: contract.max_ipc_payload_bytes,
+            slots: usize::from(state.frame.slot_count()),
+            steps: usize::from(state.frame.step_count()),
+        };
+        match ask_reply::judge(reply, room) {
+            Judged::Fits => Ok(()),
+            Judged::Secret => Err(RuntimeError::SecretResultNotAllowed),
+            Judged::TooLong => Err(RuntimeError::IpcPayloadSizeExceeded {
+                size: reply.bytes,
+                max: room.bytes,
+            }),
+            Judged::OutOfPlace => Err(RuntimeError::RunNotFound),
         }
-        if answer.encoded_len > contract.max_ipc_payload_bytes {
-            return Err(RuntimeError::IpcPayloadSizeExceeded {
-                size: answer.encoded_len,
-                max: contract.max_ipc_payload_bytes,
-            });
-        }
-        if answer.answer_slot.as_usize() >= usize::from(state.frame.slot_count())
-            || answer.ticket.resume_step.as_usize() >= usize::from(state.frame.step_count())
-        {
-            return Err(RuntimeError::RunNotFound);
-        }
-        Ok(())
     }
 
     fn append_ask_answer_events(&mut self, run: RunId, answer: AskAnswer) -> RuntimeResult<bool> {

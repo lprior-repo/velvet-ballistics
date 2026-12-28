@@ -37,7 +37,7 @@ impl Runtime {
         let owner_index = self
             .shards
             .iter()
-            .position(|shard| shard.run_state_contains(run) || shard.terminal_runs_contains(run));
+            .position(|shard| shard.has_or_had_run(run));
         let owner_index = match owner_index {
             Some(index) => index,
             None => self
@@ -84,7 +84,7 @@ impl Runtime {
 
     fn run_owner_index(&self, run: RunId) -> RuntimeResult<usize> {
         Self::owner_index(&self.shards, self.shard_index(run), |shard| {
-            shard.run_state_contains(run) || shard.terminal_runs_contains(run)
+            shard.has_or_had_run(run)
         })
     }
 
