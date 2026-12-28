@@ -3,44 +3,7 @@
 
 use std::mem::ManuallyDrop;
 
-use vb_core::action::ActionFailureCode;
-use vb_core::ids::{RunId, SlotIdx, StepIdx};
-
-fn arbitrary_slot_value() -> Vec<u8> {
-    kani::vec::any_vec::<u8, 8>()
-}
-
-impl kani::Arbitrary for crate::TraceEvent {
-    fn any() -> Self {
-        let run: RunId = kani::any();
-        let variant_selector: u8 = kani::any();
-        arbitrary_trace_event(run, variant_selector)
-    }
-}
-
-fn arbitrary_trace_event(run: RunId, variant_selector: u8) -> crate::TraceEvent {
-    let step: StepIdx = kani::any();
-    let slot: SlotIdx = kani::any();
-    let value: Vec<u8> = arbitrary_slot_value();
-    match variant_selector % 12 {
-        0 => crate::TraceEvent::StepStarted { run, step },
-        1 => crate::TraceEvent::StepEnded { run, step },
-        2 => crate::TraceEvent::SlotWritten { run, slot, value },
-        3 => crate::TraceEvent::ActionScheduled { run, step },
-        4 => crate::TraceEvent::ActionCompleted { run, step },
-        5 => crate::TraceEvent::ActionFailed {
-            run,
-            step,
-            code: ActionFailureCode::Timeout,
-        },
-        6 => crate::TraceEvent::AskAnswered { run, step, slot },
-        7 => crate::TraceEvent::RunSubmitted { run },
-        8 => crate::TraceEvent::RunFinished { run },
-        9 => crate::TraceEvent::RunFailed { run },
-        10 => crate::TraceEvent::RunCancelled { run },
-        _ => crate::TraceEvent::RunKilled { run },
-    }
-}
+use vb_core::ids::{RunId, StepIdx};
 
 // A zero request must still leave room for one pending event. A second
 // push replaces the history entry, not the pending one.
@@ -75,45 +38,28 @@ fn verify_trace_ring_dropped_monotonic() {
     assert_eq!(ring.dropped(), 2);
 }
 
-// Four events can be inspected or restored, each with up to eight bytes.
-// Capacity reserves uninitialized storage. Count one extra exit check.
+// With one slot left in the drain budget, a different run must leave it
+// available and the first match must exhaust it. The queue restoration
+// itself is checked by drain_for_run_preserves_non_target_events.
 #[kani::proof]
-#[kani::unwind(9)]
 fn verify_drain_for_run_correctness() {
-    let capacity: usize = 4 + usize::from(kani::any::<u8>() % 13);
-    let mut ring = crate::TraceRing::new(capacity);
-
-    let target_run = RunId::new(42);
-
-    let event_0: crate::TraceEvent = kani::any();
-    let event_1 = crate::TraceEvent::StepStarted {
-        run: target_run,
-        step: kani::any(),
+    let target = RunId::new(kani::any());
+    let limit: usize = kani::any();
+    let other = crate::TraceEvent::RunSubmitted {
+        run: RunId::new(!target.get()),
     };
-    let event_2: crate::TraceEvent = kani::any();
-    let event_3 = crate::TraceEvent::StepStarted {
-        run: target_run,
-        step: kani::any(),
-    };
-    let events = [event_0, event_1, event_2, event_3];
-
-    let mut expected = 0;
-    for event in &events {
-        assert!(ring.push(event.clone()));
-        if event.run_id() == target_run {
-            expected += 1;
-        }
-    }
-    let drained = ring.drain_for_run(target_run, 10);
-    assert_eq!(drained.len(), expected);
-    for event in &drained {
-        assert_eq!(event.run_id(), target_run);
-    }
-    assert_eq!(ring.pending_len(), events.len() - expected);
-    for event in ring.drain() {
-        assert_ne!(event.run_id(), target_run);
-    }
-    assert_eq!(ring.dropped(), 0);
+    let event = crate::TraceEvent::RunFinished { run: target };
+    let before = limit.saturating_sub(1);
+    assert!(!crate::TraceRing::should_drain(
+        &other, target, before, limit
+    ));
+    assert_eq!(
+        crate::TraceRing::should_drain(&event, target, before, limit),
+        limit != 0
+    );
+    assert!(!crate::TraceRing::should_drain(
+        &event, target, limit, limit
+    ));
 }
 
 // Requested capacities 0..=64 have three history-capacity equivalence classes

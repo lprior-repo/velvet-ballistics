@@ -586,3 +586,4 @@ vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_attempt_reentry
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_check_reentry	60.82	no	default
 vb_runtime	kani_trace_ring::verify_trace_ring_bounds	3.79	no	default
 vb_runtime	kani_trace_ring::verify_trace_ring_dropped_monotonic	6.30	no	default
+vb_runtime	kani_trace_ring::verify_drain_for_run_correctness	0.11	no	default

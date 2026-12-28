@@ -151,6 +151,15 @@ impl TraceRing {
         }
     }
 
+    pub(crate) fn should_drain(
+        event: &TraceEvent,
+        target: RunId,
+        drained: usize,
+        bounded_limit: usize,
+    ) -> bool {
+        event.run_id() == target && drained < bounded_limit
+    }
+
     pub fn drain_for_run(&mut self, target: RunId, limit: usize) -> Vec<TraceEvent> {
         let bounded_limit = limit.min(self.capacity);
         let mut events = Vec::with_capacity(bounded_limit);
@@ -163,7 +172,7 @@ impl TraceRing {
             let Ok(event) = self.consumer.pop() else {
                 break;
             };
-            if event.run_id() == target && events.len() < bounded_limit {
+            if Self::should_drain(&event, target, events.len(), bounded_limit) {
                 events.push(event);
             } else {
                 preserved.push_back(event);
