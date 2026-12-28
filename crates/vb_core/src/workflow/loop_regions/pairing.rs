@@ -30,6 +30,20 @@ pub(super) fn cache_control(
     Ok(())
 }
 
+pub(crate) fn ordered_region(
+    start: StepIdx,
+    body: StepIdx,
+    control: StepIdx,
+    done: StepIdx,
+) -> Option<CompiledLoopRegion> {
+    (start < body && body < control && control < done).then_some(CompiledLoopRegion {
+        start,
+        body,
+        control,
+        done,
+    })
+}
+
 fn unique_owner(
     parts: &WorkflowParts,
     control: StepIdx,
@@ -40,7 +54,7 @@ fn unique_owner(
         if start_shape(node) != Some(shape) {
             continue;
         }
-        let ordered = node.id < shape.body && shape.body < control && control < shape.done;
+        let ordered = ordered_region(node.id, shape.body, control, shape.done).is_some();
         if owner.is_some() || !ordered {
             return Err(WorkflowError::LoopRegionUnpaired { control });
         }
@@ -49,7 +63,7 @@ fn unique_owner(
     owner.ok_or(WorkflowError::LoopRegionUnpaired { control })
 }
 
-pub(super) fn validate_region_relations(
+pub(crate) fn validate_region_relations(
     regions: &[Option<CompiledLoopRegion>],
 ) -> Result<(), WorkflowError> {
     for first in regions.iter().flatten().copied() {

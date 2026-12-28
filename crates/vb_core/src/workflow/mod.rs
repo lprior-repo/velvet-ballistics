@@ -115,7 +115,7 @@ mod validate;
 #[cfg(test)]
 pub(crate) use validate::validate_budget_result;
 use validate::validate_input_constraint;
-mod validate_node_kind;
+pub(crate) mod validate_node_kind;
 mod validate_refs;
 
 #[cfg(test)]

@@ -144,7 +144,11 @@ impl CompiledWorkflow {
 
     #[must_use]
     pub fn node(&self, step: StepIdx) -> Option<&CompiledNode> {
-        self.nodes.get(step.as_usize())
+        Self::node_at(&self.nodes, step)
+    }
+
+    pub(crate) fn node_at<T>(nodes: &[T], step: StepIdx) -> Option<&T> {
+        nodes.get(step.as_usize())
     }
 
     #[must_use]

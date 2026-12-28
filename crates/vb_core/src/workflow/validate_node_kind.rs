@@ -209,8 +209,16 @@ fn validate_two_steps(
     second: StepIdx,
     parts: &WorkflowParts,
 ) -> Result<(), WorkflowError> {
-    validate_step(first, parts.nodes.len())?;
-    validate_step(second, parts.nodes.len())
+    validate_step_pair(first, second, parts.nodes.len())
+}
+
+pub(crate) fn validate_step_pair(
+    first: StepIdx,
+    second: StepIdx,
+    count: usize,
+) -> Result<(), WorkflowError> {
+    validate_step(first, count)?;
+    validate_step(second, count)
 }
 
 fn validate_together(
