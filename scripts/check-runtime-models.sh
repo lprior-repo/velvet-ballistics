@@ -38,6 +38,19 @@ check_model() (
     fi
 )
 
+check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Retire
+CFG
+check_model CoreResume 7 4 vb_core/tests/fixtures/core_resume.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Publication Journal
+CFG
+check_model CollectRestore 20 12 vb_runtime/tests/fixtures/collect_restore.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Retained CountOnce Refusal
+PROPERTY Progress
+CFG
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -171,7 +184,7 @@ CFG
 
 check_model FrameAccounting 30 27 vb_core/tests/fixtures/frame_accounting.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS Bounds Atomic
+INVARIANTS Bounds Atomic LaneAccounting
 PROPERTY Progress
 CFG
 
@@ -899,6 +912,17 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant FrameAccounting LaneAccounting 'limit write lost' 's/!\.limit = n/!.limit = @/'
+check_mutant FrameAccounting LaneAccounting 'admission does not reserve lanes' 's/!\.active = @ + n/!.active = @/'
+check_mutant FrameAccounting LaneAccounting 'departure does not release lanes' 's/!\.active = @ - n/!.active = @/'
+check_mutant DriveBudget Accounting 'grant does not consume budget' 's/THEN remaining - 1 ELSE/THEN remaining ELSE/'
+check_mutant CollectRestore Retained 'finalization leaves the collector live' 's/(op\x27 # "Finish")/TRUE/'
+check_mutant CollectRestore CountOnce 'restore loses the page count' 's/pages\x27 = 1/pages\x27 = 0/'
+check_mutant CollectRestore Refusal 'accept a mismatched page' 's/{"Duplicate", "Finish"}/{"Duplicate", "Finish", "WrongPage"}/'
+check_mutant CollectRestore Progress 'restore cycles without reaching a successor' 's/op\x27 = "Restore"/op\x27 = "Seed"/;s/live\x27 = TRUE/live\x27 = FALSE/'
+check_mutant CoreResume Publication 'completion skips the output' "s/value' = 99/value' = 0/"
+check_mutant CoreResume Journal 'failure returns a completion' "s/event' = \"Failed\"/event' = \"Completed\"/"
+check_mutant EmptyPage Retire 'accept an early empty page' '/IF seed = "Early" THEN.*result/s/IF seed = "Early"/IF FALSE/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \

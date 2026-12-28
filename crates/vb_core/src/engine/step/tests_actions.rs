@@ -211,3 +211,69 @@ fn expect_failed_journal(
         other => Err(format!("unexpected journal event: {other:?}")),
     }
 }
+
+#[test]
+fn core_resume_replays_tlc_edges() -> Result<(), String> {
+    let plan = do_then_finish_workflow("core_resume", [0xA1; 32], 1)?;
+    let fixture = include_str!("../../../tests/fixtures/core_resume.txt");
+    ensure_equal(fixture.lines().count(), 3)?;
+    for row in fixture.lines() {
+        let op = row.split('|').next().ok_or("missing operation")?;
+        let mut run = test_frame(&plan)?;
+        run.write_slot(SlotIdx::ZERO, SlotValue::I64(0))
+            .map_err(|e| e.to_string())?;
+        ensure_equal(
+            step_once(&plan, &mut run, &mut ValueStore::new()).map_err(|e| e.to_string())?,
+            EngineSignal::AwaitingAction,
+        )?;
+        let ticket = action_ticket(1, 0, 1, 1);
+        let contract = action_contract(1, 8);
+        let event = if op == "Fail" {
+            let failure = failure_payload(
+                ActionFailureCode::Timeout,
+                RetryPolicy::NonRetryable,
+                Taint::Clean,
+                b"err",
+            )?;
+            let (signal, journal) =
+                resume_action_failure(&plan, &mut run, ticket, failure.clone(), b"err", &contract)
+                    .map_err(|e| e.to_string())?;
+            ensure_equal(signal, EngineSignal::ActionFailureUnhandled)?;
+            expect_failed_journal(journal, ticket, SlotIdx::ZERO, failure)?;
+            "Failed"
+        } else {
+            let output = ready_output(SlotIdx::ZERO, SlotValue::I64(99), Taint::Secret, b"out")?;
+            let bytes = if op == "BadLength" {
+                &b"x"[..]
+            } else {
+                &b"out"[..]
+            };
+            let before = run.clone();
+            match resume_action_completion(&plan, &mut run, ticket, output, bytes, &contract) {
+                Ok((EngineSignal::Continue, journal)) => {
+                    expect_completed_journal(journal, ticket, output)?;
+                    ensure_equal(run.read_taint(SlotIdx::ZERO), Ok(Taint::Secret))?;
+                    "Completed"
+                }
+                Err(EngineError::ActionResumeRejected { .. }) => {
+                    ensure_equal(&run, &before)?;
+                    "None"
+                }
+                other => return Err(format!("unexpected resume: {other:?}")),
+            }
+        };
+        let mark = run.step_state(StepIdx::ZERO).map_err(|e| e.to_string())?;
+        let SlotValue::I64(value) = run.read_slot(SlotIdx::ZERO).map_err(|e| e.to_string())? else {
+            return Err(row.into());
+        };
+        ensure_equal(
+            format!(
+                "{op}|{mark:?}|{}|{}|{value}|{event}",
+                run.pc().get(),
+                run.executed()
+            ),
+            row.to_owned(),
+        )?;
+    }
+    Ok(())
+}
