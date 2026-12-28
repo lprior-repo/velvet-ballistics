@@ -50,12 +50,17 @@ pub(super) fn validate_input_constraint(
 #[path = "crates/vb_core/src/workflow/input_constraints.rs"]
 mod input_constraints {
 fn validate_kind(kind: InputSlotKind, schema: &CompiledInputConstraint) -> Result<(), Issue> {
-    if ((schema.min.is_some() || schema.max.is_some())
-        && !matches!(kind, InputSlotKind::I64 | InputSlotKind::List))
-        || ((schema.min_length.is_some() || schema.max_length.is_some())
-            && kind != InputSlotKind::Symbol)
-        || (schema.element.is_some() && kind != InputSlotKind::List)
-        || (schema.extra.as_option().is_some() && kind != InputSlotKind::Object)
+    if !super::schema_policy::applicable(
+        schema.min.is_some() || schema.max.is_some(),
+        matches!(kind, InputSlotKind::I64 | InputSlotKind::List),
+    ) || !super::schema_policy::applicable(
+        schema.min_length.is_some() || schema.max_length.is_some(),
+        kind == InputSlotKind::Symbol,
+    ) || !super::schema_policy::applicable(schema.element.is_some(), kind == InputSlotKind::List)
+        || !super::schema_policy::applicable(
+            schema.extra.as_option().is_some(),
+            kind == InputSlotKind::Object,
+        )
     {
         return Err(Issue::KeywordKindMismatch);
     }

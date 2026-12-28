@@ -26,7 +26,10 @@ pub(super) fn validate(
             _ => Issue::SchemaCapacity,
         })?;
         validate_kind(kind, schema)?;
-        if schema.default_cold.is_some() && schema.default_value.is_some() {
+        if !super::schema_policy::unambiguous(
+            schema.default_value.is_some(),
+            schema.default_cold.is_some(),
+        ) {
             return Err(Issue::ConflictingDefaults);
         }
         if let Some(fields) = schema.fields.as_deref() {
@@ -67,12 +70,17 @@ pub(super) fn validate(
 }
 
 fn validate_kind(kind: InputSlotKind, schema: &CompiledInputConstraint) -> Result<(), Issue> {
-    if ((schema.min.is_some() || schema.max.is_some())
-        && !matches!(kind, InputSlotKind::I64 | InputSlotKind::List))
-        || ((schema.min_length.is_some() || schema.max_length.is_some())
-            && kind != InputSlotKind::Symbol)
-        || (schema.element.is_some() && kind != InputSlotKind::List)
-        || (schema.extra.as_option().is_some() && kind != InputSlotKind::Object)
+    if !super::schema_policy::applicable(
+        schema.min.is_some() || schema.max.is_some(),
+        matches!(kind, InputSlotKind::I64 | InputSlotKind::List),
+    ) || !super::schema_policy::applicable(
+        schema.min_length.is_some() || schema.max_length.is_some(),
+        kind == InputSlotKind::Symbol,
+    ) || !super::schema_policy::applicable(schema.element.is_some(), kind == InputSlotKind::List)
+        || !super::schema_policy::applicable(
+            schema.extra.as_option().is_some(),
+            kind == InputSlotKind::Object,
+        )
     {
         return Err(Issue::KeywordKindMismatch);
     }

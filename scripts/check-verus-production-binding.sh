@@ -172,6 +172,7 @@ verify_kernel workflow_source vb_core/src/workflow/mod.rs vb_core/src/workflow/s
 verify_kernel workflow_targets vb_core/src/workflow/mod.rs vb_core/src/workflow/target_policy.rs target_policy::available target_policy::routed target_policy::distinct continuation split fallback_only
 verify_kernel workflow_visit vb_core/src/root_bundle/graph.rs vb_core/src/root_bundle/graph/visit_policy.rs visit_policy::classify revisit
 verify_kernel workflow_scope vb_core/src/workflow/mod.rs vb_core/src/workflow/scope_policy.rs scope_policy::same_lane scope_policy::belongs scope_policy::covered scope_policy::ready same_owner join_ready
+verify_kernel workflow_schema vb_core/src/workflow/mod.rs vb_core/src/workflow/schema_policy.rs schema_policy::omittable schema_policy::unambiguous schema_policy::applicable default_choice keyword_chain
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
