@@ -5,8 +5,7 @@ use super::helpers::{MagicValidationState, validate_magic_early};
 use super::{
     ClientConnection, ClosePolicy, IpcResponse, IpcServer, IpcServerError, WorkflowResolver,
 };
-use crate::frame_size;
-use crate::{IPC_HEADER_LEN, IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes};
+use crate::{IPC_HEADER_LEN, IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes, frame_size};
 use mio::{Interest, Token};
 use std::io::{Read, Write};
 use std::ops::ControlFlow;

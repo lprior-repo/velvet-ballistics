@@ -92,20 +92,7 @@ fn journaled_counters(
     else {
         return None;
     };
-    let mut ledger = Ledger {
-        at: At {
-            stage: Stage::Ready,
-            step: 0,
-        },
-        ticket: None,
-        executed: 0,
-        epoch: 1,
-        failed: false,
-        scope,
-        parallel: 0,
-        groups: Vec::new(),
-        failed_action: None,
-    };
+    let mut ledger = Ledger::new(scope);
     for event in tail {
         ledger.observe(event, plan)?;
     }
@@ -142,6 +129,23 @@ struct Ledger {
 }
 
 impl Ledger {
+    fn new(scope: AccountingScope) -> Self {
+        Self {
+            at: At {
+                stage: Stage::Ready,
+                step: 0,
+            },
+            ticket: None,
+            executed: 0,
+            epoch: 1,
+            failed: false,
+            scope,
+            parallel: 0,
+            groups: Vec::new(),
+            failed_action: None,
+        }
+    }
+
     fn observe(&mut self, event: &E, plan: &CompiledWorkflow) -> Option<()> {
         if let E::RetryCheckpoint { attempt, .. } = event {
             if !self.failed || self.epoch.checked_add(1) != Some(*attempt) {

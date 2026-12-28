@@ -2,6 +2,7 @@ use crate::{RuntimeError, RuntimeResult};
 use vb_core::{ActionId, ActionTicket, CompiledNodeKind, CompiledWorkflow, RunId, StepIdx};
 use vb_storage::JournalEvent;
 
+#[path = "immediate_retry/succession.rs"]
 mod succession;
 use succession::Attempt;
 
