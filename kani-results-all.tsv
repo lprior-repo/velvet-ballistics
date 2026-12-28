@@ -499,7 +499,7 @@ vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs	engine_yaml_admission_rejects_dummy_proof	verify_stored_artifact	timeout	600.37				—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs	engine_yaml_admission_rejects_raw_ir	admit_artifact_run	timeout	600.71				—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_engine_yaml_admission.rs	engine_yaml_admission_requires_capability_gate	check_capability	pass	80.07	611.9	Negate granted.grants(required)	yes	—
-vb_runtime	crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs	kani_for_each_join_passthrough	for_each_join	timeout	600.79				—
+vb_runtime	crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs	kani_for_each_join_passthrough	for_each_join	pass	201.5	1808.8	Drop materialized output taint	yes	Exact current-source rerun
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs	kani_for_each_next_progression	for_each_next	timeout	600.4				—
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs	kani_for_each_ordering	for_each_start	timeout	600.8				Original 600s call also matched sibling proofs by module name. Isolated filter for retry.
 vb_runtime	crates/vb_runtime/src/verification/kani/kani_recovery_hydration.rs	verify_action_replay_tracker_is_resolved_after_mark_completed	ActionReplayTracker::mark_completed	timeout	600.64				—
