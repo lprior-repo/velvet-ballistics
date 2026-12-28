@@ -217,7 +217,7 @@ fn bdd_tail_sequence_gap_after_snapshot_fails_closed() -> crate::test_assertions
     };
     journal.put_snapshot(&snapshot)?;
 
-    journal.append_unfsynced(&make_step_started(run, 4, 4))?;
+    journal.insert_event_unchecked(&make_step_started(run, 4, 4))?;
 
     let result = journal.events_for_run(run);
     check_condition!(

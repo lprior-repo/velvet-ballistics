@@ -455,7 +455,7 @@ fn oversized_payload_rejected_at_enqueue_leaves_queue_draining() -> TestResult {
         "expected PayloadTooLarge with matching error details",
     )?;
     check_rejection(queue.pending_profile_counts()?);
-    queue.enqueue_journaled(event(1))?;
+    queue.enqueue_journaled(event(0))?;
     let report = queue.flush_batch_durable(&journal)?;
     check_drain(report);
     Ok(())
@@ -475,13 +475,13 @@ fn payload_gate_matches_flush_boundary_exactly() -> TestResult {
         .checked_sub(empty_size)
         .and_then(|remaining| remaining.checked_sub(2))
         .ok_or("payload cannot fit record metadata")?;
-    let fitting = checkpoint(1, exact_fit);
+    let fitting = checkpoint(0, exact_fit);
     check_encoded_size(postcard::experimental::serialized_size(&fitting)?, max);
     queue.enqueue_journaled(fitting)?;
     let report = queue.flush_batch_durable(&journal)?;
     check_drain(report);
 
-    let one_over = checkpoint(2, exact_fit.checked_add(1).ok_or("payload overflow")?);
+    let one_over = checkpoint(1, exact_fit.checked_add(1).ok_or("payload overflow")?);
     check_encoded_size(
         postcard::experimental::serialized_size(&one_over)?,
         max.checked_add(1).ok_or("payload overflow")?,

@@ -695,7 +695,7 @@
             .append_unfsynced(&e0)
             .map_err(|e| format!("append 0: {e}"))?;
         journal
-            .append_unfsynced(&e2)
+            .insert_event_unchecked(&e2)
             .map_err(|e| format!("append 2: {e}"))?;
 
         let result = journal.events_for_run(run);

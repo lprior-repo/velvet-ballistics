@@ -556,7 +556,7 @@ mod storage_tests {
             ];
 
             for ev in &events {
-                journal.append_journaled(ev)?;
+                journal.insert_event_unchecked(ev)?;
             }
 
             match journal.events_for_run(run) {

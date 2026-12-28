@@ -56,4 +56,7 @@ pub const MAX_SNAPSHOT_BYTES: u32 = 67_108_864;
 pub const MAX_BLOB_BYTES: u32 = 67_108_864;
 pub const MAX_INDEX_RECORD_BYTES: u32 = 1_024;
 pub const MAX_BATCH_COUNT: usize = 10_000;
+/// The most events one run may have. A start and a replay read 65,536 rows of a run, and
+/// its header is one of them.
+pub const MAX_RUN_EVENTS: u64 = 65_535;
 const _PAYLOAD_LEN_CONVERSION_MAX: u32 = 4_294_967_295;

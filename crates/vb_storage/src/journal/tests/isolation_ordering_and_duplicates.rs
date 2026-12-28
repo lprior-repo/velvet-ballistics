@@ -138,7 +138,7 @@ fn events_for_run_rejects_sequence_gap() -> crate::test_assertions::TestResult {
     let e0 = make_event(run, 0);
     let e2 = make_event(run, 2);
     journal.append_unfsynced(&e0)?;
-    journal.append_unfsynced(&e2)?;
+    journal.insert_event_unchecked(&e2)?;
 
     let result = journal.events_for_run(run);
     check_condition!(

@@ -67,9 +67,14 @@ proptest! {
     }
     #[test]
     fn ps001_duplicate_rejected(run in 1u64..1000u64, seq in 0u64..100u64) {
+        let run = fresh_scope() | run;
         let journal = shared_journal()?;
-        let event = make_event(fresh_scope() | run, seq);
+        let event = make_event(run, seq);
         let mut b1 = JournalWriteBatch::new(journal);
+        for earlier in 0..seq {
+            b1.append_event(&make_event(run, earlier))
+                .map_err(|error| TestCaseError::fail(format!("append failed: {error}")))?;
+        }
         b1.append_event(&event)
             .map_err(|error| TestCaseError::fail(format!("first append failed: {error}")))?;
         b1.commit()

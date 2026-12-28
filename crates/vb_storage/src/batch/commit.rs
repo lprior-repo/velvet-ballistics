@@ -42,6 +42,7 @@ impl<'j> JournalWriteBatch<'j> {
         if self.aborted {
             return Err(JournalError::BatchAborted);
         }
+        self.check_places()?;
         #[cfg(test)]
         if self.journal.consume_batch_commit_failure_for_test() {
             return Err(JournalError::Fjall(fjall::Error::Io(
@@ -52,6 +53,18 @@ impl<'j> JournalWriteBatch<'j> {
             (true, true) => self.journal.persist_strict()?,
             (true, false) => self.journal.disk.commit_synced(self.inner)?,
             (false, _) => self.inner.commit()?,
+        }
+        Ok(())
+    }
+
+    // The whole batch counts, so rows may be staged in any order.
+    fn check_places(&self) -> Result<(), JournalError> {
+        for &(run, seq) in &self.staged_event_keys {
+            let staged = seq.get().checked_sub(1).is_some_and(|previous| {
+                let row = (run, crate::types::EventSeq::new(previous));
+                self.staged_event_keys.contains(&row) || self.staged_snapshots.contains(&row)
+            });
+            self.journal.check_append_place(run, seq, staged)?;
         }
         Ok(())
     }
