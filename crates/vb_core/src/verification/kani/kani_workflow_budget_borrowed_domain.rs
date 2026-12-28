@@ -149,14 +149,14 @@ pub(super) fn check_admission(
     contract: &crate::workflow::ResourceContract,
 ) {
     use crate::budget::{BudgetTraversalError, WholeWorkflowBudget};
-    let result = WholeWorkflowBudget::compute_budget_local(nodes, entry, contract);
+    let result = WholeWorkflowBudget::try_small_budget(nodes, entry, contract);
     if nodes.is_empty() {
         assert!(
             matches!(result, Err(BudgetTraversalError::EntryOutOfBounds {entry: invalid}) if invalid==entry)
         );
     } else {
         assert!(
-            result.is_ok(),
+            matches!(result, Ok(Some(_))),
             "focused nonempty workflow has a valid entry and bounded edges"
         );
     }

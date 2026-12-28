@@ -69,54 +69,30 @@ fn two(first: Tag, second: Tag) -> Witness {
     }
 }
 
+fn tag(value: u8) -> Tag {
+    match value {
+        0 => Tag::Nop,
+        1 => Tag::Do,
+        2 => Tag::WaitUntil,
+        3 => Tag::WaitEvent,
+        4 => Tag::Ask,
+        _ => Tag::Finish,
+    }
+}
+
 pub(super) fn case_witness(case: u8) -> Witness {
+    // Decode the original 6 singletons and 6x6 row-major pairs before
+    // generating fields. Every selector above 42 still selects Finish/Finish.
     match case {
         0 => Witness {
             nodes: Nodes::Empty,
             entry: StepIdx::new(0),
             contract: kani::any(),
         },
-        1 => one(Tag::Nop),
-        2 => one(Tag::Do),
-        3 => one(Tag::WaitUntil),
-        4 => one(Tag::WaitEvent),
-        5 => one(Tag::Ask),
-        6 => one(Tag::Finish),
-        7 => two(Tag::Nop, Tag::Nop),
-        8 => two(Tag::Nop, Tag::Do),
-        9 => two(Tag::Nop, Tag::WaitUntil),
-        10 => two(Tag::Nop, Tag::WaitEvent),
-        11 => two(Tag::Nop, Tag::Ask),
-        12 => two(Tag::Nop, Tag::Finish),
-        13 => two(Tag::Do, Tag::Nop),
-        14 => two(Tag::Do, Tag::Do),
-        15 => two(Tag::Do, Tag::WaitUntil),
-        16 => two(Tag::Do, Tag::WaitEvent),
-        17 => two(Tag::Do, Tag::Ask),
-        18 => two(Tag::Do, Tag::Finish),
-        19 => two(Tag::WaitUntil, Tag::Nop),
-        20 => two(Tag::WaitUntil, Tag::Do),
-        21 => two(Tag::WaitUntil, Tag::WaitUntil),
-        22 => two(Tag::WaitUntil, Tag::WaitEvent),
-        23 => two(Tag::WaitUntil, Tag::Ask),
-        24 => two(Tag::WaitUntil, Tag::Finish),
-        25 => two(Tag::WaitEvent, Tag::Nop),
-        26 => two(Tag::WaitEvent, Tag::Do),
-        27 => two(Tag::WaitEvent, Tag::WaitUntil),
-        28 => two(Tag::WaitEvent, Tag::WaitEvent),
-        29 => two(Tag::WaitEvent, Tag::Ask),
-        30 => two(Tag::WaitEvent, Tag::Finish),
-        31 => two(Tag::Ask, Tag::Nop),
-        32 => two(Tag::Ask, Tag::Do),
-        33 => two(Tag::Ask, Tag::WaitUntil),
-        34 => two(Tag::Ask, Tag::WaitEvent),
-        35 => two(Tag::Ask, Tag::Ask),
-        36 => two(Tag::Ask, Tag::Finish),
-        37 => two(Tag::Finish, Tag::Nop),
-        38 => two(Tag::Finish, Tag::Do),
-        39 => two(Tag::Finish, Tag::WaitUntil),
-        40 => two(Tag::Finish, Tag::WaitEvent),
-        41 => two(Tag::Finish, Tag::Ask),
-        _ => two(Tag::Finish, Tag::Finish),
+        1..=6 => one(tag(case - 1)),
+        _ => {
+            let pair = case.min(42) - 7;
+            two(tag(pair / 6), tag(pair % 6))
+        }
     }
 }
