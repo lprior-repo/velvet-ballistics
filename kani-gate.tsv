@@ -306,8 +306,8 @@ vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_accepts_within_bound	5.
 vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_any_payload_when_max_zero	5.233	no	default
 vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_exactly_over_limit	4.903	no	default
 vb_ipc	kani_ipc_header_rejects_oversize::kani_ipc_header_rejects_oversize_payload	5.007	no	default
-vb_runtime	primitives::collect::kani_collect_verification::collect_page_bound_includes_limit	86.55	no	default
-vb_runtime	primitives::collect::kani_collect_verification::collect_page_pagination_bounds	137.3	no	default
+vb_runtime	primitives::collect::kani_collect_verification::collect_page_bound_includes_limit	1.52	no	default
+vb_runtime	primitives::collect::kani_collect_verification::collect_page_pagination_bounds	3.05	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	441.25	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	112.29	no	default
 vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	122.04	no	default
