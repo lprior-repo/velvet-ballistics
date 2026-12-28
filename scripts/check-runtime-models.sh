@@ -447,7 +447,7 @@ PROPERTY
     RecoveryProgress
 CFG
 
-check_model ShardOwnership 460 261 vb_runtime/tests/fixtures/shard_ownership.txt <<'CFG'
+check_model ShardOwnership 688 261 vb_runtime/tests/fixtures/shard_ownership.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     RunId = {1, 2, 4}
@@ -459,6 +459,7 @@ INVARIANTS
     NoPendingTransferConflict
     QueueMembership
 PROPERTIES
+    RollbackFIFO
     TransferConsistency
     EventuallySettled
 CFG
@@ -962,6 +963,8 @@ check_mutant HandlerSchedule FailsOnlyOutOfRoom 'a restart after a resume does n
     "s/^Drive == \/\\\\ Owed .*/Drive == \/\\\\ Owed \/\\\\ up' = TRUE \/\\\\ reply' = \"Ok\" \/\\\\ IF ~up \/\\\\ Times(\"refuse\") = 2 THEN held' = FALSE \/\\\\ ended' = \"Failed\" \/\\\\ rows' = [rows EXCEPT !.failed = 1] ELSE held' = TRUE \/\\\\ rows' = Handed \/\\\\ ended' = ended/"
 check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
     's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
+check_mutant ShardOwnership RollbackFIFO 'abort reverses a two-entry source' \
+    "s|queues' = queues$|queues' = [queues EXCEPT ![i] = IF Len(@) = 2 THEN <<@[2],@[1]>> ELSE @]|"
 check_mutant RunSlots CheckoutExclusive 'replace the owner at capacity' 's/IF held = 0 THEN r ELSE held/r/'
 check_mutant RunSlots CheckinLocal 'clear the other checkout' 's/IF held = r THEN 0 ELSE held/0/'
 check_mutant RunSlots Publication 'publish after refusal' 's/IF result < 4 THEN v ELSE value/v/'
