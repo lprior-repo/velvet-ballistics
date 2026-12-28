@@ -665,3 +665,4 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::borrowed_domain::focu
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::bridge::kani_harness_whole_workflow_budget_compute_domain_case_to_original	174.521	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::bridge::kani_harness_whole_workflow_budget_compute_domain_original_to_case	336.971	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::bridge::kani_harness_whole_workflow_budget_compute_domain_original_words_covered	133.615	yes	default
+vb_core	kani_reduce_repeat_invariants::frame_out_of_bounds_is_error	13.872	no	default
