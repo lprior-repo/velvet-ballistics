@@ -285,8 +285,8 @@ vb_ipc	kani_flag_validation::flag_roundtrip_small_masks	316.01	no	default
 vb_ipc	kani_flag_validation::flag_validate_small_mask	0.629	no	default
 vb_ipc	kani_flag_validation::flag_validate_zero_mask	0.674	no	default
 vb_ipc	kani_flag_validation::reserved_bits_all_commands	0.420	no	default
-vb_ipc	kani_flag_validation::decode_integration::decode_rejects_invalid_flags	6.829	no	default
-vb_ipc	kani_flag_validation::decode_integration::decode_roundtrip_valid_flags	6.277	no	default
+vb_ipc	kani_flag_validation::decode_integration::decode_rejects_invalid_flags	5.473	no	default
+vb_ipc	kani_flag_validation::decode_integration::decode_roundtrip_valid_flags	4.414	no	default
 vb_ipc	kani_flag_validation::decode_integration::model_flag_validation_no_panic	0.506	no	default
 vb_ipc	kani_flag_validation::decode_integration::model_invariant_disjoint_masks	0.158	no	default
 vb_ipc	kani_flag_validation::decode_integration::model_zero_flags_always_valid	0.441	no	default
