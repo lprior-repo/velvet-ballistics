@@ -45,7 +45,7 @@ impl Shard {
             });
         let result = self.drive_state(run, &mut state, self.step_budget_per_tick, &mut evidence);
         // A batch without room for one step would leave the failure alone in the journal.
-        if evidence.len() == 0
+        if evidence.is_failure_alone()
             && matches!(
                 result,
                 Ok(RuntimeSignal::Continue | RuntimeSignal::StepBudgetExhausted)

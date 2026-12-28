@@ -62,6 +62,10 @@ impl EvidenceCollector {
         }
     }
 
+    pub(crate) fn is_failure_alone(&self) -> bool {
+        self.failed.is_some() && self.events.is_empty()
+    }
+
     pub(crate) fn take_failure(&mut self) -> Option<FailedAction> {
         self.failed.take()
     }
