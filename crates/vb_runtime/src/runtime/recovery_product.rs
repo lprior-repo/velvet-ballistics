@@ -235,6 +235,9 @@ impl Runtime {
         replayed: Option<RuntimeResult<RecoveredSeedEvidence>>,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let retried = rows.retried_run()?;
+        if let Some(Err(refusal)) = &replayed {
+            return Err(refusal.clone());
+        }
         prefix.timer_rows_replayed = replayed.is_some()
             || Self::replay_rows_before_timer(
                 &prefix,
