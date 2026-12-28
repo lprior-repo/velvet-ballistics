@@ -93,7 +93,7 @@ vb_core	ids::kani_id_bounds::slot_idx_as_usize_returns_usize_from_u16	0.016	no	d
 vb_core	ids::kani_id_bounds::step_idx_as_usize_never_panics	203.92	no	default
 vb_core	ids::kani_id_bounds::step_idx_as_usize_returns_usize_from_u16	0.052	no	default
 vb_core	ids::kani_shard_index_bounds::shard_index_bounded	316.48	no	default
-vb_core	ids::kani_shard_index_bounds::shard_index_cover_boundaries	144.67	no	default
+vb_core	ids::kani_shard_index_bounds::shard_index_cover_boundaries	0.704	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_add_word_matches_rust_checked_add_for_all_u64	1.931	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_budget_field_widths_match_rust_domains	0.097	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_sub_word_matches_rust_checked_sub_for_all_u64	3.248	no	default
