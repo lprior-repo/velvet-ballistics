@@ -17,7 +17,7 @@ struct Server {
     clock: (Instant, u64),
 }
 
-fn retried_action() -> Check<vb_core::CompiledWorkflow> {
+fn retried_action(delay_ms: u64) -> Check<vb_core::CompiledWorkflow> {
     let mut parts = action_then_finish_workflow().ok_or("workflow")?.to_parts();
     let action = parts.nodes.first_mut().ok_or("no action")?;
     action.kind = CompiledNodeKind::Do {
@@ -26,7 +26,7 @@ fn retried_action() -> Check<vb_core::CompiledWorkflow> {
     };
     action.retry = Some(CompiledRetryPolicy {
         max_attempts: 3,
-        delay_ms: 100,
+        delay_ms,
     });
     parts.digest = WorkflowDigest::from_bytes([0; 32]);
     parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
@@ -49,8 +49,8 @@ fn open(dir: &tempfile::TempDir, refuse: &Arc<AtomicBool>) -> Check<(Arc<FjallJo
     Ok((db, Runtime::new(NonZeroUsize::MIN, config, journal)?))
 }
 
-fn first_attempt() -> Check<Server> {
-    let workflow = retried_action()?;
+fn first_attempt(delay_ms: u64) -> Check<Server> {
+    let workflow = retried_action(delay_ms)?;
     let contract = ActionContract {
         required_capabilities: Box::default(),
         ..action_contract(ACTION, 1, 1)
@@ -164,7 +164,8 @@ fn observe(server: &Server, reply: &str) -> Check<String> {
         other => return Err(format!("ticket and timer {other:?}").into()),
     };
     Ok(format!(
-        "{reply}|{phase}|{}{}{}{failed}{finished}",
+        "{reply}|{phase}|{}{}{}{}{failed}{finished}",
+        count(|row| matches!(row, JournalEvent::ActionFailedEvent { .. })),
         count(|row| matches!(row, JournalEvent::RetryTimerScheduled { .. })),
         count(|row| matches!(row, JournalEvent::WaitResolvedEvent { .. })),
         count(|row| matches!(row, JournalEvent::ActionScheduledTicket { .. })),
@@ -204,6 +205,15 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
             }
             _ => return Err("unknown operation".into()),
         };
+        let trace = server.runtime.drain_trace();
+        let traced = |wanted: fn(&TraceEvent) -> bool| trace.iter().filter(|e| wanted(e)).count();
+        let failures = traced(|event| {
+            let code = ActionFailureCode::Timeout;
+            matches!(event, TraceEvent::ActionFailed { run: RUN, step: StepIdx::ZERO, code: seen } if *seen == code)
+        });
+        let results = traced(|event| matches!(event, TraceEvent::ActionCompleted { run: RUN, .. }));
+        assert_eq!(failures, usize::from(op == "fail"), "{op}");
+        assert_eq!(results, usize::from(op == "complete"), "{op}");
         let seen = observe(&server, reply)?;
         Ok((server, seen))
     })
@@ -212,6 +222,19 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 #[test]
 fn delayed_retry_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/delayed_retry.txt");
-    assert_eq!(replay(rows, first_attempt, step)?, 164);
+    let walked = replay(
+        rows,
+        || Ok(None),
+        |server: Option<Server>, op| {
+            let (server, op) = match (server, op.split_once(':')) {
+                (Some(server), None) => (server, op),
+                (None, Some(("wait", op))) => (first_attempt(100)?, op),
+                (None, Some(("now", op))) => (first_attempt(0)?, op),
+                _ => return Err("path without a case".into()),
+            };
+            step(server, op).map(|(server, seen)| (Some(server), seen))
+        },
+    )?;
+    assert_eq!(walked, 222);
     Ok(())
 }

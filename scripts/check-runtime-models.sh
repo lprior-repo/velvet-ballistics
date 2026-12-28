@@ -681,9 +681,9 @@ PROPERTIES LateAnswerIsHarmless DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model DelayedRetry 397 394 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+check_model DelayedRetry 505 502 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce
+INVARIANTS TypeOK OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
 CHECK_DEADLOCK FALSE
 CFG
@@ -868,7 +868,11 @@ check_mutant DelayedRetry ExpiredStaysDue 'a restart forgets that the timer was 
 check_mutant DelayedRetry OneTicketPerResolution 'a late report issues another ticket' \
     "s/reply' = \"Late\" \/\\\\ UNCHANGED <<phase, attempt, due, rows>>/reply' = \"Late\" \/\\\\ rows' = [rows EXCEPT !.A = @ + 1] \/\\\\ UNCHANGED <<phase, attempt, due>>/"
 check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'the last attempt is never made' \
-    's/IF attempt < MaxAttempts$/IF attempt < MaxAttempts - 1/'
+    's/CASE attempt = MaxAttempts ->/CASE attempt >= MaxAttempts - 1 ->/'
+check_mutant DelayedRetry FailuresAreWritten 'a delayed retry is journaled without the failure before it' \
+    's/!.X = @ + 1, !.T = @ + 1/!.T = @ + 1/'
+check_mutant DelayedRetry OneTicketPerResolution 'an immediate retry writes no ticket' \
+    's/!.X = @ + 1, !.A = @ + 1/!.X = @ + 1/'
 check_mutant DelayedRetry EndsOnce 'a completed action can complete again' \
     "s/\/\\\\ phase' = \"Finished\"/\/\\\\ phase' = phase/"
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \

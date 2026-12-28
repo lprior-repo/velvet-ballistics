@@ -4,33 +4,37 @@ EXTENDS Naturals, Sequences, TLC
 \* One action that may be tried three times, 100 ms apart. A failure writes its
 \* row together with the timer; when the timer is due, one batch resolves it and
 \* issues the next ticket. The journal can refuse either batch, the server can
-\* die, and a worker can still report on a ticket that was replaced.
+\* die, and a worker can still report on a ticket that was replaced. Without a delay
+\* (wait = FALSE) one batch holds the failure and the next ticket, and no timer is set.
 MaxAttempts == 3
 
-VARIABLES phase, attempt, due, rows, log, reply
-vars == <<phase, attempt, due, rows, log, reply>>
+VARIABLES wait, phase, attempt, due, rows, log, reply
+vars == <<wait, phase, attempt, due, rows, log, reply>>
 
-\* T timers, W resolutions, A tickets, F run failures, S run successes.
-Init == /\ phase = "Acting" /\ attempt = 1 /\ due = FALSE
-        /\ rows = [T |-> 0, W |-> 0, A |-> 1, F |-> 0, S |-> 0]
+\* X failures of the action, T timers, W resolutions, A tickets, F run failures, S run successes.
+Init == /\ wait \in BOOLEAN /\ phase = "Acting" /\ attempt = 1 /\ due = FALSE
+        /\ rows = [X |-> 0, T |-> 0, W |-> 0, A |-> 1, F |-> 0, S |-> 0]
         /\ log = <<>> /\ reply = "-"
 
 RECURSIVE Text(_)
 Text(ops) == IF Len(ops) = 1 THEN Head(ops) ELSE Head(ops) \o "," \o Text(Tail(ops))
 Times(op) == Len(SelectSeq(log, LAMBDA other : other = op))
-Step(op) == /\ log' = Append(log, op)
-            /\ PrintT("VBROW:" \o Text(log') \o "|" \o reply' \o "|" \o phase'
+Step(op) == /\ log' = Append(log, op) /\ UNCHANGED wait
+            /\ PrintT("VBROW:" \o (IF wait THEN "wait:" ELSE "now:") \o Text(log') \o "|" \o reply' \o "|" \o phase'
                       \o (IF phase' = "Acting" THEN ToString(attempt') ELSE "") \o "|"
-                      \o ToString(rows'.T) \o ToString(rows'.W) \o ToString(rows'.A)
+                      \o ToString(rows'.X) \o ToString(rows'.T) \o ToString(rows'.W) \o ToString(rows'.A)
                       \o ToString(rows'.F) \o ToString(rows'.S))
 \* A refusal and a crash can meet in one history; a late report comes alone.
 Refusals == Times("refuse-fail") + Times("refuse-tick")
 Calm == Times("late") = 0
 
-Fail == /\ phase = "Acting" /\ reply' = "Ok" /\ UNCHANGED <<attempt, due>>
-        /\ IF attempt < MaxAttempts
-           THEN phase' = "Waiting" /\ rows' = [rows EXCEPT !.T = @ + 1]
-           ELSE phase' = "Failed" /\ rows' = [rows EXCEPT !.F = @ + 1]
+Fail == /\ phase = "Acting" /\ reply' = "Ok" /\ UNCHANGED due
+        /\ CASE attempt = MaxAttempts -> /\ phase' = "Failed" /\ UNCHANGED attempt
+                                         /\ rows' = [rows EXCEPT !.X = @ + 1, !.F = @ + 1]
+             [] attempt < MaxAttempts /\ wait -> /\ phase' = "Waiting" /\ UNCHANGED attempt
+                                                 /\ rows' = [rows EXCEPT !.X = @ + 1, !.T = @ + 1]
+             [] OTHER -> /\ UNCHANGED phase /\ attempt' = attempt + 1
+                         /\ rows' = [rows EXCEPT !.X = @ + 1, !.A = @ + 1]
         /\ Step("fail")
 Complete == /\ phase = "Acting" /\ reply' = "Ok" /\ phase' = "Finished"
             /\ rows' = [rows EXCEPT !.S = @ + 1] /\ UNCHANGED <<attempt, due>> /\ Step("complete")
@@ -50,15 +54,16 @@ Crash == /\ Calm /\ Times("crash") = 0 /\ due' = due
 Late == /\ Calm /\ Refusals + Times("crash") = 0 /\ rows.A + rows.T > 1 /\ phase \in {"Acting", "Waiting"}
         /\ reply' = "Late" /\ UNCHANGED <<phase, attempt, due, rows>> /\ Step("late")
 
-Next == \/ Fail \/ (Times("expire") + Refusals + Times("crash") > 0 /\ Complete) \/ Expire \/ Tick \/ Crash \/ Late
+Next == \/ Fail \/ (Times(IF wait THEN "expire" ELSE "fail") + Refusals + Times("crash") > 0 /\ Complete) \/ Expire \/ Tick \/ Crash \/ Late
         \/ Refuse("refuse-fail", phase = "Acting") \/ Refuse("refuse-tick", due)
 Spec == Init /\ [][Next]_vars /\ WF_vars(Tick)
 
-TypeOK == /\ phase \in {"Acting", "Waiting", "Failed", "Finished"} /\ attempt \in 1..MaxAttempts
+TypeOK == /\ wait \in BOOLEAN /\ phase \in {"Acting", "Waiting", "Failed", "Finished"} /\ attempt \in 1..MaxAttempts
           /\ due \in BOOLEAN /\ (due => phase = "Waiting")
 
 \* Counted in the journal and in what happened outside, not in the phase.
-OneTicketPerResolution == rows.A = rows.W + 1 /\ rows.A <= MaxAttempts
+OneTicketPerResolution == rows.A <= MaxAttempts /\ rows.A = 1 + (IF wait THEN rows.W ELSE rows.X - rows.F)
+FailuresAreWritten == rows.X = Times("fail")
 EveryDelayRunsOut == rows.W <= rows.T /\ rows.T <= rows.W + 1 /\ rows.W <= Times("expire")
 \* Every expiry that no ticket has answered yet still makes the timer due.
 ExpiredStaysDue == Times("expire") > rows.W => due
