@@ -70,8 +70,10 @@ fn fingerprint_binds_schema_path_content_order_and_inventory() -> Result<(), Cas
         "error.rs",
         "github.rs",
         "lib.rs",
+        "limit_policy.rs",
         "limits.rs",
         "observation.rs",
+        "projection_policy.rs",
         "request.rs",
         "request_profile.rs",
         "transport.rs",
@@ -84,6 +86,7 @@ fn fingerprint_binds_schema_path_content_order_and_inventory() -> Result<(), Cas
         "local_conformance_suite.rs",
         "local_conformance_fingerprint.rs",
         "transport/body.rs",
+        "transport/origin_policy.rs",
         "local_conformance_cases_tests.rs",
     ];
     assert_eq!(
