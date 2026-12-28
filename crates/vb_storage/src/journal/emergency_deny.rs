@@ -2,6 +2,9 @@
 
 use crate::error::JournalError;
 
+mod marker;
+use marker::Marker;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EmergencyDenyState {
     Inactive,
@@ -16,24 +19,18 @@ pub(crate) const EMERGENCY_DENY_ACTIVE_MARKER: [u8; 1] = [EMERGENCY_DENY_VERSION
 
 impl crate::journal::FjallJournal {
     pub fn emergency_deny_state(&self) -> Result<EmergencyDenyState, JournalError> {
-        let result = self
+        let row = self
             .emergency_deny
             .get(EMERGENCY_DENY_KEY)
             .map_err(JournalError::Fjall)?;
-        let value = match result {
-            Some(v) => v,
-            None => return Ok(EmergencyDenyState::Inactive),
-        };
-        if value.len() != 1 {
-            return Err(JournalError::EmergencyDenyMarkerMalformed);
+        match marker::read(row.as_deref(), EMERGENCY_DENY_VERSION) {
+            Marker::Missing => Ok(EmergencyDenyState::Inactive),
+            Marker::Active => Ok(EmergencyDenyState::Active),
+            Marker::Malformed => Err(JournalError::EmergencyDenyMarkerMalformed),
+            Marker::OtherVersion(version) => {
+                Err(JournalError::EmergencyDenyMarkerUnsupportedVersion { version })
+            }
         }
-        let version = *value
-            .first()
-            .ok_or(JournalError::EmergencyDenyMarkerMalformed)?;
-        if version != EMERGENCY_DENY_VERSION {
-            return Err(JournalError::EmergencyDenyMarkerUnsupportedVersion { version });
-        }
-        Ok(EmergencyDenyState::Active)
     }
 
     pub fn activate_emergency_deny(&self) -> Result<EmergencyDenyState, JournalError> {

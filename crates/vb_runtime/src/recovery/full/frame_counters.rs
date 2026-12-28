@@ -8,6 +8,9 @@ use crate::{RuntimeError, RuntimeResult};
 #[path = "parallel_ledger.rs"]
 mod parallel_ledger;
 use parallel_ledger::Lanes;
+#[path = "step_charge.rs"]
+mod step_charge;
+use step_charge::{At, Kind, Row, Stage};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RecoveredFrameCounters {
@@ -67,18 +70,6 @@ impl RecoveredFrameCounters {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Phase {
-    Ready,
-    Started(StepIdx),
-    Action(ActionTicket),
-    Asking(StepIdx),
-    Answered(StepIdx),
-    Waiting(StepIdx),
-    OpenWaitStart(StepIdx),
-    RoutedFailure(StepIdx),
-}
-
 #[derive(Clone, Copy)]
 enum AccountingScope {
     Summary,
@@ -101,16 +92,7 @@ fn journaled_counters(
     else {
         return None;
     };
-    let mut ledger = Ledger {
-        state: Phase::Ready,
-        executed: 0,
-        epoch: 1,
-        failed: false,
-        scope,
-        parallel: 0,
-        groups: Vec::new(),
-        failed_action: None,
-    };
+    let mut ledger = Ledger::new(scope);
     for event in tail {
         ledger.observe(event, plan)?;
     }
@@ -135,7 +117,8 @@ impl OpenGroup {
 }
 
 struct Ledger {
-    state: Phase,
+    at: At,
+    ticket: Option<ActionTicket>,
     executed: u64,
     epoch: u16,
     failed: bool,
@@ -146,6 +129,23 @@ struct Ledger {
 }
 
 impl Ledger {
+    fn new(scope: AccountingScope) -> Self {
+        Self {
+            at: At {
+                stage: Stage::Ready,
+                step: 0,
+            },
+            ticket: None,
+            executed: 0,
+            epoch: 1,
+            failed: false,
+            scope,
+            parallel: 0,
+            groups: Vec::new(),
+            failed_action: None,
+        }
+    }
+
     fn observe(&mut self, event: &E, plan: &CompiledWorkflow) -> Option<()> {
         if let E::RetryCheckpoint { attempt, .. } = event {
             if !self.failed || self.epoch.checked_add(1) != Some(*attempt) {
@@ -161,39 +161,68 @@ impl Ledger {
         {
             return None;
         }
-        if let E::AskTimedOutEvent { step, .. } = event {
-            return self.ask_timed_out(*step);
-        }
-        if matches!(event, E::RunFailedEvent { .. }) && self.state == Phase::Ready {
+        if matches!(event, E::RunFailedEvent { .. }) && self.at.stage == Stage::Ready {
             self.failed = true;
-        } else {
-            let (state, charge) = self
-                .state
-                .transition(event, plan, self.executed, self.scope)?;
-            self.executed = self.executed.checked_add(u64::from(charge))?;
-            self.state = state;
-            self.observe_lanes(event, plan)?;
+            return Some(());
         }
-        Some(())
+        let (step, row) = self.read(event, plan)?;
+        let (at, charge) = step_charge::after(self.at, step.get(), row)?;
+        self.executed = step_charge::count(self.executed, charge)?;
+        self.at = at;
+        if let E::ActionScheduledTicket { ticket, .. } = event {
+            self.ticket = Some(*ticket);
+        }
+        self.observe_lanes(event, plan)
     }
 
-    /// A timed-out ask is not charged, like a failed action: a retry asks again.
-    fn ask_timed_out(&mut self, step: StepIdx) -> Option<()> {
-        if self.state != Phase::Asking(step) {
-            return None;
-        }
-        self.executed = self.executed.checked_sub(1)?;
-        self.state = Phase::Ready;
-        Some(())
+    /// The row as the kernel sees it, or nothing when it has no place in an
+    /// accepted run.
+    fn read(&self, event: &E, plan: &CompiledWorkflow) -> Option<(StepIdx, Row)> {
+        let kind = |step| kind_of(step, plan, self.scope);
+        Some(match event {
+            E::StepStarted { step, .. } => (*step, Row::Started(kind(*step)?)),
+            E::StepSucceeded { step, .. } => (*step, Row::Succeeded(kind(*step)?)),
+            E::StepFailed { step, .. } => (*step, Row::Failed(failure_handler(*step, plan))),
+            E::AskScheduledEvent { step, .. } => (*step, Row::Asked(kind(*step)?)),
+            E::AskAnsweredEvent { step, .. } => (*step, Row::Answered),
+            E::AskTimedOutEvent { step, .. } => (*step, Row::AskTimedOut),
+            E::WaitScheduledEvent { step, .. } => (*step, Row::WaitScheduled(kind(*step)?)),
+            E::WaitResolvedEvent { step, .. } => (*step, Row::WaitResolved(kind(*step)?)),
+            E::RetryTimerScheduled { .. } => (StepIdx::ZERO, Row::RetryTimer),
+            event if accounting_neutral(event) => (StepIdx::ZERO, Row::Neutral),
+            _ => return self.read_action(event, plan),
+        })
+    }
+
+    fn read_action(&self, event: &E, plan: &CompiledWorkflow) -> Option<(StepIdx, Row)> {
+        Some(match event {
+            E::ActionScheduledTicket { ticket, .. } => {
+                let planned = matches!(plan.node(ticket.step)?.kind, K::Do { action, .. } if action == ticket.action);
+                let fits = planned && self.scope.matches_dispatch_charge(*ticket, self.executed);
+                (ticket.step, Row::Dispatched(fits))
+            }
+            E::ActionCompletedEnvelope { ticket, .. } => {
+                (ticket.step, Row::Completed(self.ticket == Some(*ticket)))
+            }
+            E::ActionFailedEvent {
+                step,
+                action,
+                attempt,
+                ..
+            } => {
+                let dispatched = self.ticket.map(|t| (t.step, t.action, t.attempt));
+                let same = dispatched == Some((*step, *action, *attempt));
+                (*step, Row::ActionFailed(same))
+            }
+            _ => return None,
+        })
     }
 
     fn observe_lanes(&mut self, event: &E, plan: &CompiledWorkflow) -> Option<()> {
         match event {
             E::StepSucceeded { step, .. } => self.observe_group(*step, plan)?,
-            E::StepFailed { step, .. } => {
-                if let Phase::RoutedFailure(handler) = self.state {
-                    self.abandon_groups(*step, handler)?;
-                }
+            E::StepFailed { step, .. } if self.at.stage == Stage::Routed => {
+                self.abandon_groups(*step, StepIdx::new(self.at.step))?;
             }
             E::StepStarted { step, .. } => {
                 if let Some(failed) = self.failed_action.take()
@@ -242,13 +271,9 @@ impl Ledger {
     }
 
     fn at_cut(&self, events: &[E], plan: &CompiledWorkflow) -> Option<u64> {
-        let executed = self.executed;
-        match self.state {
-            Phase::OpenWaitStart(_) => executed.checked_add(1),
-            Phase::Started(step) if !is_routed_handler_start(events, plan, step) => None,
-            Phase::Answered(_) | Phase::RoutedFailure(_) => None,
-            _ => Some(executed),
-        }
+        let handler_next = matches!(self.at.stage, Stage::Started)
+            && is_routed_handler_start(events, plan, StepIdx::new(self.at.step));
+        step_charge::at_cut(self.at.stage, self.executed, handler_next)
     }
 }
 
@@ -282,148 +307,6 @@ fn is_routed_handler_start(events: &[E], plan: &CompiledWorkflow, started: StepI
             .is_some_and(|route| route.handler == started)
 }
 
-impl Phase {
-    fn transition(
-        self,
-        event: &E,
-        plan: &CompiledWorkflow,
-        executed: u64,
-        scope: AccountingScope,
-    ) -> Option<(Self, bool)> {
-        match event {
-            E::StepStarted { step, .. }
-                if self == Self::Ready || self == Self::RoutedFailure(*step) =>
-            {
-                Self::start(*step, plan, scope)
-            }
-            E::StepSucceeded { step, .. } => self.success(*step, plan, scope),
-            E::ActionScheduledTicket { .. }
-            | E::ActionCompletedEnvelope { .. }
-            | E::ActionFailedEvent { .. } => self.action(event, plan, executed, scope),
-            E::RetryTimerScheduled { .. } if self == Self::Ready => Some((self, false)),
-            event if accounting_neutral(event) => Some((self, false)),
-            E::StepFailed { step, .. } => Some((self.routed_failure(*step, plan)?, true)),
-            _ => self.suspension(event, plan),
-        }
-    }
-
-    fn action(
-        self,
-        event: &E,
-        plan: &CompiledWorkflow,
-        executed: u64,
-        scope: AccountingScope,
-    ) -> Option<(Self, bool)> {
-        match event {
-            E::ActionScheduledTicket { ticket, .. }
-                if self == Self::Started(ticket.step)
-                    && matches!(plan.node(ticket.step)?.kind, K::Do { action, .. } if action == ticket.action)
-                    && scope.matches_dispatch_charge(*ticket, executed) =>
-            {
-                Some((Self::Action(*ticket), false))
-            }
-            E::ActionCompletedEnvelope { ticket, .. } if self == Self::Action(*ticket) => {
-                Some((Self::Ready, true))
-            }
-            E::ActionFailedEvent {
-                step,
-                action,
-                attempt,
-                ..
-            } if matches!(self, Self::Action(t) if (t.step, t.action, t.attempt) == (*step, *action, *attempt)) => {
-                Some((Self::Ready, false))
-            }
-            _ => None,
-        }
-    }
-
-    fn suspension(self, event: &E, plan: &CompiledWorkflow) -> Option<(Self, bool)> {
-        match event {
-            E::AskScheduledEvent { step, .. }
-                if self == Self::Started(*step)
-                    && matches!(plan.node(*step)?.kind, K::Ask { .. }) =>
-            {
-                Some((Self::Asking(*step), true))
-            }
-            E::AskAnsweredEvent { step, .. } if self == Self::Asking(*step) => {
-                Some((Self::Answered(*step), false))
-            }
-            E::WaitScheduledEvent { step, .. }
-                if self == Self::Started(*step)
-                    && matches!(
-                        plan.node(*step)?.kind,
-                        K::WaitUntil { .. } | K::WaitEvent { .. }
-                    ) =>
-            {
-                Some((Self::Waiting(*step), true))
-            }
-            _ => self.wait_outcome(event, plan),
-        }
-    }
-
-    /// A step that failed by itself and whose handler continues the run. The engine charges
-    /// the failed step when it routes to the handler.
-    fn routed_failure(self, step: StepIdx, plan: &CompiledWorkflow) -> Option<Self> {
-        let node = plan.node(step)?;
-        let active = self == Self::Started(step) || self == Self::OpenWaitStart(step);
-        (active && vb_core::engine::routes_step_failure(&node.kind)).then_some(())?;
-        node.routing.error.handler().map(Self::RoutedFailure)
-    }
-
-    fn wait_outcome(self, event: &E, plan: &CompiledWorkflow) -> Option<(Self, bool)> {
-        match event {
-            E::WaitResolvedEvent { step, .. } if self == Self::OpenWaitStart(*step) => {
-                Some((Self::Ready, true))
-            }
-            E::WaitResolvedEvent { step, .. } if self == Self::Waiting(*step) => {
-                Some((Self::Ready, false))
-            }
-            E::WaitResolvedEvent { step, .. }
-                if self == Self::Started(*step)
-                    && matches!(plan.node(*step)?.kind, K::Do { .. }) =>
-            {
-                Some((self, false))
-            }
-            _ => None,
-        }
-    }
-
-    fn start(
-        step: StepIdx,
-        plan: &CompiledWorkflow,
-        scope: AccountingScope,
-    ) -> Option<(Self, bool)> {
-        match &plan.node(step)?.kind {
-            K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => {
-                Some((Self::OpenWaitStart(step), false))
-            }
-            K::Do { .. } | K::WaitUntil { .. } | K::Ask { .. } | K::WaitEvent { .. } => {
-                Some((Self::Started(step), false))
-            }
-            kind if scope.unit_success(kind) => Some((Self::Started(step), false)),
-            _ => None,
-        }
-    }
-
-    fn success(
-        self,
-        step: StepIdx,
-        plan: &CompiledWorkflow,
-        scope: AccountingScope,
-    ) -> Option<(Self, bool)> {
-        match self {
-            Self::Answered(active) if active == step => Some((Self::Ready, false)),
-            Self::Action(ticket) if ticket.step == step => Some((Self::Ready, true)),
-            Self::Started(active)
-                if active == step && scope.unit_success(&plan.node(step)?.kind) =>
-            {
-                Some((Self::Ready, true))
-            }
-            _ => None,
-        }
-    }
-}
-
 impl AccountingScope {
     fn matches_dispatch_charge(self, ticket: ActionTicket, executed: u64) -> bool {
         ticket.seq.get() == executed || (matches!(self, Self::Summary) && ticket.attempt != 1)
@@ -450,6 +333,25 @@ impl AccountingScope {
             _ => matches!(self, Self::RetryTimerCheckpoint),
         }
     }
+}
+
+/// What the plan says about a step.
+fn kind_of(step: StepIdx, plan: &CompiledWorkflow, scope: AccountingScope) -> Option<Kind> {
+    Some(match &plan.node(step)?.kind {
+        K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => Kind::OpenWait,
+        K::WaitUntil { .. } | K::WaitEvent { .. } => Kind::Wait,
+        K::Do { .. } => Kind::Action,
+        K::Ask { .. } => Kind::Ask,
+        kind if scope.unit_success(kind) => Kind::Unit,
+        _ => Kind::Unproven,
+    })
+}
+
+/// The handler that continues the run when this step fails by itself.
+fn failure_handler(step: StepIdx, plan: &CompiledWorkflow) -> Option<u16> {
+    let node = plan.node(step)?;
+    vb_core::engine::routes_step_failure(&node.kind).then_some(())?;
+    node.routing.error.handler().map(StepIdx::get)
 }
 
 fn accounting_neutral(event: &E) -> bool {

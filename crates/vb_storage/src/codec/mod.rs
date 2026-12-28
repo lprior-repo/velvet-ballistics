@@ -9,7 +9,7 @@ use crate::{
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-mod sequence;
+pub(crate) mod sequence;
 
 pub(crate) mod envelope;
 pub(crate) mod header;

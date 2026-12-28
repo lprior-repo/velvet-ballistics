@@ -12,6 +12,7 @@ mod parallel_capacity;
 mod rearm_bounds;
 mod transition;
 pub use checkpoint::{CheckpointStepState, RunFrameCheckpointV1, RunFrameCheckpointV1Error};
+use parallel_capacity::Room;
 pub use transition::{StepState, is_valid_step_state_transition};
 
 #[derive(Debug, Clone, PartialEq, Eq)]

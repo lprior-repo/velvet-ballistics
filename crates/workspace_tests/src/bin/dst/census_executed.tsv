@@ -218,7 +218,6 @@ runtime::tests::scenarios::submission_model::submission_model_replays_tlc_comman
 runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	vb_runtime/shard/fixed_timers.rs::AdmittedTimers::commit
 runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	vb_runtime/shard/fixed_timers.rs::AdmittedTimers::insert
 runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	vb_runtime/shard/fixed_timers.rs::AdmittedTimers::remove
-runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	vb_runtime/shard/fixed_timers.rs::AdmittedTimers::rotate_replace
 server::dispatch_model::ipc_dispatch_replays_tlc_inputs	vb_ipc/server/dispatch.rs::dispatch_command_with_resolver
 server::dispatch_model::ipc_dispatch_replays_tlc_inputs	vb_ipc/server/dispatch.rs::dispatch_external_command
 server::dispatch_model::ipc_dispatch_replays_tlc_inputs	vb_ipc/server/handlers/command.rs::handle_answer_ask

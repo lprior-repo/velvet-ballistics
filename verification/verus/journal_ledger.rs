@@ -52,4 +52,23 @@ fn write(batches: &[(u64, u64)], budget: Option<u64>) -> (out: (Vec<u64>, u64))
     (starts, bytes)
 }
 
+/// The timer of a retry with a delay. Its deadline is the start plus the delay,
+/// so recovery finds the delay of the plan again in the difference. The bytes
+/// that its checkpoint names are those of the run with both rows, the failure
+/// and the timer, whether they are counted together or one after the other.
+fn retry_timer(now: u64, delay: u64, held: u64, failed: u64, timer: u64) -> (out: Option<(u64, u64)>)
+    ensures match out {
+        Some((deadline, bytes)) => deadline - now == delay && bytes == held + failed + timer,
+        None => now + delay > u64::MAX || held + failed + timer > u64::MAX,
+    },
+{
+    let deadline = journal_ledger::advance(now, delay)?;
+    let both = journal_ledger::advance(failed, timer)?;
+    let bytes = journal_ledger::advance(held, both)?;
+    let first = journal_ledger::advance(held, failed)?;
+    let second = journal_ledger::advance(first, timer)?;
+    assert(second == bytes);
+    Some((deadline, bytes))
+}
+
 }

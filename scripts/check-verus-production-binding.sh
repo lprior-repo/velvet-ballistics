@@ -200,7 +200,7 @@ verify_kernel value_store_invariant vb_core/src/value_store.rs vb_core/src/value
     arena_cap::has_room insert_each
 verify_kernel step_offset vb_core/src/ids/mod.rs vb_core/src/ids/offset.rs offset::forward walk
 verify_kernel replay_sequence vb_storage/src/codec/mod.rs vb_storage/src/codec/sequence.rs \
-    sequence::judge sequence::successor replay
+    sequence::judge sequence::successor sequence::one_number replay read_journal read_history
 verify_kernel idempotency_decision vb_storage/src/admission.rs vb_storage/src/admission/repeat_safety.rs \
     repeat_safety::admits admit_artifact
 verify_kernel recovery_verification vb_storage/src/recovery/types/mod.rs \
@@ -237,7 +237,7 @@ verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_ga
 verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/engine/retry_math/backoff.rs \
     backoff::doubled backoff::tries backoff::next_try delay walk
 verify_kernel journal_ledger vb_runtime/src/shard/mod.rs vb_runtime/src/shard/journal_ledger.rs \
-    journal_ledger::advance journal_ledger::over_budget write
+    journal_ledger::advance journal_ledger::over_budget write retry_timer
 verify_kernel run_limits vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_limits.rs \
     run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on attempts_allowed run
 verify_kernel migration_merge vb_runtime/src/shard/types/migration/index_plan.rs vb_runtime/src/shard/types/migration/merge_kernel.rs \
@@ -268,6 +268,30 @@ verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/bou
     boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire settle no_question_waits_forever retry
 verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_table.rs \
     run_table::held run_table::has_room serve closed
+verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/budget_cover.rs \
+    budget_cover::covers budget_cover::judge one_short_limit_stops recover
+verify_kernel step_charge vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/step_charge.rs \
+    step_charge::begun step_charge::went_on step_charge::after step_charge::count step_charge::at_cut recover a_wait_counts_on_entry
+verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.rs vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover
+verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
+    wrapped_step::answers_for find
+verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \
+    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place
+verify_kernel succession vb_runtime/src/runtime/recovery_product/immediate_retry.rs vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
+    succession::follows retries
+verify_kernel reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
+    reschedule_kernel::schedules reschedule_kernel::carries_on newest reschedule
+verify_kernel emergency_deny vb_storage/src/journal/emergency_deny.rs vb_storage/src/journal/emergency_deny/marker.rs \
+    marker::read stays off
+verify_kernel artifact_numbers vb_storage/src/journal/artifact_acceptance.rs vb_storage/src/journal/artifact_acceptance/numbering.rs \
+    numbering::last_issued numbering::next_number accept
+verify_kernel generation_floor vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_floor.rs \
+    generation_floor::raise generation_floor::of_run generation_floor::retire generation_floor::still_counts insert step serve late_fire
+verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_capacity.rs \
+    parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
+verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
+    frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

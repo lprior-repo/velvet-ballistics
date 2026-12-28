@@ -975,7 +975,7 @@ verus_registry:
     production: crates/vb_core/src/workflow/step_edge.rs
 
   - id: PO-VERUS-048
-    description: "Replay accepts rows only of the asked run and with sequence numbers that rise by one from the first."
+    description: "Both replay readers accept rows only of one run, with numbers that rise by one from the first and never reach the largest, and a stored row says one number in its key, envelope and event."
     verus: verification/verus/replay_sequence.rs
     production: crates/vb_storage/src/codec/sequence.rs
 
@@ -1040,7 +1040,7 @@ verus_registry:
     production: crates/vb_runtime/src/engine/retry_math/backoff.rs
 
   - id: PO-VERUS-061
-    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. The size of a batch is the caller's input."
+    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. A retry timer is due its delay after its start, and its checkpoint names the bytes of the run with both rows. The size of a batch is the caller's input."
     verus: verification/verus/journal_ledger.rs
     production: crates/vb_runtime/src/shard/journal_ledger.rs
 
@@ -1114,7 +1114,7 @@ verus_registry:
     verus: verification/verus/queue_depth.rs
     production: crates/vb_runtime/src/shard/queue_depth.rs
 
-  - id: PO-VERUS-085
+  - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs
     production: crates/vb_runtime/src/shard/await_deadline.rs
@@ -1163,6 +1163,66 @@ verus_registry:
     description: "A shard never holds more runs than its capacity, at rest or out for a step"
     verus: verification/verus/run_table.rs
     production: crates/vb_runtime/src/shard/run_table.rs
+
+  - id: PO-VERUS-085
+    description: "A recovered run goes on exactly while its plan needs no limit above the recorded one and its run time is neither zero nor longer"
+    verus: verification/verus/budget_cover.rs
+    production: crates/vb_runtime/src/recovery/full/admission/budget_cover.rs
+
+  - id: PO-VERUS-086
+    description: "The executed count of a rebuilt frame is the number of steps that ran, each once, at every cut of the journal, and a wait counts where it is entered"
+    verus: verification/verus/step_charge.rs
+    production: crates/vb_runtime/src/recovery/full/step_charge.rs
+
+  - id: PO-VERUS-087
+    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done"
+    verus: verification/verus/handler_reach.rs
+    production: crates/vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs
+
+  - id: PO-VERUS-088
+    description: "A failure goes to a handler exactly when a node of the plan names it for that step"
+    verus: verification/verus/wrapped_step.rs
+    production: crates/vb_core/src/engine/action_failure_route/wrapped_step.rs
+
+  - id: PO-VERUS-089
+    description: "The timers of a shard stay in the order of deadline and run, one for each run, none is lost, and the first is the earliest"
+    verus: verification/verus/timer_table.rs
+    production: crates/vb_runtime/src/shard/timer_table.rs
+
+  - id: PO-VERUS-090
+    description: "The attempts of an action that retries without a delay count up one by one, for one step of one run attempt"
+    verus: verification/verus/succession.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs
+
+  - id: PO-VERUS-091
+    description: "A failed ticket is compared with the newest schedule of its step, and no number of retry timers changes its capacity or its key"
+    verus: verification/verus/reschedule_kernel.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs
+
+  - id: PO-VERUS-092
+    description: "Only a store without the marker says that the emergency deny is off; a damaged marker or another version is an error"
+    verus: verification/verus/emergency_deny.rs
+    production: crates/vb_storage/src/journal/emergency_deny/marker.rs
+
+  - id: PO-VERUS-093
+    description: "Every accepted artifact has a larger number than the ones before it, and none has zero"
+    verus: verification/verus/artifact_numbers.rs
+    production: crates/vb_storage/src/journal/artifact_acceptance/numbering.rs
+
+  - id: PO-VERUS-094
+    description: "The retired generation of a run never falls, so a timer that went cannot fire for a later one of the run"
+    verus: verification/verus/generation_floor.rs
+    production: crates/vb_runtime/src/shard/generation_floor.rs
+
+  - id: PO-VERUS-095
+    description: "The lanes in flight are those of the open Together blocks and never more than the limit of the frame"
+    verus: verification/verus/parallel_capacity.rs
+    production: crates/vb_core/src/frame/parallel_capacity.rs
+
+  - id: PO-VERUS-096
+    description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
 
 evidence_schema:
   kind: ProofEvidence

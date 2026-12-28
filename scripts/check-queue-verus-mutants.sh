@@ -310,6 +310,45 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     'None => previous,
     }' 'None => None,
     }' 'the last body value is lost'
+kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.rs \
+    '    if recorded.run_time == 0 || recorded.run_time > needed.run_time {' '    if recorded.run_time > needed.run_time {' 'a run without a run time goes on'
+kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
+    '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::Keep)),' '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::One)),' 'a wait counts again where it ends'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    'Stage::Timed | Stage::Asking => Some(route.work),' 'Stage::Timed | Stage::Asking => Some(route.handler),' 'a wrapper that is done runs again'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    '(Stage::WorkBegan, Row::Timed { step }) => (step == route.work, Stage::Timed)' \
+    '(Stage::WorkBegan, Row::Timed { step }) => (step >= route.work, Stage::Timed)' 'the deadline of another step counts for the handler'
+kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.rs \
+    '    failed == wrapper || failed == body
+}' '    failed >= wrapper || failed == body
+}' 'a handler answers for every later step'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    '    moved.rotate_left(1);
+    if let Some(slot)' '    moved.rotate_right(1);
+    if let Some(slot)' 'the timers lose their order when one goes'
+kernel_mutant succession vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
+    '        && failed.attempt.checked_add(1) == Some(next.attempt)' '        && failed.attempt < next.attempt' 'a retry leaves attempts out'
+kernel_mutant reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
+    'next.attempt == granted && next.capacity == failed.capacity && next.key == failed.key
+}' 'next.attempt == granted && next.capacity >= failed.capacity && next.key == failed.key
+}' 'a timer raises the number of attempts'
+kernel_mutant replay_sequence vb_storage/src/codec/sequence.rs \
+    '    key == envelope && key == event
+}' '    key == event
+}' 'the envelope may give another number'
+kernel_mutant emergency_deny vb_storage/src/journal/emergency_deny/marker.rs \
+    '        _ => Marker::Malformed,' '        _ => Marker::Missing,' 'a damaged marker turns the deny off'
+kernel_mutant artifact_numbers vb_storage/src/journal/artifact_acceptance/numbering.rs \
+    '    last.checked_add(1)' '    Some(last.saturating_add(1))' 'the last number is given twice'
+kernel_mutant generation_floor vb_runtime/src/shard/generation_floor.rs \
+    '        None => (None, raise(shared, generation)),' '        None => (None, generation),' 'the retired generation falls'
+kernel_mutant journal_ledger vb_runtime/src/shard/journal_ledger.rs \
+    '    held.checked_add(by)' '    Some(held.saturating_add(by))' 'a counter stops at its largest value'
+kernel_mutant parallel_capacity vb_core/src/frame/parallel_capacity.rs \
+    'if within_limit(lanes, limit) {' 'if within_limit(in_flight, limit) {' 'a block starts more lanes than the limit'
+kernel_mutant frame_size vb_ipc/src/frame_size.rs \
+    '    header.checked_add(payload)' '    Some(header.wrapping_add(payload))' 'the length of a frame wraps'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -432,6 +471,41 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_tab
     'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
 caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'budget_cover::judge(&limits(recorded), &limits(required))' \
+    'budget_cover::judge(&limits(recorded), &limits(recorded))' validate_recorded_budget_limits 'the recorded budget is compared with itself'
+caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => Kind::OpenWait,' \
+    '' kind_of 'a wait without a deadline is not counted on entry'
+caller_mutant vb_runtime/src/recovery/full/action_failure_routing.rs 'fits: attempt == Some(*at),' \
+    'fits: true,' handler_row 'a handler of another run attempt counts as begun'
+caller_mutant vb_core/src/engine/action_failure_route.rs 'answers_for(candidate.get(), body.get(), failed.get())' \
+    'answers_for(failed.get(), body.get(), failed.get())' wrapper_route 'any handler takes any failure'
+caller_mutant vb_runtime/src/shard/fixed_timers.rs 'timer_table::take(&mut self.entries, entry, self.len)' \
+    'timer_table::take(&mut self.entries, step, self.len)' remove 'the timer of another run goes'
+caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry.rs 'run_attempt: ticket.run_attempt,
+        attempt: ticket.attempt,
+    }' 'run_attempt: 1,
+        attempt: ticket.attempt,
+    }' attempt_of 'a retry of another run attempt counts'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs '        .iter()
+        .rev()
+        .find(|event| reschedule_kernel' '        .iter()
+        .find(|event| reschedule_kernel' failed_ticket_schedule 'the oldest schedule of the step is compared'
+caller_mutant vb_storage/src/recovery/replay/core.rs 'let order = sequence::judge(event.run_id() == run, expected, seq);' \
+    'let order = sequence::judge(event.run_id() == run, seq, seq);' number_behind 'a handed history may have gaps'
+caller_mutant vb_storage/src/journal/replay.rs 'one_number(key_seq.get(), envelope_seq, event.seq().get())' \
+    'one_number(key_seq.get(), key_seq.get(), event.seq().get())' validate_replay_key_sequence 'the envelope number is not compared'
+caller_mutant vb_storage/src/journal/emergency_deny.rs 'Marker::Malformed => Err(JournalError::EmergencyDenyMarkerMalformed),' \
+    'Marker::Malformed => Ok(EmergencyDenyState::Inactive),' emergency_deny_state 'a damaged marker is reported as off'
+caller_mutant vb_storage/src/journal/artifact_acceptance.rs '    prepare_artifact(read_counter(journal)?, artifact)' \
+    '    prepare_artifact(read_counter(journal).unwrap_or(0), artifact)' prepare_artifact_with_sequence 'a damaged counter starts again'
+caller_mutant vb_runtime/src/shard/types/timer_generations.rs '        self.retired_generation = shared;' \
+    '        let _ = shared;' retire_generation 'a removed timer leaves no trace'
+caller_mutant vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs 'journal_ledger::advance(scheduled, delay_ms)' \
+    'journal_ledger::advance(scheduled, 0)' retry_timer_times 'a retry with a delay is due at once'
+caller_mutant vb_core/src/frame/parts/impl_002_accessors.rs 'parallel_capacity::enter(self.parallel_in_flight, count, limit)' \
+    'parallel_capacity::enter(0, count, limit)' parallel_with 'the lanes of the open blocks are forgotten'
+caller_mutant vb_ipc/src/frame_types.rs 'frame_size::admitted(payload_len_usize, max_payload.get())' \
+    'frame_size::admitted(payload_len_usize, usize::MAX)' decode 'a header may name any payload length'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"
