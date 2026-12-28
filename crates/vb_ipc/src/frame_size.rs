@@ -25,3 +25,9 @@ pub(crate) const fn total(header: usize, payload: usize) -> Option<usize> {
 pub(crate) const fn missing(buffered: usize, goal: usize) -> usize {
     goal.saturating_sub(buffered)
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (actual == declared)))]
+#[cfg_attr(flux, flux_rs::sig(fn(actual: usize, declared: usize) -> bool[actual == declared]))]
+pub(crate) const fn complete(actual: usize, declared: usize) -> bool {
+    actual == declared
+}

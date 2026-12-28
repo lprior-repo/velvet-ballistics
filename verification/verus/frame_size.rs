@@ -84,4 +84,15 @@ fn permitted_commands(commands: &[Option<(usize, usize)>]) -> (count: usize)
     }
     count
 }
+/// The unique complete cut of an admitted payload is within the limit.
+/// A longer read, even if itself within the limit, cannot complete it twice.
+fn unique_cut(declared: usize, first: usize, later: usize, limit: usize) -> (ok: bool)
+    requires first < later,
+    ensures ok == (first <= limit && first == declared), ok ==> later != declared,
+{
+    let complete = frame_size::complete(first, declared);
+    let second = frame_size::complete(later, declared);
+    assert(!(complete && second));
+    complete && frame_size::admitted(declared, limit)
+}
 }

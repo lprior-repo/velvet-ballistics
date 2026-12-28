@@ -1,4 +1,5 @@
-const CALLS: [&str; 3] = [
+const CALLS: [&str; 4] = [
+    "frame_size::complete",
     "frame_size::admitted",
     "frame_size::total",
     "frame_size::missing",
@@ -6,6 +7,30 @@ const CALLS: [&str; 3] = [
 
 #[path = "crates/vb_ipc/src/frame_types.rs"]
 mod frame_types {
+impl IpcFrame {
+    pub fn new(
+        header: IpcFrameHeader,
+        payload: Bytes,
+        max_payload: MaxPayloadBytes,
+    ) -> Result<Self, IpcError> {
+        let actual_len = payload.len();
+        let expected_len = crate::error::u32_to_usize(header.payload_len)?;
+        if !frame_size::complete(actual_len, expected_len) {
+            return Err(IpcError::PayloadLengthMismatch {
+                header: expected_len,
+                actual: actual_len,
+            });
+        }
+
+        let bounded = BoundedPayload::new(payload, max_payload)?;
+        CommandFlags::validate(header.command, header.flags)?;
+
+        Ok(Self {
+            header,
+            payload: bounded,
+        })
+    }
+}
 impl IpcFrameHeader {
     pub fn decode(
         bytes: &[u8; IPC_HEADER_LEN],
