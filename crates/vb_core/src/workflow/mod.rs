@@ -117,7 +117,7 @@ pub(crate) use validate::validate_budget_result;
 use validate::validate_input_constraint;
 #[cfg(kani)]
 pub(crate) use validate::{validate_entry, validate_node_id};
-mod validate_node_kind;
+pub(crate) mod validate_node_kind;
 mod validate_refs;
 
 #[cfg(test)]

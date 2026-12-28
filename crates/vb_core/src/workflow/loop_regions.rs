@@ -65,7 +65,7 @@ impl CompiledLoopRegion {
 
 mod edges;
 mod nested_entries;
-mod pairing;
+pub(crate) mod pairing;
 pub(crate) mod shapes;
 
 pub(super) fn validate(

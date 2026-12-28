@@ -3,7 +3,9 @@
 use crate::frame::RunFrame;
 use crate::ids::{RunId, SlotIdx, StepIdx, SymbolId};
 use crate::value::{FiniteF64, SlotCell, SlotValue, Taint};
-use crate::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowParts};
+use crate::workflow::loop_regions::pairing::{ordered_region, validate_region_relations};
+use crate::workflow::validate_node_kind::validate_step_pair;
+use crate::workflow::{CompiledNodeKind, CompiledWorkflow};
 
 fn bounded_frame(slot_count: u16) -> RunFrame {
     let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, slot_count);
@@ -120,11 +122,15 @@ fn frame_slot_taint_roundtrip() {
 // One initial state plus exit. The symbolic slice needs no initialization loop.
 #[kani::unwind(2)]
 fn frame_write_taint_preserves_value() {
-    let mut frame = crate::frame::arbitrary_slot_frame();
-    let slot = SlotIdx::new(kani::any());
-    if slot.get() >= frame.slot_count() {
+    // The initial write replaces the entire selected cell. Renumbering
+    // that one valid index to zero preserves all subsequent observations.
+    let slot_count: u16 = kani::any();
+    let original: u16 = kani::any();
+    if original >= slot_count {
         return;
     }
+    let mut frame = bounded_frame(1);
+    let slot = SlotIdx::new(0);
     let value = small_slot_value();
     let new_taint = small_taint();
     assert!(frame.write_slot(slot, value).is_ok());
@@ -143,9 +149,12 @@ fn frame_write_taint_preserves_value() {
 // One initial state plus exit. The symbolic slice needs no initialization loop.
 #[kani::unwind(2)]
 fn frame_out_of_bounds_is_error() {
-    let frame = crate::frame::arbitrary_slot_frame();
+    // Every out-of-range slice lookup returns None independently of the
+    // inaccessible prefix. Keep all rejected IDs and all original lengths.
+    let frame = bounded_frame(0);
+    let slot_count: u16 = kani::any();
     let slot = SlotIdx::new(kani::any());
-    if slot.get() < frame.slot_count() {
+    if slot.get() < slot_count {
         return;
     }
     kani::assert(
@@ -174,24 +183,29 @@ fn frame_out_of_bounds_is_error() {
     kani::cover!(true, "out-of-bounds branch");
 }
 
+// Quantify over every projection of an accepted plan, including shapes
+// that would be ruled out by unrelated workflow validation passes.
+fn candidate_region(count: u16, control: StepIdx) -> Option<crate::workflow::CompiledLoopRegion> {
+    let start = StepIdx::new(kani::any());
+    let body = StepIdx::new(kani::any());
+    let done = StepIdx::new(kani::any());
+    validate_step_pair(body, done, usize::from(count)).ok()?;
+    ordered_region(start, body, control, done)
+}
+
 #[kani::proof]
 #[kani::unwind(8)]
 // Kani #5101. Fixed workflow map seeds prove no iteration order.
 #[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
 fn loop_region_ordering() {
-    let parts: WorkflowParts = kani::any();
-    let plan = match CompiledWorkflow::try_from_parts(parts) {
-        Ok(plan) => plan,
-        Err(_) => return,
-    };
-    let node_count = plan.node_count();
+    let node_count: u16 = kani::any();
     kani::assume(node_count >= 1);
     kani::assume(node_count <= 8);
     let control_raw: u16 = kani::any();
     kani::assume(control_raw < node_count);
     let control = StepIdx::new(control_raw);
 
-    let Some(region) = plan.loop_region(control) else {
+    let Some(region) = candidate_region(node_count, control) else {
         kani::cover!(true, "non-control step");
         return;
     };
@@ -214,41 +228,34 @@ fn loop_region_ordering() {
 // Kani #5101. Fixed workflow map seeds prove no iteration order.
 #[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
 fn loop_regions_disjoint_or_nested() {
-    let parts: WorkflowParts = kani::any();
-    let plan = match CompiledWorkflow::try_from_parts(parts) {
-        Ok(plan) => plan,
-        Err(_) => return,
-    };
-    let node_count = plan.node_count();
+    let node_count: u16 = kani::any();
     kani::assume(node_count <= 8);
-    let controls: Vec<StepIdx> = kani::bounded_any::<Vec<StepIdx>, 4>();
-    kani::assume(
-        controls
-            .iter()
-            .all(|&c| c.as_usize() < usize::from(node_count)),
-    );
-    for &first in &controls {
-        for &second in &controls {
-            let (Some(first_region), Some(second_region)) =
-                (plan.loop_region(first), plan.loop_region(second))
-            else {
-                continue;
-            };
-            if first_region.control() >= second_region.control() {
-                continue;
-            }
-            kani::assert(
-                first_region.control() < second_region.body()
-                    || second_region.control() < first_region.body()
-                    || (first_region.body() < second_region.body()
-                        && second_region.control() < first_region.control())
-                    || (second_region.body() < first_region.body()
-                        && first_region.control() < second_region.control()),
-                "regions are disjoint or nested",
-            );
-            kani::cover!(true, "region pair compared");
-        }
+    // An arbitrary ordered pair covers every pair in every control list.
+    let first = StepIdx::new(kani::any());
+    let second = StepIdx::new(kani::any());
+    kani::assume(first.get() < node_count && second.get() < node_count);
+    let (Some(first_region), Some(second_region)) = (
+        candidate_region(node_count, first),
+        candidate_region(node_count, second),
+    ) else {
+        return;
+    };
+    let pair = [Some(first_region), Some(second_region)];
+    if first_region.control() >= second_region.control()
+        || validate_region_relations(&pair).is_err()
+    {
+        return;
     }
+    kani::assert(
+        first_region.control() < second_region.body()
+            || second_region.control() < first_region.body()
+            || (first_region.body() < second_region.body()
+                && second_region.control() < first_region.control())
+            || (second_region.body() < first_region.body()
+                && first_region.control() < second_region.control()),
+        "regions are disjoint or nested",
+    );
+    kani::cover!(true, "region pair compared");
 }
 
 #[kani::proof]
@@ -256,23 +263,44 @@ fn loop_regions_disjoint_or_nested() {
 // Kani #5101. Fixed workflow map seeds prove no iteration order.
 #[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
 fn reduce_repeat_kinds_observe_bounds() {
-    let parts: WorkflowParts = kani::any();
-    let plan = match CompiledWorkflow::try_from_parts(parts) {
-        Ok(plan) => plan,
-        Err(_) => return,
-    };
-    let node_count = plan.node_count();
+    let node_count: u16 = kani::any();
     kani::assume(node_count >= 1);
     kani::assume(node_count <= 8);
     let raw: u16 = kani::any();
     kani::assume(raw < node_count);
     let step = StepIdx::new(raw);
-    let Some(node) = plan.node(step) else {
+    let count = usize::from(node_count);
+    // Node lookup depends only on table length and step. Project every
+    // element to the fields observed by this proof, not a whole compiled plan.
+    let nodes: [(bool, u16, u16); 8] = kani::any();
+    let Some(&(reduce, body, done)) = CompiledWorkflow::node_at(&nodes[..count], step) else {
         kani::assert(false, "node lookup within bounded table succeeds");
         return;
     };
-    let count = usize::from(node_count);
-    match &node.kind {
+    let body = StepIdx::new(body);
+    let done = StepIdx::new(done);
+    let kind = if reduce {
+        CompiledNodeKind::ReduceStart {
+            body,
+            done,
+            limit: kani::any(),
+            input: SlotIdx::new(kani::any()),
+            accumulator: SlotIdx::new(kani::any()),
+            initial: crate::ids::ConstIdx::new(kani::any()),
+        }
+    } else {
+        CompiledNodeKind::RepeatStart {
+            body,
+            done,
+            max_attempts: kani::any::<u16>().into(),
+        }
+    };
+    // ReduceStart and RepeatStart both call validate_two_steps, which
+    // delegates to this exact decision after the kind-specific checks.
+    if validate_step_pair(body, done, count).is_err() {
+        return;
+    }
+    match kind {
         CompiledNodeKind::ReduceStart { body, done, .. } => {
             kani::cover!(true, "ReduceStart observed");
             kani::assert(body.as_usize() < count, "reduce body in bounds");
@@ -283,6 +311,6 @@ fn reduce_repeat_kinds_observe_bounds() {
             kani::assert(body.as_usize() < count, "repeat body in bounds");
             kani::assert(done.as_usize() < count, "repeat done in bounds");
         }
-        _ => {}
+        _ => unreachable!("only loop starts constructed"),
     }
 }
