@@ -27,6 +27,8 @@ mod checkpoint_restore;
 mod page_identity;
 #[path = "collect/page_kernel.rs"]
 mod page_kernel;
+#[path = "collect/transport_guard.rs"]
+mod transport_guard;
 pub use checkpoint::{CollectStatesCheckpointV1, CollectStatesCheckpointV1Error};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

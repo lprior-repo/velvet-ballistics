@@ -2,7 +2,7 @@
 mod helpers;
 impl CollectStates {
     pub(crate) fn transport_tables_empty(&self) -> bool {
-        self.entries.is_empty() && self.lineages.is_empty()
+        super::transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())
     }
 
     pub fn new() -> Self {

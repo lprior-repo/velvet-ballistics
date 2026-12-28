@@ -305,6 +305,8 @@ verify_kernel finite_bits vb_core/src/value.rs vb_core/src/value/finite_bits.rs 
     finite_bits::accepted magnitude prefix
 verify_kernel nested_bounds vb_core/src/engine/validate.rs vb_core/src/engine/validate/nested_bounds.rs \
     nested_bounds::eligible nested_bounds::possible nested_bounds::endpoints nested_bounds::inner first
+verify_kernel transport_guard vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/transport_guard.rs \
+    transport_guard::clear clear_suffix
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
