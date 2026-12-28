@@ -112,7 +112,6 @@ vb_core	kani_capability_harnesses::integration_cases::kani_empty_set_never_grant
 vb_core	kani_capability_harnesses::integration_cases::kani_idempotency_determinism	314.76	no	default
 vb_core	kani_capability_harnesses::integration_cases::kani_short_circuit_first_error	217.03	no	default
 vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_slot_not_available	1271.92	no	default
-vb_core	kani_expr_bound::harness_all_binary_ops_valid	1447.66	no	default
 vb_core	kani_expr_bound::harness_all_unary_ops_valid	532.21	no	default
 vb_core	kani_expr_bound::harness_appendif_tracks_depth_correctly	230.51	no	default
 vb_core	kani_expr_bound::harness_binary_op_tracks_depth_correctly	185.35	no	default
@@ -551,3 +550,4 @@ vb_runtime	kani_trace_ring::verify_terminal_event_detection	66.18	no	default
 vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_two	61.81	no	default
 vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_three	43.88	no	default
 vb_runtime	kani_trace_ring::verify_terminal_event_variants	48.07	no	default
+vb_core	kani_expr_bound::harness_all_binary_ops_valid	165.29	no	default
