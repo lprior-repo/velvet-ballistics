@@ -51,4 +51,32 @@ pub fn union_never_clears_either_input(
     left.union(right)
 }
 
+// The actual production operations, not a model of their four flags.
+pub fn unsupported_union_laws(
+    a: production::UnsupportedRecoveryState,
+    b: production::UnsupportedRecoveryState,
+) -> (out: (production::UnsupportedRecoveryState, production::UnsupportedRecoveryState,
+            production::UnsupportedRecoveryState))
+    ensures
+        out.0.slot_values == (a.slot_values || b.slot_values),
+        out.0.slot_taint == (a.slot_taint || b.slot_taint),
+        out.0.action_payloads == (a.action_payloads || b.action_payloads),
+        out.0.pending_actions == (a.pending_actions || b.pending_actions),
+        out.0 == out.1,
+        out.2 == a,
+{
+    (a.union(b), b.union(a), a.union(a))
+}
+
+pub fn supported_is_neutral(a: production::UnsupportedRecoveryState)
+    -> (out: (bool, production::UnsupportedRecoveryState, production::UnsupportedRecoveryState))
+    ensures
+        out.0,
+        out.1 == a,
+        out.2 == a,
+{
+    let empty = production::UnsupportedRecoveryState::SUPPORTED;
+    (empty.is_fully_supported(), empty.union(a), a.union(empty))
+}
+
 } // verus!

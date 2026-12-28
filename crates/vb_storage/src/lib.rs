@@ -124,10 +124,6 @@ pub mod kani_vb_vzcuf_ps008;
 #[path = "verification/kani/kani_vb_vzcuf_ps009.rs"]
 pub mod kani_vb_vzcuf_ps009;
 
-#[cfg(kani)]
-#[path = "verification/kani/kani_vbjpq733_proofs.rs"]
-pub mod kani_vbjpq733_proofs;
-
 pub mod keys;
 pub mod preview;
 pub mod process_lock;

@@ -550,13 +550,6 @@ vb_storage	kani_vb_vzcuf_ps008::kani_guards_ps008::check_max_batch_count_reasona
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_different_events_different_encoding	2.971	no	default
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	9.344	no	default
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_same_event_same_encoding	2.553	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_each_flag	53.63	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_supported_constant	103.82	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_all_combos	42.32	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_commutative	107.98	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_idempotent	74.12	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_supported_identity	98.09	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_run_id_mismatch	111.14	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_snapshot_digest_mismatch	971.29	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_tail_run_mismatch	139.42	no	default

@@ -112,7 +112,7 @@ verify_production_body recovery "$proof" "$storage/recovery/types/unsupported.rs
     production::UnsupportedRecoveryState::is_fully_supported production::UnsupportedRecoveryState::union \
     production::RecoveryCannotResumeState::is_resumable resume_requires_every_component \
     fully_supported_exactly_means_no_unsupported_dimensions union_supports_exactly_when_both_inputs_do \
-    union_never_clears_either_input
+    union_never_clears_either_input unsupported_union_laws supported_is_neutral
 strong_files+=("verification/verus/unsupported_recovery_state.rs")
 proof="$VERIFICATION_DIR/retry_identity.rs"
 kernel="$storage/recovery/retry_identity_kernel.rs"

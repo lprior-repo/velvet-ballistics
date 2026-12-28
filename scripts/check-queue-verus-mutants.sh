@@ -110,6 +110,11 @@ postcondition_mutant "$retry_id" "$kernel" \
     '&& offered.capacity == scheduled.capacity' '&& offered.capacity >= scheduled.capacity' 'retry accepts extra capacity'
 postcondition_mutant "$recovery" "$unsupported" \
     '&& !self.pending_timers' '&& self.pending_timers' 'recovery accepts pending timer'
+postcondition_mutant "$recovery" "$unsupported" \
+    'slot_taint: self.slot_taint || other.slot_taint,' 'slot_taint: self.slot_taint,' 'union drops right taint'
+postcondition_mutant "$recovery" "$unsupported" \
+    '        !self.slot_values && !self.slot_taint && !self.action_payloads && !self.pending_actions' \
+    '        !self.slot_values && !self.slot_taint && !self.action_payloads' 'support ignores pending actions'
 postcondition_mutant "$taint" "$core/value/taint.rs" \
     'if a_disc >= b_disc' 'if a_disc <= b_disc' 'taint join downgrades operands'
 postcondition_mutant "$identity" "$admission/identity.rs" \
