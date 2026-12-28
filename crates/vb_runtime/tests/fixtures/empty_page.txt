@@ -1,0 +1,3 @@
+Absent|Done|FALSE|4|1
+Early|Refused|TRUE|3|0
+Terminal|Done|FALSE|4|1
