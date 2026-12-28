@@ -6,7 +6,8 @@ EXTENDS Naturals, Sequences, TLC
 \* after the journal took the rows. The memory journal and the queue hold four
 \* rows and refuse more. The file takes any number, but no row twice: a shard that
 \* was started again and does not know its place is refused. Its place is seeded
-\* from the rows. TLC follows one shortest path into every state.
+\* from the rows. The admission brings the inputs of the run along with its two rows.
+\* TLC follows one shortest path into every state.
 Kinds == {"memory", "queued", "journaled", "strict"}
 Capacity == 4
 
@@ -41,6 +42,7 @@ Restart == /\ Durable /\ rows # <<>> /\ cursor = Len(rows) /\ cursor' = 0 /\ att
 Seed == /\ cursor < Len(rows) /\ cursor' = Len(rows) /\ attempt' = rows[Len(rows)]
         /\ reply' = "Ok" /\ UNCHANGED <<rows, charged, written>> /\ Step(IF attempt' = 2 THEN "seed2" ELSE "seed")
 Next == \/ Append1("one", 1, 0) \/ Append1("two", 2, 0) \/ Append1("pair", 2, 0)
+        \/ (rows = <<>> /\ attempt = 1 /\ Append1("admit", 2, 0))
         \/ Append1("command", 1, 1) \/ Append1("record", 2, 2)
         \/ (Keep("Over") /\ Step("command-over")) \/ (Keep("Mixed") /\ Step("mixed"))
         \/ Retry \/ Restart \/ Seed

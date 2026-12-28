@@ -1,3 +1,4 @@
+journaled,admit|Ok|11|2|0
 journaled,attempt,command,command-over|Over|2|1|1
 journaled,attempt,command,command|Ok|22|2|2
 journaled,attempt,command,mixed|Mixed|2|1|1
@@ -728,6 +729,7 @@ journaled,two,two,restart,seed|Ok|1111|4|0
 journaled,two,two,restart|Ok|1111|0|0
 journaled,two,two|Ok|1111|4|0
 journaled,two|Ok|11|2|0
+memory,admit|Ok|11|2|0
 memory,command,command-over|Over|1|1|1
 memory,command,command|Ok|11|2|2
 memory,command,mixed|Mixed|1|1|1
@@ -818,6 +820,7 @@ memory,two,two,mixed|Mixed|1111|4|0
 memory,two,two,one|Full|1111|4|0
 memory,two,two|Ok|1111|4|0
 memory,two|Ok|11|2|0
+queued,admit|Ok|11|2|0
 queued,command,command-over|Over|1|1|1
 queued,command,command|Ok|11|2|2
 queued,command,mixed|Mixed|1|1|1
@@ -908,6 +911,7 @@ queued,two,two,mixed|Mixed|1111|4|0
 queued,two,two,one|Full|1111|4|0
 queued,two,two|Ok|1111|4|0
 queued,two|Ok|11|2|0
+strict,admit|Ok|11|2|0
 strict,attempt,command,command-over|Over|2|1|1
 strict,attempt,command,command|Ok|22|2|2
 strict,attempt,command,mixed|Mixed|2|1|1

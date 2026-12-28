@@ -774,7 +774,7 @@ CHECK_DEADLOCK FALSE
 VIEW Seen
 CFG
 
-check_model JournalCursor 1644 294 vb_runtime/tests/fixtures/journal_cursor.txt <<'CFG'
+check_model JournalCursor 1648 294 vb_runtime/tests/fixtures/journal_cursor.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK NothingTwice KnowsItsPlace AttemptsNeverFall
 PROPERTIES RefusedChangesNothing ChargedIsWritten

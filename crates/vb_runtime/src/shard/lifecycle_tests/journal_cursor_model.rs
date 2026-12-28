@@ -4,7 +4,8 @@ use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::Arc;
 
 use vb_storage::{
-    EventSeq, FjallJournal, JournalError, JournalEvent, JournalWriterQueue, StorageLimits,
+    EventSeq, FjallJournal, JournalError, JournalEvent, JournalWriterQueue, RunInputBinding,
+    RunInputsRecord, RunPolicyPin, StorageLimits,
 };
 
 use super::*;
@@ -30,6 +31,7 @@ struct Server<'a> {
     shard: Shard,
     /// The rows that this shard wrote for commands.
     charged: Vec<usize>,
+    admitted: bool,
 }
 
 /// A row that says nothing of its attempt, so the journal has to add it.
@@ -40,9 +42,34 @@ fn row(run: RunId) -> RuntimeJournalEvent {
     }
 }
 
+/// The two rows of an admission and the inputs that go with them.
+fn admission(run: RunId) -> Check<([RuntimeJournalEvent; 2], RunInputsRecord)> {
+    let workflow = wait_workflow().ok_or("workflow")?;
+    let admission = crate::admission::RunAdmission::with_budget(
+        workflow.digest(),
+        run,
+        CapabilitySet::empty(),
+        vb_core::RuntimePolicy::Strict,
+        journal_bytes_budget(u64::MAX),
+    );
+    let artifact = admission.artifact_digest();
+    let inputs = RunInputsRecord::new(run, artifact, workflow.digest(), &workflow, Box::default())?;
+    let admission = admission
+        .with_input_digest(RunInputBinding::Digest(inputs.input_digest()))
+        .with_policy_pin(RunPolicyPin::Pinned(artifact));
+    let submitted = RuntimeJournalEvent::RunSubmitted {
+        run,
+        workflow: workflow.digest(),
+    };
+    Ok((
+        [submitted, RuntimeJournalEvent::RunAdmission { admission }],
+        inputs,
+    ))
+}
+
 fn shard(journal: &SharedRuntimeJournal, run: RunId) -> Check<Shard> {
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-    let workflow = suspended_workflow().ok_or("workflow")?;
+    let workflow = wait_workflow().ok_or("workflow")?;
     let mut state = crate::shard::helpers::make_run_state(workflow, run).ok_or("run state")?;
     state.admission = Some(crate::admission::RunAdmission::with_budget(
         state.workflow.digest(),
@@ -82,6 +109,7 @@ fn open<'a>(db: &'a Arc<FjallJournal>, run: RunId, kind: &str) -> Check<Server<'
         kind,
         journal,
         charged: Vec::new(),
+        admitted: false,
     })
 }
 
@@ -103,7 +131,9 @@ fn rows(server: &Server<'_>) -> Check<Vec<(u16, u64)>> {
         Kind::Memory(memory) => {
             memory.probe()?;
             let events = memory.snapshot()?;
-            assert!(events.iter().all(|event| *event == row(run)));
+            let admitted = usize::from(server.admitted) * 2;
+            assert_eq!(events.get(..admitted), Some(&admission(run)?.0[..admitted]));
+            assert!(events[admitted..].iter().all(|event| *event == row(run)));
             priced(events.len())
         }
         Kind::Queue(queue) => {
@@ -113,19 +143,24 @@ fn rows(server: &Server<'_>) -> Check<Vec<(u16, u64)>> {
             assert_eq!(server.journal.batch_room()?, Some(4 - count));
             priced(count)
         }
-        Kind::File => server
-            .db
-            .events_for_run_full(run)?
-            .iter()
-            .zip(0_u64..)
-            .map(|(event, at)| {
-                let JournalEvent::WaitResolvedEvent { seq, attempt, .. } = event else {
-                    return Err(format!("row {event:?}").into());
+        Kind::File => {
+            assert_eq!(server.db.run_inputs(run)?.is_some(), server.admitted);
+            let events = server.db.events_for_run_full(run)?;
+            let priced = events.iter().zip(0_u64..).map(|(event, at)| {
+                let attempt = match event {
+                    JournalEvent::WaitResolvedEvent { attempt, .. } => *attempt,
+                    JournalEvent::RunAccepted { .. } | JournalEvent::RunAdmissionBudget { .. }
+                        if server.admitted && at < 2 =>
+                    {
+                        1
+                    }
+                    other => return Err(format!("row {other:?}").into()),
                 };
-                assert_eq!(seq.get(), at);
-                Ok((*attempt, crate::journal::storage_event_bytes(event)?))
-            })
-            .collect(),
+                assert_eq!(event.seq().get(), at);
+                Ok((attempt, crate::journal::storage_event_bytes(event)?))
+            });
+            priced.collect()
+        }
     }
 }
 
@@ -196,6 +231,17 @@ fn step<'a>(mut server: Server<'a>, op: &str) -> Check<(Server<'a>, String)> {
             server.charged.clear();
             "Ok"
         }
+        "admit" => {
+            let (events, inputs) = admission(run)?;
+            let shard = &mut server.shard;
+            let reply = reply(
+                shard
+                    .append_admission_journal_event_batch(&events, inputs)
+                    .map(Some),
+            )?;
+            server.admitted = true;
+            reply
+        }
         _ => reply(serve(&mut server.shard, run, before, op))?,
     };
     let rows = rows(&server)?;
@@ -223,6 +269,6 @@ fn journal_cursor_replays_every_tlc_path() -> Check {
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
     let run = Cell::new(1);
     let start = || open(&db, RunId::new(run.replace(run.get() + 1)), "memory");
-    assert_eq!(replay(&rows, start, step)?, 1350);
+    assert_eq!(replay(&rows, start, step)?, 1354);
     Ok(())
 }
