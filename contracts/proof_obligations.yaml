@@ -1149,6 +1149,11 @@ verus_registry:
     verus: verification/verus/workflow_input_bounds.rs
     production: crates/vb_core/src/workflow/input_bounds.rs
 
+  - id: PO-VERUS-217
+    description: "Checked typed reads distribute over unions and successful constant writes preserve the first kind"
+    verus: verification/verus/workflow_facts.rs
+    production: crates/vb_core/src/workflow/slot_flow/fact_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs
