@@ -8,7 +8,7 @@ impl Shard {
         ticket: ActionTicket,
         evidence: &mut EvidenceCollector,
     ) -> RuntimeResult<AwaitingActionPlan> {
-        let (ticket, step) = Self::prepare_scheduled_action_ticket(&mut state, ticket)?;
+        let (ticket, step) = self.prepare_scheduled_action_ticket(&mut state, ticket)?;
         let output = crate::shard::helpers::action_output_slot(&state, ticket.step)?;
         let input = crate::shard::helpers::action_input_slot(&state, ticket.step)?;
         let (mut journal_events, trace_events) =
@@ -27,12 +27,13 @@ impl Shard {
     }
 
     fn prepare_scheduled_action_ticket(
+        &self,
         state: &mut RunState,
         ticket: ActionTicket,
     ) -> RuntimeResult<(ActionTicket, StepIdx)> {
         let step = state.frame.pc();
-        let ticket = crate::shard::helpers::scheduled_ticket(state, ticket)?;
-        crate::shard::helpers::record_scheduled_attempt(state, ticket);
+        let goes_on = self.fencing_tokens.goes_on(&ticket);
+        let ticket = crate::shard::helpers::schedule_call(state, ticket, goes_on)?;
         Ok((ticket, step))
     }
 

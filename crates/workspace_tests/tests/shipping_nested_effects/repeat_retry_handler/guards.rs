@@ -133,7 +133,7 @@ fn nested_retry_exhaustion_executes_local_handler_before_next_repeat_activation(
     let third = pending_action(&mut runtime, &journal, &case, step, bound)?;
     try_assert_ne!(third.seq, retry.seq)?;
     ensure!(third.fencing_token > retry.fencing_token && third.seq > retry.seq)?;
-    try_assert_eq!(third.attempt, retry.capacity)?;
+    try_assert_eq!((retry.attempt, third.attempt), (retry.capacity, 1))?;
     let events = journal.events_for_run_full(case.run)?;
     try_assert_eq!(handler_successes(&events, handler), 1)?;
     let frame = runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();

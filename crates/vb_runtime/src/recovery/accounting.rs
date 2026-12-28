@@ -9,6 +9,8 @@ mod origin_kernel;
 pub(crate) use origin::hydrate_run_budget_origin;
 pub(crate) use origin::{recover_run_budget_origin, resolve_run_started_millis};
 
+/// The attempt that the last call of each step had reached. Its ticket sets the count, because
+/// a new call can start below the one before it; any other row of the call only raises it.
 #[must_use]
 pub(crate) fn recover_action_attempts(
     events: &[vb_storage::JournalEvent],
@@ -16,23 +18,23 @@ pub(crate) fn recover_action_attempts(
 ) -> Box<[u16]> {
     let mut attempts = crate::shard::helpers::new_action_attempts(step_count);
     for event in events {
-        let (step, attempt) = match event {
+        let (step, attempt, ceiling) = match event {
+            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. } => {
+                (ticket.step, ticket.attempt, ticket.attempt)
+            }
             vb_storage::JournalEvent::ActionScheduled { step, attempt, .. }
             | vb_storage::JournalEvent::ActionCompletedEvent { step, attempt, .. }
             | vb_storage::JournalEvent::ActionFailedEvent { step, attempt, .. } => {
-                (*step, *attempt)
+                (*step, *attempt, u16::MAX)
             }
-            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. }
-            | vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
+            vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
             | vb_storage::JournalEvent::ActionAbandoned { ticket, .. } => {
-                (ticket.step, ticket.attempt)
+                (ticket.step, ticket.attempt, u16::MAX)
             }
             _ => continue,
         };
-        if let Some(slot) = attempts.get_mut(step.as_usize())
-            && attempt > *slot
-        {
-            *slot = attempt;
+        if let Some(slot) = attempts.get_mut(step.as_usize()) {
+            *slot = attempt.max((*slot).min(ceiling));
         }
     }
     attempts

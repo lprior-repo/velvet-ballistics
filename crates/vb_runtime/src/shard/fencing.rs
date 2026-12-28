@@ -62,6 +62,14 @@ impl FencingTokens {
         )
     }
 
+    /// Whether a ticket goes on with the call that the run issued last.
+    pub(crate) fn goes_on(&self, ticket: &ActionTicket) -> bool {
+        issued::goes_on(
+            self.issued.get(&ticket.run).copied().unwrap_or_default(),
+            call(ticket),
+        )
+    }
+
     pub(crate) fn count_issue(&mut self, ticket: &ActionTicket) {
         self.issued.insert(ticket.run, self.issued_with(ticket));
     }
@@ -171,6 +179,31 @@ mod tests {
         assert!(!tokens.accepts(RUN, 39));
         let next = tokens.mint(RUN);
         assert!(next > 40, "mint must not reuse a restored token");
+    }
+
+    #[test]
+    fn a_ticket_goes_on_with_the_last_call_only() {
+        let ticket = |step, seq, run_attempt, attempt| ActionTicket {
+            run: RUN,
+            step: vb_core::StepIdx::new(step),
+            seq: vb_core::SeqNo::new(seq),
+            action: vb_core::ActionId::new(0),
+            run_attempt,
+            attempt,
+            idempotency_key: 0,
+            capacity: 2,
+            fencing_token: 0,
+        };
+        let mut tokens = FencingTokens::new();
+        assert!(tokens.goes_on(&ticket(1, 4, 1, 1)), "nothing is known yet");
+        tokens.count_issue(&ticket(1, 4, 1, 2));
+        assert!(tokens.goes_on(&ticket(1, 4, 1, 1)), "a retry");
+        assert!(
+            tokens.goes_on(&ticket(1, 4, 2, 1)),
+            "an operator starts it again"
+        );
+        assert!(!tokens.goes_on(&ticket(1, 5, 1, 1)), "the next pass");
+        assert!(!tokens.goes_on(&ticket(2, 4, 1, 1)), "its handler");
     }
 
     #[test]

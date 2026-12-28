@@ -77,12 +77,13 @@ LanesAfter(c, s, units) ==
     ELSE IF Breaks(c) THEN IF units > Lead(c) THEN 0 ELSE 2
     ELSE IF s.routed > 0 \/ units >= Join(c) THEN 0 ELSE 2
 Walk(c, s, n) == [s EXCEPT !.units = @ + n, !.charge = @ + n, !.lanes = LanesAfter(c, s, s.units + n)]
-\* The tries of a step count for the whole run: a second pass goes on from the last one.
-Again(c, s) == IF s.try = 0 \/ (c[1] \in {"chain", "pair"} /\ s.settled = 1 /\ s.attempt = 1) THEN 1 ELSE s.try
+\* Every pass is a new call with all its tries. A run that an operator starts again repeats the
+\* try that failed, right behind the end of the run.
+Again(s) == IF journal # <<>> /\ journal[Len(journal)].k = "N" THEN s.try ELSE 1
 Hold(c, s) ==
-    IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(c, s), !.fence = @ + 1]
+    IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(s), !.fence = @ + 1]
     ELSE [s EXCEPT !.hold = c[2], !.charge = @ + 1]
-HoldRows(c, s) == IF Acts(c) THEN <<Row("T", Again(c, s), s.fence + 1)>>
+HoldRows(c, s) == IF Acts(c) THEN <<Row("T", Again(s), s.fence + 1)>>
                   ELSE <<Row(CASE c[2] = "Wait" -> "W" [] c[2] = "Open" -> "B" [] OTHER -> "Q", 0, 0)>>
 Left(c, s) == Goal(c, s.settled, s.routed) - s.units
 \* What the next drive does: one step, or everything up to the next wait or the end.

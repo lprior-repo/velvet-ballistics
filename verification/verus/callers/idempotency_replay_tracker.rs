@@ -1,4 +1,4 @@
-const CALLS: [&str; 5] = ["may_issue_again", "invocation_kernel::settled", "invocation_kernel::continues", "invocation_kernel::dispatches", "look_back"];
+const CALLS: [&str; 6] = ["may_issue_again", "invocation_kernel::settled", "invocation_kernel::continues", "invocation_kernel::dispatches", "look_back", "attempt_follows"];
 
 #[path = "crates/vb_storage/src/recovery/retry_authority.rs"]
 mod retry_authority {
@@ -28,6 +28,10 @@ impl ActionReplayTracker {
             self.completed_envelopes.remove(&key);
             self.scheduled_tickets.remove(&key);
         }
+    }
+
+    pub(crate) const fn attempt_follows(last: u16, offered: u16, new_call: bool) -> bool {
+        invocation_kernel::attempt_follows(last, offered, new_call)
     }
 
     fn is_settled(&self, key: (ActionId, StepIdx), old: ActionTicket) -> bool {
@@ -169,4 +173,45 @@ fn row(
     }
 }
 
+}
+
+#[path = "crates/vb_storage/src/recovery/complete_scalar/action_retry.rs"]
+mod action_retry {
+impl Driver<'_> {
+    pub(super) fn validate_retry_schedule(&mut self, ticket: ActionTicket) -> RecoveryResult<()> {
+        let index = ticket.step.as_usize();
+        let accepted = match self.retry_ticket.take() {
+            Some(expected) => expected == ticket,
+            None => self.is_next_call(ticket),
+        };
+        if !accepted {
+            return Err(invalid(
+                ticket.step,
+                "action retry schedule lacks selected authority",
+            ));
+        }
+        let (Some(attempt), Some(call)) = (
+            self.issued_action_attempts.get_mut(index),
+            self.issued_action_calls.get_mut(index),
+        ) else {
+            return Err(invalid(ticket.step, "issued action attempt index missing"));
+        };
+        *attempt = ticket.attempt;
+        *call = ticket.seq.get();
+        Ok(())
+    }
+
+    fn is_next_call(&self, ticket: ActionTicket) -> bool {
+        let index = ticket.step.as_usize();
+        let (Some(attempt), Some(call)) = (
+            self.issued_action_attempts.get(index),
+            self.issued_action_calls.get(index),
+        ) else {
+            return false;
+        };
+        let sequence = ticket.seq.get();
+        let new_call = sequence > *call && sequence == self.frame.executed();
+        ActionReplayTracker::attempt_follows(*attempt, ticket.attempt, new_call)
+    }
+}
 }

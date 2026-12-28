@@ -28,6 +28,8 @@ pub(super) struct Driver<'a> {
     pub(super) retry_ticket: Option<vb_core::ActionTicket>,
     pub(super) settled_retry_fence: Option<u64>,
     pub(super) issued_action_attempts: Box<[u16]>,
+    /// The sequence number of the last ticket of each step.
+    pub(super) issued_action_calls: Box<[u64]>,
     attempt: Attempt,
     rewind_points: &'a [RetryRewindPoint],
     pub(super) waiting: Option<(StepIdx, u16)>,
@@ -148,6 +150,7 @@ fn replay_driver<'a>(
         retry_ticket: None,
         settled_retry_fence: None,
         issued_action_attempts: vec![0; usize::from(plan.node_count())].into_boxed_slice(),
+        issued_action_calls: vec![0; usize::from(plan.node_count())].into_boxed_slice(),
         attempt: Attempt {
             current: 1,
             phase: Phase::Open,

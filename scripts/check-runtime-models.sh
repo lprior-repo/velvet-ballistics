@@ -307,7 +307,7 @@ INVARIANT Authorized
 PROPERTIES NoRetargeting Answered
 CFG
 
-check_model AttemptTracking 4841 2269 vb_runtime/tests/fixtures/attempt_tracking.txt <<'CFG'
+check_model AttemptTracking 4701 2225 vb_runtime/tests/fixtures/attempt_tracking.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     RunId = {1, 2}
@@ -318,12 +318,12 @@ CONSTANTS
 INVARIANT
     StateConstraint
     StaleCompletionRejected
-    AttemptMonotonic
+    AttemptsOfACall
     PendingMatchesHistory
 PROPERTY
     StalePreservesState
     CurrentCompletionAccepted
-    CountersNeverDecrease
+    OnlyANewCallStartsAgain
     HistoryFills
 CFG
 
@@ -588,10 +588,11 @@ INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
 CFG
 
-check_model ActionCalls 997 550 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
+check_model ActionCalls 3069 1782 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    Passes = 2
+    NewPasses = 2
+    OldPasses = 3
     Attempts = 2
 INVARIANT TypeOK
 INVARIANT OneKeyOneCall
@@ -599,6 +600,8 @@ INVARIANT RetriesKeepTheirKey
 INVARIANT TicketsAreCalls
 INVARIANT CostIsDispatches
 INVARIANT WithinThePlan
+INVARIANT EveryCallStartsAtOne
+INVARIANT EveryCallHasAllItsAttempts
 PROPERTY CrashChangesNothing
 CHECK_DEADLOCK FALSE
 VIEW Seen
@@ -684,7 +687,7 @@ INVARIANTS
 PROPERTY Progress
 CFG
 
-check_model RecoveryCuts 10236 10236 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
+check_model RecoveryCuts 10502 10502 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
 INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside RecoveredIsLive
@@ -1018,7 +1021,13 @@ check_mutant ActionCalls TicketsAreCalls 'a retry counts as another ticket' \
 check_mutant ActionCalls OneKeyOneCall 'a retry after an upgrade makes a key of its own' \
     's/Out(\[Last(journal) EXCEPT !.attempt = @ + 1\])/Out(Row(step, seq, reached[step] + 1, "new", Key("new", step, seq)))/'
 check_mutant ActionCalls CrashChangesNothing 'a restart fires a retry that is not due' \
-    '/^Crash ==/,/^Older/s/UNCHANGED phase/phase'"'"' = "Acting"/'
+    '/^Crash ==/,/^Upgrade/s/UNCHANGED <<release, phase>>/UNCHANGED release \/\\ phase'"'"' = "Acting"/'
+check_mutant ActionCalls EveryCallStartsAtOne 'a pass goes on with the attempts of the one before it' \
+    's/IF release = "new" \\\/ reached\[s\] = 0 THEN 1/IF reached[s] = 0 THEN 1/'
+check_mutant ActionCalls EveryCallHasAllItsAttempts 'the second pass is given up behind its first failure' \
+    's/IF reached\[step\] < Attempts THEN/IF reached[step] < Attempts \/\\ (pass = 1 \\\/ release = "old") THEN/'
+check_mutant AttemptTracking AttemptsOfACall 'a new call goes on with the attempts of the one before it' \
+    's/LET ticket == Schedule(run, step, action, requested_attempt)/LET ticket == Schedule(run, step, action, IF latest_attempt[<<run, step>>] = 0 THEN 1 ELSE latest_attempt[<<run, step>>])/'
 check_mutant LaneFrames LanesDoNotReachTheParent 'a lane may write the output of its group' \
     's/{before, output, after} = {}/{before, after} = {}/'
 check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop to one ticket' \

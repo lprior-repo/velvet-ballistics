@@ -1,5 +1,8 @@
 use super::super::{driver::Driver, invalid};
-use crate::{JournalEvent as E, recovery::RecoveryResult};
+use crate::{
+    JournalEvent as E,
+    recovery::{ActionReplayTracker, RecoveryResult},
+};
 use vb_core::{ActionId, ActionTicket, StepIdx};
 
 impl Driver<'_> {
@@ -71,10 +74,7 @@ impl Driver<'_> {
         let index = ticket.step.as_usize();
         let accepted = match self.retry_ticket.take() {
             Some(expected) => expected == ticket,
-            None => self
-                .issued_action_attempts
-                .get(index)
-                .is_some_and(|previous| ticket.attempt == (*previous).max(1)),
+            None => self.is_next_call(ticket),
         };
         if !accepted {
             return Err(invalid(
@@ -82,12 +82,29 @@ impl Driver<'_> {
                 "action retry schedule lacks selected authority",
             ));
         }
-        let issued = self
-            .issued_action_attempts
-            .get_mut(index)
-            .ok_or_else(|| invalid(ticket.step, "issued action attempt index missing"))?;
-        *issued = ticket.attempt;
+        let (Some(attempt), Some(call)) = (
+            self.issued_action_attempts.get_mut(index),
+            self.issued_action_calls.get_mut(index),
+        ) else {
+            return Err(invalid(ticket.step, "issued action attempt index missing"));
+        };
+        *attempt = ticket.attempt;
+        *call = ticket.seq.get();
         Ok(())
+    }
+
+    /// A ticket for a later place in the run than the last one of its step begins a call.
+    fn is_next_call(&self, ticket: ActionTicket) -> bool {
+        let index = ticket.step.as_usize();
+        let (Some(attempt), Some(call)) = (
+            self.issued_action_attempts.get(index),
+            self.issued_action_calls.get(index),
+        ) else {
+            return false;
+        };
+        let sequence = ticket.seq.get();
+        let new_call = sequence > *call && sequence == self.frame.executed();
+        ActionReplayTracker::attempt_follows(*attempt, ticket.attempt, new_call)
     }
 
     pub(super) fn selected_retry(&self, tail: &[E]) -> RecoveryResult<Option<ActionTicket>> {

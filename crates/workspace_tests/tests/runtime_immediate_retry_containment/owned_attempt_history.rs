@@ -122,7 +122,7 @@ fn first_attempt_two_owned_control_refuses_without_mutation() -> TestResult {
 }
 
 #[test]
-fn later_owned_activation_keeps_attempt_two_after_real_retry() -> TestResult {
+fn later_owned_activation_starts_at_attempt_one_after_real_retry() -> TestResult {
     let directory = tempfile::tempdir()?;
     let path = directory.path();
     let (journal, mut live, first) = pending(path)?;
@@ -148,7 +148,7 @@ fn later_owned_activation_keeps_attempt_two_after_real_retry() -> TestResult {
     let later = at_action(&mut live, first.step)?;
     try_assert_eq!(
         (later.run_attempt, later.attempt, later.capacity),
-        (1, 2, 3)
+        (1, 1, 3)
     )?;
     ensure!(later.seq > retried.seq)?;
     try_assert_ne!(later.idempotency_key, retried.idempotency_key)?;

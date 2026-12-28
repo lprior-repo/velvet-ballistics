@@ -133,6 +133,7 @@ pub(crate) mod run_place;
 pub mod timer;
 pub(crate) mod timer_fire;
 
+pub(crate) use action::schedule_call;
 pub use action::{
     action_input_slot, action_output_slot, advance_after_action_completion,
     normalize_scheduled_ticket, record_scheduled_attempt, validate_action_completion,

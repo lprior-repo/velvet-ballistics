@@ -54,6 +54,12 @@ impl ActionReplayTracker {
         }
     }
 
+    /// Whether a ticket that no retry was selected for may stand at the attempt `offered`,
+    /// behind the last ticket of its step, which stood at `last`.
+    pub(crate) const fn attempt_follows(last: u16, offered: u16, new_call: bool) -> bool {
+        invocation_kernel::attempt_follows(last, offered, new_call)
+    }
+
     /// The last invocation of this step is over: it completed, or it failed with
     /// no retry outstanding.
     fn is_settled(&self, key: (ActionId, StepIdx), old: ActionTicket) -> bool {
@@ -122,7 +128,7 @@ impl ActionReplayTracker {
 }
 
 /// The next pass of a loop schedules the same step again with a later sequence
-/// number, starting from the attempt the step had already reached.
+/// number, starting from the first attempt or, in older journals, the one reached.
 fn continues_schedule(
     old: &ActionScheduleEvidence,
     previous: Option<&crate::JournalEvent>,

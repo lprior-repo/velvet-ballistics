@@ -126,4 +126,58 @@ fn a_retry_costs_a_unit_and_no_ticket(before: issued::Issued) -> (out: issued::I
     issued::after(before, issued::Call { attempt: last.attempt + 1, ..last })
 }
 
+/// Which attempt a ticket stands at: the next one of its call when it goes on with the last
+/// call, and the first one when it begins a call. So every call of a history starts at 1,
+/// however many attempts the calls before it used, and none passes its limit.
+fn every_call_starts_at_one(calls: &[(u16, u64)], limit: u16) -> (attempts: Vec<u16>)
+    requires
+        limit > 0,
+        calls@.len() < u64::MAX,
+    ensures
+        attempts@.len() <= calls@.len(),
+        attempts@.len() < calls@.len() ==> attempts@.len() > 0 && attempts@.last() == limit,
+        forall|i: int| 0 <= i < attempts@.len() ==> 1 <= #[trigger] attempts@[i] <= limit,
+        forall|i: int| 0 < i < attempts@.len() ==> #[trigger] attempts@[i]
+            == (if calls@[i] == calls@[i - 1] { attempts@[i - 1] + 1 } else { 1 }),
+        attempts@.len() > 0 ==> attempts@[0] == 1,
+{
+    let mut state = issued::Issued {
+        last: issued::Call { run_attempt: 0, step: 0, seq: 0, attempt: 0 },
+        tickets: 0,
+        cost: 0,
+    };
+    let mut attempts: Vec<u16> = Vec::new();
+    let mut at: usize = 0;
+    while at < calls.len()
+        invariant
+            limit > 0,
+            at <= calls@.len() < u64::MAX,
+            state.tickets <= at,
+            state.cost <= at,
+            attempts@.len() == at,
+            at == 0 <==> state.tickets == 0,
+            at > 0 ==> (state.last.step, state.last.seq) == calls@[at - 1]
+                && state.last.attempt == attempts@[at - 1],
+            state.last.run_attempt <= 1,
+            forall|i: int| 0 <= i < at ==> 1 <= #[trigger] attempts@[i] <= limit,
+            forall|i: int| 0 < i < at ==> #[trigger] attempts@[i]
+                == (if calls@[i] == calls@[i - 1] { attempts@[i - 1] + 1 } else { 1 }),
+            at > 0 ==> attempts@[0] == 1,
+        decreases calls@.len() - at,
+    {
+        let (step, seq) = calls[at];
+        let mut call = issued::Call { run_attempt: 1, step, seq, attempt: 1 };
+        if issued::goes_on(state, call) && at > 0 {
+            if state.last.attempt >= limit {
+                return attempts;
+            }
+            call.attempt = state.last.attempt + 1;
+        }
+        state = issued::after(state, call);
+        attempts.push(call.attempt);
+        at += 1;
+    }
+    attempts
+}
+
 }

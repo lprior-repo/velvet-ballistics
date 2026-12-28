@@ -66,3 +66,14 @@ pub(crate) const fn after(before: Issued, call: Call) -> Issued {
     }
     before
 }
+
+/// Whether a ticket belongs to the call that was issued last: a retry of it, or the call that
+/// an operator starts again in the next run attempt. Any other ticket begins a call. A run
+/// without a counted ticket goes on from what its state knows.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (before.tickets == 0
+        || (call.step == before.last.step && call.seq == before.last.seq)),
+))]
+pub(crate) const fn goes_on(before: Issued, call: Call) -> bool {
+    before.tickets == 0 || (call.step == before.last.step && call.seq == before.last.seq)
+}
