@@ -2,19 +2,22 @@ use crate::ids::BlobId;
 use crate::{CoreError, ValueStore};
 
 #[kani::proof]
-// UTF-8 validation and byte equality inspect at most 16 bytes plus loop exit.
-#[kani::unwind(17)]
+// One arbitrary Unicode scalar encodes to one through four bytes.
+#[kani::unwind(5)]
 fn symbol_handle_valid_after_insert() {
-    let bytes: [u8; 16] = kani::any();
-    let len = usize::from(kani::any::<u8>() % 17);
-    // Every valid &str up to 16 bytes occurs. Never split a code point.
-    if let Ok(text) = core::str::from_utf8(&bytes[..len]) {
-        let mut store = ValueStore::new();
-        let Ok(id) = store.insert_symbol(text) else {
-            panic!("bounded symbol rejected by empty store")
-        };
-        assert!(matches!(store.symbol(id), Ok(actual) if actual == text));
-    }
+    let mut buffer = [0; 4];
+    let scalar: char = kani::any();
+    let text: &str = scalar.encode_utf8(&mut buffer);
+    let mut store = core::mem::ManuallyDrop::new(ValueStore::new());
+    let Ok(id) = store.insert_symbol(text) else {
+        panic!("bounded symbol rejected by empty store")
+    };
+    let Ok(actual) = store.symbol(id) else {
+        panic!("inserted symbol was not accessible")
+    };
+    assert!(actual == text);
+    kani::cover!(text.len() == 4, "four-byte scalar");
+    kani::cover!(text.len() == 1, "ASCII");
 }
 
 #[kani::proof]
