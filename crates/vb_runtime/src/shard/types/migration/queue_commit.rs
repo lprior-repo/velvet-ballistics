@@ -1,3 +1,5 @@
+use crate::shard::types::index_plan::move_kernel::Moved;
+
 impl ShardCommandQueue {
     pub(crate) fn transfer_staged_migration(&mut self, source: &mut Self) -> RuntimeResult<()> {
         self.check_migration_commit_start(source)?;
@@ -15,14 +17,12 @@ impl ShardCommandQueue {
     }
 
     fn check_migration_commit_start(&self, source: &Self) -> RuntimeResult<()> {
-        if !self.migration.fenced
-            || !source.migration.fenced
-            || !source.migration.fully_staged
-            || self.migration.planned_source_len != Some(source.migration.original_len)
-            || self.inner.len() != self.migration.original_len
-            || !source.inner.is_empty()
-            || source.migration.stage.len() != source.migration.original_len
-        {
+        if !move_kernel::may_begin(
+            self.migration_side(),
+            source.migration_side(),
+            source.migration.fully_staged,
+            self.migration.planned_source_len,
+        ) {
             return Err(migration_invariant("migration_commit_invariant"));
         }
         check_migration_queue_capacity(
@@ -33,16 +33,23 @@ impl ShardCommandQueue {
     }
 
     fn commit_migration_indices(&mut self, source: &mut Self) -> RuntimeResult<()> {
-        let expected = self
-            .migration
-            .original_len
-            .checked_add(source.migration.original_len)
-            .ok_or_else(|| migration_invariant("migration_commit_length_overflow"))?;
-        if source.migration.stage.len() != 0 || self.inner.len() != expected {
-            return Err(migration_invariant("migration_commit_length_mismatch"));
+        match move_kernel::moved(self.migration_side(), source.migration_side()) {
+            Moved::All => {
+                self.install_migration_indices(source);
+                Ok(())
+            }
+            Moved::Overflow => Err(migration_invariant("migration_commit_length_overflow")),
+            Moved::Lost => Err(migration_invariant("migration_commit_length_mismatch")),
         }
-        self.install_migration_indices(source);
-        Ok(())
+    }
+
+    fn migration_side(&self) -> move_kernel::Side {
+        move_kernel::Side {
+            fenced: self.migration.fenced,
+            original: self.migration.original_len,
+            waiting: self.inner.len(),
+            staged: self.migration.stage.len(),
+        }
     }
 
     fn install_migration_indices(&mut self, source: &mut Self) {

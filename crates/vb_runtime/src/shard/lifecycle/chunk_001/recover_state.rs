@@ -107,11 +107,9 @@ impl FrameAuthority {
 }
 
 fn execution_mode(boundary: RecoveredRunBoundary) -> RegisteredExecutionMode {
-    if boundary.kind() == RecoveredRunBoundaryKind::PendingAction {
-        RegisteredExecutionMode::ReconcileOnly
-    } else {
-        RegisteredExecutionMode::Live
-    }
+    RegisteredExecutionMode::after_restart(
+        boundary.kind() == RecoveredRunBoundaryKind::PendingAction,
+    )
 }
 
 fn restore_frame_store(

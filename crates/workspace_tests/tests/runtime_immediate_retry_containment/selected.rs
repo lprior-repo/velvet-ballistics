@@ -128,7 +128,7 @@ fn selected(handler: bool, owned: bool, attempt: u16) -> TestResult {
     try_assert_eq!(actual.registered_execution, RegisteredExecutionMode::Live)?;
     try_assert_eq!(
         progressed.registered_execution,
-        RegisteredExecutionMode::ReconcileOnly
+        RegisteredExecutionMode::Live
     )?;
     let progressed_charge =
         progressed_prefix

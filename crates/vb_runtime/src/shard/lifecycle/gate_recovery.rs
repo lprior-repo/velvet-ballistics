@@ -20,32 +20,57 @@ impl RecoveredGates {
         if self.is_empty() {
             return Ok(());
         }
-        if !self.permits_boundary(boundary) {
+        use crate::shard::helpers::gate_pause::Restore;
+        let refusal = match self.judge_boundary(boundary) {
+            Restore::Allowed => None,
+            Restore::OtherWait => {
+                Some("recovered run has both an open gate and a suspended boundary")
+            }
+            Restore::Mixed => Some("recovered run has both legacy and bound open gates"),
+        };
+        if let Some(error) = refusal {
             return Err(RuntimeError::Recovery {
-                error: "recovered run has both an open gate and a suspended boundary".to_string(),
-            });
-        }
-        if !self.legacy.is_empty() && !self.bound.is_empty() {
-            return Err(RuntimeError::Recovery {
-                error: "recovered run has both legacy and bound open gates".to_string(),
+                error: error.to_string(),
             });
         }
         self.validate_entries(shard, run, state)?;
         self.reserve_slots(shard)
     }
 
-    fn permits_boundary(&self, boundary: crate::recovery::RecoveredRunBoundary) -> bool {
-        if let Some(pending) = boundary.pending_action_ticket() {
-            let ticket = pending.ticket();
-            return self.legacy.is_empty()
-                && self.bound.iter().all(|open| {
-                    open.opening_seq > pending.event_seq().get()
-                        && open.gate.gate.run == ticket.run
-                        && open.gate.gate.action == ticket.action
-                        && open.gate.binding.attempt == ticket.run_attempt
-                });
-        }
-        boundary.kind() == crate::recovery::RecoveredRunBoundaryKind::None
+    fn judge_boundary(
+        &self,
+        boundary: crate::recovery::RecoveredRunBoundary,
+    ) -> crate::shard::helpers::gate_pause::Restore {
+        use crate::shard::helpers::gate_pause::{Boundary, may_restore};
+        let pending = boundary.pending_action_ticket();
+        let waits_for = match pending {
+            Some(_) => Boundary::Action,
+            None if boundary.kind() == crate::recovery::RecoveredRunBoundaryKind::None => {
+                Boundary::Nothing
+            }
+            None => Boundary::TimeOrAnswer,
+        };
+        may_restore(
+            waits_for,
+            !self.legacy.is_empty(),
+            !self.bound.is_empty(),
+            pending.is_none_or(|pending| self.all_guard(pending)),
+        )
+    }
+
+    fn all_guard(&self, pending: crate::recovery::RecoveredPendingActionTicket) -> bool {
+        use crate::shard::helpers::gate_pause::{Guard, guards};
+        let ticket = pending.ticket();
+        self.bound.iter().all(|open| {
+            guards(Guard {
+                opened_at: open.opening_seq,
+                scheduled_at: pending.event_seq().get(),
+                same_run: open.gate.gate.run == ticket.run,
+                same_action: open.gate.gate.action == ticket.action,
+                attempt: open.gate.binding.attempt,
+                run_attempt: ticket.run_attempt,
+            })
+        })
     }
 
     fn reserve_slots(&self, shard: &mut Shard) -> RuntimeResult<()> {

@@ -1,6 +1,7 @@
 use vb_core::ids::{RunId, SlotIdx, StepIdx};
 
 use super::boundary_kernel;
+use super::helpers::ask_reply;
 use super::helpers::timer::{pause_at, timer_use};
 use super::types::{AskAnswer, AskTicket, PendingAskAuthority, RunState, Shard};
 use crate::{RuntimeError, RuntimeResult};
@@ -18,7 +19,7 @@ impl Shard {
         slot: SlotIdx,
     ) -> Option<AskTicket> {
         self.current_pending_ask_ticket(run)
-            .filter(|ticket| ticket.answer_slot() == slot)
+            .filter(|open| ask_reply::speaks_for(true, slot.get(), open.answer_slot().get()))
     }
 
     pub(crate) fn current_pending_ask_ticket(&self, run: RunId) -> Option<AskTicket> {
@@ -78,9 +79,12 @@ impl Shard {
     }
 
     pub(crate) fn owns_pending_ask_answer(&self, answer: AskAnswer) -> bool {
-        answer.answer_slot == answer.ticket.answer_slot()
-            && self.pending_ask_ticket(answer.ticket.run(), answer.ticket.ask_step())
-                == Some(answer.ticket)
+        let open = self.pending_ask_ticket(answer.ticket.run(), answer.ticket.ask_step());
+        ask_reply::speaks_for(
+            open == Some(answer.ticket),
+            answer.answer_slot.get(),
+            answer.ticket.answer_slot().get(),
+        )
     }
 
     pub(crate) fn record_pending_ask_authority(

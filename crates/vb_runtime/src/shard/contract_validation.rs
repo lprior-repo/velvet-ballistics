@@ -8,6 +8,9 @@ use vb_core::workflow::CompiledWorkflow;
 
 use crate::{RuntimeError, RuntimeResult};
 
+mod contract_table;
+use contract_table::Promise;
+
 fn check_duplicate_ids(contracts: &[ActionContract]) -> RuntimeResult<()> {
     let mut seen_ids = HashSet::new();
     for contract in contracts.iter() {
@@ -41,7 +44,7 @@ fn check_dense_index(contracts: &[ActionContract]) -> RuntimeResult<()> {
                 error: "contract index exceeds ActionId range".to_string(),
             }
         })?);
-        if contract.id != expected_id {
+        if !contract_table::is_in_place(index, contract.id.get()) {
             return Err(index_mismatch(index, contract.id, expected_id));
         }
     }
@@ -109,7 +112,7 @@ fn validate_action_binding(
     contracts: &[ActionContract],
 ) -> RuntimeResult<()> {
     let contract = action_contract(action, contracts)?;
-    if retry_required && !contract_is_retry_safe(contract) {
+    if !contract_table::may_bind(retry_required, contract_promise(contract)) {
         return Err(RuntimeError::ContractValidationError {
             action,
             error: "retry requires an idempotent retry-safe action contract".into(),
@@ -130,7 +133,7 @@ fn action_contract(
                 action,
                 error: "no contract for workflow Do action".to_string(),
             })?;
-    if contract.id != action {
+    if !contract_table::is_in_place(action_index, contract.id.get()) {
         return Err(RuntimeError::ContractValidationError {
             action,
             error: "contract ID mismatch for workflow Do action".to_string(),
@@ -139,13 +142,16 @@ fn action_contract(
     Ok(contract)
 }
 
-fn contract_is_retry_safe(contract: &ActionContract) -> bool {
-    matches!(
-        contract.retry_safety,
-        vb_core::action::RetrySafety::Safe | vb_core::action::RetrySafety::KeyRequired
-    ) && matches!(
-        contract.idempotency,
-        vb_core::action::Idempotency::DeterministicPure
-            | vb_core::action::Idempotency::IdempotentExternal
-    )
+fn contract_promise(contract: &ActionContract) -> Promise {
+    Promise {
+        allowed: matches!(
+            contract.retry_safety,
+            vb_core::action::RetrySafety::Safe | vb_core::action::RetrySafety::KeyRequired
+        ),
+        harmless: matches!(
+            contract.idempotency,
+            vb_core::action::Idempotency::DeterministicPure
+                | vb_core::action::Idempotency::IdempotentExternal
+        ),
+    }
 }
