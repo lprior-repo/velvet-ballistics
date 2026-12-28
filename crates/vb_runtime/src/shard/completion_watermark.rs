@@ -176,3 +176,7 @@ impl CompletionWatermark {
         }
     }
 }
+
+#[cfg(all(test, not(kani)))]
+#[path = "completion_watermark/model_tests.rs"]
+mod model_tests;

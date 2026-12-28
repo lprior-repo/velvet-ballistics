@@ -110,14 +110,14 @@ fn first_success_constructor_acceptance() -> Result<(), Box<dyn std::error::Erro
         CompiledNodeKind::BuildList {
             items: Box::new([]),
         },
-        Some(0),
+        Some(1),
         Some(2),
     );
     let lane_end = n(
         2,
         CompiledNodeKind::ConcurrentLaneEnd {
             owner: StepIdx::new(0),
-            result: Some(SlotIdx::new(0)),
+            result: Some(SlotIdx::new(1)),
         },
         None,
         Some(3),
@@ -142,7 +142,7 @@ fn first_success_constructor_acceptance() -> Result<(), Box<dyn std::error::Erro
     let wf = CompiledWorkflow::try_from_concurrent_parts(parts(
         "first_success",
         Box::new([start, lane, lane_end, join, finish]),
-        1,
+        2,
     ))?;
     check_assert_eq!(wf.ir_profile(), WorkflowIrProfile::ConcurrentV3);
     check_assert_eq!(
@@ -159,7 +159,7 @@ fn foreach_concurrent_constructor_acceptance() -> Result<(), Box<dyn std::error:
         0,
         CompiledNodeKind::ForEachConcurrentStart {
             input: SlotIdx::new(0),
-            item_slot: SlotIdx::new(1),
+            item_slot: SlotIdx::new(2),
             limit: FanoutLimit::new(2),
             at_once: BranchCount::new(2),
             body: StepIdx::new(1),
@@ -198,7 +198,7 @@ fn foreach_concurrent_constructor_acceptance() -> Result<(), Box<dyn std::error:
     let mut p = parts(
         "foreach",
         Box::new([start, lane, lane_end, join, finish]),
-        2,
+        3,
     );
     p.input_slots = Box::new([CompiledInputSlot {
         slot: SlotIdx::new(0),

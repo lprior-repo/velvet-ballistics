@@ -23,7 +23,8 @@ check_model() (
     grep -Fx 'Model checking completed. No error has been found.' tlc.log
     grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
     grep -F 'The depth of the complete state graph search is' tlc.log
-    if grep -Eq '^PROPERT(Y|IES)( |$)' expected; then
+    # A view is sound for action properties only, and TLC checks those without this line.
+    if grep -Eq '^PROPERT(Y|IES)( |$)' expected && ! grep -q '^VIEW ' expected; then
         grep -F 'Finished checking temporal properties' tlc.log
     fi
     [[ -n $fixture ]] || exit 0
@@ -207,7 +208,7 @@ PROPERTY FiniteProgress
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model TerminalCommands 62 29 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
+check_model TerminalCommands 74 35 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT OneWinner
 PROPERTY Publication Drain
@@ -743,7 +744,7 @@ INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow LatchHolds
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model JournalQueue 1805 1575 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
+check_model JournalQueue 2398 1938 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry ClosedStaysClosed
 CHECK_DEADLOCK FALSE
@@ -790,6 +791,60 @@ check_model WriterLease 385 385 vb_storage/tests/fixtures/writer_lease.txt <<'CF
 SPECIFICATION Spec
 INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable FreshIsHighest
 CHECK_DEADLOCK FALSE
+CFG
+
+check_model DriveCommit 142 77 vb_runtime/tests/fixtures/drive_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK SuspensionIsWritten EndsOnce BudgetHolds QuotaFollowsTheEnd ReadsWhatWasWritten
+PROPERTIES RefusalChangesNothing Settles
+CFG
+
+check_model HandlerEntry 40 26 vb_runtime/tests/fixtures/handler_entry.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK LanesMatchThePlace HandlerKnowsTheFailure RestartChangesNothing
+PROPERTY HandlerRuns
+CFG
+
+check_model EndedRuns 1526 1057 vb_runtime/tests/fixtures/ended_runs.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NewestEndingsAreKnown OverMeansOver
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model CompletionWatermark 547 39 vb_runtime/tests/fixtures/completion_watermark.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
+CFG
+
+check_model AdmissionCommit 1809 190 vb_storage/tests/fixtures/admission_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Together PromisesSurvive
+PROPERTY InputsNeverChange
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model WriteBatch 2282 400 vb_storage/tests/fixtures/write_batch.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK
+PROPERTIES OnlyACommitWrites SpoiledWritesNothing LastWordCounts FirstWriterWins
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model JournalCursor 1648 294 vb_runtime/tests/fixtures/journal_cursor.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NothingTwice KnowsItsPlace AttemptsNeverFall
+PROPERTIES RefusedChangesNothing ChargedIsWritten
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
+check_model SubmissionCommit 297 45 vb_storage/tests/fixtures/submission_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RunIsWhole EveryNumberHasItsArtifact OneSubmission PromisesSurvive
+CHECK_DEADLOCK FALSE
+VIEW Seen
 CFG
 
 # Planted bugs. Each line puts one known mistake into a copy of a model; the named
@@ -943,6 +998,80 @@ check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop t
     's/^Limit == .*/Limit == record/'
 check_mutant LoopLimits ForeignRecordsBind 'any record is raised to the plan' \
     's/^Limit == .*/Limit == Plan/'
+
+check_mutant DriveCommit SuspensionIsWritten 'a refused schedule leaves its timer armed' \
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/timer' = Among(Batch(stop, budget), {\"L\"}) \/\\\\ UNCHANGED <<stop, budget, rows, up, place, question, quota, reader>>/"
+check_mutant DriveCommit EndsOnce 'a finish over the budget is written in front of the failure' \
+    's/^Failure(s) == IF s = "finish" THEN <<"F">>/Failure(s) == IF s = "finish" THEN <<"R", "F">>/'
+check_mutant DriveCommit BudgetHolds 'the evidence of the tick stays in front of the failure' \
+    's/^Batch(s, b) == IF b = "over" THEN Failure(s)/Batch(s, b) == IF b = "over" THEN <<"E">> \\o Failure(s)/'
+check_mutant DriveCommit QuotaFollowsTheEnd 'a finished run keeps its quota' \
+    "s/quota' = (Placed(r) # \"gone\")/quota' = ~Among(r, {\"F\"})/"
+check_mutant DriveCommit ReadsWhatWasWritten 'the reader accepts a second end' \
+    's/r\[i\] = "E"$/r[i] \\in {"E", "R"}/'
+check_mutant DriveCommit RefusalChangesNothing 'a refused drive takes the run out of the shard' \
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/place' = \"gone\" \/\\\\ UNCHANGED <<stop, budget, rows, up, timer, question, quota, reader>>/"
+check_mutant HandlerEntry LanesMatchThePlace 'a handler behind the block keeps the lanes' \
+    's/THEN lanes - Lanes ELSE lanes/THEN lanes ELSE lanes/'
+check_mutant HandlerEntry HandlerKnowsTheFailure 'the error slot names the handler' \
+    "/^Enter ==/,/^Crash/s/slot' = (IF named THEN ToString(failed)/slot' = (IF named THEN ToString(handler)/"
+check_mutant HandlerEntry RestartChangesNothing 'a restart charges the failed action a step' \
+    "/^Recover ==/,/^Next/s/lanes, charge, row, live>>/lanes, row, live>> \/\\\\ charge' = 1/"
+check_mutant EndedRuns NewestEndingsAreKnown 'a full table drops the newest run' \
+    's/THEN Tail(table) ELSE table/THEN <<Head(table)>> ELSE table/'
+check_mutant EndedRuns OverMeansOver 'a run that starts again stays in the table' \
+    "s/table' = SelectSeq(table, LAMBDA other : other # r)/UNCHANGED table/"
+
+check_mutant CompletionWatermark NothingLate 'only the reported number is handed on' \
+    's/^    ELSE LET next == Reach(pending \\cup {n}) IN/    ELSE LET next == IF n = boundary + 1 THEN n ELSE boundary IN/'
+check_mutant CompletionWatermark NothingEarly 'a completion raises the watermark over a gap' \
+    's/^    ELSE LET next == Reach(pending \\cup {n}) IN/    ELSE LET next == n IN/'
+check_mutant CompletionWatermark NothingLost 'a full table drops the completion and says nothing' \
+    "s/THEN Refused(op, \"Full\")\$/THEN reported' = reported \\\\cup {n} \/\\\\ UNCHANGED <<boundary, pending, waiters, drained>>/"
+check_mutant CompletionWatermark WaitersAreReleased 'a waiter stays after its completion' \
+    "s/waiters' = {w \\\\in waiters : w > next}/waiters' = waiters/"
+
+check_mutant AdmissionCommit Together 'the inputs go to the disk before the rows' \
+    "s/^Write(batch, strict) == \/\\\\ file' = Append(file, batch)/Write(batch, strict) == \/\\\\ file' = file \\\\o <<SubSeq(batch, 1, 1), SubSeq(batch, 2, Len(batch))>>/"
+check_mutant AdmissionCommit PromisesSurvive 'a strict batch is answered before the sync' \
+    "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
+check_mutant AdmissionCommit InputsNeverChange 'a flush writes over the inputs of the first writer' \
+    's/IF Blocked THEN Keep("Mismatch")/IF FALSE THEN Keep("Mismatch")/'
+check_mutant WriteBatch OnlyACommitWrites 'a blob is written when it is staged' \
+    "s/ELSE Keep(\"Ok\") \/\\\\ staged' = Append(staged, op)/ELSE reply' = \"Ok\" \/\\\\ UNCHANGED others \/\\\\ disk' = [disk EXCEPT !.blob = TRUE] \/\\\\ staged' = Append(staged, op)/"
+check_mutant WriteBatch SpoiledWritesNothing 'a spoiled batch is still written' \
+    's/IF spoiled THEN Keep("Aborted")/IF FALSE THEN Keep("Aborted")/'
+check_mutant WriteBatch LastWordCounts 'a removal always wins over an entry of the same batch' \
+    's/-> \[d EXCEPT !.index = TRUE\]/-> IF Count("unindex") = 1 THEN d ELSE [d EXCEPT !.index = TRUE]/'
+check_mutant WriteBatch FirstWriterWins 'a commit does not look for the event again' \
+    '/^Commit ==/,/^Refuse/s/ELSE IF Count("event") = 1 \/\\ disk.event THEN/ELSE IF FALSE THEN/'
+
+check_mutant JournalCursor NothingTwice 'a full journal keeps the row of the batch that fits' \
+    "s/Capacity THEN Keep(\"Full\")/Capacity THEN reply' = \"Full\" \/\\\\ rows' = Append(rows, attempt) \/\\\\ UNCHANGED <<cursor, attempt, charged, written>>/"
+check_mutant JournalCursor KnowsItsPlace 'a batch moves the cursor by one' \
+    "s/cursor' = cursor + count/cursor' = cursor + 1/"
+check_mutant JournalCursor AttemptsNeverFall 'a new shard goes on in the first attempt' \
+    "s/attempt' = rows\[Len(rows)\]/attempt' = 1/"
+check_mutant JournalCursor RefusedChangesNothing 'a command over the budget is charged' \
+    "s/(Keep(\"Over\") \/\\\\ Step/(reply' = \"Over\" \/\\\\ charged' = charged + 1 \/\\\\ UNCHANGED <<rows, cursor, attempt, written>> \/\\\\ Step/"
+check_mutant JournalCursor ChargedIsWritten 'a command is charged for its first row only' \
+    "s/charged' = charged + cost/charged' = charged + (IF cost = 0 THEN 0 ELSE 1)/"
+check_mutant JournalQueue StoppedIsDry 'a stop reports success with rows left in the queue' \
+    "/^Stop(op) ==/,/^RefusedStop/s/pending' = <<>> \/\\\\ disk' = disk + Sum(pending)/UNCHANGED <<pending, disk>>/"
+
+check_mutant SubmissionCommit RunIsWhole 'the header of a run is written on its own' \
+    's/ELSE Write(op, Run(policy), policy = "strict")/ELSE Write(op, {"H"}, policy = "strict")/'
+check_mutant SubmissionCommit EveryNumberHasItsArtifact 'an artifact is stored without its number' \
+    's/Write("artifact-plain", {"N", "C"}, FALSE)/Write("artifact-plain", {"C"}, FALSE)/'
+check_mutant SubmissionCommit OneSubmission 'a second submission of a run is stored too' \
+    's/^Submit(op, policy) == IF Has(file, "H") > 0 THEN/Submit(op, policy) == IF FALSE THEN/'
+check_mutant SubmissionCommit PromisesSurvive 'a strict submission is answered before the sync' \
+    "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
+
+check_mutant TerminalCommands Publication 'a stop is journaled before the run can be taken out' \
+    's/(IF owner \\in Live THEN io/(IF owner \\in Live \\cup Crowded THEN io/'
+check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
+    's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

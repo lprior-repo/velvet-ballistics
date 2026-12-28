@@ -6,7 +6,7 @@ use vb_core::ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx};
 fn foreach_start(limit: u32, at_once: u16) -> CompiledNodeKind {
     CompiledNodeKind::ForEachConcurrentStart {
         input: SlotIdx::new(0),
-        item_slot: SlotIdx::new(1),
+        item_slot: SlotIdx::new(2),
         limit: FanoutLimit::new(limit),
         at_once: BranchCount::new(at_once),
         body: StepIdx::new(1),
@@ -47,7 +47,7 @@ fn simple_foreach_caches_three_frames() -> Result<(), WorkflowError> {
     let mut p = parts(
         "foreach",
         Box::new([start, lane, lane_end, join, finish]),
-        2,
+        3,
     );
     declare_input(&mut p);
     let submitted = p.clone();
@@ -89,7 +89,7 @@ fn zero_limit_foreach_caches_one_frame_one_group() -> Result<(), WorkflowError> 
     let mut p = parts(
         "foreach0",
         Box::new([start, lane, lane_end, join, finish]),
-        2,
+        3,
     );
     declare_input(&mut p);
     let submitted = p.clone();
@@ -131,7 +131,7 @@ fn foreach_limit_less_than_at_once_caches_effective_frames() -> Result<(), Workf
     let mut p = parts(
         "foreach_low_limit",
         Box::new([start, lane, lane_end, join, finish]),
-        2,
+        3,
     );
     declare_input(&mut p);
     let submitted = p.clone();

@@ -11,6 +11,43 @@ fn new_creates_with_configured_capacity() {
 }
 
 #[test]
+fn terminal_event_detection_covers_requested_capacities_zero_through_sixty_four() {
+    let target = RunId::new(7);
+    let other = RunId::new(99);
+
+    for capacity in 0..=64 {
+        let mut ring = TraceRing::new(capacity);
+        assert_eq!(ring.capacity(), capacity.max(1));
+        assert!(ring.push(TraceEvent::RunFinished { run: target }));
+        let _ = ring.push(TraceEvent::StepStarted {
+            run: target,
+            step: StepIdx::new(0),
+        });
+        let _ = ring.push(TraceEvent::RunSubmitted { run: other });
+
+        assert_eq!(
+            ring.has_terminal_event_for_run(target),
+            capacity.max(1) >= 3
+        );
+        assert!(!ring.has_terminal_event_for_run(other));
+
+        let _ = ring.push(TraceEvent::RunFinished { run: target });
+        assert!(ring.has_terminal_event_for_run(target));
+
+        let empty = TraceRing::new(capacity);
+        assert!(!empty.has_terminal_event_for_run(target));
+
+        let mut failed = TraceRing::new(capacity);
+        let _ = failed.push(TraceEvent::RunFailed { run: target });
+        assert!(failed.has_terminal_event_for_run(target));
+
+        let mut cancelled = TraceRing::new(capacity);
+        let _ = cancelled.push(TraceEvent::RunCancelled { run: target });
+        assert!(cancelled.has_terminal_event_for_run(target));
+    }
+}
+
+#[test]
 fn push_succeeds_when_ring_has_space() {
     let mut ring = TraceRing::new(4);
     let event = TraceEvent::RunSubmitted { run: RunId::new(1) };

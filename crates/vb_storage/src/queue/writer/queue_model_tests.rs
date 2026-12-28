@@ -73,15 +73,15 @@ fn serve(store: &Store<'_>, op: &str) -> Check<&'static str> {
         .journal
         .fail_next_batch_commit
         .store(refuse, Ordering::SeqCst);
-    let result = if op.ends_with("stop") {
-        store.queue.shutdown_durable(store.journal)
-    } else {
-        store.queue.flush_batch(store.journal)
+    let result = match op {
+        "stop" | "refuse-stop" => store.queue.shutdown_durable(store.journal),
+        "stop-unsynced" => store.queue.shutdown(store.journal),
+        _ => store.queue.flush_batch(store.journal),
     };
     match result {
         Ok(report) => {
             assert_eq!(report.written, report.drained);
-            Ok(if op == "stop" { "Stopped" } else { "Wrote" })
+            Ok(if op == "flush" { "Wrote" } else { "Stopped" })
         }
         Err(JournalError::Fjall(_)) if refuse => Ok("Failed"),
         Err(error) => Err(error.into()),
@@ -111,7 +111,8 @@ fn step<'a>(mut store: Store<'a>, op: &str) -> Check<(Store<'a>, String)> {
         Err(JournalError::QueueShutdown) => "closed",
         Err(error) => return Err(error.into()),
     };
-    let seen = format!("{reply}|{pending}|{}|{gate}", disk.len());
+    let room = store.queue.free_event_room()?;
+    let seen = format!("{reply}|{pending}|{}|{gate}|{room}", disk.len());
     Ok((store, seen))
 }
 
@@ -125,6 +126,6 @@ fn journal_queue_replays_every_tlc_path() -> Check {
         paths.set(paths.get() + 1);
         store(&journal, paths.get())
     };
-    assert_eq!(replay(rows, start, step)?, 1076);
+    assert_eq!(replay(rows, start, step)?, 1370);
     Ok(())
 }

@@ -544,3 +544,10 @@ vb_core	frame::write_slot_no_panic	58.57	no	default
 vb_core	kani_step_budget::kani_checked_add_boundaries	27.96	no	default
 vb_core	ids::kani_shard_index_bounds::shard_index_u64_max	22.33	no	z3
 vb_core	kani_step_harnesses::taint_validity_harness	220.55	no	default
+vb_core	kani_reduce_repeat_invariants::frame_slot_taint_roundtrip	149.48	no	default
+vb_runtime	primitives::collect::kani_collect_verification::collect_prefix_preserves_order	65.81	no	default
+vb_runtime	verification::kani::for_each_checks::kani_for_each_join_passthrough	201.5	no	default
+vb_runtime	kani_trace_ring::verify_terminal_event_detection	66.18	no	default
+vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_two	61.81	no	default
+vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_three	43.88	no	default
+vb_runtime	kani_trace_ring::verify_terminal_event_variants	48.07	no	default
