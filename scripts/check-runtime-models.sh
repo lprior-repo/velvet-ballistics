@@ -816,7 +816,7 @@ check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch uses up t
 check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
     "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = FALSE/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
-    's/^Armed == IF ~dated THEN full/Armed == IF TRUE THEN full/'
+    's/ELSE Min(RowLeft + 1, full)/ELSE full/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
     's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/'
 
