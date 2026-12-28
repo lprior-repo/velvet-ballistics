@@ -187,3 +187,7 @@ fn advance_lane(
         .map_err(RuntimeEngineError::Core)?;
     jump(ctx.run, lane.spec.body)
 }
+
+#[cfg(test)]
+#[path = "lane_properties.rs"]
+mod lane_properties;
