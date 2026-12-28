@@ -6,13 +6,11 @@ pub(super) fn validate_concurrent_pair(
     start: StepIdx,
 ) -> Result<(), WorkflowError> {
     let src = at(parts, start)?;
-    if src.output.slot().is_some() {
-        return Err(WorkflowError::LoopRegionUnpaired { control: start });
-    }
-    if src.routing.next.step().is_some() {
-        return Err(WorkflowError::LoopRegionUnpaired { control: start });
-    }
-    if src.retry.is_some() {
+    if !super::pair_policy::plain(
+        src.output.slot().is_some(),
+        src.retry.is_some(),
+        src.routing.next.step().is_some(),
+    ) {
         return Err(WorkflowError::LoopRegionUnpaired { control: start });
     }
     let join = match src.kind {
@@ -32,7 +30,7 @@ fn check_output(parts: &WorkflowParts, join: StepIdx) -> Result<(), WorkflowErro
         .output
         .slot()
         .ok_or(WorkflowError::LoopRegionUnpaired { control: join })?;
-    if slot.get() >= parts.slot_count {
+    if !super::target_policy::available(slot.as_usize(), usize::from(parts.slot_count)) {
         return Err(WorkflowError::SlotOutOfBounds { slot });
     }
     Ok(())
@@ -52,13 +50,13 @@ fn check_continuation(
         .next
         .step()
         .ok_or(WorkflowError::LoopRegionUnpaired { control: join })?;
-    if next.as_usize() <= join.as_usize() {
+    if !super::target_policy::available(join.as_usize(), next.as_usize()) {
         return Err(WorkflowError::BackwardEdge {
             from: join,
             to: next,
         });
     }
-    if next.as_usize() >= parts.nodes.len() {
+    if !super::target_policy::available(next.as_usize(), parts.nodes.len()) {
         return Err(WorkflowError::StepOutOfBounds { step: next });
     }
     Ok(())
@@ -82,7 +80,7 @@ pub(super) fn at(parts: &WorkflowParts, step: StepIdx) -> Result<&CompiledNode, 
 }
 
 fn check_join_direction(owner: StepIdx, join: StepIdx) -> Result<(), WorkflowError> {
-    if join.as_usize() <= owner.as_usize() {
+    if !super::target_policy::available(owner.as_usize(), join.as_usize()) {
         Err(WorkflowError::BackwardEdge {
             from: owner,
             to: join,

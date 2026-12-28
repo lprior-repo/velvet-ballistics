@@ -1000,7 +1000,7 @@ verus_registry:
     production: crates/vb_core/src/frame/dimensions.rs
 
   - id: PO-VERUS-053
-    description: "A bounded replay never holds more rows than its limit and refuses only a longer journal."
+    description: "A replay limit must admit the first row. A bounded replay never holds more rows than its limit and refuses only a longer journal."
     verus: verification/verus/replay_push_limit.rs
     production: crates/vb_storage/src/journal/replay/push_limit.rs
 
@@ -1025,7 +1025,7 @@ verus_registry:
     production: crates/vb_runtime/src/shard/ticket_kernel.rs
 
   - id: PO-VERUS-058
-    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. The size of one record is the caller's input."
+    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. Batches include every record and retained inputs, rejecting overflow. Each record size is a caller input."
     verus: verification/verus/queue_room.rs
     production: crates/vb_storage/src/queue/writer/pending_room.rs
 
@@ -1109,15 +1109,245 @@ verus_registry:
     verus: verification/verus/failure_kernel.rs
     production: crates/vb_runtime/src/shard/failure_kernel.rs
 
+  - id: PO-VERUS-230
+    description: "IPC accepts exactly the prefix with no reserved or command-invalid bits, with reserved errors first"
+    verus: verification/verus/flag_policy.rs
+    production: crates/vb_ipc/src/flag_policy.rs
+
+  - id: PO-VERUS-231
+    description: "No sequence of permitted HTTP resolutions drifts from the pinned scheme or authority"
+    verus: verification/verus/origin_policy.rs
+    production: crates/vb_http/src/transport/origin_policy.rs
+
+  - id: PO-VERUS-232
+    description: "Every accepted decoder and transport size fits its own positive bound and deadlines lie in (0, 60s]"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-233
+    description: "Only a JSON 200 response in its own right can supply a workflow count, with status errors first"
+    verus: verification/verus/projection_policy.rs
+    production: crates/vb_http/src/projection_policy.rs
+
+  - id: PO-VERUS-235
+    description: "Distinct valid wire tickets never name the same step or slot and invalid tickets have no target"
+    verus: verification/verus/answer_ticket.rs
+    production: crates/vb_ipc/src/server/answer_ticket.rs
+
+  - id: PO-VERUS-236
+    description: "No two submit commands accept the same envelope, and decoding implies typed admission eligibility"
+    verus: verification/verus/submit_policy.rs
+    production: crates/vb_ipc/src/server/handlers/submit_policy.rs
+
+  - id: PO-VERUS-238
+    description: "A later clock read cannot revive an expired workflow observation and success is within one minute"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-239
+    description: "An accepted aggregate response header size bounds every copied field, with no wrapping sum"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-240
+    description: "Ready work never sleeps and a waiting turn chooses the earliest request, retry and idle bound without truncation"
+    verus: verification/verus/poll_policy.rs
+    production: crates/vb_ipc/src/server/poll_policy.rs
+
+  - id: PO-VERUS-241
+    description: "A workflow count exists only for a JSON 200 with a nonnegative decoded integer, preserving zero exactly"
+    verus: verification/verus/projection_policy.rs
+    production: crates/vb_http/src/projection_policy.rs
+
+  - id: PO-VERUS-242
+    description: "Each content coding must spell identity in any case and later headers cannot cure an invalid token"
+    verus: verification/verus/encoding_policy.rs
+    production: crates/vb_http/src/transport/encoding_policy.rs
+
+  - id: PO-VERUS-243
+    description: "The earliest accepted resolver result matches all requested digest bytes and no earlier result does"
+    verus: verification/verus/submission_identity.rs
+    production: crates/vb_ipc/src/server/handlers/submission_identity.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs
     production: crates/vb_runtime/src/shard/queue_depth.rs
 
+  - id: PO-VERUS-270
+    description: "Tightening a positive budget cannot resurrect a refusal. Both per-tick requests must fit."
+    verus: verification/verus/budget_bounds.rs
+    production: crates/vb_core/src/budget/budget_bounds.rs
+
+  - id: PO-VERUS-271
+    description: "Appending nodes preserves valid entries and adding gathers preserves composition at fixed enclosure."
+    verus: verification/verus/graph_domain.rs
+    production: crates/vb_core/src/budget/graph_domain.rs
+
+  - id: PO-VERUS-272
+    description: "Strictly interior branches do not stop at the join. Only an owned lane end may finish a new lane."
+    verus: verification/verus/lane_bounds.rs
+    production: crates/vb_core/src/budget/concurrent/lane_bounds.rs
+
+  - id: PO-VERUS-273
+    description: "Nested dependency activation agrees with successive width caps. Legacy loops have at least one pass."
+    verus: verification/verus/loop_width.rs
+    production: crates/vb_core/src/budget/concurrent/loop_width.rs
+
+  - id: PO-VERUS-274
+    description: "A valid bound request requires bounded identity text, three nonzero digests and a nonzero attempt."
+    verus: verification/verus/gate_identity.rs
+    production: crates/vb_core/src/manual_gate/gate_identity.rs
+
+  - id: PO-VERUS-275
+    description: "Issued approvals require valid identity and digest. Plain and bound receipts agree and escalation carries neither receipt nor trust."
+    verus: verification/verus/receipt_shape.rs
+    production: crates/vb_core/src/manual_gate/receipt_shape.rs
+
+  - id: PO-VERUS-276
+    description: "Delegation leaves a pending gate. Only the delegate can approve that opening subject to separation, but timeout still closes it."
+    verus: verification/verus/gate_replay.rs
+    production: crates/vb_runtime/src/manual_gate/gate_replay.rs
+
+  - id: PO-VERUS-277
+    description: "Decision participant checks imply opening checks and preserve the first refusal."
+    verus: verification/verus/participants.rs
+    production: crates/vb_runtime/src/manual_gate/participants.rs
+
+  - id: PO-VERUS-278
+    description: "Bound approval requires both policy and base receipt validation. Changing run cannot be masked by matching gate or action."
+    verus: verification/verus/receipt_check.rs
+    production: crates/vb_runtime/src/manual_gate/receipt_check.rs
+
+  - id: PO-VERUS-279
+    description: "Budget and artifact entry points reject unknown policy and agree that durable admission requires a verified artifact."
+    verus: verification/verus/admission_route.rs
+    production: crates/vb_runtime/src/admission/admission_route.rs
+
+  - id: PO-VERUS-280
+    description: "Rule reconfiguration can change policy selection only outside emergency and secret denial."
+    verus: verification/verus/policy_layer.rs
+    production: crates/vb_runtime/src/policy/policy_layer.rs
+
+  - id: PO-VERUS-281
+    description: "Strict submission requires the exact current version. Relaxed submission preserves legacy compatibility."
+    verus: verification/verus/submission_tag.rs
+    production: crates/vb_storage/src/admission/submission_tag.rs
+
+  - id: PO-VERUS-282
+    description: "Reconstruction requires both checksum comparisons and all five bindings, including historical proof compatibility."
+    verus: verification/verus/evidence_check.rs
+    production: crates/vb_storage/src/admission/verification/evidence_check.rs
+
+  - id: PO-VERUS-283
+    description: "A bound gate adds constraints. Even perfect binding, risk and separation cannot repair a mismatched base record."
+    verus: verification/verus/record_binding.rs
+    production: crates/vb_core/src/manual_gate/record_binding.rs
+
+  - id: PO-VERUS-284
+    description: "A choice peak bounds every branch and is attained for nonempty choices. Regrouping shape maxima preserves the result."
+    verus: verification/verus/choice_peak.rs
+    production: crates/vb_core/src/budget/concurrent/choice_peak.rs
+
   - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs
     production: crates/vb_runtime/src/shard/await_deadline.rs
+
+  - id: PO-VERUS-211
+    description: "A path of ordinary forward edges spans at least its edge count"
+    verus: verification/verus/workflow_progress.rs
+    production: crates/vb_core/src/workflow/forward_edges/progress.rs
+
+  - id: PO-VERUS-212
+    description: "Compatible loops sharing a step are strictly nested and containment composes"
+    verus: verification/verus/workflow_intervals.rs
+    production: crates/vb_core/src/workflow/loop_regions/interval.rs
+
+  - id: PO-VERUS-213
+    description: "An accepted use cannot exceed the hard ceiling through an intermediate declared cap"
+    verus: verification/verus/workflow_limits.rs
+    production: crates/vb_core/src/workflow/compile_limits.rs
+
+  - id: PO-VERUS-214
+    description: "Restored counts respect the saved cap and blob ceilings intersect across checks"
+    verus: verification/verus/workflow_bundle.rs
+    production: crates/vb_core/src/root_bundle/bundle_limits.rs
+
+  - id: PO-VERUS-215
+    description: "An unsorted sibling scan excludes every later lane and stays inside the owner and join"
+    verus: verification/verus/workflow_lanes.rs
+    production: crates/vb_core/src/workflow/lane_order.rs
+
+  - id: PO-VERUS-216
+    description: "Consistency is witnessed by both endpoints and valid lengths cannot admit negative values"
+    verus: verification/verus/workflow_input_bounds.rs
+    production: crates/vb_core/src/workflow/input_bounds.rs
+
+  - id: PO-VERUS-217
+    description: "Checked typed reads distribute over unions and successful constant writes preserve the first kind"
+    verus: verification/verus/workflow_facts.rs
+    production: crates/vb_core/src/workflow/slot_flow/fact_policy.rs
+
+  - id: PO-VERUS-218
+    description: "No sequence of commands can be accepted against a fixed completed or cancelled lifecycle state"
+    verus: verification/verus/workflow_lifecycle.rs
+    production: crates/vb_core/src/workflow/lifecycle_policy.rs
+
+  - id: PO-VERUS-219
+    description: "Foreach capacity respects every enclosing cap and sequential child peaks are order independent"
+    verus: verification/verus/workflow_peaks.rs
+    production: crates/vb_core/src/workflow/peak_policy.rs
+
+  - id: PO-VERUS-220
+    description: "Matched repeat checks cannot alias an endpoint and nonterminal error exits cannot reenter as handlers"
+    verus: verification/verus/workflow_loops.rs
+    production: crates/vb_core/src/workflow/loop_policy.rs
+
+  - id: PO-VERUS-221
+    description: "Profile detection cannot skip concurrent analysis when any inspected node is a start, lane end or join"
+    verus: verification/verus/workflow_profile.rs
+    production: crates/vb_core/src/workflow/profile_policy.rs
+
+  - id: PO-VERUS-222
+    description: "Alias ordering forbids repeated names across adjacent checks and source capacities compose"
+    verus: verification/verus/workflow_source.rs
+    production: crates/vb_core/src/workflow/source_policy.rs
+
+  - id: PO-VERUS-223
+    description: "A validated owner and join leave a distinct in-bounds continuation and branch targets remain distinguishable"
+    verus: verification/verus/workflow_targets.rs
+    production: crates/vb_core/src/workflow/target_policy.rs
+
+  - id: PO-VERUS-224
+    description: "A revisit before completion is rejected while a completed child can supply descendant taint"
+    verus: verification/verus/workflow_visit.rs
+    production: crates/vb_core/src/root_bundle/graph/visit_policy.rs
+
+  - id: PO-VERUS-225
+    description: "A child seeded and finished through the same mapping belongs to one owner and first-success joins wait for observation"
+    verus: verification/verus/workflow_scope.rs
+    production: crates/vb_core/src/workflow/scope_policy.rs
+
+  - id: PO-VERUS-226
+    description: "A required input may be omitted only with a unique validated default and every supplied keyword is supported"
+    verus: verification/verus/workflow_schema.rs
+    production: crates/vb_core/src/workflow/schema_policy.rs
+
+  - id: PO-VERUS-227
+    description: "Runtime secret acceptance implies pre-default acceptance and excludes missing, public and mismatched roots"
+    verus: verification/verus/workflow_secrets.rs
+    production: crates/vb_core/src/workflow/secret_policy.rs
+
+  - id: PO-VERUS-228
+    description: "A concurrent start and lane end cannot retry or publish an ordinary output before a linked join"
+    verus: verification/verus/workflow_pair.rs
+    production: crates/vb_core/src/workflow/pair_policy.rs
+
+  - id: PO-VERUS-229
+    description: "The accepted stack declaration bounds every observed depth and is attained for a nonempty program"
+    verus: verification/verus/workflow_stack.rs
+    production: crates/vb_core/src/workflow/stack_policy.rs
 
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
@@ -1333,6 +1563,146 @@ verus_registry:
     description: "The lanes in flight are those of the open Together blocks and never more than the limit of the frame"
     verus: verification/verus/parallel_capacity.rs
     production: crates/vb_core/src/frame/parallel_capacity.rs
+
+  - id: PO-VERUS-234
+    description: "A mixed sequence passes all command size checks exactly when every payload decodes and fits its own bound"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-237
+    description: "An admitted header has exactly one complete payload cut, never beyond its limit"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-285
+    description: "Every writable prefix remains readable under a no smaller payload cap"
+    verus: verification/verus/payload_bound.rs
+    production: crates/vb_storage/src/payload_bound.rs
+
+  - id: PO-VERUS-286
+    description: "A decoded prefix has valid event identities and only schema-one aliases can pass without exact writer parity"
+    verus: verification/verus/event_parity.rs
+    production: crates/vb_storage/src/event_parity.rs
+
+  - id: PO-VERUS-287
+    description: "Receipt prefixes respect register capacity and replay requires bounded intact matching records"
+    verus: verification/verus/receipt_guard.rs
+    production: crates/vb_storage/src/receipt_guard.rs
+
+  - id: PO-VERUS-288
+    description: "A refused prefix hides all staged entries and successful batches fit their byte ceiling"
+    verus: verification/verus/stage_limit.rs
+    production: crates/vb_storage/src/stage_limit.rs
+
+  - id: PO-VERUS-289
+    description: "Every restored input prefix binds owner and workflow and owned rows additionally retain canonical roots and checkpoint"
+    verus: verification/verus/input_projection.rs
+    production: crates/vb_storage/src/input_projection.rs
+
+  - id: PO-VERUS-290
+    description: "Retry chains strictly advance within register capacity with bounded positive delays and attested checkpoints"
+    verus: verification/verus/ticket_guard.rs
+    production: crates/vb_storage/src/ticket_guard.rs
+
+  - id: PO-VERUS-291
+    description: "Chained policy and manual gate envelopes retain their initial run identity across serialization and decoding"
+    verus: verification/verus/policy_owner.rs
+    production: crates/vb_storage/src/policy_owner.rs
+
+  - id: PO-VERUS-292
+    description: "Repeated admission re-encoding preserves both input binding and policy pin presence"
+    verus: verification/verus/admission_layout.rs
+    production: crates/vb_storage/src/admission_layout.rs
+
+  - id: PO-VERUS-293
+    description: "Legacy and current journal routes agree on shared classes and trailing metadata never changes the latest lifecycle event"
+    verus: verification/verus/event_route.rs
+    production: crates/vb_storage/src/event_route.rs
+
+  - id: PO-VERUS-294
+    description: "Journal decode prefixes prefer stable exact tags, exclude carriers and allow only schema-one legacy fallback"
+    verus: verification/verus/decode_path.rs
+    production: crates/vb_storage/src/decode_path.rs
+
+  - id: PO-VERUS-295
+    description: "Receipt reconciliation restricts ordinary register eligibility without widening scope across grant reissue"
+    verus: verification/verus/register_policy.rs
+    production: crates/vb_storage/src/register_policy.rs
+
+  - id: PO-VERUS-296
+    description: "Sorted action packs give globally unique action lookup within the evidence and side-effect count bounds"
+    verus: verification/verus/pack_list.rs
+    production: crates/vb_storage/src/pack_list.rs
+
+  - id: PO-VERUS-297
+    description: "Direct submission cannot reuse grants and relaxing version checks never broadens the exact grant count"
+    verus: verification/verus/submission_policy.rs
+    production: crates/vb_storage/src/submission_policy.rs
+
+  - id: PO-VERUS-298
+    description: "An accepted chain preserves every link between the requested identity, the declared row and its content witness"
+    verus: verification/verus/row_binding.rs
+    production: crates/vb_storage/src/row_binding.rs
+
+  - id: PO-VERUS-299
+    description: "A nonempty accepted prefix has one owner and stops at the first foreign or unknown kind"
+    verus: verification/verus/magic_owner.rs
+    production: crates/vb_storage/src/magic_owner.rs
+
+  - id: PO-VERUS-200
+    description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
+    verus: verification/verus/storage_submission_identity.rs
+    production: crates/vb_storage/src/inputs/submission/storage_submission_identity.rs
+
+  - id: PO-VERUS-201
+    description: "A submission retry never begins its budget before the recorded origin, including after a clock rollback"
+    verus: verification/verus/submission_origin.rs
+    production: crates/vb_storage/src/inputs/submission/submission_origin.rs
+
+  - id: PO-VERUS-202
+    description: "Scalar and owned input records cannot match a pinned admission from another run or with a different artifact or input digest"
+    verus: verification/verus/admission_binding.rs
+    production: crates/vb_storage/src/inputs/admission_binding.rs
+
+  - id: PO-VERUS-203
+    description: "Live upgrades and downgrades stop at the first major boundary, returning the exact refusal even when migration and replay are both requested"
+    verus: verification/verus/schema_transition.rs
+    production: crates/vb_storage/src/compat/schema_transition.rs
+
+  - id: PO-VERUS-204
+    description: "An empty batch never carries inputs and only a single event or atomic start can retain them"
+    verus: verification/verus/batch_shape.rs
+    production: crates/vb_storage/src/queue/writer/group/batch_shape.rs
+
+  - id: PO-VERUS-205
+    description: "A foreign key stops trimming with the exact number of earlier events in the accepted prefix, excluding the snapshot boundary"
+    verus: verification/verus/trim_scope.rs
+    production: crates/vb_storage/src/keys/trim_scope.rs
+
+  - id: PO-VERUS-206
+    description: "Header and secondary index reads reject another owner before reporting mismatched fields"
+    verus: verification/verus/index_identity.rs
+    production: crates/vb_storage/src/index_identity.rs
+
+  - id: PO-VERUS-207
+    description: "Within one fit class source lookup retains a newest complete matching artifact and requires the same digest binding as direct artifact verification"
+    verus: verification/verus/digest_binding.rs
+    production: crates/vb_storage/src/digest_binding.rs
+
+  - id: PO-VERUS-208
+    description: "Both retained input formats check run and artifact, direct reads add a source check, and admitted reads verify admission"
+    verus: verification/verus/retained_identity.rs
+    production: crates/vb_storage/src/inputs/retained_identity.rs
+
+  - id: PO-VERUS-209
+    description: "No batch of valid keys contains a zero run identifier, across all read and write families"
+    verus: verification/verus/key_guard.rs
+    production: crates/vb_storage/src/keys/key_guard.rs
+
+  - id: PO-VERUS-210
+    description: "Byte three alone is both a known run header and a legal custom index state, unknown header bytes are preserved"
+    verus: verification/verus/status_byte.rs
+    production: crates/vb_storage/src/status_byte.rs
 
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"

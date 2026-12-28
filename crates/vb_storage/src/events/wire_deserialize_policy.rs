@@ -33,7 +33,7 @@ where
         vb_core::manual_gate::GateOutcomeRecord,
     ) = variant.newtype_variant()?;
     let (run, seq, record) = payload;
-    if record.run != run {
+    if !crate::policy_owner::matches_owner(run.get(), record.run.get()) {
         return Err(de::Error::custom(format_args!(
             "GateDecisionEvent outer run {} must equal record.run {}",
             run.get(),
@@ -59,7 +59,7 @@ where
         vb_core::manual_gate::ApproverId,
     ) = variant.newtype_variant()?;
     let (run, seq, gate, opened_at_ms, requester) = payload;
-    if gate.run != run {
+    if !crate::policy_owner::matches_owner(run.get(), gate.run.get()) {
         return Err(de::Error::custom(format_args!(
             "GateOpenedEvent outer run {} must equal gate.run {}",
             run.get(),
@@ -87,7 +87,7 @@ where
         vb_core::manual_gate::ApproverId,
     ) = variant.newtype_variant()?;
     let (run, seq, gate, opened_at_ms, requester) = payload;
-    if gate.gate.run != run {
+    if !crate::policy_owner::matches_owner(run.get(), gate.gate.run.get()) {
         return Err(de::Error::custom(format_args!(
             "GateOpenedBoundEvent outer run {} must equal gate.run {}",
             run.get(),
@@ -113,7 +113,7 @@ where
         vb_core::manual_gate::BoundGateOutcomeRecord,
     ) = variant.newtype_variant()?;
     let (run, seq, record) = payload;
-    if record.record.run != run {
+    if !crate::policy_owner::matches_owner(run.get(), record.record.run.get()) {
         return Err(de::Error::custom(format_args!(
             "GateDecisionBoundEvent outer run {} must equal record.run {}",
             run.get(),
@@ -137,7 +137,7 @@ where
         vb_core::policy::DecisionRecord,
     ) = variant.newtype_variant()?;
     let (run, seq, decision) = payload;
-    if decision.ticket.run != run {
+    if !crate::policy_owner::matches_owner(run.get(), decision.ticket.run.get()) {
         return Err(de::Error::custom(format_args!(
             "PolicyDecisionEvent outer run {} must equal decision.ticket.run {}",
             run.get(),

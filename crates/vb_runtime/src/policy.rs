@@ -9,6 +9,7 @@ use vb_core::policy::{
 use vb_core::value::{Taint, carries_secret};
 
 mod digest;
+mod policy_layer;
 use digest::compute_input_digest;
 
 pub struct LivePolicy {
@@ -79,32 +80,27 @@ impl LivePolicy {
         ticket: ActionTicket,
         taint: Taint,
     ) -> RuntimeResult<(DecisionCode, PolicyLayer, InfluenceState)> {
-        if self.emergency_deny_active {
-            return Ok((
+        use policy_layer::Layer;
+        let rule = match &self.current_live {
+            CurrentLivePolicy::Configured { rule, .. } if rule.action == ticket.action => {
+                Some(rule)
+            }
+            _ => None,
+        };
+        match policy_layer::select(
+            self.emergency_deny_active,
+            carries_secret(taint),
+            rule.is_some(),
+        ) {
+            Layer::Emergency => Ok((
                 DecisionCode::Denied,
                 PolicyLayer::Emergency,
                 InfluenceState::Active,
-            ));
-        }
-
-        self.evaluate_live_layer(ticket, taint)
-    }
-
-    fn evaluate_live_layer(
-        &self,
-        ticket: ActionTicket,
-        taint: Taint,
-    ) -> RuntimeResult<(DecisionCode, PolicyLayer, InfluenceState)> {
-        if carries_secret(taint) {
-            return Ok(live_denied());
-        }
-        match &self.current_live {
-            CurrentLivePolicy::Configured { rule, .. } if rule.action == ticket.action => {
-                Ok((rule.code, PolicyLayer::Live, InfluenceState::Inactive))
-            }
-            CurrentLivePolicy::Unconfigured | CurrentLivePolicy::Configured { .. } => {
-                Ok(live_denied())
-            }
+            )),
+            Layer::Deny => Ok(live_denied()),
+            Layer::Rule => Ok(rule.map_or_else(live_denied, |rule| {
+                (rule.code, PolicyLayer::Live, InfluenceState::Inactive)
+            })),
         }
     }
 }

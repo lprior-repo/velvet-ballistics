@@ -8,15 +8,16 @@ pub(super) fn deserialize<'de, A>(kind: RecordKind, variant: A) -> Result<Journa
 where
     A: VariantAccess<'de>,
 {
+    use crate::admission_layout::Layout;
     match kind {
+        RecordKind::RunAdmission => read_admission(Layout::Legacy, variant),
+        RecordKind::RunAdmissionBound => read_admission(Layout::Bound, variant),
+        RecordKind::RunAdmissionPinned => read_admission(Layout::Pinned, variant),
+        RecordKind::RunAdmissionBoundPinned => read_admission(Layout::Both, variant),
         RecordKind::RunAccepted => deserialize_accepted(variant),
-        RecordKind::RunAdmission => deserialize_admission(variant),
         RecordKind::RunAdmissionBudget => deserialize_budget_admission(variant),
         RecordKind::TenantAdmission => deserialize_tenant_admission(variant),
         RecordKind::RunBudgetOrigin => deserialize_budget_origin(variant),
-        RecordKind::RunAdmissionBound => deserialize_bound_admission(variant),
-        RecordKind::RunAdmissionPinned => deserialize_pinned_admission(variant),
-        RecordKind::RunAdmissionBoundPinned => deserialize_pinned_admission_bound(variant),
         RecordKind::RetryCheckpoint => deserialize_retry_checkpoint(variant),
         RecordKind::RunCancelled => deserialize_cancelled(variant),
         RecordKind::RunKilled => deserialize_killed(variant),
@@ -26,6 +27,18 @@ where
         RecordKind::RunRetried => deserialize_retried(variant),
         RecordKind::RunAnswered => deserialize_answered(variant),
         _ => Err(de::Error::custom("record kind is not a run event")),
+    }
+}
+
+fn read_admission<'de, A: VariantAccess<'de>>(
+    layout: crate::admission_layout::Layout,
+    variant: A,
+) -> Result<JournalEvent, A::Error> {
+    match crate::admission_layout::fields(layout) {
+        (false, false) => deserialize_admission(variant),
+        (true, false) => deserialize_bound_admission(variant),
+        (false, true) => deserialize_pinned_admission(variant),
+        (true, true) => deserialize_pinned_admission_bound(variant),
     }
 }
 

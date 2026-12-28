@@ -1,4 +1,5 @@
 mod binding;
+mod bundle_limits;
 pub mod errors;
 mod graph;
 mod roots;

@@ -1220,3 +1220,51 @@ mod acceptance_sequence_failure_tests;
 
 #[path = "acceptance_sequence_concurrency_tests.rs"]
 mod acceptance_sequence_concurrency_tests;
+
+fn wire_digest(bytes: &[u8]) -> vb_core::WorkflowDigest {
+    vb_core::WorkflowDigest::from_bytes(blake3::hash(bytes).into())
+}
+
+proptest::proptest! {
+    #[test]
+    fn slice_d_artifact_wire(sequence: u64, ir in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..300),
+        outer: [u8;32], inner: [u8;32]) {
+        use vb_core::{RuntimePolicy, WorkflowDigest};
+        let workflow = minimal_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+        let mut a = prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
+        a.ir = ir;
+        a.accepted_at_seq = EventSeq::new(sequence);
+        a.digest = WorkflowDigest::from_bytes(outer);
+        a.verification.digest = WorkflowDigest::from_bytes(inner);
+        // Postcard tuples are field concatenations. Neither recursive digest contributes bytes.
+        let p = &a.verification;
+        let proof = ([0u8;32], p.gate_count, p.durable, p.bounded_claimed, p.taint_safe_claimed,
+            p.retry_safe_claimed, p.idempotency_verified_claimed, p.replayable_claimed,
+            &p.idempotency_keyed, &p.idempotency_attested, &p.warnings, &p.evidence);
+        let wire = postcard::to_allocvec(&([0u8;32], a.source_digest, a.policy_digest, &a.ir, proof,
+            a.accepted_at_seq, &a.required_capabilities, &a.action_contracts, a.artifact_version))?;
+        proptest::prop_assert_eq!(accepted_artifact_digest(&a)?, wire_digest(&wire));
+    }
+
+    #[test]
+    fn slice_d_policy_bytes(limit in 1024..=1_000_000u32, relaxed: bool) {
+        use vb_core::{CompiledWorkflow, RuntimePolicy, WorkflowDigest, artifact::ArtifactEvidence};
+        let mut parts = minimal_workflow().map_err(proptest::test_runner::TestCaseError::fail)?.to_parts();
+        parts.resource_contract.max_input_bytes = limit;
+        parts.digest = WorkflowDigest::from_bytes([0;32]);
+        parts.digest = wire_digest(&postcard::to_allocvec(&parts)?);
+        let expected = wire_digest(&postcard::to_allocvec(&parts.resource_contract)?);
+        let workflow = CompiledWorkflow::try_from_parts(parts)?;
+        proptest::prop_assert_eq!(compute_policy_digest(&workflow)?, expected);
+        let policy = if relaxed { RuntimePolicy::Relaxed } else { RuntimePolicy::Strict };
+        let artifact = prepare_compiled_artifact(&workflow, policy, &[])?;
+        let ArtifactEvidence::Verified(evidence) = &artifact.verification.evidence else {
+            return Err(proptest::test_runner::TestCaseError::fail("expected verified evidence"));
+        };
+        proptest::prop_assert_eq!(evidence.policy_digest, expected);
+        proptest::prop_assert_eq!(evidence.workflow_digest, workflow.digest());
+        proptest::prop_assert_eq!(evidence.payload_digest, wire_digest(&artifact.ir));
+        proptest::prop_assert_eq!(evidence.action_contract_digest, wire_digest(&[0]));
+        proptest::prop_assert_eq!(evidence.admission_policy, policy);
+    }
+}
