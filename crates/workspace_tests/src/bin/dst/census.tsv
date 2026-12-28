@@ -485,5 +485,5 @@ vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a
 vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
 velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
 velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
-velvet_ballistics/ipc_serve.rs::IpcJournalService::turn	unmeasured	ServeTurn	ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries	-	1	4b46f54b9d5b7bca
-velvet_ballistics/ipc_serve.rs::StorageWorkflowResolver::prepare_runtime	unmeasured	PrepareRuntime	ipc_serve::tests::prepare_runtime::prepare_runtime_replays_tlc_names	-	1	30e72d7a8347c959
+velvet_ballistics/ipc_serve.rs::IpcJournalService::turn	bound	ServeTurn	ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries	-	1	4b46f54b9d5b7bca
+velvet_ballistics/ipc_serve.rs::StorageWorkflowResolver::prepare_runtime	bound	PrepareRuntime	ipc_serve::tests::prepare_runtime::prepare_runtime_replays_tlc_names	-	1	30e72d7a8347c959
