@@ -13,15 +13,34 @@ impl Shard {
         }
     }
 
+    pub(crate) fn admission_artifact(
+        &self,
+        workflow: &CompiledWorkflow,
+        contracts: &[vb_core::action::ActionContract],
+    ) -> RuntimeResult<vb_core::ids::WorkflowDigest> {
+        execution_binding::choose(
+            self.artifact_store.as_ref(),
+            self.policy,
+            workflow,
+            contracts,
+        )
+    }
+
     pub(crate) fn build_admission(
         &self,
         run: RunId,
-        digest: vb_core::ids::WorkflowDigest,
+        (digest, artifact): (vb_core::ids::WorkflowDigest, vb_core::ids::WorkflowDigest),
         caps: CapabilitySet,
     ) -> RuntimeResult<Option<crate::admission::RunAdmission>> {
         use crate::admission::admit_artifact_run;
 
-        match admit_artifact_run(self.artifact_store.as_ref(), self.policy, run, digest, caps) {
+        match admit_artifact_run(
+            self.artifact_store.as_ref(),
+            self.policy,
+            run,
+            artifact,
+            caps,
+        ) {
             Ok(admission) => Ok(Some(admission)),
             Err(error) => Err(map_admission_error(error, digest)),
         }
@@ -31,10 +50,11 @@ impl Shard {
         &self,
         run: RunId,
         workflow: &CompiledWorkflow,
+        artifact: vb_core::ids::WorkflowDigest,
         caps: CapabilitySet,
         lifetime_cap: Option<std::num::NonZeroU64>,
     ) -> RuntimeResult<Option<crate::admission::RunAdmission>> {
-        let admission = self.build_admission(run, workflow.digest(), caps)?;
+        let admission = self.build_admission(run, (workflow.digest(), artifact), caps)?;
         self.validate_secret_presence(workflow)?;
         match admission {
             Some(adm) => {
@@ -64,8 +84,15 @@ impl Shard {
         workflow: &CompiledWorkflow,
         caps: CapabilitySet,
     ) -> RuntimeResult<()> {
-        self.build_admission(run, workflow.digest(), caps)?;
-        execution_binding::validate(self.artifact_store.as_ref(), self.policy, workflow, &[])?;
+        let artifact = self.admission_artifact(workflow, &[])?;
+        self.build_admission(run, (workflow.digest(), artifact), caps)?;
+        execution_binding::validate(
+            self.artifact_store.as_ref(),
+            self.policy,
+            artifact,
+            workflow,
+            &[],
+        )?;
         self.validate_secret_presence(workflow)?;
         Ok(())
     }
@@ -77,14 +104,15 @@ impl Shard {
         caps: CapabilitySet,
         action_contracts: &[vb_core::action::ActionContract],
     ) -> RuntimeResult<()> {
-        let digest = workflow.digest();
-        self.build_admission(run, digest, caps.clone())?;
+        let artifact = self.admission_artifact(workflow, action_contracts)?;
+        self.build_admission(run, (workflow.digest(), artifact), caps.clone())?;
         super::contract_validation::validate_contract_ids(action_contracts)?;
         super::contract_validation::validate_contract_capabilities(action_contracts, &caps)?;
         super::contract_validation::validate_workflow_action_binding(workflow, action_contracts)?;
         execution_binding::validate(
             self.artifact_store.as_ref(),
             self.policy,
+            artifact,
             workflow,
             action_contracts,
         )?;
