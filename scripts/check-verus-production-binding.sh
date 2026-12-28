@@ -169,6 +169,7 @@ verify_kernel workflow_peaks vb_core/src/workflow/mod.rs vb_core/src/workflow/pe
 verify_kernel workflow_loops vb_core/src/workflow/mod.rs vb_core/src/workflow/loop_policy.rs loop_policy::paired loop_policy::enters loop_policy::exits loop_policy::supported repeat_endpoints error_detour
 verify_kernel workflow_profile vb_core/src/workflow/mod.rs vb_core/src/workflow/profile_policy.rs profile_policy::needs_analysis profile_policy::detect profile_scan
 verify_kernel workflow_source vb_core/src/workflow/mod.rs vb_core/src/workflow/source_policy.rs source_policy::accommodates source_policy::consistent source_policy::ordered ordered_names table_capacity one_declaration
+verify_kernel workflow_targets vb_core/src/workflow/mod.rs vb_core/src/workflow/target_policy.rs target_policy::available target_policy::routed target_policy::distinct continuation split fallback_only
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \

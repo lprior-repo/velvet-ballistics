@@ -52,13 +52,13 @@ fn check_continuation(
         .next
         .step()
         .ok_or(WorkflowError::LoopRegionUnpaired { control: join })?;
-    if next.as_usize() <= join.as_usize() {
+    if !super::target_policy::available(join.as_usize(), next.as_usize()) {
         return Err(WorkflowError::BackwardEdge {
             from: join,
             to: next,
         });
     }
-    if next.as_usize() >= parts.nodes.len() {
+    if !super::target_policy::available(next.as_usize(), parts.nodes.len()) {
         return Err(WorkflowError::StepOutOfBounds { step: next });
     }
     Ok(())
@@ -82,7 +82,7 @@ pub(super) fn at(parts: &WorkflowParts, step: StepIdx) -> Result<&CompiledNode, 
 }
 
 fn check_join_direction(owner: StepIdx, join: StepIdx) -> Result<(), WorkflowError> {
-    if join.as_usize() <= owner.as_usize() {
+    if !super::target_policy::available(owner.as_usize(), join.as_usize()) {
         Err(WorkflowError::BackwardEdge {
             from: owner,
             to: join,

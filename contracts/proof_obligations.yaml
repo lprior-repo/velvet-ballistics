@@ -1179,6 +1179,11 @@ verus_registry:
     verus: verification/verus/workflow_source.rs
     production: crates/vb_core/src/workflow/source_policy.rs
 
+  - id: PO-VERUS-223
+    description: "A validated owner and join leave a distinct in-bounds continuation and branch targets remain distinguishable"
+    verus: verification/verus/workflow_targets.rs
+    production: crates/vb_core/src/workflow/target_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs

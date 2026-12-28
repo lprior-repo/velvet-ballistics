@@ -60,3 +60,5 @@ mod peak_policy;
 mod loop_policy;
 #[path = "../../crates/vb_core/src/workflow/source_policy.rs"]
 mod source_policy;
+#[path = "../../crates/vb_core/src/workflow/target_policy.rs"]
+mod target_policy;

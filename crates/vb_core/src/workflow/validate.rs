@@ -175,7 +175,7 @@ fn validate_reduce_branch_targets(node: &CompiledNode) -> Result<(), WorkflowErr
     match &node.kind {
         CompiledNodeKind::ReduceStart { body, done, .. }
         | CompiledNodeKind::ReduceNext { body, done, .. }
-            if body == done =>
+            if !super::target_policy::distinct(body.get(), done.get()) =>
         {
             Err(WorkflowError::ReduceBranchTargetAlias {
                 step: node.id,
@@ -188,7 +188,9 @@ fn validate_reduce_branch_targets(node: &CompiledNode) -> Result<(), WorkflowErr
 
 fn validate_for_each_next_targets(node: &CompiledNode) -> Result<(), WorkflowError> {
     match &node.kind {
-        CompiledNodeKind::ForEachNext { body, done, .. } if body == done => {
+        CompiledNodeKind::ForEachNext { body, done, .. }
+            if !super::target_policy::distinct(body.get(), done.get()) =>
+        {
             Err(WorkflowError::ForEachBranchTargetAlias {
                 step: node.id,
                 target: *body,
