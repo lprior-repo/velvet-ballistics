@@ -1234,6 +1234,11 @@ verus_registry:
     verus: verification/verus/step_route.rs
     production: crates/vb_runtime/src/engine/step_route.rs
 
+  - id: PO-VERUS-265
+    description: "Across action chains a secret remains secret-bearing and once derived can never revert to raw"
+    verus: verification/verus/action_secrecy.rs
+    production: crates/vb_core/src/action/action_secrecy.rs
+
   - id: PO-VERUS-081
     description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
     verus: verification/verus/collect_pages.rs

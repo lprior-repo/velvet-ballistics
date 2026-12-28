@@ -297,6 +297,8 @@ verify_kernel lane_owner vb_runtime/src/engine/mod.rs vb_runtime/src/engine/lane
     lane_owner::prefer lane_owner::owns lane_owner::active lane_owner::ordinary select
 verify_kernel step_route vb_runtime/src/engine/mod.rs vb_runtime/src/engine/step_route.rs \
     step_route::contracted step_route::route_error step_route::success step_route::retry stop
+verify_kernel action_secrecy vb_core/src/action.rs vb_core/src/action/action_secrecy.rs \
+    action_secrecy::derive propagate
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \

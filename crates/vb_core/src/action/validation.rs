@@ -7,17 +7,17 @@ use crate::value::Taint;
 
 #[must_use]
 pub const fn propagate_action_taint(idempotency: Idempotency, input_taint: Taint) -> Taint {
-    match idempotency {
-        Idempotency::DeterministicPure | Idempotency::IdempotentExternal => join_taint(input_taint),
-        Idempotency::AtLeastOnceExternal => match input_taint {
-            Taint::Clean | Taint::Random | Taint::TimeDependent => input_taint,
-            Taint::Secret | Taint::DerivedFromSecret => Taint::DerivedFromSecret,
-        },
+    let at_least_once = match idempotency {
+        Idempotency::DeterministicPure | Idempotency::IdempotentExternal => false,
+        Idempotency::AtLeastOnceExternal => true,
+    };
+    let secret = matches!(input_taint, Taint::Secret);
+    let derived = matches!(input_taint, Taint::DerivedFromSecret);
+    if super::action_secrecy::derive(at_least_once, secret, derived) {
+        Taint::DerivedFromSecret
+    } else {
+        input_taint
     }
-}
-
-const fn join_taint(input: Taint) -> Taint {
-    input
 }
 
 pub fn validate_idempotency_key_ingredients(
