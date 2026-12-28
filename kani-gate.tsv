@@ -380,7 +380,7 @@ vb_runtime	kani_vt2f_shard_lower_semantics::vt2f_shard_lower_semantics	997.4	no	
 vb_storage	codec::payload::kani_harness_digest_before_postcard	158.12	no	default
 vb_storage	kani_admission::admit_compiled_artifact_kani	52.2	no	default
 vb_storage	kani_admission::submit_artifact_kani	0.262	no	default
-vb_storage	kani_admission::submit_artifact_with_contracts_kani	64.45	no	default
+vb_storage	kani_admission::submit_artifact_with_contracts_kani	0.024	no	default
 vb_storage	kani_admission::verification_proof_all_claim_flags_unconditional	95.12	no	default
 vb_storage	kani_admission::verification_proof_digest_binding	105.13	no	default
 vb_storage	kani_admission::verification_proof_digest_binding_relaxed	107.38	no	default
