@@ -276,6 +276,7 @@ vb_core	kani_workflow_budget_harnesses::kani_harness_step_budget_consume	1.694	n
 vb_core	kani_workflow_budget_harnesses::kani_harness_try_add_budget_no_overflow	8.568	no	default
 vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_slot_not_available	1271.92	no	default
 vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_exceeded_max_slots	11.400	no	default
+vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_lifecycle	10.224	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_overflow_rejection	19.092	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_underflow_rejection	13.941	no	default
 vb_core	workflow::lifecycle::workflow_commands	0.051	no	default
