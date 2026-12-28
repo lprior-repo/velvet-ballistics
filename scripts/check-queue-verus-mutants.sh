@@ -324,6 +324,10 @@ kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
     if let Some(slot)' 'the timers lose their order when one goes'
 kernel_mutant succession vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
     '        && failed.attempt.checked_add(1) == Some(next.attempt)' '        && failed.attempt < next.attempt' 'a retry leaves attempts out'
+kernel_mutant reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
+    'next.attempt == granted && next.capacity == failed.capacity && next.key == failed.key
+}' 'next.attempt == granted && next.capacity >= failed.capacity && next.key == failed.key
+}' 'a timer raises the number of attempts'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -461,6 +465,10 @@ caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry.rs 'run_at
     }' 'run_attempt: 1,
         attempt: ticket.attempt,
     }' attempt_of 'a retry of another run attempt counts'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs '        .iter()
+        .rev()
+        .find(|event| reschedule_kernel' '        .iter()
+        .find(|event| reschedule_kernel' failed_ticket_schedule 'the oldest schedule of the step is compared'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

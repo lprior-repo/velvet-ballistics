@@ -1,5 +1,7 @@
 use super::*;
 
+#[path = "validation/reschedule_kernel.rs"]
+mod reschedule_kernel;
 #[path = "validation/retry_tail.rs"]
 mod retry_tail;
 #[path = "validation/tail_kernel.rs"]
@@ -194,9 +196,19 @@ fn failed_ticket_schedule(
     let prefix = events
         .get(..index.saturating_sub(1))
         .ok_or_else(|| invalid("failure prefix"))?;
-    prefix.iter().rev()
-        .find(|event| matches!(event, JournalEvent::ActionScheduledTicket { ticket: old, .. } if old.step == ticket.step))
+    prefix
+        .iter()
+        .rev()
+        .find(|event| reschedule_kernel::schedules(scheduled_step(event), ticket.step.get()))
         .ok_or_else(|| invalid("missing failed ticket schedule"))
+}
+
+/// The step whose action the row schedules, if it schedules one.
+fn scheduled_step(event: &JournalEvent) -> Option<u16> {
+    match event {
+        JournalEvent::ActionScheduledTicket { ticket, .. } => Some(ticket.step.get()),
+        _ => None,
+    }
 }
 
 fn validate_failed_schedule_identity(
