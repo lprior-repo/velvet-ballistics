@@ -30,11 +30,11 @@ pub use continuation_carrier::{
     ContinuationCarrierBudget, ContinuationCarrierHeader, OwnedContinuationCarrier,
     OwnedContinuationCarrierView, decode_owned_continuation, encode_owned_continuation,
 };
+mod digest_binding;
 pub mod error;
 pub mod events;
 pub mod executor;
 pub mod headers;
-mod digest_binding;
 mod index_identity;
 mod index_records;
 pub mod indexes;
