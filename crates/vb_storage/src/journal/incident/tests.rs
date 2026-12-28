@@ -313,3 +313,32 @@ fn t_014_action_abandoned_keeps_ticket_identity() -> crate::test_assertions::Tes
     );
     Ok(())
 }
+
+/// Regression: a run that failed and keeps a checkpoint for a retry was reported as
+/// running, although nothing will ever move it again by itself.
+#[test]
+fn a_failed_run_with_a_retry_checkpoint_is_failed_until_it_is_retried() {
+    let run = RunId::new(1);
+    let checkpoint = JournalEvent::RetryCheckpoint {
+        run,
+        seq: EventSeq::new(11),
+        attempt: 2,
+        step: StepIdx::new(0),
+        payload_digest: *blake3::hash(&[7]).as_bytes(),
+        payload: vec![7],
+    };
+    let retried = JournalEvent::RunRetried {
+        run,
+        seq: EventSeq::new(12),
+        timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
+    };
+    let mut events = vec![step_event(0), run_failed(), checkpoint];
+    let state = derive_lifecycle_state_from_events(&events);
+    assert_eq!(state, LifecycleState::Failed);
+    assert_eq!(lifecycle_state_to_inspect_status(state), "failed");
+    events.push(retried);
+    assert_eq!(
+        derive_lifecycle_state_from_events(&events),
+        LifecycleState::Active
+    );
+}

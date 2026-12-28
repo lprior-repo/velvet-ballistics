@@ -172,6 +172,7 @@ pub fn latest_lifecycle_event(events: &[JournalEvent]) -> Option<&JournalEvent> 
         .find(|event| is_lifecycle_affecting(event))
 }
 
+// A retry checkpoint stands behind the row that failed its run and starts nothing by itself.
 #[inline]
 fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
     !matches!(
@@ -184,7 +185,7 @@ fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
             | JournalEvent::CompatibilityDecisionEvent { .. }
             | JournalEvent::TenantAdmissionEvent { .. }
             | JournalEvent::SuspensionDeadlineEvent { .. }
-            | JournalEvent::RunContinuation { .. }
+            | JournalEvent::RunContinuation { .. } | JournalEvent::RetryCheckpoint { .. }
     )
 }
 

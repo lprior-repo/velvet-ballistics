@@ -13,7 +13,7 @@ GateDecisionEvent|Active|Previous|No|None|Durable|Unchanged|Ignore
 GateOpenedBoundEvent|Active|Previous|No|None|Durable|Unchanged|Ignore
 GateOpenedEvent|Active|Previous|No|None|Durable|Unchanged|Ignore
 PolicyDecisionEvent|Active|Previous|No|None|Durable|Unchanged|Ignore
-RetryCheckpoint|Active|Current|No|Some|Durable|Unchanged|Ignore
+RetryCheckpoint|Active|Previous|No|Some|Durable|Unchanged|Ignore
 RetryScheduledEvent|Active|Current|No|Some|Durable|Unchanged|Ignore
 RetryTimerScheduled|WaitingAnswer|Current|No|Some|Durable|Unchanged|Ignore
 RunAccepted|Active|Current|No|None|Durable|Unchanged|Ignore
