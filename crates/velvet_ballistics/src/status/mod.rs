@@ -20,15 +20,8 @@ pub struct ReplayExplainEntry {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SnapshotBoundary {
-    pub seq: u64,
-    pub run_id: RunId,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunReplayTimeline {
     pub run_id: RunId,
-    pub snapshot_boundary: Option<SnapshotBoundary>,
     pub entries: Vec<ReplayExplainEntry>,
 }
 
