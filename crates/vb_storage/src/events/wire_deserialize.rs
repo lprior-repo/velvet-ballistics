@@ -13,16 +13,18 @@ mod step;
 #[path = "wire_deserialize_wait_ask.rs"]
 mod wait_ask;
 
+use super::super::DurableActionOutcome;
 use super::super::JournalEvent;
-use super::category::{JournalRecordCategory, journal_record_category};
-use super::legacy::decode_legacy_journal_event_payload;
+use super::category::{journal_record_category, JournalRecordCategory};
+use super::legacy::{decode_legacy_journal_event_payload, LegacyActionTicket};
 use super::tags::JOURNAL_EVENT_VARIANTS;
-use crate::{JournalError, RecordKind, types::RecordEnvelope};
+use crate::{types::RecordEnvelope, JournalError, RecordKind};
 use serde::{
+    de::{self, EnumAccess, VariantAccess, Visitor},
     Deserialize, Deserializer,
-    de::{self, EnumAccess, Visitor},
 };
 use std::fmt;
+use vb_core::{RunId, SlotIdx, Taint, WorkflowDigest};
 
 struct JournalEventVisitor;
 
@@ -93,7 +95,130 @@ pub(crate) fn decode_journal_event_payload_for_envelope<'payload>(
             Ok((event, remainder))
         }
         Ok((event, _)) => decode_legacy_or_payload_mismatch(envelope, payload, event),
-        Err(error) => decode_legacy_or_decode_error(envelope, payload, error),
+        Err(error) => {
+            if let Some(decoded) = decode_stable_tag_legacy_action_ticket(envelope, payload) {
+                return decoded;
+            }
+            decode_legacy_or_decode_error(envelope, payload, error)
+        }
+    }
+}
+
+fn decode_stable_tag_legacy_action_ticket<'payload>(
+    envelope: &RecordEnvelope,
+    payload: &'payload [u8],
+) -> Option<Result<(JournalEvent, &'payload [u8]), JournalError>> {
+    let kind = RecordKind::from_id(envelope.record_kind)?;
+    if !matches!(
+        kind,
+        RecordKind::ActionAbandoned
+            | RecordKind::ActionScheduledTicket
+            | RecordKind::ActionCompletedEnvelope
+    ) {
+        return None;
+    }
+    let decoded = postcard::take_from_bytes::<StableTagLegacyActionEvent>(payload)
+        .map(|(StableTagLegacyActionEvent(event), remainder)| (event, remainder))
+        .map_err(JournalError::PostcardDecodeFailed);
+    Some(decoded)
+}
+
+struct StableTagLegacyActionEvent(JournalEvent);
+
+impl<'de> Deserialize<'de> for StableTagLegacyActionEvent {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        struct Visitor;
+
+        impl<'de> de::Visitor<'de> for Visitor {
+            type Value = StableTagLegacyActionEvent;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("stable-tagged legacy action ticket event")
+            }
+
+            fn visit_enum<A>(self, data: A) -> Result<Self::Value, A::Error>
+            where
+                A: EnumAccess<'de>,
+            {
+                let (tag, variant) = data.variant::<u16>()?;
+                let event = match RecordKind::from_id(tag) {
+                    Some(RecordKind::ActionAbandoned) => {
+                        let (run, seq, ticket) =
+                            variant
+                                .newtype_variant::<(RunId, crate::EventSeq, LegacyActionTicket)>(
+                                )?;
+                        JournalEvent::ActionAbandoned {
+                            run,
+                            seq,
+                            ticket: ticket.into_current(),
+                        }
+                    }
+                    Some(RecordKind::ActionScheduledTicket) => {
+                        let (run, seq, ticket, input, output, action_abi_digest) = variant
+                            .newtype_variant::<(
+                                RunId,
+                                crate::EventSeq,
+                                LegacyActionTicket,
+                                SlotIdx,
+                                SlotIdx,
+                                WorkflowDigest,
+                            )>()?;
+                        JournalEvent::ActionScheduledTicket {
+                            run,
+                            seq,
+                            ticket: ticket.into_current(),
+                            input,
+                            output,
+                            action_abi_digest,
+                        }
+                    }
+                    Some(RecordKind::ActionCompletedEnvelope) => {
+                        let (
+                            run,
+                            seq,
+                            ticket,
+                            output,
+                            outcome,
+                            value,
+                            encoded_len,
+                            taint,
+                            value_digest,
+                            action_abi_digest,
+                        ) = variant.newtype_variant::<(
+                            RunId,
+                            crate::EventSeq,
+                            LegacyActionTicket,
+                            SlotIdx,
+                            DurableActionOutcome,
+                            Vec<u8>,
+                            u32,
+                            Taint,
+                            [u8; 32],
+                            WorkflowDigest,
+                        )>()?;
+                        JournalEvent::ActionCompletedEnvelope {
+                            run,
+                            seq,
+                            ticket: ticket.into_current(),
+                            output,
+                            outcome,
+                            value,
+                            encoded_len,
+                            taint,
+                            value_digest,
+                            action_abi_digest,
+                        }
+                    }
+                    _ => return Err(de::Error::custom("not a legacy action ticket tag")),
+                };
+                Ok(StableTagLegacyActionEvent(event))
+            }
+        }
+
+        deserializer.deserialize_enum("JournalEvent", JOURNAL_EVENT_VARIANTS, Visitor)
     }
 }
 
