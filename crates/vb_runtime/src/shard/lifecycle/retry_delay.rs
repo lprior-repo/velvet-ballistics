@@ -1,12 +1,13 @@
 impl Shard {
     fn resolving_retry_timer(&self, run: RunId, state: &RunState) -> bool {
+        use crate::shard::helpers::timer::{timed_step, timer_use};
         let step = state.frame.pc();
-        self.pending_timer_get(run)
-            .is_some_and(|timer| timer.step == step && timer.kind == PendingTimerKind::Wait)
-            && state.workflow.node(step).is_some_and(|node| {
-                matches!(node.kind, vb_core::CompiledNodeKind::Do { .. })
-                    && node.retry.is_some_and(|policy| policy.delay_ms > 0)
-            })
+        let armed = self
+            .pending_timer_get(run)
+            .map(|timer| (timer.step.get(), timer_use(timer.kind)));
+        state.workflow.node(step).is_some_and(|node| {
+            crate::shard::boundary_kernel::resolves_retry(armed, step.get(), timed_step(node))
+        })
     }
 
     fn append_retry_timer_resolution(
@@ -31,7 +32,8 @@ impl Shard {
         run: RunId,
         preflight: &ActionFailurePreflight,
     ) -> RuntimeResult<Option<RetryTimerPlan>> {
-        if preflight.outcome != ActionFailureOutcome::RetryNow || preflight.delay_ms == 0 {
+        // Whose rule it is does not matter to a retry that waits.
+        if retry_start(preflight, true) != Start::AfterWait {
             return Ok(None);
         }
         let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
@@ -78,17 +80,16 @@ impl Shard {
         }
     }
     fn validate_retry_timer_budget(state: &RunState) -> RuntimeResult<()> {
-        if state
+        let max_timers = state
             .admission
             .as_ref()
             .and_then(|admission| admission.budget())
-            .is_some_and(|budget| budget.max_timer_entries == 0)
-        {
-            return Err(RuntimeError::UnsupportedOperation {
+            .map(|budget| budget.max_timer_entries);
+        crate::shard::helpers::retry_rule::may_wait(max_timers)
+            .then_some(())
+            .ok_or(RuntimeError::UnsupportedOperation {
                 operation: "retry_timer_budget",
-            });
-        }
-        Ok(())
+            })
     }
 
     fn retry_timer_deadline(delay_ms: u64) -> RuntimeResult<std::time::Instant> {

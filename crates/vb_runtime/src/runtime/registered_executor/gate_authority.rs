@@ -11,8 +11,19 @@ mod pending_ticket;
 use pending_ticket::{PendingTicket, advance_pending_ticket};
 #[path = "gate_authority/decision.rs"]
 mod decision;
+#[path = "gate_authority/grant_route.rs"]
+pub(super) mod grant_route;
 
 type GateOpening<'a> = (&'a BoundManualGate, &'a ApproverId, u64);
+
+/// The only row that fits. None and two are both refused.
+pub(super) fn only<T>(mut rows: impl Iterator<Item = T>) -> Result<T, RegisteredExecutionError> {
+    let first = rows.next();
+    let is_only = grant_route::is_only(first.is_some(), rows.next().is_some());
+    first
+        .filter(|_| is_only)
+        .ok_or_else(|| ExecutorError::Unauthorized.into())
+}
 
 pub(super) fn verify_durable_pair(
     events: &[JournalEvent],
@@ -43,7 +54,7 @@ fn unique_opening<'a>(
     events: &'a [JournalEvent],
     approval: &BoundApprovalReceipt,
 ) -> Result<GateOpening<'a>, RegisteredExecutionError> {
-    let mut openings = events.iter().filter_map(|event| match event {
+    only(events.iter().filter_map(|event| match event {
         JournalEvent::GateOpenedBoundEvent {
             run,
             seq,
@@ -54,12 +65,7 @@ fn unique_opening<'a>(
             Some((gate, requester, *opened_at_ms))
         }
         _ => None,
-    });
-    let opening = openings.next().ok_or(ExecutorError::Unauthorized)?;
-    if openings.next().is_some() {
-        return Err(ExecutorError::Unauthorized.into());
-    }
-    Ok(opening)
+    }))
 }
 
 fn verify_opening_matches(
@@ -81,7 +87,7 @@ fn unique_decision<'a>(
     events: &'a [JournalEvent],
     approval: &BoundApprovalReceipt,
 ) -> Result<&'a BoundGateOutcomeRecord, RegisteredExecutionError> {
-    let mut decisions = events.iter().filter_map(|event| match event {
+    only(events.iter().filter_map(|event| match event {
         JournalEvent::GateDecisionBoundEvent { run, seq, record }
             if *run == approval.receipt.run
                 && record.opening_seq == approval.opening_seq
@@ -90,12 +96,7 @@ fn unique_decision<'a>(
             Some(record.as_ref())
         }
         _ => None,
-    });
-    let record = decisions.next().ok_or(ExecutorError::Unauthorized)?;
-    if decisions.next().is_some() {
-        return Err(ExecutorError::Unauthorized.into());
-    }
-    Ok(record)
+    }))
 }
 
 fn verify_unique_decision(
@@ -129,18 +130,17 @@ pub(super) fn unique_durable_approval(
     events: &[JournalEvent],
     digest: GateDigest,
 ) -> Result<&BoundApprovalReceipt, RegisteredExecutionError> {
-    let mut approvals = events
-        .iter()
-        .filter_map(|event| match event {
-            JournalEvent::GateDecisionBoundEvent { record, .. } => record.bound_receipt.as_ref(),
-            _ => None,
-        })
-        .filter(|approval| approval.digest == digest);
-    let approval = approvals.next().ok_or(ExecutorError::Unauthorized)?;
-    if approvals.next().is_some() {
-        return Err(ExecutorError::Unauthorized.into());
-    }
-    Ok(approval)
+    only(
+        events
+            .iter()
+            .filter_map(|event| match event {
+                JournalEvent::GateDecisionBoundEvent { record, .. } => {
+                    record.bound_receipt.as_ref()
+                }
+                _ => None,
+            })
+            .filter(|approval| approval.digest == digest),
+    )
 }
 #[cfg(test)]
 mod tests {

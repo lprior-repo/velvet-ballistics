@@ -113,11 +113,11 @@ impl Runtime {
             usize::try_from(target).map_err(|_| RuntimeError::ShardNotFound { shard: target })?;
         let source_id =
             u32::try_from(source_idx).map_err(|_| RuntimeError::ShardNotFound { shard: target })?;
-        if target == source_id {
-            return Err(RuntimeError::MigrateSelf);
-        }
-        if self.shards.get(target_idx).is_none() {
-            return Err(RuntimeError::ShardNotFound { shard: target });
+        use crate::shard::types::move_kernel::{Target, place_for};
+        match place_for(source_idx, target_idx, self.shards.len()) {
+            Target::Other => {}
+            Target::Itself => return Err(RuntimeError::MigrateSelf),
+            Target::Missing => return Err(RuntimeError::ShardNotFound { shard: target }),
         }
         let (source, target_shard) = self
             .migration_shard_pair(source_idx, target_idx)
@@ -206,4 +206,9 @@ fn tick_shard_shutdown(
         .ok_or(RuntimeError::ShardNotFound { shard: shard_id })?;
     shard.drain_pending_and_shutdown()?;
     Ok(false)
+}
+
+#[cfg(all(test, not(kani)))]
+mod number_tests {
+    include!("number_tests.rs");
 }

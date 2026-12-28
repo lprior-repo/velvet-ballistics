@@ -32,6 +32,9 @@ mod canonical_for_each_scoped_tests;
 #[path = "mod_compile_lowering/canonical_reduce_proptests.rs"]
 mod canonical_reduce_proptests;
 #[cfg(test)]
+#[path = "mod_compile_lowering/canonical_repeat_lexical_tests.rs"]
+mod canonical_repeat_lexical_tests;
+#[cfg(test)]
 #[path = "mod_compile_lowering/nested_body_tests/mod.rs"]
 mod nested_body_tests;
 #[cfg(test)]

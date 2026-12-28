@@ -1,54 +1,51 @@
-use super::{JournalEvent, RunId, RuntimeError, RuntimeResult, WorkflowDigest, identity};
+use super::order::{self, Row, Seen, Step};
+use super::{EventSeq, JournalEvent, RunId, RuntimeError, RuntimeResult, WorkflowDigest, identity};
 
 pub(super) struct AdmissionPrefix<'a> {
     pub(super) workflow_digest: WorkflowDigest,
     pub(super) admission: &'a JournalEvent,
     pub(super) trailing: &'a [JournalEvent],
-    pub(super) budgeted: bool,
+    pub(super) seen: Seen,
 }
 
 pub(super) fn parse(run: RunId, events: &[JournalEvent]) -> RuntimeResult<AdmissionPrefix<'_>> {
     let (accepted, rest) = events.split_first().ok_or(RuntimeError::RunNotFound)?;
     let (admission, trailing) = rest.split_first().ok_or(RuntimeError::RunNotFound)?;
-    let workflow_digest = accepted_workflow(run, accepted)?;
-    let budgeted = admission_is_budgeted(run, admission)?;
+    let after_accepted = read_row(order::start(), run, accepted)?;
+    let seen = read_row(after_accepted, run, admission)?;
+    let JournalEvent::RunAccepted { workflow, .. } = accepted else {
+        return Err(invalid_prefix());
+    };
     Ok(AdmissionPrefix {
-        workflow_digest,
+        workflow_digest: *workflow,
         admission,
         trailing,
-        budgeted,
+        seen,
     })
 }
 
-fn accepted_workflow(run: RunId, event: &JournalEvent) -> RuntimeResult<WorkflowDigest> {
-    match event {
-        JournalEvent::RunAccepted {
-            run: event_run,
-            seq,
-            workflow,
-        } if *event_run == run && seq.get() == 0 => Ok(*workflow),
-        JournalEvent::RunAccepted { .. } => Err(identity::mismatch()),
-        _ => Err(invalid_prefix()),
+/// Reads the next row of the prefix, or says why the run is not pristine.
+pub(super) fn read_row(seen: Seen, run: RunId, event: &JournalEvent) -> RuntimeResult<Seen> {
+    let (row, event_run, seq) = row(event);
+    match order::read(seen, row, event_run == run, seq.get()) {
+        Step::Goes(after) => Ok(after),
+        Step::NotPristine => Err(invalid_prefix()),
+        Step::Mismatch => Err(identity::mismatch()),
+        Step::Overflow => Err(vb_storage::JournalError::SequenceOverflow.into()),
     }
 }
 
-fn admission_is_budgeted(run: RunId, event: &JournalEvent) -> RuntimeResult<bool> {
-    match event {
-        JournalEvent::RunAdmission {
-            run: event_run,
-            seq,
-            ..
-        } if *event_run == run && seq.get() == 1 => Ok(false),
-        JournalEvent::RunAdmissionBudget {
-            run: event_run,
-            seq,
-            ..
-        } if *event_run == run && seq.get() == 1 => Ok(true),
-        JournalEvent::RunAdmission { .. } | JournalEvent::RunAdmissionBudget { .. } => {
-            Err(identity::mismatch())
-        }
-        _ => Err(invalid_prefix()),
-    }
+fn row(event: &JournalEvent) -> (Row, RunId, EventSeq) {
+    let row = match event {
+        JournalEvent::RunAccepted { .. } => Row::Accepted,
+        JournalEvent::RunAdmission { .. } => Row::Admitted { budgeted: false },
+        JournalEvent::RunAdmissionBudget { .. } => Row::Admitted { budgeted: true },
+        JournalEvent::CompatibilityDecisionEvent { .. } => Row::Compatibility,
+        JournalEvent::TenantAdmissionEvent { .. } => Row::Tenant,
+        JournalEvent::RunBudgetOriginEvent { .. } => Row::Origin,
+        _ => Row::Other,
+    };
+    (row, event.run_id(), event.seq())
 }
 
 fn invalid_prefix() -> RuntimeError {

@@ -206,7 +206,7 @@ fn adversarial_source_map_malformed_yaml_returns_error() {
 }
 
 #[test]
-fn adversarial_source_map_multi_line_scalar_tracks_spans() {
+fn adversarial_source_map_multi_line_scalar_tracks_spans() -> Result<(), String> {
     let yaml = "key: |\n  line1\n  line2\n  line3\n";
     let result = build_source_map(yaml);
     match result {
@@ -215,11 +215,14 @@ fn adversarial_source_map_multi_line_scalar_tracks_spans() {
             let first = map.span_for_node(0);
             assert!(first.is_some(), "expected span for node 0");
             let span = first;
-            let Some(s) = span else { return };
+            let Some(s) = span else {
+                return Err("the test could not be set up".to_owned());
+            };
             assert!(s.start_line > 0, "start_line should be > 0");
         }
         Err(e) => fail_assert!("expected Ok source map, got Err: {e}"),
     }
+    Ok(())
 }
 
 #[test]

@@ -1,22 +1,34 @@
 use super::check_test_integrity_commands::git_output_bytes;
+use super::check_test_integrity_deletion::deletion_findings;
 use super::check_test_integrity_diff::{base_file_bytes, current_file_bytes, path_diff_bytes};
 use super::check_test_integrity_paths::{
-    has_compile_only, has_exact_assertion, has_ignore_or_skip, has_test_decl, has_weak_assertion,
-    is_behavior_test_path, is_test_path,
+    has_compile_only, has_exact_assertion, has_test_decl, has_weak_assertion, is_prose,
+    is_test_path,
 };
+use super::check_test_integrity_skip::{SkipRule, hunk_start};
 use super::{ChangedEntry, Finding, RenamePair, Vcs};
 use std::path::Path;
 
-fn scan_diff(diff: &str, removed_path: &str, added_path: &str) -> Vec<Finding> {
+fn scan_diff(diff: &str, removed_path: &str, added_path: &str, rule: &SkipRule) -> Vec<Finding> {
     let mut removed_test_decl = 0usize;
     let mut added_test_decl = 0usize;
     let mut removed_exact = 0usize;
     let mut added_exact = 0usize;
     let mut added_weak = 0usize;
     let mut findings = Vec::new();
+    let mut next_line = 0usize;
+    let mut in_hunk = false;
 
     for line in diff.lines() {
-        if line.starts_with('-') && !line.starts_with("---") {
+        if line.starts_with("@@ ") {
+            next_line = hunk_start(line).unwrap_or(0);
+            in_hunk = true;
+            continue;
+        }
+        if !in_hunk {
+            continue;
+        }
+        if line.starts_with('-') {
             if let Some(payload) = line.strip_prefix('-') {
                 if has_test_decl(payload) {
                     removed_test_decl += 1;
@@ -25,23 +37,27 @@ fn scan_diff(diff: &str, removed_path: &str, added_path: &str) -> Vec<Finding> {
                     removed_exact += 1;
                 }
             }
-        } else if line.starts_with('+') && !line.starts_with("+++") {
+        } else if line.starts_with('+') {
+            let line_number = next_line;
+            next_line = next_line.saturating_add(1);
             if let Some(payload) = line.strip_prefix('+') {
                 if has_test_decl(payload) {
                     added_test_decl += 1;
                 }
-                if is_behavior_test_path(added_path) && has_ignore_or_skip(payload) {
+                if rule.skips(line_number, payload) {
                     findings.push(Finding {
                         kind: "IgnoredOrSkippedTest",
                         path: added_path.to_owned(),
                         detail: payload.trim().to_owned(),
+                        notes: Vec::new(),
                     });
                 }
-                if is_behavior_test_path(added_path) && has_compile_only(payload) {
+                if !rule.attribute_only && rule.covers(line_number) && has_compile_only(payload) {
                     findings.push(Finding {
                         kind: "CompileOnlyReplacement",
                         path: added_path.to_owned(),
                         detail: payload.trim().to_owned(),
+                        notes: Vec::new(),
                     });
                 }
                 if has_exact_assertion(payload) {
@@ -61,6 +77,7 @@ fn scan_diff(diff: &str, removed_path: &str, added_path: &str) -> Vec<Finding> {
             detail: format!(
                 "removed_declarations={removed_test_decl} added_declarations={added_test_decl}"
             ),
+            notes: Vec::new(),
         });
     }
     if added_exact < removed_exact || (removed_exact > 0 && added_weak > 0) {
@@ -70,6 +87,7 @@ fn scan_diff(diff: &str, removed_path: &str, added_path: &str) -> Vec<Finding> {
             detail: format!(
                 "removed_exact={removed_exact} added_exact={added_exact} added_weak={added_weak}"
             ),
+            notes: Vec::new(),
         });
     }
 
@@ -88,6 +106,9 @@ pub(crate) fn scan_changed_entry(
     } else {
         entry.new_path.as_str()
     };
+    if is_prose(path) {
+        return Ok(Vec::new());
+    }
     let is_test = is_test_path(path);
 
     let base_bytes = if entry.status == b'A' {
@@ -100,15 +121,15 @@ pub(crate) fn scan_changed_entry(
             has_test_decl(text) || has_exact_assertion(text)
         })
     });
-    if !is_test && !base_has_tests {
-        return Ok(Vec::new());
-    }
-
     let current_bytes = if is_delete {
         None
     } else {
         current_file_bytes(root, path)
     };
+    let current_has_tests = current_bytes.as_deref().is_some_and(content_has_tests);
+    if !is_test && !base_has_tests && !current_has_tests {
+        return Ok(Vec::new());
+    }
     let base_invalid = base_bytes
         .as_ref()
         .map_or(false, |bytes| std::str::from_utf8(bytes).is_err());
@@ -120,10 +141,14 @@ pub(crate) fn scan_changed_entry(
             kind: "NonUtf8TestFile",
             path: path.to_owned(),
             detail: "relevant test file contains non-UTF8 bytes".to_owned(),
+            notes: Vec::new(),
         }]);
     }
 
-    let diff = path_diff_bytes(root, base, path, vcs)?;
+    let diff = match (entry.status, current_bytes.as_deref()) {
+        (b'A', Some(bytes)) => added_file_diff(bytes),
+        _ => path_diff_bytes(root, base, path, vcs)?,
+    };
     let text = match String::from_utf8(diff) {
         Ok(text) => text,
         Err(_) => {
@@ -131,66 +156,39 @@ pub(crate) fn scan_changed_entry(
                 kind: "NonUtf8TestFile",
                 path: path.to_owned(),
                 detail: "relevant test file contains non-UTF8 bytes".to_owned(),
+                notes: Vec::new(),
             }]);
         }
     };
-    let mut findings = scan_diff(&text, path, path);
+    let current = current_bytes.as_deref().map_or_else(String::new, |bytes| {
+        String::from_utf8_lossy(bytes).into_owned()
+    });
+    let mut findings = scan_diff(&text, path, path, &SkipRule::new(path, &current));
     if is_delete {
         findings.push(Finding {
             kind: "DeletedTestFile",
             path: path.to_owned(),
             detail: "deleted file contained tests or test assertions".to_owned(),
+            notes: Vec::new(),
         });
     }
     Ok(findings)
+}
+
+/// An added file as a diff. Git gives none for a file that it does not track yet.
+fn added_file_diff(bytes: &[u8]) -> Vec<u8> {
+    let mut diff = b"@@ -0,0 +1 @@\n".to_vec();
+    for line in bytes.split_inclusive(|byte| *byte == b'\n') {
+        diff.push(b'+');
+        diff.extend_from_slice(line);
+    }
+    diff
 }
 
 fn content_has_tests(bytes: &[u8]) -> bool {
     std::str::from_utf8(bytes).map_or(false, |text| {
         has_test_decl(text) || has_exact_assertion(text)
     })
-}
-
-fn count_signals(text: &str) -> (usize, usize) {
-    let mut decls = 0usize;
-    let mut exact = 0usize;
-    for line in text.lines() {
-        if has_test_decl(line) {
-            decls += 1;
-        }
-        if has_exact_assertion(line) {
-            exact += 1;
-        }
-    }
-    (decls, exact)
-}
-
-fn deletion_findings(path: &str, base_bytes: Option<&[u8]>) -> Vec<Finding> {
-    let mut findings = vec![Finding {
-        kind: "DeletedTestFile",
-        path: path.to_owned(),
-        detail: "deleted file contained tests or test assertions".to_owned(),
-    }];
-    if let Some(bytes) = base_bytes {
-        if let Ok(text) = std::str::from_utf8(bytes) {
-            let (decls, exact) = count_signals(text);
-            if decls > 0 {
-                findings.push(Finding {
-                    kind: "DeletedTestDeclaration",
-                    path: path.to_owned(),
-                    detail: format!("removed_declarations={decls} added_declarations=0"),
-                });
-            }
-            if exact > 0 {
-                findings.push(Finding {
-                    kind: "WeakenedAssertion",
-                    path: path.to_owned(),
-                    detail: format!("removed_exact={exact} added_exact=0 added_weak=0"),
-                });
-            }
-        }
-    }
-    findings
 }
 
 fn rename_pair_diff_bytes(
@@ -251,6 +249,7 @@ pub(crate) fn scan_rename_pair(
             kind: "NonUtf8TestFile",
             path: old.clone(),
             detail: "relevant test file contains non-UTF8 bytes".to_owned(),
+            notes: Vec::new(),
         }]);
     }
 
@@ -269,5 +268,8 @@ pub(crate) fn scan_rename_pair(
             "rename pair {old} -> {new} could not be resolved as a rename (fail-closed)"
         ));
     }
-    Ok(scan_diff(&text, old, new))
+    let current = new_bytes.map_or_else(String::new, |bytes| {
+        String::from_utf8_lossy(&bytes).into_owned()
+    });
+    Ok(scan_diff(&text, old, new, &SkipRule::new(new, &current)))
 }

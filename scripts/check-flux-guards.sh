@@ -23,6 +23,8 @@ separation=crates/vb_core/src/manual_gate/authorization.rs
 connection=crates/vb_ipc/src/server/connection_policy.rs
 pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
 runs=crates/vb_runtime/src/shard/run_table.rs
+places=crates/vb_runtime/src/shard/helpers/capacity.rs
+moves=crates/vb_runtime/src/shard/types/migration/move_kernel.rs
 args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
     -Ftimings -Fdump-fhir)
 check() {
@@ -82,6 +84,10 @@ mutant "$separation" '    high_risk || separation_distinct' '    high_risk && se
 mutant "$connection" '    buffered == 0' '    buffered > 0' endless_frame
 mutant "$pages" '    count <= limit' '    count < limit' full_collection
 mutant "$runs" '    held < capacity' '    held <= capacity' one_run_over
+mutant "$places" '    places > 0 && places <= most' '    places <= most' no_place_at_all
+mutant "$places" '    steps > 0' '    steps > 1' one_step_refused
+mutant "$moves" '    waiting <= depth' '    waiting < depth' full_depth
+
 mutant crates/vb_core/src/budget/budget_bounds.rs '    used <= cap' '    used < cap' budget_bounds_within
 mutant crates/vb_core/src/budget/budget_bounds.rs 'used != 0 && within' 'used == 0 && within' budget_bounds_positive
 mutant crates/vb_core/src/budget/graph_domain.rs '    entry < count' '    entry <= count' graph_domain_in_range

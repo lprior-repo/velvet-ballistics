@@ -15,10 +15,11 @@ impl Shard {
         let Some(current_timer) = self.pending_timer_get(run) else {
             return Err(RuntimeError::InvalidTimerFire);
         };
-        if !current_timer.matches_authority(generation, deadline, kind) {
-            return Err(RuntimeError::InvalidTimerFire);
-        }
-        if current_timer.deadline > crate::shard::helpers::timer::monotonic_now() {
+        let now = crate::shard::helpers::timer::monotonic_now();
+        if !crate::shard::helpers::timer_fire::may_act(
+            current_timer.matches_authority(generation, deadline, kind),
+            current_timer.deadline.cmp(&now),
+        ) {
             return Err(RuntimeError::InvalidTimerFire);
         }
         let state_ref = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;

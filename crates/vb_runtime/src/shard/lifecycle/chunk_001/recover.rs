@@ -91,10 +91,7 @@ mod recover_phases {
 
     impl Shard {
         pub(crate) fn handle_recover(&mut self, command: RecoverRunCommand) -> RuntimeResult<()> {
-            if self.run_state_contains(command.run)
-                || self.checked_out_run_contains(command.run)
-                || self.runtime_state_get(command.run).is_some()
-            {
+            if self.owns_run(command.run) {
                 return Err(RuntimeError::RunAlreadyExists);
             }
             self.restore_and_resume_unowned_recovery(command)

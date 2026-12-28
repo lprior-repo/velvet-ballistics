@@ -1,3 +1,5 @@
+use crate::shard::helpers::run_order::{self, Phase};
+
 impl Shard {
     pub(super) fn drive_one_pending_run(&mut self) -> RuntimeResult<()> {
         let Some(run) = self.next_pending_run() else {
@@ -24,13 +26,16 @@ impl Shard {
     /// was cut short before a retry or a handler stands on a step that is not `Pending`, and
     /// skipping it would leave it active for ever with no error and no journal row.
     pub(super) fn next_pending_run(&self) -> Option<RunId> {
-        self.active_runs_iter().find_map(|(&run, _)| {
-            matches!(
-                self.runtime_state_get(run),
-                Some(RuntimeState::Initial | RuntimeState::Running)
-            )
-            .then_some(run)
-        })
+        self.active_runs_iter()
+            .find_map(|(&run, _)| run_order::is_ready(self.run_phase(run)).then_some(run))
+    }
+
+    fn run_phase(&self, run: RunId) -> Phase {
+        match self.runtime_state_get(run) {
+            Some(RuntimeState::Initial) => Phase::New,
+            Some(RuntimeState::Running) => Phase::Unfinished,
+            _ => Phase::AtRest,
+        }
     }
 
     fn gate_compat_run_start(&self, run: RunId) -> RuntimeResult<()> {

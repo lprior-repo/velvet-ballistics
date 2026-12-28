@@ -287,42 +287,50 @@ fn ipc_error_diagnostic_code_response_decode_failed() {
 }
 
 #[test]
-fn adversarial_cancel_run_with_run_id_zero_encoded_rejected_by_runtime() {
+fn adversarial_cancel_run_with_run_id_zero_encoded_rejected_by_runtime() -> Result<(), String> {
     let payload = IpcPayload::CancelRun {
         run_id: RunId::new(0),
     };
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
 
     let decoded = decode_payload(&encoded);
 
     assert_ok!(decoded, "CancelRun with run_id=0 should decode");
-    let Ok(decoded) = decoded else { return };
+    let Ok(decoded) = decoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     assert_eq!(
         decoded,
         IpcPayload::CancelRun {
             run_id: RunId::new(0)
         }
     );
+    Ok(())
 }
 
 #[test]
-fn adversarial_cancel_run_with_run_id_max_encoded_roundtrips() {
+fn adversarial_cancel_run_with_run_id_max_encoded_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::CancelRun {
         run_id: RunId::new(u64::MAX),
     };
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
 
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn adversarial_answer_ask_with_zero_ticket_roundtrips() {
+fn adversarial_answer_ask_with_zero_ticket_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::AnswerAsk {
         run_id: RunId::new(1),
         ticket: 0,
@@ -332,14 +340,17 @@ fn adversarial_answer_ask_with_zero_ticket_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn adversarial_answer_ask_with_max_u64_ticket_roundtrips() {
+fn adversarial_answer_ask_with_max_u64_ticket_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::AnswerAsk {
         run_id: RunId::new(1),
         ticket: u64::MAX,
@@ -349,14 +360,17 @@ fn adversarial_answer_ask_with_max_u64_ticket_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn adversarial_fail_action_with_unregistered_run_id_roundtrips() {
+fn adversarial_fail_action_with_unregistered_run_id_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::FailAction {
         run_id: RunId::new(99991),
         ticket: 7777,
@@ -365,14 +379,17 @@ fn adversarial_fail_action_with_unregistered_run_id_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn legacy_complete_action_decoding_preserves_opaque_output_bytes() {
+fn legacy_complete_action_decoding_preserves_opaque_output_bytes() -> Result<(), String> {
     let payload = IpcPayload::CompleteAction {
         run_id: RunId::new(1),
         ticket: 5,
@@ -380,15 +397,18 @@ fn legacy_complete_action_decoding_preserves_opaque_output_bytes() {
     };
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
 
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn adversarial_submit_run_with_empty_input_roundtrips() {
+fn adversarial_submit_run_with_empty_input_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::SubmitRun(SubmitRunPayload {
         run_id: RunId::new(42),
         workflow: WorkflowDigest::from_bytes([0; 32]),
@@ -397,14 +417,17 @@ fn adversarial_submit_run_with_empty_input_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn adversarial_submit_run_with_large_input_under_limit_roundtrips() {
+fn adversarial_submit_run_with_large_input_under_limit_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::SubmitRun(SubmitRunPayload {
         run_id: RunId::new(7),
         workflow: WorkflowDigest::from_bytes([0xAA; 32]),
@@ -413,14 +436,17 @@ fn adversarial_submit_run_with_large_input_under_limit_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn adversarial_list_events_with_from_sequence_max_roundtrips() {
+fn adversarial_list_events_with_from_sequence_max_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::ListEvents {
         run_id: RunId::new(5),
         from_sequence: u64::MAX,
@@ -428,14 +454,17 @@ fn adversarial_list_events_with_from_sequence_max_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
-fn adversarial_drain_trace_with_max_records_roundtrips() {
+fn adversarial_drain_trace_with_max_records_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::DrainTrace {
         run_id: RunId::new(3),
         max_records: u32::MAX,
@@ -443,10 +472,13 @@ fn adversarial_drain_trace_with_max_records_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let decoded = decode_payload(&encoded);
 
     assert_eq!(decoded, Ok(payload));
+    Ok(())
 }
 
 #[test]
@@ -469,11 +501,13 @@ fn adversarial_bounded_payload_rejects_exactly_one_over_max() {
 }
 
 #[test]
-fn adversarial_decode_frame_rejects_oversized_payload_bytes() {
+fn adversarial_decode_frame_rejects_oversized_payload_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 3);
     let encoded = header.encode();
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let oversized = Bytes::from(vec![0u8; 1000]);
 
     let result = decode_frame(&encoded, oversized, MaxPayloadBytes::DEFAULT);
@@ -485,6 +519,7 @@ fn adversarial_decode_frame_rejects_oversized_payload_bytes() {
             actual: 1000,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -550,7 +585,7 @@ fn adversarial_ipc_frame_new_rejects_oversized_payload() {
 }
 
 #[test]
-fn adversarial_memory_ingress_full_then_drain_then_submit() {
+fn adversarial_memory_ingress_full_then_drain_then_submit() -> Result<(), String> {
     let capacity = QueueCapacity::new(std::num::NonZeroUsize::MIN);
     let queue = MemoryIngress::bounded(capacity);
     let frame = IngressFrame::new(
@@ -560,7 +595,9 @@ fn adversarial_memory_ingress_full_then_drain_then_submit() {
         MaxPayloadBytes::DEFAULT,
     );
     assert_ok!(frame);
-    let Ok(frame) = frame else { return };
+    let Ok(frame) = frame else {
+        return Err("the test could not be set up".to_owned());
+    };
 
     assert_eq!(queue.try_submit(frame.clone()), Ok(()));
     assert_eq!(queue.try_submit(frame.clone()), Err(IpcError::Full));
@@ -569,6 +606,7 @@ fn adversarial_memory_ingress_full_then_drain_then_submit() {
     assert_eq!(queue.try_submit(frame), Ok(()));
 
     assert_eq!(queue.len(), 1);
+    Ok(())
 }
 
 #[test]
@@ -619,7 +657,7 @@ fn adversarial_decode_frame_bad_version_in_header_returns_unsupported_version() 
 }
 
 #[test]
-fn adversarial_submit_run_payload_with_zero_workflow_roundtrips() {
+fn adversarial_submit_run_payload_with_zero_workflow_roundtrips() -> Result<(), String> {
     let payload = IpcPayload::SubmitRun(SubmitRunPayload {
         run_id: RunId::new(0),
         workflow: WorkflowDigest::from_bytes([0; 32]),
@@ -628,9 +666,12 @@ fn adversarial_submit_run_payload_with_zero_workflow_roundtrips() {
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
     assert_ok!(encoded);
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
 
     assert_eq!(decode_payload(&encoded), Ok(payload));
+    Ok(())
 }
 
 #[test]
@@ -654,11 +695,14 @@ fn frame_validation_oversized_payload_exceeding_default_max_returns_error()
 }
 
 #[test]
-fn frame_validation_header_claims_large_payload_but_actual_data_shorter_returns_error() {
+fn frame_validation_header_claims_large_payload_but_actual_data_shorter_returns_error()
+-> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 42, 500);
     let encoded = header.encode();
     assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let short_payload = Bytes::from(vec![0u8; 10]);
 
     let result = decode_frame(&encoded, short_payload, MaxPayloadBytes::DEFAULT);
@@ -670,6 +714,7 @@ fn frame_validation_header_claims_large_payload_but_actual_data_shorter_returns_
             actual: 10,
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -726,19 +771,24 @@ fn frame_validation_unrecognized_command_id_returns_unknown_command() {
 }
 
 #[test]
-fn frame_validation_valid_header_with_unknown_payload_type_decode_fails() {
+fn frame_validation_valid_header_with_unknown_payload_type_decode_fails() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4);
     let encoded = header.encode();
     assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let garbage = Bytes::from(vec![0xDE, 0xAD, 0xBE, 0xEF]);
 
     let frame_result = decode_frame(&encoded, garbage, MaxPayloadBytes::DEFAULT);
     assert_ok!(frame_result, "frame struct decode should succeed");
-    let Ok(frame) = frame_result else { return };
+    let Ok(frame) = frame_result else {
+        return Err("the test could not be set up".to_owned());
+    };
 
     let payload_result = decode_payload(frame.payload());
     assert_eq!(payload_result, Err(IpcError::PayloadDecodeFailed));
+    Ok(())
 }
 
 #[test]
@@ -752,17 +802,19 @@ fn frame_validation_truncated_frame_shorter_than_header_returns_error() {
 }
 
 #[test]
-fn frame_validation_header_claims_more_data_than_available_returns_error() {
+fn frame_validation_header_claims_more_data_than_available_returns_error() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 200);
     let encoded = header.encode();
     assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let mut cursor = std::io::Cursor::new(encoded.as_slice());
 
     let decoded_header = crate::frame::read_frame_header(&mut cursor);
     assert_ok!(decoded_header, "header read should succeed");
     let Ok(decoded_header) = decoded_header else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
 
     let short_data = vec![0u8; 5];
@@ -770,49 +822,60 @@ fn frame_validation_header_claims_more_data_than_available_returns_error() {
     let result = crate::frame::read_frame_payload(&mut payload_cursor, &decoded_header);
 
     assert_eq!(result, Err(IpcError::PayloadDecodeFailed));
+    Ok(())
 }
 
 #[test]
-fn frame_validation_valid_frame_parse_succeeds() {
+fn frame_validation_valid_frame_parse_succeeds() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0, 42, 0);
     let encoded = header.encode();
     assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let payload = Bytes::new();
 
     let result = decode_frame(&encoded, payload, MaxPayloadBytes::DEFAULT);
 
     assert_ok!(result, "well-formed frame should decode");
-    let Ok(frame) = result else { return };
+    let Ok(frame) = result else {
+        return Err("the test could not be set up".to_owned());
+    };
     assert_eq!(frame.header().command, IpcCommand::SubmitRun);
     assert_eq!(frame.header().flags, 0);
     assert_eq!(frame.header().correlation, 42);
     assert_eq!(frame.header().payload_len, 0);
     assert_eq!(frame.payload().bytes().len(), 0);
+    Ok(())
 }
 
 #[test]
-fn frame_validation_roundtrip_encode_decode_preserves_all_fields() {
+fn frame_validation_roundtrip_encode_decode_preserves_all_fields() -> Result<(), String> {
     let original_header =
         IpcFrameHeader::new(IpcCommand::CompleteAction, 0, 0x1234_5678_9ABC_DEF0, 8);
     let encoded = original_header.encode();
     assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else { return };
+    let Ok(encoded) = encoded else {
+        return Err("the test could not be set up".to_owned());
+    };
     let payload = Bytes::from_static(b"payload!");
 
     let result = decode_frame(&encoded, payload, MaxPayloadBytes::DEFAULT);
 
     assert_ok!(result, "frame should decode");
-    let Ok(frame) = result else { return };
+    let Ok(frame) = result else {
+        return Err("the test could not be set up".to_owned());
+    };
     assert_eq!(frame.header().command, IpcCommand::CompleteAction);
     assert_eq!(frame.header().flags, 0);
     assert_eq!(frame.header().correlation, 0x1234_5678_9ABC_DEF0);
     assert_eq!(frame.header().payload_len, 8);
     assert_eq!(frame.payload().bytes().as_ref(), b"payload!");
+    Ok(())
 }
 
 #[test]
-fn frame_validation_roundtrip_all_commands_preserve_command_identity() {
+fn frame_validation_roundtrip_all_commands_preserve_command_identity() -> Result<(), String> {
     let commands = [
         IpcCommand::SubmitRun,
         IpcCommand::SubmitRunInline,
@@ -831,17 +894,22 @@ fn frame_validation_roundtrip_all_commands_preserve_command_identity() {
         let header = IpcFrameHeader::new(command, 0, 1, 0);
         let encoded = header.encode();
         assert_ok!(encoded, "header should encode for {command:?}");
-        let Ok(encoded) = encoded else { return };
+        let Ok(encoded) = encoded else {
+            return Err("the test could not be set up".to_owned());
+        };
         let result = decode_frame(&encoded, Bytes::new(), MaxPayloadBytes::DEFAULT);
 
         assert_ok!(result, "frame should decode for {command:?}");
-        let Ok(frame) = result else { return };
+        let Ok(frame) = result else {
+            return Err("the test could not be set up".to_owned());
+        };
         assert_eq!(
             frame.header().command,
             command,
             "command should roundtrip for {command:?}"
         );
     }
+    Ok(())
 }
 
 #[test]

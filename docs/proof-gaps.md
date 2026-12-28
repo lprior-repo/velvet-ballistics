@@ -14,7 +14,7 @@ For current bounds and commands, use the [replay matrix](deterministic-simulatio
 
 A pin fixes the text of the caller. It does not prove that the caller computes the inputs correctly. Counting, map lookups, digest comparison and reading journal rows stay outside the proofs.
 
-A kernel is small on purpose, so a proof covers a decision and not the code around it. On 27 December 2026 the proofs covered 157 production functions in 66 files. `verification/flux/guards.rs` also refines 23 functions that compare or choose numbers.
+A kernel is small on purpose, so a proof covers a decision and not the code around it. On 28 December 2026 there are 100 proofs that compile the production body, and for 86 of them every production use is pinned. `verification/flux/guards.rs` also refines 23 functions that compare or choose numbers.
 
 These claims were registered as proved and rested on copies or on contracts that contradicted the code. Nothing proves them now:
 

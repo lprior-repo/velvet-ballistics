@@ -119,3 +119,12 @@ pub(super) fn take_unordered<T>(entries: &mut [Option<T>], at: usize, len: usize
     }
     true
 }
+
+/// Whether a run may set a timer: it replaces its own, or every table has a
+/// place left within the capacity.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (has_timer || (used < capacity && used < places)),
+))]
+pub(super) const fn may_set(has_timer: bool, used: usize, capacity: usize, places: usize) -> bool {
+    has_timer || (used < capacity && used < places)
+}

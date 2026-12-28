@@ -26,7 +26,15 @@ fn logical_bytes(path: &Path) -> std::io::Result<Vec<u8>> {
 }
 
 pub(super) fn write_fixture(journal: &FjallJournal, queue: &JournalWriterQueue) -> TestResult {
-    if queue.flush_batch_durable(journal)?.drained != 1 {
+    // The sync comes with the batch, or as a call of its own behind it.
+    let report = if std::env::var_os("VB_CRASH_SYNC_ALONE").is_some() {
+        let report = queue.flush_batch(journal)?;
+        journal.persist_strict()?;
+        report
+    } else {
+        queue.flush_batch_durable(journal)?
+    };
+    if report.drained != 1 {
         return Err("unexpected durable group".into());
     }
     let base = logical_bytes(Path::new(WAL))?;
