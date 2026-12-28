@@ -255,11 +255,6 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_wait_event	430.05	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_wait_until	396.53	yes	default
 vb_core	kani_index_access::value_store_handles::invalid_blob_handle_never_panics	187.59	no	default
-vb_core	kani_idempotency_gates::verify_idempotency_all_clean::verify_idempotency_all_clean	518.52	no	default
-vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempotency_random_in_key	171.21	no	default
-vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	190.04	no	default
-vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	149	no	default
-vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	140.92	no	default
 vb_core	workflow::lifecycle::workflow_commands	155.55	no	default
 vb_expr	expr_proofs::bytecode::verify_const_fold_literal_never_panics	77.67	no	default
 vb_expr	expr_proofs::bytecode::verify_push_constant_never_panics	187.2	no	default
@@ -370,7 +365,6 @@ vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_drive_fail
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	59.61	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	68.34	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no	default
-vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	170.54	no	default
 vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no	default
 vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	238.65	no	default
 vb_runtime	kani_vb_edvbj_propagation_strict_gate::kani_append_sequenced_propagation	127.19	no	default
@@ -472,7 +466,6 @@ vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_va
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_all_states	104.37	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_each_flag	53.63	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_is_fully_supported_supported_constant	103.82	no	default
-vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_all_combos	129.57	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_commutative	107.98	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_idempotent	74.12	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_supported_identity	98.09	no	default
@@ -552,3 +545,11 @@ vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_silent_drift_detectable
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_legacy_presence_only_bypass_rejects_required_blocker	212.88	yes	default
 vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_rejects_raw_ir	269.09	yes	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_byte_limit_arithmetic_safe	544.829	no	z3
+vb_core	kani_idempotency_gates::verify_idempotency_all_clean::verify_idempotency_all_clean	32.54	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempotency_random_in_key	44.72	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	54.93	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	106.58	no	default
+vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	157.66	no	default
+vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	42.93	no	default
+vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_all_combos	42.32	no	default
+vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_rejects_digest_mismatch	184.0	yes	default

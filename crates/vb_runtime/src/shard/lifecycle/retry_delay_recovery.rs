@@ -12,9 +12,7 @@ impl Shard {
             return Err(RuntimeError::InvalidTimerFire);
         }
         self.reserve_pending_timer_slot(checkpoint.run_id)?;
-        self.fencing_tokens
-            .restore(checkpoint.run_id, timer.failed_ticket.fencing_token);
-        self.fencing_tokens.remember_failed(timer.failed_ticket)?;
+        self.fencing_tokens.reserve_failed(checkpoint.run_id)?;
         let left = crate::shard::await_deadline::remaining_ms(
             retry_wall_clock()?,
             timer.deadline_unix_ms,
@@ -27,6 +25,19 @@ impl Shard {
             deadline,
             kind: PendingTimerKind::Wait,
         }))
+    }
+
+    /// The admission may still refuse the run, so this comes after it.
+    fn publish_failed_ticket(
+        &mut self,
+        boundary: crate::recovery::RecoveredRunBoundary,
+    ) -> RuntimeResult<()> {
+        let Some(ticket) = boundary.retry_timer().map(|timer| timer.failed_ticket) else {
+            return Ok(());
+        };
+        self.fencing_tokens
+            .restore(ticket.run, ticket.fencing_token);
+        self.fencing_tokens.remember_failed(ticket)
     }
 
     fn restore_retry_boundary_frame(

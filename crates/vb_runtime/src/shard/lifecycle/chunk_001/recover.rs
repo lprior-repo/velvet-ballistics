@@ -123,6 +123,7 @@ mod recover_phases {
             let state = verified.restore(self, command, origin, store)?;
             let attempt = state.run_attempt;
             self.admit_recovered_continuation(&continuation, state, tenant)?;
+            self.publish_failed_ticket(continuation.boundary)?;
             if let Some(token) = fencing_token {
                 self.fencing_tokens.restore(continuation.run, token);
             }
@@ -201,7 +202,13 @@ mod recover_phases {
 
         fn resume(self, shard: &mut Shard) -> RuntimeResult<()> {
             let suspended =
-                shard.restore_suspended_boundary(self.run, self.boundary, self.timer)?;
+                match shard.restore_suspended_boundary(self.run, self.boundary, self.timer) {
+                    Ok(suspended) => suspended,
+                    Err(error) => {
+                        shard.forget_refused_run(self.run)?;
+                        return Err(error);
+                    }
+                };
             if !self.gates.is_empty() || suspended {
                 self.gates.publish(shard);
                 return Ok(());

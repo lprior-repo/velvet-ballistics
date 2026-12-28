@@ -41,6 +41,18 @@ pub trait AcceptedArtifactStore: Send + Sync {
     ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
         self.load_accepted_artifact(digest)
     }
+
+    /// Names the artifact that a run of the workflow `digest` with these contracts is admitted
+    /// with. An admission asks once and then loads the artifact by this name, so that all of
+    /// its steps judge the same one.
+    fn artifact_for_admission(
+        &self,
+        digest: WorkflowDigest,
+        _policy: RuntimePolicy,
+        _contracts: &[vb_core::ActionContract],
+    ) -> Result<WorkflowDigest, ArtifactEnvelopeError> {
+        Ok(digest)
+    }
 }
 
 impl AcceptedArtifactStore for AlwaysPresentArtifactStore {
@@ -203,6 +215,23 @@ impl AcceptedArtifactStore for StorageArtifactStore {
         policy: RuntimePolicy,
     ) -> Result<vb_storage::admission::AcceptedArtifact, ArtifactEnvelopeError> {
         self.load_checked(digest, Some(policy))
+    }
+
+    fn artifact_for_admission(
+        &self,
+        digest: WorkflowDigest,
+        policy: RuntimePolicy,
+        contracts: &[vb_core::ActionContract],
+    ) -> Result<WorkflowDigest, ArtifactEnvelopeError> {
+        let refused = |error| unreadable_artifact(digest, error);
+        if self.journal.compiled_ir(digest).map_err(refused)?.is_some() {
+            return Ok(digest);
+        }
+        self.journal
+            .compiled_ir_accepted_for(digest, policy, contracts)
+            .map_err(refused)?
+            .map(|record| record.digest)
+            .ok_or(ArtifactEnvelopeError::ArtifactNotFound { digest })
     }
 }
 
