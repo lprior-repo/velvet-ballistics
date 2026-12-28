@@ -118,4 +118,31 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn every_single_header_bit_is_checked() -> crate::test_assertions::TestResult {
+        let record = build_valid_record(b"nonempty")?;
+        decode_envelope_only(&record)?;
+        for index in 0..crate::constants::RECORD_HEADER_BYTES {
+            for bit in 0..8 {
+                let mut malformed = record.clone();
+                *malformed.get_mut(index).ok_or("missing header byte")? ^= 1_u8 << bit;
+                check_condition!(
+                    decode_envelope_only(&malformed).is_err(),
+                    "accepted byte {index} bit {bit}"
+                );
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_well_formed_foreign_envelope() -> crate::test_assertions::TestResult {
+        let magic = crate::constants::MAGIC_SNAPSHOT;
+        let record = encode_record_header(magic, RecordKind::Snapshot, 1, b"", 0)?;
+        check_condition!(
+            matches!(decode_envelope_only(&record), Err(JournalError::BadMagic { found }) if found == magic)
+        );
+        Ok(())
+    }
 }
