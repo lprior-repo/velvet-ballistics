@@ -74,3 +74,6 @@ mod stage_limit;
 
 #[path = "../../crates/vb_storage/src/ticket_guard.rs"]
 mod ticket_guard;
+
+#[path = "../../crates/vb_storage/src/register_policy.rs"]
+mod register_policy;

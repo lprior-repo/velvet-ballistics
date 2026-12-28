@@ -1284,6 +1284,11 @@ verus_registry:
     verus: verification/verus/decode_path.rs
     production: crates/vb_storage/src/decode_path.rs
 
+  - id: PO-VERUS-295
+    description: "Receipt reconciliation restricts ordinary register eligibility without widening scope across grant reissue"
+    verus: verification/verus/register_policy.rs
+    production: crates/vb_storage/src/register_policy.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

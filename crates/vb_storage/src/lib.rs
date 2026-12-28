@@ -51,6 +51,7 @@ pub mod kani_codec;
 mod payload_bound;
 mod policy_owner;
 mod receipt_guard;
+mod register_policy;
 pub mod retry_timer;
 mod stage_limit;
 mod ticket_guard;
