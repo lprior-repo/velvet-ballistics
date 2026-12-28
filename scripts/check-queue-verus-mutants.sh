@@ -660,6 +660,8 @@ caller_mutant vb_runtime/src/runtime/completion_observation.rs '.map(|taint| tai
     observe_result 'the label of a result is not looked at'
 caller_mutant vb_runtime/src/runtime/registered_executor/gate_approval.rs 'run_attempt: ticket.run_attempt,' 'run_attempt: approval.binding.attempt,' \
     verify_live_binding 'the attempt that runs is not looked at'
+caller_mutant vb_runtime/src/runtime/registered_executor/gate_approval.rs '    verify_live_binding(events, approval, context, ticket)?;' '' \
+    verify_bound_dispatch 'what an approval was given for is not compared when it is used'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

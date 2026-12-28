@@ -1275,7 +1275,7 @@ verus_registry:
     production: crates/vb_runtime/src/shard/helpers/gate_pause.rs
 
   - id: PO-VERUS-137
-    description: "A run number is charged once for each life, never while an earlier life is still owned, and the charge is given back only when no table has the run"
+    description: "A run number is charged once for each life, never while an earlier life is still owned"
     verus: verification/verus/run_place.rs
     production: crates/vb_runtime/src/shard/helpers/run_place.rs
 
@@ -1305,17 +1305,17 @@ verus_registry:
     production: crates/vb_runtime/src/shard/helpers/retry_rule.rs
 
   - id: PO-VERUS-143
-    description: "A shard is built only with limits under which every run finds a place and comes to an end"
+    description: "A shard is built only with limits that leave a place for a run and at least one step for each tick"
     verus: verification/verus/capacity.rs
     production: crates/vb_runtime/src/shard/helpers/capacity.rs
 
   - id: PO-VERUS-144
-    description: "Every step of an admitted plan has the contract of its own action, and an action that is retried does no harm the second time"
+    description: "Every step of an admitted plan has the contract of its own action, and an action whose step has a retry rule of its own does no harm the second time"
     verus: verification/verus/contract_table.rs
     production: crates/vb_runtime/src/shard/contract_validation/contract_table.rs
 
   - id: PO-VERUS-145
-    description: "An outside call that waited at a restart is never made after it, and every later call of the run is let through"
+    description: "An outside call that waited at the last restart is not made before it settles, nor are the tries that follow it without another restart, and every other call is let through"
     verus: verification/verus/call_mode.rs
     production: crates/vb_runtime/src/shard/helpers/call_mode.rs
 

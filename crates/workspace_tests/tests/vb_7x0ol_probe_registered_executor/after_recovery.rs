@@ -176,3 +176,86 @@ fn the_action_after_a_reconciled_one_is_executed() -> TestResult {
     )?;
     Ok(())
 }
+
+/// The call that waited at the restart is tried again after a delay. The worker
+/// reported a timeout, so nobody knows whether the first try took effect: the
+/// next try is looked up as well, it is not made.
+#[test]
+fn a_delayed_try_of_a_barred_call_stays_barred() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run = RunId::new(8_302);
+    let action = ActionId::new(0);
+    let mut parts = two_actions_workflow()?.to_parts();
+    let first = parts.nodes.first_mut().ok_or("no first step")?;
+    first.retry = Some(vb_core::workflow::CompiledRetryPolicy {
+        max_attempts: 3,
+        delay_ms: 50,
+    });
+    parts.digest = WorkflowDigest::from_bytes([0; 32]);
+    let bytes = postcard::to_allocvec(&parts)?;
+    parts.digest = WorkflowDigest::from_bytes(blake3::hash(&bytes).into());
+    let workflow = CompiledWorkflow::try_from_parts(parts)?;
+    let contract = external_contract(action)?;
+    let catalog = ExecutorCatalog::run_registered_conformance()?;
+    let pack = catalog.register_pack(&contract, scope(), RecoveryClass::ReconcileReceipt)?;
+    let mut server = open(dir.path(), &catalog)?;
+    let artifact = catalog.submit_artifact(
+        &server.journal,
+        &workflow,
+        RuntimePolicy::Strict,
+        std::slice::from_ref(&contract),
+        &[pack],
+    )?;
+    server
+        .runtime
+        .submit_direct_with_inputs_grants_and_contracts(
+            run,
+            workflow,
+            Box::from([(SlotIdx::ZERO, SlotValue::I64(42))]),
+            action_grants(action),
+            Box::from([contract]),
+        )?;
+    server.runtime.tick_all()?;
+    drop(server);
+
+    let mut server = open(dir.path(), &catalog)?;
+    server.runtime.recover_and_resume(run)?;
+    server.runtime.tick_all()?;
+    let ticket = server
+        .runtime
+        .lookup_pending_action_ticket(run, 0)
+        .ok_or("the call does not wait after the restart")?;
+    server.runtime.fail_action(
+        ticket,
+        vb_core::action::ActionFailure {
+            code: vb_core::action::ActionFailureCode::Timeout,
+            detail: None,
+            retry_policy: vb_core::action::RetryPolicy::Retryable,
+            encoded_len: 0,
+            taint: vb_core::value::Taint::Clean,
+        },
+    )?;
+    let started = std::time::Instant::now();
+    loop {
+        server.runtime.tick_all()?;
+        let waiting = server.runtime.lookup_pending_action_ticket(run, 0);
+        if waiting.is_some_and(|next| next.attempt == 2) {
+            break;
+        }
+        ensure!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "the second try never started"
+        )?;
+    }
+    let (grant, scoped, dispatch) = server.grants(&catalog, &artifact, run, 0)?;
+    let barred = server.runtime.execute_registered_action(
+        &mut server.register,
+        run,
+        0,
+        &grant,
+        vb_core::ScopedDispatch::new(&scoped, &dispatch, &[]),
+    );
+    ensure!(barred.is_err(), "a try of a barred call was made")?;
+    try_assert_eq!(server.register.effect_count()?, 0)?;
+    Ok(())
+}
