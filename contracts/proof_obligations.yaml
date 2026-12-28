@@ -1199,6 +1199,11 @@ verus_registry:
     verus: verification/verus/value_bounds.rs
     production: crates/vb_core/src/value_store/value_bounds.rs
 
+  - id: PO-VERUS-258
+    description: "Invocation identity is transitive across refencing and the accepted ticket prefix stays one-based with a current or legacy key"
+    verus: verification/verus/ticket_match.rs
+    production: crates/vb_core/src/action/ticket_match.rs
+
   - id: PO-VERUS-081
     description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
     verus: verification/verus/collect_pages.rs

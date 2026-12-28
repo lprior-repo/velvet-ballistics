@@ -283,6 +283,8 @@ verify_kernel dispatch_guard vb_runtime/src/action.rs vb_runtime/src/action/disp
     dispatch_guard::input_fits dispatch_guard::identity dispatch_guard::another dispatch_guard::permits chain
 verify_kernel value_bounds vb_core/src/value_store.rs vb_core/src/value_store/value_bounds.rs \
     value_bounds::within value_bounds::paired value_bounds::exists value_bounds::budget value_bounds::valid_cell scan
+verify_kernel ticket_match vb_core/src/action.rs vb_core/src/action/ticket_match.rs \
+    ticket_match::permitted ticket_match::at ticket_match::valid_key ticket_match::same refence
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \

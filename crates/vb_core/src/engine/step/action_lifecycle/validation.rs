@@ -12,7 +12,7 @@ pub(super) fn validate_resume_ticket(
     if ticket.run != run.run_id() {
         return Err(resume_rejection(ticket, ActionResumeRejection::RunMismatch));
     }
-    if ticket.step != run.pc() {
+    if !crate::action::ticket_match::at(ticket.step.get(), run.pc().get()) {
         return Err(resume_rejection(
             ticket,
             ActionResumeRejection::StepNotCurrentPc,
@@ -38,7 +38,7 @@ pub(super) fn validate_ticket_shape(ticket: ActionTicket) -> Result<(), EngineEr
             ActionResumeRejection::CapacityZero,
         ));
     }
-    if ticket.attempt > ticket.capacity {
+    if !crate::action::ticket_match::permitted(ticket.attempt, ticket.capacity) {
         return Err(resume_rejection(
             ticket,
             ActionResumeRejection::AttemptExceedsCapacity,

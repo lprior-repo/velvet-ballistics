@@ -10,6 +10,7 @@ mod payload;
 mod registry;
 pub mod retry;
 mod ticket;
+pub(crate) mod ticket_match;
 mod validation;
 
 #[cfg(test)]
