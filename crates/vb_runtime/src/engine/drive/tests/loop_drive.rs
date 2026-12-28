@@ -473,7 +473,7 @@ fn legacy_advance(replay: &Replay) -> Result<Option<(RunFrame, ValueStore)>, Str
             output,
         ),
         CompiledNodeKind::RepeatCheck { attempt_slot, done } => {
-            repeat::repeat_check(&mut run, attempt_slot, done, node.routing.next, step)
+            repeat::repeat_check(&mut run, attempt_slot, done, node.routing.next.step(), step)
         }
         _ => return Ok(None),
     }
