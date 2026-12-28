@@ -42,6 +42,58 @@ mod page_kernel;
 #[path = "../../crates/vb_runtime/src/shard/run_table.rs"]
 mod run_table;
 
+#[path = "../../crates/vb_http/src/limit_policy.rs"]
+mod limit_policy;
+
+#[path = "../../crates/vb_ipc/src/frame_size.rs"]
+mod frame_size;
+
+#[path = "../../crates/vb_ipc/src/server/answer_ticket.rs"]
+mod answer_ticket;
+
+#[path = "../../crates/vb_ipc/src/server/poll_policy.rs"]
+mod poll_policy;
+#[path = "../../crates/vb_storage/src/inputs/submission/submission_origin.rs"]
+mod submission_origin;
+
+#[path = "../../crates/vb_storage/src/queue/writer/group/batch_shape.rs"]
+mod batch_shape;
+
+#[path = "../../crates/vb_storage/src/keys/trim_scope.rs"]
+mod trim_scope;
+
+#[path = "../../crates/vb_storage/src/digest_binding.rs"]
+mod digest_binding;
+
+#[path = "../../crates/vb_storage/src/keys/key_guard.rs"]
+mod key_guard;
+
+#[path = "../../crates/vb_storage/src/journal/replay/push_limit.rs"]
+mod push_limit;
+
+#[path = "../../crates/vb_storage/src/status_byte.rs"]
+mod status_byte;
+
+#[path = "../../crates/vb_storage/src/payload_bound.rs"]
+mod payload_bound;
+
+#[path = "../../crates/vb_storage/src/receipt_guard.rs"]
+mod receipt_guard;
+
+#[path = "../../crates/vb_storage/src/stage_limit.rs"]
+mod stage_limit;
+
+#[path = "../../crates/vb_storage/src/ticket_guard.rs"]
+mod ticket_guard;
+
+#[path = "../../crates/vb_storage/src/register_policy.rs"]
+mod register_policy;
+
+#[path = "../../crates/vb_storage/src/pack_list.rs"]
+mod pack_list;
+
+#[path = "../../crates/vb_storage/src/submission_policy.rs"]
+mod submission_policy;
 #[path = "../../crates/vb_runtime/src/shard/types/migration/move_kernel.rs"]
 mod move_kernel;
 #[path = "../../crates/vb_runtime/src/shard/helpers/capacity.rs"]

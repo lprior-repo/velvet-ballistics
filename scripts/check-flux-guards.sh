@@ -32,7 +32,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "bundle_limits::before", "peak_policy::accumulate", "scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge", "stack_policy::observe", "stack_policy::exact", "loop_policy::owns", "progress::advances"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits", "frame_size::admitted", "frame_size::complete", "answer_ticket::step", "answer_ticket::valid", "poll_policy::earlier", "receipt_guard::room", "receipt_guard::bounded", "stage_limit::within", "ticket_guard::in_capacity", "ticket_guard::next_fits", "ticket_guard::delay_fits", "ticket_guard::successor", "ticket_guard::timely", "register_policy::shape", "pack_list::populated", "pack_list::ordered", "pack_list::complete", "pack_list::envelope", "submission_policy::exact_grants", "payload_bound::fits_payload", "status_byte::index_status_allowed", "push_limit::has_place", "key_guard::usable_run", "digest_binding::newer", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "bundle_limits::before", "peak_policy::accumulate", "scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge", "stack_policy::observe", "stack_policy::exact", "loop_policy::owns", "progress::advances"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -80,10 +80,41 @@ mutant "$arena" '    cap == 0 || total < cap' '    cap == 0 || total <= cap' one
 mutant "$edge" '    next == previous || successor_found' '    next >= previous || successor_found' forward_jump
 mutant "$lifetime" '    now > deadline' '    now >= deadline' early_expiry
 mutant "$baseline" '    seq >= baseline' '    seq > baseline' first_kept_row
+mutant crates/vb_storage/src/inputs/submission/submission_origin.rs '    origin <= now' '    origin < now' origin_at_current_time
+mutant crates/vb_storage/src/queue/writer/group/batch_shape.rs '    position == 0' '    position <= 1' extra_batch_head
+mutant crates/vb_storage/src/queue/writer/group/batch_shape.rs '    count == 1' '    count <= 1' empty_singleton
+mutant crates/vb_storage/src/keys/trim_scope.rs '    owner == run' '    owner >= run' foreign_trim_key
+mutant crates/vb_storage/src/keys/trim_scope.rs '    seq < cutoff' '    seq <= cutoff' inclusive_snapshot_cutoff
+mutant crates/vb_storage/src/payload_bound.rs '    size <= cap' '    size < cap' payload_bound_boundary
+mutant crates/vb_storage/src/receipt_guard.rs '    size <= limit' '    size < limit' receipt_size
+mutant crates/vb_storage/src/receipt_guard.rs '    count < cap' '    count <= cap' receipt_count
+mutant crates/vb_storage/src/stage_limit.rs '    attempted <= limit' '    attempted < limit' stage_limit_boundary
+mutant crates/vb_storage/src/ticket_guard.rs '    next == expected && next <= capacity' '    next != expected && next <= capacity' ticket_guard_0
+mutant crates/vb_storage/src/ticket_guard.rs '    delay != 0 && delay <= maximum' '    delay != 0 && delay < maximum' ticket_guard_1
+mutant crates/vb_storage/src/ticket_guard.rs '    run_attempt != 0 && attempt != 0 && attempt <= capacity' '    run_attempt != 0 && attempt != 0 && attempt < capacity' ticket_guard_boundary
+mutant crates/vb_storage/src/register_policy.rs 'timeout <= 60_000' 'timeout < 60_000' register_policy_boundary
+mutant crates/vb_storage/src/pack_list.rs '    previous < next' '    previous <= next' pack_list_0
+mutant crates/vb_storage/src/pack_list.rs '    count == expected' '    count >= expected' pack_list_1
+mutant crates/vb_storage/src/pack_list.rs '    policy && count <= maximum && digest' '    policy && count <= maximum' pack_list_2
+mutant crates/vb_storage/src/pack_list.rs '    count != 0 && count <= maximum' '    count <= maximum' pack_list_boundary
+mutant crates/vb_storage/src/submission_policy.rs '    required == granted' '    required <= granted' submission_policy_boundary
+mutant crates/vb_storage/src/digest_binding.rs '    held < incoming' '    held <= incoming' artifact_sequence_tie
+mutant crates/vb_storage/src/keys/key_guard.rs '    run != 0' '    run > 1' reject_first_run
+mutant crates/vb_storage/src/journal/replay/push_limit.rs '    held < limit' '    held <= limit' zero_replay
+mutant crates/vb_storage/src/status_byte.rs '    !custom || byte >= first_custom' '    !custom || byte > first_custom' first_custom_status
 mutant "$separation" '    high_risk || separation_distinct' '    high_risk && separation_distinct' own_approval
 mutant "$connection" '    buffered == 0' '    buffered > 0' endless_frame
 mutant "$pages" '    count <= limit' '    count < limit' full_collection
 mutant "$runs" '    held < capacity' '    held <= capacity' one_run_over
+mutant crates/vb_http/src/limit_policy.rs 'value != 0 && value <= cap' 'value <= cap' zero_http_limit
+mutant crates/vb_http/src/limit_policy.rs 'nanos != 0 && nanos <= 60_000_000_000' 'nanos != 0 && nanos < 60_000_000_000' exact_http_deadline
+mutant crates/vb_ipc/src/frame_size.rs '    payload <= limit' '    payload < limit' exact_command_size
+mutant crates/vb_ipc/src/server/answer_ticket.rs '    ticket < 131_072' '    ticket <= 131_072' invalid_ticket
+mutant crates/vb_ipc/src/server/answer_ticket.rs '    ticket < 65_536' '    ticket <= 65_536' first_slot_as_step
+mutant crates/vb_ipc/src/frame_size.rs '    actual == declared' '    actual <= declared' partial_frame
+mutant crates/vb_http/src/limit_policy.rs '    elapsed <= budget' '    elapsed < budget' exact_observation_deadline
+mutant crates/vb_http/src/limit_policy.rs '    bytes <= cap' '    bytes < cap' exact_header_size
+mutant crates/vb_ipc/src/server/poll_policy.rs '    next < current' '    next > current' latest_poll_deadline
 mutant "$places" '    places > 0 && places <= most' '    places <= most' no_place_at_all
 mutant "$places" '    steps > 0' '    steps > 1' one_step_refused
 mutant "$moves" '    waiting <= depth' '    waiting < depth' full_depth

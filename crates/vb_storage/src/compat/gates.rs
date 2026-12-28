@@ -156,3 +156,30 @@ pub fn gate_run_start(
     }
     Ok(decisions)
 }
+
+#[test]
+fn version_digest_lanes() -> Result<(), Box<dyn std::error::Error>> {
+    let mut seen = std::collections::BTreeSet::new();
+    for byte in 1..=u8::MAX {
+        for lane in 0..6 {
+            let mut raw = [0u8; 6];
+            *raw.get_mut(lane).ok_or("version lane")? = byte;
+            let [a, b, c, d, e, f] = raw;
+            let word = |lo, hi| u16::from(lo) + 256 * u16::from(hi);
+            let version = SchemaVersion {
+                major: word(a, b),
+                minor: word(c, d),
+                patch: word(e, f),
+            };
+            let mut reference = blake3::Hasher::new();
+            reference
+                .update(b"velvet-ballistics/compat-schema-version/v1")
+                .update(&raw);
+            let digest = schema_version_digest(version);
+            if digest != *reference.finalize().as_bytes() || !seen.insert(digest) {
+                return Err("version lane or domain".into());
+            }
+        }
+    }
+    Ok(())
+}

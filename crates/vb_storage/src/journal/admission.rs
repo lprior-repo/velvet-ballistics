@@ -26,10 +26,11 @@ pub(crate) fn verify_compiled_ir_record_digest(
         return Err(JournalError::PayloadDigestMismatch);
     }
     let digest = accepted_artifact_digest(&artifact)?;
-    if digest == record.digest
-        && artifact.digest == record.digest
-        && artifact.verification.digest == record.digest
-    {
+    if crate::digest_binding::bound_artifact(
+        digest == record.digest,
+        artifact.digest == record.digest,
+        artifact.verification.digest == record.digest,
+    ) {
         Ok(())
     } else {
         Err(JournalError::PayloadDigestMismatch)

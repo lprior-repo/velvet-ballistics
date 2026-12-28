@@ -1,6 +1,7 @@
 use super::wire::{Body, VERSION, Wire};
 use super::{OwnedInputError, OwnedRunInputsRecordV1};
 use crate::constants::{MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES};
+use crate::inputs::retained_identity::Read;
 use crate::{JournalError, JournalEvent, RecordKind, RunInputBinding, codec};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::value_store::ValueStoreCheckpointV1;
@@ -65,15 +66,12 @@ impl OwnedRunInputsRecordV1 {
         let record = Self {
             data: Box::new(data),
         };
-        if record.run() != run {
-            return Err(JournalError::WrongRun {
-                expected: run,
-                actual: record.run(),
-            });
-        }
-        if record.artifact_digest() != artifact || record.source_digest() != source {
-            return Err(OwnedInputError::IdentityMismatch.into());
-        }
+        super::require_retained_identity(
+            record.run(),
+            run,
+            record.artifact_digest() == artifact,
+            Read::Direct(record.source_digest() == source),
+        )?;
         record.validate_workflow(workflow)?;
         Ok(record)
     }
@@ -89,15 +87,12 @@ impl OwnedRunInputsRecordV1 {
         let record = Self {
             data: Box::new(data),
         };
-        if record.run() != run {
-            return Err(JournalError::WrongRun {
-                expected: run,
-                actual: record.run(),
-            });
-        }
-        if record.artifact_digest() != artifact {
-            return Err(OwnedInputError::IdentityMismatch.into());
-        }
+        super::require_retained_identity(
+            record.run(),
+            run,
+            record.artifact_digest() == artifact,
+            Read::Recovery,
+        )?;
         record.validate_workflow(workflow)?;
         Ok(record)
     }
@@ -114,9 +109,12 @@ impl OwnedRunInputsRecordV1 {
         let record = Self {
             data: Box::new(data),
         };
-        if record.run() != run || record.artifact_digest() != artifact {
-            return Err(OwnedInputError::IdentityMismatch.into());
-        }
+        super::require_retained_identity(
+            record.run(),
+            run,
+            record.artifact_digest() == artifact,
+            Read::Admitted,
+        )?;
         record.validate_admission(admission)?;
         record.validate_workflow(workflow)?;
         Ok(record)
@@ -125,25 +123,26 @@ impl OwnedRunInputsRecordV1 {
     pub fn restore(&self, workflow: &CompiledWorkflow) -> Result<OwnedRootBundle, JournalError> {
         self.data.validate_integrity()?;
         let body = &self.data.body;
-        if body.workflow != workflow.digest()
-            || body.slots != workflow.slot_count()
-            || body.inputs.as_ref() != workflow.input_slots()
-            || body.resources != workflow.resource_contract()
-        {
+        if !crate::input_projection::projection(
+            body.workflow == workflow.digest(),
+            body.slots == workflow.slot_count(),
+            body.inputs.as_ref() == workflow.input_slots(),
+            body.resources == workflow.resource_contract(),
+        ) {
             return Err(OwnedInputError::ProjectionMismatch.into());
         }
         let bundle = OwnedRootBundle::new(body.roots.clone(), body.checkpoint.clone(), workflow)
             .map_err(OwnedInputError::Bundle)?;
-        if !bundle.matches_workflow(workflow) {
-            return Err(OwnedInputError::ProjectionMismatch.into());
+        use crate::input_projection::Bundle;
+        match crate::input_projection::bundle_status(
+            bundle.matches_workflow(workflow),
+            bundle.roots() == body.roots.as_ref(),
+            bundle.checkpoint() == &body.checkpoint,
+        ) {
+            Bundle::Matched => Ok(bundle),
+            Bundle::ProjectionMismatch => Err(OwnedInputError::ProjectionMismatch.into()),
+            Bundle::NonCanonical => Err(OwnedInputError::NonCanonicalRoots.into()),
         }
-        if bundle.roots() != body.roots.as_ref() {
-            return Err(OwnedInputError::NonCanonicalRoots.into());
-        }
-        if bundle.checkpoint() != &body.checkpoint {
-            return Err(OwnedInputError::ProjectionMismatch.into());
-        }
-        Ok(bundle)
     }
 
     pub fn validate_workflow(&self, workflow: &CompiledWorkflow) -> Result<(), JournalError> {
@@ -159,9 +158,12 @@ impl OwnedRunInputsRecordV1 {
                 input_digest: RunInputBinding::Digest(digest),
                 policy_pin: crate::RunPolicyPin::Pinned(_),
                 ..
-            } if *run == self.run()
-                && *artifact_digest == self.artifact_digest()
-                && *digest == self.input_digest() =>
+            } if crate::inputs::admission_binding::matches_record(
+                self.run().get(),
+                run.get(),
+                *artifact_digest == self.artifact_digest(),
+                *digest == self.input_digest(),
+            ) =>
             {
                 Ok(())
             }

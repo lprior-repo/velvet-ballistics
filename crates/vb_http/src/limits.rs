@@ -17,12 +17,9 @@ impl HttpLimits {
         header_bytes: usize,
         deadline: Duration,
     ) -> Result<Self, RequestRejection> {
-        if body_bytes == 0
-            || body_bytes > MAX_BODY_BYTES
-            || header_bytes == 0
-            || header_bytes > MAX_HEADER_BYTES
-            || deadline.is_zero()
-            || deadline > Duration::from_secs(60)
+        if !crate::limit_policy::bounded(body_bytes, MAX_BODY_BYTES)
+            || !crate::limit_policy::bounded(header_bytes, MAX_HEADER_BYTES)
+            || !crate::limit_policy::deadline(deadline.as_nanos())
         {
             return Err(RequestRejection::Limits);
         }

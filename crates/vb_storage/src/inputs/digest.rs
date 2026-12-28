@@ -36,3 +36,42 @@ pub enum RunPolicyPin {
     Unverified,
     Pinned(WorkflowDigest),
 }
+
+#[test]
+fn canonical_input_permutations() -> Result<(), Box<dyn std::error::Error>> {
+    for n in 0..=64u16 {
+        let mut slots: Vec<_> = (0..n)
+            .map(|i| (SlotIdx::new(i), SlotValue::I64(i64::from(i))))
+            .collect();
+        let expected =
+            WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&slots)?).into());
+        slots.reverse();
+        if compute_input_digest(&slots)? != expected {
+            return Err("unordered slots".into());
+        }
+        for _ in 0..n {
+            slots.rotate_left(1);
+            if compute_input_digest(&slots)? != expected {
+                return Err("permuted slots".into());
+            }
+            slots.push((SlotIdx::new(0), SlotValue::Bool(true)));
+            if !matches!(
+                compute_input_digest(&slots),
+                Err(JournalError::InputSchemaMismatch)
+            ) {
+                return Err("duplicate slot".into());
+            }
+            slots.pop();
+        }
+    }
+    let oversized: Vec<_> = (0..=u16::MAX)
+        .map(|i| (SlotIdx::new(i), SlotValue::Bool(true)))
+        .collect();
+    if !matches!(
+        compute_input_digest(&oversized),
+        Err(JournalError::InputSchemaMismatch)
+    ) {
+        return Err("oversized list".into());
+    }
+    Ok(())
+}
