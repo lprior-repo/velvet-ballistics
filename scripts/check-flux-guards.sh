@@ -30,7 +30,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["submission_origin::has_started", "budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -78,6 +78,7 @@ mutant "$arena" '    cap == 0 || total < cap' '    cap == 0 || total <= cap' one
 mutant "$edge" '    next == previous || successor_found' '    next >= previous || successor_found' forward_jump
 mutant "$lifetime" '    now > deadline' '    now >= deadline' early_expiry
 mutant "$baseline" '    seq >= baseline' '    seq > baseline' first_kept_row
+mutant crates/vb_storage/src/inputs/submission/submission_origin.rs '    origin <= now' '    origin < now' origin_at_current_time
 mutant "$separation" '    high_risk || separation_distinct' '    high_risk && separation_distinct' own_approval
 mutant "$connection" '    buffered == 0' '    buffered > 0' endless_frame
 mutant "$pages" '    count <= limit' '    count < limit' full_collection

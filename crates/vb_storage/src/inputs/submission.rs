@@ -8,6 +8,7 @@ use vb_core::{AggregateResourceBudget, CapabilitySet, RuntimePolicy};
 mod catalog;
 mod issuance;
 mod submission_identity;
+mod submission_origin;
 pub use catalog::ExecutorCatalogSubmissionContext;
 
 pub struct RunSubmission {
@@ -282,7 +283,7 @@ fn validate_submission_origin(submission: &RunSubmission) -> Result<(), JournalE
         field: "run_budget_origin",
         reason: "clock_overflow",
     })?;
-    if origin > now {
+    if !submission_origin::has_started(origin, now) {
         return Err(JournalError::InvalidConfig {
             field: "run_budget_origin",
             reason: "future",

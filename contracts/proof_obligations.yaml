@@ -1224,6 +1224,11 @@ verus_registry:
     verus: verification/verus/submission_identity.rs
     production: crates/vb_storage/src/inputs/submission/submission_identity.rs
 
+  - id: PO-VERUS-201
+    description: "A submission retry never begins its budget before the recorded origin, including after a clock rollback"
+    verus: verification/verus/submission_origin.rs
+    production: crates/vb_storage/src/inputs/submission/submission_origin.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs
