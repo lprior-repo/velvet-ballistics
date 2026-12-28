@@ -1,6 +1,8 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
+use std::mem::ManuallyDrop;
+
 use vb_core::action::ActionFailureCode;
 use vb_core::ids::{RunId, SlotIdx, StepIdx};
 
@@ -135,38 +137,64 @@ fn verify_drain_for_run_correctness() {
     assert_eq!(ring.dropped(), 0);
 }
 
-// No ring receives more than three events. A capacity of three retains every
-// event in the main case; the single-event cases need capacity one. The other
-// trace-ring proofs cover arbitrary capacities. None has a byte payload.
-#[kani::proof]
-#[kani::unwind(4)]
-fn verify_terminal_event_detection() {
-    let mut ring = crate::TraceRing::new(3);
+// Requested capacities 0..64 have four history-capacity equivalence classes
+// for this event sequence: 0 and 1 retain one event, 2 retains two, and every
+// value >=3 retains all three. `TraceRing::new` maps zero to one. Fixed-size
+// proof cases cover the three distinct classes; the Rust regression checks all
+// requested values 0..64 and every original assertion. No event has a payload.
+#[inline(always)]
+fn check_terminal_capacity(capacity: usize, retains_first_terminal: bool) {
+    // The proof covers detection, not recursive destruction of history.
+    let mut ring = ManuallyDrop::new(crate::TraceRing::new(capacity));
+    assert_eq!(ring.capacity(), capacity.max(1));
 
     let target_run = RunId::new(7);
     let other_run = RunId::new(99);
-
     let terminal = crate::TraceEvent::RunFinished { run: target_run };
     assert!(ring.push(terminal));
-
     let _ = ring.push(crate::TraceEvent::StepStarted {
         run: target_run,
         step: StepIdx::new(0),
     });
     let _ = ring.push(crate::TraceEvent::RunSubmitted { run: other_run });
 
-    assert!(ring.has_terminal_event_for_run(target_run));
-
+    assert_eq!(
+        ring.has_terminal_event_for_run(target_run),
+        retains_first_terminal
+    );
     assert!(!ring.has_terminal_event_for_run(other_run));
+}
 
-    let empty_ring = crate::TraceRing::new(1);
-    assert!(!empty_ring.has_terminal_event_for_run(target_run));
+#[kani::proof]
+#[kani::unwind(5)]
+fn verify_terminal_event_detection() {
+    check_terminal_capacity(0, false);
+}
 
-    let mut ring2 = crate::TraceRing::new(1);
-    let _ = ring2.push(crate::TraceEvent::RunFailed { run: target_run });
-    assert!(ring2.has_terminal_event_for_run(target_run));
+#[kani::proof]
+#[kani::unwind(5)]
+fn verify_terminal_event_detection_capacity_two() {
+    check_terminal_capacity(2, false);
+}
 
-    let mut ring3 = crate::TraceRing::new(1);
-    let _ = ring3.push(crate::TraceEvent::RunCancelled { run: target_run });
-    assert!(ring3.has_terminal_event_for_run(target_run));
+#[kani::proof]
+#[kani::unwind(5)]
+fn verify_terminal_event_detection_capacity_three() {
+    check_terminal_capacity(3, true);
+}
+
+#[kani::proof]
+#[kani::unwind(3)]
+fn verify_terminal_event_variants() {
+    let run = RunId::new(kani::any());
+    let empty = ManuallyDrop::new(crate::TraceRing::new(8));
+    assert!(!empty.has_terminal_event_for_run(run));
+
+    let mut failed = ManuallyDrop::new(crate::TraceRing::new(8));
+    let _ = failed.push(crate::TraceEvent::RunFailed { run });
+    assert!(failed.has_terminal_event_for_run(run));
+
+    let mut cancelled = ManuallyDrop::new(crate::TraceRing::new(8));
+    let _ = cancelled.push(crate::TraceEvent::RunCancelled { run });
+    assert!(cancelled.has_terminal_event_for_run(run));
 }
