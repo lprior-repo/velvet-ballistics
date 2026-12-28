@@ -1325,7 +1325,11 @@ mod determinism_idempotency_of_validation {
 
 #[test]
 fn compiled_workflow_accepts_both_fixtures_repeatedly() {
-    for bytes in [[0; 32], [u8::MAX; 32], std::array::from_fn(|n| n.to_le_bytes()[0])] {
+    for bytes in [
+        [0; 32],
+        [u8::MAX; 32],
+        std::array::from_fn(|n| n.to_le_bytes()[0]),
+    ] {
         for mut parts in [
             valid_parts(),
             valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]),
