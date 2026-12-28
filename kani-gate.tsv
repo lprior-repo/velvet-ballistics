@@ -282,7 +282,7 @@ vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_sub_never_panics	94.75	no
 vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_neg_never_panics	416.39	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_not_never_panics	349.14	no	default
 vb_expr	expr_proofs::scalar_ops::verify_mul_remaining_operand_pairs	71.03	no	default
-vb_ipc	bounded::capacity_contract	119.78	no	default
+vb_ipc	bounded::capacity_contract	0.196	no	default
 vb_ipc	kani_flag_validation::differential_model_matches_production	215.6	no	default
 vb_ipc	kani_flag_validation::differential_zero_mask_consistency	0.650	no	default
 vb_ipc	kani_flag_validation::flag_roundtrip_small_masks	316.01	no	default
