@@ -167,3 +167,81 @@ impl FjallJournal {
     }
 }
 }
+#[path = "crates/vb_storage/src/inputs/owned/record.rs"]
+mod endpoint_new {
+impl OwnedRunInputsRecordV1 {
+    pub fn new(
+        run: RunId,
+        artifact: WorkflowDigest,
+        source: WorkflowDigest,
+        bundle: &OwnedRootBundle,
+        workflow: &CompiledWorkflow,
+    ) -> Result<Self, JournalError> {
+        crate::keys::run_header_key(run)?;
+        if !bundle.matches_workflow(workflow) {
+            return Err(OwnedInputError::ProjectionMismatch.into());
+        }
+        let body = Body {
+            version: VERSION,
+            run,
+            artifact,
+            workflow: bundle.digest(),
+            source,
+            slots: bundle.frame_slot_count(),
+            inputs: bundle.input_slots().to_vec().into_boxed_slice(),
+            resources: *bundle.resource_contract(),
+            roots: bundle.roots().to_vec().into_boxed_slice(),
+            checkpoint: bundle.checkpoint().clone(),
+        };
+        let digest = body.digest()?;
+        let record = Self {
+            data: Box::new(Wire { body, digest }),
+        };
+        record.validate_encoded_size()?;
+        Ok(record)
+    }
+}
+}
+#[path = "crates/vb_storage/src/inputs/owned/retained.rs"]
+mod endpoint_decode_for_recovery {
+fn decode_for_recovery(
+    bytes: &[u8],
+    run: RunId,
+    artifact: WorkflowDigest,
+    workflow: &CompiledWorkflow,
+) -> Result<RetainedRunInputs, JournalError> {
+    let header = codec::decode_record_header(bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
+    match RecordKind::from_id(header.record_kind) {
+        Some(RecordKind::RunOwnedInputs) => {
+            OwnedRunInputsRecordV1::decode_without_source(bytes, run, artifact, workflow)
+                .map(RetainedRunInputs::Owned)
+        }
+        Some(RecordKind::RunInputs) => scalar_for_recovery(bytes, run, artifact, workflow),
+        _ => Err(JournalError::RecordKindPayloadMismatch {
+            envelope_kind: header.record_kind,
+            payload_kind: RecordKind::RunOwnedInputs.id(),
+        }),
+    }
+}
+}
+#[path = "crates/vb_storage/src/inputs/owned/retained.rs"]
+mod endpoint_owned_run_inputs {
+impl FjallJournal {
+    pub fn owned_run_inputs(
+        &self,
+        run: RunId,
+        artifact: WorkflowDigest,
+        source: WorkflowDigest,
+        workflow: &CompiledWorkflow,
+    ) -> Result<Option<OwnedRunInputsRecordV1>, JournalError> {
+        match self.retained_run_inputs(run, artifact, source, workflow)? {
+            Some(RetainedRunInputs::Owned(record)) => Ok(Some(record)),
+            None => Ok(None),
+            Some(RetainedRunInputs::Scalar(_)) => Err(JournalError::RecordKindPayloadMismatch {
+                envelope_kind: RecordKind::RunInputs.id(),
+                payload_kind: RecordKind::RunOwnedInputs.id(),
+            }),
+        }
+    }
+}
+}

@@ -54,3 +54,39 @@ fn checked_envelope(
     Ok(packed)
 }
 }
+#[path = "crates/vb_storage/src/executor/packed.rs"]
+mod endpoint_verify_artifact {
+impl ExecutorCatalog {
+    pub fn verify_artifact(
+        &self,
+        artifact: &AcceptedArtifact,
+        policy: RuntimePolicy,
+    ) -> Result<CompiledWorkflow, ExecutorError> {
+        let packed = checked_envelope(artifact, policy)?;
+        let workflow = decode_workflow(artifact)?;
+        let expected =
+            self.prepare_artifact(&workflow, policy, &artifact.action_contracts, &packed.packs)?;
+        verification::verify_expected_bindings(artifact, &expected)?;
+        Ok(workflow)
+    }
+}
+}
+#[path = "crates/vb_storage/src/executor/packed.rs"]
+mod endpoint_pack_for {
+impl ExecutorCatalog {
+    pub(super) fn pack_for<'a>(
+        &self,
+        artifact: &'a AcceptedArtifact,
+        action: ActionId,
+    ) -> Result<&'a ActionPack, ExecutorError> {
+        let ArtifactEvidence::Packed(packed) = &artifact.verification.evidence else {
+            return Err(ExecutorError::CatalogRequired);
+        };
+        let index = packed
+            .packs
+            .binary_search_by_key(&action, |pack| pack.action)
+            .map_err(|_| ExecutorError::PackMismatch)?;
+        packed.packs.get(index).ok_or(ExecutorError::PackMismatch)
+    }
+}
+}

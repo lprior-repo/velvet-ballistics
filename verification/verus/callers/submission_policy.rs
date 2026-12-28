@@ -60,3 +60,63 @@ fn validate_capability_grants(
     Ok(())
 }
 }
+#[path = "crates/vb_storage/src/inputs/submission.rs"]
+mod endpoint_stage {
+impl RunSubmission {
+    fn stage(&self, batch: &mut crate::JournalWriteBatch<'_>) -> Result<(), JournalError> {
+        batch.put_workflow_source(&self.source)?;
+        let ir =
+            postcard::to_allocvec(&self.artifact).map_err(JournalError::PostcardEncodeFailed)?;
+        batch.put_compiled_ir(&CompiledIrRecord {
+            digest: self.artifact.digest,
+            ir,
+        })?;
+        self.inputs.stage(batch)?;
+        batch.put_run_header(&self.header)?;
+        batch.put_workflow_index(self.header.workflow_id, self.header.run)?;
+        batch.put_status_index(
+            crate::IndexStatusState::Submitted,
+            self.header.accepted_at_ms,
+            self.header.run,
+        )
+    }
+}
+}
+#[path = "crates/vb_storage/src/inputs/submission.rs"]
+mod endpoint_admission_event {
+impl RunSubmission {
+    fn admission_event(&self, policy: RuntimePolicy) -> JournalEvent {
+        match self.budget {
+            Some(budget) => JournalEvent::RunAdmissionBudget {
+                run: self.header.run,
+                seq: EventSeq::new(1),
+                artifact_digest: self.artifact.digest,
+                input_digest: crate::RunInputBinding::Digest(self.inputs.input_digest()),
+                policy_pin: crate::RunPolicyPin::Pinned(self.artifact.policy_digest),
+                granted_capabilities: self.granted_capabilities.clone(),
+                policy,
+                budget,
+            },
+            None => JournalEvent::RunAdmission {
+                input_digest: crate::RunInputBinding::Digest(self.inputs.input_digest()),
+                run: self.header.run,
+                seq: EventSeq::new(1),
+                artifact_digest: self.artifact.digest,
+                policy_pin: crate::RunPolicyPin::Pinned(self.artifact.policy_digest),
+                granted_capabilities: self.granted_capabilities.clone(),
+                policy,
+            },
+        }
+    }
+}
+}
+#[path = "crates/vb_storage/src/inputs/submission/catalog.rs"]
+mod endpoint_artifact_policy {
+fn artifact_policy(artifact: &crate::AcceptedArtifact) -> RuntimePolicy {
+    match &artifact.verification.evidence {
+        vb_core::artifact::ArtifactEvidence::Packed(packed) => packed.base.admission_policy,
+        vb_core::artifact::ArtifactEvidence::Verified(evidence) => evidence.admission_policy,
+        vb_core::artifact::ArtifactEvidence::Unverified => RuntimePolicy::Strict,
+    }
+}
+}

@@ -65,3 +65,27 @@ impl CompatDecision {
     }
 }
 }
+#[path = "crates/vb_storage/src/codec/validation.rs"]
+mod endpoint_validate_schema_version {
+pub(crate) fn validate_schema_version(version: u16) -> Result<(), JournalError> {
+    let inputs = wire_version_inputs(
+        CompatBoundary::JournalEventVersion,
+        version,
+        CURRENT_SCHEMA_VERSION,
+        version < CURRENT_SCHEMA_VERSION,
+        false,
+    );
+    match classify(inputs).class {
+        CompatibilityClass::Identical
+        | CompatibilityClass::BackwardCompatible
+        | CompatibilityClass::ForwardCompatible => Ok(()),
+        CompatibilityClass::MigrationRequired => Err(JournalError::MigrationRequired {
+            from: version,
+            to: CURRENT_SCHEMA_VERSION,
+        }),
+        CompatibilityClass::ReplayOnly | CompatibilityClass::Rejected => {
+            Err(JournalError::UnsupportedSchemaVersion { version })
+        }
+    }
+}
+}

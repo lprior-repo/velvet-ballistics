@@ -65,3 +65,25 @@ impl RetryTimerV1 {
     }
 }
 }
+#[path = "crates/vb_runtime/src/journal/chunk_002b.rs"]
+mod endpoint_retry_timer_event {
+fn retry_timer_event(
+    event: RuntimeJournalEvent,
+    seq: EventSeq,
+) -> RuntimeResult<Option<JournalEvent>> {
+    match event {
+        RuntimeJournalEvent::RetryTimerScheduled { run, step, timer } => {
+            timer.validate()?;
+            let attempt = timer.failed_ticket.run_attempt;
+            Ok(Some(JournalEvent::RetryTimerScheduled {
+                run,
+                seq,
+                step,
+                attempt,
+                timer,
+            }))
+        }
+        _ => Ok(None),
+    }
+}
+}

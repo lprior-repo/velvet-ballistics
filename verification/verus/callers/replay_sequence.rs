@@ -170,3 +170,20 @@ fn validate_snapshot_read(
     }
 }
 }
+#[path = "crates/vb_storage/src/journal/replay.rs"]
+mod endpoint_replay_tail_in {
+impl FjallJournal {
+    fn replay_tail_in(
+        &self,
+        view: &fjall::Snapshot,
+        run: vb_core::RunId,
+        limit: EventReplayLimit,
+    ) -> Result<Vec<JournalEvent>, JournalError> {
+        let start = match self.latest_snapshot_in(view, run)? {
+            Some(snapshot) => crate::codec::next_seq(snapshot.seq)?,
+            None => EventSeq::ZERO,
+        };
+        self.events_for_run_from(view, run, start, limit)
+    }
+}
+}

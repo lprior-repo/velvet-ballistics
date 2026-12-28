@@ -45,3 +45,33 @@ fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
     )
 }
 }
+#[path = "crates/vb_runtime/src/journal/chunk_002c.rs"]
+mod endpoint_storage_event {
+impl StorageRuntimeJournal {
+    fn storage_event(event: RuntimeJournalEvent, seq: EventSeq) -> RuntimeResult<JournalEvent> {
+        let result = match storage_event_family(&event) {
+            StorageEventFamily::Run => Self::run_storage_event(clone_for_dispatch(&event), seq),
+            StorageEventFamily::Action => {
+                Ok(Self::action_storage_event(clone_for_dispatch(&event), seq))
+            }
+            StorageEventFamily::Boundary => {
+                Self::boundary_storage_event(clone_for_dispatch(&event), seq)
+            }
+        }?;
+        result.ok_or_else(|| RuntimeError::UnsupportedRuntimeJournalEventMapping {
+            event_kind: event.kind(),
+        })
+    }
+}
+}
+#[path = "crates/vb_storage/src/events/wire_legacy_current.rs"]
+mod endpoint_into_current_by_category {
+fn into_current_by_category(event: LegacyJournalEvent) -> JournalEvent {
+    match event.category() {
+        LegacyEventCategory::Run => run::from_legacy(event),
+        LegacyEventCategory::Step => step::from_legacy(event),
+        LegacyEventCategory::Action => action::from_legacy(event),
+        LegacyEventCategory::Wait => wait::from_legacy(event),
+    }
+}
+}

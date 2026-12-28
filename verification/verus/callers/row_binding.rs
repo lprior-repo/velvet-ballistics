@@ -64,3 +64,17 @@ impl RunSubmission {
     }
 }
 }
+#[path = "crates/vb_storage/src/codec/payload.rs"]
+mod endpoint_check_digest {
+fn check_digest(
+    payload: &[u8],
+    expected: &[u8; DIGEST_BYTES],
+    hash: impl FnOnce(&[u8]) -> blake3::Hash,
+) -> Result<(), Refusal> {
+    if hash(payload).as_bytes() == expected {
+        Ok(())
+    } else {
+        Err(Refusal::Digest)
+    }
+}
+}
