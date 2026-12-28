@@ -213,14 +213,15 @@ pub(crate) fn run() -> i32 {
             return 64;
         }
     };
-    if !shipped_packages_cases::self_test(&root) {
+    let mut failures = Vec::new();
+    check_kani_flag(&root, &mut failures);
+    // The cases below run under the same configuration and would fail for the same reason.
+    if failures.is_empty() && !shipped_packages_cases::self_test(&root) {
         return 3;
     }
-    let mut failures = Vec::new();
     check_workspace_members(&root, &mut failures);
     check_crate_names(&root, &mut failures);
     check_forbidden_dependencies(&root, &mut failures);
-    check_kani_flag(&root, &mut failures);
     check_generated_boundaries(&root, &mut failures);
 
     failures.iter().for_each(|failure| eprintln!("{failure}"));
