@@ -1,38 +1,58 @@
 # Kani 0.69.0: Slice 5, step 1
 
-Synced with `origin/main` at `c2113cecf` on `slice/kani-rest`. **643/711 accounted for. 68 open.**
+Synced with `origin/main` at `c2113cecf` on `slice/kani-rest`. **695/711 accounted for. 16 open.**
 
-613 proof pairs matched against clean and mutated exports. 29 retirements include 17 from main. One more upstream pass, `engine_yaml_admission_rejects_digest_mismatch`, has an existing same-proof failure recorded by main and is not a fresh pair.
+664 proof pairs matched against clean and mutated exports. 30 retirements include 17 from main. One more upstream pass, `engine_yaml_admission_rejects_digest_mismatch`, has an existing same-proof failure recorded by main and is not a fresh pair.
 
 | Crate | Clean/mutant pairs | Still open |
 |---|---:|---:|
 | `vb_compile` | 1 | 0 |
-| `vb_core` | 246 | 55 |
+| `vb_core` | 295 | 5 |
 | `vb_expr` | 22 | 0 |
 | `vb_ipc` | 26 | 0 |
-| `vb_runtime` | 101 | 11 |
+| `vb_runtime` | 103 | 9 |
 | `vb_storage` | 150 | 2 |
 | `vb_validate` | 66 | 0 |
 | `vb_yaml` | 1 | 0 |
 
-Open by original reason: 62 unfinished, 1 without evidence, 5 caught by a different proof. Passing the clean gate alone does not settle these rows. No timeout or unsatisfied cover counts as a successful pair.
+Open by original reason: 16 unfinished, 0 without evidence, 0 caught by a different proof. Passing the clean gate alone does not settle these rows. No timeout or unsatisfied cover counts as a successful pair.
 
 **Evidence review.** Checked Kani 0.69.0 / CBMC 6.11.0 results against full selector, source, harness attributes, gate stubbing, timing and satisfied covers. Failure sites include macro invocations in budget case files and the shared `check_key` assertion called by five idempotency proofs. The gate lists each passing selector once. A historical pass alone does not close a requested row.
 
 **Scope and caller checks.** The smaller proofs call production decisions, not the whole decoder or runtime. CRC uses the software path where CPU features are stubbed. Fixed-seed budget proofs do not check randomized iteration order. Owner selection uses bounded shard fixtures. Review corrected five IPC proofs (14/14 covers reached) and the granted/exhausted budget split. Native tests rejected off-by-one stack limits at depths 64/65, a forced shard-zero owner for run 4, and a bad checksum argument at byte 16, bit 0 in the 704-flip regression. No production defect found.
 
-**Gates.** Post-merge runtime models and Flux passed (official 9f00f61, 105 checked, zero trusted or ignored, 26 mutants refused). The admission refactor required a new caller pin for both entry paths. Four admission faults were rejected. Integrated workspace, production binding and product lint checks are being rechecked. No aggregate fast/nightly rerun or Kani PR.
+**Gates.** Review snapshot, not a green release. Runtime models and Flux passed on an earlier post-merge revision (9f00f61, 105 checked, zero trusted or ignored, 26 mutants refused). All 86 caller bindings passed after integration. Four admission faults, nine collection, lane and routing faults and two budget dispatch faults were rejected. The integrated workspace and full script reruns are pending. No aggregate fast/nightly rerun or Kani PR.
+
+**What the proofs cover.** The four budget bridges reached 113/113 covers, including the shared admission assertion. Ten choose-slot proofs reached 15/15 covers. The snapshot proofs compile the actual private input checks via a Kani-only path, not full hydration. Native tests exercise their public callers. A wrong error, changed ownership and missing-data checks were rejected. Protected recovery and shard implementations have not been edited to force closure.
+
+**Open selectors (not counted).** Use the exact names below to locate the rows in the ledger.
+
+- vb_core: kani_from_str_agrees_with_registry
+- vb_core: kani_from_str_backward_compat
+- vb_core: kani_from_str_rejects_unsupported
+- vb_core: kani_div_by_nonzero_succeeds
+- vb_core: kani_action_ticket_has_valid_key
+- vb_runtime: verify_is_queue_full_consistent_with_length
+- vb_runtime: verify_queue_remaining_capacity_never_overflows
+- vb_runtime: verify_action_replay_tracker_is_resolved_after_mark_completed
+- vb_runtime: verify_action_replay_tracker_mark_failed_marks_resolved
+- vb_runtime: verify_empty_events_returns_no_recovery_data
+- vb_runtime: kani_terminal_membership_cannot_coexist_with_runtime_state
+- vb_runtime: kani_terminal_state_rejects_pending
+- vb_runtime: kani_terminal_state_rejects_runtime_state
+- vb_runtime: kani_vb4969v_terminal_membership_excludes_runtime_state_minimal
+- vb_storage: hydrate_run_frame_from_events_precond_empty
+- vb_storage: hydrate_run_frame_overflow_dimension
 
 ## Complete ledger, including rows outside the handoff
 
 | Result | Count |
 |---|---:|
-| deleted | 107 |
-| pass | 652 |
-| timeout | 57 |
-| out of memory | 5 |
+| deleted | 108 |
+| pass | 697 |
+| timeout | 16 |
 
-Of 821 ledger rows, 652 are in `kani-gate.tsv`: 590 under 60 seconds and 62 nightly. Timings are verification seconds, not compilation time. Rows marked `z3` require Z3 on PATH.
+Of 821 ledger rows, 697 are in `kani-gate.tsv`: 630 under 60 seconds and 67 nightly. Timings are verification seconds, not compilation time. Rows marked `z3` require Z3 on PATH.
 
 ## Historical migration notes (`slice/kani-all`)
 
