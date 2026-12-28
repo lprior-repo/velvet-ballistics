@@ -11,7 +11,7 @@ pub fn replay_choose_slot(
     branches: &[crate::workflow::SlotBranch],
     otherwise: Option<StepIdx>,
 ) -> Result<ReplayAction, ReplayError> {
-    let (cursor, cells) = run.replay_view();
+    let (cursor, cells) = crate::frame::replay_view(run);
     choose_slot(cursor, cells, branches, otherwise)
         .map(ReplayAction::Continue)
         .map_err(ReplayError::from)

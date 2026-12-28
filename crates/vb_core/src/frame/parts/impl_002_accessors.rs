@@ -105,15 +105,13 @@ pub(crate) struct ReplayCursor<'a> {
     pub(crate) step_count: u16,
 }
 
-impl RunFrame {
-    pub(crate) fn replay_view(&mut self) -> (ReplayCursor<'_>, &[SlotCell]) {
-        (
-            ReplayCursor {
-                pc: &mut self.pc,
-                executed: &mut self.executed,
-                step_count: self.step_count,
-            },
-            &self.cells,
-        )
-    }
+pub(crate) fn replay_view(frame: &mut RunFrame) -> (ReplayCursor<'_>, &[SlotCell]) {
+    (
+        ReplayCursor {
+            pc: &mut frame.pc,
+            executed: &mut frame.executed,
+            step_count: frame.step_count,
+        },
+        &frame.cells,
+    )
 }
