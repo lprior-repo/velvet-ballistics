@@ -7,7 +7,7 @@ use vb_core::workflow::{CompiledNodeKind, WorkflowParts};
 
 mod flow;
 mod start;
-mod values;
+pub(crate) mod values;
 
 pub fn validate_gate_10_node_kind_specific(parts: &WorkflowParts) -> ValidationResult<()> {
     let limits = Limits::from(parts);

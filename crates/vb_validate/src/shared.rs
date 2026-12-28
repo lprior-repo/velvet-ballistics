@@ -51,31 +51,7 @@ impl ValidationPipeline {
     }
 
     pub fn validate(&self, parts: &WorkflowParts) -> ValidationResult<()> {
-        if self.gate_07_expression_stack {
-            gates::validate_gate_07_expression_stack_depth(parts)?;
-        }
-        if self.gate_08_accessor_paths {
-            gates::validate_gate_08_accessor_path_segments(parts)?;
-        }
-        if self.gate_09_slot_references {
-            gates::validate_gate_09_slot_references(parts)?;
-        }
-        if self.gate_10_node_kind_specific {
-            gates::validate_gate_10_node_kind_specific(parts)?;
-        }
-        if self.gate_11_loop_body_graph {
-            gates::validate_gate_11_loop_body_graph(parts)?;
-        }
-        if self.gate_13_no_slot_cycles {
-            gates::validate_gate_13_no_slot_cycles(parts)?;
-        }
-        if self.gate_14_slot_type_consistency {
-            gates::validate_gate_14_slot_type_consistency(parts)?;
-        }
-        if self.gate_15_determinism_proof {
-            gates::validate_gate_15_determinism_proof(parts)?;
-        }
-        Ok(())
+        self.run(parts, None)
     }
 
     pub fn validate_with_contracts(
@@ -83,13 +59,78 @@ impl ValidationPipeline {
         parts: &WorkflowParts,
         action_contracts: &[ActionContract],
     ) -> ValidationResult<()> {
-        self.validate(parts)?;
+        self.run(parts, Some(action_contracts))
+    }
 
-        if self.gate_12_action_contracts {
-            gates::validate_gate_12_action_contract_completeness(parts, action_contracts)?;
+    fn run(
+        &self,
+        parts: &WorkflowParts,
+        contracts: Option<&[ActionContract]>,
+    ) -> ValidationResult<()> {
+        self.compose(contracts, |gate| match gate {
+            Gate::ExpressionStack => gates::validate_gate_07_expression_stack_depth(parts),
+            Gate::AccessorPaths => gates::validate_gate_08_accessor_path_segments(parts),
+            Gate::SlotReferences => gates::validate_gate_09_slot_references(parts),
+            Gate::NodeKind => gates::validate_gate_10_node_kind_specific(parts),
+            Gate::LoopGraph => gates::validate_gate_11_loop_body_graph(parts),
+            Gate::SlotCycles => gates::validate_gate_13_no_slot_cycles(parts),
+            Gate::SlotTypes => gates::validate_gate_14_slot_type_consistency(parts),
+            Gate::Determinism => gates::validate_gate_15_determinism_proof(parts),
+            Gate::Contracts(contracts) => {
+                gates::validate_gate_12_action_contract_completeness(parts, contracts)
+            }
+        })
+    }
+
+    // Keep ordering and first-error propagation independent of diagnostic construction.
+    pub(crate) fn compose<'a, E>(
+        &self,
+        contracts: Option<&'a [ActionContract]>,
+        mut check: impl FnMut(Gate<'a>) -> Result<(), E>,
+    ) -> Result<(), E> {
+        if self.gate_07_expression_stack {
+            check(Gate::ExpressionStack)?;
+        }
+        if self.gate_08_accessor_paths {
+            check(Gate::AccessorPaths)?;
+        }
+        if self.gate_09_slot_references {
+            check(Gate::SlotReferences)?;
+        }
+        if self.gate_10_node_kind_specific {
+            check(Gate::NodeKind)?;
+        }
+        if self.gate_11_loop_body_graph {
+            check(Gate::LoopGraph)?;
+        }
+        if self.gate_13_no_slot_cycles {
+            check(Gate::SlotCycles)?;
+        }
+        if self.gate_14_slot_type_consistency {
+            check(Gate::SlotTypes)?;
+        }
+        if self.gate_15_determinism_proof {
+            check(Gate::Determinism)?;
+        }
+        if self.gate_12_action_contracts
+            && let Some(contracts) = contracts
+        {
+            check(Gate::Contracts(contracts))?;
         }
         Ok(())
     }
+}
+
+pub(crate) enum Gate<'a> {
+    ExpressionStack,
+    AccessorPaths,
+    SlotReferences,
+    NodeKind,
+    LoopGraph,
+    SlotCycles,
+    SlotTypes,
+    Determinism,
+    Contracts(&'a [ActionContract]),
 }
 
 pub fn validate(parts: &WorkflowParts) -> ValidationResult<()> {
