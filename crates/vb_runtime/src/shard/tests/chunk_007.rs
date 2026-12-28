@@ -162,9 +162,9 @@ fn inspect_response_not_found_equality() {
 }
 
 #[test]
-fn run_state_equality() {
+fn run_state_equality() -> Result<(), String> {
     let Some(wf) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let frame = match vb_core::frame::RunFrame::new(
         super::RunId::new(1),
@@ -173,7 +173,7 @@ fn run_state_equality() {
         1,
     ) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("frame: {error:?}")),
     };
     let state = RunState {
         run_attempt: core::num::NonZeroU16::MIN,
@@ -195,7 +195,7 @@ fn run_state_equality() {
         1,
     ) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let state2 = RunState {
         run_attempt: core::num::NonZeroU16::MIN,
@@ -211,6 +211,7 @@ fn run_state_equality() {
         action_contracts: Box::new([]),
     };
     assert_eq!(state, state2);
+    Ok(())
 }
 
 #[test]

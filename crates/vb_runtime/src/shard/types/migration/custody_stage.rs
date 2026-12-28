@@ -31,7 +31,7 @@ pub(crate) struct MigrationCustody<T> {
 
 impl<T> MigrationCustody<T> {
     pub(crate) fn try_new(limit: usize, maximum: usize) -> Result<Self, StageCreateError> {
-        if limit == 0 || limit > maximum {
+        if !crate::shard::helpers::capacity::is_usable(limit, maximum) {
             return Err(StageCreateError::InvalidCapacity);
         }
         let mut entries = VecDeque::new();

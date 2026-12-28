@@ -60,7 +60,7 @@ fn is_fuzzer(exe: &Path, workspace: &Path) -> io::Result<bool> {
         return Ok(false);
     }
     let native = libfuzzer_entry(&fs::read_to_string(workspace.join(path))?)?;
-    if native && !path.starts_with("fuzz/fuzz_targets") && !path.starts_with("fuzz/stdin_smoke") {
+    if native && !path.starts_with("fuzz/fuzz_targets") {
         return Err(io::Error::other("unexpected native fuzz target location"));
     }
     Ok(native)
@@ -96,10 +96,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bounds_native_fuzzers_in_both_source_directories() {
+    fn bounds_native_fuzzers() {
         for source in [
             include_str!("../fuzz/fuzz_targets/canonical_digest_ask.rs"),
-            include_str!("../fuzz/stdin_smoke/boundary_evidence_reference.rs"),
+            include_str!("../fuzz/fuzz_targets/boundary_evidence_reference.rs"),
         ] {
             assert!(matches!(libfuzzer_entry(source), Ok(true)));
         }
@@ -108,7 +108,7 @@ mod tests {
     #[test]
     fn preserves_the_standard_harness() {
         assert!(matches!(
-            libfuzzer_entry(include_str!("../fuzz/stdin_smoke/admission_fuzz.rs")),
+            libfuzzer_entry(include_str!("../fuzz/tests/known_inputs.rs")),
             Ok(false)
         ));
     }
@@ -116,10 +116,10 @@ mod tests {
     #[test]
     fn identifies_crate_roots_and_rejects_remapped_paths() {
         let root = Path::new("/tmp/sample repo");
-        let path = Path::new("fuzz/stdin_smoke/example.rs");
+        let path = Path::new("fuzz/fuzz_targets/example.rs");
         for deps in [
-            "test.d: fuzz/stdin_smoke/example.rs other.rs",
-            r"test.d: /tmp/sample\ repo/fuzz/stdin_smoke/example.rs",
+            "test.d: fuzz/fuzz_targets/example.rs other.rs",
+            r"test.d: /tmp/sample\ repo/fuzz/fuzz_targets/example.rs",
         ] {
             assert_eq!(crate_root(deps, root).ok(), Some(path));
         }

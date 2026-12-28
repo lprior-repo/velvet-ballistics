@@ -743,7 +743,7 @@ fn get_string_returns_none_for_non_string_field() {
 }
 
 #[test]
-fn get_mapping_returns_some_for_existing_mapping() {
+fn get_mapping_returns_some_for_existing_mapping() -> Result<(), String> {
     let doc = make_workflow(vec![(
         "when",
         FieldValue::Mapping(vec![("manual".to_owned(), FieldValue::Empty)]),
@@ -751,13 +751,14 @@ fn get_mapping_returns_some_for_existing_mapping() {
     let result = doc.get_mapping("when");
     assert!(result.is_some());
     let Some(mapping) = result else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(mapping.len(), 1);
     let Some((field, _)) = mapping.first() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(field, "manual");
+    Ok(())
 }
 
 #[test]
@@ -767,7 +768,7 @@ fn get_mapping_returns_none_for_missing_field() {
 }
 
 #[test]
-fn get_sequence_returns_some_for_existing_sequence() {
+fn get_sequence_returns_some_for_existing_sequence() -> Result<(), String> {
     let doc = make_workflow(vec![(
         "steps",
         FieldValue::Sequence(vec![make_step(vec![(
@@ -778,9 +779,10 @@ fn get_sequence_returns_some_for_existing_sequence() {
     let result = doc.get_sequence("steps");
     assert!(result.is_some());
     let Some(seq) = result else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(seq.len(), 1);
+    Ok(())
 }
 
 #[test]
@@ -815,7 +817,7 @@ fn get_string_with_multiple_fields_returns_correct_one() {
 }
 
 #[test]
-fn get_mapping_with_nested_data_returns_correct_mapping() {
+fn get_mapping_with_nested_data_returns_correct_mapping() -> Result<(), String> {
     let doc = make_workflow(vec![(
         "when",
         FieldValue::Mapping(vec![(
@@ -826,18 +828,19 @@ fn get_mapping_with_nested_data_returns_correct_mapping() {
     let result = doc.get_mapping("when");
     assert!(result.is_some());
     let Some(mapping) = result else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(mapping.len(), 1);
     let Some((field, value)) = mapping.first() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(field, "manual");
     assert!(matches!(value, FieldValue::String(s) if s == "test"));
+    Ok(())
 }
 
 #[test]
-fn get_sequence_with_multiple_entries_returns_correct_one() {
+fn get_sequence_with_multiple_entries_returns_correct_one() -> Result<(), String> {
     let doc = make_workflow(vec![(
         "steps",
         FieldValue::Sequence(vec![
@@ -848,17 +851,18 @@ fn get_sequence_with_multiple_entries_returns_correct_one() {
     let result = doc.get_sequence("steps");
     assert!(result.is_some());
     let Some(seq) = result else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(seq.len(), 2);
     let Some(first) = seq.first() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let Some(second) = seq.get(1) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(first.get_string("id"), Some("s1"));
     assert_eq!(second.get_string("id"), Some("s2"));
+    Ok(())
 }
 
 #[test]

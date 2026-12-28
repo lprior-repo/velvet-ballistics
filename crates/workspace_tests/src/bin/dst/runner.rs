@@ -7,6 +7,7 @@ use std::{
     path::Path,
     process::{Command, Stdio},
 };
+use velvet_ballistics_workspace_tests::replay_exact;
 
 const WORKSPACE: &str = "velvet-ballistics-workspace-tests";
 const WORKFLOW: &str = "seeded_strict_workflow_replay_matches_uninterrupted";
@@ -292,12 +293,12 @@ pub(super) fn inventory() -> Result<(), String> {
 }
 
 pub(super) fn replay_network(path: &Path) -> Result<(), String> {
-    super::replay_exact::check_bindings(
+    replay_exact::check_bindings(
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../specs/tla/LifecycleNetwork.tla"
         )),
-        super::replay_exact::NETWORK_ACTION_BINDINGS,
+        replay_exact::NETWORK_ACTION_BINDINGS,
     )?;
     replay_archive(
         path,
@@ -308,12 +309,12 @@ pub(super) fn replay_network(path: &Path) -> Result<(), String> {
 }
 
 pub(super) fn replay_ipc(path: &Path) -> Result<(), String> {
-    super::replay_exact::check_bindings(
+    replay_exact::check_bindings(
         include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../specs/tla/IpcDurability.tla"
         )),
-        super::replay_exact::IPC_ACTION_BINDINGS,
+        replay_exact::IPC_ACTION_BINDINGS,
     )?;
     replay_archive(
         path,
@@ -556,6 +557,8 @@ pub(super) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
             "vopr_deterministic_storage_sim",
             "--test",
             "runtime_strict_resume_crash_prefix",
+            "--test",
+            "recovery_cuts",
         ],
         &[],
     )?;

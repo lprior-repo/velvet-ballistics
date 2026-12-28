@@ -109,7 +109,7 @@ impl ShardCommandQueue {
             .get(&run)
             .copied()
             .unwrap_or_default();
-        if pending > limit {
+        if !move_kernel::holds_depth(pending, limit) {
             return Err(crate::RuntimeError::PerRunQueueDepthExceeded {
                 run,
                 pending: self.pending_for(run),

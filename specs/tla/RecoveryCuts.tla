@@ -1,0 +1,253 @@
+---- MODULE RecoveryCuts ----
+EXTENDS Naturals, Sequences, FiniteSets, TLC
+
+\* A run goes through a plan: plain steps, a step that waits for the outside (`mid`),
+\* plain steps, and in a loop all of it twice. Every batch is atomic. The server can die
+\* behind any of them, also between the result of `mid` and the steps behind it, behind
+\* a resume, with a gate open and behind its decision. The next server has the rows and
+\* nothing else: `Rebuild` reads the whole run off them, `run` is what the live engine
+\* counted as it went.
+CONSTANT Crashes
+
+\* A case is <<shape, kind, handled, pace>>. The plain steps in front of the first
+\* `mid`, between two of them, and behind the last one:
+\* The handler of a group stands behind the group. A failure gives up the rest of the
+\* group, six steps. `chain` is such a group with one more action behind it, `pair` two steps
+\* that wait. Only the first of the two can have a handler. `after` is a wait behind one that
+\* breaks at once, whose handler and a plain step stand in between.
+Leaves(c) == c[1] \in {"lanes", "chain"}
+GivenUp(c, routed) == IF Leaves(c) THEN 6 * routed ELSE 0
+\* A handler stands right behind its step, and a question has a step that takes the answer.
+Lead(c) == CASE c[1] \in {"line", "pair"} -> 2 [] c[1] \in {"lanes", "chain"} -> 4
+             [] c[1] = "after" -> 5 [] OTHER -> 3
+More(c) == (IF c[3] /\ ~Leaves(c) THEN 1 ELSE 0) + (IF c[2] \in {"Ask", "Late"} THEN 1 ELSE 0)
+Turn(c) == (CASE c[1] = "loop" -> 3 [] c[1] = "pair" -> 1 [] c[1] = "chain" -> 7 [] OTHER -> 2) + More(c)
+Rest(c) == CASE c[1] = "pair" -> IF c[2] \in {"Ask", "Late"} THEN 2 ELSE 1
+             [] c[1] \in {"line", "chain", "after"} -> 1 + More(c)
+             [] c[1] = "loop" -> 4 + More(c)
+             [] c[1] = "lanes" -> 7 + More(c)
+             [] OTHER -> 3 + More(c)
+\* A step that breaks by itself waits for nothing: it costs its unit and the handler is next.
+Breaks(c) == c[2] = "Break"
+Passes(c) == IF Breaks(c) THEN 0 ELSE IF c[1] \in {"loop", "pages", "chain", "pair"} THEN 2 ELSE 1
+Whole(c) == CASE c[1] = "loop" -> 14 [] c[1] = "pages" -> 12 [] c[1] = "lanes" -> 6 [] OTHER -> 5
+Tries(c) == IF c[2] \in {"Now", "Later"} THEN 2 ELSE 1
+Acts(c) == c[2] \in {"Act", "Now", "Later"}
+
+Cases == {
+    <<"line", "Act", TRUE, "step">>, <<"line", "Now", TRUE, "all">>, <<"line", "Later", TRUE, "all">>,
+    <<"line", "Ask", FALSE, "step">>, <<"line", "Wait", FALSE, "step">>,
+    <<"loop", "Act", TRUE, "all">>, <<"loop", "Now", TRUE, "all">>, <<"loop", "Later", FALSE, "all">>,
+    <<"loop", "Ask", FALSE, "all">>, <<"loop", "Wait", FALSE, "step">>,
+    <<"pages", "Act", FALSE, "step">>, <<"pages", "Now", TRUE, "all">>, <<"pages", "Later", TRUE, "all">>,
+    <<"pages", "Ask", FALSE, "all">>, <<"pages", "Wait", FALSE, "all">>,
+    <<"lanes", "Act", TRUE, "step">>, <<"lanes", "Now", TRUE, "all">>, <<"lanes", "Later", TRUE, "all">>,
+    <<"lanes", "Ask", FALSE, "step">>, <<"lanes", "Wait", FALSE, "all">>, <<"lanes", "Later", FALSE, "all">>,
+    <<"line", "Late", FALSE, "step">>, <<"pages", "Late", FALSE, "all">>,
+    <<"line", "Break", TRUE, "step">>, <<"loop", "Break", TRUE, "step">>, <<"pages", "Break", TRUE, "all">>,
+    <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>, <<"pages", "Open", FALSE, "all">>,
+    <<"chain", "Later", TRUE, "all">>,
+    <<"pair", "Wait", FALSE, "all">>, <<"pair", "Ask", FALSE, "all">>, <<"pair", "Act", TRUE, "all">>,
+    <<"pair", "Now", TRUE, "all">>, <<"pair", "Later", TRUE, "all">>, <<"pair", "Late", FALSE, "all">>,
+    <<"after", "Wait", FALSE, "step">>}
+
+VARIABLES case, journal, run, up, stuck, log, reply
+vars == <<case, journal, run, up, stuck, log, reply>>
+
+\* units: plain steps done, settled: passes of `mid`, routed: failures sent to the
+\* handler, charge: what the plan's budget was charged, try: the last try of the action,
+Fresh == [units |-> 0, settled |-> 0, routed |-> 0, charge |-> 0, hold |-> "None", try |-> 0,
+          fence |-> 0, out |-> 0, lanes |-> 0, gate |-> FALSE, attempt |-> 1, end |-> "No"]
+Aside == [Fresh EXCEPT !.end = "Aside"]
+Row(k, try, fence) == [k |-> k, try |-> try, fence |-> fence]
+Plain == Row("U", 0, 0)
+Units(n) == [i \in 1..n |-> Plain]
+
+Goal(c, settled, routed) ==
+    IF Breaks(c) THEN Whole(c)
+    ELSE IF settled = 0 THEN Lead(c)
+    ELSE Lead(c) + (settled - 1) * Turn(c) + (IF settled < Passes(c) THEN Turn(c) ELSE Rest(c))
+         - GivenUp(c, routed)
+
+(* The live engine *)
+\* The lanes of a group open with its first step and close with the join, its last one.
+Join(c) == Lead(c) + 6 + More(c)
+LanesAfter(c, s, units) ==
+    IF ~Leaves(c) \/ units < 3 THEN 0
+    ELSE IF Breaks(c) THEN IF units > Lead(c) THEN 0 ELSE 2
+    ELSE IF s.routed > 0 \/ units >= Join(c) THEN 0 ELSE 2
+Walk(c, s, n) == [s EXCEPT !.units = @ + n, !.charge = @ + n, !.lanes = LanesAfter(c, s, s.units + n)]
+\* The tries of a step count for the whole run: a second pass goes on from the last one.
+Again(c, s) == IF s.try = 0 \/ (c[1] \in {"chain", "pair"} /\ s.settled = 1 /\ s.attempt = 1) THEN 1 ELSE s.try
+Hold(c, s) ==
+    IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(c, s), !.fence = @ + 1]
+    ELSE [s EXCEPT !.hold = c[2], !.charge = @ + 1]
+HoldRows(c, s) == IF Acts(c) THEN <<Row("T", Again(c, s), s.fence + 1)>>
+                  ELSE <<Row(CASE c[2] = "Wait" -> "W" [] c[2] = "Open" -> "B" [] OTHER -> "Q", 0, 0)>>
+Left(c, s) == Goal(c, s.settled, s.routed) - s.units
+\* What the next drive does: one step, or everything up to the next wait or the end.
+Pace(c, s) == IF c[4] = "step" /\ Left(c, s) > 0 THEN 1 ELSE Left(c, s)
+Reaches(c, s) == c[4] = "all" \/ Left(c, s) = 0
+Driven(c, s) ==
+    LET walked == Walk(c, s, Pace(c, s)) IN
+    IF ~Reaches(c, s) THEN walked
+    ELSE IF s.settled < Passes(c) THEN Hold(c, walked)
+    ELSE [walked EXCEPT !.end = "Finished"]
+DrivenRows(c, s) ==
+    Units(Pace(c, s)) \o (IF ~Reaches(c, s) THEN <<>>
+                          ELSE IF s.settled < Passes(c) THEN HoldRows(c, s) ELSE <<Row("F", 0, 0)>>)
+Free(s) == s.hold = "None" /\ ~s.gate /\ s.end = "No"
+
+(* The next server *)
+Significant == SelectSeq(journal, LAMBDA r : r.k \notin {"R", "G", "H"})
+Of(k) == Len(SelectSeq(journal, LAMBDA r : r.k = k))
+\* A failure goes to the handler unless its own batch holds the next try, the timer for it
+\* or the end of the run.
+Final(i) == LET s == Significant IN
+    s[i].k = "X" /\ (i = Len(s) \/ s[i + 1].k \notin {"T", "D", "N"})
+Finals == Cardinality({i \in DOMAIN Significant : Final(i)})
+LastTicket == LET t == SelectSeq(journal, LAMBDA r : r.k = "T") IN
+              IF t = <<>> THEN Row("T", 0, 0) ELSE t[Len(t)]
+LastResult == LET o == SelectSeq(journal, LAMBDA r : r.k \in {"O", "A"}) IN
+              IF o = <<>> THEN 0 ELSE o[Len(o)].fence
+\* A retry without a delay belongs to the batch of its failure, but older servers wrote
+\* it later. A journal that ends there with a try left is not read either way.
+Undecided(c) == LET s == Significant IN
+    s # <<>> /\ s[Len(s)].k = "X" /\ c[2] = "Now" /\ s[Len(s)].try < Tries(c)
+Rebuild(c) ==
+    LET s == Significant
+        last == IF s = <<>> THEN "-" ELSE s[Len(s)].k
+        settled == Of("O") + Of("A") + Of("V") - Of("D") + (IF last = "D" THEN 1 ELSE 0) + Finals
+        hold == CASE last = "T" -> "Ticket" [] last = "D" -> "Timer" [] last = "W" -> "Wait"
+                  [] last \in {"Q", "B"} -> c[2] [] OTHER -> "None"
+        gates == SelectSeq(journal, LAMBDA r : r.k \in {"G", "H"})
+    IN IF Undecided(c) THEN Aside
+       ELSE [units |-> Of("U"), settled |-> settled, routed |-> Finals,
+             charge |-> Of("U") + settled - Finals + (IF hold \in {"Wait", "Ask", "Late", "Open"} THEN 1 ELSE 0),
+             hold |-> hold, try |-> LastTicket.try,
+             fence |-> LastTicket.fence, out |-> LastResult,
+             lanes |-> IF Leaves(c) /\ Of("U") \in 3..(IF Breaks(c) THEN Lead(c) ELSE Join(c) - 1) /\ Finals = 0 THEN 2 ELSE 0,
+             gate |-> gates # <<>> /\ gates[Len(gates)].k = "G", attempt |-> 1 + Of("N"),
+             end |-> CASE last = "F" -> "Finished" [] last = "N" -> "Failed" [] OTHER -> "No"]
+
+(* One operation of the outside, its rows and the drive behind it *)
+Times(ops) == Len(SelectSeq(log, LAMBDA o : o \in ops))
+RECURSIVE Text(_)
+Text(ops) == IF Len(ops) = 1 THEN Head(ops) ELSE Head(ops) \o "," \o Text(Tail(ops))
+Name(c) == c[1] \o "-" \o c[2] \o (IF c[3] THEN "-handled" ELSE "") \o "-" \o c[4]
+Phase(s) == CASE s.end # "No" -> s.end [] s.gate -> "Gate"
+              [] s.hold \in {"Ticket", "Timer"} -> s.hold \o ToString(s.try) [] OTHER -> s.hold
+\* Behind a crash the replay lets both servers go on to the end by itself.
+Said == Times({"crash"}) = 0 \/ log[Len(log)] = "crash"
+Show(s) == IF s.end # "No" THEN "" ELSE
+           "|" \o ToString(s.charge) \o "|" \o ToString(s.fence) \o "|" \o ToString(s.out) \o "|" \o ToString(s.lanes) \o "|" \o ToString(s.attempt)
+           \o "|" \o ToString(Of("R")')
+Say(op) == /\ log' = Append(log, op) /\ UNCHANGED case
+           /\ (Said /\ (Times({"crash"}) = 0 \/ op = "crash")) =>
+              PrintT("VBROW:" \o Name(case) \o ":" \o Text(log') \o "|" \o reply' \o "|" \o Phase(run') \o Show(run'))
+Commit(op, rows, s) ==
+    /\ reply' = "Ok" /\ UNCHANGED up /\ stuck' = FALSE
+    /\ IF Free(s) THEN journal' = journal \o rows \o DrivenRows(case, s) /\ run' = Driven(case, s)
+       ELSE journal' = journal \o rows /\ run' = s
+    /\ Say(op)
+\* The rows of the result are written and the batch behind them is refused.
+Half(op, rows, s) == /\ Free(s) /\ Times({"crash", "gate", "poke"}) = 0
+                     /\ Times({"done/", "fail/", "give-up/", "answer/", "expire/"}) = 0
+                     /\ reply' = "Half" /\ UNCHANGED up /\ stuck' = TRUE
+                     /\ journal' = journal \o rows /\ run' = s /\ Say(op \o "/")
+Either(op, rows, s) == Commit(op, rows, s) \/ Half(op, rows, s)
+
+Released(s) == [s EXCEPT !.hold = "None"]
+\* The value names the operation that made it.
+Value == Len(log) + 1
+Done == /\ up /\ run.hold = "Ticket"
+        /\ Either("done", <<Row("O", run.try, Value)>>,
+                  [Released(run) EXCEPT !.settled = @ + 1, !.charge = @ + 1, !.out = Value])
+Answer == /\ up /\ run.hold = "Ask"
+          /\ Either("answer", <<Row("A", 0, Value)>>, [Released(run) EXCEPT !.settled = @ + 1, !.out = Value])
+Handled == case[3] /\ (case[1] \in {"chain", "pair"} => run.settled = 0)
+Routed == LET s == [Released(run) EXCEPT !.settled = @ + 1, !.routed = @ + 1]
+          IN [s EXCEPT !.lanes = IF Leaves(case) THEN 0 ELSE @]
+\* A run that fails keeps its place, and an operator may start it once more from there. The
+\* question that it repeats is taken back.
+Failed(s) == [Released(s) EXCEPT !.end = "Failed"]
+\* The last try fails, or a failure that no retry can help.
+Settles(op) == IF Handled THEN Either(op, <<Row("X", run.try, 0)>>, Routed)
+               ELSE Commit(op, <<Row("X", run.try, 0), Row("N", 0, 0)>>, Failed(run))
+Fail == /\ up /\ run.hold = "Ticket" /\ Times({"crash"}) = 0
+        /\ IF run.try = Tries(case) THEN Settles("fail")
+           ELSE IF case[2] = "Now"
+           THEN Commit("fail", <<Row("X", run.try, 0), Row("T", run.try + 1, run.fence + 1)>>,
+                       [run EXCEPT !.try = @ + 1, !.fence = @ + 1])
+           ELSE Commit("fail", <<Row("X", run.try, 0), Row("D", run.try, 0)>>, [run EXCEPT !.hold = "Timer"])
+GiveUp == /\ up /\ run.hold = "Ticket" /\ run.try < Tries(case) /\ Handled /\ Times({"crash", "give-up"}) = 0
+          /\ Settles("give-up")
+Expire == /\ up
+          /\ \/ /\ run.hold = "Wait"
+                /\ Either("expire", <<Row("V", 0, 0)>>, [Released(run) EXCEPT !.settled = @ + 1])
+             \/ /\ run.hold = "Timer"
+                /\ Commit("expire", <<Row("V", 0, 0), Row("T", run.try + 1, run.fence + 1)>>,
+                          [run EXCEPT !.hold = "Ticket", !.try = @ + 1, !.fence = @ + 1])
+             \/ /\ run.hold = "Late"
+                /\ Commit("expire", <<Row("N", 0, 0)>>, [Failed(run) EXCEPT !.charge = @ - 1])
+\* The operator starts a failed run again, on a new server.
+Retry == /\ up /\ run.end = "Failed" /\ run.attempt = 1 /\ Times({"crash"}) = 0
+         /\ Commit("retry", <<>>, [run EXCEPT !.end = "No", !.attempt = 2])
+Go == /\ up /\ Free(run) /\ ~stuck /\ Commit("go", <<>>, run)
+Resume == /\ up /\ stuck /\ Free(run) /\ Commit("resume", <<Row("R", 0, 0)>>, run)
+\* The row of the resume is written and the batch behind it is refused again.
+AgainRefused == /\ up /\ case[1] = "line" /\ stuck /\ Free(run) /\ Times({"resume/", "crash"}) = 0
+                /\ reply' = "Half" /\ journal' = Append(journal, Row("R", 0, 0)) /\ UNCHANGED <<up, stuck, run>>
+                /\ Say("resume/")
+\* A resume of a run that waits for its action leaves a row and changes nothing.
+Poke == /\ up /\ run.hold = "Ticket" /\ run.settled = 0 /\ Times({"poke", "crash"}) = 0 /\ Commit("poke", <<Row("R", 0, 0)>>, run)
+OpenGate == /\ up /\ run.units > 0 /\ Free(run) /\ ~stuck /\ case[4] = "step" /\ Times({"gate", "crash", "poke"}) = 0
+            /\ Commit("gate", <<Row("G", 0, 0)>>, [run EXCEPT !.gate = TRUE])
+Approve == /\ up /\ run.gate
+           /\ Commit("approve", <<Row("H", 0, 0), Row("R", 0, 0)>>, [run EXCEPT !.gate = FALSE])
+\* The server dies, and the next one goes on from the rows.
+Crash == /\ up /\ run.end = "No" /\ Times({"crash"}) < Crashes
+         \* A second crash matters only if the server before it wrote something.
+         /\ (Times({"crash"}) = 1 => log[Len(log)] = "crash" /\ Free(run))
+         /\ LET s == Rebuild(case) IN
+            /\ reply' = (IF s.end = "Aside" THEN "Refused" ELSE "Recovered") /\ stuck' = FALSE
+            /\ up' = (s.end = "No")
+            /\ IF Free(s) THEN journal' = journal \o DrivenRows(case, s) /\ run' = Driven(case, s)
+               ELSE UNCHANGED journal /\ run' = s
+         /\ Say("crash")
+
+\* A damaged disk, not a crash: a row in the middle is gone, or a row of the admission stands
+\* behind the steps. That run is refused as a whole.
+Damage(op) == /\ up /\ run.hold # "None" /\ log # <<>> /\ \A i \in DOMAIN log : log[i] = "go"
+              /\ reply' = "Refused" /\ up' = FALSE /\ run' = Aside /\ UNCHANGED <<journal, stuck>> /\ Say(op)
+
+Init == /\ case \in Cases /\ up = TRUE /\ stuck = FALSE /\ log = <<>> /\ reply = "-"
+        /\ journal = <<>> /\ run = Fresh
+Default == Done \/ Answer \/ Expire \/ Go \/ Resume \/ Approve
+Next == Default \/ AgainRefused \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash \/ Damage("lose") \/ Damage("late")
+Spec == Init /\ [][Next]_vars /\ WF_vars(Default)
+
+TypeOK == /\ run.hold \in {"None", "Ticket", "Timer", "Wait", "Ask", "Late", "Open"} /\ run.lanes \in {0, 2}
+          /\ run.end \in {"No", "Finished", "Failed", "Aside"} /\ up \in BOOLEAN /\ stuck \in BOOLEAN
+\* What a server that starts now would hold is what this one holds.
+RecoveredIsLive == run.end \in {"No", "Finished"} /\ ~Undecided(case) => Rebuild(case) = run
+\* Nothing is done twice and nothing left out, however often the server died.
+EveryStepOnce == run.end = "Finished" =>
+    /\ Of("U") = Goal(case, Passes(case), Finals)
+    /\ Of("O") + Of("A") + Of("V") - Of("D") + Finals = Passes(case)
+    /\ Of("F") = 1
+\* A try is dispatched once, and always with a larger fence than every one before it.
+Tickets == SelectSeq(journal, LAMBDA r : r.k = "T")
+OneTicketPerTry == Of("T") <= Of("O") + Of("X") + 1 /\ Of("O") + Of("X") <= Of("T")
+FencesGrow == \A i \in DOMAIN Tickets : Tickets[i].fence = i
+\* No plain step and no dispatch between the opening of a gate and its decision.
+GateHolds == \A i, j \in DOMAIN journal :
+    i < j /\ journal[i].k = "G" /\ journal[j].k \in {"U", "T", "F"} => \E m \in i..j : journal[m].k = "H"
+\* Beside a damaged journal only one is set aside, and nothing is written to it: the one that
+\* ends with a failure whose retry may still be owed.
+SetAside == run.end = "Aside" => log[Len(log)] \in {"lose", "late"} \/
+    LET moving == SelectSeq(journal, LAMBDA r : r.k # "R") IN
+    /\ case[2] = "Now" /\ moving[Len(moving)].k = "X" /\ moving[Len(moving)].try < Tries(case)
+\* Only a wait of an old plan that no event and no timer ends goes on.
+Ends == <>(run.end # "No" \/ run.hold = "Open")
+====

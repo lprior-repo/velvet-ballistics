@@ -4,10 +4,11 @@ impl Shard {
         run_id: RunId,
         state: RunState,
     ) -> RuntimeResult<Option<RunState>> {
-        if self.terminal_runs_contains(run_id) || self.run_state_contains(run_id) {
+        let places = self.run_places(run_id);
+        if places.ended || places.held {
             return Err(RuntimeError::RunAlreadyExists);
         }
-        if !self.run_state_has_aggregate_visibility(run_id) {
+        if !crate::shard::helpers::run_place::is_live(places) {
             return Err(RuntimeError::RunNotFound);
         }
         self.reserve_run_state_slot(run_id)?;
@@ -16,8 +17,27 @@ impl Shard {
         Ok(previous)
     }
 
-    fn run_state_has_aggregate_visibility(&self, run_id: RunId) -> bool {
-        self.runtime_state_get(run_id).is_some() || self.checked_out_run_contains(run_id)
+    pub(crate) fn run_places(&self, run: RunId) -> crate::shard::helpers::run_place::Places {
+        crate::shard::helpers::run_place::Places {
+            held: self.run_state_contains(run),
+            out: self.checked_out_run_contains(run),
+            tracked: self.runtime_state_get(run).is_some(),
+            ended: self.terminal_runs_contains(run),
+        }
+    }
+
+    /// Whether any table still has the run, so that nobody may start it again
+    /// or give back what it holds.
+    pub(crate) fn owns_run(&self, run: RunId) -> bool {
+        crate::shard::helpers::run_place::is_live(self.run_places(run))
+    }
+
+    /// Whether requests for the run go to this shard.
+    pub(crate) fn has_or_had_run(&self, run: RunId) -> bool {
+        crate::shard::helpers::run_place::belongs_here(
+            self.run_state_contains(run),
+            self.terminal_runs_contains(run),
+        )
     }
 
     pub(crate) fn admit_run_state(
@@ -49,11 +69,7 @@ impl Shard {
                 operation: "runtime_state_failed_terminal_split",
             });
         }
-        if self.run_state_contains(run_id)
-            || self.checked_out_run_contains(run_id)
-            || self.runtime_state_get(run_id).is_some()
-            || self.terminal_runs_contains(run_id)
-        {
+        if !crate::shard::helpers::run_place::is_free(self.run_places(run_id)) {
             return Err(RuntimeError::RunAlreadyExists);
         }
         Ok(())

@@ -1,22 +1,24 @@
-const CALLS: [&str; 6] = ["ticket_kernel::judge_attempt", "ticket_kernel::in_bounds", "ticket_kernel::scheduled_attempt", "ticket_kernel::recorded_attempt", "ticket_kernel::from_earlier_run_attempt", "ticket_kernel::from_earlier_action_attempt"];
+const CALLS: [&str; 7] = ["ticket_kernel::judge_attempt", "ticket_kernel::in_bounds", "ticket_kernel::scheduled_attempt", "ticket_kernel::recorded_attempt", "ticket_kernel::from_earlier_run_attempt", "ticket_kernel::from_earlier_action_attempt", "ticket_kernel::closes_step"];
 
 #[path = "crates/vb_runtime/src/shard/helpers/action.rs"]
 mod action {
+
 pub fn validate_action_completion(
     state: &crate::shard::types::RunState,
     ticket: ActionTicket,
 ) -> RuntimeResult<()> {
     validate_ticket_attempt(state, ticket)?;
-    if state.frame.step_state(ticket.step) != Ok(StepState::Running) {
-        return Err(RuntimeError::InvalidActionCompletion);
-    }
-    let Some(node) = state.workflow.node(ticket.step) else {
-        return Err(RuntimeError::InvalidActionCompletion);
-    };
-    match node.kind {
-        CompiledNodeKind::Do { action, .. } if action == ticket.action => Ok(()),
-        _ => Err(RuntimeError::InvalidActionCompletion),
-    }
+    let step_runs = state.frame.step_state(ticket.step) == Ok(StepState::Running);
+    let action = state
+        .workflow
+        .node(ticket.step)
+        .and_then(|node| match node.kind {
+            CompiledNodeKind::Do { action, .. } => Some(action.get()),
+            _ => None,
+        });
+    ticket_kernel::closes_step(step_runs, action, ticket.action.get())
+        .then_some(())
+        .ok_or(RuntimeError::InvalidActionCompletion)
 }
 
 fn validate_ticket_attempt(
@@ -79,7 +81,6 @@ pub fn record_scheduled_attempt(state: &mut crate::shard::types::RunState, ticke
         *attempt = ticket_kernel::recorded_attempt(*attempt, ticket.attempt);
     }
 }
-
 }
 
 #[path = "crates/vb_runtime/src/shard/lifecycle/chunk_004.rs"]
@@ -129,12 +130,12 @@ impl Shard {
             invocation(pending),
         ) && vb_core::action::action_ticket_has_valid_key(ticket)
     }
-
 }
 }
 
 #[path = "crates/vb_runtime/src/shard/lifecycle/chunk_004.rs"]
 mod chunk_004 {
+
 fn invocation(ticket: ActionTicket) -> crate::shard::ticket_kernel::Invocation {
     crate::shard::ticket_kernel::Invocation {
         run: ticket.run.get(),
@@ -146,5 +147,4 @@ fn invocation(ticket: ActionTicket) -> crate::shard::ticket_kernel::Invocation {
         capacity: ticket.capacity,
     }
 }
-
 }

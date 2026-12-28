@@ -81,11 +81,8 @@ pub fn parse_ranges(spec: &str) -> Result<Vec<(CitationNumber, CitationNumber)>,
     let normalized: String = spec.chars().filter(|character| *character != ' ').collect();
     let mut ranges = Vec::new();
     for part in normalized.split(',').filter(|part| !part.is_empty()) {
-        if matches!(part.split_once('-'), Some((start, end)) if start.is_empty() || end.is_empty())
-        {
-            continue;
-        }
-        ranges.push(parse_range(part, spec)?);
+        // In `a.rs:99 - text` the dash belongs to the sentence.
+        ranges.push(parse_range(part.strip_suffix('-').unwrap_or(part), spec)?);
     }
     Ok(ranges)
 }
@@ -140,7 +137,8 @@ mod tests {
     #[test]
     fn parses_space_elision_empty_parts_and_negative_endpoint() -> Result<(), String> {
         assert_eq!(parse_ranges(" , 1, 2 - 4, , 7 ")?.len(), 3);
-        assert!(parse_ranges("1-, -2")?.is_empty());
+        assert_eq!(parse_ranges("1- ")?.len(), 1);
+        assert!(parse_ranges("1, -2").is_err());
         let negative = parse_ranges("1--2")?;
         let pair = negative.first().ok_or("missing negative range")?;
         assert_eq!(pair.1.original(), "-2");

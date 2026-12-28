@@ -28,5 +28,7 @@ mod implementation {
 }
 
 #[cfg(test)]
+mod edge_tests;
+#[cfg(test)]
 #[path = "expr_eval/taint_tests.rs"]
 mod taint_tests;

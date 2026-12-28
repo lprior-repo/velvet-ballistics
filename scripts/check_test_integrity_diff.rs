@@ -7,7 +7,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-
 pub(crate) fn changed_files(
     root: &Path,
     base: &str,
@@ -43,6 +42,7 @@ pub(crate) fn changed_files(
                     new_path: path,
                 });
             }
+            entries.extend(untracked_files(root)?);
             Ok(entries)
         }
         Vcs::Jj => {
@@ -84,6 +84,23 @@ pub(crate) fn changed_files(
     }
 }
 
+/// New files that git does not know yet are part of the change too.
+fn untracked_files(root: &Path) -> Result<Vec<ChangedEntry>, String> {
+    let bytes = git_output_bytes(&["ls-files", "--others", "--exclude-standard", "-z"], root)?;
+    bytes
+        .split(|&byte| byte == 0)
+        .filter(|path| !path.is_empty())
+        .map(|path| {
+            let path = String::from_utf8(path.to_vec())
+                .map_err(|_| "untracked path is not UTF-8".to_owned())?;
+            Ok(ChangedEntry {
+                status: b'A',
+                old_path: path.clone(),
+                new_path: path,
+            })
+        })
+        .collect()
+}
 
 fn git_rename_pairs(root: &Path, base: &str) -> Result<Vec<RenamePair>, String> {
     let bytes = git_output_bytes(
@@ -102,12 +119,12 @@ fn git_rename_pairs(root: &Path, base: &str) -> Result<Vec<RenamePair>, String> 
         };
         match status {
             b'R' => {
-                let old_seg = segments.next().ok_or_else(|| {
-                    "malformed git rename output: missing old path".to_owned()
-                })?;
-                let new_seg = segments.next().ok_or_else(|| {
-                    "malformed git rename output: missing new path".to_owned()
-                })?;
+                let old_seg = segments
+                    .next()
+                    .ok_or_else(|| "malformed git rename output: missing old path".to_owned())?;
+                let new_seg = segments
+                    .next()
+                    .ok_or_else(|| "malformed git rename output: missing new path".to_owned())?;
                 if old_seg.is_empty() || new_seg.is_empty() {
                     return Err("malformed git rename output: empty path".to_owned());
                 }
@@ -115,15 +132,12 @@ fn git_rename_pairs(root: &Path, base: &str) -> Result<Vec<RenamePair>, String> 
                     .map_err(|_| "rename old path is not UTF-8".to_owned())?;
                 let new_path = String::from_utf8(new_seg.to_vec())
                     .map_err(|_| "rename new path is not UTF-8".to_owned())?;
-                pairs.push(RenamePair {
-                    old_path,
-                    new_path,
-                });
+                pairs.push(RenamePair { old_path, new_path });
             }
             b'A' | b'M' | b'D' | b'T' | b'U' | b'X' | b'B' => {
-                let _ = segments.next().ok_or_else(|| {
-                    "malformed git name-status output: missing path".to_owned()
-                })?;
+                let _ = segments
+                    .next()
+                    .ok_or_else(|| "malformed git name-status output: missing path".to_owned())?;
             }
             other => {
                 return Err(format!(
@@ -172,16 +186,12 @@ fn jj_rename_pairs(root: &Path, base: &str) -> Result<Vec<RenamePair>, String> {
                 .map(str::trim)
                 .or_else(|| old.split_whitespace().last())
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| {
-                    format!("malformed jj --types rename old path: {trimmed:?}")
-                })?;
+                .ok_or_else(|| format!("malformed jj --types rename old path: {trimmed:?}"))?;
             let new_path = new
                 .strip_suffix('}')
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
-                .ok_or_else(|| {
-                    format!("malformed jj --types rename new path: {trimmed:?}")
-                })?;
+                .ok_or_else(|| format!("malformed jj --types rename new path: {trimmed:?}"))?;
             pairs.push(RenamePair {
                 old_path: old_path.to_owned(),
                 new_path: new_path.to_owned(),
@@ -197,7 +207,6 @@ pub(crate) fn rename_pairs(root: &Path, base: &str, vcs: Vcs) -> Result<Vec<Rena
         Vcs::Jj => jj_rename_pairs(root, base),
     }
 }
-
 
 pub(crate) fn base_file_bytes(root: &Path, base: &str, path: &str, vcs: Vcs) -> Option<Vec<u8>> {
     match vcs {
@@ -248,7 +257,6 @@ pub(crate) fn resolve_current_blob(root: &Path, path: &str) -> Result<Option<Str
 pub(crate) fn is_hex40(value: &str) -> bool {
     value.len() == 40 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
-
 
 pub(crate) fn path_diff_bytes(
     root: &Path,

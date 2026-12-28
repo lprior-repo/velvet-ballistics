@@ -42,6 +42,11 @@ mod page_kernel;
 #[path = "../../crates/vb_runtime/src/shard/run_table.rs"]
 mod run_table;
 
+#[path = "../../crates/vb_runtime/src/shard/types/migration/move_kernel.rs"]
+mod move_kernel;
+#[path = "../../crates/vb_runtime/src/shard/helpers/capacity.rs"]
+mod places;
+
 #[path = "../../crates/vb_core/src/workflow/forward_edges/progress.rs"]
 mod progress;
 #[path = "../../crates/vb_core/src/workflow/loop_regions/interval.rs"]

@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d "${TMPDIR:-/tmp}/vb-wal-sync.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
+rustc --edition 2024 -Dwarnings --test scripts/dst-wal.rs -o "$work/dst-wal-tests"
+"$work/dst-wal-tests" --quiet
 rustc --edition 2024 -Dwarnings scripts/dst-wal.rs -o "$work/dst-wal"
 
 # Cargo selects the exact library test executable. Capture its path instead of
@@ -30,15 +32,19 @@ if [[ ${#paths[@]} != 1 || ! -x ${paths[0]} ]]; then
 fi
 binary=$(realpath -- "${paths[0]}")
 
-cd "$work"
-touch .vb-crash-child
-status=0
-VB_CRASH_GROUP=1 VB_CRASH_PHASE=89 strace -f -yy -s 1 \
-    -e trace=fsync,fdatasync,write,writev -o trace "$binary" \
-    --exact queue::writer::crash_dst::child_flush --ignored --nocapture || status=$?
-if [[ $status != 89 ]]; then
-    echo "WAL fixture exited with status $status, expected buffered cut 89" >&2
-    exit 1
-fi
-
-./dst-wal
+# Both calls of crates/vb_storage/src/disk.rs: a synced commit, and a sync of its own.
+for call in commit alone; do
+    mkdir "$work/$call"
+    cd "$work/$call"
+    touch .vb-crash-child
+    status=0
+    if [[ $call == alone ]]; then export VB_CRASH_SYNC_ALONE=1; fi
+    VB_CRASH_GROUP=1 VB_CRASH_PHASE=89 strace -f -yy -s 1 \
+        -e trace=fsync,fdatasync,write,writev -o trace "$binary" \
+        --exact queue::writer::crash_dst::child_flush --ignored --nocapture || status=$?
+    if [[ $status != 89 ]]; then
+        echo "WAL fixture exited with status $status, expected buffered cut 89" >&2
+        exit 1
+    fi
+    ../dst-wal
+done

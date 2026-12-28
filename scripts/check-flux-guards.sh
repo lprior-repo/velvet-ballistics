@@ -23,6 +23,8 @@ separation=crates/vb_core/src/manual_gate/authorization.rs
 connection=crates/vb_ipc/src/server/connection_policy.rs
 pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
 runs=crates/vb_runtime/src/shard/run_table.rs
+places=crates/vb_runtime/src/shard/helpers/capacity.rs
+moves=crates/vb_runtime/src/shard/types/migration/move_kernel.rs
 args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
     -Ftimings -Fdump-fhir)
 check() {
@@ -30,7 +32,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "progress::advances", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "progress::advances"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -82,6 +84,10 @@ mutant "$separation" '    high_risk || separation_distinct' '    high_risk && se
 mutant "$connection" '    buffered == 0' '    buffered > 0' endless_frame
 mutant "$pages" '    count <= limit' '    count < limit' full_collection
 mutant "$runs" '    held < capacity' '    held <= capacity' one_run_over
+mutant "$places" '    places > 0 && places <= most' '    places <= most' no_place_at_all
+mutant "$places" '    steps > 0' '    steps > 1' one_step_refused
+mutant "$moves" '    waiting <= depth' '    waiting < depth' full_depth
+
 mutant crates/vb_core/src/workflow/forward_edges/progress.rs '    target > source' '    target >= source' self_edge
 mutant crates/vb_core/src/workflow/loop_regions/interval.rs '    lo <= step && step <= hi' '    lo <= step && step < hi' missing_control
 mutant crates/vb_core/src/workflow/loop_regions/interval.rs '    b < c || d < a' '    b <= c || d < a' touching_intervals

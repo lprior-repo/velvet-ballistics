@@ -118,6 +118,10 @@ pub(crate) mod tests {
         include!("lifecycle_tests/terminal_model.rs");
     }
     #[cfg(not(kani))]
+    mod terminal_restart_model {
+        include!("lifecycle_tests/terminal_restart_model.rs");
+    }
+    #[cfg(not(kani))]
     mod delivery_model {
         include!("lifecycle_tests/delivery_model.rs");
     }

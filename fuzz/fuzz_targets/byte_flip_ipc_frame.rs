@@ -1,4 +1,3 @@
-
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use vb_ipc::{IPC_HEADER_LEN, IpcCommand, IpcError, IpcFrameHeader};

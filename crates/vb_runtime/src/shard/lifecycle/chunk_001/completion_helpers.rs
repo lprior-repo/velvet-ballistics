@@ -67,6 +67,7 @@ impl Shard {
             .write_slot_with_taint(output_slot, value, taint)
             .map_err(|_| RuntimeError::InvalidActionCompletion)?;
         advance_completed_action_frame(state, ticket.step)?;
+        state.registered_execution = state.registered_execution.after_settled(false);
         Ok((output_slot, ticket.step, encoded_value))
     }
 

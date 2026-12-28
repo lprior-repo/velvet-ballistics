@@ -1,6 +1,7 @@
 use crate::journal::StorageRuntimeJournal;
 use crate::runtime::batch_port;
 use crate::runtime::completion_observation::CompletionObservationSlot;
+use crate::runtime::power;
 use crate::runtime::tlc_paths::{Check, replay};
 use std::sync::atomic::{AtomicBool, Ordering};
 use vb_core::workflow::CompiledRetryPolicy;
@@ -26,6 +27,8 @@ struct Server {
     runtime: Runtime,
     refuse: Arc<AtomicBool>,
     replaced: Option<ActionTicket>,
+    /// Every ticket that was handed out, in the order of the attempts.
+    handed: Vec<ActionTicket>,
     clock: (Instant, u64),
 }
 
@@ -88,12 +91,14 @@ fn first_attempt(delay_ms: u64) -> Check<Server> {
         assert_eq!(runtime.tick_all(), Ok(true));
         Ok(())
     })?;
+    let first = runtime.lookup_pending_action_ticket(RUN, 0);
     Ok(Server {
         dir,
         db,
         runtime,
         refuse,
         replaced: None,
+        handed: vec![first.ok_or("no first ticket")?],
         clock,
     })
 }
@@ -105,10 +110,11 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
         runtime,
         refuse,
         replaced,
+        handed,
         clock,
     } = server;
     drop(runtime);
-    drop(db);
+    power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir, &refuse)?;
     let reply = match runtime.recover_and_resume(RUN) {
         Ok(()) => {
@@ -124,6 +130,7 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
         runtime,
         refuse,
         replaced,
+        handed,
         clock,
     };
     Ok((server, reply))
@@ -167,8 +174,39 @@ fn tick(server: &mut Server, refused: bool) -> Check<&'static str> {
     }
 }
 
-fn observe(server: &Server, reply: &str) -> Check<String> {
+/// The ticket that is out is the one that was handed out for its attempt, byte for byte,
+/// and the one in the journal. All attempts are one call for the provider.
+fn assert_ticket(server: &mut Server, rows: &[JournalEvent]) -> Check {
+    let Some(ticket) = server.runtime.lookup_pending_action_ticket(RUN, 0) else {
+        return Ok(());
+    };
+    let attempt = usize::from(ticket.attempt);
+    if server.handed.len() < attempt {
+        server.handed.push(ticket);
+    }
+    assert_eq!(server.handed.get(attempt - 1), Some(&ticket));
+    let stored: Vec<ActionTicket> = rows
+        .iter()
+        .filter_map(|row| match row {
+            JournalEvent::ActionScheduledTicket { ticket, .. } => Some(*ticket),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(stored, server.handed);
+    let first = server.handed.first().ok_or("no first ticket")?;
+    let again = ActionTicket {
+        attempt: ticket.attempt,
+        fencing_token: ticket.fencing_token,
+        ..*first
+    };
+    assert_eq!(ticket, again, "an attempt changes only its number and its fence");
+    Ok(())
+}
+
+fn observe(server: &mut Server, reply: &str) -> Check<String> {
+    power::assert_synced(&server.db)?;
     let rows = server.db.events_for_run_full(RUN)?;
+    assert_ticket(server, &rows)?;
     let count = |wanted: fn(&JournalEvent) -> bool| rows.iter().filter(|row| wanted(row)).count();
     let failed = count(|row| matches!(row, JournalEvent::RunFailedEvent { .. }));
     let finished = count(|row| matches!(row, JournalEvent::RunFinished { .. }));
@@ -248,7 +286,7 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
         let results = traced(|event| matches!(event, TraceEvent::ActionCompleted { run: RUN, .. }));
         assert_eq!(failures, usize::from(op == "fail"), "{op}");
         assert_eq!(results, usize::from(matches!(op, "complete" | "refuse-end")), "{op}");
-        let seen = observe(&server, reply)?;
+        let seen = observe(&mut server, reply)?;
         Ok((server, seen))
     })
 }

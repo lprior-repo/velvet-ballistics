@@ -70,6 +70,7 @@ include!("types/command_queue_migration.rs");
 
 #[path = "types/migration/index_plan.rs"]
 mod index_plan;
+pub(crate) use index_plan::move_kernel;
 #[path = "types/migration/rollback_state.rs"]
 mod rollback_state;
 

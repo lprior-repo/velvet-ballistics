@@ -100,7 +100,7 @@ fn selected_failure_outcome(
     let mut tail = failed
         .tail
         .iter()
-        .filter(|event| !matches!(event, JournalEvent::RunResumed { .. }));
+        .filter(|event| !vb_storage::recovery::complete_scalar::keeps_position(event));
     match tail.next() {
         Some(JournalEvent::RunFailedEvent { run, attempt, .. }) => {
             *run == failed.run && *attempt == ticket.run_attempt

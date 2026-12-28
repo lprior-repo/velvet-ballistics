@@ -57,10 +57,8 @@ impl SuspensionReceipts {
     ) -> Self {
         let mut scan = Scan::default();
         let mut previous = None;
-        for (event, next) in events
-            .iter()
-            .zip(events.iter().skip(1).map(Some).chain([None]))
-        {
+        let mut following = events.iter();
+        while let Some(event) = following.next() {
             // New receipts are only used on the first run attempt and for
             // strictly ordered rows. Older summary handling remains separate.
             if previous.is_some_and(|prior: &E| prior.seq() >= event.seq())
@@ -73,7 +71,7 @@ impl SuspensionReceipts {
             {
                 return Self::default();
             }
-            scan.apply(event, previous, next, plan);
+            scan.apply(event, previous, following.as_slice(), plan);
             previous = Some(event);
         }
         scan.receipts
@@ -183,13 +181,8 @@ fn discard_stale_error_capture(
 }
 
 impl Scan {
-    fn apply(
-        &mut self,
-        event: &E,
-        previous: Option<&E>,
-        next: Option<&E>,
-        plan: &CompiledWorkflow,
-    ) {
+    fn apply(&mut self, event: &E, previous: Option<&E>, following: &[E], plan: &CompiledWorkflow) {
+        let next = following.first();
         match event {
             E::StepStarted { step, attempt, .. } => self.start(plan, *step, *attempt),
             E::AskScheduledEvent { step, attempt, .. } => {
@@ -215,7 +208,7 @@ impl Scan {
             E::ActionFailedEvent {
                 step, action, seq, ..
             } => {
-                if let Some(handler) = failure_handler(plan, *step, *seq, next) {
+                if let Some(handler) = failure_handler(plan, *step, *seq, following) {
                     self.receipts.outcomes.insert(
                         *step,
                         Receipt::Failure {

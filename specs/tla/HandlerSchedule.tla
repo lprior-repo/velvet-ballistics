@@ -7,22 +7,24 @@ EXTENDS Naturals, Sequences, TLC
 \* in one batch. A journal of an older one can end between the start and the
 \* schedule (cut = TRUE); then only the schedule is still owed. The journal can
 \* refuse a batch, the run can be out of journal bytes, and the server can die.
+\* `safe` holds the rows that a sync has covered: the journal is a strict one, so every
+\* answer comes behind the sync of its rows, and a crash takes all the others.
 Kinds == {"Action", "Wait", "Ask", "OpenAsk"}
 
-VARIABLES kind, cut, up, held, rows, ended, log, reply
-vars == <<kind, cut, up, held, rows, ended, log, reply>>
+VARIABLES kind, cut, up, held, rows, safe, ended, log, reply
+vars == <<kind, cut, up, held, rows, safe, ended, log, reply>>
 
 Init == /\ kind \in Kinds /\ cut \in BOOLEAN /\ up = FALSE /\ held = FALSE /\ ended = "No"
         /\ rows = [started |-> IF cut THEN 1 ELSE 0, deadline |-> 0, scheduled |-> 0,
                    settled |-> 0, finished |-> 0, failed |-> 0]
-        /\ log = <<>> /\ reply = "-"
+        /\ safe = rows /\ log = <<>> /\ reply = "-"
 
 RECURSIVE Text(_)
 Text(ops) == IF Len(ops) = 1 THEN Head(ops) ELSE Head(ops) \o "," \o Text(Tail(ops))
 Times(op) == Len(SelectSeq(log, LAMBDA other : other = op))
 Faults == Times("refuse") + Times("over")
 Where == CASE ended' # "No" -> ended' [] ~up' -> "Down" [] held' -> "Held" [] rows'.settled = 1 -> "Done" [] OTHER -> "Open"
-Step(op) == /\ log' = Append(log, op) /\ UNCHANGED <<kind, cut>>
+Step(op) == /\ safe' = rows' /\ log' = Append(log, op) /\ UNCHANGED <<kind, cut>>
             /\ PrintT("VBROW:" \o kind \o (IF cut THEN "+" ELSE "-") \o ":" \o Text(log') \o "|"
                       \o reply' \o "|" \o Where \o "|" \o ToString(rows'.started)
                       \o ToString(rows'.deadline) \o ToString(rows'.scheduled) \o ToString(rows'.settled)
@@ -48,7 +50,7 @@ Reopen == /\ ended = "No" /\ rows.scheduled = 1 /\ rows.settled = 0 /\ ~up /\ up
 Poke == /\ up /\ held /\ Times("poke") = 0 /\ reply' = "Ok"
         /\ UNCHANGED <<up, held, rows, ended>> /\ Step("poke")
 Crash == /\ up /\ ended = "No" /\ Times("crash") < 2 /\ up' = FALSE /\ held' = FALSE /\ reply' = "-"
-         /\ UNCHANGED <<rows, ended>> /\ Step("crash")
+         /\ rows' = safe /\ UNCHANGED ended /\ Step("crash")
 \* The action completes, the timer is due or the question is answered.
 Settle == /\ up /\ held /\ held' = FALSE /\ ended' = "Finished" /\ reply' = "Ok" /\ UNCHANGED up
           /\ rows' = [rows EXCEPT !.settled = 1, !.finished = 1] /\ Step("settle")
@@ -67,6 +69,8 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Drive \/ Reopen) /\ WF_vars(Settle) /\ 
 TypeOK == /\ kind \in Kinds /\ cut \in BOOLEAN /\ up \in BOOLEAN /\ held \in BOOLEAN
           /\ ended \in {"No", "Finished", "Failed"}
           /\ rows \in [{"started", "deadline", "scheduled", "settled", "finished", "failed"} -> 0..2]
+\* Nothing that anybody was told of can be lost.
+AnsweredIsSynced == safe = rows
 \* A ticket, a timer or an open question exists only over its own row, and while
 \* the server is up the row has one.
 HeldByItsRow == up => (held <=> rows.scheduled = rows.settled + 1)

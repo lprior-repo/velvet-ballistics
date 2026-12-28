@@ -42,7 +42,15 @@ pub(super) fn tokens(source: &str) -> Vec<Token> {
             });
             cursor = end;
         } else if current == b'\'' && is_character_literal(bytes, cursor) {
-            cursor = quoted_end(bytes, cursor, b'\'');
+            let end = quoted_end(bytes, cursor, b'\'');
+            out.push(Token {
+                text: source
+                    .get(cursor..end)
+                    .map_or_else(String::new, str::to_owned),
+                start: cursor,
+                end,
+            });
+            cursor = end;
         } else if current.is_ascii_alphanumeric() || current == b'_' {
             let start = cursor;
             cursor = cursor.saturating_add(1);

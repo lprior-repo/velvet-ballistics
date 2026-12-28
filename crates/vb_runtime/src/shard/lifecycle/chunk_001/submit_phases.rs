@@ -283,10 +283,7 @@ fn release_unowned_submission_after_drive_failure(
     shard: &mut Shard,
     run: RunId,
 ) -> RuntimeResult<()> {
-    if shard.run_state_contains(run)
-        || shard.checked_out_run_contains(run)
-        || shard.runtime_state_get(run).is_some()
-    {
+    if shard.owns_run(run) {
         return Ok(());
     }
     shard.release_admission_quota(run)?;
