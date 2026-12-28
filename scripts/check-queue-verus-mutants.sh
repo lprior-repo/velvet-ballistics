@@ -337,6 +337,8 @@ kernel_mutant replay_sequence vb_storage/src/codec/sequence.rs \
     '    key == envelope && key == event
 }' '    key == event
 }' 'the envelope may give another number'
+kernel_mutant submission_identity vb_storage/src/inputs/submission/submission_identity.rs \
+    '    artifact && evidence && input' '    artifact && input' 'stale verification evidence passes'
 kernel_mutant emergency_deny vb_storage/src/journal/emergency_deny/marker.rs \
     '        _ => Marker::Malformed,' '        _ => Marker::Missing,' 'a damaged marker turns the deny off'
 kernel_mutant artifact_numbers vb_storage/src/journal/artifact_acceptance/numbering.rs \
@@ -494,6 +496,8 @@ caller_mutant vb_storage/src/recovery/replay/core.rs 'let order = sequence::judg
     'let order = sequence::judge(event.run_id() == run, seq, seq);' number_behind 'a handed history may have gaps'
 caller_mutant vb_storage/src/journal/replay.rs 'one_number(key_seq.get(), envelope_seq, event.seq().get())' \
     'one_number(key_seq.get(), key_seq.get(), event.seq().get())' validate_replay_key_sequence 'the envelope number is not compared'
+caller_mutant vb_storage/src/inputs/submission.rs 'digest == self.inputs.artifact_digest(),' 'true,' \
+    validate_identities 'input names another artifact'
 caller_mutant vb_storage/src/journal/emergency_deny.rs 'Marker::Malformed => Err(JournalError::EmergencyDenyMarkerMalformed),' \
     'Marker::Malformed => Ok(EmergencyDenyState::Inactive),' emergency_deny_state 'a damaged marker is reported as off'
 caller_mutant vb_storage/src/journal/artifact_acceptance.rs '    prepare_artifact(read_counter(journal)?, artifact)' \
