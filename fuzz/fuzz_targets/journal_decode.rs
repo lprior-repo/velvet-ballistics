@@ -3,6 +3,10 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    if let Ok(key) = vb_storage::keys::decode_storage_key(data) {
+        let encoded = vb_storage::keys::encode_key(key);
+        assert!(encoded.is_ok_and(|bytes| bytes == data));
+    }
     let max_payload_len: u32 = 4096;
 
     let result = vb_storage::decode_record::<vb_storage::JournalEvent>(

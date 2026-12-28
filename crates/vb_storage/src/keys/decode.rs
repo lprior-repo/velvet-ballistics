@@ -230,3 +230,75 @@ pub fn decode_run_event_key(
             }),
         })
 }
+
+#[cfg(test)]
+mod properties {
+    use super::*;
+
+    #[test]
+    fn all_storage_prefix_bytes() -> crate::test_assertions::TestResult {
+        let known = [
+            (0x01, KeyPrefix::WorkflowSource),
+            (0x02, KeyPrefix::CompiledIr),
+            (0x10, KeyPrefix::RunHeader),
+            (0x11, KeyPrefix::RunEvent),
+            (0x12, KeyPrefix::RunSnapshot),
+            (0x20, KeyPrefix::Blob),
+            (0x30, KeyPrefix::IndexStatus),
+            (0x31, KeyPrefix::IndexWorkflow),
+            (0x32, KeyPrefix::IndexAction),
+        ];
+        check_condition!(matches!(try_key_prefix(&[]), Err(KeyDecodeError::EmptyKey)));
+        for byte in u8::MIN..=u8::MAX {
+            let expected = known.iter().find(|(code, _)| *code == byte);
+            for data in [&[byte][..], &[byte, !byte][..]] {
+                match expected {
+                    Some((_, kind)) => check_assert_eq!(try_key_prefix(data)?, *kind),
+                    None => check_condition!(matches!(try_key_prefix(data),
+                        Err(KeyDecodeError::UnknownPrefix { prefix }) if prefix == byte)),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn exact_key_slices() -> crate::test_assertions::TestResult {
+        let bytes: Vec<u8> = (0..=32).collect();
+        let prefix = KeyPrefix::RunEvent;
+        for end in 0..=35 {
+            for start in 0..=35 {
+                let result = key_array::<8>(&bytes, prefix, start..end);
+                if end == start + 8 && end <= bytes.len() {
+                    let expected: Vec<u8> = bytes.iter().copied().skip(start).take(8).collect();
+                    check_assert_eq!(result?.as_slice(), expected.as_slice());
+                } else {
+                    check_condition!(matches!(
+                        result,
+                        Err(KeyDecodeError::KeyLengthMismatch {
+                            prefix: 0x11,
+                            expected: 17,
+                            actual: 33,
+                        })
+                    ));
+                }
+            }
+        }
+        for index in (0..=35).chain([usize::MAX]) {
+            let result = key_byte(&bytes, prefix, index);
+            if index < bytes.len() {
+                check_assert_eq!(result?, u8::try_from(index)?);
+            } else {
+                check_condition!(matches!(
+                    result,
+                    Err(KeyDecodeError::KeyLengthMismatch {
+                        prefix: 0x11,
+                        expected: 17,
+                        actual: 33,
+                    })
+                ));
+            }
+        }
+        Ok(())
+    }
+}
