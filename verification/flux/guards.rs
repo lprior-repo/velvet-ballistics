@@ -43,3 +43,5 @@ mod page_kernel;
 mod run_table;
 #[path = "../../crates/vb_runtime/src/primitives/collect/page_identity.rs"]
 mod page_identity;
+#[path = "../../crates/vb_runtime/src/primitives/iteration_bounds.rs"]
+mod iteration_bounds;

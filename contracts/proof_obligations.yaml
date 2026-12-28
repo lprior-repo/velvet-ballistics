@@ -1164,6 +1164,11 @@ verus_registry:
     verus: verification/verus/collect_identity.rs
     production: crates/vb_runtime/src/primitives/collect/page_identity.rs
 
+  - id: PO-VERUS-251
+    description: "Every admitted for-each or reduce scan visits exactly the remaining suffix within its limit"
+    verus: verification/verus/iteration_bounds.rs
+    production: crates/vb_runtime/src/primitives/iteration_bounds.rs
+
   - id: PO-VERUS-081
     description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
     verus: verification/verus/collect_pages.rs

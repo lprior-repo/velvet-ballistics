@@ -269,6 +269,8 @@ verify_kernel replay_attempt vb_storage/src/recovery/replay/mod.rs vb_storage/sr
     attempt_kernel::or_first attempt_kernel::is_stale attempt_kernel::steps_back replay
 verify_kernel collect_identity vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_identity.rs \
     page_identity::same_run page_identity::same_slot page_identity::same_page replay_prefix
+verify_kernel iteration_bounds vb_runtime/src/primitives/mod.rs vb_runtime/src/primitives/iteration_bounds.rs \
+    iteration_bounds::admits iteration_bounds::has_item suffix
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
