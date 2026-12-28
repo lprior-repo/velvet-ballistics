@@ -38,6 +38,12 @@ check_model() (
     fi
 )
 
+
+check_model InspectMailbox 28 9 vb_runtime/tests/fixtures/inspect_mailbox.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK LatestReply SingleTake
+CFG
+
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -883,6 +889,8 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant InspectMailbox LatestReply 'keep the earlier snapshot' "s/pending' = c/pending' = pending/"
+check_mutant InspectMailbox SingleTake 'return the same reply twice' "s/pending' = 0/pending' = pending/"
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
