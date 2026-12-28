@@ -2,6 +2,7 @@
 
 mod ask_authority;
 mod await_deadline;
+mod awaiting_kernel;
 pub(crate) mod boundary_kernel;
 pub mod completion_watermark;
 pub mod contract_validation;
