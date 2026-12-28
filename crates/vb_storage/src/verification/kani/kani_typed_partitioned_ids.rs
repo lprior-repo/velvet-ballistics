@@ -45,72 +45,92 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
     // The only outcomes are fixed byte arrays, InvalidRunId, SequenceOverflow
     // and KeyCapacity. Inspect these without pulling in recursive destructor
     // paths for the other variants of JournalError.
-    if run_value == 0 {
-        let r0 = RunId::new(0);
-        assert!(matches!(
-            *ManuallyDrop::new(keys::run_header_key(r0)),
-            Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
-        ));
-        assert!(matches!(
-            *ManuallyDrop::new(keys::run_event_key(r0, seq)),
-            Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
-        ));
-        assert!(matches!(
-            *ManuallyDrop::new(keys::index_workflow_key(workflow, r0)),
-            Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
-        ));
-        assert!(matches!(
-            *ManuallyDrop::new(keys::index_action_key(action, r0, step)),
-            Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
-        ));
-        return;
-    }
-
-    match *ManuallyDrop::new(keys::run_header_key(run)) {
-        Ok(key) => {
-            assert!(key[0] == PREFIX_RUN_HEADER);
-            assert!(key[1..9] == run_value.to_be_bytes());
-        }
-        Err(_) => assert!(false),
-    }
-    match *ManuallyDrop::new(keys::run_event_key(run, seq)) {
-        Ok(key) => {
-            assert_ne!(seq_value, u64::MAX);
-            assert!(key[0] == PREFIX_RUN_EVENT);
-            assert!(key[1..9] == run_value.to_be_bytes());
-            assert!(key[9..17] == seq_value.to_be_bytes());
-        }
-        Err(crate::JournalError::SequenceOverflow) => assert_eq!(seq_value, u64::MAX),
-        Err(_) => assert!(false),
-    }
-    match *ManuallyDrop::new(keys::index_workflow_key(workflow, run)) {
-        Ok(key) => {
-            assert!(key[0] == PREFIX_INDEX_WORKFLOW);
-            assert!(key[1..5] == workflow_value.to_be_bytes());
-            assert!(key[5..13] == run_value.to_be_bytes());
-        }
-        Err(_) => assert!(false),
-    }
-    match *ManuallyDrop::new(keys::index_action_key(action, run, step)) {
-        Ok(key) => {
-            assert!(key[0] == PREFIX_INDEX_ACTION);
-            assert!(key[1..3] == action_value.to_be_bytes());
-            assert!(key[3..11] == run_value.to_be_bytes());
-            assert!(key[11..13] == step_value.to_be_bytes());
-        }
-        Err(_) => assert!(false),
-    }
-
     match SeqNo::new(seq_value).checked_add(1) {
         Some(next) => assert!(seq_value.checked_add(1) == Some(next.get())),
         None => assert!(seq_value == u64::MAX),
     }
+    // Select an arbitrary builder, independently of its inputs. All four
+    // must refuse zero, even when the sequence is also the sentinel.
+    let builder = kani::any::<u8>() % 4;
+    if builder == 0 {
+        match *ManuallyDrop::new(keys::run_header_key(run)) {
+            Ok(key) => {
+                assert_ne!(run_value, 0);
+                assert!(key[0] == PREFIX_RUN_HEADER);
+                let i = kani::any::<usize>() % 8;
+                assert!(key[1 + i] == run_value.to_be_bytes()[i]);
+            }
+            Err(crate::JournalError::InvalidRunId { run: invalid }) => {
+                assert_eq!(run_value, 0);
+                assert_eq!(invalid, run);
+            }
+            Err(_) => panic!("unexpected key error"),
+        }
+    }
+    if builder == 1 {
+        match *ManuallyDrop::new(keys::run_event_key(run, seq)) {
+            Ok(key) => {
+                assert_ne!(run_value, 0);
+                assert_ne!(seq_value, u64::MAX);
+                assert!(key[0] == PREFIX_RUN_EVENT);
+                let i = kani::any::<usize>() % 8;
+                assert!(key[1 + i] == run_value.to_be_bytes()[i]);
+                let i = kani::any::<usize>() % 8;
+                assert!(key[9 + i] == seq_value.to_be_bytes()[i]);
+            }
+            Err(crate::JournalError::SequenceOverflow) => {
+                assert_ne!(run_value, 0);
+                assert_eq!(seq_value, u64::MAX);
+            }
+            Err(crate::JournalError::InvalidRunId { run: invalid }) => {
+                assert_eq!(run_value, 0);
+                assert_eq!(invalid, run);
+            }
+            Err(_) => panic!("unexpected key error"),
+        }
+    }
+    if builder == 2 {
+        match *ManuallyDrop::new(keys::index_workflow_key(workflow, run)) {
+            Ok(key) => {
+                assert_ne!(run_value, 0);
+                assert!(key[0] == PREFIX_INDEX_WORKFLOW);
+                let i = kani::any::<usize>() % 4;
+                assert!(key[1 + i] == workflow_value.to_be_bytes()[i]);
+                let i = kani::any::<usize>() % 8;
+                assert!(key[5 + i] == run_value.to_be_bytes()[i]);
+            }
+            Err(crate::JournalError::InvalidRunId { run: invalid }) => {
+                assert_eq!(run_value, 0);
+                assert_eq!(invalid, run);
+            }
+            Err(_) => panic!("unexpected key error"),
+        }
+    }
+    if builder == 3 {
+        match *ManuallyDrop::new(keys::index_action_key(action, run, step)) {
+            Ok(key) => {
+                assert_ne!(run_value, 0);
+                assert!(key[0] == PREFIX_INDEX_ACTION);
+                let i = kani::any::<usize>() % 2;
+                assert!(key[1 + i] == action_value.to_be_bytes()[i]);
+                let i = kani::any::<usize>() % 8;
+                assert!(key[3 + i] == run_value.to_be_bytes()[i]);
+                let i = kani::any::<usize>() % 2;
+                assert!(key[11 + i] == step_value.to_be_bytes()[i]);
+            }
+            Err(crate::JournalError::InvalidRunId { run: invalid }) => {
+                assert_eq!(run_value, 0);
+                assert_eq!(invalid, run);
+            }
+            Err(_) => panic!("unexpected key error"),
+        }
+    }
 }
 
-// Each field comparison covers at most eight big-endian bytes plus
-// the exit test. The key builders return only fixed arrays or flat errors.
+// Each arbitrary offset proves all positions of its big-endian field.
+// The only errors here are flat. ArrayVec writes use no element loop.
 #[kani::proof]
-#[kani::unwind(9)]
+#[kani::unwind(2)]
 fn vb_eepg_typed_partitioned_ids() {
     let inputs: SymbolicKeyInputs = kani::any();
     assert_key_contracts(inputs);
