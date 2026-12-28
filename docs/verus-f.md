@@ -24,6 +24,7 @@ On the final guard sources: 19 direct Verus checks, 54 rejected kernel changes
 rejected property mutations. The full upstream Flux run checked 143 functions,
 none trusted or ignored, with 63 rejected changes. Runtime models, drift,
 formatting, product clippy with warnings denied, 3,057 core unit tests and the
-wire integration test passed. The libFuzzer target ran 10,000 smoke iterations
-without coverage instrumentation. Mutation runs were scoped to F for Verus;
+wire integration test passed. Both shipping suites passed (37 tests, including
+two new checks that each rejected a planted bug). The instrumented wire harness
+completed 100,000 coverage-guided iterations. Verus mutations were scoped to F;
 the unrelated queue mutation suite was not run in full.
