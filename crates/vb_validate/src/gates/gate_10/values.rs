@@ -59,6 +59,10 @@ fn check_do(
         format_args!("Do input slot"),
         "slot_count",
     )?;
+    check_action_id(node_index, *action)
+}
+
+pub(crate) fn check_action_id(node_index: usize, action: ActionId) -> ValidationResult<()> {
     if action.get() == u16::MAX {
         return Err(ValidationError::NodeKindConstraintViolation {
             node_index,

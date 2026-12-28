@@ -621,4 +621,5 @@ vb_validate	verification::kani_step_primitives::step_primitives_contains_reduce_
 vb_validate	verification::kani_step_primitives::step_primitives_contains_together_harness	0.947	no	default
 vb_validate	verification::kani_step_primitives::step_primitives_no_aggregate_harness	1.429	no	default
 vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harness	1.420	no	default
+vb_validate	verification::pipeline::kani_pipeline_composition_soundness	15.303	no	default
 vb_yaml	yaml_kani::kani_yaml_error_code::kani_yaml_error_code_registered	24.915	no	default
