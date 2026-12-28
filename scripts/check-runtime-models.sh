@@ -301,6 +301,10 @@ INVARIANTS TypeOK DispatchSafety
 PROPERTIES CommitMonotone FiniteProgress
 CFG
 
+check_model PendingTicket 991 55 vb_runtime/tests/fixtures/pending_ticket.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK SingleOwner ExactSettlement
+CFG
 check_model TicketAuthority 1800 1200 vb_runtime/tests/fixtures/ticket_authority.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Authorized
@@ -883,6 +887,10 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant PendingTicket SingleOwner 'accept a second schedule' 's/o = "Schedule" \/\\ slot # 0/FALSE/'
+check_mutant PendingTicket SingleOwner 'lose scheduled ticket' 's/slot = 0 -> t/slot = 0 -> 0/'
+check_mutant PendingTicket ExactSettlement 'clear an unrelated ticket' 's/t = slot -> 0/TRUE -> 0/'
+check_mutant PendingTicket ExactSettlement 'retain a completed ticket' 's/t = slot -> 0/t = slot -> slot/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
