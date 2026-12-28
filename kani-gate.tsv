@@ -360,7 +360,7 @@ vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_layer_consistency	1.22	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	0.39	no	default
 vb_runtime	kani_vt2f_runtime_facade::vt2f_runtime_facade_semantics	0.355	no	default
-vb_runtime	kani_vt2f_shard_lower_semantics::vt2f_shard_lower_semantics	997.4	no	default
+vb_runtime	kani_vt2f_shard_lower_semantics::vt2f_shard_lower_semantics	25.064	no	default
 vb_runtime	primitives::collect::kani_collect_verification::collect_page_bound_includes_limit	1.52	no	default
 vb_runtime	primitives::collect::kani_collect_verification::collect_page_pagination_bounds	3.05	no	default
 vb_runtime	primitives::collect::kani_collect_verification::collect_prefix_preserves_order	34.70	no	default
