@@ -12,18 +12,37 @@ pub(super) struct ExprStack {
     taints: OperandTaints,
 }
 
+// The capacity decision is independent of values and operand provenance.
+// Return the next depth without committing it before both stores succeed.
+pub(super) fn pushed_depth(len: u8, capacity: u8) -> Result<u8, u8> {
+    if len >= capacity {
+        return Err(capacity);
+    }
+    len.checked_add(1).ok_or(capacity)
+}
+
+pub(super) fn popped_depth(len: u8) -> Option<u8> {
+    len.checked_sub(1)
+}
+
+pub(super) fn initial_depth(capacity: u8) -> Result<u8, u8> {
+    if usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE {
+        Ok(0)
+    } else {
+        Err(capacity)
+    }
+}
+
 impl ExprStack {
     pub(super) fn new(capacity: u8) -> Result<Self, EngineError> {
-        if usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE {
-            Ok(Self {
-                values: [SlotValue::Null; MAX_EXPRESSION_STACK_USIZE],
-                len: 0,
-                capacity,
-                taints: OperandTaints::new(),
-            })
-        } else {
-            Err(EngineError::ExpressionStackOverflow { max: capacity })
-        }
+        let len =
+            initial_depth(capacity).map_err(|max| EngineError::ExpressionStackOverflow { max })?;
+        Ok(Self {
+            values: [SlotValue::Null; MAX_EXPRESSION_STACK_USIZE],
+            len,
+            capacity,
+            taints: OperandTaints::new(),
+        })
     }
 
     pub(super) const fn len(&self) -> u8 {
@@ -62,9 +81,8 @@ impl ExprStack {
         value: SlotValue,
         taint: Taint,
     ) -> Result<(), EngineError> {
-        if self.len >= self.capacity {
-            return Err(EngineError::ExpressionStackOverflow { max: self.capacity });
-        }
+        let next = pushed_depth(self.len, self.capacity)
+            .map_err(|max| EngineError::ExpressionStackOverflow { max })?;
         let index = usize::from(self.len);
         self.taints
             .put(index, taint)
@@ -73,21 +91,12 @@ impl ExprStack {
             .values
             .get_mut(index)
             .ok_or(EngineError::ExpressionStackOverflow { max: self.capacity })? = value;
-        self.len = self
-            .len
-            .checked_add(1)
-            .ok_or(EngineError::ExpressionStackOverflow { max: self.capacity })?;
+        self.len = next;
         Ok(())
     }
 
     pub(super) fn pop_tainted(&mut self) -> Result<(SlotValue, Taint), EngineError> {
-        if self.len == 0 {
-            return Err(EngineError::ExpressionStackUnderflow);
-        }
-        self.len = self
-            .len
-            .checked_sub(1)
-            .ok_or(EngineError::ExpressionStackUnderflow)?;
+        self.len = popped_depth(self.len).ok_or(EngineError::ExpressionStackUnderflow)?;
         let value = self.values.get(usize::from(self.len)).copied().ok_or(
             EngineError::InternalInvariantViolation {
                 reason: crate::errors::InvariantKind::ExpressionStackPopIndexCheckedByLength,
