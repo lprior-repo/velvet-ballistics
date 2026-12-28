@@ -157,6 +157,7 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel flag_policy vb_ipc/src/lib.rs vb_ipc/src/flag_policy.rs flag_policy::classify accepted_prefix
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \

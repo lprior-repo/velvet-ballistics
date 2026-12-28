@@ -1109,6 +1109,11 @@ verus_registry:
     verus: verification/verus/failure_kernel.rs
     production: crates/vb_runtime/src/shard/failure_kernel.rs
 
+  - id: PO-VERUS-230
+    description: "IPC accepts exactly the prefix with no reserved or command-invalid bits, with reserved errors first"
+    verus: verification/verus/flag_policy.rs
+    production: crates/vb_ipc/src/flag_policy.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs
