@@ -99,3 +99,67 @@ fn ticketed_result_wire_tags_and_field_order_are_stable() -> Result<(), postcard
     }
     Ok(())
 }
+
+#[test]
+fn query_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
+    let run_id = RunId::new(1);
+    let fixtures: &[(&[u8], IpcPayload)] = &[
+        (
+            &[16, 1, 7],
+            IpcPayload::ListSetAside {
+                from_run: run_id,
+                limit: 7,
+            },
+        ),
+        (
+            &[17, 1, 9],
+            IpcPayload::CommandOutcome { run_id, ticket: 9 },
+        ),
+        (
+            &[18, 1, 3],
+            IpcPayload::ListEventsWithStats {
+                run_id,
+                from_sequence: 3,
+            },
+        ),
+    ];
+    for (bytes, payload) in fixtures {
+        assert_eq!(postcard::to_allocvec(payload)?.as_slice(), *bytes);
+        assert_eq!(
+            postcard::take_from_bytes::<IpcPayload>(bytes)?,
+            (payload.clone(), &[][..])
+        );
+    }
+    let responses: &[(&[u8], IpcResponse)] = &[
+        (
+            &[18, 0],
+            IpcResponse::CommandOutcome {
+                outcome: crate::payloads::CommandOutcome::Applied,
+            },
+        ),
+        (
+            &[19, 0, 0],
+            IpcResponse::EventsWithStats {
+                events: vec![],
+                dropped: 0,
+            },
+        ),
+        (
+            &[17, 0, 0, 0, 0],
+            IpcResponse::SetAside {
+                entries: vec![],
+                waiting: 0,
+                total: 0,
+                more: false,
+            },
+        ),
+    ];
+    for (bytes, response) in responses {
+        assert_eq!(postcard::to_allocvec(response)?.as_slice(), *bytes);
+        assert_eq!(
+            postcard::take_from_bytes::<IpcResponse>(bytes)?,
+            (response.clone(), &[][..])
+        );
+    }
+    Ok(())
+}

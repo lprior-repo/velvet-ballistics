@@ -27,7 +27,10 @@ fn max_positionals(command: &str) -> Option<usize> {
         | "cancel"
         | "answer"
         | "ai-context"
-        | "inspect-pending-ask" => Some(1),
+        | "inspect-pending-ask"
+        | "list-set-aside"
+        | "command-outcome"
+        | "events-with-stats" => Some(1),
         "diff" => Some(2),
         "ipc-serve" | "doctor" => Some(0),
         _ => None,

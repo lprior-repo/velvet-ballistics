@@ -57,6 +57,7 @@ mod incident_diff;
 mod incident_ops;
 mod inspect;
 mod io_helpers;
+mod ipc_queries;
 mod ipc_serve;
 #[cfg(test)]
 mod mode_error;

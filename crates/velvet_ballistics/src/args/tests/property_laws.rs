@@ -2,7 +2,7 @@ use crate::args;
 use proptest::prelude::*;
 use std::ffi::OsString;
 
-const KNOWN_FLAG_COMMANDS: [&str; 23] = [
+const KNOWN_FLAG_COMMANDS: [&str; 26] = [
     "validate",
     "verify",
     "explain",
@@ -22,13 +22,16 @@ const KNOWN_FLAG_COMMANDS: [&str; 23] = [
     "cancel",
     "answer",
     "inspect-pending-ask",
+    "list-set-aside",
+    "command-outcome",
+    "events-with-stats",
     "ai-context",
     "diff",
     "ipc-serve",
     "doctor",
 ];
 
-const ALL_SUBCOMMANDS: [&str; 30] = [
+const ALL_SUBCOMMANDS: [&str; 33] = [
     "help",
     "version",
     "agent-context",
@@ -53,6 +56,9 @@ const ALL_SUBCOMMANDS: [&str; 30] = [
     "doctor",
     "answer",
     "inspect-pending-ask",
+    "list-set-aside",
+    "command-outcome",
+    "events-with-stats",
     "graph",
     "diff",
     "incident",

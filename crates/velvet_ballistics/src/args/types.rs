@@ -172,6 +172,24 @@ pub(crate) enum Command {
         db: PathBuf,
         output: OutputFormat,
     },
+    ListSetAside {
+        from_run: String,
+        limit: u32,
+        db: PathBuf,
+        output: OutputFormat,
+    },
+    CommandOutcome {
+        run_id: String,
+        ticket: u64,
+        db: PathBuf,
+        output: OutputFormat,
+    },
+    EventsWithStats {
+        run_id: String,
+        from_sequence: u64,
+        db: PathBuf,
+        output: OutputFormat,
+    },
     Answer {
         run_id: String,
         selector: super::AnswerSelector,
@@ -219,7 +237,7 @@ pub(crate) enum Command {
     },
 }
 
-pub(crate) const VALID_COMMANDS: &str = "help, version, agent-context, ai-context, status, system, action, validate, verify, explain, compile, run, run-compiled, ipc-serve, inspect, events, replay, trace, retry, resume, bench-run, doctor, inspect-pending-ask, answer, graph, diff, incident, submit, simulate, cancel";
+pub(crate) const VALID_COMMANDS: &str = "help, version, agent-context, ai-context, status, system, action, validate, verify, explain, compile, run, run-compiled, ipc-serve, inspect, events, replay, trace, retry, resume, bench-run, doctor, inspect-pending-ask, list-set-aside, command-outcome, events-with-stats, answer, graph, diff, incident, submit, simulate, cancel";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct StatusOptions {

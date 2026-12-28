@@ -79,6 +79,15 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
         }),
         "doctor" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),
         "inspect-pending-ask" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),
+        "list-set-aside" => output_flag_spec(token)
+            .or_else(|| value_flag_spec(token, "--db"))
+            .or_else(|| value_flag_spec(token, "--limit")),
+        "command-outcome" => output_flag_spec(token)
+            .or_else(|| value_flag_spec(token, "--db"))
+            .or_else(|| value_flag_spec(token, "--ticket")),
+        "events-with-stats" => output_flag_spec(token)
+            .or_else(|| value_flag_spec(token, "--db"))
+            .or_else(|| value_flag_spec(token, "--from-sequence")),
         "answer" => output_flag_spec(token).or(match token {
             "--slot" => Some(FlagSpec::Value("--slot")),
             "--boundary-seq" => Some(FlagSpec::Value("--boundary-seq")),

@@ -601,6 +601,9 @@ fn commands_includes_all_expected_names() -> Result<(), Box<dyn std::error::Erro
         "inspect",
         "inspect-pending-ask",
         "ipc-serve",
+        "list-set-aside",
+        "command-outcome",
+        "events-with-stats",
         "replay",
         "resume",
         "retry",
@@ -629,7 +632,7 @@ fn command_count_is_stable() -> Result<(), String> {
         .get("commands")
         .and_then(Value::as_object)
         .ok_or("commands must be an object")?;
-    check_assert_eq!(commands.len(), 23);
+    check_assert_eq!(commands.len(), 26);
     Ok(())
 }
 
