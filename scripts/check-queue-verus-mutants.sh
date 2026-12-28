@@ -441,6 +441,14 @@ kernel_mutant call_mode vb_runtime/src/shard/helpers/call_mode.rs \
     if tried_again { mode } else { mode }' 'a run stands still behind a call that was looked up'
 kernel_mutant call_mode vb_runtime/src/shard/helpers/call_mode.rs \
     '    if a_call_waits {' '    if !a_call_waits {' 'a call is made on both sides of a restart'
+kernel_mutant ticket_authority vb_runtime/src/shard/ticket_kernel.rs \
+    'step_runs && action == ticket_action' 'step_runs || action == ticket_action' 'a step is closed twice'
+kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
+    '    same_question && slot == asked_slot' '    slot == asked_slot' 'an answer to an earlier question is taken'
+kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
+    'if reply.secret && !room.secrets {' 'if reply.secret && room.secrets {' 'a secret answer goes where no secret may'
+kernel_mutant completion_view vb_runtime/src/runtime/completion_observation/shown.rs \
+    'Some(false) => Shown::Restricted' 'Some(false) => Shown::Value' 'a watcher sees a secret result'
 caller_mutant() {
     local file="crates/$1"
     cp "$file" original.rs
@@ -627,6 +635,12 @@ caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_som
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/completion_helpers.rs \
     'state.registered_execution = state.registered_execution.after_settled(false);' '' \
     write_action_completion_frame 'the next call of a recovered run is refused'
+caller_mutant vb_runtime/src/shard/helpers/action.rs 'closes_step(step_runs, action, ticket.action.get())' 'closes_step(true, action, ticket.action.get())' \
+    validate_action_completion 'a step that is done is closed again'
+caller_mutant vb_runtime/src/shard/ask_authority.rs 'open == Some(answer.ticket),' 'open.is_some(),' \
+    owns_pending_ask_answer 'any open question takes the answer'
+caller_mutant vb_runtime/src/runtime/completion_observation.rs '.map(|taint| taint == Taint::Clean)' '.map(|_| true)' \
+    observe_result 'the label of a result is not looked at'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

@@ -229,7 +229,7 @@ verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.
 verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account.rs \
     account::reserve account::release account::limit_holds serve no_false_refusal
 verify_kernel ticket_authority vb_runtime/src/shard/mod.rs vb_runtime/src/shard/ticket_kernel.rs \
-    ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt serve stale_is_behind
+    ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt ticket_kernel::closes_step serve close_once stale_is_behind
 verify_kernel queue_room vb_storage/src/queue/writer.rs vb_storage/src/queue/writer/pending_room.rs \
     pending_room::hold pending_room::retire pending_room::places serve
 verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/window.rs \
@@ -347,6 +347,12 @@ verify_kernel contract_table vb_runtime/src/shard/contract_validation.rs \
 verify_kernel call_mode vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/call_mode.rs \
     call_mode::after_restart call_mode::after_settled call_mode::may_make serve
+verify_kernel ask_reply vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/ask_reply.rs \
+    ask_reply::judge ask_reply::speaks_for converse
+verify_kernel completion_view vb_runtime/src/runtime/completion_observation.rs \
+    vb_runtime/src/runtime/completion_observation/shown.rs \
+    shown::of watch taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

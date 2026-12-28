@@ -1319,6 +1319,16 @@ verus_registry:
     verus: verification/verus/call_mode.rs
     production: crates/vb_runtime/src/shard/helpers/call_mode.rs
 
+  - id: PO-VERUS-146
+    description: "A run that asks again and again takes one answer at most for each question, never one that was meant for an earlier question, and none that its plan has no room for"
+    verus: verification/verus/ask_reply.rs
+    production: crates/vb_runtime/src/shard/helpers/ask_reply.rs
+
+  - id: PO-VERUS-147
+    description: "A watcher never sees the result of a run when anything that went into it came from a secret"
+    verus: verification/verus/completion_view.rs
+    production: crates/vb_runtime/src/runtime/completion_observation/shown.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
