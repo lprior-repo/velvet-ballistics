@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel lane_bounds vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/lane_bounds.rs \
+    lane_bounds::forward lane_bounds::inside lane_bounds::nonempty lane_bounds::stops lane_bounds::end lane_bounds::ordinary lane_path finish_lane
 verify_kernel graph_domain vb_core/src/budget.rs vb_core/src/budget/graph_domain.rs \
     graph_domain::in_range graph_domain::compose_gathers append_node
 verify_kernel budget_bounds vb_core/src/budget.rs vb_core/src/budget/budget_bounds.rs \

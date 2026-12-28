@@ -124,7 +124,7 @@ pub(super) fn concurrent_peak(
 }
 
 #[path = "crates/vb_core/src/budget/concurrent/mod.rs"]
-mod mod {
+mod concurrent {
 pub(super) fn contains_new_nodes<'a>(mut nodes: impl Iterator<Item = &'a CompiledNode>) -> bool {
     nodes.any(|node| {
         matches!(

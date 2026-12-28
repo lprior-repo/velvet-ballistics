@@ -37,8 +37,12 @@ pub(super) fn node_at(
 impl Boundary {
     pub(super) fn stops(&self, step: StepIdx) -> bool {
         match *self {
-            Boundary::Lane { join, .. } => step == join,
-            Boundary::Loop { done, .. } => step == done,
+            Boundary::Lane { join, .. } => {
+                super::lane_bounds::stops(step.as_usize(), join.as_usize())
+            }
+            Boundary::Loop { done, .. } => {
+                super::lane_bounds::stops(step.as_usize(), done.as_usize())
+            }
             Boundary::Run => false,
         }
     }

@@ -47,3 +47,6 @@ mod budget_bounds;
 
 #[path = "../../crates/vb_core/src/budget/graph_domain.rs"]
 mod graph_domain;
+
+#[path = "../../crates/vb_core/src/budget/concurrent/lane_bounds.rs"]
+mod lane_bounds;
