@@ -1129,6 +1129,11 @@ verus_registry:
     verus: verification/verus/workflow_intervals.rs
     production: crates/vb_core/src/workflow/loop_regions/interval.rs
 
+  - id: PO-VERUS-213
+    description: "An accepted use cannot exceed the hard ceiling through an intermediate declared cap"
+    verus: verification/verus/workflow_limits.rs
+    production: crates/vb_core/src/workflow/compile_limits.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs

@@ -62,6 +62,7 @@ pub use slot_flow::{SlotFlowError, SlotFlowFailure, validate_slot_flow};
 pub mod source_metadata;
 pub use crate::input_schema::{CompiledInputField, InputDefaultValue};
 
+mod compile_limits;
 mod constraints;
 pub use constraints::{Bound, ExtraFields, Secretness};
 

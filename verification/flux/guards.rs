@@ -46,3 +46,5 @@ mod run_table;
 mod progress;
 #[path = "../../crates/vb_core/src/workflow/loop_regions/interval.rs"]
 mod interval;
+#[path = "../../crates/vb_core/src/workflow/compile_limits.rs"]
+mod compile_limits;

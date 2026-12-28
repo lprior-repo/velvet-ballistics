@@ -42,7 +42,7 @@ impl Budget {
             .checked_add(additional)
             .and_then(|n| n.checked_mul(self.slots))
             .ok_or_else(capacity)?;
-        if cells > MAX_FACT_CELLS {
+        if !crate::workflow::compile_limits::fits_count(cells, MAX_FACT_CELLS) {
             return Err(capacity());
         }
         Ok(())

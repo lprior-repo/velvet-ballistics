@@ -97,7 +97,7 @@ fn overflow(owner: StepIdx) -> FrameBoundError {
 }
 
 fn check_fanout(owner: StepIdx, count: u64, max: u16) -> Result<(), FrameBoundError> {
-    if count > u64::from(max) {
+    if !super::compile_limits::fits_amount(count, u64::from(max)) {
         return Err(FrameBoundError::OverFanout {
             owner,
             actual: count,

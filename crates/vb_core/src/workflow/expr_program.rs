@@ -77,7 +77,7 @@ pub fn check_expr_stack_bound(ops: &[ExprOp], capacity: u8) -> CoreResult<u8> {
 }
 
 fn validate_expr_op_count(ops: &[ExprOp]) -> CoreResult<()> {
-    if ops.len() > MAX_EXPRESSION_OPS {
+    if !super::compile_limits::fits_count(ops.len(), MAX_EXPRESSION_OPS) {
         Err(CoreError::ResourceLimitExceeded {
             resource: "expression ops",
         })
@@ -99,7 +99,9 @@ fn apply_expr_stack_effect(depth: u8, op: ExprOp) -> CoreResult<u8> {
 }
 
 fn validate_expr_stack_capacity(required: u8, capacity: u8) -> CoreResult<()> {
-    if required <= capacity && required <= MAX_EXPRESSION_STACK {
+    if super::compile_limits::fits_amount(u64::from(required), u64::from(capacity))
+        && super::compile_limits::fits_amount(u64::from(required), u64::from(MAX_EXPRESSION_STACK))
+    {
         Ok(())
     } else {
         Err(CoreError::ExpressionStackOverflow { max: capacity })

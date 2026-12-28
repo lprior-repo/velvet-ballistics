@@ -149,6 +149,9 @@ kernel_mutant() {
 kernel_mutant workflow_progress vb_core/src/workflow/forward_edges/progress.rs "    target > source" "    target >= source" "self edge passes"
 kernel_mutant workflow_intervals vb_core/src/workflow/loop_regions/interval.rs "    b < c || d < a" "    b <= c || d < a" "touching intervals are disjoint"
 kernel_mutant workflow_intervals vb_core/src/workflow/loop_regions/interval.rs "    lo <= step && step <= hi" "    lo <= step && step < hi" "exclude control"
+kernel_mutant workflow_limits vb_core/src/workflow/compile_limits.rs '    used <= limit' '    used < limit' 'reject_full_count'
+kernel_mutant workflow_limits vb_core/src/workflow/compile_limits.rs '    amount <= cap' '    amount >= cap' 'inverted_cap'
+kernel_mutant workflow_limits vb_core/src/workflow/compile_limits.rs '    budget != 0' '    budget == 0' 'empty_budget'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -383,6 +386,7 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+caller_mutant vb_core/src/workflow/resource_limits.rs 'fits_count(actual, declared)' 'fits_count(declared, actual)' check_actual_within_declared 'reversed declaration'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"
