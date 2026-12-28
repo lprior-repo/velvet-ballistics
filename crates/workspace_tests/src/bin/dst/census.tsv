@@ -47,7 +47,7 @@ vb_ipc/server/connection_io.rs	bound	ReactorLifecycle	server::reactor::deadline_
 vb_ipc/server/reactor.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	12	fdc6b434071bbb3d
 vb_ipc/server/response_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	5	29fbcef7a3263fd9
 vb_ipc/server/impl_.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	4	b65d4bab97c55745
-vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	31	782faeb131643431
+vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	28	ffc4defefca110b5
 vb_runtime/engine/execute/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	87	129decd7c244a5ce
 vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	96eff646118ce2d6
 vb_runtime/engine/jitter.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	1	dfbd463a2239fef4
@@ -64,13 +64,12 @@ vb_runtime/primitives/body_entry.rs	uncovered	-	-	the replay that this row used 
 vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
 vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
-vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	14	e6f1ea2656d6a6da
+vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	3	77fd34c016658148
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
 vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	3	70df3ec225f6eb09
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
 vb_runtime/runtime/construction.rs	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	1	6fc70486d4dcae67
 vb_runtime/runtime/quota_api.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	2	5e2dfdf43efb56be
-vb_runtime/runtime/recovery_	uncovered	-	-	the replay that this row used to name, recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification, was measured and never enters these functions	7	59990c07550cf21b
 vb_runtime/runtime/registered_executor	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts, was measured and never enters these functions	2	d2067a4bb0ab4eae
 vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	a8eb1e9a65a35d0b
 vb_runtime/runtime/shutdown	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes, was measured and never enters these functions	2	dd3b49e0df59e3ed
@@ -88,7 +87,7 @@ vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCall
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	6ef08bec642b50a4
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	92	86561952564dbcce
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	68	9542c51a2a86eddb
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	6	fea8cbce90d64da2
@@ -107,18 +106,14 @@ vb_storage/process_lock.rs	uncovered	-	-	no model: QueueCrash has no lock or lea
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
 vb_storage/public_api.rs	uncovered	-	-	no model of snapshot, blob or direct writes: the recovery replay only reads events	1	94389d8560e92de1
-vb_storage/recovery/complete_scalar/	uncovered	-	-	the replay that this row used to name, recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes, was measured and never enters these functions	39	59b4d72e27d6bbf4
-vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	31	72a39026c9f8d2d0
-vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	23	3ce609957b8206ab
-vb_storage/recovery/types/	uncovered	-	-	no model of these functions: the replay compares RecoveryReplay rows, which hold no error text	9	797718e11d08fd9d
+vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	10	943a15e80fc0afc3
+vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	5	5e8018a83c7a6a2c
 vb_storage/admission/	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	2	c5c298aa0037707a
 vb_storage/inputs/	uncovered	-	-	no model of the submission commit: the journal projection never builds one	5	1fd1517a968ee233
 vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	39	3e78c2e3cd7a19a3
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
 velvet_ballistics/ipc_serve.rs	uncovered	-	-	the replay that this row used to name, durable::ipc_durability_replays_tlc_acknowledgements, was measured and never enters these functions	3	499a62a3c1272f6e
-velvet_ballistics/replay/pristine_resume.rs	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes, was measured and never enters these functions	3	7e535d8819e1e914
-velvet_ballistics/run_compiled_runtime/	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands, was measured and never enters these functions	4	05066debe80af943
 velvet_ballistics/step_helpers.rs	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	1	b31ba391b4e3552d
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
 vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
@@ -363,3 +358,130 @@ vb_storage/queue/writer.rs::JournalWriterQueue::free_event_room	unmeasured	Journ
 vb_storage/queue/writer.rs::JournalWriterQueue::shutdown	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	ed9be846969f29f9
 vb_storage/journal/injection.rs	excluded	-	-	fault injection that only tests call; StartupDiscovery binds the reader of what it damages	3	567c7b7389cdc753
 vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit_locked	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	e054c070f9e830de
+vb_runtime/engine/drive/recovery.rs::DriveState::enter_concurrent_lane	uncovered	-	-	no compiled plan starts a concurrent group, so no journal holds one and no replay enters it; engine/drive/tests, admission_tests/concurrent_lifetime.rs and nested_fixed_group_budget.rs cover it	1	4ba0a4ac24965c9d
+vb_runtime/engine/drive/recovery.rs::DriveState::record_evidence_gap	excluded	-	-	counts recovery rows that a lane could not use, for the operator; no run reads it	1	f8c09a7124897d9c
+vb_runtime/engine/drive/recovery.rs::DriveState::restore_concurrent_lane	uncovered	-	-	no compiled plan starts a concurrent group, so no journal holds one and no replay enters it; engine/drive/tests, admission_tests/concurrent_lifetime.rs and nested_fixed_group_budget.rs cover it	1	24aa23a2465e1e38
+vb_runtime/recovery/frame.rs::apply_recovered_pc	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	12b202d6dd3760af
+vb_runtime/recovery/frame.rs::apply_recovered_slots	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c074dc5a92ff39de
+vb_runtime/recovery/frame.rs::apply_recovered_step	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9171dce3e6d50810
+vb_runtime/recovery/frame.rs::apply_recovered_steps	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3dbc26c7b5d2c2e6
+vb_runtime/recovery/frame.rs::mark_suspended	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	1dc1bffca8cc3c90
+vb_runtime/recovery/full/completed_continuation.rs::restore_completed_step_continuation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	595794c942d151f7
+vb_runtime/recovery/full/frame_counters.rs::Ledger::abandon_groups	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	5105f35df496d7ac
+vb_runtime/recovery/full/frame_counters.rs::Ledger::observe	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3d32659705cb2572
+vb_runtime/recovery/full/frame_counters.rs::Ledger::observe_group	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	132839dac872e202
+vb_runtime/recovery/full/frame_counters.rs::Ledger::observe_lanes	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	970ada8e928e1597
+vb_runtime/recovery/full/frame_counters.rs::RecoveredFrameCounters::apply	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9fe3d0652b420c2f
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_open_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	11633f68ffc2d6bc
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_open_wait_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	473c923b9b1e29c3
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_pending_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	41b60a0031bba689
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_suspended_boundary	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	972101f15194a2f6
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Continuation::resume	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	6e2b5d12253f8e2a
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::admit_recovered_continuation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	11ef4cafc4e18692
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::admit_recovered_state	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ea88f5601ce00d0e
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::handle_recover	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	24a06ba1d99f0b85
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_and_resume_unowned_recovery	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	485626510df43b23
+vb_runtime/shard/lifecycle/chunk_001/recover_quota.rs::Shard::restore_recovered_quota	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	0546875f39a4a055
+vb_runtime/shard/lifecycle/chunk_001/recover_quota.rs::attach_recovered_tenant	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	364f1c4decc804aa
+vb_runtime/shard/lifecycle/chunk_001/recover_state.rs::VerifiedWorkflow::restore	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8511be82d2900543
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::append_resumed_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	abf8b289895dc3c2
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::drive_recovered_run	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	b22cf297666b34fc
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::observe_resume_drive_result	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c5e4209fdb669e03
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::restore_recovered_timer	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	426db54a0175e215
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::restore_resumable_after_drive_failure	unmeasured	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	1	f5bf2df90f045538
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::handle_owned_activation	unmeasured	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	9bba7b3251807d83
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::publish_owned_activation	unmeasured	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	ce0007c72199584d
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::publish_owned_state	unmeasured	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	a30e55db0dd79c56
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::release_unowned_owned_activation_after_drive_failure	uncovered	-	-	no model lets the first drive of an owned run fail; drive_failure_cleanup_tests fails when it is broken by hand	1	c8fce9222584dec2
+vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::prepare_owned_state	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8d3dc6911609d0d8
+vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::write_accepted_roots	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	f838c99b14667314
+vb_storage/recovery/complete_scalar/action_complete.rs::Driver < '_ >::completed_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3732a565946d14ac
+vb_storage/recovery/complete_scalar/action_retry.rs::Driver < '_ >::validate_retry_schedule	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	bf35c6d590696c4c
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::action_failed	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	bc7da5fd055003a1
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::answered_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	250f670052bc62da
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	60c249d37167292a
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	5c8bb940ba9d0255
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::timed_out_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9bf5974b28b1a1d5
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_resolved	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	1b1326c3369e301e
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_scheduled	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	7421e94bb009f47f
+vb_storage/recovery/complete_scalar/action_wait.rs::route_action_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	0c5e1583e6f53176
+vb_storage/recovery/complete_scalar/capture.rs::Driver < '_ >::capture	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	df689999a268919b
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_action_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	13c876d07e7ab90e
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_bound_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ed686ca61a13531f
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_execution_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	b80c6d6c34f2ac29
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_wait_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4a25f70a7d723b0f
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::close_admission_prefix	uncovered	-	-	a second lock: the journal reader and the admission readers refuse the same damage first, so breaking it by hand fails no replay	1	644d0d58f3554b93
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::dispatch_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	6a6b2e434b64a820
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::validate_sequence	uncovered	-	-	a second lock: the journal reader and the admission readers refuse the same damage first, so breaking it by hand fails no replay	1	50b69d8ad61662c2
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_admission	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	d997884bb90bf43b
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_budget_origin	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ef8f062e3d0730bc
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_optional_admission	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8e1d7018339ea483
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_run_header	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	fa8bd4a1ec968fce
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::advance_admission_seq	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8643724c25cabac9
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_admission_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	df913e4ea183cabd
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_admission_header	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	55f2ae58c0874ecc
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_origin_prefix_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9197d57b1d109156
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::failed	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4feec9789920423e
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::rearm	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a2d071b4e1b4171a
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::start	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4df97ebac0664d60
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::succeeded	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	416446f23830fc1c
+vb_storage/recovery/complete_scalar/steps.rs::mark_untimed_wait	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	21db3c0627850fdd
+vb_storage/recovery/hydrate/accounting.rs::add_replay_parallel_in_flight	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	ff4123d9d8fa49c8
+vb_storage/recovery/hydrate/accounting.rs::apply_accounting_event	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	2b490de901e6e913
+vb_storage/recovery/hydrate/accounting.rs::apply_replay_accounting	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	230b62c3eedcd51c
+vb_storage/recovery/hydrate/accounting.rs::apply_simple_action_event	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	65760da032e75460
+vb_storage/recovery/hydrate/accounting.rs::sub_replay_parallel_in_flight	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	ea3f0dcf3eb04eff
+vb_storage/recovery/hydrate/envelope.rs::apply_action_completed_envelope_event	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	bc5865773d1bff7e
+vb_storage/recovery/hydrate/envelope.rs::apply_action_scheduled_ticket_event	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	612cdddec22d9fe7
+vb_storage/recovery/hydrate/from_events.rs::apply_seed_pc	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	ed59a03f9d95db8c
+vb_storage/recovery/hydrate/from_events.rs::apply_seed_slots	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	59f5dddd7d7f0933
+vb_storage/recovery/hydrate/from_events.rs::apply_seed_step_states	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	1a43f50ec096ddf6
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_ask	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	3299e94b455df059
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_ask_timeout	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	4722910dd9943520
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_event	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	5794e8e0b50c0bb9
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_wait	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	d1ca04cbc52fadf8
+vb_storage/recovery/hydrate_support/apply/signal.rs::ensure_step_running	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	3536600930fcbdbc
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_completed_envelope	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	878e77715ad8712d
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_completed_event	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	d50323610abdc492
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_failed	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	a428283e07cc9e0c
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_scheduled_ticket	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	b44f11c10cb214d8
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_envelope_slot_and_step	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	135d98289cf54e36
+vb_storage/recovery/hydrate_support/verify.rs::sub_tail_parallel_in_flight	uncovered	-	-	no server and no command reaches it: hydrate_run_frame_from_events refuses every seed, and hydrate_run_frame has no caller outside tests; breaking it by hand fails no model replay. Delete it or say who needs it	1	584241a7dee482f3
+vb_storage/recovery/replay/core/full/recover.rs::recover_full_journal	uncovered	-	-	the server does not call it: the replay command and tests do, and the replay by RecoveryCuts does not enter it	1	965c064a22f5bbe5
+vb_storage/recovery/replay/core/full/snapshot.rs::recover_snapshot_plus_tail	uncovered	-	-	the server does not call it: the replay command and tests do, and the replay by RecoveryCuts does not enter it	1	ec6b287e4758ae63
+vb_storage/recovery/replay/summary/accumulator.rs::FrameSeedAccumulator::capture_slot	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	223096de22503f9d
+vb_storage/recovery/replay/summary/apply.rs::apply_summary_event	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	09dab771205d378a
+vb_storage/recovery/replay/summary/apply.rs::apply_summary_event_checked	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	fc7a3bb58d57ab69
+vb_storage/recovery/replay/summary/hydrate.rs::FrameSeedAccumulator::take_action_result	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	07798acade63e383
+vb_storage/recovery/replay/summary/hydrate.rs::recover_slots	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	21bed89f81426efd
+vb_storage/recovery/replay/summary/hydrate.rs::recover_slots_through_step	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	2188d8306683322d
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::apply	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	068ede8b5a171bab
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::fail_wait	uncovered	-	-	breaking it by hand fails no replay: it only drops an older value of the slot that replay writes again, or a receipt that nothing reads	1	9e751f62145b8951
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::resolve_wait	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	40467c4c4fea1acb
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::schedule	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c461d489228aeff7
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::start	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	206a0c4a4202be50
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::timeout_ask	uncovered	-	-	breaking it by hand fails no replay: it only drops an older value of the slot that replay writes again, or a receipt that nothing reads	1	b73ec858162a87f0
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::SuspensionReceipts::discard_captures_before_wait_failures	uncovered	-	-	breaking it by hand fails no replay: it only drops an older value of the slot that replay writes again, or a receipt that nothing reads	1	cb7e3651bee9b47e
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::SuspensionReceipts::take	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ee1e9caa54f848fb
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::discard_stale_error_capture	uncovered	-	-	breaking it by hand fails no replay: it only drops an older value of the slot that replay writes again, or a receipt that nothing reads	1	662b50a8878ced21
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::restore_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	86ff044c418ca3e7
+vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::authorize_retry	unmeasured	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	009690fa8d9de269
+vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::consume_retry	unmeasured	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	f19f6bc60042e60e
+vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::observe_new_invocation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c3b2ab13074f98dd
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	1c71f16681cd193a
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	57f9e420fc275e7a
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope_effect	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	2141ded17bb8d4a4
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_failed	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	b3a0f333dcfd0bdf
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_scheduled_ticket_effect	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	34c5c1f6289b0420
+velvet_ballistics/replay/pristine_resume.rs::finalize_pristine_resume	uncovered	-	-	shuts down the runtime of one resume command; ShutdownDrain models the shutdown, no model replay runs the command	1	98c9f5d3faaa1edb
+velvet_ballistics/replay/pristine_resume.rs::recover_pristine_once	uncovered	-	-	one recovery and one tick on behalf of the resume command; both are modelled, the command is not. f1_secret_recovery_cli fails when it is broken by hand	1	336179fb89b02d43
+vb_storage/recovery/types/cannot_resume.rs::RecoveryCannotResumeState::classify_step_state	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	26ebcb2eb79adc6e
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Continuation::take	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	f1b0b6db8f4e4e89
+vb_runtime/runtime/recovery_seed.rs::Runtime::recover_summary_seed	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	65209721df6522e7
+vb_runtime/runtime/recovery_seed.rs::Runtime::recover_scalar_input_success	excluded	-	-	a shortcut for runs that only have scalar results: without it the general way recovers the same run, seen by breaking it under the RecoveryCuts replay	1	b9f1065691faeb03
+vb_runtime/runtime/recovery_seed.rs::Runtime::product_from_recovered_context	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	56af71dfa80fbcca
+vb_runtime/runtime/recovery_seed/product.rs::resumable_components	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a85a4c24c7472fd7
+vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a local list of the steps that a repeated plan must own; the caller compares and drops it	8	9d7ec6ad7ac2dac0
+vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
+velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
+velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
