@@ -5,6 +5,7 @@ EXTENDS Naturals, Sequences, TLC
 \* group and leave in groups: a flush takes the first group whatever its size,
 \* and further groups while the total stays within the batch. A refused commit
 \* leaves the queue as it was. A stop closes the queue first, then flushes it dry.
+\* A stop that does not sync the disk does the same to the queue.
 Capacity == 4
 Batch == 2
 Groups == [put |-> 1, pair |-> 2, triple |-> 3]
@@ -22,7 +23,8 @@ Init == /\ pending = <<>> /\ disk = 0 /\ accepted = <<>> /\ closed = FALSE
 Step(op) == /\ path' = (IF path = "" THEN op ELSE path \o "," \o op)
             /\ PrintT("VBROW:" \o path' \o "|" \o reply' \o "|" \o ToString(Sum(pending'))
                       \o "|" \o ToString(disk') \o "|"
-                      \o (IF closed' THEN "closed" ELSE IF Sum(pending') = Capacity THEN "full" ELSE "open"))
+                      \o (IF closed' THEN "closed" ELSE IF Sum(pending') = Capacity THEN "full" ELSE "open")
+                      \o "|" \o ToString(Capacity - Sum(pending')))
 
 Send(op) ==
     /\ sent < Sends /\ sent' = sent + 1 /\ (closed => op = "put" /\ reply # "Shutdown")
@@ -40,12 +42,12 @@ Flush == LET n == Taken(pending) IN
          /\ disk' = disk + Sum(SubSeq(pending, 1, n))
          /\ reply' = "Wrote" /\ UNCHANGED closed /\ Step("flush")
 Refused == /\ pending # <<>> /\ reply # "Failed" /\ reply' = "Failed" /\ UNCHANGED <<pending, disk, closed>> /\ Step("refuse")
-Stop == /\ (sent > 0 /\ (~closed \/ pending # <<>>)) /\ closed' = TRUE /\ pending' = <<>> /\ disk' = disk + Sum(pending)
-        /\ reply' = "Stopped" /\ Step("stop")
+Stop(op) == /\ (sent > 0 /\ (~closed \/ pending # <<>>)) /\ closed' = TRUE /\ pending' = <<>> /\ disk' = disk + Sum(pending)
+        /\ reply' = "Stopped" /\ Step(op)
 RefusedStop == /\ pending # <<>> /\ closed' = TRUE /\ reply' = "Failed"
                /\ UNCHANGED <<pending, disk>> /\ Step("refuse-stop")
 Serve == /\ served < Services /\ served' = served + 1 /\ UNCHANGED <<sent, accepted>>
-         /\ Flush \/ Refused \/ Stop \/ RefusedStop
+         /\ Flush \/ Refused \/ Stop("stop") \/ Stop("stop-unsynced") \/ RefusedStop
 Next == Serve \/ \E op \in DOMAIN Groups : Send(op)
 Spec == Init /\ [][Next]_vars
 

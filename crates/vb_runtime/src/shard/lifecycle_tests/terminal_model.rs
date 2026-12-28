@@ -11,9 +11,15 @@ use std::sync::{
 type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
 type Row = [&'static str; 8];
 
+/// What the run waits for, whatever else is the matter.
+fn kind(source: &str) -> &str {
+    let source = source.strip_suffix("Crowded").unwrap_or(source);
+    source.strip_suffix("Full").unwrap_or(source)
+}
+
 fn execute(shard: &mut Shard, journal: &StopJournal, run: RunId, row: Row) -> Check {
     let [source, op, io, result, offered, accepted, after, trace] = row;
-    let source = source.strip_suffix("Full").unwrap_or(source);
+    let source = kind(source);
     let ticket = shard.pending_action_get(run);
     let timer = shard.pending_timer_get(run);
     let frame = shard.run_state_get(run).cloned();
@@ -43,6 +49,7 @@ fn execute(shard: &mut Shard, journal: &StopJournal, run: RunId, row: Row) -> Ch
         Err(RuntimeError::RunNotFound) => "NotFound",
         Err(RuntimeError::InvalidActionCompletion) => "WrongTicket",
         Err(RuntimeError::EncodeFailed) => "EncodeFailed",
+        Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 4 }) => "Crowded",
         Err(RuntimeError::UnsupportedOperation {
             operation: "test_cancel_kill_refusal",
         }) => "JournalError",
@@ -140,7 +147,7 @@ fn terminal_model_replays_tlc_stop_outcomes() -> Check {
         assert!(keys.insert((row[0], row[1], row[2])));
         rows.push(row);
     }
-    assert_eq!(keys.len(), 18);
+    assert_eq!(keys.len(), 22);
     let run = RunId::new(50901);
     let mut pairs = 0;
     for first in &rows {
@@ -151,7 +158,7 @@ fn terminal_model_replays_tlc_stop_outcomes() -> Check {
                 refuse: AtomicBool::new(false),
             });
             let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
-            match first[0].strip_suffix("Full").unwrap_or(first[0]) {
+            match kind(first[0]) {
                 "Missing" => (),
                 "Terminal" => {
                     shard.checked_out_run_insert(run)?;
@@ -184,11 +191,16 @@ fn terminal_model_replays_tlc_stop_outcomes() -> Check {
                     .ok_or("missing full run")?
                     .journal_bytes_written = u64::MAX;
             }
+            if first[0].ends_with("Crowded") {
+                for other in 50_910..50_914 {
+                    shard.checked_out_run_insert(RunId::new(other))?;
+                }
+            }
             execute(&mut shard, &journal, run, *first)?;
             execute(&mut shard, &journal, run, *second)?;
             pairs += 1;
         }
     }
-    assert_eq!(pairs, 44);
+    assert_eq!(pairs, 52);
     Ok(())
 }

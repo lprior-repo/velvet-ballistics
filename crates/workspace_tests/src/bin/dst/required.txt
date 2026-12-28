@@ -241,3 +241,11 @@ shard::action_calls_model::action_calls_replay_tlc_histories
 shard::lifecycle::tests::loop_limits_replay_tlc_runs
 shard::lifecycle::tests::wait_deadline_replays_every_tlc_restart
 workflow::concurrent_pair::tests::lane_slots_tests::lane_frames_replay_tlc_plans
+batch::model_tests::write_batch_replays_every_tlc_path
+inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path
+inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path
+shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge
+shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row
+shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path
+shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path
