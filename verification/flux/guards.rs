@@ -41,3 +41,6 @@ mod connection_policy;
 mod page_kernel;
 #[path = "../../crates/vb_runtime/src/shard/run_table.rs"]
 mod run_table;
+
+#[path = "../../crates/vb_core/src/budget/budget_bounds.rs"]
+mod budget_bounds;

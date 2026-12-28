@@ -180,7 +180,7 @@ impl WholeWorkflowBudget {
 }
 
 fn check_total_steps_representable(total: u64) -> Result<(), BudgetTraversalError> {
-    if total > u64::from(u32::MAX) {
+    if !super::budget_bounds::within(total, u64::from(u32::MAX)) {
         return Err(BudgetTraversalError::StepCountOverflow { actual: total });
     }
     Ok(())
