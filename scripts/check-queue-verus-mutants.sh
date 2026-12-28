@@ -308,6 +308,8 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     'None => previous,
     }' 'None => None,
     }' 'the last body value is lost'
+kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.rs \
+    'recorded.run_time == 0 || recorded.run_time > needed.run_time {' 'recorded.run_time > needed.run_time {' 'a run without a run time goes on'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -430,6 +432,8 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_tab
     'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
 caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'budget_cover::judge(&limits(recorded), &limits(required))' \
+    'budget_cover::judge(&limits(recorded), &limits(recorded))' validate_recorded_budget_limits 'the recorded budget is compared with itself'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

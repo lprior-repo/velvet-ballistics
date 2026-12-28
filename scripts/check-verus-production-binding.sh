@@ -266,6 +266,8 @@ verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/bou
     boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire settle no_question_waits_forever retry
 verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_table.rs \
     run_table::held run_table::has_room serve closed
+verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/budget_cover.rs \
+    budget_cover::covers budget_cover::judge one_short_limit_stops recover
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
