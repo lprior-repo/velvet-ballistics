@@ -435,10 +435,10 @@ vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_all_match	117.32	no	def
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_empty	551.02	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_mismatch_last	182.42	no	default
-vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	159.68	no	default
-vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_both_zero	60.68	no	default
-vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_slot	88.55	no	default
-vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_step	57.3	no	default
+vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	0.194	no	default
+vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_both_zero	0.095	no	default
+vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_slot	0.1	no	default
+vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_step	0.084	no	default
 vb_storage	kani_hydrate_proofs::kani_events_preconditions_empty	0.096	no	default
 vb_storage	kani_hydrate_proofs::kani_events_preconditions_non_empty	1.591	no	default
 vb_storage	kani_hydrate_proofs::kani_has_evidence_all_empty	80.95	no	default
