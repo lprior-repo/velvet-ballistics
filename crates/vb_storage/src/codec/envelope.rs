@@ -146,3 +146,34 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod wire_properties {
+    use crate::codec::payload::encode_record_payload;
+    use crate::{
+        codec::envelope::decode_envelope_only,
+        constants::{MAGIC_JOURNAL_EVENT, RECORD_HEADER_BYTES},
+        records::RecordKind,
+        test_assertions::TestResult,
+    };
+
+    #[test]
+    fn every_payload_prefix_round_trips() -> TestResult {
+        let bytes: Vec<u8> = (0..=255).rev().collect();
+        for len in 0..=bytes.len() {
+            let payload = bytes.get(..len).ok_or("missing payload")?;
+            let record = encode_record_payload(
+                MAGIC_JOURNAL_EVENT,
+                RecordKind::RunAccepted,
+                u64::MAX,
+                payload,
+                u32::try_from(len)?,
+            )?;
+            check_assert_eq!(record.get(RECORD_HEADER_BYTES..), Some(payload));
+            let (envelope, decoded) = decode_envelope_only(&record)?;
+            check_assert_eq!(envelope.sequence, u64::MAX);
+            check_assert_eq!(decoded, payload);
+        }
+        Ok(())
+    }
+}
