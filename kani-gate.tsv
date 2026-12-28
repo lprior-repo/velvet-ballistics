@@ -437,9 +437,9 @@ vb_storage	kani_record_kind::check_kind_32_known	0.042	no	default
 vb_storage	kani_record_kind::check_kind_33_journal_family	1.086	no	default
 vb_storage	kani_record_kind::check_kind_34_journal_family	0.82	no	default
 vb_storage	kani_record_kind::check_kind_35_journal_family	0.905	no	default
-vb_storage	kani_record_kind::check_replay_contiguity_with_killed	583.73	no	default
-vb_storage	kani_record_kind::check_replay_duplicate_detection	105.01	no	default
-vb_storage	kani_record_kind::check_replay_sequence_gap_detection	514.66	no	default
+vb_storage	kani_record_kind::check_replay_contiguity_with_killed	57.789	no	default
+vb_storage	kani_record_kind::check_replay_duplicate_detection	7.08	no	default
+vb_storage	kani_record_kind::check_replay_sequence_gap_detection	43.665	no	default
 vb_storage	kani_record_kind::check_runkilled_fields_preserved	140.16	no	default
 vb_storage	kani_record_kind::check_runkilled_zero_attempt_invalid	286.24	no	default
 vb_storage	kani_record_kind::check_runkilled_zero_run_invalid	201.46	no	default
