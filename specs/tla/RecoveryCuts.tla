@@ -12,17 +12,24 @@ CONSTANT Crashes
 \* A case is <<shape, kind, handled, pace>>. The plain steps in front of the first
 \* `mid`, between two of them, and behind the last one:
 \* The handler of a group stands behind the group. A failure gives up the rest of the
-\* group, six steps. `chain` is such a group with one more action behind it.
+\* group, six steps. `chain` is such a group with one more action behind it, `pair` two steps
+\* that wait. Only the first of the two can have a handler. `after` is a wait behind one that
+\* breaks at once, whose handler and a plain step stand in between.
 Leaves(c) == c[1] \in {"lanes", "chain"}
 GivenUp(c, routed) == IF Leaves(c) THEN 6 * routed ELSE 0
 \* A handler stands right behind its step, and a question has a step that takes the answer.
-Lead(c) == CASE c[1] = "line" -> 2 [] c[1] \in {"lanes", "chain"} -> 4 [] OTHER -> 3
+Lead(c) == CASE c[1] \in {"line", "pair"} -> 2 [] c[1] \in {"lanes", "chain"} -> 4
+             [] c[1] = "after" -> 5 [] OTHER -> 3
 More(c) == (IF c[3] /\ ~Leaves(c) THEN 1 ELSE 0) + (IF c[2] \in {"Ask", "Late"} THEN 1 ELSE 0)
-Turn(c) == (CASE c[1] = "loop" -> 3 [] c[1] = "chain" -> 7 [] OTHER -> 2) + More(c)
-Rest(c) == (CASE c[1] \in {"line", "chain"} -> 1 [] c[1] = "loop" -> 4 [] c[1] = "lanes" -> 7 [] OTHER -> 3) + More(c)
+Turn(c) == (CASE c[1] = "loop" -> 3 [] c[1] = "pair" -> 1 [] c[1] = "chain" -> 7 [] OTHER -> 2) + More(c)
+Rest(c) == CASE c[1] = "pair" -> IF c[2] \in {"Ask", "Late"} THEN 2 ELSE 1
+             [] c[1] \in {"line", "chain", "after"} -> 1 + More(c)
+             [] c[1] = "loop" -> 4 + More(c)
+             [] c[1] = "lanes" -> 7 + More(c)
+             [] OTHER -> 3 + More(c)
 \* A step that breaks by itself waits for nothing: it costs its unit and the handler is next.
 Breaks(c) == c[2] = "Break"
-Passes(c) == IF Breaks(c) THEN 0 ELSE IF c[1] \in {"loop", "pages", "chain"} THEN 2 ELSE 1
+Passes(c) == IF Breaks(c) THEN 0 ELSE IF c[1] \in {"loop", "pages", "chain", "pair"} THEN 2 ELSE 1
 Whole(c) == CASE c[1] = "loop" -> 14 [] c[1] = "pages" -> 12 [] c[1] = "lanes" -> 6 [] OTHER -> 5
 Tries(c) == IF c[2] \in {"Now", "Later"} THEN 2 ELSE 1
 Acts(c) == c[2] \in {"Act", "Now", "Later"}
@@ -39,7 +46,10 @@ Cases == {
     <<"line", "Late", FALSE, "step">>, <<"pages", "Late", FALSE, "all">>,
     <<"line", "Break", TRUE, "step">>, <<"loop", "Break", TRUE, "step">>, <<"pages", "Break", TRUE, "all">>,
     <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>, <<"pages", "Open", FALSE, "all">>,
-    <<"chain", "Later", TRUE, "all">>}
+    <<"chain", "Later", TRUE, "all">>,
+    <<"pair", "Wait", FALSE, "all">>, <<"pair", "Ask", FALSE, "all">>, <<"pair", "Act", TRUE, "all">>,
+    <<"pair", "Now", TRUE, "all">>, <<"pair", "Later", TRUE, "all">>, <<"pair", "Late", FALSE, "all">>,
+    <<"after", "Wait", FALSE, "step">>}
 
 VARIABLES case, journal, run, up, stuck, log, reply
 vars == <<case, journal, run, up, stuck, log, reply>>
@@ -68,7 +78,7 @@ LanesAfter(c, s, units) ==
     ELSE IF s.routed > 0 \/ units >= Join(c) THEN 0 ELSE 2
 Walk(c, s, n) == [s EXCEPT !.units = @ + n, !.charge = @ + n, !.lanes = LanesAfter(c, s, s.units + n)]
 \* The tries of a step count for the whole run: a second pass goes on from the last one.
-Again(c, s) == IF s.try = 0 \/ (c[1] = "chain" /\ s.settled = 1 /\ s.attempt = 1) THEN 1 ELSE s.try
+Again(c, s) == IF s.try = 0 \/ (c[1] \in {"chain", "pair"} /\ s.settled = 1 /\ s.attempt = 1) THEN 1 ELSE s.try
 Hold(c, s) ==
     IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(c, s), !.fence = @ + 1]
     ELSE [s EXCEPT !.hold = c[2], !.charge = @ + 1]
@@ -155,7 +165,7 @@ Done == /\ up /\ run.hold = "Ticket"
                   [Released(run) EXCEPT !.settled = @ + 1, !.charge = @ + 1, !.out = Value])
 Answer == /\ up /\ run.hold = "Ask"
           /\ Either("answer", <<Row("A", 0, Value)>>, [Released(run) EXCEPT !.settled = @ + 1, !.out = Value])
-Handled == case[3] /\ (case[1] = "chain" => run.settled = 0)
+Handled == case[3] /\ (case[1] \in {"chain", "pair"} => run.settled = 0)
 Routed == LET s == [Released(run) EXCEPT !.settled = @ + 1, !.routed = @ + 1]
           IN [s EXCEPT !.lanes = IF Leaves(case) THEN 0 ELSE @]
 \* A run that fails keeps its place, and an operator may start it once more from there. The
@@ -185,6 +195,10 @@ Retry == /\ up /\ run.end = "Failed" /\ run.attempt = 1 /\ Times({"crash"}) = 0
          /\ Commit("retry", <<>>, [run EXCEPT !.end = "No", !.attempt = 2])
 Go == /\ up /\ Free(run) /\ ~stuck /\ Commit("go", <<>>, run)
 Resume == /\ up /\ stuck /\ Free(run) /\ Commit("resume", <<Row("R", 0, 0)>>, run)
+\* The row of the resume is written and the batch behind it is refused again.
+AgainRefused == /\ up /\ case[1] = "line" /\ stuck /\ Free(run) /\ Times({"resume/", "crash"}) = 0
+                /\ reply' = "Half" /\ journal' = Append(journal, Row("R", 0, 0)) /\ UNCHANGED <<up, stuck, run>>
+                /\ Say("resume/")
 \* A resume of a run that waits for its action leaves a row and changes nothing.
 Poke == /\ up /\ run.hold = "Ticket" /\ run.settled = 0 /\ Times({"poke", "crash"}) = 0 /\ Commit("poke", <<Row("R", 0, 0)>>, run)
 OpenGate == /\ up /\ run.units > 0 /\ Free(run) /\ ~stuck /\ case[4] = "step" /\ Times({"gate", "crash", "poke"}) = 0
@@ -210,7 +224,7 @@ Damage(op) == /\ up /\ run.hold # "None" /\ log # <<>> /\ \A i \in DOMAIN log : 
 Init == /\ case \in Cases /\ up = TRUE /\ stuck = FALSE /\ log = <<>> /\ reply = "-"
         /\ journal = <<>> /\ run = Fresh
 Default == Done \/ Answer \/ Expire \/ Go \/ Resume \/ Approve
-Next == Default \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash \/ Damage("lose") \/ Damage("late")
+Next == Default \/ AgainRefused \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash \/ Damage("lose") \/ Damage("late")
 Spec == Init /\ [][Next]_vars /\ WF_vars(Default)
 
 TypeOK == /\ run.hold \in {"None", "Ticket", "Timer", "Wait", "Ask", "Late", "Open"} /\ run.lanes \in {0, 2}
@@ -232,7 +246,8 @@ GateHolds == \A i, j \in DOMAIN journal :
 \* Beside a damaged journal only one is set aside, and nothing is written to it: the one that
 \* ends with a failure whose retry may still be owed.
 SetAside == run.end = "Aside" => log[Len(log)] \in {"lose", "late"} \/
-    /\ case[2] = "Now" /\ journal[Len(journal)].k = "X" /\ journal[Len(journal)].try < Tries(case)
+    LET moving == SelectSeq(journal, LAMBDA r : r.k # "R") IN
+    /\ case[2] = "Now" /\ moving[Len(moving)].k = "X" /\ moving[Len(moving)].try < Tries(case)
 \* Only a wait of an old plan that no event and no timer ends goes on.
 Ends == <>(run.end # "No" \/ run.hold = "Open")
 ====

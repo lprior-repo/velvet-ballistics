@@ -21,6 +21,8 @@ pub(super) struct Plan {
     pub(super) steps_per_tick: u64,
     /// Nobody answers the question before its timer is due.
     pub(super) late: bool,
+    /// The value of a scalar input. No wait of `after` can take the one that it gets.
+    pub(super) input: SlotValue,
 }
 
 fn indent(body: &str, spaces: usize) -> String {
@@ -77,6 +79,14 @@ fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
             indent(&body, 6)
         ),
         "lanes" => group(&body),
+        "after" => {
+            let first = "- id: first\n  on_error: {handler: rescue}\n  wait: {event: '$input.payload', timeout: '$vars.one'}\n- id: rescue\n  set: {output: rescue, value: '2'}\n- id: extra\n  set: {output: extra, value: '4'}\n";
+            first.to_owned() + &body
+        }
+        "pair" => {
+            let more = mid(shape, kind, None)? + tail;
+            body + &more.replace("mid", "next").replace("tail", "end")
+        }
         "chain" => {
             let more = mid(shape, kind, None)? + tail;
             group(&body) + &more.replace("mid", "next").replace("tail", "end")
@@ -89,7 +99,8 @@ fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
     };
     let inputs = match shape {
         "pages" => "inputs: {items: {is: list, of: number, max: 2, secret: true}}\n",
-        "line" => "inputs: {payload: {is: number, secret: true}}\n",
+        "after" => "inputs: {payload: {is: any}}\n",
+        "line" | "pair" => "inputs: {payload: {is: number, secret: true}}\n",
         _ => "",
     };
     let vars = match kind {
@@ -197,7 +208,8 @@ impl Plan {
             };
             (node.id, answer)
         });
-        let mids = mids.collect();
+        // The first wait of `after` breaks at once: nobody ever sees it open.
+        let mids = mids.skip(usize::from(shape == "after")).collect();
         let contracts = contracts(&workflow)?;
         let digest = WorkflowDigest::from_bytes(blake3::hash(text.as_bytes()).into());
         Ok(Self {
@@ -207,6 +219,11 @@ impl Plan {
             contracts,
             workflow,
             late: kind == "Late",
+            input: if shape == "after" {
+                SlotValue::Bool(true)
+            } else {
+                SlotValue::I64(19)
+            },
             steps_per_tick: if pace == "step" { 1 } else { 1_000 },
         })
     }
