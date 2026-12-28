@@ -79,6 +79,11 @@ pub(crate) const fn route(
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (!metadata && !deadline && !tenant && !carrier),
 ))]
-pub(crate) const fn affects_state(metadata: bool, deadline: bool, tenant: bool, carrier: bool) -> bool {
+pub(crate) const fn affects_state(
+    metadata: bool,
+    deadline: bool,
+    tenant: bool,
+    carrier: bool,
+) -> bool {
     !(metadata || deadline || tenant || carrier)
 }
