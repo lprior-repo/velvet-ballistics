@@ -1,4 +1,4 @@
-measured	68f2b6d63efa9d728d7833b0ab7aa93f84041984
+measured	8e7d31ec3b713ff254a48051614df2518aac0283
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_digest
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u16
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u32
@@ -348,4 +348,7 @@ shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts
 shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	vb_storage/executor/register.rs::FjallRegister::commit_effect
 shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	vb_storage/executor/register.rs::FjallRegister::execute
 shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	vb_storage/executor/register.rs::FjallRegister::reconcile
+tests::blob_custody::blob_custody_replays_tlc_edges	vb_storage/blobs.rs::FjallJournal::put_blob
+tests::blob_custody::blob_custody_replays_tlc_edges	vb_storage/blobs.rs::FjallJournal::trim_blob
+tests::header_commit::commit_run_header_replays_tlc_edges	vb_storage/headers.rs::FjallJournal::put_run_header
 transport::body_model::http_body_replays_tlc_completions	vb_http/transport/body.rs::Body::complete

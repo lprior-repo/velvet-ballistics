@@ -97,7 +97,7 @@ vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios
 vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	b6e34e74abb8cdaf
 vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	4	c86915af257aaae3
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
-vb_storage/keys/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	1	1992f5b385c1e76b
+vb_storage/keys/mod.rs::encode_key_into	excluded	-	-	Clears and fills caller-owned bytes only. encode_key_dispatches_to_existing_key_encoders exercises the encoding.	1	1992f5b385c1e76b
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
 vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	a4ea8ed91868cc75
@@ -105,7 +105,7 @@ vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_reco
 vb_storage/process_lock.rs	uncovered	-	-	no model: QueueCrash has no lock or lease	1	62e4292712959ebc
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
-vb_storage/public_api.rs	uncovered	-	-	no model of snapshot, blob or direct writes: the recovery replay only reads events	1	94389d8560e92de1
+vb_storage/public_api.rs::replay_journal	excluded	-	-	Only replay_journal_wrapper_uses_recovery_replay calls this forwarding API. CLI replay uses its own helper. Recovery owns tracker updates.	1	94389d8560e92de1
 vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	10	943a15e80fc0afc3
 vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	5	5e8018a83c7a6a2c
 vb_storage/admission/	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	2	c5c298aa0037707a
@@ -119,9 +119,11 @@ velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outsid
 vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
 vb_runtime/quota.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	7	5134c03ef7d838ea
-vb_storage/blobs.rs	uncovered	-	-	no model: a direct write of one keyspace	2	d124a5f6b68c957e
-vb_storage/headers.rs	uncovered	-	-	no model: a direct write of one keyspace	1	9a65d424a87a4236
-vb_storage/indexes.rs	uncovered	-	-	no model: a direct write of one keyspace	2	1699190fb661308b
+vb_storage/blobs.rs::FjallJournal::put_blob	bound	BlobCustody	tests::blob_custody::blob_custody_replays_tlc_edges	-	1	527f8381116d9bc6
+vb_storage/blobs.rs::FjallJournal::trim_blob	bound	BlobCustody	tests::blob_custody::blob_custody_replays_tlc_edges	-	1	8f34cb43ca3ae89d
+vb_storage/headers.rs::FjallJournal::put_run_header	bound	HeaderCommit	tests::header_commit::commit_run_header_replays_tlc_edges	-	1	9a65d424a87a4236
+vb_storage/indexes.rs::FjallJournal::put_status_index	excluded	-	-	Only tests call the direct setter (digests_snapshots_headers_and_indexes.rs). Production submission uses JournalWriteBatch under SubmissionCommit.	1	f573203d7bbc8dbc
+vb_storage/indexes.rs::FjallJournal::put_workflow_index	excluded	-	-	Only tests call the direct setter (digests_snapshots_headers_and_indexes.rs). Production submission uses JournalWriteBatch under SubmissionCommit.	1	725e62fb3ebfef51
 vb_storage/snapshots.rs	uncovered	-	-	no model: a direct write of one keyspace	1	14ba7cbd10f006db
 velvet_ballistics/deliver_sink.rs	excluded	-	-	terminal and pipe output with no state transition	1	784ad46d3d6bff76
 velvet_ballistics/io_helpers.rs	excluded	-	-	terminal and pipe output with no state transition	4	c597c912c5ab583d
