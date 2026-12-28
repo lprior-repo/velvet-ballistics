@@ -168,6 +168,7 @@ verify_kernel input_projection vb_storage/src/lib.rs vb_storage/src/input_projec
 verify_kernel ticket_guard vb_storage/src/lib.rs vb_storage/src/ticket_guard.rs ticket_guard::in_capacity ticket_guard::successor ticket_guard::timely ticket_guard::attested retry_chain
 verify_kernel policy_owner vb_storage/src/lib.rs vb_storage/src/policy_owner.rs policy_owner::matches_owner forward
 verify_kernel admission_layout vb_storage/src/lib.rs vb_storage/src/admission_layout.rs admission_layout::layout admission_layout::fields reencode
+verify_kernel event_route vb_storage/src/lib.rs vb_storage/src/event_route.rs event_route::legacy_route event_route::route event_route::affects_state latest
 verify_kernel digest_binding vb_storage/src/lib.rs vb_storage/src/digest_binding.rs digest_binding::newer digest_binding::candidate digest_binding::bound_artifact newest
 verify_kernel index_identity vb_storage/src/lib.rs vb_storage/src/index_identity.rs index_identity::same_owner index_identity::same_field index_identity::identify consistent_prefix
 verify_kernel trim_scope vb_storage/src/keys/mod.rs vb_storage/src/keys/trim_scope.rs trim_scope::owns_key trim_scope::before_snapshot trim_scope::count_event scan
