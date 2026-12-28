@@ -7,12 +7,13 @@ use crate::workflow::{ResourceContract, WorkflowError};
 use super::BudgetTraversalError;
 use super::depth::compute_structural_depth;
 use super::loop_body::count_total_steps;
+use super::older_limits::ActionLimits;
 use super::reachable::compute_reachable_metrics;
 use super::small_linear::SmallLinearGraph;
 use super::successors::bounded_tracking_vec;
 
 #[path = "concurrent/mod.rs"]
-mod concurrent;
+pub(super) mod concurrent;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct WholeWorkflowBudget {
@@ -126,9 +127,6 @@ impl WholeWorkflowBudget {
                 max_gather_pages = pages;
                 max_gather_items = items;
             }
-            if concurrent::repeats_actions(nodes) {
-                max_action_tickets = concurrent::composed_action_tickets(nodes, entry)?;
-            }
 
             let peak = super::parallel::compute_peak(nodes.iter().enumerate().filter_map(
                 |(index, node)| (visited.get(index).copied() == Some(true)).then_some(node),
@@ -139,6 +137,11 @@ impl WholeWorkflowBudget {
             let (max_total_slots, max_run_time_seconds) = finalize::limits(contract.max_slots);
 
             let derived = derive_budget_dimensions(max_total_steps, max_action_tickets, contract)?;
+            let once = ActionLimits {
+                tickets: max_action_tickets,
+                cost: derived.max_cost_units,
+            };
+            let actions = super::action_passes::limits(nodes, entry, contract, once);
 
             Ok(Self {
                 max_total_steps,
@@ -146,7 +149,7 @@ impl WholeWorkflowBudget {
                 max_fanout,
                 max_nesting_depth,
                 max_steps_executable: Self::step_cap(max_total_steps)?,
-                max_action_tickets,
+                max_action_tickets: actions.tickets,
                 max_parallel_in_flight,
                 max_retries_per_action: contract.max_retry_attempts,
                 max_gather_pages,
@@ -170,7 +173,7 @@ impl WholeWorkflowBudget {
                 max_transitions: derived.max_transitions,
                 max_journal_bytes_total: derived.max_journal_bytes_total,
                 max_value_store_entries: derived.max_value_store_entries,
-                max_cost_units: derived.max_cost_units,
+                max_cost_units: actions.cost,
             })
         }
     }

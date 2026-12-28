@@ -37,6 +37,30 @@ fn a_foreign_record_stands(
     older_limits::actions(recorded, counted_once, required)
 }
 
+/// A plan that passed with its actions counted once still passes with every pass counted, and
+/// a run that an older release admitted is held to the same limits as a new one: to what the
+/// passes need, or to the ceiling.
+fn an_older_run_is_held_like_a_new_one(
+    once: older_limits::ActionLimits,
+    passes: older_limits::ActionLimits,
+    ceiling: older_limits::ActionLimits,
+) -> (out: (older_limits::ActionLimits, older_limits::ActionLimits))
+    requires
+        once.tickets <= ceiling.tickets,
+        once.cost <= ceiling.cost,
+    ensures
+        out.0 == out.1,
+        out.0.tickets <= ceiling.tickets,
+        out.0.cost <= ceiling.cost,
+        passes.tickets <= ceiling.tickets ==> out.0.tickets >= passes.tickets,
+        passes.cost <= ceiling.cost ==> out.0.cost >= passes.cost,
+        passes.tickets > ceiling.tickets ==> out.0.tickets == ceiling.tickets,
+        passes.cost > ceiling.cost ==> out.0.cost == ceiling.cost,
+{
+    let new = older_limits::held(once, passes, ceiling);
+    (older_limits::actions(once, once, new), new)
+}
+
 /// Reading a raised record again changes nothing.
 fn raising_twice_is_raising_once(recorded: u32, same_for_all: u32, required: u32) -> (out: (u32, u32))
     ensures

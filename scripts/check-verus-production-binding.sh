@@ -255,7 +255,8 @@ verify_kernel action_key vb_core/src/action/ticket.rs vb_core/src/action/key_rou
 verify_kernel issued_actions vb_runtime/src/shard/mod.rs vb_runtime/src/shard/issued.rs \
     issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket
 verify_kernel older_limits vb_core/src/budget.rs vb_core/src/budget/older_limits.rs \
-    older_limits::actions older_limits::steps a_healthy_record_covers_the_plan a_foreign_record_stands raising_twice_is_raising_once
+    older_limits::held older_limits::actions older_limits::steps a_healthy_record_covers_the_plan a_foreign_record_stands \
+    an_older_run_is_held_like_a_new_one raising_twice_is_raising_once
 verify_kernel recovered_attempt vb_runtime/src/runtime/recovery_product.rs vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
     attempt_kernel::first attempt_kernel::follow attempt_kernel::settled attempt_kernel::grant attempt_kernel::run_on attempt_kernel::complete read
 verify_kernel generation_range vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_range.rs \

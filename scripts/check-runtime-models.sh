@@ -614,14 +614,18 @@ PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model LoopLimits 639 477 vb_runtime/tests/fixtures/loop_limits.txt <<'CFG'
+check_model LoopLimits 1576 1218 vb_runtime/tests/fixtures/loop_limits.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    MaxPasses = 3
+    MaxPasses = 6
+    MaxCost = 7
     Attempts = 4
+    Ceiling = 5
 INVARIANT TypeOK
 INVARIANT HealthyRunsAreNotStopped
+INVARIANT AcceptedPlansStayAccepted
 INVARIANT ForeignRecordsBind
+INVARIANT OlderRunsAreBounded
 INVARIANT OneTicketPerPass
 PROPERTY Ends
 CHECK_DEADLOCK FALSE
@@ -998,6 +1002,10 @@ check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop t
     's/^Limit == .*/Limit == record/'
 check_mutant LoopLimits ForeignRecordsBind 'any record is raised to the plan' \
     's/^Limit == .*/Limit == Plan/'
+check_mutant LoopLimits AcceptedPlansStayAccepted 'the passes of a loop refuse its plan' \
+    's/^Refused == .*/Refused == passes * Attempts > Ceiling/'
+check_mutant LoopLimits OlderRunsAreBounded 'the passes of a loop are not cut at the ceiling' \
+    's/^Cut(n) == .*/Cut(n) == n/'
 
 check_mutant DriveCommit SuspensionIsWritten 'a refused schedule leaves its timer armed' \
     "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/timer' = Among(Batch(stop, budget), {\"L\"}) \/\\\\ UNCHANGED <<stop, budget, rows, up, place, question, quota, reader>>/"

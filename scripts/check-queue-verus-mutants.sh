@@ -288,6 +288,8 @@ kernel_mutant issued_actions vb_runtime/src/shard/issued.rs \
     'if call.step != before.last.step || call.seq != before.last.seq {' 'if call.step != before.last.step {' 'the passes of a loop count as one ticket'
 kernel_mutant older_limits vb_core/src/budget/older_limits.rs \
     'if recorded == same_for_all && recorded < required' 'if recorded < required' 'a foreign step cap is raised'
+kernel_mutant older_limits vb_core/src/budget/older_limits.rs \
+    'if passes.cost < ceiling.cost {' 'if passes.cost != ceiling.cost {' 'the passes of a loop take its plan over the ceiling'
 kernel_mutant recovered_attempt vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
     'if at.just_failed && attempt == next' 'if attempt == next' 'an attempt is granted without a failure'
 kernel_mutant generation_range vb_runtime/src/shard/generation_range.rs \

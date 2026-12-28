@@ -42,11 +42,8 @@ impl FencingTokens {
                 operation: "action_fencing_exhausted",
             },
         )?;
-        if !self.current.contains_key(&run) {
-            self.current
-                .try_reserve(1)
-                .map_err(|_| crate::RuntimeError::from(vb_storage::JournalError::QueueFull))?;
-        }
+        reserve(&mut self.current, run)?;
+        reserve(&mut self.issued, run)?;
         Ok(token)
     }
 
@@ -73,11 +70,13 @@ impl FencingTokens {
         self.issued.insert(run, issued);
     }
 
+    pub(crate) fn reserve_failed(&mut self, run: RunId) -> crate::RuntimeResult<()> {
+        reserve(&mut self.failed, run)
+    }
+
     /// Remembers the failed attempt of a call that will be retried.
     pub(crate) fn remember_failed(&mut self, ticket: ActionTicket) -> crate::RuntimeResult<()> {
-        self.failed
-            .try_reserve(1)
-            .map_err(|_| crate::RuntimeError::from(vb_storage::JournalError::QueueFull))?;
+        reserve(&mut self.failed, ticket.run)?;
         self.failed.insert(ticket.run, ticket);
         Ok(())
     }
@@ -99,6 +98,16 @@ impl FencingTokens {
     pub(crate) fn accepts(&self, run: RunId, token: FencingToken) -> bool {
         super::fencing_kernel::may_act(self.current.get(&run).copied(), token)
     }
+}
+
+/// Room for the entry of `run`, so that writing it after the append cannot fail.
+fn reserve<T>(entries: &mut HashMap<RunId, T>, run: RunId) -> crate::RuntimeResult<()> {
+    if entries.contains_key(&run) {
+        return Ok(());
+    }
+    entries
+        .try_reserve(1)
+        .map_err(|_| crate::RuntimeError::from(vb_storage::JournalError::QueueFull))
 }
 
 fn call(ticket: &ActionTicket) -> Call {
@@ -185,6 +194,19 @@ mod tests {
         tokens.restore(RUN, staged);
         proptest::prop_assert!(!tokens.accepts(RUN, old));
         proptest::prop_assert!(tokens.accepts(RUN, staged));
+        Ok(())
+    }
+
+    #[test]
+    fn a_prepared_ticket_has_room_for_all_that_follows_its_row()
+    -> proptest::test_runner::TestCaseResult {
+        let mut tokens = FencingTokens::new();
+        tokens.prepare_mint(RUN)?;
+        proptest::prop_assert!(tokens.current.capacity() > 0);
+        proptest::prop_assert!(tokens.issued.capacity() > 0);
+        proptest::prop_assert!(tokens.current.is_empty() && tokens.issued.is_empty());
+        tokens.reserve_failed(RUN)?;
+        proptest::prop_assert!(tokens.failed.capacity() > 0 && tokens.failed.is_empty());
         Ok(())
     }
 
