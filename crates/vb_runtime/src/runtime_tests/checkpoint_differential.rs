@@ -330,17 +330,25 @@ fn point(world: &World) -> Check<Point> {
     })
 }
 
-fn uninterrupted(plan: &CompiledWorkflow, failures: u16) -> Check<(World, Vec<Point>)> {
-    let mut live = world(plan, (Instant::now(), 1_000))?;
+/// A server that has the run in its queue.
+fn submitted(plan: &CompiledWorkflow) -> Check<World> {
+    let live = world(plan, (Instant::now(), 1_000))?;
+    let inputs = plan.input_slots().iter();
+    let inputs = inputs.map(|input| (input.slot, SlotValue::I64(19)));
     timed(live.clock, || {
         live.runtime.submit_direct_with_inputs_grants_and_contracts(
             RUN,
             plan.clone(),
-            Box::default(),
+            inputs.collect(),
             CapabilitySet::empty(),
             contracts(plan),
         )
     })?;
+    Ok(live)
+}
+
+fn uninterrupted(plan: &CompiledWorkflow, failures: u16) -> Check<(World, Vec<Point>)> {
+    let mut live = submitted(plan)?;
     let mut points = Vec::new();
     for _ in 0..TURNS {
         turn(&mut live, plan, failures)?;

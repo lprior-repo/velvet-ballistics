@@ -22,7 +22,20 @@ impl Runtime {
         authority: PolicyAuthority,
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let fjall_journal = self.recovery_storage_journal()?;
-        let prefix = Self::load_recovery_prefix_evidence(fjall_journal.as_ref(), run)?;
+        let events = Self::load_recovery_events(fjall_journal.as_ref(), run)?;
+        self.recover_product_from(run, events, fjall_journal, authority)
+    }
+
+    /// Everything recovery learns about a run follows from its rows and from the
+    /// records they name.
+    fn recover_product_from(
+        &self,
+        run: RunId,
+        events: Vec<vb_storage::JournalEvent>,
+        fjall_journal: std::sync::Arc<vb_storage::FjallJournal>,
+        authority: PolicyAuthority,
+    ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
+        let prefix = Self::recovery_prefix_evidence(events)?;
         let policy = authority.policy(self.policy, prefix.admission.policy());
         let recovered = self.load_recovery_artifact_and_workflow(
             std::sync::Arc::clone(&fjall_journal),
@@ -71,11 +84,9 @@ impl Runtime {
             .ok_or(RuntimeError::RecoveryNotAvailable)
     }
 
-    fn load_recovery_prefix_evidence(
-        journal: &vb_storage::FjallJournal,
-        run: RunId,
+    fn recovery_prefix_evidence(
+        events: Vec<vb_storage::JournalEvent>,
     ) -> RuntimeResult<RecoveryPrefixEvidence> {
-        let events = Self::load_recovery_events(journal, run)?;
         let (workflow_digest, next_seq) = Self::recovery_prefix_identity(&events)?;
         let admission = Self::recovery_prefix_admission(&events)?;
         Ok(RecoveryPrefixEvidence {
