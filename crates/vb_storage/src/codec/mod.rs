@@ -97,7 +97,10 @@ pub fn validate_journal_event_record_kind(
     event: &JournalEvent,
 ) -> Result<(), JournalError> {
     let payload_kind = event.record_kind().id();
-    if envelope.record_kind == payload_kind {
+    if matches!(
+        crate::event_parity::parity(true, envelope.record_kind == payload_kind, false),
+        crate::event_parity::Parity::Exact
+    ) {
         Ok(())
     } else {
         Err(JournalError::RecordKindPayloadMismatch {
@@ -112,9 +115,14 @@ pub(crate) fn validate_decoded_journal_event_record_kind(
     event: &JournalEvent,
 ) -> Result<(), JournalError> {
     let payload_kind = event.record_kind().id();
-    if envelope.record_kind == payload_kind
-        || crate::events::is_schema_one_shared_envelope_compatible(envelope, event)
-    {
+    if !matches!(
+        crate::event_parity::parity(
+            true,
+            envelope.record_kind == payload_kind,
+            crate::events::is_schema_one_shared_envelope_compatible(envelope, event)
+        ),
+        crate::event_parity::Parity::Mismatch
+    ) {
         Ok(())
     } else {
         Err(JournalError::RecordKindPayloadMismatch {

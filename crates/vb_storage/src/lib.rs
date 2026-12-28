@@ -32,6 +32,7 @@ pub use continuation_carrier::{
 };
 mod digest_binding;
 pub mod error;
+mod event_parity;
 pub mod events;
 pub mod executor;
 pub mod headers;

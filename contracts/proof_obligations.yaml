@@ -1239,6 +1239,11 @@ verus_registry:
     verus: verification/verus/payload_bound.rs
     production: crates/vb_storage/src/payload_bound.rs
 
+  - id: PO-VERUS-286
+    description: "A decoded prefix has valid event identities and only schema-one aliases can pass without exact writer parity"
+    verus: verification/verus/event_parity.rs
+    production: crates/vb_storage/src/event_parity.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs
