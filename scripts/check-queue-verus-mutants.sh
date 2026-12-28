@@ -180,6 +180,7 @@ kernel_mutant workflow_source vb_core/src/workflow/source_policy.rs '    previou
 kernel_mutant workflow_targets vb_core/src/workflow/target_policy.rs '    index < count' '    index <= count' 'one_past_target'
 kernel_mutant workflow_targets vb_core/src/workflow/target_policy.rs '    branches != 0 || fallback' '    branches != 0 && fallback' 'reject_fallback'
 kernel_mutant workflow_targets vb_core/src/workflow/target_policy.rs '    body != done' '    body == done' 'alias_targets'
+kernel_mutant workflow_visit vb_core/src/root_bundle/graph/visit_policy.rs '    } else if active {' '    } else if !active {' 'descend into active child'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -425,6 +426,7 @@ caller_mutant vb_core/src/workflow/repeat_counter_ownership.rs '*check_done == *
 caller_mutant vb_core/src/workflow/ir_profile.rs 'super::concurrent_ownership::is_start(kind),' 'false,' is_concurrent 'miss start'
 caller_mutant vb_core/src/workflow/source_metadata.rs 'consistent(declared, self.symbols_count)' 'consistent(declared, declared)' validate_symbols_count 'trust declared count'
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'available(join.as_usize(), next.as_usize())' 'available(next.as_usize(), join.as_usize())' check_continuation 'reverse continuation'
+caller_mutant vb_core/src/root_bundle/graph/walk.rs 'child_state.color == Color::Gray' 'child_state.color == Color::White' process_child 'miss gray cycle'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"
