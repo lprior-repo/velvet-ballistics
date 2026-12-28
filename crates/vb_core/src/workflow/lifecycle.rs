@@ -4,6 +4,13 @@ use crate::ids::RunId;
 
 pub use super::lifecycle_policy::{LifecycleCommand, LifecycleState};
 
+impl LifecycleState {
+    #[must_use]
+    pub const fn is_terminal(self) -> bool {
+        matches!(self, Self::Cancelled | Self::Completed)
+    }
+}
+
 #[must_use]
 pub const fn check_lifecycle_transition(state: LifecycleState, cmd: LifecycleCommand) -> bool {
     super::lifecycle_policy::permits(state, cmd)

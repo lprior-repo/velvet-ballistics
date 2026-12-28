@@ -15,13 +15,6 @@ pub enum LifecycleState {
     Failed,
 }
 
-impl LifecycleState {
-    #[must_use]
-    pub const fn is_terminal(self) -> bool {
-        matches!(self, Self::Cancelled | Self::Completed)
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]

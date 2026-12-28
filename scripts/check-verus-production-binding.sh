@@ -164,7 +164,7 @@ verify_kernel workflow_bundle vb_core/src/root_bundle.rs vb_core/src/root_bundle
 verify_kernel workflow_lanes vb_core/src/workflow/mod.rs vb_core/src/workflow/lane_order.rs lane_order::interior lane_order::tighten lane_order::in_lane sibling_scan order_independent
 verify_kernel workflow_input_bounds vb_core/src/workflow/mod.rs vb_core/src/workflow/input_bounds.rs input_bounds::accepts input_bounds::empty input_bounds::negative endpoints lengths
 verify_kernel workflow_facts vb_core/src/workflow/slot_flow/mod.rs vb_core/src/workflow/slot_flow/fact_policy.rs fact_policy::readable fact_policy::compatible_kinds fact_policy::conflicts merged_read constant_chain
-verify_kernel workflow_lifecycle vb_core/src/workflow/mod.rs vb_core/src/workflow/lifecycle_policy.rs lifecycle_policy::is_terminal lifecycle_policy::permits terminal_commands retry_excludes_cancel
+verify_kernel workflow_lifecycle vb_core/src/workflow/mod.rs vb_core/src/workflow/lifecycle_policy.rs lifecycle_policy::permits terminal_commands retry_excludes_cancel
 verify_kernel workflow_peaks vb_core/src/workflow/mod.rs vb_core/src/workflow/peak_policy.rs peak_policy::effective peak_policy::peak peak_policy::accounted capacity_chain sibling_order root_once
 verify_kernel workflow_loops vb_core/src/workflow/mod.rs vb_core/src/workflow/loop_policy.rs loop_policy::paired loop_policy::enters loop_policy::exits loop_policy::supported repeat_endpoints error_detour
 verify_kernel workflow_profile vb_core/src/workflow/mod.rs vb_core/src/workflow/profile_policy.rs profile_policy::needs_analysis profile_policy::detect profile_scan

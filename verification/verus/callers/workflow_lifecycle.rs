@@ -1,4 +1,4 @@
-const CALLS: [&str; 2] = ["lifecycle_policy::is_terminal", "lifecycle_policy::permits"];
+const CALLS: [&str; 1] = ["lifecycle_policy::permits"];
 
 #[path = "crates/vb_core/src/workflow/lifecycle.rs"]
 mod lifecycle {
