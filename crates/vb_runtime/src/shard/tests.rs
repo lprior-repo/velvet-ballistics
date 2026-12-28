@@ -37,3 +37,6 @@ include!("tests/tick_shard_tests.rs");
 
 #[path = "tests/submission_parity.rs"]
 mod submission_parity;
+
+#[cfg(all(test, not(kani)))]
+mod native_boundary_queue;
