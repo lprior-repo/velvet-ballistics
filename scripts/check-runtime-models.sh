@@ -452,6 +452,8 @@ INVARIANT InputSnapshot
 INVARIANT DecisionCorrectness
 INVARIANT RefusalAtomicity
 INVARIANT SuccessExactness
+INVARIANT HandlerScopeRespected
+INVARIANT RearmNeedsLoopEntryPC
 INVARIANT RearmOnlyASettledLoop
 PROPERTY Progress
 CFG
@@ -1109,9 +1111,9 @@ check_mutant GateLifecycle ApprovalMatchesTheGate 'approve ignores the binding' 
     's/^\( *\/\\ IF \)(kind = "Bound" \/\\ ~bindingOk)$/\1(FALSE)/'
 check_mutant GateLifecycle LateDecisionRefused 'a late decision reports success' \
     's/\[\] op = "ExpiredApprove" -> "DecisionAfterTimeout"/[] op = "ExpiredApprove" -> "Ok"/'
-check_mutant HandlerRearm RearmOnlyASettledLoop 'a handler outside the loop counts' \
+check_mutant HandlerRearm HandlerScopeRespected 'a handler outside the loop counts' \
     's/handler <= failed \\\/ handler > Control/handler <= failed/'
-check_mutant HandlerRearm RearmOnlyASettledLoop 'the program counter is not checked' \
+check_mutant HandlerRearm RearmNeedsLoopEntryPC 'the program counter is not checked' \
     's/^    \/\\ pcValue = Body$/    \/\\ TRUE/'
 check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer ends the run' \
     's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
