@@ -491,6 +491,8 @@ caller_mutant vb_storage/src/journal/startup_discovery.rs 'self.damage.is_some()
     describe 'damaged rows are not reported to the verdict'
 caller_mutant vb_core/src/workflow/plan_successors.rs 'next.get(), successor_found)' 'next.get(), true)' \
     plan_step_transition_allowed 'replay accepts any jump'
+caller_mutant vb_core/src/value_store/insert.rs 'self.symbols.push(value);' \
+    'self.symbols.push(Box::from("x"));' insert_symbol 'the arena stores the wrong symbol'
 caller_mutant vb_core/src/value_store.rs 'arena_cap::has_room(self.total_arena_count(), self.max_arena_entries)' \
     'arena_cap::has_room(0, self.max_arena_entries)' check_arena_cap 'the store counts no entry'
 caller_mutant vb_storage/src/journal/replay.rs 'Some(crate::codec::next_seq(expected_seq)?)' 'Some(event.seq())' \

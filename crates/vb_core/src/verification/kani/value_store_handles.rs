@@ -28,19 +28,3 @@ fn invalid_blob_handle_never_panics() {
     let id = BlobId::new(kani::any());
     assert!(matches!(store.blob(id), Err(CoreError::BlobOutOfBounds { blob }) if blob == id));
 }
-
-#[kani::proof]
-// At most eight insertions and nine bytes in "max_slots", plus loop exit.
-#[kani::unwind(10)]
-fn value_store_cap_enforcement_rejects_over_cap() {
-    let cap = 1 + kani::any::<u16>() % 8;
-    let mut store = ValueStore::with_max_slots(cap);
-    for _ in 0..cap {
-        assert!(store.insert_symbol("x").is_ok());
-    }
-    assert_eq!(store.total_arena_count(), u64::from(cap));
-    assert!(matches!(
-        store.insert_symbol("overflow"),
-        Err(CoreError::BudgetExceeded { budget: "max_slots", limit }) if limit == u64::from(cap)
-    ));
-}
