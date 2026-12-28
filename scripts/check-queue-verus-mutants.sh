@@ -146,6 +146,10 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant status_byte vb_storage/src/status_byte.rs \
+    '        _ => Header::Unknown(byte),' '        _ => Header::Finished,' 'unknown header becomes terminal'
+kernel_mutant status_byte vb_storage/src/status_byte.rs \
+    '    !custom || byte >= first_custom' '    !custom || byte > first_custom' 'reject first legal custom byte'
 kernel_mutant key_guard vb_storage/src/keys/key_guard.rs \
     '    run != 0' '    run > 1' 'run one is no longer usable'
 kernel_mutant retained_identity vb_storage/src/inputs/retained_identity.rs \
@@ -409,6 +413,8 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_storage/src/records/status.rs 'return RunHeaderStatusClass::Unknown(raw)' 'return RunHeaderStatusClass::Unknown(0)' classify 'discard unrecognized status'
+caller_mutant vb_storage/src/types/keys.rs 'matches!(self, Self::Other(_)),' 'false,' to_u8_checked 'permit custom state to impersonate submitted'
 caller_mutant vb_storage/src/keys/shape.rs 'key_guard::usable_run(run.get())' 'key_guard::usable_run(1)' require_non_zero_run 'zero-run key is emitted'
 caller_mutant vb_storage/src/keys/decode.rs 'let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 10..18)?);' 'let run_val = 1;' decode_storage_key 'status index invents a run'
 caller_mutant vb_storage/src/inputs/owned.rs 'retained(actual.get(), expected.get(),' 'retained(expected.get(), expected.get(),' require_retained_identity 'substitute expected run'

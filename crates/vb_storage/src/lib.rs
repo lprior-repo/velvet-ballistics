@@ -217,6 +217,7 @@ pub mod recovery;
 mod security_tests;
 pub mod slot_extra;
 pub mod snapshots;
+mod status_byte;
 #[cfg(test)]
 mod test_checks;
 #[cfg(test)]

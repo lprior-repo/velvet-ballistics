@@ -59,3 +59,6 @@ mod key_guard;
 
 #[path = "../../crates/vb_storage/src/journal/replay/push_limit.rs"]
 mod push_limit;
+
+#[path = "../../crates/vb_storage/src/status_byte.rs"]
+mod status_byte;
