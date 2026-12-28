@@ -22,7 +22,7 @@ fn test_frame(slot_count: u16) -> Result<crate::frame::RunFrame, String> {
 fn build_object_empty_fields_creates_empty_object() -> Result<(), String> {
     let mut store = ValueStore::new();
     let run = test_frame(1)?;
-    let obj = build_object(&mut store, &run, &[]).map_err(|e| e.to_string())?;
+    let (obj, _) = build_object_with_taint(&mut store, &run, &[]).map_err(|e| e.to_string())?;
     let fields = store.object(obj).map_err(|e| e.to_string())?;
     ensure_equal(fields.is_empty(), true)
 }
@@ -33,8 +33,9 @@ fn build_object_single_field_reads_correct_slot() -> Result<(), String> {
     let mut run = test_frame(2)?;
     run.write_slot(SlotIdx::new(0), SlotValue::I64(10))
         .map_err(|e| e.to_string())?;
-    let obj = build_object(&mut store, &run, &[(SymbolId::new(5), SlotIdx::new(0))])
-        .map_err(|e| e.to_string())?;
+    let (obj, _) =
+        build_object_with_taint(&mut store, &run, &[(SymbolId::new(5), SlotIdx::new(0))])
+            .map_err(|e| e.to_string())?;
     let fields = store.object(obj).map_err(|e| e.to_string())?;
     ensure_equal(fields.len(), 1)?;
     ensure_equal(
@@ -51,7 +52,7 @@ fn build_object_single_field_reads_correct_slot() -> Result<(), String> {
 fn build_object_rejects_out_of_bounds_slot() -> Result<(), String> {
     let mut store = ValueStore::new();
     let run = test_frame(1)?;
-    let result = build_object(&mut store, &run, &[(SymbolId::new(0), SlotIdx::new(5))]);
+    let result = build_object_with_taint(&mut store, &run, &[(SymbolId::new(0), SlotIdx::new(5))]);
     match result {
         Err(EngineError::SlotOutOfBounds { slot }) if slot == SlotIdx::new(5) => {
             ensure_equal(store.object_count(), 0)
@@ -126,7 +127,7 @@ fn build_object_with_taint_joins_derived_from_secret() -> Result<(), String> {
 fn build_list_empty_items_creates_empty_list() -> Result<(), String> {
     let mut store = ValueStore::new();
     let run = test_frame(1)?;
-    let list = build_list(&mut store, &run, &[]).map_err(|e| e.to_string())?;
+    let (list, _) = build_list_with_taint(&mut store, &run, &[]).map_err(|e| e.to_string())?;
     let items = store.list(list).map_err(|e| e.to_string())?;
     ensure_equal(items.is_empty(), true)
 }
@@ -137,7 +138,8 @@ fn build_list_single_item_reads_correct_slot() -> Result<(), String> {
     let mut run = test_frame(2)?;
     run.write_slot(SlotIdx::new(0), SlotValue::Bool(false))
         .map_err(|e| e.to_string())?;
-    let list = build_list(&mut store, &run, &[SlotIdx::new(0)]).map_err(|e| e.to_string())?;
+    let (list, _) =
+        build_list_with_taint(&mut store, &run, &[SlotIdx::new(0)]).map_err(|e| e.to_string())?;
     let items = store.list(list).map_err(|e| e.to_string())?;
     ensure_equal(items.len(), 1)?;
     ensure_equal(
@@ -156,7 +158,7 @@ fn build_list_preserves_order() -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     run.write_slot(SlotIdx::new(2), SlotValue::I64(3))
         .map_err(|e| e.to_string())?;
-    let list = build_list(
+    let (list, _) = build_list_with_taint(
         &mut store,
         &run,
         &[SlotIdx::new(2), SlotIdx::new(0), SlotIdx::new(1)],
@@ -181,7 +183,7 @@ fn build_list_preserves_order() -> Result<(), String> {
 fn build_list_rejects_out_of_bounds_slot_without_inserting() -> Result<(), String> {
     let mut store = ValueStore::new();
     let run = test_frame(1)?;
-    let result = build_list(&mut store, &run, &[SlotIdx::new(10)]);
+    let result = build_list_with_taint(&mut store, &run, &[SlotIdx::new(10)]);
     match result {
         Err(EngineError::SlotOutOfBounds { slot }) if slot == SlotIdx::new(10) => {
             ensure_equal(store.list_count(), 0)

@@ -8,9 +8,8 @@ use crate::value_store::ObjectField;
 use crate::workflow::{CompiledNode, CompiledNodeKind, CompiledWorkflow, WorkflowParts, node};
 
 use super::{ensure_equal, test_frame, test_store};
-use crate::engine::{
-    EngineSignal, StepBudget, build_list_impl, build_object_impl, run_until_blocked, step_once,
-};
+use crate::engine::object_list::{build_list_with_taint, build_object_with_taint};
+use crate::engine::{EngineSignal, StepBudget, run_until_blocked, step_once};
 
 #[test]
 fn set_chain_finishes_with_slot_value() -> Result<(), String> {
@@ -128,7 +127,7 @@ fn build_list_copies_slot_values_in_exact_item_order() -> Result<(), String> {
     run.write_slot(SlotIdx::new(2), SlotValue::Null)
         .map_err(|error| error.to_string())?;
 
-    let list = build_list_impl(
+    let (list, _) = build_list_with_taint(
         &mut store,
         &run,
         &[SlotIdx::new(1), SlotIdx::new(0), SlotIdx::new(2)],
@@ -157,7 +156,7 @@ fn build_object_preserves_field_order_and_first_duplicate_lookup() -> Result<(),
     let duplicate_key = SymbolId::new(7);
     let tail_key = SymbolId::new(9);
 
-    let object = build_object_impl(
+    let (object, _) = build_object_with_taint(
         &mut store,
         &run,
         &[
@@ -209,7 +208,7 @@ fn build_list_rejects_unreadable_item_slot_without_inserting() -> Result<(), Str
     let run = crate::RunFrame::new(RunId::new(34), StepIdx::new(0), 1, 1)
         .map_err(|error| error.to_string())?;
 
-    match build_list_impl(&mut store, &run, &[SlotIdx::new(1)]) {
+    match build_list_with_taint(&mut store, &run, &[SlotIdx::new(1)]) {
         Err(EngineError::SlotOutOfBounds { slot }) if slot == SlotIdx::new(1) => {
             ensure_equal(store.list_count(), 0)
         }
@@ -223,7 +222,7 @@ fn build_object_rejects_unreadable_field_slot_without_inserting() -> Result<(), 
     let run = crate::RunFrame::new(RunId::new(35), StepIdx::new(0), 1, 1)
         .map_err(|error| error.to_string())?;
 
-    match build_object_impl(&mut store, &run, &[(SymbolId::new(1), SlotIdx::new(1))]) {
+    match build_object_with_taint(&mut store, &run, &[(SymbolId::new(1), SlotIdx::new(1))]) {
         Err(EngineError::SlotOutOfBounds { slot }) if slot == SlotIdx::new(1) => {
             ensure_equal(store.object_count(), 0)
         }
