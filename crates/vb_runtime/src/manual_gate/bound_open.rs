@@ -9,12 +9,7 @@ pub(crate) fn check_bound_open(
     opened_at_ms: u64,
     requester: &ApproverId,
 ) -> Result<(), GateError> {
-    if !gate.is_structurally_valid() {
-        return Err(GateError::InvalidGate);
-    }
-    if !requester.is_valid() {
-        return Err(GateError::InvalidRequester);
-    }
+    super::evaluate::check_participants(gate.is_structurally_valid(), true, requester.is_valid())?;
     gate_deadline(&gate.gate, opened_at_ms)?;
     Ok(())
 }

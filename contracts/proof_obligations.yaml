@@ -1149,6 +1149,11 @@ verus_registry:
     verus: verification/verus/gate_replay.rs
     production: crates/vb_runtime/src/manual_gate/gate_replay.rs
 
+  - id: PO-VERUS-277
+    description: "Decision participant checks imply opening checks and preserve the first refusal."
+    verus: verification/verus/participants.rs
+    production: crates/vb_runtime/src/manual_gate/participants.rs
+
   - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs

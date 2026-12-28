@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel participants vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/participants.rs \
+    participants::check participants::submitted open_then_decide
 verify_kernel gate_replay vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/gate_replay.rs \
     gate_replay::opening gate_replay::separated gate_replay::delegated gate_replay::distinct gate_replay::terminal delegate_then_approve timeout_after_delegation
 verify_kernel receipt_shape vb_core/src/manual_gate.rs vb_core/src/manual_gate/receipt_shape.rs \
