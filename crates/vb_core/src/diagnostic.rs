@@ -738,18 +738,30 @@ pub fn symbolic_to_numeric(symbolic: &str) -> Option<u16> {
 }
 
 #[must_use]
-pub fn numeric_to_symbolic(numeric: u16) -> Option<&'static str> {
-    for entry in CODE_REGISTRY {
+pub const fn numeric_to_symbolic(numeric: u16) -> Option<&'static str> {
+    match numeric_entry(numeric) {
+        Some(entry) => Some(entry.symbolic),
+        None => None,
+    }
+}
+
+const fn numeric_entry(numeric: u16) -> Option<&'static CodeEntry> {
+    let mut entries = CODE_REGISTRY;
+    while let [entry, rest @ ..] = entries {
         if entry.numeric == numeric {
-            return Some(entry.symbolic);
+            return Some(entry);
         }
+        entries = rest;
     }
     None
 }
 
 #[must_use]
-pub fn numeric_to_symbolic_code(numeric: u16) -> Option<SymbolicCode> {
-    numeric_to_symbolic(numeric).map(SymbolicCode)
+pub const fn numeric_to_symbolic_code(numeric: u16) -> Option<SymbolicCode> {
+    match numeric_to_symbolic(numeric) {
+        Some(name) => Some(SymbolicCode(name)),
+        None => None,
+    }
 }
 
 #[must_use]
@@ -758,7 +770,7 @@ pub fn is_registered_symbolic(name: &str) -> bool {
 }
 
 #[must_use]
-pub fn is_registered_numeric(code: u16) -> bool {
+pub const fn is_registered_numeric(code: u16) -> bool {
     numeric_to_symbolic(code).is_some()
 }
 
@@ -875,12 +887,12 @@ impl DiagnosticCode {
     }
 
     #[must_use]
-    pub fn symbolic_code(self) -> Option<SymbolicCode> {
-        numeric_to_symbolic(self.0).map(SymbolicCode)
+    pub const fn symbolic_code(self) -> Option<SymbolicCode> {
+        numeric_to_symbolic_code(self.0)
     }
 
     #[must_use]
-    pub fn category(self) -> Option<CodeCategory> {
+    pub const fn category(self) -> Option<CodeCategory> {
         if !is_supported_code(self.0) {
             return None;
         }
@@ -996,11 +1008,9 @@ pub trait HasSymbolicCode {
 }
 
 #[must_use]
-pub fn category_from_numeric(numeric: u16) -> CodeCategory {
-    for entry in CODE_REGISTRY {
-        if entry.numeric == numeric {
-            return entry.category;
-        }
+pub const fn category_from_numeric(numeric: u16) -> CodeCategory {
+    if let Some(entry) = numeric_entry(numeric) {
+        return entry.category;
     }
     let [high_byte, _] = numeric.to_be_bytes();
     match high_byte {
@@ -1058,7 +1068,7 @@ fn pack_digits(
 }
 
 #[must_use]
-pub(crate) fn is_supported_code(code: u16) -> bool {
+pub(crate) const fn is_supported_code(code: u16) -> bool {
     is_registered_numeric(code)
 }
 
