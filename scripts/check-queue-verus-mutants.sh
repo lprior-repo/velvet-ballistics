@@ -309,7 +309,7 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     }' 'None => None,
     }' 'the last body value is lost'
 kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.rs \
-    'recorded.run_time == 0 || recorded.run_time > needed.run_time {' 'recorded.run_time > needed.run_time {' 'a run without a run time goes on'
+    '    if recorded.run_time == 0 || recorded.run_time > needed.run_time {' '    if recorded.run_time > needed.run_time {' 'a run without a run time goes on'
 kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
     '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::Keep)),' '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::One)),' 'a wait counts again where it ends'
 kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
