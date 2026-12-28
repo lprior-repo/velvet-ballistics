@@ -15,6 +15,7 @@ fileGroups:
     - 'fuzz/Cargo.lock'
     - 'fuzz/fuzz_targets/**/*'
     - 'fuzz/src/**/*'
+    - 'fuzz/tests/**/*'
   configs:
     - '.cargo/**/*'
     - '.moon/**/*'
@@ -243,27 +244,19 @@ tasks:
 
   test-integrity:
     command: 'bash scripts/check-test-integrity.sh'
+    # It compares every Rust file with the merge base, which no input can name: a cached pass
+    # would outlive a new base. The inputs only tell moon which changes make it run.
     inputs:
       - '@globs(sources)'
       - '@globs(tests)'
       - '@globs(configs)'
-      - 'scripts/check-test-integrity.rs'
-      - 'scripts/check_test_integrity_apply.rs'
-      - 'scripts/check_test_integrity_binary.rs'
-      - 'scripts/check_test_integrity_bypass_tests.rs'
-      - 'scripts/check_test_integrity_cases.rs'
-      - 'scripts/check_test_integrity_cases_rename.rs'
-      - 'scripts/check_test_integrity_commands.rs'
-      - 'scripts/check_test_integrity_diff.rs'
-      - 'scripts/check_test_integrity_fixture.rs'
-      - 'scripts/check_test_integrity_justification_tests.rs'
-      - 'scripts/check_test_integrity_justifications.rs'
-      - 'scripts/check_test_integrity_paths.rs'
-      - 'scripts/check_test_integrity_roots.rs'
-      - 'scripts/check_test_integrity_scan.rs'
-      - 'scripts/check-test-integrity.sh'
-      - '.moon/tasks/all.yml'
+      - 'docs/reviews/**/*'
+      - 'fuzz/**/*.rs'
+      - 'local/**/*.rs'
+      - 'verification/**/*.rs'
+      - '$TEST_INTEGRITY_BASE'
     options:
+      cache: false
       runInCI: true
 
   orphan-sources:

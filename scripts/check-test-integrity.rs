@@ -52,6 +52,7 @@ struct JustificationRecord {
 const JUSTIFICATIONS_REL: &str = "scripts/test-integrity-justifications.tsv";
 
 use check_test_integrity_apply::apply_justifications;
+use check_test_integrity_arguments::{Arguments, USAGE};
 use check_test_integrity_bypass_tests::{
     run_justification_bypass_tests, run_justification_lifecycle_tests,
 };
@@ -74,6 +75,7 @@ use check_test_integrity_roots::{
 use check_test_integrity_scan::{scan_changed_entry, scan_rename_pair};
 
 mod check_test_integrity_apply;
+mod check_test_integrity_arguments;
 mod check_test_integrity_assertions;
 mod check_test_integrity_base_cases;
 mod check_test_integrity_binary;
@@ -106,7 +108,9 @@ fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<(usize, Vec<Fin
     validate_base_revision(root, base, vcs)?;
     let entries = changed_files(root, base, vcs)?;
     if entries.is_empty() {
-        return Err(format!("no file differs from {base}, so nothing was compared"));
+        return Err(format!(
+            "no file differs from {base}, so nothing was compared"
+        ));
     }
     let renames = rename_pairs(root, base, vcs)?;
     let rename_old: BTreeSet<String> = renames.iter().map(|pair| pair.old_path.clone()).collect();
@@ -134,15 +138,14 @@ fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<(usize, Vec<Fin
     Ok((entries.len(), findings))
 }
 
-
 /// Findings that say something else than that assertions were lost.
 const OWN_KINDS: &[&str] = &["ConditionalTest", "NarrowedInput", "SkippedTest"];
 
 /// A file already reported for its exact assertions is not reported again for the same loss.
 fn add(findings: &mut Vec<Finding>, finding: Finding) {
-    let known = findings.iter_mut().find(|known| {
-        known.kind == "WeakenedAssertion" && known.path == finding.path
-    });
+    let known = findings
+        .iter_mut()
+        .find(|known| known.kind == "WeakenedAssertion" && known.path == finding.path);
     match known {
         Some(known) if !OWN_KINDS.contains(&finding.kind) => known.notes.extend(finding.notes),
         _ => findings.push(finding),
@@ -166,13 +169,15 @@ fn check(root: &Path, base: &str, vcs: Vcs) -> Result<i32, String> {
         eprintln!("test integrity: FAIL");
         for finding in &remaining {
             eprintln!("{}|{}|{}", finding.kind, finding.path, finding.detail);
-            finding.notes.iter().for_each(|note| eprintln!("    {note}"));
+            finding
+                .notes
+                .iter()
+                .for_each(|note| eprintln!("    {note}"));
         }
         eprintln!("Add equal-or-stronger replacement coverage or bead-linked justification.");
         Ok(1)
     }
 }
-
 
 fn self_test() -> i32 {
     let workspace_path = "crates/workspace_tests/tests/behavior.rs";
@@ -218,35 +223,30 @@ fn self_test() -> i32 {
     if all { 0 } else { 1 }
 }
 
-
-fn argument_value(args: &[String], flag: &str) -> Option<String> {
-    args.windows(2).find_map(|window| {
-        let first = window.first()?;
-        let second = window.get(1)?;
-        (first == flag).then(|| second.clone())
-    })
-}
-
-/// `--propose REVIEW BEAD` prints rows for the justification table and changes nothing.
-fn propose(root: &RootInfo, base: &str, args: &[String]) -> Result<i32, String> {
-    let at = args.iter().position(|arg| arg == "--propose").unwrap_or(args.len());
-    let [review, bead] = args.get(at.saturating_add(1)..).unwrap_or_default() else {
-        return Err("usage: --propose REVIEW BEAD, after every other argument".to_owned());
-    };
+/// Prints rows for the justification table and changes nothing.
+fn propose(root: &RootInfo, base: &str, review: &str, bead: &str) -> Result<i32, String> {
     let resolved = resolve_base_hash(&root.path, base, root.vcs)?;
     let (_, findings) = collect_findings(&root.path, base, root.vcs)?;
     let (_, open) = apply_justifications(&root.path, &resolved, &findings)?;
     let renames = rename_pairs(&root.path, base, root.vcs)?;
-    let rows = check_test_integrity_propose::rows(&root.path, &resolved, &open, &renames, review, bead)?;
+    let rows =
+        check_test_integrity_propose::rows(&root.path, &resolved, &open, &renames, review, bead)?;
     rows.iter().for_each(|row| println!("{row}"));
     Ok(0)
 }
 
 fn run() -> i32 {
-    let args = std::env::args().collect::<Vec<_>>();
-    if args.iter().any(|arg| arg == "--self-test") {
+    let words = std::env::args().skip(1).collect::<Vec<_>>();
+    if words == ["--self-test"] {
         return self_test();
     }
+    let arguments = match Arguments::parse(&words) {
+        Ok(arguments) => arguments,
+        Err(error) => {
+            eprintln!("{error}\n{USAGE}");
+            return 64;
+        }
+    };
     let root = match root_dir() {
         Ok(info) => info,
         Err(error) => {
@@ -254,12 +254,11 @@ fn run() -> i32 {
             return 64;
         }
     };
-    let checked = chosen_base(&root.path, argument_value(&args, "--base"), root.vcs)
-        .and_then(|base| {
-            if args.iter().any(|arg| arg == "--propose") {
-                propose(&root, &base, &args)
-            } else {
-                check(&root.path, &base, root.vcs)
+    let checked =
+        chosen_base(&root.path, arguments.base, root.vcs).and_then(|base| {
+            match &arguments.propose {
+                Some((review, bead)) => propose(&root, &base, review, bead),
+                None => check(&root.path, &base, root.vcs),
             }
         });
     match checked {

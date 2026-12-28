@@ -18,5 +18,5 @@ if ! TMPDIR="$ROOT/target/tmp" target/gate-tools/check-test-integrity --self-tes
   echo 'test integrity: the self-test failed' >&2
   exit 3
 fi
-[[ "${1:-}" == --self-test ]] && { echo 'test integrity: self-test passed'; exit 0; }
+[[ "$*" == --self-test ]] && { echo 'test integrity: self-test passed'; exit 0; }
 target/gate-tools/check-test-integrity "$@"

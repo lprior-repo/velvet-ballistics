@@ -15,8 +15,8 @@ pub(crate) fn root_dir() -> Result<RootInfo, String> {
     })
 }
 
-/// The revision to compare with. There is no fallback: a base that cannot be found,
-/// or that is the checked-out commit itself, would hide committed changes.
+/// The revision to compare with. A base that cannot be found is an
+/// error, because comparing with the checked-out commit itself would hide committed changes.
 pub(crate) fn chosen_base(
     root: &Path,
     argument: Option<String>,
@@ -35,15 +35,19 @@ pub(crate) fn chosen_base(
     merge_base(root)
 }
 
+/// Where the branch left main, or for a commit of main what main was before it.
 pub(crate) fn merge_base(root: &Path) -> Result<String, String> {
     let base = git_output(&["merge-base", "origin/main", "HEAD"], root)
         .map(|text| text.trim().to_owned())
         .map_err(|error| no_base(&format!("no merge base with origin/main ({error})")))?;
     let head = resolve_base_hash(root, "HEAD", Vcs::Git)?;
-    if base == head {
-        return Err(no_base("HEAD is already part of origin/main"));
+    if base != head {
+        return Ok(base);
     }
-    Ok(base)
+    let parent = git_output(&["rev-parse", "--verify", "--quiet", "HEAD^1"], root);
+    parent
+        .map(|text| text.trim().to_owned())
+        .map_err(|_| no_base("HEAD is part of origin/main and has no parent here"))
 }
 
 fn no_base(reason: &str) -> String {
