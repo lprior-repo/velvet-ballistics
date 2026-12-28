@@ -535,8 +535,8 @@ vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combi
 vb_validate	verification::kani_schema::step_doc_field_names_matches_input	2.57	no	default
 vb_validate	verification::kani_schema::validate_single_primitive_deterministic	28.426	no	default
 vb_validate	verification::kani_schema::validate_single_primitive_no_panic	71.325	no	default
-vb_validate	verification::kani_schema::validate_trigger_deterministic	519.69	no	default
-vb_validate	verification::kani_schema::validate_trigger_no_panic	178.67	no	default
+vb_validate	verification::kani_schema::validate_trigger_deterministic	30.999	no	default
+vb_validate	verification::kani_schema::validate_trigger_no_panic	11.993	no	default
 vb_validate	verification::kani_schema::validate_version_deterministic	267.73	no	default
 vb_validate	verification::kani_schema::validate_version_handles_empty_doc	0.807	no	default
 vb_validate	verification::kani_schema::validate_version_no_panic	67.44	no	default
