@@ -1,4 +1,4 @@
-measured	eea9173a8aa96fd6459fdb54085b85e179eb961f
+measured	ec252f189f7929ff3bbf52a9a4858ddd9ea01cd1
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_digest
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u16
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u32
