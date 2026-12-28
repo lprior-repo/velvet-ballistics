@@ -552,7 +552,7 @@ vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_different_events_dif
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_journal_key_bytes_valid	9.344	no	default
 vb_storage	kani_vb_vzcuf_ps009::kani_duplicate_ps009::check_same_event_same_encoding	2.553	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_run_id_mismatch	6.424	no	default
-vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_snapshot_digest_mismatch	971.29	no	default
+vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_snapshot_digest_mismatch	8.204	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_tail_run_mismatch	5.747	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_root_oob_rejected	5.664	no	default
 vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_symbol_oob_rejected	9.154	no	default
