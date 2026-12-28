@@ -327,7 +327,11 @@ fn evidence_collector_slot_written_typed_error_at_capacity() -> proptest::test_r
     let mut collector = EvidenceCollector::with_capacity(1);
     proptest::prop_assert_eq!(collector.push_step_started(StepIdx::new(0)), Ok(()));
     let err = collector
-        .push_slot_written(SlotIdx::new(0), SlotValue::I64(1))
+        .push_slot_written_with_taint(
+            SlotIdx::new(0),
+            SlotValue::I64(1),
+            vb_core::value::Taint::Clean,
+        )
         .err()
         .ok_or_else(|| {
             proptest::test_runner::TestCaseError::fail(
@@ -574,7 +578,11 @@ fn runtime_engine_error_debug_contains_variant_name() {
 fn evidence_collector_slot_written_preserves_slot_and_value()
 -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector.push_slot_written(SlotIdx::new(3), SlotValue::I64(99))?;
+    collector.push_slot_written_with_taint(
+        SlotIdx::new(3),
+        SlotValue::I64(99),
+        vb_core::value::Taint::Clean,
+    )?;
     let events = collector.drain();
     match events.first() {
         Some(EvidenceEvent::SlotWritten { slot, value, .. }) => {
@@ -592,7 +600,11 @@ fn evidence_collector_slot_written_preserves_slot_and_value()
 #[test]
 fn evidence_collector_slot_written_bool_value() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
-    collector.push_slot_written(SlotIdx::new(0), SlotValue::Bool(true))?;
+    collector.push_slot_written_with_taint(
+        SlotIdx::new(0),
+        SlotValue::Bool(true),
+        vb_core::value::Taint::Clean,
+    )?;
     let events = collector.drain();
     match events.first() {
         Some(EvidenceEvent::SlotWritten { value, .. }) => {
@@ -609,7 +621,11 @@ fn evidence_collector_slot_written_bool_value() -> proptest::test_runner::TestCa
 fn evidence_collector_mixed_events_in_order() -> proptest::test_runner::TestCaseResult {
     let mut collector = EvidenceCollector::new();
     collector.push_step_started(StepIdx::new(0))?;
-    collector.push_slot_written(SlotIdx::new(0), SlotValue::I64(1))?;
+    collector.push_slot_written_with_taint(
+        SlotIdx::new(0),
+        SlotValue::I64(1),
+        vb_core::value::Taint::Clean,
+    )?;
     collector.push_step_succeeded(StepIdx::new(0), Some(SlotIdx::new(0)))?;
     collector.push_step_started(StepIdx::new(1))?;
     collector.push_step_succeeded(StepIdx::new(1), None)?;
@@ -657,7 +673,11 @@ fn evidence_collector_zero_capacity_returns_typed_error_for_every_push() {
     );
     assert_eq!(collector.len(), 0);
     assert_eq!(
-        collector.push_slot_written(SlotIdx::new(0), SlotValue::I64(1)),
+        collector.push_slot_written_with_taint(
+            SlotIdx::new(0),
+            SlotValue::I64(1),
+            vb_core::value::Taint::Clean
+        ),
         Err(EngineError::EvidenceCapacityExceeded {
             step: StepIdx::ZERO,
             slot: SlotIdx::new(0),

@@ -3,15 +3,7 @@
 use vb_runtime::runtime::Runtime;
 
 use super::error::IpcServerError;
-use crate::server::{IpcServer, WorkflowResolver};
-
-pub fn serve_ipc(
-    server: &mut IpcServer,
-    runtime: &mut Runtime,
-    timeout: Option<std::time::Duration>,
-) -> Result<bool, IpcServerError> {
-    server.poll_once(runtime, timeout)
-}
+use crate::server::WorkflowResolver;
 
 use super::handlers::runs::handle_socket_submit;
 use super::handlers::{
@@ -76,18 +68,9 @@ pub fn dispatch_command_with_resolver(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tests::temp_socket_path;
     use std::num::NonZeroUsize;
-    use std::time::Duration;
     use vb_runtime::runtime::Runtime;
     use vb_runtime::shard::ShardConfig;
-
-    struct CleanupPath<'a>(&'a std::path::Path);
-    impl Drop for CleanupPath<'_> {
-        fn drop(&mut self) {
-            if let Err(_cleanup_error) = std::fs::remove_file(self.0) {}
-        }
-    }
 
     fn make_runtime() -> Result<Runtime, vb_runtime::RuntimeError> {
         let config = ShardConfig {
@@ -95,43 +78,6 @@ mod tests {
             ..ShardConfig::default()
         };
         Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
-    }
-
-    #[test]
-    fn serve_ipc_returns_true_when_server_should_continue() -> proptest::test_runner::TestCaseResult
-    {
-        let path = temp_socket_path("continue");
-        let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path)?;
-        let mut runtime = make_runtime()?;
-        server.set_test_poll_once_result(Ok(true));
-        let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-        proptest::prop_assert_eq!(result, Ok(true));
-        Ok(())
-    }
-
-    #[test]
-    fn serve_ipc_returns_false_on_shutdown() -> proptest::test_runner::TestCaseResult {
-        let path = temp_socket_path("shutdown");
-        let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path)?;
-        let mut runtime = make_runtime()?;
-        server.set_test_poll_once_result(Ok(false));
-        let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-        proptest::prop_assert_eq!(result, Ok(false));
-        Ok(())
-    }
-
-    #[test]
-    fn serve_ipc_propagates_poll_once_errors() -> proptest::test_runner::TestCaseResult {
-        let path = temp_socket_path("error");
-        let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path)?;
-        let mut runtime = make_runtime()?;
-        server.set_test_poll_once_result(Err(IpcServerError::TooManyClients));
-        let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-        proptest::prop_assert!(matches!(result, Err(IpcServerError::TooManyClients)));
-        Ok(())
     }
 
     #[test]

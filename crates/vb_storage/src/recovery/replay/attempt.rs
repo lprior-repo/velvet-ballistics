@@ -43,24 +43,6 @@ pub const fn replay_attempt_is_stale(attempt: Option<u16>, max_attempt: u16) -> 
 }
 
 #[must_use]
-pub const fn replay_event_has_state_effect(event: &JournalEvent) -> bool {
-    matches!(
-        event,
-        JournalEvent::StepStarted { .. }
-            | JournalEvent::ActionScheduled { .. }
-            | JournalEvent::ActionCompletedEvent { .. }
-            | JournalEvent::ActionFailedEvent { .. }
-            | JournalEvent::SlotWrittenEvent { .. }
-            | JournalEvent::AskTimedOutEvent { .. }
-    )
-}
-
-#[must_use]
-pub fn replay_event_is_stale_state_effect(event: &JournalEvent, max_attempt: u16) -> bool {
-    replay_event_has_state_effect(event) && replay_attempt_is_stale(event.attempt(), max_attempt)
-}
-
-#[must_use]
 pub const fn replay_step_order_diverges(previous: Option<StepIdx>, current: StepIdx) -> bool {
     let previous = match previous {
         Some(step) => Some(step.get()),

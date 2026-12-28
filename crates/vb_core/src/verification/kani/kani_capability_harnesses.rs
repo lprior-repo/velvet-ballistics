@@ -111,44 +111,11 @@ mod kani_capability_harnesses {
 }
 
 mod integration_cases {
-    use crate::action::{
-        IdempotencyViolation, RetrySafety, SideEffect, validate_idempotency_key_ingredients,
-        verify_idempotency,
-    };
+    use crate::action::{IdempotencyViolation, validate_idempotency_key_ingredients};
     use crate::capability::{Capability, CapabilitySet};
     use crate::frame::RunFrame;
     use crate::ids::{ActionId, RunId, SlotIdx, StepIdx};
     use crate::value::{SlotValue, Taint};
-
-    #[kani::proof]
-    // Two frame entries plus loop exit. Empty keys never read frame contents.
-    #[kani::unwind(3)]
-    fn kani_idempotency_determinism() {
-        // verify_idempotency reads only side_effect and retry_safety. Both remain symbolic.
-        let contract = crate::kani_idempotency_gates::symbolic_contract_no_caps();
-
-        let frame = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 2);
-        let frame = match frame {
-            Ok(frame) => frame,
-            Err(_) => unreachable!("valid frame dimensions"),
-        };
-
-        let key_slots: [SlotIdx; 0] = [];
-        let r1 = verify_idempotency(&contract, &key_slots, &frame);
-        if contract.side_effect == SideEffect::None || contract.retry_safety == RetrySafety::Safe {
-            assert!(r1.is_ok());
-        } else {
-            assert_eq!(
-                r1,
-                Err(IdempotencyViolation::MissingKey(contract.side_effect))
-            );
-        }
-        let r2 = verify_idempotency(&contract, &key_slots, &frame);
-        kani::assert(
-            r1 == r2,
-            "verify_idempotency must be deterministic for same inputs",
-        );
-    }
 
     #[kani::proof]
     // Four initialized slots, four key slots and the exit check.

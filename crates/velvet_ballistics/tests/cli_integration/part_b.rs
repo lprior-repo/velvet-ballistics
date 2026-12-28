@@ -318,7 +318,7 @@ fn core_workflow_rejects_invalid_jump_target() {
         None,
     );
     let parts = minimal_parts(Box::from([node]));
-    let result = vb_core::engine::validate_transition_target(&parts);
+    let result = vb_core::engine::validate_compiled_workflow(&parts);
     assert!(result.is_err(), "invalid jump target should fail");
 }
 

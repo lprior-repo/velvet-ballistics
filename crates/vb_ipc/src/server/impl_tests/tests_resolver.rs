@@ -17,26 +17,6 @@ use super::{WorkflowResolutionError, WorkflowResolver};
 use crate::SubmitRunPayload;
 
 #[test]
-fn serve_ipc_with_none_timeout_returns_ok_when_client_connected()
--> proptest::test_runner::TestCaseResult {
-    let path = temp_socket_path("serve_none_timeout");
-    let _cleanup = CleanupPath(&path);
-    let mut server = IpcServer::bind(&path)?;
-    let mut runtime = make_runtime()?;
-
-    let _client = make_client(&path)?;
-
-    let result = serve_ipc(&mut server, &mut runtime, None);
-
-    proptest::prop_assert_eq!(
-        result,
-        Ok(true),
-        "serve_ipc with None timeout should succeed and return continue"
-    );
-    Ok(())
-}
-
-#[test]
 fn serve_ipc_with_resolver_none_timeout_none_resolver_returns_ok_when_client_connected()
 -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("serve_ipc_resolver_none");

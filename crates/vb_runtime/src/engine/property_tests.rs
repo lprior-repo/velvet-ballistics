@@ -31,7 +31,11 @@ fn evidence_collector_zero_capacity_returns_typed_error_for_every_push() {
         })
     );
     assert_eq!(
-        collector.push_slot_written(SlotIdx::ZERO, SlotValue::I64(42)),
+        collector.push_slot_written_with_taint(
+            SlotIdx::ZERO,
+            SlotValue::I64(42),
+            vb_core::value::Taint::Clean
+        ),
         Err(vb_core::EngineError::EvidenceCapacityExceeded {
             step: StepIdx::ZERO,
             slot: SlotIdx::ZERO,

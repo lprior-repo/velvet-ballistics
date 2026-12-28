@@ -101,14 +101,6 @@ impl EvidenceCollector {
         Ok(())
     }
 
-    pub fn push_slot_written(
-        &mut self,
-        slot: SlotIdx,
-        value: SlotValue,
-    ) -> Result<(), EngineError> {
-        self.push_slot_written_with_taint(slot, value, Taint::Clean)
-    }
-
     pub fn push_slot_written_with_taint(
         &mut self,
         slot: SlotIdx,

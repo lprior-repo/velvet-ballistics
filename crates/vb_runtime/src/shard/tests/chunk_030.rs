@@ -217,11 +217,12 @@ fn shard_tick_returns_false_when_shutting_down_and_queue_empty()
 }
 
 #[test]
-fn shard_drain_for_shutdown_clears_queue_and_shuts_down() -> proptest::test_runner::TestCaseResult {
+fn shard_drain_pending_and_shutdown_clears_queue_and_shuts_down()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);
     proptest::prop_assert_eq!(shard.command_queue_len(), 0);
     Ok(())

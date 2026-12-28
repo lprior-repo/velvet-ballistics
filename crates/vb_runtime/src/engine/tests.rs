@@ -12,13 +12,9 @@ use vb_core::value::SlotValue;
 use crate::engine::{
     EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeEngineError, RuntimeSignal,
     compute_idempotency_key, drive_deterministic_full, execute_do, execute_do_without_contract,
-    execute_error_handler, execute_retry_check, resolve_contract, resume_action_outcome,
+    execute_retry_check, resolve_contract,
 };
-use vb_core::action::ActionFailure;
-use vb_core::action::ActionFailureCode;
-use vb_core::action::ActionOutcome;
 use vb_core::action::ActionTicket;
-use vb_core::action::RetryPolicy as VbRetryPolicy;
 use vb_core::capability::CapabilitySet;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ActionId, ConstIdx, RunId, SeqNo, SlotIdx, StepIdx};

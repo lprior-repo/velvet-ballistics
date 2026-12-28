@@ -336,7 +336,6 @@ fn replay_only_passes_admission_but_never_live_dispatch() -> Result<(), Box<dyn 
             boundary: CompatBoundary::SdkAbi,
         })
     );
-    check_condition!(decision.authorize_replay().is_ok());
     Ok(())
 }
 
@@ -484,7 +483,6 @@ fn sdk_absent_and_future_metadata_fail_closed() {
     assert_eq!(absent.boundary, CompatBoundary::SdkAbi);
     assert!(absent.blocks_dispatch());
     assert!(absent.authorize_live_effect().is_err());
-    assert!(absent.authorize_replay().is_err());
     for future in [2, 99, u16::MAX] {
         let inputs = CompatInputs {
             boundary: CompatBoundary::SdkAbi,
@@ -531,7 +529,6 @@ fn gate_run_start_blocks_journaled_replay_only_and_migration()
         ),
         "journaled replay-only decision must block run start"
     );
-    check_condition!(replay_only.authorize_replay().is_ok());
     let migration_run = RunId::new(32);
     check_condition!(
         super::gate_admission(

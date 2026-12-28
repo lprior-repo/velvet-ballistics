@@ -22,18 +22,6 @@ impl Shard {
         self.frame_pools.release(frame);
     }
 
-    pub fn drain_for_shutdown(&mut self) -> RuntimeResult<()> {
-        self.command_queue.require_unfenced()?;
-        let limit = self.command_queue.capacity();
-        for _ in 0..limit {
-            if self.control.shutting_down || !self.serve_command()? {
-                self.clear_pending_timers();
-                return Ok(());
-            }
-        }
-        Err(RuntimeError::ShutdownInProgress)
-    }
-
     pub fn drain_pending_and_shutdown(&mut self) -> RuntimeResult<()> {
         let _drain = self.quiesce_for_shutdown()?;
         self.clear_pending_timers();

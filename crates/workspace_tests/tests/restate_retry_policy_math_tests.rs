@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use proptest::prelude::*;
-use vb_runtime::engine::{RetryCursor, RetryPolicy, RetryPolicyLimits, RetryPolicyMathError};
+use vb_runtime::engine::{RetryCursor, RetryPolicy, RetryPolicyMathError};
 
 const PROOF_MAX_INTERVAL_MS: u64 = u64::MAX;
 
@@ -33,28 +33,6 @@ fn policy_strategy() -> impl Strategy<Value = (RetryPolicy, u64)> {
 
 proptest! {
     #[test]
-    fn invalid_raw_policy_is_rejected(raw in any::<u16>(), resource in prop::option::of(1u16..=u16::MAX)) {
-        let limit = resource.map_or(u16::MAX, |value| value);
-        let policy = RetryPolicy {
-            max_attempts: raw,
-            base_delay_ms: 0,
-            exponential_backoff: false,
-        };
-        let result = policy.validate_against(RetryPolicyLimits { max_attempts: limit, max_interval_ms: 0 });
-        if raw == 0 || resource.is_some_and(|limit| raw > limit) {
-            prop_assert!(matches!(
-                result,
-                Err(RetryPolicyMathError::ZeroMaxAttempts | RetryPolicyMathError::MaxAttemptsExceeded)
-            ));
-        } else {
-            prop_assert_eq!(result, Ok(policy));
-            if let Some(limit) = resource {
-                prop_assert!(raw <= limit);
-            }
-        }
-    }
-
-    #[test]
     fn attempts_are_one_based(attempt in any::<u16>(), max_attempts in 1u16..=u16::MAX) {
         let policy = RetryPolicy { max_attempts, base_delay_ms: 0, exponential_backoff: false };
         let result = policy.delay_for_attempt(PROOF_MAX_INTERVAL_MS, attempt);
@@ -80,28 +58,6 @@ proptest! {
             }
         } else {
             prop_assert_eq!(left, Err(RetryPolicyMathError::AttemptExceeded));
-        }
-    }
-
-    #[test]
-    fn fast_forward_matches_repeated_next((policy, max_interval_ms) in policy_strategy(), count in 0u16..=512) {
-        let start = policy.initial_cursor().map_err(|error| {
-            proptest::test_runner::TestCaseError::fail(format!(
-                "policy_strategy must yield valid policies, initial_cursor error: {error:?}"
-            ))
-        })?;
-        let fast = policy.fast_forward_cursor(max_interval_ms, start, count);
-        let repeated = (0..count).try_fold(start, |cursor, _| {
-            if cursor.exhausted {
-                Ok(cursor)
-            } else {
-                policy.next_cursor(max_interval_ms, cursor)
-            }
-        });
-        prop_assert_eq!(fast, repeated);
-        prop_assert_eq!(policy.fast_forward_cursor(max_interval_ms, start, 0), Ok(start));
-        if let Ok(cursor) = fast {
-            prop_assert!(cursor.attempt <= policy.max_attempts);
         }
     }
 }

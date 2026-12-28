@@ -1,4 +1,4 @@
-use super::contract::{ActionContract, Idempotency, IdempotencyViolation, RetrySafety, SideEffect};
+use super::contract::{ActionContract, Idempotency, IdempotencyViolation};
 use super::error::ActionError;
 use super::payload::{ActionOutcome, ActionOutputReady};
 use crate::frame::RunFrame;
@@ -51,41 +51,6 @@ pub fn validate_idempotency_key_ingredients(
             Some(next) => next,
             None => break,
         };
-    }
-    Ok(())
-}
-
-pub fn verify_idempotency(
-    action: &ActionContract,
-    key_slots: &[SlotIdx],
-    frame: &RunFrame,
-) -> Result<(), IdempotencyViolation> {
-    if action.side_effect == SideEffect::None {
-        return Ok(());
-    }
-    match action.retry_safety {
-        RetrySafety::Safe => Ok(()),
-        RetrySafety::KeyRequired => {
-            if key_slots.is_empty() {
-                return Err(IdempotencyViolation::MissingKey(action.side_effect));
-            }
-            validate_idempotency_key_ingredients(key_slots, frame)
-        }
-        RetrySafety::Unsafe => Err(IdempotencyViolation::MissingKey(action.side_effect)),
-    }
-}
-
-pub fn validate_action_dispatch(
-    _contract: &ActionContract,
-    frame: &RunFrame,
-    input_slot: SlotIdx,
-    output_slot: SlotIdx,
-) -> Result<(), ActionError> {
-    if frame.read_slot(input_slot).is_err() {
-        return Err(ActionError::DispatchFailed);
-    }
-    if output_slot.as_usize() >= usize::from(frame.slot_count()) {
-        return Err(ActionError::DispatchFailed);
     }
     Ok(())
 }

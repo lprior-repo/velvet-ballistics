@@ -148,7 +148,7 @@ fn bh_shd_04_find_error_handler_linear_scan_fallback() -> proptest::test_runner:
 }
 
 #[test]
-fn bh_shd_05_drain_for_shutdown_processes_all_queued_commands()
+fn bh_shd_05_drain_pending_and_shutdown_processes_all_queued_commands()
 -> proptest::test_runner::TestCaseResult {
     let config = ShardConfig {
         command_queue_capacity: 8,
@@ -161,7 +161,7 @@ fn bh_shd_05_drain_for_shutdown_processes_all_queued_commands()
     let mut shard = Shard::new(config)?;
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    let result = shard.drain_for_shutdown();
+    let result = shard.drain_pending_and_shutdown();
     proptest::prop_assert_eq!(result, Ok(()));
     proptest::prop_assert!(shard.is_shutting_down());
     Ok(())
