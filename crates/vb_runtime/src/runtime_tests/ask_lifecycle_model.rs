@@ -78,7 +78,7 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
     Ok((server, reply))
 }
 
-fn answer(server: &Server) -> Check<&'static str> {
+fn answer(server: &Server, told: bool) -> Check<&'static str> {
     let value = SlotValue::I64(42);
     let answer = AskAnswer {
         ticket: server.ticket,
@@ -87,7 +87,12 @@ fn answer(server: &Server) -> Check<&'static str> {
         taint: Taint::Clean,
         encoded_len: encoded_len(&value),
     };
-    match server.runtime.answer_ask_from_ipc(answer) {
+    let reply = if told {
+        server.runtime.answer_ask(answer)
+    } else {
+        server.runtime.answer_ask_from_ipc(answer)
+    };
+    match reply {
         Ok(()) => Ok("Accepted"),
         Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) => Ok("Refused"),
         Err(error) => Err(error.into()),
@@ -119,12 +124,13 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
     let (instant, wall) = server.clock;
     with_test_time(instant, Some(wall), || {
         let reply = match op {
-            "answer" => answer(&server)?,
+            "answer" | "told" => answer(&server, op == "told")?,
             "expire" => "-",
-            "tick" => {
-                assert_eq!(server.runtime.tick_all(), Ok(true));
-                "Ok"
-            }
+            "tick" => match server.runtime.tick_all() {
+                Ok(true) => "Ok",
+                Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) => "Closed",
+                other => return Err(format!("unexpected tick {other:?}").into()),
+            },
             "crash" => {
                 let (restarted, reply) = restart(server)?;
                 server = restarted;
@@ -140,6 +146,6 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 #[test]
 fn ask_lifecycle_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/ask_lifecycle.txt");
-    assert_eq!(replay(rows, asking_server, step)?, 180);
+    assert_eq!(replay(rows, asking_server, step)?, 360);
     Ok(())
 }

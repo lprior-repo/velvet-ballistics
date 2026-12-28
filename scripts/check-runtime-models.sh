@@ -285,6 +285,7 @@ INVARIANTS
     DispatchSafety
     DispatchBeforeCommit
     TerminalConsistency
+    FenceGuardsOpenTicket
 PROPERTY
     RefusalPreservesDurability
     RepeatedRefusalPreservesState
@@ -665,10 +666,10 @@ SPECIFICATION Spec
 INVARIANTS TypeOK WhatIsWrittenIsRead ActivatedRunsRecover NoDoubtfulRow
 CFG
 
-check_model AskLifecycle 713 705 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
+check_model AskLifecycle 1426 1410 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK OneOutcome AcknowledgedAnswerIsSettled OpenAskStaysAnswerable
-PROPERTY DueAskSettles
+PROPERTIES LateAnswerIsHarmless DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
@@ -676,6 +677,13 @@ check_model DelayedRetry 397 394 vb_runtime/tests/fixtures/delayed_retry.txt <<'
 SPECIFICATION Spec
 INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model HandlerSchedule 408 408 vb_runtime/tests/fixtures/handler_schedule.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK HeldByItsRow HandedOverOnce ScheduleIsLed
+PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
@@ -788,7 +796,27 @@ check_mutant StepState OpenStepCanFinish 'a waiting step can never run again' \
 check_mutant AskLifecycle OneOutcome 'an answer queued before the timeout is applied after it' \
     '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF TRUE/'
 check_mutant AskLifecycle DueAskSettles 'a due ask is never served' \
-    's/ServeAnswer \\\/ ServeTimer \\\/ ServeNothing/ServeAnswer \\\/ (queued = 0 \/\\ UNCHANGED <<run, queued, due, rows>>)/'
+    "s/ServeAnswer \\\\\/ ServeTimer \\\\\/ ServeNothing/ServeAnswer \\\\\/ (queued = 0 \/\\\\ UNCHANGED <<run, queued, due, rows>> \/\\\\ reply' = \"Ok\")/"
+check_mutant AskLifecycle LateAnswerIsHarmless 'an answer that came too late over the socket is an error' \
+    "s/reply' = (IF door = \"told\" THEN \"Closed\" ELSE \"Ok\")/reply' = \"Closed\"/"
+check_mutant AskLifecycle AcknowledgedAnswerIsSettled 'an answer that is served at the deadline is dropped' \
+    '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF run = "Asking" \/\\ ~due/'
+check_mutant ActionBoundary FenceGuardsOpenTicket 'the token of a run that ended stays' \
+    "s/\/\\\\ fence' = refuse \/\\\\ UNCHANGED retries/\/\\\\ fence' = fence \/\\\\ UNCHANGED retries/"
+check_mutant ActionBoundary DispatchBeforeCommit 'a ticket is handed out without its row' \
+    's/IF refuse THEN header ELSE header \\o "S",/header,/'
+check_mutant ActionBoundary TerminalConsistency 'a failed run has no retry checkpoint' \
+    's/IF success THEN "C" ELSE "FK"/IF success THEN "C" ELSE "F"/'
+check_mutant ActionBoundary DispatchSafety 'a refused outcome drops the ticket' \
+    "s/pending' = refuse \/\\\\ fence/pending' = FALSE \/\\\\ fence/"
+check_mutant HandlerSchedule HandedOverOnce 'a second drive starts the handler again' \
+    's/^Handed == \[rows EXCEPT !.started = 1/Handed == [rows EXCEPT !.started = @ + 1/'
+check_mutant HandlerSchedule HeldByItsRow 'a refused schedule leaves its ticket or timer' \
+    "s/reply' = \"Refused\"\$/reply' = \"Refused\" \/\\\\ held' = TRUE/; s/UNCHANGED <<held, rows, ended>>/UNCHANGED <<rows, ended>>/"
+check_mutant HandlerSchedule ScheduleIsLed 'the schedule is written without the start of its step' \
+    's/!.started = 1, !.deadline/!.deadline/'
+check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
+    's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
 check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
     "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
 check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \
