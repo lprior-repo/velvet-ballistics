@@ -7,6 +7,7 @@ The goal: every state change is a TLA+ action that is replayed on the real code,
 The commit that adds this file. It holds Claude's last batch and the slice 5 work of Lewis's agents.
 
 - Tests: 541 programs, 19,719 passed, 1 failed in the last full run. The one was a checksum that asks for a review when replay code changes; it is reviewed, updated and passes. The recorded answers of recovery did not change.
+- The top folders `fixtures`, `evidence`, `schemas`, `.beads` and others were deleted on main in the evening. One test read `fixtures/vb_5xs4_sources`, so the workspace tests no longer compiled. Its files now lie next to the test. After that the crates that could use those folders ran again: 398 programs, none failed.
 - All 201 Verus proofs verify, and all 187 pinned uses of proved functions match production.
 - All TLA+ models pass with their planted bugs, and so does Flux.
 - Clippy and the source gates pass, except the ones named below.
@@ -34,7 +35,7 @@ The work list `velvet-ballistics-work-list.xlsx` has every item with place, fix 
 
 ## What is stuck or red
 
-- `check-source-length.sh` is red: about 30 functions over 25 lines and 25 files over 300. Nobody owns this. Split them when no other branch touches the same files.
+- `check-source-length.sh` is red: about 30 functions over 25 lines and 25 files over 300. Nobody owns this. Its list of exceptions, `.config/source-length-exceptions.txt`, was deleted as well. Split them when no other branch touches the same files.
 - `check-test-integrity.sh --base <old main>` names changed tests that have no approval row. The reviews judged them; the rows are tied to one base commit and end with it.
 - No hosted workflow runs any check. Everything was run by hand on a machine with two processors. The `ci` task of moon was never run as a whole.
 - A journal of an older build that ends exactly between a failed action and its handler is still set aside. New journals cannot end there.

@@ -4,7 +4,7 @@ use super::*;
 fn mutant_kills_assertion_only_applies_to_open_loop() {
     let file = candidate_file("tests/non_assertion_for_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/non_assertion_for_loop.txt").to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/non_assertion_for_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -25,8 +25,7 @@ fn mutant_kills_assertion_only_applies_to_open_loop() {
 fn mutant_kills_assertion_requires_open_matching_loop() {
     let file = candidate_file("tests/assertion_after_closed_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/assertion_after_closed_loop.txt")
-            .to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/assertion_after_closed_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -47,7 +46,7 @@ fn mutant_kills_assertion_requires_open_matching_loop() {
 fn mutant_kills_non_assertion_lines_not_counted() {
     let file = candidate_file("tests/non_assertion_for_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/non_assertion_for_loop.txt").to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/non_assertion_for_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -68,7 +67,7 @@ fn mutant_kills_non_assertion_lines_not_counted() {
 fn mutant_kills_assertion_scope_line_matching() {
     let file = candidate_file("tests/safe_case_labeled_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/safe_case_labeled_loop.txt").to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/safe_case_labeled_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -92,7 +91,7 @@ fn mutant_kills_assertion_scope_line_matching() {
 fn mutant_kills_multiple_assertions_count_exactly() {
     let file = candidate_file("tests/two_assertions_for_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/two_assertions_for_loop.txt").to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/two_assertions_for_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -113,7 +112,7 @@ fn mutant_kills_multiple_assertions_count_exactly() {
 fn mutant_kills_single_assertion_count_nonzero() {
     let file = candidate_file("tests/inline_single_case_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/inline_single_case_loop.txt").to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/inline_single_case_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -137,13 +136,11 @@ fn mutant_kills_single_assertion_count_nonzero() {
 fn mutant_kills_label_evidence_requires_behavior_and_case_tokens() {
     let behavior_file = candidate_file("tests/behavior_without_case_for_loop.rs");
     let behavior_text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/behavior_without_case_for_loop.txt")
-            .to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/behavior_without_case_for_loop.txt").to_owned(),
     );
     let case_file = candidate_file("tests/case_without_behavior_for_loop.rs");
     let case_text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/case_without_behavior_for_loop.txt")
-            .to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/case_without_behavior_for_loop.txt").to_owned(),
     );
 
     let behavior_result = scan_test_file(behavior_file, behavior_text);
@@ -175,7 +172,7 @@ fn mutant_kills_label_evidence_requires_behavior_and_case_tokens() {
 fn mutant_kills_inline_single_case_exception_detection() {
     let file = candidate_file("tests/inline_single_case_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/inline_single_case_loop.txt").to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/inline_single_case_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -199,7 +196,7 @@ fn mutant_kills_inline_single_case_exception_detection() {
 fn mutant_kills_inline_single_case_requires_one_assertion_and_inline_shape() {
     let file = candidate_file("tests/inline_multi_case_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/inline_multi_case_loop.txt").to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/inline_multi_case_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);

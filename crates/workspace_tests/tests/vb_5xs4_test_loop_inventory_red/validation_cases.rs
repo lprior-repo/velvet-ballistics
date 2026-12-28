@@ -207,8 +207,7 @@ fn mutant_kills_first_party_test_rs_rejects_crate_source_outside_tests_directory
 fn mutant_kills_nested_scope_closure() {
     let file = candidate_file("tests/assertion_after_closed_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/assertion_after_closed_loop.txt")
-            .to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/assertion_after_closed_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);

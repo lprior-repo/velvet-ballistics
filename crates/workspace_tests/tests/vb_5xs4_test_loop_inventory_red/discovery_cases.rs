@@ -76,7 +76,7 @@ fn discover_returns_workspace_unreadable_when_root_marker_is_unreadable() {
 fn scan_returns_table_loop_pattern_when_for_loop_contains_unlabeled_assertion() {
     let file = candidate_file("tests/weak_table_loop_missing_case_label.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/weak_table_loop_missing_case_label.txt")
+        include_str!("../fixtures/vb_5xs4_sources/weak_table_loop_missing_case_label.txt")
             .to_owned(),
     );
 
@@ -98,10 +98,8 @@ fn scan_returns_table_loop_pattern_when_for_loop_contains_unlabeled_assertion() 
 fn scan_returns_iterator_loop_pattern_when_for_each_contains_assertion() {
     let file = candidate_file("tests/weak_iterator_for_each_missing_behavior.rs");
     let text = SourceText::Text(
-        include_str!(
-            "../../../../fixtures/vb_5xs4_sources/weak_iterator_for_each_missing_behavior.txt"
-        )
-        .to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/weak_iterator_for_each_missing_behavior.txt")
+            .to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -121,9 +119,8 @@ fn scan_returns_iterator_loop_pattern_when_for_each_contains_assertion() {
 #[test]
 fn scan_returns_two_patterns_when_source_contains_nested_loops() {
     let file = candidate_file("tests/nested_loops.rs");
-    let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/nested_loops.txt").to_owned(),
-    );
+    let text =
+        SourceText::Text(include_str!("../fixtures/vb_5xs4_sources/nested_loops.txt").to_owned());
 
     let result = scan_test_file(file, text);
 
@@ -168,8 +165,7 @@ fn scan_returns_invalid_utf8_when_source_text_is_invalid() {
 fn scan_returns_parse_failed_when_source_is_unrecoverable_rust() {
     let file = candidate_file("tests/malformed_rust_unrecoverable.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/malformed_rust_unrecoverable.txt")
-            .to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/malformed_rust_unrecoverable.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
@@ -205,8 +201,7 @@ fn scan_returns_file_read_failed_when_source_text_records_read_failure() {
 fn scan_returns_unsupported_generated_source_when_source_location_is_untraceable() {
     let file = candidate_file("tests/untraceable_generated_loop.rs");
     let text = SourceText::Text(
-        include_str!("../../../../fixtures/vb_5xs4_sources/untraceable_generated_loop.txt")
-            .to_owned(),
+        include_str!("../fixtures/vb_5xs4_sources/untraceable_generated_loop.txt").to_owned(),
     );
 
     let result = scan_test_file(file, text);
