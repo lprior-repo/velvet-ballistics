@@ -58,7 +58,7 @@ fn waiting_for_action() -> Check<Server> {
 fn restart(server: Server) -> Check<Server> {
     let Server { dir, db, runtime } = server;
     drop(runtime);
-    drop(db);
+    crate::runtime::power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir)?;
     runtime.recover_and_resume(RUN)?;
     assert_eq!(runtime.tick_all(), Ok(true));

@@ -11,6 +11,8 @@ mod artifact;
 mod events;
 #[path = "prefix/identity.rs"]
 mod identity;
+#[path = "prefix/order.rs"]
+mod order;
 #[path = "prefix/trailing.rs"]
 mod trailing;
 
@@ -77,7 +79,7 @@ fn pristine_events(
     events: &[JournalEvent],
 ) -> RuntimeResult<PristinePrefix> {
     let prefix = events::parse(run, events)?;
-    let trailing = trailing::parse(run, prefix.trailing, prefix.budgeted)?;
+    let trailing = trailing::parse(run, prefix.trailing, prefix.seen)?;
     let journal_bytes_written = crate::recovery::recover_journal_bytes_written(events)?;
     let compatibility = prefix
         .trailing

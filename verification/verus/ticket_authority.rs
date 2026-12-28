@@ -49,6 +49,35 @@ fn serve(rows: &[Row], run_attempt: u16) -> (newest: u16)
     newest
 }
 
+/// One pass of a step that runs `action`, under any results for it: a result
+/// closes the step, and then it no longer runs. One result at most is taken,
+/// and it names the action of the step.
+fn close_once(results: &[(u16, u16, u16)], action: u16, attempt: u16, run_attempt: u16) -> (out: Option<usize>)
+    ensures out matches Some(at) ==> at < results@.len() && results@[at as int].0 == action
+        && results@[at as int].1 == attempt,
+{
+    let mut runs = true;
+    let mut taken: Option<usize> = None;
+    let mut i: usize = 0;
+    while i < results.len()
+        invariant
+            i <= results@.len(), taken is Some ==> !runs,
+            taken matches Some(at) ==> at < i && results@[at as int].0 == action
+                && results@[at as int].1 == attempt,
+        decreases results@.len() - i,
+    {
+        let (named, of_attempt, capacity) = results[i];
+        let verdict = ticket_kernel::judge_attempt(run_attempt, run_attempt, of_attempt, capacity, attempt);
+        if matches!(verdict, AttemptVerdict::Current) && ticket_kernel::closes_step(runs, Some(action), named) {
+            assert(taken is None);
+            taken = Some(i);
+            runs = false;
+        }
+        i += 1;
+    }
+    taken
+}
+
 /// A ticket is called stale only when it lies behind the pending one, never
 /// for being equal to it or ahead of it, and never for another step's work.
 fn stale_is_behind(ticket: Invocation, pending: Invocation) -> (out: (bool, bool))

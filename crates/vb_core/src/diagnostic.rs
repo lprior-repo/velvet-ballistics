@@ -768,6 +768,7 @@ pub struct SymbolicCode(&'static str);
 
 impl SymbolicCode {
     pub const INTERNAL_INVARIANT: Self = Self("INTERNAL_INVARIANT_VIOLATION");
+    pub const MISSING_REQUIRED_FIELD: Self = Self("MISSING_REQUIRED_FIELD");
 
     #[must_use]
     pub fn from_static(s: &'static str) -> Option<Self> {

@@ -37,6 +37,9 @@ mod scenarios;
 
 use scenarios::SCENARIOS;
 
+const VALIDATION_TESTS: &str =
+    "crates/workspace_tests/tests/vb_test_validate_policy_enforce_behavior.rs";
+
 pub fn catalog() -> &'static [Scenario] {
     SCENARIOS
 }

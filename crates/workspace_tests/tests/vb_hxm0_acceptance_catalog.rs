@@ -245,6 +245,21 @@ fn obligation_for_scenario(scenario_id: &str) -> &'static str {
 }
 
 #[test]
+fn every_catalog_row_that_names_a_test_names_a_file_that_exists() -> io::Result<()> {
+    let root = workspace_root()?;
+    let missing: Vec<(&str, &str)> = catalog()
+        .iter()
+        .filter_map(|row| {
+            row.executable_evidence_target
+                .map(|target| (row.id, target))
+        })
+        .filter(|(_, target)| !target.starts_with(".evidence/") && !root.join(target).is_file())
+        .collect();
+    assert_eq!(missing, Vec::<(&str, &str)>::new());
+    Ok(())
+}
+
+#[test]
 fn test_catalog_maps_existing_tests_to_covered_scenarios() {
     let scenarios = catalog();
 
@@ -278,7 +293,7 @@ fn test_catalog_maps_existing_tests_to_covered_scenarios() {
             "crates/workspace_tests/tests/vb_njju_mutation_fuzz_property_closure.rs",
             "crates/workspace_tests/tests/vb_njju_mutation_fuzz_property_closure.rs",
             "crates/workspace_tests/tests/vb_njju_mutation_fuzz_property_closure.rs",
-            "crates/workspace_tests/tests/bdd_validation_tests.rs",
+            "crates/workspace_tests/tests/vb_test_validate_policy_enforce_behavior.rs",
             "crates/workspace_tests/tests/vb_core_yaml_e2e_chain_contract.rs",
             "crates/workspace_tests/tests/vb_vt2f_direct_runtime_api_acceptance.rs",
             "crates/workspace_tests/tests/vb_ssei_verification_admission_acceptance.rs",

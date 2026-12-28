@@ -60,6 +60,7 @@ build_fixture() {
   rm -rf "$root"
   mkdir -p "$root/.config"
   mkdir -p "$root/crates/vb_x/src/foo"
+  printf 'pub fn hot() {}\n' > "$root/crates/vb_x/src/engine.rs"
 
   if [[ "$bad_ledger" == "1" ]]; then
     printf 'malformed-row-without-pipes\n' > "$root/.config/source-length-exceptions.txt"
@@ -154,6 +155,7 @@ rm -rf "$fx2"
 fx3="$PROJECT_ROOT/target/tmp/source-length-fixture-3"
 build_fixture "$fx3" \
   files="crates/vb_x/src/tests.rs:1700"
+printf "#[cfg(test)]\nmod tests;\n" > "$fx3/crates/vb_x/src/lib.rs"
 out=$(run_gate "$fx3" -q; echo "_EXIT_$?")
 exit_code=$(printf '%s' "$out" | sed -n 's/.*_EXIT_\([0-9]*\).*/\1/p')
 out_only=$(printf '%s' "$out" | sed 's/_EXIT_[0-9]*$//')
@@ -173,6 +175,7 @@ printf 'crates/vb_x/src/oversize.rs|lewis|vb-fixture|split-after-landing|fixture
 {
   printf '// line %d\n' {1..350}
 } > "$fx4/crates/vb_x/src/oversize.rs"
+printf 'pub fn hot() {}\n' > "$fx4/crates/vb_x/src/engine.rs"
 out=$(run_gate "$fx4" -q; echo "_EXIT_$?")
 exit_code=$(printf '%s' "$out" | sed -n 's/.*_EXIT_\([0-9]*\).*/\1/p')
 out_only=$(printf '%s' "$out" | sed 's/_EXIT_[0-9]*$//')
@@ -407,6 +410,41 @@ assert_contains 'hot function signatures: comparison const body counted' 'compar
 assert_contains 'hot function signatures: shift const body counted' 'shift_const ends at' "$out_only"
 assert_contains 'hot function signatures: generic callback body counted' 'callback_generic ends at' "$out_only"
 rm -rf "$fx17"
+
+fx18="$PROJECT_ROOT/target/tmp/source-length-fixture-18"
+build_hot_fixture "$fx18"
+mkdir -p "$fx18/crates/vb_x/src/engine/tests"
+cat > "$fx18/crates/vb_x/src/engine.rs" <<'EOF'
+mod load_tests;
+#[path = "engine/tests/prod.rs"]
+mod prod;
+#[cfg(test)]
+mod real_tests;
+include!("engine/included.rs");
+EOF
+write_long_function "$fx18/crates/vb_x/src/engine/load_tests.rs" named_like_a_test 60
+write_long_function "$fx18/crates/vb_x/src/engine/tests/prod.rs" placed_like_a_test 60
+write_long_function "$fx18/crates/vb_x/src/engine/real_tests.rs" a_test 60
+printf "#[cfg(test)]\nmod real_tests_too {\n" > "$fx18/crates/vb_x/src/engine/included.rs"
+write_long_function "$fx18/crates/vb_x/src/engine/included.rs" real_tests_inside 400 1
+printf "}\n" >> "$fx18/crates/vb_x/src/engine/included.rs"
+for ((index = 0; index < 400; index += 1)); do
+  printf "// physical line %d\n" "$index" >> "$fx18/crates/vb_x/src/engine/load_tests.rs"
+  printf "// physical line %d\n" "$index" >> "$fx18/crates/vb_x/src/engine/real_tests.rs"
+done
+out=$(run_gate "$fx18" -q; echo "_EXIT_$?")
+exit_code=$(printf '%s' "$out" | sed -n 's/.*_EXIT_\([0-9]*\).*/\1/p')
+out_only=$(printf '%s' "$out" | sed 's/_EXIT_[0-9]*$//')
+assert_eq 'shipped file with a test name: gate exit is 1' 1 "$exit_code"
+assert_contains 'shipped file with a test name: its function is measured' \
+  'named_like_a_test ends at 62: 61 logical lines (limit 25)' "$out_only"
+assert_contains 'shipped file below tests: its function is measured' \
+  'placed_like_a_test ends at 62: 61 logical lines (limit 25)' "$out_only"
+assert_contains 'shipped file with a test name: it has the production limit' \
+  'load_tests.rs [category=production] has 462 physical lines (hard limit 300)' "$out_only"
+assert_eq 'file that only test builds hold: neither limit of production applies' 0 \
+  "$(printf '%s\n' "$out_only" | { grep -c '^FAIL .*\(real_tests\|included\)' || true; })"
+rm -rf "$fx18"
 
 TOTAL=$((PASS + ${#FAIL_CASES[@]}))
 

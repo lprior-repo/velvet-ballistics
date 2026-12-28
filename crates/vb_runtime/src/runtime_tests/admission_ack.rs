@@ -128,6 +128,9 @@ fn replay(case: &str, rows: &[&str]) -> Check {
             "Persist" | "BeforeFlush" | "AfterFlush" => {
                 let result = runtime.persist_admitted_run(RUN);
                 acknowledged = result.is_ok();
+                if acknowledged {
+                    crate::runtime::power::assert_synced(&db)?;
+                }
                 result
             }
             _ => return Err(op.to_owned().into()),
@@ -173,7 +176,11 @@ fn replay(case: &str, rows: &[&str]) -> Check {
         assert_eq!(actual.as_str(), *row);
     }
     drop(runtime);
-    drop(db);
+    if acknowledged {
+        crate::runtime::power::lose(dir.path(), db)?;
+    } else {
+        drop(db);
+    }
     let reopened = FjallJournal::open(dir.path(), None)?;
     assert_eq!(reopened.events_for_run_full(RUN)?, history);
     Ok(())

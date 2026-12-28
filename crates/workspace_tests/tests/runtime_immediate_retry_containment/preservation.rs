@@ -83,7 +83,7 @@ fn committed_handler_entry_disambiguates_zero_delay_permanent_failure() -> TestR
 }
 
 #[test]
-fn exhausted_action_attempt_two_keeps_existing_replay_refusal() -> TestResult {
+fn exhausted_action_attempt_two_goes_on_with_its_handler() -> TestResult {
     let directory = tempfile::tempdir()?;
     let (journal, mut live, first) =
         fixture::pending_at_failure(directory.path(), true, Some((2, "0ms")), false, Some(2))?;
@@ -108,18 +108,23 @@ fn exhausted_action_attempt_two_keeps_existing_replay_refusal() -> TestResult {
     let before = super::rows(directory.path())?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
     let recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
-    try_assert_eq!(
-        recovered.recover_product(RUN).err(),
-        Some(vb_runtime::RuntimeError::Recovery {
-            error: String::from(
-                "non-idempotent action ActionId(0) at step StepIdx(0) cannot be re-executed during recovery"
-            ),
-        })
-    )?;
-    try_assert_eq!(journal.events_for_run_full(RUN)?, prefix)?;
+    ensure!(recovered.recover_product(RUN)?.is_resumable())?;
     drop(recovered);
     drop(journal);
     try_assert_eq!(super::rows(directory.path())?, before)?;
+    let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+    let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
+    recovered.recover_and_resume(RUN)?;
+    fixture::ask(&mut recovered)?;
+    let events = journal.events_for_run_full(RUN)?;
+    try_assert_eq!(events.get(..prefix.len()), Some(prefix.as_slice()))?;
+    try_assert_eq!(
+        events
+            .iter()
+            .filter(|event| matches!(event, JournalEvent::ActionScheduledTicket { .. }))
+            .count(),
+        2
+    )?;
     Ok(())
 }
 

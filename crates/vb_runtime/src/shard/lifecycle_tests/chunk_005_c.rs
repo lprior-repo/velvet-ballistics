@@ -152,14 +152,15 @@ fn transition_budget_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 #[test]
-fn drive_state_caps_tick_at_admitted_total_transitions_and_fails_on_exhaustion() {
+fn drive_state_caps_tick_at_admitted_total_transitions_and_fails_on_exhaustion()
+-> Result<(), String> {
     let Some(workflow) = transition_budget_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(700);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -182,21 +183,23 @@ fn drive_state_caps_tick_at_admitted_total_transitions_and_fails_on_exhaustion()
         }))
     ));
     assert_eq!(state.frame.executed(), 3);
+    Ok(())
 }
 
 #[test]
-fn drive_state_without_admitted_budget_drives_to_finish() {
+fn drive_state_without_admitted_budget_drives_to_finish() -> Result<(), String> {
     let Some(workflow) = transition_budget_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(701);
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::Finished(_))));
     assert_eq!(state.frame.executed(), 11);
+    Ok(())
 }
 
 #[test]

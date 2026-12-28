@@ -94,6 +94,22 @@ pub fn join_taint(a: Taint, b: Taint) -> Taint {
     if a_disc >= b_disc { a } else { b }
 }
 
+/// Whether a label says at least what is required of it, so that taking the
+/// value under it hides nothing.
+#[must_use]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (match required {
+        Taint::Clean => true,
+        Taint::Random => !(supplied is Clean),
+        Taint::TimeDependent => !(supplied is Clean) && !(supplied is Random),
+        Taint::DerivedFromSecret => supplied is DerivedFromSecret || supplied is Secret,
+        Taint::Secret => supplied is Secret,
+    }),
+))]
+pub const fn covers_taint(required: Taint, supplied: Taint) -> bool {
+    join_rank(supplied) >= join_rank(required)
+}
+
 /// Whether the value itself came from a secret, directly or through an action.
 #[must_use]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures

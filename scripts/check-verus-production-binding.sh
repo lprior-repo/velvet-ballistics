@@ -229,7 +229,7 @@ verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.
 verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account.rs \
     account::reserve account::release account::limit_holds serve no_false_refusal
 verify_kernel ticket_authority vb_runtime/src/shard/mod.rs vb_runtime/src/shard/ticket_kernel.rs \
-    ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt serve stale_is_behind
+    ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt ticket_kernel::closes_step serve close_once stale_is_behind
 verify_kernel queue_room vb_storage/src/queue/writer.rs vb_storage/src/queue/writer/pending_room.rs \
     pending_room::hold pending_room::retire pending_room::places serve
 verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/window.rs \
@@ -253,7 +253,7 @@ verify_kernel await_deadline vb_runtime/src/shard/mod.rs vb_runtime/src/shard/aw
 verify_kernel action_key vb_core/src/action/ticket.rs vb_core/src/action/key_round.rs \
     key_round::absorb near_multiples_differ one_sequence_number_never_shares_a_key
 verify_kernel issued_actions vb_runtime/src/shard/mod.rs vb_runtime/src/shard/issued.rs \
-    issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket
+    issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket every_dispatch_is_counted_once
 verify_kernel older_limits vb_core/src/budget.rs vb_core/src/budget/older_limits.rs \
     older_limits::held older_limits::actions older_limits::steps a_healthy_record_covers_the_plan a_foreign_record_stands \
     an_older_run_is_held_like_a_new_one raising_twice_is_raising_once
@@ -288,7 +288,7 @@ verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
     origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
 verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
-    boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire settle no_question_waits_forever retry
+    boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire boundary_kernel::timer_ends_run boundary_kernel::resolves_retry boundary_kernel::needs_timer settle no_question_waits_forever retry a_due_wait_is_resolved an_asked_question_can_be_answered a_retry_wait_ends_once
 verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_table.rs \
     run_table::held run_table::has_room serve closed
 verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/budget_cover.rs \
@@ -296,11 +296,12 @@ verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/
 verify_kernel step_charge vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/step_charge.rs \
     step_charge::begun step_charge::went_on step_charge::after step_charge::count step_charge::at_cut recover a_wait_counts_on_entry
 verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.rs vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
-    handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover resume
+    handler_reach::wrapped handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover resume \
+    a_handler_can_be_cut_short moves_grow next_move in_order last_move
 verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
     wrapped_step::answers_for find
 verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \
-    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place
+    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place timer_table::may_set let_in
 verify_kernel succession vb_runtime/src/runtime/recovery_product/immediate_retry.rs vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
     succession::follows retries
 verify_kernel reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
@@ -315,6 +316,63 @@ verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_
     parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
 verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
     frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
+verify_kernel timer_fire vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/timer_fire.rs \
+    timer_fire::is_due timer_fire::may_act compare serve a_due_timer_is_not_sent_back
+verify_kernel failure_route vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/failure_route.rs \
+    failure_route::route fail_on no_attempt_runs_twice
+verify_kernel completion_fit vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/completion_fit.rs \
+    completion_fit::judge store a_false_length_is_refused
+verify_kernel completion_taint vb_core/src/value.rs \
+    vb_core/src/value/taint.rs \
+    taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret covering_is_joining matches_label pass_on
+verify_kernel checkpoint_place vb_runtime/src/runtime/retry_recovery.rs \
+    vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
+    checkpoint_place::in_its_row checkpoint_place::after_failure checkpoint_place::belongs checkpoint_place::judge serve read a_started_retry_stays_readable
+verify_kernel gate_answer vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/gate_answer.rs \
+    gate_answer::find gate_answer::from_future gate_answer::may_answer decide a_bound_gate_needs_a_bound_answer
+verify_kernel gate_pause vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/gate_pause.rs \
+    gate_pause::may_open gate_pause::guards gate_pause::may_restore hold an_old_gate_guards_nothing
+verify_kernel run_place vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/run_place.rs \
+    run_place::is_live run_place::is_free run_place::belongs_here live route
+verify_kernel move_kernel vb_runtime/src/shard/types/migration/index_plan.rs \
+    vb_runtime/src/shard/types/migration/move_kernel.rs \
+    move_kernel::may_begin move_kernel::moved move_kernel::is_restored move_kernel::to_give_back move_kernel::place_for move_kernel::holds_depth shift restrict a_move_has_a_place
+verify_kernel prefix_order vb_runtime/src/shard/lifecycle/owned_activation/prefix.rs \
+    vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs \
+    order::may_stand order::read order::start order::has_origin count row parse
+verify_kernel grant_route vb_runtime/src/runtime/registered_executor/gate_authority.rs \
+    vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
+    grant_route::check_for grant_route::is_only grant_route::waits_after only dispatch waiting_call
+verify_kernel run_order vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/run_order.rs \
+    run_order::is_ready pick wait_in_line a_run_at_rest_is_left_alone
+verify_kernel retry_rule vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/retry_rule.rs \
+    retry_rule::rule_of retry_rule::allows_retry retry_rule::start retry_rule::raised retry_rule::may_wait start_retries schedule a_retry_has_a_limit
+verify_kernel capacity vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/capacity.rs \
+    capacity::is_usable capacity::moves_on finish_all
+verify_kernel contract_table vb_runtime/src/shard/contract_validation.rs \
+    vb_runtime/src/shard/contract_validation/contract_table.rs \
+    contract_table::is_in_place contract_table::may_bind check_table bind
+verify_kernel call_mode vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/call_mode.rs \
+    call_mode::after_restart call_mode::after_settled call_mode::may_make serve
+verify_kernel ask_reply vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/ask_reply.rs \
+    ask_reply::judge ask_reply::speaks_for converse
+verify_kernel completion_view vb_runtime/src/runtime/completion_observation.rs \
+    vb_runtime/src/runtime/completion_observation/shown.rs \
+    shown::of watch taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret
+verify_kernel gate_binding vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/gate_binding.rs \
+    gate_binding::first_difference serve
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

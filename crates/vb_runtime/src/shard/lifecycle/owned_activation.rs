@@ -84,10 +84,7 @@ impl Shard {
         &mut self,
         run: RunId,
     ) -> RuntimeResult<()> {
-        if self.run_state_contains(run)
-            || self.checked_out_run_contains(run)
-            || self.runtime_state_get(run).is_some()
-        {
+        if self.owns_run(run) {
             return Ok(());
         }
         self.release_admission_quota(run)?;
@@ -109,11 +106,7 @@ impl Shard {
         if self.control.shutting_down {
             return Err(RuntimeError::ShutdownInProgress);
         }
-        if self.run_state_contains(run)
-            || self.checked_out_run_contains(run)
-            || self.runtime_state_get(run).is_some()
-            || self.terminal_runs_contains(run)
-        {
+        if !crate::shard::helpers::run_place::is_free(self.run_places(run)) {
             return Err(RuntimeError::RunAlreadyExists);
         }
         if !crate::shard::run_table::has_room(self.active_run_count(), self.max_active_runs) {

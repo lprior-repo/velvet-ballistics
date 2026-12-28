@@ -2,7 +2,7 @@ pub const MAX_COMMAND_QUEUE_CAPACITY: usize = 65_536;
 
 #[must_use]
 pub const fn is_valid_command_queue_capacity(capacity: usize) -> bool {
-    capacity > 0 && capacity <= MAX_COMMAND_QUEUE_CAPACITY
+    crate::shard::helpers::capacity::is_usable(capacity, MAX_COMMAND_QUEUE_CAPACITY)
 }
 
 

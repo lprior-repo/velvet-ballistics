@@ -102,12 +102,12 @@ pub struct ShardConfig {
 
 #[must_use]
 pub const fn is_valid_trace_capacity(capacity: usize) -> bool {
-    capacity > 0
+    crate::shard::helpers::capacity::is_usable(capacity, usize::MAX)
 }
 
 #[must_use]
 pub const fn is_valid_step_budget_per_tick(budget: u64) -> bool {
-    budget > 0
+    crate::shard::helpers::capacity::moves_on(budget)
 }
 
 impl Default for ShardConfig {

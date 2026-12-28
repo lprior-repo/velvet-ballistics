@@ -122,7 +122,7 @@ fn bh_retry_check_custom_policy_boundary() {
 }
 
 #[test]
-fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() {
+fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() -> Result<(), String> {
     let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
     let parts = vb_core::workflow::WorkflowParts {
         semantic_source_identity: None,
@@ -142,11 +142,11 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() {
     };
     let workflow = match CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(0);
@@ -171,11 +171,17 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() {
         events.is_empty(),
         "budget exhaustion should produce zero evidence events, got {events:?}"
     );
+    Ok(())
 }
 
 #[test]
-fn bh_drive_single_nop_emits_started_then_succeeded() {
-    let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
+fn bh_drive_single_nop_emits_started_then_succeeded() -> Result<(), String> {
+    let node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::Nop,
+        None,
+        Some(StepIdx::new(1)),
+    );
     let finish = vb_core::workflow::node(
         StepIdx::new(1),
         CompiledNodeKind::Finish {
@@ -197,17 +203,18 @@ fn bh_drive_single_nop_emits_started_then_succeeded() {
         symbols_count: 0,
         entry: StepIdx::ZERO,
         resource_contract: vb_core::workflow::ResourceContract::DEFAULT,
-        input_slots: Box::from([]),
+        input_slots: Box::from([i64_input()]),
         step_names: Box::from([]),
     };
     let workflow = match CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 4) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
+    assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(10);
     let mut evidence = EvidenceCollector::new();
@@ -243,14 +250,15 @@ fn bh_drive_single_nop_emits_started_then_succeeded() {
         started_count > 0,
         "at least one step should have been executed"
     );
+    Ok(())
 }
 
 #[test]
-fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
+fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() -> Result<(), String> {
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
-            action: ActionId::new(5),
+            action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
         None,
@@ -269,16 +277,16 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
         symbols_count: 0,
         entry: StepIdx::ZERO,
         resource_contract: vb_core::workflow::ResourceContract::DEFAULT,
-        input_slots: Box::from([]),
+        input_slots: Box::from([i64_input()]),
         step_names: Box::from([]),
     };
     let workflow = match CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
@@ -290,23 +298,17 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
         &mut run,
         &mut budget,
         &mut store,
-        &[],
+        &[pure_action()?],
         RetryPolicy::NEVER,
         &mut evidence,
         &mut collect_states,
         &vb_core::capability::CapabilitySet::empty(),
         1,
     );
-    match result {
-        Ok(RuntimeSignal::AwaitingAction(_)) => {}
-        other => {
-            assert!(
-                other.is_err(),
-                "expected AwaitingAction or error, got {other:?}"
-            );
-            return;
-        }
-    }
+    assert!(
+        matches!(result, Ok(RuntimeSignal::AwaitingAction(_))),
+        "expected AwaitingAction, got {result:?}"
+    );
 
     let events = evidence.drain();
     let started_count = events
@@ -325,6 +327,7 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() {
         succeeded_count, 0,
         "StepSucceeded must NOT be emitted for AwaitingAction -- the step did not complete"
     );
+    Ok(())
 }
 
 #[test]
@@ -417,4 +420,30 @@ fn bh_evidence_events_always_alternate_started_succeeded() -> proptest::test_run
         }
     }
     Ok(())
+}
+
+/// Input slot 0, a plain integer the caller writes before the drive.
+fn i64_input() -> vb_core::workflow::CompiledInputSlot {
+    vb_core::workflow::CompiledInputSlot {
+        slot: SlotIdx::new(0),
+        kind: vb_core::workflow::InputSlotKind::I64,
+        constraint: vb_core::workflow::CompiledInputConstraint::required(),
+    }
+}
+
+/// The contract of action 0: one input slot, one output slot, no side effect.
+fn pure_action() -> Result<vb_core::action::ActionContract, String> {
+    Ok(vb_core::action::ActionContract {
+        id: ActionId::new(0),
+        name: vb_core::action::ActionName::new("test-action").map_err(|e| format!("{e:?}"))?,
+        input_slot_count: 1,
+        output_slot_count: 1,
+        max_input_bytes: 1024,
+        max_output_bytes: 1024,
+        timeout_ms: 5000,
+        idempotency: Idempotency::DeterministicPure,
+        side_effect: SideEffect::None,
+        retry_safety: RetrySafety::Safe,
+        required_capabilities: Box::new([]),
+    })
 }

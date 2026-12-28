@@ -88,8 +88,73 @@ fn validate_durable_retry_checkpoint(
     };
 
     validate_retry_checkpoint_payload(durable_payload, durable_payload_digest, checkpoint)?;
-    validate_retry_checkpoint_attempt(run, durable_run, *durable_attempt, checkpoint)?;
-    validate_retry_checkpoint_position(events, run, durable_seq, checkpoint, next_seq)
+    let row = (*durable_run, *durable_attempt, durable_seq.get());
+    let (claim, record) = checkpoint_record(events, run, row, checkpoint);
+    require_place(retry_recovery::checkpoint_place::judge(
+        claim,
+        record,
+        next_seq.get(),
+    ))
+}
+
+/// What the checkpoint says of itself, and what the journal says of its row:
+/// the run, the attempt and the place.
+fn checkpoint_record(
+    events: &[vb_storage::JournalEvent],
+    run: RunId,
+    (durable_run, attempt, at): (RunId, u16, u64),
+    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
+) -> (
+    retry_recovery::checkpoint_place::Claim,
+    retry_recovery::checkpoint_place::Record,
+) {
+    let claim = retry_recovery::checkpoint_place::Claim {
+        prior: checkpoint.prior_seq,
+        attempt: checkpoint.run_attempt.get(),
+    };
+    let record = retry_recovery::checkpoint_place::Record {
+        same_run: durable_run == run,
+        attempt,
+        at,
+        head: events.last().map(|event| event.seq().get()),
+        failed: failed_attempt_at(events, run, checkpoint.prior_seq),
+    };
+    (claim, record)
+}
+
+fn require_place(place: retry_recovery::checkpoint_place::Place) -> RuntimeResult<()> {
+    use retry_recovery::checkpoint_place::Place;
+    let error = match place {
+        Place::Stands => return Ok(()),
+        Place::OtherRun => "durable retry checkpoint belongs to a different run",
+        Place::OtherAttempt => {
+            "retry checkpoint run attempt does not match durable RetryCheckpoint"
+        }
+        Place::PriorOverflow => "retry checkpoint prior_seq overflow",
+        Place::OtherPrior => {
+            "retry checkpoint prior_seq does not match durable RetryCheckpoint position"
+        }
+        Place::NextOverflow => "retry checkpoint next_seq overflow",
+        Place::OtherNext => "retry next_seq does not match durable RetryCheckpoint position",
+        Place::Spent => "retry checkpoint has already been consumed (journal advanced past it)",
+        Place::AttemptUnderflow => "retry checkpoint run_attempt underflow",
+        Place::NoFailure => "retry checkpoint does not follow the run's own durable RunFailed event",
+    };
+    Err(RuntimeError::Recovery {
+        error: error.to_string(),
+    })
+}
+
+/// The attempt that failed in this row, if the row is the failure of this run.
+fn failed_attempt_at(events: &[vb_storage::JournalEvent], run: RunId, seq: u64) -> Option<u16> {
+    events.iter().find_map(|event| match event {
+        vb_storage::JournalEvent::RunFailedEvent {
+            run: event_run,
+            attempt,
+            ..
+        } if *event_run == run && event.seq().get() == seq => Some(*attempt),
+        _ => None,
+    })
 }
 
 fn decode_durable_checkpoint(
@@ -119,134 +184,6 @@ fn validate_retry_checkpoint_payload(
         });
     }
     Ok(())
-}
-
-fn validate_retry_checkpoint_attempt(
-    run: RunId,
-    durable_run: &RunId,
-    durable_attempt: u16,
-    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
-) -> RuntimeResult<()> {
-    if *durable_run != run {
-        return Err(RuntimeError::Recovery {
-            error: "durable retry checkpoint belongs to a different run".to_string(),
-        });
-    }
-    if checkpoint.run_attempt.get() != durable_attempt {
-        return Err(RuntimeError::Recovery {
-            error: "retry checkpoint run attempt does not match durable RetryCheckpoint"
-                .to_string(),
-        });
-    }
-    Ok(())
-}
-
-fn validate_retry_checkpoint_position(
-    events: &[vb_storage::JournalEvent],
-    run: RunId,
-    durable_seq: &vb_storage::EventSeq,
-    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
-    next_seq: vb_storage::EventSeq,
-) -> RuntimeResult<()> {
-    validate_checkpoint_prior_position(checkpoint, durable_seq)?;
-    validate_checkpoint_next_position(durable_seq, next_seq)?;
-    validate_checkpoint_head(events, durable_seq)?;
-    validate_preceding_failure(events, run, checkpoint)
-}
-
-fn validate_checkpoint_prior_position(
-    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
-    durable_seq: &vb_storage::EventSeq,
-) -> RuntimeResult<()> {
-    let expected = checkpoint
-        .prior_seq
-        .checked_add(1)
-        .ok_or_else(|| RuntimeError::Recovery {
-            error: "retry checkpoint prior_seq overflow".to_string(),
-        })?;
-    if durable_seq.get() == expected {
-        Ok(())
-    } else {
-        Err(RuntimeError::Recovery {
-            error: "retry checkpoint prior_seq does not match durable RetryCheckpoint position"
-                .to_string(),
-        })
-    }
-}
-
-fn validate_checkpoint_next_position(
-    durable_seq: &vb_storage::EventSeq,
-    next_seq: vb_storage::EventSeq,
-) -> RuntimeResult<()> {
-    let expected = durable_seq
-        .get()
-        .checked_add(1)
-        .ok_or_else(|| RuntimeError::Recovery {
-            error: "retry checkpoint next_seq overflow".to_string(),
-        })?;
-    if next_seq.get() == expected {
-        Ok(())
-    } else {
-        Err(RuntimeError::Recovery {
-            error: "retry next_seq does not match durable RetryCheckpoint position".to_string(),
-        })
-    }
-}
-
-fn validate_checkpoint_head(
-    events: &[vb_storage::JournalEvent],
-    durable_seq: &vb_storage::EventSeq,
-) -> RuntimeResult<()> {
-    if events
-        .last()
-        .is_some_and(|event| event.seq() == *durable_seq)
-    {
-        Ok(())
-    } else {
-        Err(RuntimeError::Recovery {
-            error: "retry checkpoint has already been consumed (journal advanced past it)"
-                .to_string(),
-        })
-    }
-}
-
-fn validate_preceding_failure(
-    events: &[vb_storage::JournalEvent],
-    run: RunId,
-    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
-) -> RuntimeResult<()> {
-    let expected_attempt = expected_failed_run_attempt(checkpoint)?;
-    let preceding_failed = events.iter().find(|event| {
-        event.seq().get() == checkpoint.prior_seq
-            && matches!(
-                event,
-                vb_storage::JournalEvent::RunFailedEvent { run: event_run, .. }
-                    if *event_run == run
-            )
-    });
-    match preceding_failed {
-        Some(vb_storage::JournalEvent::RunFailedEvent { attempt, .. })
-            if *attempt == expected_attempt =>
-        {
-            Ok(())
-        }
-        _ => Err(RuntimeError::Recovery {
-            error: "retry checkpoint does not follow the run's own durable RunFailed event"
-                .to_string(),
-        }),
-    }
-}
-
-fn expected_failed_run_attempt(
-    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
-) -> RuntimeResult<u16> {
-    checkpoint
-        .run_attempt
-        .get()
-        .checked_sub(1)
-        .ok_or_else(|| RuntimeError::Recovery {
-            error: "retry checkpoint run_attempt underflow".to_string(),
-        })
 }
 
 fn validate_retry_budget_origin(

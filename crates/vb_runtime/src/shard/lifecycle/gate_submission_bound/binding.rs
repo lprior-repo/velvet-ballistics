@@ -1,3 +1,5 @@
+use crate::shard::helpers::gate_binding::{Compared, Part, first_difference};
+
 impl Shard {
     fn check_bound_binding(
         state: &crate::shard::types::RunState,
@@ -8,25 +10,29 @@ impl Shard {
             .admission
             .as_ref()
             .ok_or_else(|| binding_error(gate, "admission"))?;
-        if admission.artifact_digest().as_bytes() != binding.artifact_digest.as_bytes() {
-            return Err(binding_error(gate, "artifact_digest"));
-        }
-        if state.run_attempt.get() != binding.attempt {
-            return Err(binding_error(gate, "attempt"));
-        }
-        match admission.policy_pin() {
-            vb_storage::RunPolicyPin::Pinned(policy_digest)
-                if policy_digest.as_bytes() == binding.policy_digest.as_bytes() => {}
-            _ => return Err(binding_error(gate, "policy_digest")),
-        }
-        if admission.input_digest()
-            != vb_storage::RunInputBinding::Digest(vb_core::ids::WorkflowDigest::from_bytes(
-                binding.input_digest.as_bytes(),
-            ))
-        {
-            return Err(binding_error(gate, "input_digest"));
-        }
-        Ok(())
+        let difference = first_difference(Compared {
+            same_artifact: admission.artifact_digest().as_bytes()
+                == binding.artifact_digest.as_bytes(),
+            bound_attempt: binding.attempt,
+            run_attempt: state.run_attempt.get(),
+            same_policy: matches!(
+                admission.policy_pin(),
+                vb_storage::RunPolicyPin::Pinned(digest)
+                    if digest.as_bytes() == binding.policy_digest.as_bytes()
+            ),
+            same_input: admission.input_digest()
+                == vb_storage::RunInputBinding::Digest(vb_core::ids::WorkflowDigest::from_bytes(
+                    binding.input_digest.as_bytes(),
+                )),
+        });
+        let field = match difference {
+            None => return Ok(()),
+            Some(Part::Artifact) => "artifact_digest",
+            Some(Part::Attempt) => "attempt",
+            Some(Part::Policy) => "policy_digest",
+            Some(Part::Input) => "input_digest",
+        };
+        Err(binding_error(gate, field))
     }
 
     fn verify_bound_gate_authority(

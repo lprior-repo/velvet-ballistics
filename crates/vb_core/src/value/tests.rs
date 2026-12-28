@@ -391,7 +391,7 @@ fn taint_copy_semantics_preserve_equality() {
 }
 
 #[test]
-fn taint_postcard_roundtrips_all_variants() {
+fn taint_postcard_roundtrips_all_variants() -> Result<(), String> {
     let variants = [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret];
     for variant in variants {
         let bytes = postcard::to_allocvec(&variant);
@@ -399,15 +399,20 @@ fn taint_postcard_roundtrips_all_variants() {
             bytes.is_ok(),
             "postcard serialization should succeed for {variant:?}"
         );
-        let Ok(bytes) = bytes else { return };
+        let Ok(bytes) = bytes else {
+            return Err("the test could not be set up".to_owned());
+        };
         let recovered: Result<Taint, _> = postcard::from_bytes(&bytes);
         assert!(
             recovered.is_ok(),
             "postcard deserialization should succeed for {variant:?}"
         );
-        let Ok(recovered) = recovered else { return };
+        let Ok(recovered) = recovered else {
+            return Err("the test could not be set up".to_owned());
+        };
         assert_eq!(variant, recovered, "roundtrip must preserve {variant:?}");
     }
+    Ok(())
 }
 
 #[test]

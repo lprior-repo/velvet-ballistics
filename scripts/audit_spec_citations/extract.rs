@@ -51,6 +51,15 @@ pub fn extract_citations(line: &str) -> Vec<(String, String)> {
     citations
 }
 
+/// The text without its paths, so that the words of a path cannot vouch for a citation.
+pub fn without_citations(text: &str) -> String {
+    let is_path = |word: &str| word.contains(".rs") || word.contains('/');
+    text.split([' ', '`', '(', ')'])
+        .filter(|word| !is_path(word))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn ascii_path_start(line: &str, marker: usize, consumed: usize) -> usize {
     line.char_indices()
         .filter(|(index, _)| *index >= consumed && *index < marker)

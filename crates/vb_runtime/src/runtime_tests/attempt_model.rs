@@ -293,7 +293,7 @@ fn strict_history() -> Case {
     ]) if *ticket == current && *output == SlotIdx::new(1) && *value == payload && value_digest == blake3::hash(&payload).as_bytes() && *step == StepIdx::new(1) && step == succeeded && output == result));
     assert_eq!(runtime.lookup_pending_action_ticket(run, 0), None);
     drop(runtime);
-    drop(db);
+    crate::runtime::power::lose(dir.path(), db)?;
     let reopened = FjallJournal::open(dir.path(), None)?;
     assert_eq!(reopened.events_for_run_full(run)?, complete);
     Ok(())

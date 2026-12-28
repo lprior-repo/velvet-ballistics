@@ -27,20 +27,25 @@ impl Shard {
         run: RunId,
         gate: GateId,
     ) -> RuntimeResult<crate::shard::types::BoundOpenGate> {
-        if self.open_gates.contains_key(&gate) {
-            return Err(Self::legacy_gate_without_binding(gate));
+        use crate::shard::helpers::gate_answer::{Found, find};
+        let open = self.bound_open_gates.get(&gate).cloned();
+        let owner = open.as_ref().map(|open| open.gate.gate.run);
+        let found = find(
+            self.open_gates.contains_key(&gate),
+            owner.map(RunId::get),
+            run.get(),
+            self.run_state_contains(run),
+        );
+        match (found, open) {
+            (Found::Open, Some(open)) => Ok(open),
+            (Found::OtherKind, _) => Err(Self::legacy_gate_without_binding(gate)),
+            (Found::OtherRun, Some(open)) => Err(Self::gate_run_mismatch(&open.gate.gate, run)),
+            (Found::RunGone, _) => {
+                self.bound_open_gates.shift_remove(&gate);
+                Err(RuntimeError::RunNotFound)
+            }
+            _ => Err(RuntimeError::GateNotOpen { gate }),
         }
-        let open = self
-            .bound_open_gates
-            .get(&gate)
-            .ok_or(RuntimeError::GateNotOpen { gate })?
-            .clone();
-        Self::check_bound_gate_run(&open.gate, run)?;
-        if !self.run_state_contains(open.gate.gate.run) {
-            self.bound_open_gates.shift_remove(&gate);
-            return Err(RuntimeError::RunNotFound);
-        }
-        Ok(open)
     }
 
     fn evaluate_bound_gate_decision(
@@ -68,16 +73,7 @@ impl Shard {
     ) -> RuntimeResult<()> {
         let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
         Self::check_bound_binding(state, gate)?;
-        if let Some(delegate) = delegated_to
-            && input.approver != *delegate
-        {
-            return Err(RuntimeError::GateWrongDelegate {
-                gate: input.gate,
-                expected: delegate.clone(),
-                actual: input.approver.clone(),
-            });
-        }
-        Ok(())
+        Self::check_gate_delegate(delegated_to, input.gate, &input.approver)
     }
 
     fn apply_bound_gate_decision_effects(
@@ -156,17 +152,25 @@ impl Shard {
         input: &GateDecisionInput,
     ) -> RuntimeResult<()> {
         Self::check_not_future(input.decided_at_ms)?;
-        if self.open_gates.contains_key(&input.gate) {
-            return Err(Self::legacy_gate_without_binding(input.gate));
-        }
-        match self.bound_open_gates.get(&input.gate) {
-            Some(open) => {
+        use crate::shard::helpers::gate_answer::{Found, find};
+        let open = self.bound_open_gates.get(&input.gate);
+        let found = find(
+            self.open_gates.contains_key(&input.gate),
+            open.map(|open| open.gate.gate.run.get()),
+            run.get(),
+            true,
+        );
+        match (found, open) {
+            (Found::OtherKind, _) => Err(Self::legacy_gate_without_binding(input.gate)),
+            (found, Some(open)) => {
                 Self::check_processing_deadline(open, crate::shard::helpers::submission_time()?)?;
-                Self::check_bound_gate_run(&open.gate, run)?;
+                if found != Found::Open {
+                    return Err(Self::gate_run_mismatch(&open.gate.gate, run));
+                }
                 let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
                 Self::check_bound_binding(state, &open.gate)
             }
-            None => Err(RuntimeError::GateNotOpen { gate: input.gate }),
+            _ => Err(RuntimeError::GateNotOpen { gate: input.gate }),
         }
     }
 
@@ -194,16 +198,6 @@ impl Shard {
         }
     }
 
-    fn check_bound_gate_run(gate: &BoundManualGate, run: RunId) -> RuntimeResult<()> {
-        if gate.gate.run != run {
-            return Err(RuntimeError::GateRunMismatch {
-                gate: gate.gate.id,
-                expected: gate.gate.run,
-                actual: run,
-            });
-        }
-        Ok(())
-    }
 
     pub(crate) fn check_not_future(timestamp_ms: u64) -> RuntimeResult<()> {
         let clock_ms = crate::shard::helpers::submission_time()?;
@@ -214,7 +208,7 @@ impl Shard {
         timestamp_ms: u64,
         clock_ms: u64,
     ) -> RuntimeResult<()> {
-        if timestamp_ms > clock_ms {
+        if crate::shard::helpers::gate_answer::from_future(timestamp_ms, clock_ms) {
             return Err(RuntimeError::GateEvaluationFailed {
                 source: crate::manual_gate::GateError::TimestampFromFuture {
                     timestamp_ms,

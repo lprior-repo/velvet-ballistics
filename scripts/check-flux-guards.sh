@@ -30,6 +30,8 @@ value_bounds=crates/vb_core/src/value_store/value_bounds.rs
 pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
 identity=crates/vb_runtime/src/primitives/collect/page_identity.rs
 runs=crates/vb_runtime/src/shard/run_table.rs
+places=crates/vb_runtime/src/shard/helpers/capacity.rs
+moves=crates/vb_runtime/src/shard/types/migration/move_kernel.rs
 args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
     -Ftimings -Fdump-fhir)
 check() {
@@ -114,3 +116,6 @@ mutant "$value_bounds" '    count <= limit' '    count < limit' value_bounds_wit
 mutant "$value_bounds" '    values == markers' '    values >= markers' value_bounds_paired
 mutant "$value_bounds" '    index < size' '    index <= size' value_bounds_exists
 mutant "$value_bounds" '    value > 0 && value <= cap' '    value <= cap' value_bounds_budget
+mutant "$places" '    places > 0 && places <= most' '    places <= most' no_place_at_all
+mutant "$places" '    steps > 0' '    steps > 1' one_step_refused
+mutant "$moves" '    waiting <= depth' '    waiting < depth' full_depth

@@ -1,7 +1,7 @@
 #[test]
-fn storage_runtime_journal_maps_action_wait_and_ask_events() {
+fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(44);
@@ -89,7 +89,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() {
             .map_err(|error| error.to_string()),
         "action/wait/ask events read",
     ) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         events,
@@ -142,12 +142,13 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() {
             },
         ]
     );
+    Ok(())
 }
 
 #[test]
-fn re_009_wait_resolved_maps_to_dedicated_journal_event() {
+fn re_009_wait_resolved_maps_to_dedicated_journal_event() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(46);
@@ -169,12 +170,12 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() {
             .map_err(|error| error.to_string()),
         "wait resolved event read",
     ) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(events.len(), 1);
     let event = match events.first() {
         Some(value) => value,
-        None => return,
+        None => return Err("the wait-resolved event was not recorded".to_owned()),
     };
     assert!(
         matches!(event, JournalEvent::WaitResolvedEvent { step, attempt, .. }
@@ -186,6 +187,7 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() {
         "RE-009 regression: WaitResolved must not be mis-attributed as RetryScheduledEvent"
     );
     assert_eq!(event.record_kind(), vb_storage::RecordKind::WaitResolved);
+    Ok(())
 }
 
 fn resumed_datetime(timestamp: u64) -> Result<vb_core::UtcTimestamp, String> {
@@ -445,12 +447,12 @@ fn boundary_runtime_event_does_not_synthesize_run_failed_fallback()
 }
 
 #[test]
-fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() {
+fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let Some(queue) = require_ok(journal_queue(4, 2), "journal queue opens") else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let adapter = QueuedStorageRuntimeJournal::journaled(journal.clone(), queue);
     let run = RunId::new(45);
@@ -500,7 +502,7 @@ fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() {
             .map_err(|error| error.to_string()),
         "queued events read",
     ) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         events,
@@ -525,6 +527,7 @@ fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() {
             },
         ]
     );
+    Ok(())
 }
 
 #[test]

@@ -110,12 +110,12 @@ fn parse_yaml(output: &std::process::Output) -> serde_json::Value {
 }
 
 #[test]
-fn run_step_rejects_durability_strict() {
+fn run_step_rejects_durability_strict() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
@@ -123,10 +123,10 @@ fn run_step_rejects_durability_strict() {
     let db_path = dir.path().join("journal-db");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -144,7 +144,7 @@ fn run_step_rejects_durability_strict() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "durability strict should fail");
@@ -158,15 +158,16 @@ fn run_step_rejects_durability_strict() {
         stderr.contains("durability") || stderr.contains("none"),
         "error should mention durability: {stderr}"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_rejects_durability_journaled() {
+fn run_step_rejects_durability_journaled() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
@@ -174,10 +175,10 @@ fn run_step_rejects_durability_journaled() {
     let db_path = dir.path().join("journal-db");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -195,7 +196,7 @@ fn run_step_rejects_durability_journaled() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "durability journaled should fail");
@@ -204,25 +205,26 @@ fn run_step_rejects_durability_journaled() {
         Some(2),
         "exit code should be 2 (ValidationFailed)"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_invalid_step_id_reports_not_found() {
+fn run_step_invalid_step_id_reports_not_found() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -238,7 +240,7 @@ fn run_step_invalid_step_id_reports_not_found() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "invalid step ID should fail");
@@ -252,25 +254,26 @@ fn run_step_invalid_step_id_reports_not_found() {
         stderr.contains("not found") || stderr.contains("99"),
         "error should mention step not found: {stderr}"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_invalid_step_id_yaml_includes_error_details() {
+fn run_step_invalid_step_id_yaml_includes_error_details() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -288,7 +291,7 @@ fn run_step_invalid_step_id_yaml_includes_error_details() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "invalid step ID should fail");
@@ -301,7 +304,7 @@ fn run_step_invalid_step_id_yaml_includes_error_details() {
                 forced_assertion_failure(),
                 "step not found with --emit yaml should produce valid YAML error on stderr: {stderr}"
             );
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
 
@@ -309,25 +312,26 @@ fn run_step_invalid_step_id_yaml_includes_error_details() {
         yaml.get("error").is_some(),
         "YAML error should have 'error' field per contract: {yaml}"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_compile_error_reports_failure() {
+fn run_step_compile_error_reports_failure() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, b"{{{broken") {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -343,7 +347,7 @@ fn run_step_compile_error_reports_failure() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "broken YAML should fail");
@@ -352,25 +356,26 @@ fn run_step_compile_error_reports_failure() {
         "exit code should be 1 or 2: got {:?}",
         output.status.code()
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_compile_error_yaml_includes_errors() {
+fn run_step_compile_error_yaml_includes_errors() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, b"{{{broken") {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -388,7 +393,7 @@ fn run_step_compile_error_yaml_includes_errors() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "broken YAML should fail");
@@ -401,25 +406,26 @@ fn run_step_compile_error_yaml_includes_errors() {
         has_error_info,
         "error should be reported: stdout={stdout}, stderr={stderr}"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_yaml_flag_produces_valid_yaml() {
+fn run_step_yaml_flag_produces_valid_yaml() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -437,7 +443,7 @@ fn run_step_yaml_flag_produces_valid_yaml() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step with --emit yaml");
@@ -450,28 +456,29 @@ fn run_step_yaml_flag_produces_valid_yaml() {
                 forced_assertion_failure(),
                 "stdout should be valid YAML: {e}; stdout={stdout}"
             );
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
+    Ok(())
 }
 
 #[test]
-fn run_step_postcard_flag_produces_valid_postcard() {
+fn run_step_postcard_flag_produces_valid_postcard() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -489,32 +496,33 @@ fn run_step_postcard_flag_produces_valid_postcard() {
         std::ffi::OsStr::new("postcard"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step with --emit postcard");
 
     let stdout = output_stdout(&output);
     assert!(!stdout.is_empty(), "postcard output should not be empty");
+    Ok(())
 }
 
 #[test]
-fn run_step_text_output_is_human_readable() {
+fn run_step_text_output_is_human_readable() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -530,7 +538,7 @@ fn run_step_text_output_is_human_readable() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step text output");
@@ -544,25 +552,26 @@ fn run_step_text_output_is_human_readable() {
         stdout.contains("signal:"),
         "text output should contain 'signal:': {stdout}"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_executes_single_step_and_reports_correct_index() {
+fn run_step_executes_single_step_and_reports_correct_index() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -580,7 +589,7 @@ fn run_step_executes_single_step_and_reports_correct_index() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step 0");
@@ -591,6 +600,7 @@ fn run_step_executes_single_step_and_reports_correct_index() {
         Some(0),
         "YAML should report step 0, got {json}"
     );
+    Ok(())
 }
 
 #[test]
@@ -662,22 +672,22 @@ fn run_step_yaml_output_has_required_schema_fields() -> Result<(), Box<dyn std::
 }
 
 #[test]
-fn run_step_postcard_output_is_valid_postcard() {
+fn run_step_postcard_output_is_valid_postcard() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -695,32 +705,33 @@ fn run_step_postcard_output_is_valid_postcard() {
         std::ffi::OsStr::new("postcard"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step --emit postcard");
 
     let stdout = output_stdout(&output);
     assert!(!stdout.is_empty(), "postcard output should not be empty");
+    Ok(())
 }
 
 #[test]
-fn run_step_yaml_output_includes_step_kind_signal() {
+fn run_step_yaml_output_includes_step_kind_signal() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -738,7 +749,7 @@ fn run_step_yaml_output_includes_step_kind_signal() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step --emit yaml");
@@ -755,6 +766,7 @@ fn run_step_yaml_output_includes_step_kind_signal() {
 
     let signal = json.get("signal").and_then(|v| v.as_str());
     assert!(signal.is_some(), "signal should be present: {signal:?}");
+    Ok(())
 }
 
 #[test]
@@ -984,22 +996,22 @@ fn run_step_delta_yaml_taint_deltas_is_array() -> Result<(), Box<dyn std::error:
 }
 
 #[test]
-fn run_step_finished_includes_output_slot_value_and_taint() {
+fn run_step_finished_includes_output_slot_value_and_taint() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1017,7 +1029,7 @@ fn run_step_finished_includes_output_slot_value_and_taint() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step --emit yaml");
@@ -1039,25 +1051,26 @@ fn run_step_finished_includes_output_slot_value_and_taint() {
         has_output,
         "Step result should include output information (output_slot or slot_deltas)"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_error_in_yaml_format_reports_error_and_message() {
+fn run_step_error_in_yaml_format_reports_error_and_message() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, b"{{{broken") {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1075,7 +1088,7 @@ fn run_step_error_in_yaml_format_reports_error_and_message() {
         std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "broken YAML should fail");
@@ -1089,25 +1102,26 @@ fn run_step_error_in_yaml_format_reports_error_and_message() {
         has_error,
         "error should be reported: stdout={stdout}, stderr={stderr}"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_error_in_postcard_format_reports_error_object() {
+fn run_step_error_in_postcard_format_reports_error_object() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, b"{{{broken") {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1125,19 +1139,20 @@ fn run_step_error_in_postcard_format_reports_error_object() {
         std::ffi::OsStr::new("postcard"),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "broken YAML should fail");
+    Ok(())
 }
 
 #[test]
-fn run_step_durability_not_none_exits_with_validation_failed() {
+fn run_step_durability_not_none_exits_with_validation_failed() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
@@ -1145,10 +1160,10 @@ fn run_step_durability_not_none_exits_with_validation_failed() {
     let db_path = dir.path().join("journal-db");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1166,7 +1181,7 @@ fn run_step_durability_not_none_exits_with_validation_failed() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "durability journaled should fail");
@@ -1175,25 +1190,26 @@ fn run_step_durability_not_none_exits_with_validation_failed() {
         Some(2),
         "durability error exit code should be 2 (ValidationFailed)"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_success_exits_with_code_0() {
+fn run_step_success_exits_with_code_0() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1209,7 +1225,7 @@ fn run_step_success_exits_with_code_0() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step success");
@@ -1218,25 +1234,26 @@ fn run_step_success_exits_with_code_0() {
         Some(0),
         "success should be exit code 0"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_validation_failure_exits_with_code_2() {
+fn run_step_validation_failure_exits_with_code_2() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1252,7 +1269,7 @@ fn run_step_validation_failure_exits_with_code_2() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "invalid step ID should fail");
@@ -1261,25 +1278,26 @@ fn run_step_validation_failure_exits_with_code_2() {
         Some(2),
         "validation failure should be exit code 2 (per contract POST-008)"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_malformed_step_input_exits_with_code_2() {
+fn run_step_malformed_step_input_exits_with_code_2() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, b"garbage-postcard") {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1295,7 +1313,7 @@ fn run_step_malformed_step_input_exits_with_code_2() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert!(!output.status.success(), "malformed step-input should fail");
@@ -1304,25 +1322,26 @@ fn run_step_malformed_step_input_exits_with_code_2() {
         Some(2),
         "decode failure should be exit code 2 (per contract PRE-004)"
     );
+    Ok(())
 }
 
 #[test]
-fn run_step_empty_step_input_succeeds() {
+fn run_step_empty_step_input_succeeds() -> Result<(), String> {
     let dir = match run_step_tempdir() {
         Ok(dir) => dir,
         Err(err) => {
             assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return;
+            return Err("the test could not be set up".to_owned());
         }
     };
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
     if !write_test_file(&workflow_path, SETCONST_WORKFLOW.as_bytes()) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
     if !write_test_file(&input_path, &[]) {
-        return;
+        return Err("the test could not be set up".to_owned());
     }
 
     let output = match run_cli(&[
@@ -1338,8 +1357,9 @@ fn run_step_empty_step_input_succeeds() {
         input_path.as_os_str(),
     ]) {
         Some(output) => output,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
 
     assert_cli_success(&output, "run --step with empty step-input");
+    Ok(())
 }

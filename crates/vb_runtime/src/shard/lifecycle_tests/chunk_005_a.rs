@@ -1252,14 +1252,14 @@ fn timer_ask_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 #[test]
-fn drive_state_fails_when_timer_entries_exceed_admitted_limit() {
+fn drive_state_fails_when_timer_entries_exceed_admitted_limit() -> Result<(), String> {
     let Some(workflow) = timer_wait_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(720);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -1277,4 +1277,5 @@ fn drive_state_fails_when_timer_entries_exceed_admitted_limit() {
             limit: 0,
         }))
     ));
+    Ok(())
 }

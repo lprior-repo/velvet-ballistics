@@ -55,3 +55,8 @@ mod action_bounds;
 mod dispatch_guard;
 #[path = "../../crates/vb_core/src/value_store/value_bounds.rs"]
 mod value_bounds;
+
+#[path = "../../crates/vb_runtime/src/shard/types/migration/move_kernel.rs"]
+mod move_kernel;
+#[path = "../../crates/vb_runtime/src/shard/helpers/capacity.rs"]
+mod places;

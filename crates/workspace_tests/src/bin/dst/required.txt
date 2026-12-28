@@ -240,7 +240,7 @@ runtime::attempts::model::run_epoch_histories_are_judged_as_tlc_says
 runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path
 shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge
 runtime_parity::a_decision_without_its_effect_is_never_done_after_a_restart
-shard::action_calls_model::action_calls_replay_tlc_histories
+runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path
 shard::lifecycle::tests::loop_limits_replay_tlc_runs
 shard::lifecycle::tests::wait_deadline_replays_every_tlc_restart
 workflow::concurrent_pair::tests::lane_slots_tests::lane_frames_replay_tlc_plans
@@ -252,3 +252,4 @@ shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row
 shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path
 shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path
+recovery_cuts_replay_every_tlc_path

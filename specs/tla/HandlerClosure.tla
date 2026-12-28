@@ -28,7 +28,7 @@ GateRegistry == /\ GateSites = (
                     "Shard__register_open_bound_gate" :> "bound_insert" @@
                     "Shard__apply_gate_decision_effects" :> "legacy_swap_remove__legacy_get_mut__delegate" @@
                     "Shard__apply_bound_gate_decision_effects" :> "bound_shift_remove__bound_get_mut__delegate" @@
-                    "Shard__ensure_gate_run_state" :> "legacy_swap_remove" @@
+                    "Shard__open_legacy_gate_for" :> "legacy_swap_remove" @@
                     "Shard__open_bound_gate_for_decision" :> "bound_shift_remove" @@
                     "Shard__retire_run_gates" :> "legacy_retain__bound_retain" @@
                     "Shard__reserve_open_gate_slot" :> "legacy_try_reserve__bound_try_reserve" @@
@@ -41,7 +41,7 @@ GateRegistry == /\ GateSites = (
                 /\ Only("reserve_open_gate_slot", {"OpenGate", "OpenBoundGate"})
                 /\ Only("apply_gate_decision_effects", {"SubmitGateDecision"})
                 /\ Only("apply_bound_gate_decision_effects", {"SubmitBoundGateDecision"})
-                /\ Only("ensure_gate_run_state", {"SubmitGateDecision", "EscalateGate"})
+                /\ Only("open_legacy_gate_for", {"SubmitGateDecision", "EscalateGate"})
                 /\ Only("open_bound_gate_for_decision", {"SubmitBoundGateDecision", "EscalateBoundGate"})
                 /\ Only("via_RecoveredGates__reserve_slots", {"Recover"})
 Submit == {"Submit", "SubmitPrePersisted", "SubmitTenantScoped", "SubmitWithLifetimeCap",

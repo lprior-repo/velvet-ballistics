@@ -114,27 +114,27 @@ impl Shard {
     }
 
     fn open_legacy_gate_for(&mut self, run: RunId, gate: GateId) -> RuntimeResult<OpenGate> {
-        if self.bound_open_gates.contains_key(&gate) {
-            return Err(RuntimeError::GateEvaluationFailed {
+        use crate::shard::helpers::gate_answer::{Found, find};
+        let open = self.open_gates.get(&gate).cloned();
+        let owner = open.as_ref().map(|open| open.gate.run);
+        let found = find(
+            self.bound_open_gates.contains_key(&gate),
+            owner.map(RunId::get),
+            run.get(),
+            self.run_state_contains(run),
+        );
+        match (found, open) {
+            (Found::Open, Some(open)) => Ok(open),
+            (Found::OtherKind, _) => Err(RuntimeError::GateEvaluationFailed {
                 source: crate::manual_gate::GateError::BoundGateRequired { gate: gate.get() },
-            });
+            }),
+            (Found::OtherRun, Some(open)) => Err(Self::gate_run_mismatch(&open.gate, run)),
+            (Found::RunGone, _) => {
+                self.open_gates.swap_remove(&gate);
+                Err(RuntimeError::RunNotFound)
+            }
+            _ => Err(RuntimeError::GateNotOpen { gate }),
         }
-        let open = self
-            .open_gates
-            .get(&gate)
-            .ok_or(RuntimeError::GateNotOpen { gate })?
-            .clone();
-        Self::check_gate_run(&open.gate, run)?;
-        self.ensure_gate_run_state(run, gate)?;
-        Ok(open)
-    }
-
-    fn ensure_gate_run_state(&mut self, run: RunId, gate: GateId) -> RuntimeResult<()> {
-        if !self.run_state_contains(run) {
-            self.open_gates.swap_remove(&gate);
-            return Err(RuntimeError::RunNotFound);
-        }
-        Ok(())
     }
 
     fn check_gate_delegate(
@@ -142,27 +142,25 @@ impl Shard {
         gate: GateId,
         approver: &vb_core::manual_gate::ApproverId,
     ) -> RuntimeResult<()> {
-        if let Some(delegate) = delegated_to
-            && approver != delegate
-        {
-            return Err(RuntimeError::GateWrongDelegate {
-                gate,
-                expected: delegate.clone(),
-                actual: approver.clone(),
-            });
+        let is_delegate = delegated_to.map(|delegate| approver == delegate);
+        match delegated_to {
+            Some(delegate) if !crate::shard::helpers::gate_answer::may_answer(is_delegate) => {
+                Err(RuntimeError::GateWrongDelegate {
+                    gate,
+                    expected: delegate.clone(),
+                    actual: approver.clone(),
+                })
+            }
+            _ => Ok(()),
         }
-        Ok(())
     }
 
-    fn check_gate_run(gate: &ManualGate, run: RunId) -> RuntimeResult<()> {
-        if gate.run != run {
-            return Err(RuntimeError::GateRunMismatch {
-                gate: gate.id,
-                expected: gate.run,
-                actual: run,
-            });
+    fn gate_run_mismatch(gate: &ManualGate, run: RunId) -> RuntimeError {
+        RuntimeError::GateRunMismatch {
+            gate: gate.id,
+            expected: gate.run,
+            actual: run,
         }
-        Ok(())
     }
 
     pub(crate) fn validate_open_gate_decision(
@@ -170,24 +168,55 @@ impl Shard {
         run: RunId,
         input: &GateDecisionInput,
     ) -> RuntimeResult<()> {
-        match self.open_gates.get(&input.gate) {
-            Some(open) => Self::check_gate_run(&open.gate, run),
-            None => Err(RuntimeError::GateNotOpen { gate: input.gate }),
+        use crate::shard::helpers::gate_answer::{Found, find};
+        let open = self.open_gates.get(&input.gate);
+        // The queue tells the caller only what the gate says. The shard asks for the rest.
+        match (
+            find(
+                false,
+                open.map(|open| open.gate.run.get()),
+                run.get(),
+                true,
+            ),
+            open,
+        ) {
+            (Found::Open, _) => Ok(()),
+            (Found::OtherRun, Some(open)) => Err(Self::gate_run_mismatch(&open.gate, run)),
+            _ => Err(RuntimeError::GateNotOpen { gate: input.gate }),
         }
     }
 
     fn check_gate_suspendable(&self, run: RunId) -> RuntimeResult<()> {
+        self.require_gate_may_open(run, None)
+    }
+
+    /// `bound_to` is the action that a bound gate guards.
+    fn require_gate_may_open(
+        &self,
+        run: RunId,
+        bound_to: Option<vb_core::ActionId>,
+    ) -> RuntimeResult<()> {
+        use crate::shard::helpers::gate_pause::{Pending, Standing, may_open};
         let state = self.get_runtime_state_or_running(run);
-        if !matches!(state, RuntimeState::Initial | RuntimeState::Running) {
-            return Err(RuntimeError::GateRunNotSuspendable { run, state });
-        }
-        if self.pending_action_get(run).is_some()
-            || self.pending_timer_get(run).is_some()
-            || self.pending_ask_authorities.contains_key(&run)
-        {
-            return Err(RuntimeError::GateRunNotSuspendable { run, state });
-        }
-        Ok(())
+        let standing = match state {
+            RuntimeState::Initial | RuntimeState::Running => Standing::Ready,
+            RuntimeState::Resumable => Standing::Resting,
+            _ => Standing::Other,
+        };
+        let pending = match self.pending_action_get(run) {
+            None => Pending::Nothing,
+            Some(ticket) if Some(ticket.action) == bound_to => Pending::ThisAction,
+            Some(_) => Pending::OtherAction,
+        };
+        may_open(
+            bound_to.is_some(),
+            standing,
+            pending,
+            self.pending_timer_get(run).is_some(),
+            self.pending_ask_authorities.contains_key(&run),
+        )
+        .then_some(())
+        .ok_or(RuntimeError::GateRunNotSuspendable { run, state })
     }
 
     fn fail_legacy_gate_run(&mut self, record: &GateOutcomeRecord) -> RuntimeResult<()> {

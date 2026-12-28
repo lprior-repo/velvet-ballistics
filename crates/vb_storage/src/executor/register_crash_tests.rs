@@ -91,3 +91,22 @@ fn child_commit_then_abort() {
     }
     std::process::abort();
 }
+
+#[test]
+fn a_receipt_is_given_behind_a_sync() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let grant = scratch_grant();
+    let mut adapter = FjallRegister::open(&dir.path().join("written"), 2)?;
+    adapter.commit_effect_for_crash_test(&grant, 42)?;
+    check_condition!(
+        adapter.unsynced_bytes()? > 0,
+        "the effect alone is not synced"
+    );
+    adapter.reconcile(&grant, grant.ticket, 42)?;
+    check_assert_eq!(adapter.unsynced_bytes()?, 0, "reconcile");
+    let mut adapter = FjallRegister::open(&dir.path().join("executed"), 2)?;
+    adapter.execute(&grant, grant.ticket, 42)?;
+    check_assert_eq!(adapter.effect_count()?, 1);
+    check_assert_eq!(adapter.unsynced_bytes()?, 0, "execute");
+    Ok(())
+}
