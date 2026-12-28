@@ -78,8 +78,11 @@ impl RunSubmission {
         &self,
         workflow: &vb_core::CompiledWorkflow,
     ) -> Result<(), JournalError> {
-        self.inputs.validate_workflow(workflow)?;
-        if crate::admission::compute_policy_digest(workflow)? != self.artifact.policy_digest {
+        let inputs = self.inputs.validate_workflow(workflow);
+        let policy = inputs.is_ok()
+            && crate::admission::compute_policy_digest(workflow)? == self.artifact.policy_digest;
+        if !crate::row_binding::bound(inputs.is_ok(), policy) {
+            inputs?;
             return Err(JournalError::PayloadDigestMismatch);
         }
         Ok(())

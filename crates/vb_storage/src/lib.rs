@@ -54,6 +54,7 @@ mod policy_owner;
 mod receipt_guard;
 mod register_policy;
 pub mod retry_timer;
+mod row_binding;
 mod stage_limit;
 mod submission_policy;
 mod ticket_guard;

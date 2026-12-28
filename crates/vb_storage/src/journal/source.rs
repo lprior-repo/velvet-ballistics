@@ -185,20 +185,28 @@ fn validate_workflow_source_read(
     record: &WorkflowSourceRecord,
 ) -> Result<(), JournalError> {
     let expected = requested_digest.as_bytes();
-    if record.digest.as_bytes() != expected {
-        return Err(JournalError::PayloadDigestMismatch);
+    let identity = record.digest.as_bytes() == expected;
+    let content = identity && verify_content_digest(record.source.as_slice(), &expected).is_ok();
+    if crate::row_binding::bound(identity, content) {
+        Ok(())
+    } else {
+        Err(JournalError::PayloadDigestMismatch)
     }
-    verify_content_digest(record.source.as_slice(), &expected)
 }
 
 fn validate_compiled_ir_read(
     requested_digest: vb_core::WorkflowDigest,
     record: &CompiledIrRecord,
 ) -> Result<(), JournalError> {
-    if record.digest.as_bytes() != requested_digest.as_bytes() {
-        return Err(JournalError::PayloadDigestMismatch);
+    let identity = record.digest.as_bytes() == requested_digest.as_bytes();
+    let verified = identity
+        .then(|| verify_compiled_ir_record_digest(record))
+        .transpose()?;
+    if crate::row_binding::bound(identity, verified.is_some()) {
+        Ok(())
+    } else {
+        Err(JournalError::PayloadDigestMismatch)
     }
-    verify_compiled_ir_record_digest(record)
 }
 
 fn compiled_ir_digest_from_key(key: &[u8]) -> Result<vb_core::WorkflowDigest, JournalError> {

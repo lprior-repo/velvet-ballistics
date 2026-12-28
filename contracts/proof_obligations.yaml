@@ -1299,6 +1299,11 @@ verus_registry:
     verus: verification/verus/submission_policy.rs
     production: crates/vb_storage/src/submission_policy.rs
 
+  - id: PO-VERUS-298
+    description: "An accepted chain preserves every link between the requested identity, the declared row and its content witness"
+    verus: verification/verus/row_binding.rs
+    production: crates/vb_storage/src/row_binding.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs
