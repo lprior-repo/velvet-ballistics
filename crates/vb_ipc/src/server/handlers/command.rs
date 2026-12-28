@@ -183,3 +183,14 @@ pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         },
     }
 }
+
+#[test]
+fn completion_preflight_is_not_a_stale_owner() {
+    use vb_runtime::RuntimeError;
+
+    assert!(complete_refusal_is_ownership(&RuntimeError::RunNotFound));
+    assert!(!complete_refusal_is_ownership(
+        &RuntimeError::InvalidActionCompletion
+    ));
+    assert!(!complete_refusal_is_ownership(&RuntimeError::QueueFull));
+}
