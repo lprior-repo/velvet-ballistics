@@ -17,8 +17,21 @@ pub(crate) fn verify_stored_artifact(
     artifact: &AcceptedArtifact,
     policy: Option<RuntimePolicy>,
 ) -> Result<CompiledWorkflow, ArtifactEnvelopeError> {
-    verify_stored_artifact_detailed(store, artifact, policy)
-        .map_err(|_| ArtifactEnvelopeError::ArtifactEvidenceInvalid)
+    verify_stored_artifact_detailed(store, artifact, policy).map_err(envelope_error)
+}
+
+fn envelope_error(error: StoredArtifactVerificationError) -> ArtifactEnvelopeError {
+    use StoredArtifactVerificationError as E;
+    use vb_storage::{JournalError, executor::ExecutorError};
+    match error {
+        E::Storage(JournalError::WorkflowReconstruction(rule))
+        | E::Executor(ExecutorError::Artifact(JournalError::WorkflowReconstruction(rule))) => {
+            ArtifactEnvelopeError::PlanRefused {
+                rule: Box::new(rule),
+            }
+        }
+        _ => ArtifactEnvelopeError::ArtifactEvidenceInvalid,
+    }
 }
 
 pub(crate) fn verify_stored_artifact_detailed(
