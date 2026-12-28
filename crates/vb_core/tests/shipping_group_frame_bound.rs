@@ -1,7 +1,11 @@
 use vb_core::{ids, workflow};
 
+#[path = "../src/workflow/compile_limits.rs"]
+mod compile_limits;
 #[path = "../src/workflow/concurrent/group_frame_bound.rs"]
 mod group_frame_bound;
+#[path = "../src/workflow/peak_policy.rs"]
+mod peak_policy;
 
 use group_frame_bound::{FrameBoundError, group_frame_peak};
 use ids::{BranchCount, FanoutLimit, SlotIdx, StepIdx};

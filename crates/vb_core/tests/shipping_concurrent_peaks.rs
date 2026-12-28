@@ -1,5 +1,7 @@
 pub use vb_core::{execution_lanes, ids, workflow};
 
+#[path = "../src/workflow/compile_limits.rs"]
+mod compile_limits;
 #[path = "../src/workflow/concurrent/group_frame_bound.rs"]
 mod concurrent_group_frame_bound;
 #[path = "../src/workflow/concurrent/peaks.rs"]
@@ -8,6 +10,12 @@ mod concurrent_peaks;
 mod concurrent_regions;
 #[path = "shipping_concurrent_peaks/fixtures.rs"]
 mod fixtures;
+#[path = "../src/workflow/pair_policy.rs"]
+mod pair_policy;
+#[path = "../src/workflow/peak_policy.rs"]
+mod peak_policy;
+#[path = "../src/workflow/target_policy.rs"]
+mod target_policy;
 
 use concurrent_group_frame_bound::FrameBoundError;
 use concurrent_peaks::{PeakError, analyze};
