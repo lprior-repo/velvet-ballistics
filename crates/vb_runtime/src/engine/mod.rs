@@ -9,6 +9,7 @@ pub mod helpers;
 pub mod jitter;
 #[cfg(test)]
 pub mod property_tests;
+mod lane_owner;
 pub mod retry_math;
 pub mod signal;
 #[cfg(test)]

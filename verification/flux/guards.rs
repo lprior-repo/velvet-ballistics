@@ -70,3 +70,5 @@ mod branch_bounds;
 mod operand_bounds;
 #[path = "../../crates/vb_core/src/engine/operand_policy.rs"]
 mod operand_policy;
+#[path = "../../crates/vb_runtime/src/engine/lane_owner.rs"]
+mod lane_owner;

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 use crate::engine::execute::lane_limits;
+use crate::engine::lane_owner;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ListId, SlotIdx, StepIdx};
 use vb_core::value::{SlotValue, Taint};
@@ -137,10 +138,13 @@ pub(crate) fn ordinary_lane_failure(
     step: StepIdx,
     error: &RuntimeEngineError,
 ) -> bool {
-    matches!(
-        plan.node(step).map(|node| &node.kind),
-        Some(vb_core::CompiledNodeKind::EvalExpr { .. })
-    ) && matches!(error, RuntimeEngineError::Core(error) if vb_core::engine::is_ordinary_expression_failure(error))
+    lane_owner::ordinary(
+        matches!(
+            plan.node(step).map(|node| &node.kind),
+            Some(vb_core::CompiledNodeKind::EvalExpr { .. })
+        ),
+        matches!(error, RuntimeEngineError::Core(error) if vb_core::engine::is_ordinary_expression_failure(error)),
+    )
 }
 
 #[cfg(test)]
