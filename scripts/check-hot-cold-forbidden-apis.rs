@@ -13,7 +13,9 @@ const HOT_CRATES: &[&str] = &["vb_core", "vb_runtime", "vb_storage", "vb_ipc"];
 const COLD_MARKERS: &[&str] = &["diagnostic", "diagnostics"];
 const MAPS: &[&str] = &["HashMap", "BTreeMap", "IndexMap"];
 const CHANNELS: &[&str] = &["channel", "unbounded_channel", "unbounded"];
-const CHANNEL_MODULES: &[&str] = &["mpsc", "crossbeam_channel"];
+const CHANNEL_MODULES: &[&str] = &["mpsc", "crossbeam_channel", "flume", "async_channel"];
+/// A key behind one of these is compared like the string itself.
+const POINTERS: &[&str] = &["Arc", "Rc", "Box", "Cow"];
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Finding {
@@ -34,10 +36,17 @@ fn class_at(tokens: &[Token], index: usize) -> Option<&'static str> {
     let next = |by: usize| word(index.saturating_add(by));
     match word(index) {
         "print" | "println" | "eprint" | "eprintln" if next(1) == "!" => Some("FORMAT-PRINT-001"),
+        "stdout" | "stderr" if next(1) == "(" => Some("FORMAT-PRINT-001"),
         "dbg" if next(1) == "!" => Some("FORMAT-DBG-001"),
         "serde_json" => Some("FORMAT-JSON-001"),
         "serde_saphyr" | "saphyr" | "saphyr_parser" => Some("FORMAT-YAML-001"),
         map if MAPS.contains(&map) && string_key(tokens, index) => Some("MAP-STRING-001"),
+        // Behind `use mpsc::*` or `use mpsc as pipe` the name of the module is not at the call.
+        name if CHANNEL_MODULES.contains(&name)
+            && (next(1) == "as" || (next(1), next(3)) == (":", "*")) =>
+        {
+            Some("CHANNEL-UNBOUNDED-001")
+        }
         name if CHANNELS.contains(&name) && names_channel(tokens, index) => {
             Some("CHANNEL-UNBOUNDED-001")
         }
@@ -45,22 +54,30 @@ fn class_at(tokens: &[Token], index: usize) -> Option<&'static str> {
     }
 }
 
-/// `HashMap<String, _>`, `HashMap<&str, _>` or `HashMap::<&'a str, _>`.
+/// `HashMap<String, _>`, `HashMap::<&'a str, _>` or `HashMap<std::sync::Arc<str>, _>`.
 fn string_key(tokens: &[Token], index: usize) -> bool {
-    let mut key = tokens
-        .iter()
+    let words = tokens.iter().map(|token| token.text.as_str());
+    let mut key = words
         .skip(index.saturating_add(1))
-        .map(|token| token.text.as_str())
         .skip_while(|text| *text == ":");
     if key.next() != Some("<") {
         return false;
     }
-    let mut key = key.skip_while(|text| matches!(*text, "&" | "'"));
-    match (key.next(), key.next()) {
-        (Some("String" | "str"), _) => true,
-        (Some(_), Some("str")) => true,
-        _ => false,
+    let mut kept = Vec::new();
+    for text in key.take_while(|text| *text != ",").take(32) {
+        match text {
+            ":" => drop(kept.pop()),
+            "&" | "<" | ">" | "'" => {}
+            text if POINTERS.contains(&text) => {}
+            text => kept.push(text),
+        }
     }
+    matches!(kept.as_slice(), [.., "String" | "str"])
+        && kept
+            .iter()
+            .rev()
+            .skip(1)
+            .all(|text| text.len() == 1 || *text == "static")
 }
 
 /// The name belongs to a channel module, in a path or in the braces of an import.

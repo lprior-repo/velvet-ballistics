@@ -127,6 +127,27 @@ const CASES: &[Case] = &[
         ],
         &["FORMAT-PRINT-001:2"],
     ),
+    case(
+        "other-spellings",
+        &[
+            CORE,
+            STORAGE,
+            IPC,
+            (
+                ENGINE,
+                "use std::sync::mpsc::*;\nuse std::sync::mpsc as pipe;\nfn a() { flume::unbounded() }\ntype B = HashMap<std::string::String, u8>;\ntype C = BTreeMap<Arc<str>, u8>;\ntype D = HashMap<Box<str>, u8>;\nfn e() { writeln!(std::io::stdout(), \"x\"); }\ntype F = HashMap<Key<String>, u8>;\ntype G = HashMap<ids::RunId, Arc<str>>;",
+            ),
+        ],
+        &[
+            "CHANNEL-UNBOUNDED-001:1",
+            "CHANNEL-UNBOUNDED-001:2",
+            "CHANNEL-UNBOUNDED-001:3",
+            "MAP-STRING-001:4",
+            "MAP-STRING-001:5",
+            "MAP-STRING-001:6",
+            "FORMAT-PRINT-001:7",
+        ],
+    ),
 ];
 
 fn classes(root: &Path) -> Result<Vec<String>, String> {
