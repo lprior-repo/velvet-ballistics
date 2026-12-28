@@ -427,10 +427,10 @@ vb_storage	kani_codec::kani_truncated_header_30_bytes	48.817	no	default
 vb_storage	kani_codec::kani_truncated_header_59_bytes	48.727	no	default
 vb_storage	kani_codec::kani_truncated_header_zero_bytes	48.355	no	default
 vb_storage	kani_codec::kani_wrong_magic_any_value	3.183	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_all_match	122.11	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_all_match	2.516	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_empty	4.537	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_mismatch_last	224.57	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	8.629	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_mismatch_last	5.263	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_all_match	2.465	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_empty	56.942	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	8.297	no	default
