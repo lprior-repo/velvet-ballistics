@@ -90,7 +90,7 @@ crates/vb_compile/src/mod_compile_lowering/part_01/width.rs	104	together_width	a
 crates/vb_compile/src/mod_compile_lowering/part_03.rs	31	together_targets	arithmetic
 crates/vb_compile/src/mod_compile_lowering/part_03.rs	132	together_join_offset	arithmetic
 crates/vb_compile/src/mod_compile_lowering/part_03.rs	169	emit_one_together_branch	arithmetic
-crates/vb_compile/src/mod_compile_lowering/part_04.rs	64	lower_canonical_ask	index
+crates/vb_compile/src/mod_compile_lowering/part_04.rs	75	lower_canonical_ask	index
 crates/vb_compile/src/mod_compile_lowering/part_05_digest.rs	129	canonical_digest	byte decoding
 crates/vb_compile/src/mod_compile_lowering/part_05_digest_primitive.rs	14	child_depth	arithmetic
 crates/vb_compile/src/mod_compile_lowering/part_05_digest_step.rs	31	run_digest_stack	arithmetic, index
@@ -145,15 +145,13 @@ crates/vb_compile/src/type_taint_expr.rs	47	parsed_expression_fact	arithmetic
 crates/vb_compile/src/type_taint_expr/value.rs	10	value_fact_depth	arithmetic
 crates/vb_compile/src/type_taint_expr/value.rs	56	reference_fact	index
 crates/vb_core/src/action/registry.rs	22	validate_action_registry	ID conversion
-crates/vb_core/src/action/validation.rs	80	validate_action_dispatch	ID conversion
-crates/vb_core/src/budget.rs	143	find_node_position	ID conversion, index
-crates/vb_core/src/budget.rs	169	node_at_position	index
+crates/vb_core/src/budget.rs	141	find_node_position	ID conversion, index
+crates/vb_core/src/budget.rs	167	node_at_position	index
 crates/vb_core/src/budget/aggregate.rs	107	tenant_cost_usage	arithmetic
 crates/vb_core/src/budget/aggregate.rs	126	record_tenant_cost	arithmetic
 crates/vb_core/src/budget/aggregate/release.rs	5	release_tenant_cost	arithmetic
 crates/vb_core/src/budget/aggregate_validate.rs	69	check_tenant_quota	arithmetic
 crates/vb_core/src/budget/aggregate_validate.rs	83	check_global_quota	arithmetic
-crates/vb_core/src/budget/aggregate_validate.rs	97	release_global_quota	arithmetic
 crates/vb_core/src/budget/concurrent/compose.rs	8	children_metrics	index
 crates/vb_core/src/budget/concurrent/edges.rs	15	should_queue_error	ID conversion
 crates/vb_core/src/budget/concurrent/header.rs	5	validate_join	ID conversion
@@ -180,15 +178,6 @@ crates/vb_core/src/budget/reachable.rs	19	compute_reachable_metrics	arithmetic, 
 crates/vb_core/src/budget/reachable.rs	140	update_workflow_metrics	arithmetic
 crates/vb_core/src/budget/region_counter.rs	30	pending_region	index
 crates/vb_core/src/budget/region_counter.rs	81	finish	arithmetic
-crates/vb_core/src/budget/remaining.rs	87	try_open_gate	arithmetic
-crates/vb_core/src/budget/remaining.rs	97	release_gate	arithmetic
-crates/vb_core/src/budget/remaining.rs	114	try_subscribe_signal	arithmetic
-crates/vb_core/src/budget/remaining.rs	124	release_signal	arithmetic
-crates/vb_core/src/budget/remaining.rs	141	try_emit_incident	arithmetic
-crates/vb_core/src/budget/remaining.rs	151	try_consume_transition	arithmetic
-crates/vb_core/src/budget/remaining.rs	161	try_append_journal_bytes	arithmetic
-crates/vb_core/src/budget/remaining.rs	174	try_create_value_store_entries	arithmetic
-crates/vb_core/src/budget/remaining.rs	190	try_spend_cost_units	arithmetic
 crates/vb_core/src/budget/small_linear.rs	97	small_linear_metrics	arithmetic, index
 crates/vb_core/src/budget/small_linear.rs	133	push_small_target	arithmetic, index
 crates/vb_core/src/budget/small_linear.rs	150	small_linear_node_metrics	arithmetic
@@ -197,12 +186,12 @@ crates/vb_core/src/budget/successors.rs	167	remove_tracked_step	index
 crates/vb_core/src/capability_grant_verify.rs	84	issue	byte decoding
 crates/vb_core/src/capability_grant_verify.rs	172	verify_identity	byte decoding
 crates/vb_core/src/diagnostic.rs	1037	pack_digits	arithmetic
-crates/vb_core/src/engine/action_failure_route.rs	6	find_error_handler_for_failure	ID conversion, arithmetic
+crates/vb_core/src/engine/action_failure_route.rs	8	find_error_handler_for_failure	ID conversion, arithmetic
 crates/vb_core/src/engine/choose.rs	20	choose_expr_target	arithmetic, index
 crates/vb_core/src/engine/choose.rs	74	choose_slot_target	arithmetic, index
 crates/vb_core/src/engine/error_routing.rs	106	abandoned_together_count	ID conversion, arithmetic
-crates/vb_core/src/engine/expr_eval/accessors.rs	28	eval_accessor_program	arithmetic, index
-crates/vb_core/src/engine/expr_eval/accessors.rs	130	traverse_accessor_path	arithmetic, index
+crates/vb_core/src/engine/expr_eval/accessors.rs	9	eval_accessor_program	arithmetic, index
+crates/vb_core/src/engine/expr_eval/accessors.rs	111	traverse_accessor_path	arithmetic, index
 crates/vb_core/src/engine/expr_eval/core.rs	13	expression_op	index
 crates/vb_core/src/engine/expr_eval/core.rs	21	next_expr_index	arithmetic
 crates/vb_core/src/engine/expr_eval/ops.rs	102	eval_merge_combine_fields	arithmetic, index
@@ -216,10 +205,10 @@ crates/vb_core/src/engine/object_list.rs	69	read_object_fields_with_taint	index
 crates/vb_core/src/engine/object_list.rs	109	read_list_items	arithmetic, index
 crates/vb_core/src/engine/object_list.rs	178	list_item_slot	index
 crates/vb_core/src/engine/object_list.rs	195	next_list_item_index	arithmetic
-crates/vb_core/src/engine/repeat.rs	22	encode_repeat_state	arithmetic
-crates/vb_core/src/engine/repeat.rs	39	decode_repeat_state	arithmetic
-crates/vb_core/src/engine/repeat.rs	72	repeat_attempt	byte decoding
-crates/vb_core/src/engine/repeat.rs	82	repeat_check	arithmetic, byte decoding
+crates/vb_core/src/engine/repeat.rs	13	encode_repeat_state	arithmetic
+crates/vb_core/src/engine/repeat.rs	30	decode_repeat_state	arithmetic
+crates/vb_core/src/engine/repeat.rs	63	repeat_attempt	byte decoding
+crates/vb_core/src/engine/repeat.rs	73	repeat_check	arithmetic, byte decoding
 crates/vb_core/src/engine/signals/budget.rs	34	after_work	arithmetic
 crates/vb_core/src/engine/signals/lane_rearm_replay.rs	34	work	ID conversion, arithmetic
 crates/vb_core/src/engine/signals/lane_rearm_replay.rs	53	lane	ID conversion, byte decoding
@@ -228,19 +217,15 @@ crates/vb_core/src/engine/signals/lane_rearm_replay.rs	124	frame_with	ID convers
 crates/vb_core/src/engine/signals/lane_rearm_replay.rs	134	lane_rearm_replays_tlc_decisions	ID conversion, arithmetic
 crates/vb_core/src/engine/step/action_lifecycle.rs	150	resolve_completion_context	ID conversion
 crates/vb_core/src/engine/step/action_lifecycle.rs	218	validate_next_step	ID conversion
-crates/vb_core/src/engine/validate.rs	54	validate_basic_transition_targets	ID conversion
-crates/vb_core/src/engine/validate.rs	97	validate_together_transition_targets	ID conversion
-crates/vb_core/src/engine/validate.rs	129	validate_routing_transition_targets	ID conversion
 crates/vb_core/src/engine/validate/nested_together.rs	52	find_nested_together_in_branch	ID conversion
 crates/vb_core/src/engine/validate/nested_together.rs	75	push_nested_group_entries	ID conversion
 crates/vb_core/src/engine/validate/nested_together.rs	153	visit_together_node	ID conversion, index
-crates/vb_core/src/engine/validate/targets.rs	4	validate_branch_targets	ID conversion
-crates/vb_core/src/engine/validate/targets.rs	24	validate_slot_branch_targets	ID conversion
-crates/vb_core/src/engine/validate/targets.rs	44	validate_two_step_targets	ID conversion
 crates/vb_core/src/frame/checkpoint.rs	65	from_checkpoint_v1	ID conversion
 crates/vb_core/src/frame/handled_failure_rearm.rs	40	rearm	ID conversion, index
 crates/vb_core/src/frame/lane_handled_rearm.rs	14	rearm_concurrent_lane	ID conversion
-crates/vb_core/src/frame/parts/impl_002_accessors.rs	91	increment_executed_checked	arithmetic
+crates/vb_core/src/frame/parallel_capacity.rs	32	enter	arithmetic
+crates/vb_core/src/frame/parallel_capacity.rs	50	leave	arithmetic
+crates/vb_core/src/frame/parts/impl_002_accessors.rs	93	increment_executed_checked	arithmetic
 crates/vb_core/src/frame/parts/impl_003_slots_taints.rs	10	slot_cell	ID conversion, index
 crates/vb_core/src/frame/parts/impl_003_slots_taints.rs	48	written_slot_count	arithmetic
 crates/vb_core/src/frame/parts/impl_003_slots_taints.rs	76	initialized_taint	ID conversion, index
@@ -271,7 +256,7 @@ crates/vb_core/src/numeric.rs	35	mul	arithmetic
 crates/vb_core/src/numeric.rs	45	div	arithmetic
 crates/vb_core/src/numeric.rs	105	promote_i64	arithmetic
 crates/vb_core/src/replay/choose/mod.rs	60	replay_choose_expr	arithmetic, index
-crates/vb_core/src/replay/mod.rs	125	new_replay_frame	ID conversion
+crates/vb_core/src/replay/mod.rs	106	new_replay_frame	ID conversion
 crates/vb_core/src/replay/step/collect.rs	11	replay_collect_start	index
 crates/vb_core/src/replay/step/collect.rs	75	replay_collect_next	arithmetic, index
 crates/vb_core/src/replay/step/collect.rs	137	replay_collect_finish	index
@@ -514,7 +499,9 @@ crates/vb_ipc/src/frame.rs	36	decode_frame_header	byte decoding
 crates/vb_ipc/src/frame.rs	95	read_frame_header	byte decoding
 crates/vb_ipc/src/frame.rs	103	read_frame_header_bounded	byte decoding
 crates/vb_ipc/src/frame.rs	131	read_payload_bytes	arithmetic, index
-crates/vb_ipc/src/frame_types.rs	157	decode_frame	byte decoding
+crates/vb_ipc/src/frame_size.rs	16	total	arithmetic
+crates/vb_ipc/src/frame_size.rs	24	missing	arithmetic
+crates/vb_ipc/src/frame_types.rs	158	decode_frame	byte decoding
 crates/vb_ipc/src/server/connection_io.rs	56	read_client_request	index
 crates/vb_ipc/src/server/connection_io.rs	66	dispatch_request	arithmetic, index
 crates/vb_ipc/src/server/connection_io.rs	91	reject_frame	index
@@ -523,7 +510,7 @@ crates/vb_ipc/src/server/connection_io.rs	191	completed_request	byte decoding
 crates/vb_ipc/src/server/connection_io.rs	198	read_request_chunk	index
 crates/vb_ipc/src/server/connection_io.rs	227	refused_request	byte decoding
 crates/vb_ipc/src/server/connection_io.rs	236	without_refusable_fields	index
-crates/vb_ipc/src/server/connection_io.rs	247	request_remaining	arithmetic, byte decoding
+crates/vb_ipc/src/server/connection_io.rs	247	request_remaining	byte decoding
 crates/vb_ipc/src/server/deadline_dst.rs	40	advance_to	arithmetic
 crates/vb_ipc/src/server/deadline_dst.rs	74	connect	index
 crates/vb_ipc/src/server/deadline_dst.rs	89	turn	index
@@ -534,7 +521,6 @@ crates/vb_ipc/src/server/handlers/runs.rs	180	map_submit_inputs	index
 crates/vb_ipc/src/server/helpers/mod.rs	22	validate_magic_early	byte decoding, index
 crates/vb_ipc/src/server/helpers/mod.rs	36	append_read_bytes	arithmetic, index
 crates/vb_ipc/src/server/helpers/mod.rs	66	read_buffer_header	index
-crates/vb_ipc/src/server/helpers/mod.rs	73	frame_total_len	arithmetic
 crates/vb_ipc/src/server/reactor.rs	83	effective_poll_timeout	arithmetic
 crates/vb_ipc/src/server/reactor.rs	128	record_events	arithmetic, index
 crates/vb_ipc/src/server/reactor.rs	187	admit_client	arithmetic
@@ -551,10 +537,8 @@ crates/vb_runtime/src/action.rs	93	resolve_compile_time	index
 crates/vb_runtime/src/action.rs	102	resolve_by_name	ID conversion, index
 crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs	184	distinct_required_capability_count	arithmetic
 crates/vb_runtime/src/counters.rs	46	saturating_add_atomic	arithmetic
-crates/vb_runtime/src/engine/action/mod.rs	58	resolve_registry_contract	index
-crates/vb_runtime/src/engine/action/mod.rs	263	resolve_contract	index
-crates/vb_runtime/src/engine/action/retry_helpers.rs	9	next_retry_sequence	arithmetic
-crates/vb_runtime/src/engine/action/retry_helpers.rs	20	next_retry_attempt	arithmetic
+crates/vb_runtime/src/engine/action/mod.rs	55	resolve_registry_contract	index
+crates/vb_runtime/src/engine/action/mod.rs	184	resolve_contract	index
 crates/vb_runtime/src/engine/drive/actions.rs	163	compute_max_parallel_in_flight	ID conversion
 crates/vb_runtime/src/engine/drive/list_work.rs	11	list_steps	arithmetic
 crates/vb_runtime/src/engine/drive/loop_rearm.rs	38	preflight	ID conversion
@@ -598,8 +582,7 @@ crates/vb_runtime/src/frame_pool/shapes.rs	72	decide	index
 crates/vb_runtime/src/idempotency.rs	103	record_at_least_once	index
 crates/vb_runtime/src/idempotency.rs	116	evict_if_full	index
 crates/vb_runtime/src/idempotency/retention_recovery.rs	4	ticket	ID conversion
-crates/vb_runtime/src/ipc_refinement.rs	41	is_refined	arithmetic
-crates/vb_runtime/src/ipc_refinement.rs	65	fire_is_refined	arithmetic
+crates/vb_runtime/src/ipc_refinement.rs	38	is_refined	arithmetic
 crates/vb_runtime/src/journal/accounting.rs	14	charged_attempt_bytes	arithmetic
 crates/vb_runtime/src/journal/chunk_001c.rs	49	reserve_batch	arithmetic
 crates/vb_runtime/src/journal/chunk_002.rs	111	sequence_at_offset	arithmetic
@@ -612,17 +595,7 @@ crates/vb_runtime/src/manual_gate/bound_recovery.rs	177	apply_bound_outcome	inde
 crates/vb_runtime/src/manual_gate/receipt.rs	15	compute_receipt_digest	byte decoding
 crates/vb_runtime/src/manual_gate/replay.rs	157	apply_recovery_decision	index
 crates/vb_runtime/src/manual_gate/window.rs	25	moment	arithmetic
-crates/vb_runtime/src/models/loom/action_completion_cancel.rs	24	try_complete	index
-crates/vb_runtime/src/models/loom/action_completion_cancel.rs	28	try_cancel	index
-crates/vb_runtime/src/models/loom/bounded_queue.rs	17	try_take	arithmetic
-crates/vb_runtime/src/models/loom/bounded_queue.rs	32	release	arithmetic
-crates/vb_runtime/src/models/loom/journal_writer_queue.rs	17	try_append	arithmetic
-crates/vb_runtime/src/models/loom/journal_writer_queue.rs	27	drain	arithmetic
-crates/vb_runtime/src/models/loom/queue_full_migration.rs	17	try_append	arithmetic
-crates/vb_runtime/src/models/loom/queue_full_migration.rs	33	try_drain_one	arithmetic
-crates/vb_runtime/src/models/loom/queue_full_migration.rs	57	migrate_all	arithmetic
-crates/vb_runtime/src/models/loom/queue_full_migration.rs	123	loom_queue_full_migration_concurrent	arithmetic
-crates/vb_runtime/src/models/loom/queue_full_migration.rs	170	loom_queue_full_migration_model	arithmetic
+crates/vb_runtime/src/models/loom/quota_ledger.rs	11	racing_reservations_never_pass_the_global_limit	ID conversion
 crates/vb_runtime/src/policy/digest.rs	6	compute_input_digest	byte decoding
 crates/vb_runtime/src/primitives/collect/execute.rs	97	finish_empty_collect_start	index
 crates/vb_runtime/src/primitives/collect/execute.rs	193	accept_empty_collect_page	index
@@ -638,12 +611,11 @@ crates/vb_runtime/src/primitives/collect/states.rs	77	find	index
 crates/vb_runtime/src/primitives/collect/states.rs	89	require_current_page	index
 crates/vb_runtime/src/primitives/collect/states.rs	113	remove	index
 crates/vb_runtime/src/primitives/collect/states.rs	119	classify_observed_page	index
-crates/vb_runtime/src/primitives/collect/states.rs	136	capture_extra	index
-crates/vb_runtime/src/primitives/collect/states.rs	151	capture_state	index
-crates/vb_runtime/src/primitives/collect/states.rs	168	hydrate_extra_with_context	byte decoding
-crates/vb_runtime/src/primitives/collect/states.rs	184	decode_hydrated_state	byte decoding
-crates/vb_runtime/src/primitives/collect/states.rs	226	hydrate_slot_written_extra	byte decoding
-crates/vb_runtime/src/primitives/collect/states.rs	255	hydrate_frame_extra	byte decoding, index
+crates/vb_runtime/src/primitives/collect/states.rs	137	capture_state	index
+crates/vb_runtime/src/primitives/collect/states.rs	154	hydrate_extra_with_context	byte decoding
+crates/vb_runtime/src/primitives/collect/states.rs	170	decode_hydrated_state	byte decoding
+crates/vb_runtime/src/primitives/collect/states.rs	212	hydrate_slot_written_extra	byte decoding
+crates/vb_runtime/src/primitives/collect/states.rs	241	hydrate_frame_extra	byte decoding, index
 crates/vb_runtime/src/primitives/collect/states_helpers.rs	3	updated_pages_total	arithmetic, index
 crates/vb_runtime/src/primitives/for_each.rs	93	for_each_next_with_policy	byte decoding
 crates/vb_runtime/src/primitives/for_each.rs	117	decode_for_each_advance_state	byte decoding
@@ -658,7 +630,6 @@ crates/vb_runtime/src/primitives/reduce.rs	41	get_item_at	index
 crates/vb_runtime/src/primitives/reduce.rs	50	advance_cursor	arithmetic
 crates/vb_runtime/src/primitives/reduce.rs	99	reduce_next_with_policy	byte decoding
 crates/vb_runtime/src/primitives/reduce.rs	122	decode_reduce_advance_state	byte decoding
-crates/vb_runtime/src/primitives/together.rs	40	validate_parallel_capacity	arithmetic
 crates/vb_runtime/src/primitives/together/accumulator.rs	46	append_list_value	arithmetic
 crates/vb_runtime/src/quota/account.rs	20	reserve	arithmetic
 crates/vb_runtime/src/quota/account.rs	33	release	arithmetic
@@ -671,13 +642,16 @@ crates/vb_runtime/src/recovery/frame.rs	64	validate_recovered_step_entries	ID co
 crates/vb_runtime/src/recovery/frame.rs	78	validate_recovered_slot_entries	ID conversion
 crates/vb_runtime/src/recovery/frame.rs	92	validate_pending_action_entries	ID conversion
 crates/vb_runtime/src/recovery/frame.rs	144	apply_recovered_pc	ID conversion
-crates/vb_runtime/src/recovery/full/action_failure_routing.rs	188	adjacent	arithmetic
-crates/vb_runtime/src/recovery/full/admission.rs	35	action_contract_abi_digest	byte decoding
-crates/vb_runtime/src/recovery/full/admission.rs	139	distinct_required_capability_count	arithmetic
+crates/vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs	106	adjacent	arithmetic
+crates/vb_runtime/src/recovery/full/admission.rs	37	action_contract_abi_digest	byte decoding
+crates/vb_runtime/src/recovery/full/admission.rs	141	distinct_required_capability_count	arithmetic
+crates/vb_runtime/src/recovery/full/admission/budget_cover.rs	26	covers	arithmetic, index
 crates/vb_runtime/src/recovery/full/frame_counters.rs	149	observe	arithmetic
-crates/vb_runtime/src/recovery/full/frame_counters.rs	181	ask_timed_out	arithmetic
-crates/vb_runtime/src/recovery/full/frame_counters.rs	244	at_cut	arithmetic
+crates/vb_runtime/src/recovery/full/frame_counters.rs	221	observe_lanes	ID conversion
+crates/vb_runtime/src/recovery/full/frame_counters.rs	273	at_cut	ID conversion
 crates/vb_runtime/src/recovery/full/parallel_ledger.rs	24	after	arithmetic
+crates/vb_runtime/src/recovery/full/step_charge.rs	168	count	arithmetic
+crates/vb_runtime/src/recovery/full/step_charge.rs	188	at_cut	arithmetic
 crates/vb_runtime/src/recovery/input_binding.rs	205	declared_input_taints	ID conversion, index
 crates/vb_runtime/src/recovery/input_binding.rs	228	roots_with_taints	ID conversion, index
 crates/vb_runtime/src/recovery/recovery_inventory.rs	28	recovery_inventory_replays_every_tlc_refusal_mask	arithmetic
@@ -723,7 +697,8 @@ crates/vb_runtime/src/runtime/recovery_collect_binding.rs	162	decode_collect_sna
 crates/vb_runtime/src/runtime/recovery_product.rs	110	durable_recovery_prefix_identity	arithmetic
 crates/vb_runtime/src/runtime/recovery_product.rs	174	next_recovery_sequence	arithmetic
 crates/vb_runtime/src/runtime/recovery_product/attempt_kernel.rs	91	grant	arithmetic
-crates/vb_runtime/src/runtime/recovery_product/immediate_retry.rs	29	latest_failed_action	arithmetic, index
+crates/vb_runtime/src/runtime/recovery_product/immediate_retry.rs	33	latest_failed_action	arithmetic, index
+crates/vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs	26	follows	arithmetic
 crates/vb_runtime/src/runtime/recovery_product/retried_run.rs	22	prove	index
 crates/vb_runtime/src/runtime/recovery_product/retried_run.rs	125	durable_checkpoint	byte decoding
 crates/vb_runtime/src/runtime/recovery_seed/owned.rs	76	is_owned_replay_candidate	ID conversion
@@ -734,13 +709,13 @@ crates/vb_runtime/src/runtime/retry_recovery.rs	177	retry_timer_record	byte deco
 crates/vb_runtime/src/runtime/retry_recovery.rs	197	retry_timer_tail	arithmetic, index
 crates/vb_runtime/src/runtime/retry_recovery.rs	226	decode_retry_timer_checkpoint	byte decoding
 crates/vb_runtime/src/runtime/retry_recovery.rs	368	rows_before_timer	arithmetic, index
-crates/vb_runtime/src/runtime/retry_recovery/validation.rs	110	validate_checkpoint_schedule	arithmetic
-crates/vb_runtime/src/runtime/retry_recovery/validation.rs	133	validate_checkpoint_ticket_fields	ID conversion, arithmetic, index
-crates/vb_runtime/src/runtime/retry_recovery/validation.rs	155	validate_failed_prefix	index
-crates/vb_runtime/src/runtime/retry_recovery/validation.rs	172	validate_failure_adjacency	arithmetic, index
-crates/vb_runtime/src/runtime/retry_recovery/validation.rs	189	failed_ticket_schedule	arithmetic, index
-crates/vb_runtime/src/runtime/retry_recovery/validation/retry_tail.rs	80	validate_retry_tail_event	arithmetic
-crates/vb_runtime/src/runtime/retry_recovery/validation/retry_tail.rs	134	validate_rescheduled_action	index
+crates/vb_runtime/src/runtime/retry_recovery/validation.rs	112	validate_checkpoint_schedule	arithmetic
+crates/vb_runtime/src/runtime/retry_recovery/validation.rs	135	validate_checkpoint_ticket_fields	ID conversion, arithmetic, index
+crates/vb_runtime/src/runtime/retry_recovery/validation.rs	157	validate_failed_prefix	index
+crates/vb_runtime/src/runtime/retry_recovery/validation.rs	174	validate_failure_adjacency	arithmetic, index
+crates/vb_runtime/src/runtime/retry_recovery/validation.rs	191	failed_ticket_schedule	arithmetic, index
+crates/vb_runtime/src/runtime/retry_recovery/validation/retry_tail.rs	81	validate_retry_tail_event	arithmetic
+crates/vb_runtime/src/runtime/retry_recovery/validation/retry_tail.rs	140	validate_rescheduled_action	index
 crates/vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs	58	is_next	arithmetic
 crates/vb_runtime/src/runtime/retry_validation.rs	95	decode_durable_checkpoint	byte decoding
 crates/vb_runtime/src/runtime/retry_validation.rs	111	validate_retry_checkpoint_payload	byte decoding
@@ -764,6 +739,8 @@ crates/vb_runtime/src/runtime/tick.rs	186	tick_shard_continue	index
 crates/vb_runtime/src/runtime/tick.rs	198	tick_shard_shutdown	index
 crates/vb_runtime/src/shard/ask_authority.rs	24	current_pending_ask_ticket	index
 crates/vb_runtime/src/shard/ask_authority.rs	29	pending_ask_ticket	index
+crates/vb_runtime/src/shard/await_deadline.rs	10	due_at	arithmetic
+crates/vb_runtime/src/shard/await_deadline.rs	26	remaining_ms	arithmetic
 crates/vb_runtime/src/shard/completion_watermark.rs	92	complete	arithmetic
 crates/vb_runtime/src/shard/completion_watermark.rs	160	drain_next	arithmetic
 crates/vb_runtime/src/shard/contract_validation.rs	36	check_dense_index	ID conversion
@@ -773,12 +750,11 @@ crates/vb_runtime/src/shard/failure_kernel.rs	73	retry_executed	arithmetic
 crates/vb_runtime/src/shard/fencing.rs	29	remove	index
 crates/vb_runtime/src/shard/fencing.rs	55	accepts	index
 crates/vb_runtime/src/shard/fencing_kernel.rs	11	next_fence	arithmetic
-crates/vb_runtime/src/shard/fixed_timers.rs	70	reserve	index
-crates/vb_runtime/src/shard/fixed_timers.rs	99	owned_positions	arithmetic
-crates/vb_runtime/src/shard/fixed_timers.rs	140	insert	index
-crates/vb_runtime/src/shard/fixed_timers.rs	153	commit	arithmetic, index
-crates/vb_runtime/src/shard/fixed_timers.rs	193	remove	arithmetic, index
-crates/vb_runtime/src/shard/fixed_timers.rs	220	iter	index
+crates/vb_runtime/src/shard/fixed_timers.rs	71	reserve	index
+crates/vb_runtime/src/shard/fixed_timers.rs	136	insert	index
+crates/vb_runtime/src/shard/fixed_timers.rs	149	commit	index
+crates/vb_runtime/src/shard/fixed_timers.rs	167	remove	arithmetic, index
+crates/vb_runtime/src/shard/fixed_timers.rs	187	iter	index
 crates/vb_runtime/src/shard/generation_range.rs	19	of_shard	arithmetic
 crates/vb_runtime/src/shard/helpers/action.rs	52	validate_ticket_attempt	ID conversion, index
 crates/vb_runtime/src/shard/impl_parts/chunk_001/inspect_evidence.rs	61	aggregate_reservation	index
@@ -791,12 +767,12 @@ crates/vb_runtime/src/shard/impl_parts/chunk_001/run_state.rs	12	add_executed_st
 crates/vb_runtime/src/shard/impl_parts/chunk_001/run_state.rs	38	run_state_get	index
 crates/vb_runtime/src/shard/impl_parts/chunk_001/run_state.rs	43	run_state_get_mut	index
 crates/vb_runtime/src/shard/impl_parts/chunk_001/tick_drive.rs	30	frame_pool_metrics	arithmetic
-crates/vb_runtime/src/shard/impl_parts/chunk_002.rs	58	drain_queued_commands	arithmetic
+crates/vb_runtime/src/shard/impl_parts/chunk_002.rs	46	drain_queued_commands	arithmetic
 crates/vb_runtime/src/shard/impl_parts/gate_decision.rs	15	append_gate_decision_strict	arithmetic
 crates/vb_runtime/src/shard/impl_parts/gate_decision.rs	77	check_gate_decision_size	arithmetic
 crates/vb_runtime/src/shard/impl_parts/gate_opened.rs	15	append_gate_opened_record	arithmetic
 crates/vb_runtime/src/shard/impl_parts/policy_decision.rs	2	append_policy_decision_strict	arithmetic
-crates/vb_runtime/src/shard/journal_ledger.rs	10	advance	arithmetic
+crates/vb_runtime/src/shard/journal_ledger.rs	11	advance	arithmetic
 crates/vb_runtime/src/shard/lifecycle/chunk_001/recover_forget.rs	4	forget_refused_run	index
 crates/vb_runtime/src/shard/lifecycle/chunk_001/submit_persistence.rs	99	append_individual	arithmetic
 crates/vb_runtime/src/shard/lifecycle/chunk_002.rs	50	validate_ask_answer_request	ID conversion
@@ -812,8 +788,8 @@ crates/vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs	165
 crates/vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs	215	issued_action_cost	ID conversion, arithmetic, index
 crates/vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs	232	distinct_action_tickets	ID conversion, arithmetic, index
 crates/vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs	33	check_timer_entry_budget	ID conversion, arithmetic
-crates/vb_runtime/src/shard/lifecycle/chunk_005_prepare.rs	40	saturating_await_deadline	arithmetic
-crates/vb_runtime/src/shard/lifecycle/chunk_005_prepare.rs	87	awaiting_timeout_millis	arithmetic
+crates/vb_runtime/src/shard/lifecycle/chunk_005_prepare.rs	82	saturating_await_deadline	arithmetic
+crates/vb_runtime/src/shard/lifecycle/chunk_005_prepare.rs	129	awaiting_timeout_millis	arithmetic
 crates/vb_runtime/src/shard/lifecycle/gate_registry.rs	16	open_gate_count	arithmetic
 crates/vb_runtime/src/shard/lifecycle/gate_registry.rs	34	reserve_open_gate_slot	arithmetic
 crates/vb_runtime/src/shard/lifecycle/gate_restore.rs	3	validate_entries	arithmetic
@@ -826,13 +802,11 @@ crates/vb_runtime/src/shard/lifecycle/gate_submission_bound/decision.rs	83	apply
 crates/vb_runtime/src/shard/lifecycle/gate_submission_bound/decision.rs	153	validate_open_bound_gate_decision	index
 crates/vb_runtime/src/shard/lifecycle/gate_submission_bound/decision.rs	175	check_bound_gate_decision_fits	index
 crates/vb_runtime/src/shard/lifecycle/owned_activation/prefix/identity.rs	25	source	byte decoding
-crates/vb_runtime/src/shard/lifecycle/owned_activation/prefix/trailing.rs	105	advance	arithmetic
+crates/vb_runtime/src/shard/lifecycle/owned_activation/prefix/trailing.rs	107	advance	arithmetic
 crates/vb_runtime/src/shard/lifecycle/registered_completion_context.rs	17	convert_policy_pin	byte decoding
 crates/vb_runtime/src/shard/lifecycle/retry_delay.rs	29	prepare_retry_timer	arithmetic
 crates/vb_runtime/src/shard/lifecycle/retry_delay.rs	94	retry_timer_deadline	arithmetic
-crates/vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs	44	retry_timer_times	arithmetic
-crates/vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs	77	failed_retry_state	ID conversion, index
-crates/vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs	131	retry_timer_projected_bytes	arithmetic
+crates/vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs	76	failed_retry_state	ID conversion, index
 crates/vb_runtime/src/shard/lifecycle/retry_delay_recovery.rs	47	retry_deadline	arithmetic
 crates/vb_runtime/src/shard/lifecycle/timer_resolution.rs	63	ask_boundary_sequence	arithmetic
 crates/vb_runtime/src/shard/queue_depth.rs	31	one_more	arithmetic
@@ -850,6 +824,10 @@ crates/vb_runtime/src/shard/snapshot_chunks/chunk_002_shard_impl.rs	108	push_ask
 crates/vb_runtime/src/shard/snapshot_chunks/chunk_002_shard_impl.rs	147	asking_step_count	ID conversion, arithmetic
 crates/vb_runtime/src/shard/timer_authority.rs	15	next_generation	arithmetic
 crates/vb_runtime/src/shard/timer_authority.rs	37	journal_generation	arithmetic
+crates/vb_runtime/src/shard/timer_table.rs	30	places	arithmetic
+crates/vb_runtime/src/shard/timer_table.rs	55	put	arithmetic, index
+crates/vb_runtime/src/shard/timer_table.rs	85	take	index
+crates/vb_runtime/src/shard/timer_table.rs	109	take_unordered	arithmetic, index
 crates/vb_runtime/src/shard/timer_wheel.rs	61	next_generation	arithmetic, index
 crates/vb_runtime/src/shard/timer_wheel.rs	71	cancel	index
 crates/vb_runtime/src/shard/timer_wheel.rs	84	fire_expired	arithmetic, index
@@ -865,11 +843,6 @@ crates/vb_runtime/src/shard/types/command_queue_quota.rs	189	next_pending	index
 crates/vb_runtime/src/shard/types/command_queue_quota.rs	209	effective_limit	index
 crates/vb_runtime/src/shard/types/command_queue_quota.rs	220	next_submission	index
 crates/vb_runtime/src/shard/types/command_queue_quota.rs	264	replace_or_insert_live_queue_index	index
-crates/vb_runtime/src/shard/types/inspect.rs	71	drop	index
-crates/vb_runtime/src/shard/types/introspection.rs	30	register	arithmetic
-crates/vb_runtime/src/shard/types/introspection.rs	47	register_with_overlap_policy	index
-crates/vb_runtime/src/shard/types/introspection.rs	71	unregister	index
-crates/vb_runtime/src/shard/types/introspection.rs	105	advance_registration_epoch	arithmetic
 crates/vb_runtime/src/shard/types/migration/custody_stage.rs	107	len	arithmetic
 crates/vb_runtime/src/shard/types/migration/merge_kernel.rs	61	merge	arithmetic
 crates/vb_runtime/src/shard/types/migration/merge_kernel.rs	95	queues_fit	arithmetic
@@ -889,7 +862,7 @@ crates/vb_runtime/src/shard/types/run_aggregate_terminal.rs	113	pending_timer_ge
 crates/vb_runtime/src/shard/types/run_aggregate_terminal.rs	121	pending_timer_remove	index
 crates/vb_runtime/src/shard/types/run_aggregate_terminal.rs	127	pending_timer_contains	index
 crates/vb_runtime/src/shard/types/run_aggregate_terminal.rs	198	pending_action_get	index
-crates/vb_runtime/src/shard/types/timer_generations.rs	27	retired_generation	index
+crates/vb_runtime/src/shard/types/timer_generations.rs	28	retired_generation	index
 crates/vb_runtime/src/shard/types/timer_generations.rs	35	retire_generation	index
 crates/vb_runtime/src/shard/types/timers.rs	17	checked_add	arithmetic
 crates/vb_runtime/src/shard/value_reservation.rs	38	admit	arithmetic
@@ -1064,10 +1037,10 @@ crates/vb_storage/src/inputs/validation.rs	4	prepare_inputs	index
 crates/vb_storage/src/inputs/validation.rs	41	validate_inputs	index
 crates/vb_storage/src/inputs/validation.rs	79	declared_slots	index
 crates/vb_storage/src/journal/append.rs	14	check_append_baseline	byte decoding
-crates/vb_storage/src/journal/artifact_acceptance.rs	34	read_counter	byte decoding, index
-crates/vb_storage/src/journal/artifact_acceptance.rs	41	decode_counter_value	byte decoding
-crates/vb_storage/src/journal/artifact_acceptance.rs	63	prepare_artifact	arithmetic
-crates/vb_storage/src/journal/emergency_deny.rs	18	emergency_deny_state	index
+crates/vb_storage/src/journal/artifact_acceptance.rs	36	read_counter	byte decoding, index
+crates/vb_storage/src/journal/artifact_acceptance.rs	45	decode_counter_value	byte decoding
+crates/vb_storage/src/journal/artifact_acceptance/numbering.rs	22	next_number	arithmetic
+crates/vb_storage/src/journal/emergency_deny.rs	21	emergency_deny_state	index
 crates/vb_storage/src/journal/internal.rs	16	decode_optional_with	byte decoding, index
 crates/vb_storage/src/journal/parse.rs	8	parse_event	byte decoding
 crates/vb_storage/src/journal/replay.rs	52	get_event_bytes	index
@@ -1123,6 +1096,7 @@ crates/vb_storage/src/recovery/complete_scalar.rs	139	replay_need	ID conversion,
 crates/vb_storage/src/recovery/complete_scalar/action_complete.rs	41	completed_action	byte decoding
 crates/vb_storage/src/recovery/complete_scalar/action_retry.rs	61	validate_retry_schedule	ID conversion, index
 crates/vb_storage/src/recovery/complete_scalar/action_retry.rs	84	selected_retry	arithmetic, index
+crates/vb_storage/src/recovery/complete_scalar/action_wait.rs	164	suspension_deadline	arithmetic
 crates/vb_storage/src/recovery/complete_scalar/capture.rs	25	capture	byte decoding
 crates/vb_storage/src/recovery/complete_scalar/driver.rs	101	replay_with_inputs_and_store_and_collect_snapshots	arithmetic, index
 crates/vb_storage/src/recovery/complete_scalar/driver/events.rs	32	validate_sequence	arithmetic
@@ -1133,7 +1107,7 @@ crates/vb_storage/src/recovery/complete_scalar/steps.rs	84	succeeded	ID conversi
 crates/vb_storage/src/recovery/complete_scalar/steps.rs	149	rearm	ID conversion
 crates/vb_storage/src/recovery/hydrate/accounting.rs	33	increment_replay_count	arithmetic
 crates/vb_storage/src/recovery/hydrate/classify.rs	59	drain_classify_event_to_pending_sets	index
-crates/vb_storage/src/recovery/hydrate/envelope.rs	160	zero_workflow_digest	byte decoding
+crates/vb_storage/src/recovery/hydrate/envelope.rs	161	zero_workflow_digest	byte decoding
 crates/vb_storage/src/recovery/hydrate/tail_kernel.rs	23	tail_row	arithmetic
 crates/vb_storage/src/recovery/hydrate_support/apply.rs	25	apply_tail_events	arithmetic
 crates/vb_storage/src/recovery/hydrate_support/apply/slot.rs	14	decode_slot_value	byte decoding
@@ -1143,10 +1117,9 @@ crates/vb_storage/src/recovery/hydrate_support/apply_action.rs	141	apply_envelop
 crates/vb_storage/src/recovery/hydrate_support/snapshot.rs	7	decode_snapshot_slots	byte decoding, index
 crates/vb_storage/src/recovery/hydrate_support/verify.rs	61	decode_action_envelope_slot	byte decoding
 crates/vb_storage/src/recovery/invocation_kernel.rs	71	continues	arithmetic
-crates/vb_storage/src/recovery/replay/core.rs	117	load_run_plan	byte decoding
-crates/vb_storage/src/recovery/replay/core.rs	160	action_abi_digests	byte decoding
-crates/vb_storage/src/recovery/replay/core.rs	294	zero_workflow_digest	byte decoding
-crates/vb_storage/src/recovery/replay/core.rs	395	validate_contiguous_sequences	arithmetic
+crates/vb_storage/src/recovery/replay/core.rs	118	load_run_plan	byte decoding
+crates/vb_storage/src/recovery/replay/core.rs	161	action_abi_digests	byte decoding
+crates/vb_storage/src/recovery/replay/core.rs	295	zero_workflow_digest	byte decoding
 crates/vb_storage/src/recovery/replay/core/full/snapshot.rs	21	recover_snapshot_plus_tail	arithmetic
 crates/vb_storage/src/recovery/replay/owned_for_each.rs	226	eligibility	ID conversion
 crates/vb_storage/src/recovery/replay/owned_for_each.rs	297	recovered_steps	ID conversion
@@ -1157,7 +1130,7 @@ crates/vb_storage/src/recovery/replay/summary/accumulator.rs	259	record_action_a
 crates/vb_storage/src/recovery/replay/summary/accumulator.rs	267	record_action_completed	index
 crates/vb_storage/src/recovery/replay/summary/accumulator.rs	276	record_action_failed	index
 crates/vb_storage/src/recovery/replay/summary/apply.rs	14	apply_summary_event	arithmetic
-crates/vb_storage/src/recovery/replay/summary/apply.rs	98	summarize	ID conversion, index
+crates/vb_storage/src/recovery/replay/summary/apply.rs	99	summarize	ID conversion, index
 crates/vb_storage/src/recovery/replay/summary/apply/envelope.rs	27	record_action_completion_envelope	arithmetic, index
 crates/vb_storage/src/recovery/replay/summary/apply/envelope.rs	65	record_envelope_slot	byte decoding
 crates/vb_storage/src/recovery/replay/summary/derive.rs	165	recover_runtime_frame_seed_from_events_inner	ID conversion
@@ -1295,7 +1268,7 @@ crates/velvet_ballistics/src/commands_ai_context/workflow_summary.rs	66	decode_c
 crates/velvet_ballistics/src/commands_ai_context/workflow_summary.rs	146	compiled_node_json	ID conversion
 crates/velvet_ballistics/src/commands_ai_context/workflow_summary.rs	159	referenced_actions	ID conversion
 crates/velvet_ballistics/src/commands_diff.rs	18	compute_diff	index
-crates/velvet_ballistics/src/commands_journal.rs	577	rows_of_attempt	index
+crates/velvet_ballistics/src/commands_journal.rs	594	rows_of_attempt	index
 crates/velvet_ballistics/src/commands_verify.rs	23	run_verification	ID conversion
 crates/velvet_ballistics/src/commands_workflow/dot.rs	14	generate_dot	ID conversion
 crates/velvet_ballistics/src/commands_workflow/helpers.rs	45	saturating_add	arithmetic

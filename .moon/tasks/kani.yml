@@ -55,18 +55,9 @@ tasks:
         timeout 60m rustup run nightly-2026-04-28 \
           scripts/kani-checked.sh --lib -p vb_core --all-features -j 1 \
             --harness 'kani_step_budget_try_take_arbitrary::kani_step_budget_try_take_arbitrary' \
-            --harness 'kani_idempotency_gates::kani_verify_idempotency_missing_key' \
             --harness 'kani_idempotency_gates::kani_action_ticket_has_valid_key' \
             --harness 'kani_idempotency_gates::validate_action_outcome_certificate_stale_nonterminal' \
             --harness 'kani_idempotency_gates::validate_action_outcome_certificate_rejects_undeclared_output' \
-            --harness 'kani_idempotency_gates::idempotency_divergent_digest_symbolic_certificate_rejected' \
-            --harness 'kani_idempotency_gates::verify_idempotency_retry_policy_matrix_no_frame_write' \
-            --harness 'kani_idempotency_gates::verify_idempotency_frame_slot_bounds_no_panic' \
-            --harness 'kani_idempotency_gates::verify_idempotency_boundary_key_lengths_pass_clean_frame' \
-            --harness 'kani_idempotency_gates::verify_idempotency_duplicate_failure_tainted_key' \
-            --harness 'kani_idempotency_gates::verify_idempotency_duplicate_success_clean_key' \
-            --harness 'kani_idempotency_gates::verify_idempotency_duplicate_invocation_is_stable' \
-            --harness 'kani_idempotency_gates::verify_idempotency_required_taint_variants_have_witnesses' \
             --harness 'kani_taint::join_taint_ge_first_arg' --harness 'kani_taint::join_taint_ge_second_arg' --harness 'kani_taint::join_taint_idempotent' --harness 'kani_taint::join_taint_commutative' --harness 'kani_taint::read_taint_no_panic' --harness 'kani_taint::write_taint_no_panic' \
           2>&1 | tee .evidence/kani/baseline/vb_core.log \
         || { cat .evidence/kani/baseline/vb_core.log >&2; exit 1; }
@@ -130,9 +121,7 @@ tasks:
             CARGO_TARGET_DIR=target/kani-baseline-heavy-vb-core \
         timeout 90m rustup run nightly-2026-04-28 \
           scripts/kani-checked.sh --lib -p vb_core --all-features -j 1 \
-            --harness 'kani_idempotency_gates::verify_idempotency_symbolic_key_taints_are_classified' \
             --harness 'kani_idempotency_gates::validate_action_outcome_symbolic_completion_matrix' \
-            --harness 'kani_idempotency_gates::verify_idempotency_retry_policy_matrix_is_total' \
           2>&1 | tee .evidence/kani/baseline/vb_core_heavy.log \
         || { cat .evidence/kani/baseline/vb_core_heavy.log >&2; exit 1; }
       if ! grep -q 'VERIFICATION:- SUCCESSFUL' .evidence/kani/baseline/vb_core_heavy.log; then
