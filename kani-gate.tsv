@@ -142,7 +142,7 @@ vb_core	kani_reduce_repeat_invariants::slotcell_value_roundtrip	0.277	no	default
 vb_core	kani_resource_budget_bounded::kani_resource_add_max_values	2.269	no	default
 vb_core	kani_resource_budget_bounded::kani_resource_add_overflow	2.084	no	default
 vb_core	kani_resource_budget_bounded::kani_resource_add_small_values	1.901	no	default
-vb_core	kani_resource_budget_bounded::kani_resource_sub_exact_match	163.49	no	default
+vb_core	kani_resource_budget_bounded::kani_resource_sub_exact_match	1.683	no	default
 vb_core	kani_resource_budget_bounded::kani_resource_sub_underflow	2.72	no	default
 vb_core	kani_step_budget::kani_add_dim_half_plus_half_no_overflow	0.119	no	default
 vb_core	kani_step_budget::kani_add_dim_max_minus_one_plus_one	0.152	no	default
