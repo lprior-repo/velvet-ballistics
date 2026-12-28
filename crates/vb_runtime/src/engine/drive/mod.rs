@@ -2,6 +2,7 @@
 
 pub(crate) mod actions;
 mod list_work;
+mod loop_guards;
 mod loop_rearm;
 pub(crate) mod loop_step;
 pub(crate) mod recovery;

@@ -47,3 +47,5 @@ mod page_identity;
 mod iteration_bounds;
 #[path = "../../crates/vb_runtime/src/engine/execute/lane_limits.rs"]
 mod lane_limits;
+#[path = "../../crates/vb_runtime/src/engine/drive/loop_guards.rs"]
+mod loop_guards;

@@ -23,6 +23,7 @@ separation=crates/vb_core/src/manual_gate/authorization.rs
 connection=crates/vb_ipc/src/server/connection_policy.rs
 iteration_bounds=crates/vb_runtime/src/primitives/iteration_bounds.rs
 lane_limits=crates/vb_runtime/src/engine/execute/lane_limits.rs
+loop_guards=crates/vb_runtime/src/engine/drive/loop_guards.rs
 pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
 identity=crates/vb_runtime/src/primitives/collect/page_identity.rs
 runs=crates/vb_runtime/src/shard/run_table.rs
@@ -33,7 +34,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "page_kernel::within", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "loop_guards::ordered", "loop_guards::backedge", "loop_guards::contains", "page_kernel::within", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -95,3 +96,6 @@ mutant "$iteration_bounds" '    cursor < count' '    cursor <= count' iteration_
 mutant "$lane_limits" '    used <= ceiling' '    used < ceiling' lane_exact_bound
 mutant "$lane_limits" '    done < total' '    done <= total' lane_past_end
 mutant "$lane_limits" '    if a < b { a } else { b }' '    if a > b { a } else { b }' lane_larger_limit
+mutant "$loop_guards" '    start < body && body < control && control < done' '    start <= body && body < control && control < done' loop_start_in_body
+mutant "$loop_guards" '    pc == body && body < control' '    pc == body && body <= control' loop_self_edge
+mutant "$loop_guards" '    body <= node && node <= control' '    body <= node && node < control' loop_latch_outside

@@ -273,6 +273,8 @@ verify_kernel iteration_bounds vb_runtime/src/primitives/mod.rs vb_runtime/src/p
     iteration_bounds::admits iteration_bounds::has_item suffix
 verify_kernel lane_limits vb_runtime/src/engine/execute/mod.rs vb_runtime/src/engine/execute/lane_limits.rs \
     lane_limits::fits lane_limits::pending lane_limits::smaller drain
+verify_kernel loop_guards vb_runtime/src/engine/drive/mod.rs vb_runtime/src/engine/drive/loop_guards.rs \
+    loop_guards::ordered loop_guards::backedge loop_guards::contains loop_guards::completed loop_guards::may_enter loop_guards::consistent reset_range nested together
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \

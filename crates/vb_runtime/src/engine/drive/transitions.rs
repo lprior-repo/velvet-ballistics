@@ -129,10 +129,7 @@ pub(super) fn owned_continuation_rearm(
     let Some(body) = loop_body_target(step.node) else {
         return Ok(());
     };
-    if run.pc() != body {
-        return Ok(());
-    }
-    if body >= step.pc {
+    if !super::loop_guards::backedge(run.pc().get(), body.get(), step.pc.get()) {
         return Ok(());
     }
     super::loop_rearm::loop_body_rearm(plan, run, step.pc, body)
