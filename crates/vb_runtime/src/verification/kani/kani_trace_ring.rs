@@ -137,11 +137,11 @@ fn verify_drain_for_run_correctness() {
     assert_eq!(ring.dropped(), 0);
 }
 
-// Requested capacities 0..64 have four history-capacity equivalence classes
+// Requested capacities 0..=64 have three history-capacity equivalence classes
 // for this event sequence: 0 and 1 retain one event, 2 retains two, and every
 // value >=3 retains all three. `TraceRing::new` maps zero to one. Fixed-size
 // proof cases cover the three distinct classes; the Rust regression checks all
-// requested values 0..64 and every original assertion. No event has a payload.
+// requested values 0..=64 and terminal eviction. No event has a payload.
 #[inline(always)]
 fn check_terminal_capacity(capacity: usize, retains_first_terminal: bool) {
     // The proof covers detection, not recursive destruction of history.
