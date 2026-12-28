@@ -11,6 +11,7 @@ pub mod directive;
 mod failure_kernel;
 mod fencing;
 mod fencing_kernel;
+mod handle_missing_budget_kernel;
 mod fixed_timers;
 pub(crate) mod generation_floor;
 pub(crate) mod generation_range;
