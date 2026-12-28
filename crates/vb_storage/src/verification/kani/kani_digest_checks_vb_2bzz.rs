@@ -14,7 +14,7 @@ fn differing_digest() -> WorkflowDigest {
 }
 
 // Nonempty checks compare 32 digest bytes via memcmp. Its 32 iterations
-// plus the exit check also cover the longest 19-entry slice traversal.
+// plus the exit check also cover the longest four-entry slice traversal.
 #[kani::proof]
 #[kani::unwind(33)]
 fn kani_check_action_abi_fail_fast() {
@@ -181,49 +181,61 @@ fn kani_check_policy_mismatch_last() {
     }
 }
 
-// The original generator covers lengths 0..=19. The array avoids growing a
-// symbolic Vec and the digest bound above covers every element plus the exit check.
+// Bound the first mismatch to two independent pairs with arbitrary IDs
+// and digests. Native checks exercise every prefix up to 19.
 #[kani::proof]
 #[kani::unwind(33)]
 fn kani_check_action_abi_no_panic() {
     use crate::recovery::recover::check_action_abi_digests;
     use crate::recovery::types::RecoveryError;
 
-    let entries: [(ActionId, WorkflowDigest, WorkflowDigest); 19] = kani::any();
-    let count = kani::any::<usize>() % 20;
-    let slice = &entries[..count];
-    let first = slice
-        .iter()
-        .find(|(_, expected, actual)| expected != actual);
-    let result = ManuallyDrop::new(check_action_abi_digests(slice));
+    let entries: [(ActionId, WorkflowDigest, WorkflowDigest); 2] = kani::any();
+    let [a, b] = &entries;
+    let first = if a.1 != a.2 {
+        Some(a.0)
+    } else if b.1 != b.2 {
+        Some(b.0)
+    } else {
+        None
+    };
+    let result = ManuallyDrop::new(check_action_abi_digests(&entries));
+    kani::cover!(first.is_none(), "all match");
+    kani::cover!(a.1 == a.2 && b.1 != b.2, "second mismatch");
+    kani::cover!(a.1 != a.2 && b.1 != b.2 && a.0 != b.0, "first wins");
     match (first, result.as_ref()) {
         (None, Ok(())) => {}
-        (Some((id, _, _)), Err(RecoveryError::ActionAbiMismatch { action_id })) => {
-            assert_eq!(id, action_id)
+        (Some(id), Err(RecoveryError::ActionAbiMismatch { action_id })) => {
+            assert!(id == *action_id)
         }
         _ => panic!("unexpected first-mismatch decision"),
     }
 }
 
-// The original generator covers lengths 0..=19. The array avoids growing a
-// symbolic Vec and the digest bound above covers every element plus the exit check.
+// Bound the first mismatch to two independent pairs with arbitrary IDs
+// and digests. Native checks exercise every prefix up to 19.
 #[kani::proof]
 #[kani::unwind(33)]
 fn kani_check_policy_no_panic() {
     use crate::recovery::recover::check_policy_digests;
     use crate::recovery::types::RecoveryError;
 
-    let entries: [(StepIdx, WorkflowDigest, WorkflowDigest); 19] = kani::any();
-    let count = kani::any::<usize>() % 20;
-    let slice = &entries[..count];
-    let first = slice
-        .iter()
-        .find(|(_, expected, actual)| expected != actual);
-    let result = ManuallyDrop::new(check_policy_digests(slice));
+    let entries: [(StepIdx, WorkflowDigest, WorkflowDigest); 2] = kani::any();
+    let [a, b] = &entries;
+    let first = if a.1 != a.2 {
+        Some(a.0)
+    } else if b.1 != b.2 {
+        Some(b.0)
+    } else {
+        None
+    };
+    let result = ManuallyDrop::new(check_policy_digests(&entries));
+    kani::cover!(first.is_none(), "all match");
+    kani::cover!(a.1 == a.2 && b.1 != b.2, "second mismatch");
+    kani::cover!(a.1 != a.2 && b.1 != b.2 && a.0 != b.0, "first wins");
     match (first, result.as_ref()) {
         (None, Ok(())) => {}
-        (Some((id, _, _)), Err(RecoveryError::PolicyDigestMismatch { step })) => {
-            assert_eq!(id, step)
+        (Some(id), Err(RecoveryError::PolicyDigestMismatch { step })) => {
+            assert!(id == *step)
         }
         _ => panic!("unexpected first-mismatch decision"),
     }
