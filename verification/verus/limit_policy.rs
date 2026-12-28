@@ -37,4 +37,27 @@ fn expiry(first: u128, later: u128, budget: u128) -> (ok: (bool, bool))
     let valid = limit_policy::deadline(budget);
     (valid && limit_policy::on_time(first, budget), valid && limit_policy::on_time(later, budget))
 }
+
+/// After aggregate validation every individual field fits the same cap.
+/// No wrapping sum can authorize a copy, even with arbitrary field lengths.
+fn capture(lengths: &[usize], cap: usize) -> (fits: bool)
+    ensures fits ==> forall|j: int| 0 <= j < lengths.len() ==> #[trigger] lengths@[j] <= cap,
+{
+    let mut total = 0usize;
+    let mut i = 0usize;
+    while i < lengths.len()
+        invariant
+            i <= lengths.len(), total <= cap,
+            forall|j: int| 0 <= j < i ==> #[trigger] lengths@[j] <= total,
+        decreases lengths.len() - i,
+    {
+        match total.checked_add(lengths[i]) {
+            Some(next) => total = next,
+            None => return false,
+        }
+        if !limit_policy::fits(total, cap) { return false; }
+        i += 1;
+    }
+    true
+}
 }

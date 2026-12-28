@@ -1144,6 +1144,11 @@ verus_registry:
     verus: verification/verus/limit_policy.rs
     production: crates/vb_http/src/limit_policy.rs
 
+  - id: PO-VERUS-239
+    description: "An accepted aggregate response header size bounds every copied field, with no wrapping sum"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs

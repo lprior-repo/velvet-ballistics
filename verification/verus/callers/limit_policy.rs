@@ -1,4 +1,4 @@
-const CALLS: [&str; 3] = ["limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time"];
+const CALLS: [&str; 4] = ["limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits"];
 
 #[path = "crates/vb_http/src/limits.rs"]
 mod limits {
@@ -60,5 +60,43 @@ pub fn observe_workflow_count(
         return Err(AttemptFailure::Timeout.into());
     }
     Ok(observed)
+}
+}
+
+#[path = "crates/vb_http/src/observation.rs"]
+mod observation {
+fn validate_capture(headers: &HeaderMap) -> Result<(), AttemptFailure> {
+    if headers.len() > MAX_OBSERVED_HEADERS {
+        return Err(AttemptFailure::HeaderLimit);
+    }
+    let mut total = 0_usize;
+    for (name, value) in headers.iter().take(MAX_OBSERVED_HEADERS) {
+        total = total
+            .checked_add(name.as_str().len())
+            .and_then(|size| size.checked_add(value.as_bytes().len()))
+            .ok_or(AttemptFailure::HeaderLimit)?;
+        if !crate::limit_policy::fits(total, MAX_OBSERVED_HEADER_BYTES) {
+            return Err(AttemptFailure::HeaderLimit);
+        }
+        if !value
+            .as_bytes()
+            .iter()
+            .all(|byte| *byte == b'\t' || (b' '..=b'~').contains(byte))
+        {
+            return Err(AttemptFailure::Transport);
+        }
+    }
+    Ok(())
+}
+fn copy_field(text: &str) -> Result<String, AttemptFailure> {
+    if !crate::limit_policy::fits(text.len(), MAX_OBSERVED_HEADER_BYTES) {
+        return Err(AttemptFailure::HeaderLimit);
+    }
+    let mut owned = String::new();
+    owned
+        .try_reserve_exact(text.len())
+        .map_err(|_| AttemptFailure::Resources)?;
+    owned.push_str(text);
+    Ok(owned)
 }
 }

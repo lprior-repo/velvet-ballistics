@@ -25,3 +25,10 @@ pub(crate) const fn deadline(nanos: u128) -> bool {
 pub(crate) const fn on_time(elapsed: u128, budget: u128) -> bool {
     elapsed <= budget
 }
+
+/// Unlike a configured limit, an observed field may be empty.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (bytes <= cap)))]
+#[cfg_attr(flux, flux_rs::sig(fn(bytes: usize, cap: usize) -> bool[bytes <= cap]))]
+pub(crate) const fn fits(bytes: usize, cap: usize) -> bool {
+    bytes <= cap
+}
