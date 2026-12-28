@@ -10,15 +10,6 @@ use vb_core::capability::Capability;
 use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{CompiledNodeKind, node};
 
-// A static ASCII prefix of every requested length keeps allocation and
-// repetition loops out of the fixture. Every offset is a UTF-8 boundary.
-const NAME: &str = concat!(
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-);
-
 // One Do node and its one matching contract isolate capability validation
 // from missing/orphan contract errors. All names use the same action ID.
 fn validate(names: &[&str]) -> ValidationResult<()> {
@@ -44,43 +35,40 @@ fn validate(names: &[&str]) -> ValidationResult<()> {
     result
 }
 
+// The length guard runs before the grammar scan. Exercise the full usize
+// domain without constructing a string of that length.
 #[kani::proof]
-// Grammar validation visits at most 128 bytes and the iterator exit.
-// Longer names are rejected by the length check before the grammar scan.
-#[kani::unwind(129)]
-fn capability_name_length_boundary_is_ordered() {
-    let length = if kani::any() { 128 } else { 129 };
-    let result = validate(&[&NAME[..length]]);
-    if length == 128 {
-        assert!(result.is_ok());
-    } else {
-        assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityNameTooLong {
-                len: 129,
-                max: 128,
-                ..
-            })
-        ));
+fn capability_name_length_bounds_are_exhaustive() {
+    let length: usize = kani::any();
+    let action: vb_core::ids::ActionId = kani::any();
+    let index: usize = kani::any();
+    let result = crate::gates::validate_capability_length(action, index, length);
+    match length {
+        0 => assert!(matches!(result, Err(ValidationError::CapabilityNameEmpty {
+            action_id, capability_index
+        }) if action_id == usize::from(action.get()) && capability_index == index)),
+        1..=128 => assert!(result.is_ok()),
+        _ => assert!(
+            matches!(result, Err(ValidationError::CapabilityNameTooLong {
+            action_id, capability_index, len, max: 128
+        }) if len == length && action_id == usize::from(action.get()) && capability_index == index)
+        ),
     }
 }
 
 #[kani::proof]
-// At most 128 accepted bytes, followed by the iterator exit.
-#[kani::unwind(129)]
-fn capability_name_length_bounds_are_exhaustive() {
-    let length = kani::any::<usize>().min(256);
-    let result = validate(&[&NAME[..length]]);
-    match length {
-        0 => assert!(matches!(
-            result,
-            Err(ValidationError::CapabilityNameEmpty { .. })
-        )),
-        1..=128 => assert!(result.is_ok()),
-        _ => assert!(
-            matches!(result, Err(ValidationError::CapabilityNameTooLong { len, max: 128, .. }) if len == length)
-        ),
-    }
+fn capability_name_length_boundary_is_ordered() {
+    let action = kani::any();
+    let index = kani::any();
+    assert!(crate::gates::validate_capability_length(action, index, 128).is_ok());
+    assert!(matches!(
+        crate::gates::validate_capability_length(action, index, 129),
+        Err(ValidationError::CapabilityNameTooLong {
+            len: 129,
+            max: 128,
+            ..
+        })
+    ));
 }
 
 fn check_duplicate<const N: usize>(mut names: [&str; N]) {

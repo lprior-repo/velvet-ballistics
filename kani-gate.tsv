@@ -498,7 +498,7 @@ vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	143.92	no	de
 vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	155.91	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	59.24	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_do_to_contract	195.87	no	default
-vb_validate	verification::kani_capability::capability_name_length_boundary_is_ordered	1136.4	no	default
+vb_validate	verification::kani_capability::capability_name_length_boundary_is_ordered	0.457	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	88.55	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	107.27	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_root_oob_rejected	191.27	no	default
@@ -578,3 +578,4 @@ vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_determinism	0.19	no	default
 vb_core	kani_taint_propagation::kani_read_taint_no_panic	1.159	no	default
 vb_core	kani_taint_propagation::kani_write_taint_no_panic	0.296	no	default
+vb_validate	verification::kani_capability::capability_name_length_bounds_are_exhaustive	3.701	no	default
