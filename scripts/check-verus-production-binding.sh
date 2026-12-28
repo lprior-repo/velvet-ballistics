@@ -270,6 +270,10 @@ verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/
     budget_cover::covers budget_cover::judge one_short_limit_stops recover
 verify_kernel step_charge vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/step_charge.rs \
     step_charge::begun step_charge::went_on step_charge::after step_charge::count step_charge::at_cut recover a_wait_counts_on_entry
+verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.rs vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover
+verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
+    wrapped_step::answers_for find
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

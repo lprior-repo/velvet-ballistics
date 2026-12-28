@@ -312,6 +312,12 @@ kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.r
     'recorded.run_time == 0 || recorded.run_time > needed.run_time {' 'recorded.run_time > needed.run_time {' 'a run without a run time goes on'
 kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
     '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::Keep)),' '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::One)),' 'a wait counts again where it ends'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    'Stage::WrapperDone | Stage::WorkBegan | Stage::Asking => Some(route.work),' 'Stage::WrapperDone | Stage::WorkBegan | Stage::Asking => Some(route.handler),' 'a wrapper that is done runs again'
+kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.rs \
+    '    failed == wrapper || failed == body
+}' '    failed >= wrapper || failed == body
+}' 'a handler answers for every later step'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -438,6 +444,10 @@ caller_mutant vb_runtime/src/recovery/full/admission.rs 'budget_cover::judge(&li
     'budget_cover::judge(&limits(recorded), &limits(recorded))' validate_recorded_budget_limits 'the recorded budget is compared with itself'
 caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => Kind::OpenWait,' \
     '' kind_of 'a wait without a deadline is not counted on entry'
+caller_mutant vb_runtime/src/recovery/full/action_failure_routing.rs 'fits: attempt == Some(*at),' \
+    'fits: true,' handler_row 'a handler of another run attempt counts as begun'
+caller_mutant vb_core/src/engine/action_failure_route.rs 'answers_for(candidate.get(), body.get(), failed.get())' \
+    'answers_for(failed.get(), body.get(), failed.get())' wrapper_route 'any handler takes any failure'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

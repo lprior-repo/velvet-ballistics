@@ -1234,6 +1234,16 @@ verus_registry:
     verus: verification/verus/step_charge.rs
     production: crates/vb_runtime/src/recovery/full/step_charge.rs
 
+  - id: PO-VERUS-087
+    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done"
+    verus: verification/verus/handler_reach.rs
+    production: crates/vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs
+
+  - id: PO-VERUS-088
+    description: "A failure goes to a handler exactly when a node of the plan names it for that step"
+    verus: verification/verus/wrapped_step.rs
+    production: crates/vb_core/src/engine/action_failure_route/wrapped_step.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
