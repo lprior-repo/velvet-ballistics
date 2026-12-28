@@ -30,7 +30,7 @@ fn check_output(parts: &WorkflowParts, join: StepIdx) -> Result<(), WorkflowErro
         .output
         .slot()
         .ok_or(WorkflowError::LoopRegionUnpaired { control: join })?;
-    if slot.get() >= parts.slot_count {
+    if !super::target_policy::available(slot.as_usize(), usize::from(parts.slot_count)) {
         return Err(WorkflowError::SlotOutOfBounds { slot });
     }
     Ok(())

@@ -26,7 +26,12 @@ fn check_bounds(owner: StepIdx, end: StepIdx, join: StepIdx) -> Result<(), Workf
 }
 
 fn check_routing(end: &CompiledNode, join: StepIdx) -> Result<(), WorkflowError> {
-    if end.routing.next.step() == Some(join) {
+    if end
+        .routing
+        .next
+        .step()
+        .is_some_and(|step| super::scope_policy::belongs(step.get(), join.get()))
+    {
         Ok(())
     } else {
         Err(WorkflowError::LoopRegionUnpaired { control: end.id })
@@ -35,7 +40,7 @@ fn check_routing(end: &CompiledNode, join: StepIdx) -> Result<(), WorkflowError>
 
 fn check_slot(parts: &WorkflowParts, result: Option<SlotIdx>) -> Result<(), WorkflowError> {
     if let Some(slot) = result
-        && slot.get() >= parts.slot_count
+        && !super::target_policy::available(slot.as_usize(), usize::from(parts.slot_count))
     {
         return Err(WorkflowError::SlotOutOfBounds { slot });
     }

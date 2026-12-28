@@ -151,10 +151,11 @@ fn validate_lane_entry(
     if entry_node.id != lane.entry {
         return Err(PeakError::InvalidLayout);
     }
-    if lane.entry.as_usize() >= lane.exclusive_end.as_usize() {
+    if !super::super::target_policy::available(lane.entry.as_usize(), lane.exclusive_end.as_usize())
+    {
         return Err(PeakError::InvalidLayout);
     }
-    if lane.exclusive_end.as_usize() > parts.nodes.len() {
+    if !super::super::compile_limits::fits_count(lane.exclusive_end.as_usize(), parts.nodes.len()) {
         return Err(PeakError::InvalidLayout);
     }
     Ok(())

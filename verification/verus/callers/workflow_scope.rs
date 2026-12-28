@@ -287,3 +287,19 @@ pub(crate) fn resolved_error_slot(nodes: &[CompiledNode], node: &CompiledNode) -
     })
 }
 }
+
+#[path = "crates/vb_core/src/workflow/concurrent/lane_end.rs"]
+mod lane_end {
+fn check_routing(end: &CompiledNode, join: StepIdx) -> Result<(), WorkflowError> {
+    if end
+        .routing
+        .next
+        .step()
+        .is_some_and(|step| super::scope_policy::belongs(step.get(), join.get()))
+    {
+        Ok(())
+    } else {
+        Err(WorkflowError::LoopRegionUnpaired { control: end.id })
+    }
+}
+}

@@ -212,6 +212,13 @@ fn validate_build_object(
     }
     Ok(())
 }
+fn validate_nonzero_u16(value: u16, resource: ContractResource) -> Result<(), WorkflowError> {
+    if !super::compile_limits::positive(u64::from(value)) {
+        Err(WorkflowError::ResourceContractExceeded { resource })
+    } else {
+        Ok(())
+    }
+}
 }
 
 #[path = "crates/vb_core/src/workflow/source_metadata/resources.rs"]
@@ -466,5 +473,29 @@ fn validate_concurrent_entries(
         }
     }
     validate_concurrent_entry_uniqueness(src, entries)
+}
+}
+
+#[path = "crates/vb_core/src/workflow/concurrent/peaks_layout.rs"]
+mod peaks_layout {
+fn validate_lane_entry(
+    parts: &WorkflowParts,
+    lane: &ConcurrentLaneRegion,
+) -> Result<(), PeakError> {
+    let entry_node = parts
+        .nodes
+        .get(lane.entry.as_usize())
+        .ok_or(PeakError::InvalidLayout)?;
+    if entry_node.id != lane.entry {
+        return Err(PeakError::InvalidLayout);
+    }
+    if !super::super::target_policy::available(lane.entry.as_usize(), lane.exclusive_end.as_usize())
+    {
+        return Err(PeakError::InvalidLayout);
+    }
+    if !super::super::compile_limits::fits_count(lane.exclusive_end.as_usize(), parts.nodes.len()) {
+        return Err(PeakError::InvalidLayout);
+    }
+    Ok(())
 }
 }

@@ -126,4 +126,51 @@ fn check_join_direction(owner: StepIdx, join: StepIdx) -> Result<(), WorkflowErr
         Ok(())
     }
 }
+fn check_output(parts: &WorkflowParts, join: StepIdx) -> Result<(), WorkflowError> {
+    let j = at(parts, join)?;
+    let slot = j
+        .output
+        .slot()
+        .ok_or(WorkflowError::LoopRegionUnpaired { control: join })?;
+    if !super::target_policy::available(slot.as_usize(), usize::from(parts.slot_count)) {
+        return Err(WorkflowError::SlotOutOfBounds { slot });
+    }
+    Ok(())
+}
+}
+
+#[path = "crates/vb_core/src/workflow/concurrent/lane_end.rs"]
+mod lane_end {
+fn check_slot(parts: &WorkflowParts, result: Option<SlotIdx>) -> Result<(), WorkflowError> {
+    if let Some(slot) = result
+        && !super::target_policy::available(slot.as_usize(), usize::from(parts.slot_count))
+    {
+        return Err(WorkflowError::SlotOutOfBounds { slot });
+    }
+    Ok(())
+}
+}
+
+#[path = "crates/vb_core/src/workflow/concurrent/peaks_layout.rs"]
+mod peaks_layout {
+fn validate_lane_entry(
+    parts: &WorkflowParts,
+    lane: &ConcurrentLaneRegion,
+) -> Result<(), PeakError> {
+    let entry_node = parts
+        .nodes
+        .get(lane.entry.as_usize())
+        .ok_or(PeakError::InvalidLayout)?;
+    if entry_node.id != lane.entry {
+        return Err(PeakError::InvalidLayout);
+    }
+    if !super::super::target_policy::available(lane.entry.as_usize(), lane.exclusive_end.as_usize())
+    {
+        return Err(PeakError::InvalidLayout);
+    }
+    if !super::super::compile_limits::fits_count(lane.exclusive_end.as_usize(), parts.nodes.len()) {
+        return Err(PeakError::InvalidLayout);
+    }
+    Ok(())
+}
 }

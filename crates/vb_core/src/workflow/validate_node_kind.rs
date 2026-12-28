@@ -226,7 +226,7 @@ fn validate_together(
 }
 
 fn validate_nonzero_u16(value: u16, resource: ContractResource) -> Result<(), WorkflowError> {
-    if value == 0 {
+    if !super::compile_limits::positive(u64::from(value)) {
         Err(WorkflowError::ResourceContractExceeded { resource })
     } else {
         Ok(())
