@@ -528,6 +528,9 @@ def validate_claim(root, budget, claim, line_number, current_commit):
     except UnicodeDecodeError as exc:
         raise GateError(f"read benchmark evidence raw log {joined}: {exc}")
     validate_no_forbidden_markers(log_text, line_number, "benchmark evidence raw log")
+    validate_raw_log_claim_values(
+        log_text, claim["baseline_value"], claim["result_value"], line_number
+    )
     metric_budget = budget.benchmarks.get(claim["metric"])
     if metric_budget is None:
         raise GateError(
@@ -544,6 +547,41 @@ def validate_claim(root, budget, claim, line_number, current_commit):
             f"benchmark evidence line {line_number} regressed: metric={claim['metric']} "
             f"baseline={claim['baseline_value']} result={claim['result_value']} "
             f"threshold_percent={max_regression}"
+        )
+
+def validate_raw_log_claim_values(log_text, baseline_value, result_value, line_number):
+    values = {}
+    for raw_line in log_text.splitlines():
+        if "=" not in raw_line:
+            continue
+        key, raw_value = raw_line.split("=", 1)
+        key = key.strip()
+        if key not in ("baseline_value", "result_value"):
+            continue
+        if key in values:
+            raise GateError(
+                f"benchmark evidence line {line_number} raw log contains duplicate {key}"
+            )
+        try:
+            parsed = int(raw_value.strip(), 10)
+        except ValueError as exc:
+            raise GateError(
+                f"benchmark evidence line {line_number} raw log {key} must be a u64"
+            ) from exc
+        if parsed < 0 or parsed > U64_MAX:
+            raise GateError(
+                f"benchmark evidence line {line_number} raw log {key} must be a u64"
+            )
+        values[key] = parsed
+    if "baseline_value" not in values:
+        raise GateError(f"benchmark evidence line {line_number} raw log is missing baseline_value")
+    if "result_value" not in values:
+        raise GateError(f"benchmark evidence line {line_number} raw log is missing result_value")
+    if values["baseline_value"] != baseline_value or values["result_value"] != result_value:
+        raise GateError(
+            f"benchmark evidence line {line_number} raw log values do not match claim: "
+            f"baseline={baseline_value} result={result_value} "
+            f"raw_baseline={values['baseline_value']} raw_result={values['result_value']}"
         )
 
 

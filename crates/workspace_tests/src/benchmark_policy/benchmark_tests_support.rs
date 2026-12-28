@@ -92,7 +92,10 @@ pub(crate) fn valid_repo() -> crate::benchmark_policy::error::Result<GitFixture>
     )?;
     fixture.write("contracts/perf-budget.yaml", MINIMAL_BUDGET)?;
     fixture.write("crates/vb_core/src/lib.rs", "pub fn hello() {}\n")?;
-    fixture.write("evidence/benchmark-logs/test.log", "criterion output\n")?;
+    fixture.write(
+        "evidence/benchmark-logs/test.log",
+        "baseline_value=100\nresult_value=100\ncriterion output\n",
+    )?;
     fixture.commit_all("initial")?;
     Ok(fixture)
 }
