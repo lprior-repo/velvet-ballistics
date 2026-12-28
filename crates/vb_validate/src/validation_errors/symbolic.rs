@@ -6,7 +6,11 @@ use vb_core::diagnostic::{HasSymbolicCode, SymbolicCode};
 impl ValidationError {
     #[must_use]
     pub fn code(&self) -> SymbolicCode {
-        let s: &'static str = match self {
+        SymbolicCode::from_static(self.symbolic_name()).unwrap_or(SymbolicCode::INTERNAL_INVARIANT)
+    }
+
+    pub(crate) const fn symbolic_name(&self) -> &'static str {
+        match self {
             Self::DuplicateKey => "DUPLICATE_KEY",
             Self::ForbiddenYamlFeature => "FORBIDDEN_YAML_FEATURE",
             Self::UnknownTopLevelField => "UNKNOWN_TOP_LEVEL_FIELD",
@@ -65,8 +69,7 @@ impl ValidationError {
             Self::MissingSchemaVersion => "MISSING_SCHEMA_VERSION",
             Self::CueVetFailed { .. } => "CUE_VET_FAILED",
             Self::VersionMonotonicityBreach { .. } => "VERSION_MONOTONICITY_BREACH",
-        };
-        SymbolicCode::from_static(s).unwrap_or(SymbolicCode::INTERNAL_INVARIANT)
+        }
     }
 }
 
