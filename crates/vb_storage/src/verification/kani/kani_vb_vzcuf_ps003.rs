@@ -92,16 +92,11 @@ mod kani_errors_ps003 {
     }
 
     #[kani::proof]
-    // QueueFull has one fixed 28-byte ASCII diagnostic. A full search
-    // traverses at most those bytes plus its exit check.
+    // Include one exit check for the 28-byte ASCII diagnostic.
     #[kani::unwind(29)]
     fn check_queue_full_error_message() {
         let err = JournalError::QueueFull;
         let msg = format!("{err}");
-        assert!(!msg.is_empty(), "QueueFull must have error message");
-        assert!(
-            msg.contains("full") || msg.contains("queue"),
-            "QueueFull message should indicate queue fullness: {msg}"
-        );
+        assert!(msg == "journal writer queue is full");
     }
 }
