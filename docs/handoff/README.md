@@ -4,7 +4,12 @@ The goal: every state change is a TLA+ action that is replayed on the real code,
 
 ## Where main stands
 
-The commit that adds this file. The last full run on it: 540 test programs, 19,606 tests passed, 2 failed. The two were tests that wrote rows behind a hole, which the journal now refuses; they are corrected and pass. TLA+ models with their planted bugs, 124 Verus proofs... Flux, clippy and the source gates pass, except the two named below.
+The commit that adds this file. It holds Claude's last batch and the slice 5 work of Lewis's agents.
+
+- Tests: 541 programs, 19,719 passed, 1 failed in the last full run. The one was a checksum that asks for a review when replay code changes; it is reviewed, updated and passes. The recorded answers of recovery did not change.
+- All 201 Verus proofs verify, and all 187 pinned uses of proved functions match production.
+- All TLA+ models pass with their planted bugs, and so does Flux.
+- Clippy and the source gates pass, except the ones named below.
 
 What the last batch did is in the [changelog](../../CHANGELOG.md) under "Unreleased". Read its three upgrade warnings (older builds, loop costs, history limit) before a deployment.
 
@@ -21,7 +26,7 @@ The work list `velvet-ballistics-work-list.xlsx` has every item with place, fix 
 
 1. **The four decisions**: [decisions-to-build.md](decisions-to-build.md). Free, nothing written.
 2. **Checkpoint, steps 4 to 8**: a paused run is stored and a restart replays only what came after. Steps 1 to 3 are on main and switched off: no production code calls them. Read [the design](checkpoint-design.md), [the build plan](checkpoint-build-plan.md), [the state](checkpoint-state.md) and [the review](checkpoint-review.md). **Fix F1 and F2 of the review before step 4**: with F1 an image can resume a run that a full replay refuses, with F2 the image of another tenant is accepted.
-3. **Slice 5** (Lewis's agents): Kani proofs, Verus groups C to G, TLA+ groups 07 to 17. All its steps may start: groups 01 to 06 are on main.
+3. **Kani, the rest of slice 1b** (Lewis's Kani agent, branch `slice/kani-all`). The other parts of slice 5 are on main: TLA+ groups 07 to 17 and Verus groups C to G. Nobody but their authors has reviewed them yet, so an independent review is worth its time, above all for the parts that moved production code into kernels.
 4. **Slice 6**: [slice-6-rest.md](slice-6-rest.md) with [its list](slice-6-items.tsv). 73 smaller problems in the command line, the compiler, clean-up, tools and security. Five agents can work at once.
 5. **Verus group A, recovery**: 172 decisions of the older list. The checkpoint work rewrote much of this code and proved ten of its decisions, so sort the list again first. Do it after step 6 of the checkpoint.
 6. **Verus group B, shard**: 77 of 149 closed. Eight real decisions are left: `handle_missing_budget`, `open_gate_for`, `has_live_suspension`, `validate_run_exists`, `require_unfenced`, `prepare_awaiting_schedule`, `record_timer_ask_boundary`, and the restore in `recovery_store`.
