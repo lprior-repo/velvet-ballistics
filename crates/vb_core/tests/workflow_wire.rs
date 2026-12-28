@@ -1,13 +1,17 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 #[path = "workflow_wire/oracle.rs"]
 mod oracle;
 
 #[test]
-fn workflow_wire_matches_primitive_schema() -> postcard::Result<()> {
+fn workflow_wire_matches_primitive_schema() -> Result<(), Box<dyn std::error::Error>> {
     for tag in u8::MIN..=u8::MAX {
-        oracle::check(&[tag]);
-        oracle::check(&[1, tag]);
+        oracle::check(&[tag])?;
+        oracle::check(&[1, tag])?;
     }
     let ids = [
         None,
@@ -22,7 +26,7 @@ fn workflow_wire_matches_primitive_schema() -> postcard::Result<()> {
         for slot in ids {
             let bytes = postcard::to_allocvec(&(handler, slot))?;
             for cut in 0..=bytes.len() {
-                oracle::check(&bytes[..cut]);
+                oracle::check(bytes.get(..cut).ok_or("prefix")?)?;
             }
         }
     }
