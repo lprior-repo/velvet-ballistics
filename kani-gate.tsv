@@ -562,3 +562,6 @@ vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admissio
 vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_admission_digest_mismatch_rejects_required_blocker	239.17	yes	default
 vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_zero_limit_rejects_all	486.827	no	z3
 vb_storage	kani_vb_vzcuf_ps007::kani_bridge_ps007::check_silent_drift_detectable	557.770	no	z3
+vb_runtime	kani_capability_harnesses::kani_capability_harnesses::strict_legacy_presence_only_bypass_rejects_required_blocker	212.88	yes	default
+vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_rejects_raw_ir	269.09	yes	default
+vb_storage	kani_vb_vzcuf_ps006::kani_byte_limit_ps006::check_byte_limit_arithmetic_safe	544.829	no	z3
