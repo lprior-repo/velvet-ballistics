@@ -728,13 +728,31 @@ pub const CODE_REGISTRY: &[CodeEntry] = &[
 ];
 
 #[must_use]
-pub fn symbolic_to_numeric(symbolic: &str) -> Option<u16> {
-    for entry in CODE_REGISTRY {
-        if entry.symbolic == symbolic {
+pub const fn symbolic_to_numeric(symbolic: &str) -> Option<u16> {
+    let mut entries = CODE_REGISTRY;
+    while let [entry, rest @ ..] = entries {
+        if same_name(entry.symbolic, symbolic) {
             return Some(entry.numeric);
         }
+        entries = rest;
     }
     None
+}
+
+const fn same_name(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut left = a.as_bytes();
+    let mut right = b.as_bytes();
+    while let ([x, xs @ ..], [y, ys @ ..]) = (left, right) {
+        if *x != *y {
+            return false;
+        }
+        left = xs;
+        right = ys;
+    }
+    true
 }
 
 #[must_use]
@@ -765,7 +783,7 @@ pub const fn numeric_to_symbolic_code(numeric: u16) -> Option<SymbolicCode> {
 }
 
 #[must_use]
-pub fn is_registered_symbolic(name: &str) -> bool {
+pub const fn is_registered_symbolic(name: &str) -> bool {
     symbolic_to_numeric(name).is_some()
 }
 
@@ -783,7 +801,7 @@ impl SymbolicCode {
     pub const MISSING_REQUIRED_FIELD: Self = Self("MISSING_REQUIRED_FIELD");
 
     #[must_use]
-    pub fn from_static(s: &'static str) -> Option<Self> {
+    pub const fn from_static(s: &'static str) -> Option<Self> {
         if is_registered_symbolic(s) {
             Some(Self(s))
         } else {
@@ -833,9 +851,24 @@ impl FromStr for SymbolicCode {
     }
 }
 
+impl SymbolicCode {
+    // Resolve borrowed wire input to its canonical static spelling. The
+    // serializer and visitor must agree even when the input is not static.
+    pub(crate) const fn from_wire_name(value: &str) -> Option<Self> {
+        let mut entries = CODE_REGISTRY;
+        while let [entry, tail @ ..] = entries {
+            if same_name(entry.symbolic, value) {
+                return Some(Self(entry.symbolic));
+            }
+            entries = tail;
+        }
+        None
+    }
+}
+
 impl Serialize for SymbolicCode {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(serializer)
+        self.as_str().serialize(serializer)
     }
 }
 
@@ -851,12 +884,8 @@ impl<'de> Deserialize<'de> for SymbolicCode {
             }
 
             fn visit_str<E: de::Error>(self, value: &str) -> Result<SymbolicCode, E> {
-                for entry in CODE_REGISTRY {
-                    if entry.symbolic == value {
-                        return Ok(SymbolicCode(entry.symbolic));
-                    }
-                }
-                Err(E::invalid_value(serde::de::Unexpected::Str(value), &self))
+                SymbolicCode::from_wire_name(value)
+                    .ok_or_else(|| E::invalid_value(serde::de::Unexpected::Str(value), &self))
             }
         }
 
