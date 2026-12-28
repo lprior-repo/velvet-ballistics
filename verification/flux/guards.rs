@@ -74,3 +74,5 @@ mod operand_policy;
 mod lane_owner;
 #[path = "../../crates/vb_runtime/src/engine/step_route.rs"]
 mod step_route;
+#[path = "../../crates/vb_core/src/engine/validate/nested_bounds.rs"]
+mod nested_bounds;
