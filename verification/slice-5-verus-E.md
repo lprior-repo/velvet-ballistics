@@ -1,61 +1,21 @@
-# Storage decisions E: partial results
+# E: journal, stored rows and queue
 
-Row numbers are physical lines of `slice-4-decisions.tsv` (header = 1). Synced with `814739136`.
-No production defect found. Covered 31/95 decision rows and 16/121 byte rows.
-The proof counts below are Verus checks, not row counts. Each proof imports production code.
-Pins constrain the actual Rust calls and error mapping, not the correctness of hashing, codecs or I/O.
+Physical lines of `slice-4-decisions.tsv`, header 1. Merged `c2113cecf`. All 95 decision rows reviewed, 121 byte rows exercised. No production defect identified. **1041 is not true as literally phrased**: `receipt_key` hashes the invocation (run, step, sequence, action, idempotency key), not the whole ticket. Retries changing attempt/fence must reuse the receipt. Tested that projection and pinned both functions. No injectivity claim. In 1079 upstream replaced the scan cap with policy ranking; 207 proves strict newest selection within equal rank, not a scan bound. In 1083 the cap applies to payload, the queue charges header too.
 
-| Rows | Evidence | Negative controls |
+| Decision rows | Proof obligations (PO-VERUS suffix) or delegated rule | Faults rejected (examples) |
 |---|---|---|
-| 1068 | 200 submission_identity (3): recorded, evidence and input identities agree across reissuance | stale evidence, skipped input comparison |
-| 1073 | 201 submission_origin (3): first eligible clock sample even after rollback | reject equality, substitute current time |
-| 1049,1058 | 202 admission_binding (3): pinned scalar and owned records match the same admission | cross-run match, ignore each digest |
-| 1010–11 | 203 schema_transition (5): live chains stop at first major change | replay overrides migration, replay live, hide major change, relabel replay |
-| 1085–86 | 204 batch_shape (6): no inputs without events, unique head holds inputs | drop inputs, invert head, skip validation, force position zero in two callers |
-| 1090,1092–93 | 205 trim_scope (6): foreign keys stop the scan with exact pre-cutoff prefix count | broaden owner, include cutoff, bypass both owners, substitute cutoff |
-| 1006,1091,1262 | landed replay_sequence (12), now also used by snapshot reads | miss gap, accept wrong run, ignore envelope on both paths |
-| 1260–61,1263–64 | landed emergency_deny (5), replay_push_limit (4), queue_room (18) | damaged marker, over-limit push, wrong capacity/byte/retirement and caller values |
-| 1098–1101 | fixed_width_lane_properties: every digit in every lane, truncations, offset overflow, unchanged bytes on failure | big endian independently in each reader and writer |
-| 1102 | native envelope: all 480 one-bit header corruptions and valid foreign snapshot rejected | trust incoming magic instead of journal magic |
-| 1103–06 | native header: independent layout, digest and CRC, round trips, every cut and extension through 256 bytes | swap sequence bytes, shift sequence read, shorten CRC prefix, shift digest |
-| 1109 | native payload: all 257 prefixes of descending byte fixture concatenate and decode exactly | append header twice instead of payload |
-| 1045–48,1052 | 206 index_identity (5): bind run and secondary field for status, workflow, action, header and inputs | substitute field, sequence or owner |
-| 1075,1079 | 207 digest_binding (5): direct match or bounded matching artifact with verification evidence | skip digest, source or scan bound |
-| 1054–56,1060–61,1063 | 208 retained_identity (4): direct reads require source, recovery relaxes source, admitted reads retain admission check | wrong owner, source, recovery mode or omitted admission |
-| 1082 | 209 key_guard (3): nonzero run on construction and decode | reject first run, substitute run |
-| 1076 | replay_push_limit also guards positive constructor limit | replace initial length |
-| 1088,1094 | 210 status_byte (4): header codes and disjoint custom index range | shift boundary, misclassify byte |
-| 1084 | queue_room also proves exact record and input charge with sticky overflow before reservation | omit charge or substitute accumulator |
-| 1208–12,1215 | prefix, exact byte and slice bounds, big-endian run, sequence and snapshot keys | prefix substitution, ignore offsets, three endian swaps |
+| 1002–3,1007,1059,1083–86 | 288 staged sum/abort, 285 inclusive payload cap, queue_room checked reservation, 204 grouping | wrap charge, free inputs, second head |
+| 1004,1067,1080–81,1045–48,1052,1075,1079 | 298 key/content chain, 206 owner/field, 207 artifact evidence and ordering | skip digest, substitute run, replace equal rank |
+| 1005,1012–16,1022–27,1030,1077,1087 | 286 parity/validity, 292 binding/pin layouts, 293 routing/lifecycle, 294 fallback, 299 family ownership | alias blob, drop pin, invert fallback |
+| 1010–11,1017–21,1031 | 203 live compatibility, 291 nested policy/gate ownership | replay live, cross-run gate |
+| 1032–36,1038,1040,1042–44,1089 | 290 ticket and timer bounds, 295 scope/contract/recovery, 296 sorted unique packs, 287 receipt integrity and room | skip ticket, reorder packs, reuse conflicting receipt |
+| 1049–51,1054–58,1060–61,1063,1065–66,1068–70,1073 | 202 admission, 208 read modes, 289 projection, 200 identities, 297 policy/grants, 201 clock | drop source, omit roots, extra grant, future origin |
+| 1006,1076,1082,1088,1090–94,1260–64 | replay_sequence, replay_push_limit, 209 nonzero run, 210 status, 205 trim prefix, emergency_deny, queue_room | gap, foreign key, cutoff included, damaged marker |
 
-**Still open:** 64 of 95 prove rows (1000–1094 except the 31 listed), 105 of 121 byte rows
-(1095–1215 except 1098–1106,1109,1208–12,1215), all 44 parent links (1216–1259).
-1108 and 1213 lack the requested byte property even where a decision has a proof.
-Extended journal_decode with canonical key re-encoding. No fuzz campaign run.
+**Delegation, not independent proof claims.** Pinned 1000–1 timer copy/typed dispatch (290 and runtime fixtures), 1008 hash comparison, 1009 class-to-error, 1028–29 category/default construction, 1037/1039 binding verification and binary search, 1053 bundle constructor, 1062/1064 typed read dispatch, 1071–72 single batch and budget projection, 1074 evidence/default Strict, 1078 successor or zero. Controls include wrong family, fabricated legacy extra, omitted input, relaxed evidence and repeated snapshot. Pins check Rust syntax, not codec, hashing or database atomicity. Parent links: 1216→1095; 1217–29→1000–1; 1230–34→1005/1008/1010–13; 1235–41→1014–15; 1242–44→1016/1026; 1245–58→1027–29; 1259→1089.
 
+**Bytes.** 1095–97 runtime projection/offset/taint, 1098–1111 lanes, CRC, framing, schema, successor and slot boundaries; 1112–49/1151–93 stable tags, independent identity varints, every cut and suffix across 40 layouts; 1150 legacy fixtures; 1194–1207 streaming hashes, IR, scope, indexes, input order, owned version, counters and optional Fjall reads; 1208–12/1215 key slices/order; 1213–14 charge vs stored bytes. Prior 16 rows plus 18 new tests (16 storage, 2 runtime), 22 new native fault failures including endian, tag, tail and charge changes. Fuzz smoke only: 4,096 journal and 128 admission iterations without coverage instrumentation; checksummed journal seed killed a sequence substitution.
 
-**Retained, not proof claims:** 1265–93 were labelled unused. Gate and pack APIs have lifecycle and
-policy-dispatch tests. Catalog grant creation validates scoped requests. Registered conformance runs
-`execute_suite`, `run_cases` checks value/count and capacity, and register opening checks metadata.
-Issuance tests submit packed artifacts. Submission and retention read headers. Index and legacy wire
-tests exercise index reads and parsing. `encode_key` uses `encode_key_into` in key tests. Lease tests
-validate owners, and registry/table operations check entries, quarantine, capacity, claims and generations.
-Kani PS004 uses `BatchBuilder::with_capacity`. Crash and retry DST fixtures use 1288–92. IPC process
-recovery tests construct `FjallConfig`. 1294–1318 are stubs, constructors, accessors, forwarding,
-fixed profile settings or diagnostics, not independent admission decisions.
+**Retained.** 1265–73 policy dispatch, scoped grants, conformance, issuance and register tests; 1274–80 submission/retention, index and wire/key tests; 1281–86 lease, registry and generation operations; 1287 PS004; 1288–93 crash/retry and IPC fixtures. 1294–1318 stubs, accessors, forwarding, diagnostics or fixed settings.
 
-**Runs:** Verus 0.2026.12.13.c2ee748, `--no-cheating`: 86 verified, 0 errors across these
-15 suites. Focused mutation checks use the repository kernel checks and `dst-verus callers`
-directly on changed copies: 72 killed, not the entire wiring gate for each mutant. Nine focused Flux
-controls failed at the changed lines. Full Flux remains blocked by 37 trusted (70 checked).
-Workspace formatting and production inner drift (89) passed.
-Full production binding passed (89 production bodies, 75 fully pinned) using the local
-`dst-verus` binary. In the actual `vb_storage` library with all features, 475 focused tests
-passed (3 ignored) and strict library Clippy passed. Ten individual endian and key mutants
-failed the intended native tests. All four tests passed after restoration. The final six header
-and envelope mutations also failed their native checks, then all 201 codec tests passed.
-
-Two earlier `cargo test --locked -p vb_storage` attempts timed out at 900 seconds after
-2,028 and 1,890 passes respectively, with no observed failures. All-target Clippy failed in
-existing tests including `frame_hydration_model`. No full test run on the final branch,
-workspace test run, full mutation sweep, runtime model gate, Kani ledger edits, push or PR.
+**Checks.** 30 suites importing production, `verus --no-cheating`: 166 verified, 0 errors. Focused controls: 70 postcondition and 120 caller failures using `dst-verus callers` on changed copies, not the full gate per mutant. Production binding 126 bodies / 112 fully pinned; drift 126. Official nightly Flux 148 checked, 0 trusted/ignored, 48 faults rejected. Runtime models, workspace fmt and product Clippy `-D warnings` passed. Workspace test run pending. No full repository mutation sweep, Kani run or ledger change.
