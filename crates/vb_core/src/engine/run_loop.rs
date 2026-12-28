@@ -257,7 +257,7 @@ mod tests {
     fn drive_steps_replays_tlc_grants() -> Result<(), String> {
         // Compose Consume edges until the first refusal or the two-node Finish.
         let workflow = two_step_workflow(ConstValue::I64(42))?;
-        let fixture = include_str!("../../../tests/fixtures/drive_budget.txt");
+        let fixture = include_str!("../../tests/fixtures/drive_budget.txt");
         let mut traces = 0;
         for trace in fixture.lines().collect::<Vec<_>>().chunks_exact(4) {
             let Some(first) = trace.first() else {
