@@ -15,7 +15,18 @@ use vb_storage::RunInputBinding;
 use vb_storage::RunPolicyPin;
 use vb_storage::compat::CompatDecision;
 
+mod admission_route;
 mod decision;
+
+fn requires_artifact(policy: RuntimePolicy) -> Result<bool, AdmissionError> {
+    admission_route::required(
+        matches!(policy, RuntimePolicy::Strict | RuntimePolicy::Journaled),
+        matches!(policy, RuntimePolicy::Relaxed),
+    )
+    .ok_or(AdmissionError::ArtifactInvalidProofFlag {
+        flag: "runtime_policy",
+    })
+}
 
 pub fn admit_run_with_budget(
     store: &dyn ArtifactStore,
@@ -49,16 +60,8 @@ pub fn admit_run_with_budget_policy(
     budget: AdmissionBudgetRequest,
 ) -> Result<RunAdmission, AdmissionError> {
     validate_requested_budget(&budget)?;
-    match policy {
-        RuntimePolicy::Strict | RuntimePolicy::Journaled if !store.compiled_ir_exists(digest) => {
-            return Err(AdmissionError::ArtifactNotFound { digest });
-        }
-        RuntimePolicy::Strict | RuntimePolicy::Journaled | RuntimePolicy::Relaxed => {}
-        _ => {
-            return Err(AdmissionError::ArtifactInvalidProofFlag {
-                flag: "runtime_policy",
-            });
-        }
+    if requires_artifact(policy)? && !store.compiled_ir_exists(digest) {
+        return Err(AdmissionError::ArtifactNotFound { digest });
     }
     Ok(RunAdmission::with_budget(
         digest,

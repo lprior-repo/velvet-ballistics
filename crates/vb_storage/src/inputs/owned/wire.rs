@@ -44,7 +44,10 @@ impl Wire {
             }
             .into());
         }
-        if self.body.digest()? != self.digest {
+        if !crate::input_projection::intact(
+            self.body.version == VERSION,
+            self.body.digest()? == self.digest,
+        ) {
             return Err(OwnedInputError::DigestMismatch.into());
         }
         Ok(())
@@ -71,9 +74,39 @@ impl EnforceKindParity for Wire {
     }
 
     fn enforce_kind_parity(envelope: &RecordEnvelope, value: &Self) -> Result<(), JournalError> {
-        if envelope.sequence != value.body.run.get() {
+        if !crate::input_projection::owner_matches(envelope.sequence, value.body.run.get()) {
             return Err(OwnedInputError::IdentityMismatch.into());
         }
         value.validate_integrity()
     }
+}
+
+#[test]
+fn owned_wire_refuses_before_body() -> Result<(), Box<dyn std::error::Error>> {
+    let mut envelope = RecordEnvelope {
+        magic: crate::constants::MAGIC_INDEX_RECORD,
+        schema_version: 1,
+        record_kind: RecordKind::RunOwnedInputs.id(),
+        sequence: 1,
+    };
+    for version in 0..=u16::MAX {
+        let bytes = postcard::to_allocvec(&version)?;
+        let result = Wire::decode_payload(&envelope, &bytes);
+        if version == VERSION {
+            if !matches!(result, Err(JournalError::PostcardDecodeFailed(_))) {
+                return Err("missing body".into());
+            }
+        } else if !matches!(result, Err(JournalError::OwnedInputs(OwnedInputError::UnsupportedVersion { version: found })) if found == version)
+        {
+            return Err("wrong version error".into());
+        }
+    }
+    envelope.record_kind = RecordKind::RunInputs.id();
+    if !matches!(
+        Wire::decode_payload(&envelope, &[]),
+        Err(JournalError::RecordKindPayloadMismatch { .. })
+    ) {
+        return Err("wrong family precedence".into());
+    }
+    Ok(())
 }

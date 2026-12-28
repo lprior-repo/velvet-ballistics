@@ -14,7 +14,7 @@ fn derive_join(parts: &WorkflowParts, owner: StepIdx) -> Result<StepIdx, Workflo
 }
 
 fn check_bounds(owner: StepIdx, end: StepIdx, join: StepIdx) -> Result<(), WorkflowError> {
-    if owner.as_usize() < end.as_usize() && end.as_usize() < join.as_usize() {
+    if super::lane_order::interior(owner.get(), end.get(), join.get()) {
         Ok(())
     } else {
         Err(WorkflowError::LoopRegionCrossing {
@@ -26,7 +26,12 @@ fn check_bounds(owner: StepIdx, end: StepIdx, join: StepIdx) -> Result<(), Workf
 }
 
 fn check_routing(end: &CompiledNode, join: StepIdx) -> Result<(), WorkflowError> {
-    if end.routing.next.step() == Some(join) {
+    if end
+        .routing
+        .next
+        .step()
+        .is_some_and(|step| super::scope_policy::belongs(step.get(), join.get()))
+    {
         Ok(())
     } else {
         Err(WorkflowError::LoopRegionUnpaired { control: end.id })
@@ -35,7 +40,7 @@ fn check_routing(end: &CompiledNode, join: StepIdx) -> Result<(), WorkflowError>
 
 fn check_slot(parts: &WorkflowParts, result: Option<SlotIdx>) -> Result<(), WorkflowError> {
     if let Some(slot) = result
-        && slot.get() >= parts.slot_count
+        && !super::target_policy::available(slot.as_usize(), usize::from(parts.slot_count))
     {
         return Err(WorkflowError::SlotOutOfBounds { slot });
     }
@@ -45,7 +50,7 @@ fn check_slot(parts: &WorkflowParts, result: Option<SlotIdx>) -> Result<(), Work
 pub(super) fn validate(parts: &WorkflowParts, end: &CompiledNode) -> Result<(), WorkflowError> {
     let owner = match end.kind {
         K::ConcurrentLaneEnd { owner, result } => {
-            if end.output.slot().is_some() || end.retry.is_some() {
+            if !super::pair_policy::plain(end.output.slot().is_some(), end.retry.is_some(), false) {
                 return Err(WorkflowError::LoopRegionUnpaired { control: end.id });
             }
             validate_concurrent_pair(parts, owner)?;
@@ -67,7 +72,7 @@ fn check_error_routes(
     join: StepIdx,
 ) -> Result<(), WorkflowError> {
     for target in super::concurrent_targets::targets(parts, end)? {
-        if target <= owner || target >= join {
+        if !super::lane_order::interior(owner.get(), target.get(), join.get()) {
             return Err(WorkflowError::LoopRegionCrossing {
                 control: owner,
                 from: end.id,

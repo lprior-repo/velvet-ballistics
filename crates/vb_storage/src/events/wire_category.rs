@@ -2,35 +2,18 @@
 
 use crate::RecordKind;
 
-#[derive(Clone, Copy)]
-pub(super) enum JournalRecordCategory {
-    Run,
-    Step,
-    Action,
-    WaitAsk,
-    Policy,
-    Compat,
-    Continuation,
-}
+pub(super) use crate::event_route::JournalRecordCategory;
 
 pub(super) fn journal_record_category(kind: RecordKind) -> Option<JournalRecordCategory> {
-    if kind == RecordKind::RunContinuation {
-        Some(JournalRecordCategory::Continuation)
-    } else if is_run_record(kind) {
-        Some(JournalRecordCategory::Run)
-    } else if is_step_record(kind) {
-        Some(JournalRecordCategory::Step)
-    } else if is_action_record(kind) {
-        Some(JournalRecordCategory::Action)
-    } else if is_wait_or_ask_record(kind) {
-        Some(JournalRecordCategory::WaitAsk)
-    } else if is_policy_record(kind) {
-        Some(JournalRecordCategory::Policy)
-    } else if is_compat_record(kind) {
-        Some(JournalRecordCategory::Compat)
-    } else {
-        None
-    }
+    crate::event_route::route(
+        kind == RecordKind::RunContinuation,
+        is_run_record(kind),
+        is_step_record(kind),
+        is_action_record(kind),
+        is_wait_or_ask_record(kind),
+        is_policy_record(kind),
+        is_compat_record(kind),
+    )
 }
 
 fn is_run_record(kind: RecordKind) -> bool {

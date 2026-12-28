@@ -74,6 +74,21 @@ pub fn validate_roots(
     workflow: &CompiledWorkflow,
     roots: &[(SlotIdx, SlotValue, Taint)],
 ) -> CoreResult<()> {
+    check_roots(workflow, roots, false)
+}
+
+pub fn validate_runtime_roots(
+    workflow: &CompiledWorkflow,
+    roots: &[(SlotIdx, SlotValue, Taint)],
+) -> CoreResult<()> {
+    check_roots(workflow, roots, true)
+}
+
+fn check_roots(
+    workflow: &CompiledWorkflow,
+    roots: &[(SlotIdx, SlotValue, Taint)],
+    runtime: bool,
+) -> CoreResult<()> {
     let Some(metadata) = workflow.source_metadata() else {
         return Ok(());
     };
@@ -81,9 +96,13 @@ pub fn validate_roots(
         let Some(slot) = binding.slot() else {
             continue;
         };
-        if let Some((_, value, taint)) = roots.iter().find(|(candidate, _, _)| *candidate == slot)
-            && (*value != SlotValue::Symbol(binding.requirement()) || *taint != Taint::Secret)
-        {
+        let found = roots.iter().find(|(candidate, _, _)| *candidate == slot);
+        if !super::super::secret_policy::root_valid(
+            runtime,
+            found.is_some(),
+            found.is_some_and(|(_, value, _)| *value == SlotValue::Symbol(binding.requirement())),
+            found.is_some_and(|(_, _, taint)| *taint == Taint::Secret),
+        ) {
             return Err(CoreError::InternalInvariantViolation {
                 reason: "secret_input_binding".into(),
             });
@@ -92,27 +111,11 @@ pub fn validate_roots(
     Ok(())
 }
 
-pub fn validate_runtime_roots(
-    workflow: &CompiledWorkflow,
-    roots: &[(SlotIdx, SlotValue, Taint)],
-) -> CoreResult<()> {
-    validate_roots(workflow, roots)?;
-    if workflow.source_metadata().is_some_and(|metadata| {
-        metadata.secret_requirements().iter().any(|binding| {
-            binding
-                .slot()
-                .is_some_and(|slot| !roots.iter().any(|(candidate, _, _)| *candidate == slot))
-        })
-    }) {
-        return Err(CoreError::InternalInvariantViolation {
-            reason: "secret_input_binding".into(),
-        });
-    }
-    Ok(())
-}
-
 fn writes(parts: &WorkflowParts, node: &crate::CompiledNode, slot: SlotIdx) -> bool {
-    if node.output.slot() == Some(slot) || node.routing.error.error_slot() == Some(slot) {
+    if !super::super::secret_policy::untouched(
+        node.output.slot() == Some(slot),
+        node.routing.error.error_slot() == Some(slot),
+    ) {
         return true;
     }
     match node.kind {

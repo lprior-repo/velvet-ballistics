@@ -19,7 +19,7 @@ impl ExprProgram {
 
     pub fn try_from_parts(ops: Box<[ExprOp]>, max_stack: u8) -> CoreResult<Self> {
         let computed = check_expr_stack_bound(&ops, max_stack)?;
-        if computed == max_stack {
+        if super::stack_policy::exact(computed, max_stack) {
             Ok(Self { ops, max_stack })
         } else {
             Err(CoreError::InvalidCompiledWorkflow {
@@ -69,7 +69,7 @@ pub fn check_expr_stack_bound(ops: &[ExprOp], capacity: u8) -> CoreResult<u8> {
     let mut required = 0u8;
     for op in ops {
         depth = apply_expr_stack_effect(depth, *op)?;
-        required = required.max(depth);
+        required = super::stack_policy::observe(required, depth);
         validate_expr_stack_capacity(required, capacity)?;
     }
     validate_expr_final_depth(depth)?;
@@ -77,7 +77,7 @@ pub fn check_expr_stack_bound(ops: &[ExprOp], capacity: u8) -> CoreResult<u8> {
 }
 
 fn validate_expr_op_count(ops: &[ExprOp]) -> CoreResult<()> {
-    if ops.len() > MAX_EXPRESSION_OPS {
+    if !super::compile_limits::fits_count(ops.len(), MAX_EXPRESSION_OPS) {
         Err(CoreError::ResourceLimitExceeded {
             resource: "expression ops",
         })
@@ -99,7 +99,9 @@ fn apply_expr_stack_effect(depth: u8, op: ExprOp) -> CoreResult<u8> {
 }
 
 fn validate_expr_stack_capacity(required: u8, capacity: u8) -> CoreResult<()> {
-    if required <= capacity && required <= MAX_EXPRESSION_STACK {
+    if super::compile_limits::fits_amount(u64::from(required), u64::from(capacity))
+        && super::compile_limits::fits_amount(u64::from(required), u64::from(MAX_EXPRESSION_STACK))
+    {
         Ok(())
     } else {
         Err(CoreError::ExpressionStackOverflow { max: capacity })
@@ -139,4 +141,42 @@ const fn expr_stack_effect(op: ExprOp) -> StackEffect {
 
 const fn effect(pop: u8, push: u8) -> StackEffect {
     StackEffect { pop, push }
+}
+
+#[test]
+fn operator_arity_matches_minimal_programs() -> Result<(), Box<dyn std::error::Error>> {
+    use ExprOp::{
+        Add, And, Append, AppendIf, Contains, Count, Div, Empty, EndsWith, Eq, Exists, Gt, Gte,
+        Has, Length, LoadAccessor, LoadConst, LoadSlot, Lt, Lte, Merge, Mul, Not, NotEq, Or,
+        StartsWith, Sub, Sum, Unique,
+    };
+    let load = LoadSlot(SlotIdx::new(0));
+    let arities: [&[ExprOp]; 4] = [
+        &[
+            load,
+            LoadConst(ConstIdx::new(0)),
+            LoadAccessor(AccessorIdx::new(0)),
+        ],
+        &[Not, Exists, Length, Empty, Sum, Count, Unique],
+        &[
+            Eq, NotEq, Gt, Gte, Lt, Lte, And, Or, Add, Sub, Mul, Div, Contains, StartsWith,
+            EndsWith, Has, Append, Merge,
+        ],
+        &[AppendIf],
+    ];
+    for (arity, operators) in arities.into_iter().enumerate() {
+        for &op in operators {
+            let effect = expr_stack_effect(op);
+            check_assert_eq!((usize::from(effect.pop), effect.push), (arity, 1));
+            for operands in 0..=4 {
+                let mut program = vec![load; operands];
+                program.push(op);
+                check_assert_eq!(
+                    check_expr_stack_bound(&program, 4).is_ok(),
+                    operands == arity
+                );
+            }
+        }
+    }
+    Ok(())
 }

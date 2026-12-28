@@ -97,7 +97,10 @@ pub fn validate_journal_event_record_kind(
     event: &JournalEvent,
 ) -> Result<(), JournalError> {
     let payload_kind = event.record_kind().id();
-    if envelope.record_kind == payload_kind {
+    if matches!(
+        crate::event_parity::parity(true, envelope.record_kind == payload_kind, false),
+        crate::event_parity::Parity::Exact
+    ) {
         Ok(())
     } else {
         Err(JournalError::RecordKindPayloadMismatch {
@@ -112,9 +115,14 @@ pub(crate) fn validate_decoded_journal_event_record_kind(
     event: &JournalEvent,
 ) -> Result<(), JournalError> {
     let payload_kind = event.record_kind().id();
-    if envelope.record_kind == payload_kind
-        || crate::events::is_schema_one_shared_envelope_compatible(envelope, event)
-    {
+    if !matches!(
+        crate::event_parity::parity(
+            true,
+            envelope.record_kind == payload_kind,
+            crate::events::is_schema_one_shared_envelope_compatible(envelope, event)
+        ),
+        crate::event_parity::Parity::Mismatch
+    ) {
         Ok(())
     } else {
         Err(JournalError::RecordKindPayloadMismatch {
@@ -180,3 +188,18 @@ mod proptest_roundtrip;
 
 #[cfg(flux)]
 pub mod flux_validation;
+
+#[test]
+fn sequence_successor_wide_reference() -> Result<(), Box<dyn std::error::Error>> {
+    for shift in 0..64 {
+        for n in [1u64 << shift, u64::MAX >> shift, u64::MAX - (1u64 << shift)] {
+            let expected = u64::try_from(u128::from(n) + 1).ok();
+            match (next_seq(EventSeq::new(n)), expected) {
+                (Ok(seq), Some(want)) if seq.get() == want => {}
+                (Err(JournalError::SequenceOverflow), None) => {}
+                _ => return Err("successor mismatch".into()),
+            }
+        }
+    }
+    Ok(())
+}

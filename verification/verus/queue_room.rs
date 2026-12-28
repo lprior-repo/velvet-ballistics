@@ -5,6 +5,37 @@ use pending_room::{Places, Room};
 use vstd::prelude::*;
 
 verus! {
+/// A batch plus its retained inputs is admitted only with space for every
+/// event and an exact, representable total. Overflow is sticky across rows.
+fn reserve(held: usize, capacity: usize, rows: &[u64], inputs: u64) -> (out: Option<u64>)
+    ensures
+        (out is Some) == (held + rows@.len() <= capacity && total(rows@) + inputs <= u64::MAX),
+        out is Some ==> out->Some_0 == total(rows@) + inputs,
+{
+    let mut i = 0usize;
+    let mut sum = Some(0u64);
+    while i < rows.len()
+        invariant
+            i <= rows@.len(),
+            (sum is Some) == (total(rows@.take(i as int)) <= u64::MAX),
+            sum is Some ==> sum->Some_0 == total(rows@.take(i as int)),
+        decreases rows@.len() - i,
+    {
+        proof {
+            let prefix = rows@.take(i as int);
+            assert(rows@.take(i + 1) =~= prefix.push(rows@[i as int]));
+            total_of_push(prefix, rows@[i as int]);
+        }
+        sum = pending_room::charge_batch(sum, rows[i]);
+        i += 1;
+    }
+    assert(rows@.take(i as int) =~= rows@);
+    let amount = pending_room::charge_batch(sum, inputs);
+    match pending_room::places(held, rows.len(), capacity) {
+        Places::Free => amount,
+        _ => None,
+    }
+}
 
 pub open spec fn total(items: Seq<u64>) -> int
     decreases items.len(),

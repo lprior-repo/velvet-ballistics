@@ -1,0 +1,3 @@
+BadLength|Running|0|0|0|None
+Complete|Succeeded|1|1|99|Completed
+Fail|Failed|0|0|0|Failed

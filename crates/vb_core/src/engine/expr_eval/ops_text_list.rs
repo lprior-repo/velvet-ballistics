@@ -69,7 +69,9 @@ pub(super) fn eval_has(stack: &mut ExprStack, store: &ValueStore) -> Result<(), 
     store
         .symbol(key)
         .map_err(|_| EngineError::SymbolOutOfBounds { symbol: key })?;
-    let found = fields.iter().any(|field| field.key == key);
+    let found = fields
+        .iter()
+        .any(|field| super::operand_bounds::same_key(field.key.get(), key.get()));
     push_value(stack, SlotValue::Bool(found))
 }
 
@@ -115,15 +117,15 @@ fn value_is_empty(value: SlotValue, store: &ValueStore) -> Result<bool, EngineEr
         SlotValue::Null => Ok(true),
         SlotValue::Symbol(id) => store
             .symbol(id)
-            .map(str::is_empty)
+            .map(|text| super::operand_bounds::empty(text.len()))
             .map_err(|_| EngineError::SymbolOutOfBounds { symbol: id }),
         SlotValue::List(id) => store
             .list(id)
-            .map(|items| items.is_empty())
+            .map(|items| super::operand_bounds::empty(items.len()))
             .map_err(|_| EngineError::ListOutOfBounds { list: id }),
         SlotValue::Object(id) => store
             .object(id)
-            .map(|fields| fields.is_empty())
+            .map(|fields| super::operand_bounds::empty(fields.len()))
             .map_err(|_| EngineError::ObjectOutOfBounds { object: id }),
         other => Err(EngineError::TypeMismatch {
             expected: "text, list, object, or null",
@@ -259,3 +261,19 @@ pub(super) fn eval_unique(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn list_length_and_count(count in 0u16..256) {
+        let mut store = ValueStore::new();
+        let id = store.insert_list(vec![SlotValue::Null; usize::from(count)].into_boxed_slice())?;
+        for (value, expected) in [(SlotValue::List(id), count), (SlotValue::Null, 0)] {
+            let mut stack = ExprStack::new(1)?;
+            stack.push(value)?;
+            eval_count(&mut stack, &store)?;
+            proptest::prop_assert_eq!(stack.pop()?, SlotValue::I64(i64::from(expected)));
+            proptest::prop_assert_eq!(length_of_value(value, &store)?, usize::from(expected));
+        }
+    }
+}

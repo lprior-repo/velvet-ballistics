@@ -17,16 +17,14 @@ fn classify_for_each(
     body: StepIdx,
     done: StepIdx,
 ) -> RuntimeEngineResult<[Option<SlotIdx>; 3]> {
-    if run.pc() == done {
-        Ok([None, None, None])
-    } else if run.pc() == body {
-        Ok([node.output.slot(), Some(iterator), None])
-    } else {
-        Err(RuntimeEngineError::Core(
+    match crate::engine::drive::evidence_route::iteration(run.pc() == done, run.pc() == body) {
+        Some(false) => Ok([None, None, None]),
+        Some(true) => Ok([node.output.slot(), Some(iterator), None]),
+        None => Err(RuntimeEngineError::Core(
             EngineError::InvalidCompiledWorkflow {
                 reason: "loop evidence destination mismatch",
             },
-        ))
+        )),
     }
 }
 

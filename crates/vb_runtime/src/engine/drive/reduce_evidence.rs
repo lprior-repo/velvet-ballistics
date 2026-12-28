@@ -49,12 +49,10 @@ fn classify_reduce_start(
     body: vb_core::ids::StepIdx,
     done: vb_core::ids::StepIdx,
 ) -> Option<[Option<SlotIdx>; 3]> {
-    if run.pc() == done {
-        Some([Some(accumulator), None, None])
-    } else if run.pc() == body {
-        Some([Some(accumulator), Some(input), node.output.slot()])
-    } else {
-        None
+    match crate::engine::drive::evidence_route::iteration(run.pc() == done, run.pc() == body) {
+        Some(false) => Some([Some(accumulator), None, None]),
+        Some(true) => Some([Some(accumulator), Some(input), node.output.slot()]),
+        None => None,
     }
 }
 
@@ -65,12 +63,10 @@ fn classify_reduce_next(
     body: vb_core::ids::StepIdx,
     done: vb_core::ids::StepIdx,
 ) -> Option<[Option<SlotIdx>; 3]> {
-    if run.pc() == done {
-        Some([None, None, None])
-    } else if run.pc() == body {
-        Some([node.output.slot(), Some(iterator_slot), None])
-    } else {
-        None
+    match crate::engine::drive::evidence_route::iteration(run.pc() == done, run.pc() == body) {
+        Some(false) => Some([None, None, None]),
+        Some(true) => Some([node.output.slot(), Some(iterator_slot), None]),
+        None => None,
     }
 }
 
@@ -81,11 +77,8 @@ pub(super) fn emit_distinct(
     slots: &[Option<SlotIdx>; 3],
 ) -> RuntimeEngineResult<()> {
     for (position, &slot) in slots.iter().enumerate() {
-        if slot.is_none() {
-            continue;
-        }
         let earlier_has = slots.iter().take(position).any(|prev| *prev == slot);
-        if earlier_has {
+        if !crate::engine::drive::evidence_route::emit(slot.is_some(), earlier_has) {
             continue;
         }
         emit_slot(run, evidence, drive_state, slot)?;

@@ -21,17 +21,74 @@ vb_http/local_conformance	excluded	-	-	verification harness, proof kernel or tes
 vb_storage/executor/conformance.rs	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	745fdd27f575f8bb
 velvet_ballistics/naming_scan/	excluded	-	-	repository tooling outside the workflow runtime	8	c9cf820292072d1a
 vb_core/engine/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	50	ca432c3a81d47e83
-vb_core/engine/object_list.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	3dc26271a89dee57
 vb_core/engine/choose.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	f3167391f13d5708
 vb_core/engine/node_helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	629b7e33f3511886
-vb_core/engine/validate/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	2	7c53e9d102c96cce
 vb_core/engine/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	4	f8bcb06e12e1a51e
-vb_core/engine/run_loop.rs	uncovered	-	-	the replay that this row used to name, engine::signals::tests::drive_budget_replays_tlc_consumption, was measured and never enters these functions	3	e27447d108ac70f3
 vb_core/engine/signals	bound	DriveBudget	engine::signals::tests::drive_budget_replays_tlc_consumption	-	2	511ac0198b08e4e6
-vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	10	8234ea5615aa485a
-vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	13	17c7c9408a8d0ecb
-vb_core/frame/parts/impl_004_state_machines.rs	uncovered	-	-	no replay of the marks: the StepState replay calls write_step_state; the marks themselves are proved in verification/verus/frame_marks.rs	8	37779d2e986a9905
-vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	62	8201162b415080ee
+vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	3	59e88cd3e11624ee
+vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	3	00ea71b2bc6688c2
+vb_core/replay/choose/mod.rs::replay_choose_expr	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0e470db967a04ef5
+vb_core/replay/choose/mod.rs::replay_choose_slot	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	ae1a7866bf9e9d7e
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_frame_at_boundary_with_inputs	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b705f1fa9b7e4ab4
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_frame_up_to	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	af3d7f3ef70612a4
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_one	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	d70bb065bde50614
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_until	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	093a97226ff56cdf
+vb_core/replay/mod.rs::eval_expr_for_replay	excluded	-	-	Returns value and taint, no frame transition. ReplayHistory checks the caller writes in EvalExpr and Choose.	1	b4164d26600ad4a7
+vb_core/replay/step/collect.rs::replay_collect_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	e0b19328ebe717a8
+vb_core/replay/step/collect.rs::replay_collect_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	824ee1691393ddc1
+vb_core/replay/step/collect.rs::replay_collect_page	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	7c1e2617ae057ca9
+vb_core/replay/step/collect.rs::replay_collect_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6112ceae4ee3fd6f
+vb_core/replay/step/collect.rs::write_collect_page	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0fcce6468db94d1e
+vb_core/replay/step/collect.rs::write_empty_collect_page	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	bce5559731641998
+vb_core/replay/step/concurrent.rs::finish_results	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	bfa75fab74b1927f
+vb_core/replay/step/concurrent.rs::finish_value	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	219e6e2b924f05a2
+vb_core/replay/step/concurrent.rs::jump	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	5cf518e71d529b97
+vb_core/replay/step/concurrent.rs::replay_concurrent_group_join	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0fe80d186fd1908d
+vb_core/replay/step/concurrent.rs::replay_concurrent_lane_end	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	fd3777d38e43b3f7
+vb_core/replay/step/concurrent.rs::replay_fixed_concurrent_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b454c23910f6d6ae
+vb_core/replay/step/concurrent.rs::replay_for_each_concurrent_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	09bdbcdddd7b5d40
+vb_core/replay/step/concurrent.rs::run_lane	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	dfa2d201a8fc0c26
+vb_core/replay/step/concurrent_trace.rs::ForEachTrace::advance	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	f7f57b2b00d4b6c0
+vb_core/replay/step/concurrent_trace.rs::ForEachTrace::complete	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	bfbac691c234bee9
+vb_core/replay/step/concurrent_trace.rs::ForEachTrace::start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	8968fc31a0f363ce
+vb_core/replay/step/concurrent_trace.rs::append_result	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	cec54cfc3f86e832
+vb_core/replay/step/concurrent_trace.rs::prepare_concurrent_trace_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	3adf26b279e5854a
+vb_core/replay/step/concurrent_trace.rs::replay_concurrent_trace_step	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	4b28a443f3c1a7b1
+vb_core/replay/step/control.rs::replay_ask_resume	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6910a85e7a679958
+vb_core/replay/step/control.rs::replay_error_handler	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0aa14ee7015cb358
+vb_core/replay/step/control.rs::replay_retry_check	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0e813efc6980c6af
+vb_core/replay/step/dispatch.rs::replay_node	excluded	-	-	Dispatch only. ReplayHistory exercises production dispatch and checks each selected writer.	1	b6831009e9329a50
+vb_core/replay/step/dispatch.rs::replay_step	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0a94ceea8a4673b8
+vb_core/replay/step/for_each.rs::replay_for_each_join	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	870b675cffd1e641
+vb_core/replay/step/for_each.rs::replay_for_each_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	1349b1b4542933d4
+vb_core/replay/step/for_each.rs::replay_for_each_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	d1059502b358dfa9
+vb_core/replay/step/nodes.rs::advance_to_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	39e75617ee74d4af
+vb_core/replay/step/nodes.rs::apply_action_result	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	a7256a7b8444a743
+vb_core/replay/step/nodes.rs::increment_replay_executed	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	c6bb07bc0a605c88
+vb_core/replay/step/nodes.rs::replay_build_list	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	775b64a59992f687
+vb_core/replay/step/nodes.rs::replay_build_object	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6493149b4dc3bfe5
+vb_core/replay/step/nodes.rs::replay_copy	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6443a4392eb2c086
+vb_core/replay/step/nodes.rs::replay_eval_expr	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	ce7bfc34eadbed0a
+vb_core/replay/step/nodes.rs::replay_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	43d4b91fd26c657f
+vb_core/replay/step/nodes.rs::replay_jump	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	73ebad9e65190ee1
+vb_core/replay/step/nodes.rs::replay_nop	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	f8ca3b2ba48eac04
+vb_core/replay/step/nodes.rs::replay_set_const	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6b4f4afe8825f726
+vb_core/replay/step/reduce.rs::replay_reduce_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	103c6ae41e542795
+vb_core/replay/step/reduce.rs::replay_reduce_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	a1454d2db93db78a
+vb_core/replay/step/reduce.rs::replay_reduce_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	e3a5cdc6e94bb75c
+vb_core/replay/step/repeat.rs::replay_repeat_attempt	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	2ae0427a91d08598
+vb_core/replay/step/repeat.rs::replay_repeat_check	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	528654f2569d220d
+vb_core/replay/step/repeat.rs::replay_repeat_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b5c8414de2c045ec
+vb_core/replay/step/repeat.rs::replay_repeat_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	68f8891514caef10
+vb_core/replay/step/together.rs::append_to_accumulator	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	4ba013d8b116dc53
+vb_core/replay/step/together.rs::replay_together_branch	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	8a4f60b422a92def
+vb_core/replay/step/together.rs::replay_together_join	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b52a262d952e009a
+vb_core/replay/step/together.rs::replay_together_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	337476ba231d78fd
+vb_core/replay/step/types.rs::ReplayCollectStates::remove	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b533b0b90f1cb7c4
+vb_core/replay/step/types.rs::ReplayCollectStates::upsert	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	646925a114953b76
+vb_core/replay/suspension.rs::apply	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	085ca78bb3944391
+vb_core/replay/suspension.rs::apply_failure	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	94fbce5f4c2b54a4
+vb_core/replay/suspension.rs::complete_suspension	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	875bcdb72ad65ec9
 vb_core/value_store/	uncovered	-	-	the replay that this row used to name, frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges, was measured and never enters these functions	19	9bc8198b5ad4021a
 vb_http/decode/	uncovered	-	-	no replay: the framing test reads no row of HttpBody	19	9474b50400b35f08
 vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	2	ac134f36e0283a26
@@ -46,19 +103,16 @@ vb_ipc/server/connection_io.rs	bound	ReactorLifecycle	server::reactor::deadline_
 vb_ipc/server/reactor.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	12	fdc6b434071bbb3d
 vb_ipc/server/response_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	5	29fbcef7a3263fd9
 vb_ipc/server/impl_.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	4	b65d4bab97c55745
-vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	28	ffc4defefca110b5
-vb_runtime/engine/execute/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	87	129decd7c244a5ce
+vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	22	be18a1f50b1770a9
+vb_runtime/engine/execute/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	3	dc19647a65ccebb8
 vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	96eff646118ce2d6
-vb_runtime/engine/jitter.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	1	dfbd463a2239fef4
 vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	6	8b1ad2ccf24c3462
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
-vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
-vb_runtime/primitives/for_each	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	8	8202bb5c72f04923
-vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	10	81c5afe78bddc54b
-vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	4aca54ad387c1862
-vb_runtime/primitives/body_entry.rs	uncovered	-	-	the replay that this row used to name, engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges, was measured and never enters these functions	2	36560e4fc036cff1
+vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	18	13948b0c7817e9a3
+vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	8	36fe39d2ef04038b
+vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	4	be4f4d5fdfecfdb4
 vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
 vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
@@ -106,7 +160,6 @@ vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
 velvet_ballistics/ipc_serve.rs	uncovered	-	-	the replay that this row used to name, durable::ipc_durability_replays_tlc_acknowledgements, was measured and never enters these functions	3	499a62a3c1272f6e
-velvet_ballistics/step_helpers.rs	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	1	b31ba391b4e3552d
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
 vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
@@ -477,6 +530,156 @@ vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a
 vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
 velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
 velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
+vb_runtime/primitives/collect/execute.rs::collect_next_with_policy	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	9883e2e3d1236183
+vb_core/engine/object_list.rs::build_list_with_taint	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	f51a74de5fc91226
+vb_runtime/primitives/repeat.rs::repeat_check_with_policy	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	6087524ed6c8ed03
+vb_runtime/primitives/reduce.rs::reduce_next_with_policy	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	610be093d56286ec
+vb_core/engine/object_list.rs::build_object_with_taint	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	5df83056000ae19e
+vb_runtime/engine/execute/dispatch/action_signal.rs::dispatch_action_and_signal	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	692cb95e20eab06a
+vb_core/engine/step.rs::build_list_node	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	ea99b2b3ba257090
+vb_core/engine/step.rs::build_object_node	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	94486f3f2972b975
+vb_core/engine/step.rs::eval_expr_node	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	fc39a0d7e3fc1d54
+vb_core/engine/step.rs::record_requested_mark	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	1	cf06189d72b2ce25
+vb_core/frame.rs::assign_pc	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	c6854c8dbd1f4217
+vb_core/frame/parts/impl_001_construct.rs::RunFrame::reinitialize	bound	FrameReuse	frame::reuse_model::frame_reuse_replays_tlc_edges	-	1	90d6e7fc439a341c
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::add_parallel_in_flight	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	ea888de0669c5941
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::charge_executed	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	8af62ab6091f6df6
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::increment_executed	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	c84941334807829b
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::increment_executed_checked	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	814eff9114ee0fb9
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::set_max_parallel_in_flight	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	1d10ef2b107300ee
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::set_pc	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	546d6f3d87b499a8
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::set_pc_checked	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	6f67b25c1226f1d9
+vb_core/frame/parts/impl_002_accessors.rs::RunFrame::sub_parallel_in_flight	bound	FrameAccounting	frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges	-	1	5e30a48c60d05bef
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_asking	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	4f2450ae078d0988
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_cancelled	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	6c2c7c9c2c9e9d15
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_failed	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	224c73244b199590
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_pending	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	46908a064f2d8db9
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_running	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	94209cfc0014eda2
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_skipped	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	5665974eafb7084d
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_succeeded	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	30cec6159e55202c
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::mark_waiting	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	c61efe429b53a6ea
+vb_runtime/engine/drive/loop_rearm.rs::loop_body_rearm	bound	HandlerRearm	engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership	-	1	5e7860bd37921a22
+vb_runtime/engine/drive/loop_rearm.rs::reset_completed	bound	HandlerRearm	engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership	-	1	ca7d352c00710544
+vb_runtime/engine/drive/loop_step/first_success_error.rs::append_failure_placeholder	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	9de5e0e7a1063f2e
+vb_runtime/engine/drive/loop_step/first_success_error.rs::record_failed_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	6c73d6e65b816964
+vb_runtime/engine/drive/loop_step/first_success_error.rs::write_failure_placeholder	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	7fa192fe18e28921
+vb_runtime/engine/execute/budget.rs::handle_retry_check	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	7791c15164d6e3b5
+vb_runtime/engine/execute/concurrent_support.rs::jump	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	120fe6ecb3ac487e
+vb_runtime/engine/execute/dispatch.rs::route_dispatch_error	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	80cf2dd88ddda82d
+vb_runtime/engine/execute/dispatch/action_signal.rs::dispatch_action	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	5271895427bc5683
+vb_runtime/engine/execute/dispatch/action_signal.rs::dispatch_signal	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	43973f41df51804c
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_collect	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	e95cbed774ce02d3
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_collect_finish	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	5b33cf35247a7689
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_collect_next	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	26ff839e8a78d0fe
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_collect_page	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	efe23bbf78f193e8
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_collect_start	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	2fde85a75f7934bd
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	1835df41b5fd7897
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_reduce_finish	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	5662467e82bf3278
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_reduce_next	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	6de513c3b4984050
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_reduce_start	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	a42135e3c6ff4f51
+vb_runtime/engine/execute/dispatch/compound.rs::dispatch_repeat	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	682dbcb870d05125
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_for_each	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	861494f6d78f9fee
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_for_each_join	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	ba2fbcaa4cac30ad
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_for_each_next	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	cbfe860901e2f9b9
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_for_each_start	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	85d1d9fb61b86c54
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	cceba704b1b20d9a
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_together_branch	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	4ef5c5b372ae458f
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_together_join	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	a9e90c0fbe8b1f09
+vb_runtime/engine/execute/dispatch/iteration.rs::dispatch_together_start	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	9a8fd7964d38b5bb
+vb_runtime/engine/execute/handlers_compound.rs::handle_collect_finish	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	c05fe527cfc8be49
+vb_runtime/engine/execute/handlers_compound.rs::handle_collect_next	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	35cb5da83d30494c
+vb_runtime/engine/execute/handlers_compound.rs::handle_collect_page	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	f920e2f01779ba79
+vb_runtime/engine/execute/handlers_compound.rs::handle_collect_start	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	1	4142f95561f0681b
+vb_runtime/engine/execute/handlers_compound.rs::handle_for_each_join	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	e77246ce5432a085
+vb_runtime/engine/execute/handlers_compound.rs::handle_for_each_next	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	5fca9cccb198ab6e
+vb_runtime/engine/execute/handlers_compound.rs::handle_for_each_start	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	20e2eb71627f9363
+vb_runtime/engine/execute/handlers_compound.rs::handle_reduce_finish	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	6b88623bd1f68c12
+vb_runtime/engine/execute/handlers_compound.rs::handle_reduce_next	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	f1d7920fc8de1bca
+vb_runtime/engine/execute/handlers_compound.rs::handle_reduce_start	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	83fc920c1d38c534
+vb_runtime/engine/execute/handlers_compound.rs::handle_together_branch	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	c64a89b201d04d82
+vb_runtime/engine/execute/handlers_compound.rs::handle_together_join	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	b8d8babc8750da5f
+vb_runtime/engine/execute/handlers_compound.rs::handle_together_start	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	898fd6a1829b8619
+vb_runtime/engine/execute/handlers_compound/repeat.rs::handle_repeat_attempt	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	c7f76ffca14af6cc
+vb_runtime/engine/execute/handlers_compound/repeat.rs::handle_repeat_check	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	f9658836e9d3efe3
+vb_runtime/engine/execute/handlers_compound/repeat.rs::handle_repeat_finish	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	82c546c6d59b4613
+vb_runtime/engine/execute/handlers_compound/repeat.rs::handle_repeat_start	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	6dc3403a536b09e1
+vb_runtime/engine/execute/handlers_concurrent.rs::complete_resumed_first_success	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	015bf389fb81e759
+vb_runtime/engine/execute/handlers_concurrent.rs::dispatch_concurrent	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	deea95a222f5c185
+vb_runtime/engine/execute/handlers_concurrent.rs::group_join	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	fe1235af7d1faaa7
+vb_runtime/engine/execute/handlers_concurrent.rs::lane_begin	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	1cde9df0c8afbc92
+vb_runtime/engine/execute/handlers_concurrent.rs::lane_step	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	359082e02e77a42c
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::append_group_value	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	93ac68ac5eb8ca02
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::append_list_value	excluded	-	-	Builds a new list value inside the value store and returns its id; no run state changes here, the slot write is in append_group_value.	1	18ead24e3405d38b
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::finish_fixed_group	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	ecc6a0fc1746c958
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::finish_group_value	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	f0b893fb771ff8f4
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::fixed_group	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	81a1fe5af5554988
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::group_cursor	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	7a702f0b4b7d8688
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::group_progress	excluded	-	-	Computes progress counts from the cursor and returns a struct; changes no run state.	1	a908f8c49d96559e
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::initialize_group_cursor	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	0acb6c1198deede8
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::record_lane_outcome	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	3f4133122873347f
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::run_fixed_lanes	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	46b5eb4f0b941b94
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::run_next_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	49bdbf3f0c0348e8
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::write_group_output	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	86e1801c801ac0fc
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::finish_first_success_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	aa51fdad9b137437
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::finish_fixed_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	31c0b2ff0417a8d2
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::finish_together_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	280b2010658cc53e
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::lane_end	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	d910b53743964955
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::lane_value	excluded	-	-	Reads the lane result slot and taint only; changes nothing.	1	722bb81b303f1c99
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::run_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	e294feea6ba7cdc9
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::run_lane_steps	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	bf9039ecd108eb97
+vb_runtime/engine/execute/handlers_concurrent_foreach/complete_lane.rs::advance_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	682f2eed3fff19dd
+vb_runtime/engine/execute/handlers_concurrent_foreach/complete_lane.rs::append_lane_output	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	b0d0b2191399416c
+vb_runtime/engine/execute/handlers_concurrent_foreach/complete_lane.rs::append_lane_result	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	385e863f323c1c03
+vb_runtime/engine/execute/handlers_concurrent_foreach/complete_lane.rs::complete_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	96434adc9c431340
+vb_runtime/engine/execute/handlers_concurrent_foreach/start.rs::enter_first_item	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	fc4a42a948439292
+vb_runtime/engine/execute/handlers_concurrent_foreach/start.rs::initialize_output	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	e3e0564dc8e36918
+vb_runtime/engine/execute/handlers_concurrent_foreach/start.rs::start	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	0bf31c409de072e2
+vb_runtime/engine/execute/handlers_suspend.rs::handle_ask	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	0ddb20f06b7a8d04
+vb_runtime/engine/execute/handlers_suspend.rs::handle_ask_resume	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	a01f650028fa884f
+vb_runtime/engine/execute/handlers_suspend.rs::handle_error_handler	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	503b7df77579420e
+vb_runtime/engine/execute/handlers_suspend.rs::handle_wait_event	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	381297ab356ee5fb
+vb_runtime/engine/execute/handlers_suspend.rs::handle_wait_until	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	1	0d5dc952c61733b8
+vb_runtime/primitives/body_entry.rs::DeferredOwned::jump	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	cf0a85af67a2d7d9
+vb_runtime/primitives/body_entry.rs::LegacyEntry::jump	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	d20760b45ffbafd2
+vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_journal_event	bound	CollectRestore	primitives::collect::tests::collect_restore_replays_tlc_edges	-	1	9e47a611ef43df37
+vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_journal_events	bound	CollectRestore	primitives::collect::tests::collect_restore_replays_tlc_edges	-	1	3d5cee2f72b342ff
+vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_slot_written_extra	bound	CollectRestore	primitives::collect::tests::collect_restore_replays_tlc_edges	-	1	7e6edb7b167ded2e
+vb_runtime/primitives/for_each.rs::commit_for_each_advance	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	c62de921be7c3e0f
+vb_runtime/primitives/for_each.rs::for_each_join	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	45d39253606cabca
+vb_runtime/primitives/for_each.rs::for_each_next_with_policy	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	0c89a3a90c4ee713
+vb_runtime/primitives/for_each.rs::for_each_start	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	983553982c2056be
+vb_runtime/primitives/for_each.rs::start_empty_iteration	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	8ae7b20ae2c32289
+vb_runtime/primitives/for_each.rs::start_first_iteration	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	ac0d54ea68547ff0
+vb_runtime/primitives/for_each/start.rs::for_each_start_with_request	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	7321b3921c80e36f
+vb_core/engine/object_list.rs::append_object_fields	excluded	-	-	Collects object field values into a local vector for the store; changes no run state.	1	f4245bbd829d6cee
+vb_core/engine/object_list.rs::build_list	excluded	-	-	Inserts list values into the value store; the slot write belongs to build_list_node.	1	4d1885883b305817
+vb_core/engine/object_list.rs::build_object	excluded	-	-	Inserts object entries into the value store; the slot write belongs to build_object_node.	1	c6e783d955818321
+vb_core/engine/run_loop.rs::drive_deterministic	bound	DriveBudget	engine::run_loop::tests::drive_steps_replays_tlc_grants	-	1	e8984082f17f2300
+vb_core/engine/run_loop.rs::drive_steps	bound	DriveBudget	engine::run_loop::tests::drive_steps_replays_tlc_grants	-	1	f6dd6ffe35d39211
+vb_core/engine/run_loop.rs::run_until_blocked	bound	DriveBudget	engine::run_loop::tests::drive_steps_replays_tlc_grants	-	1	e142cc104bcb817c
+vb_core/engine/step/action_lifecycle.rs::resume_action_completion	bound	CoreResume	engine::step::tests_actions::core_resume_replays_tlc_edges	-	1	63b69f2912a5f686
+vb_core/engine/step/action_lifecycle.rs::resume_action_failure	bound	CoreResume	engine::step::tests_actions::core_resume_replays_tlc_edges	-	1	8bce685eee4634fe
+vb_core/engine/step/action_lifecycle.rs::route_action_failure	bound	CoreResume	engine::step::tests_actions::core_resume_replays_tlc_edges	-	1	3bac9fc918f8a197
+vb_core/engine/validate/nested_together.rs::push_nested_group_entries	excluded	-	-	Pushes body indices onto a local validation stack; compile-time only, changes no run state.	1	5a3f52fdfdc13086
+vb_core/engine/validate/nested_together.rs::visit_together_node	excluded	-	-	Walks the workflow graph into a local visited set for validation; no run state.	1	28eff4cae73c957a
+vb_runtime/engine/drive/loop_step.rs::drive_with_actions	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	203f7ebd36ca398b
+vb_runtime/engine/execute/dispatch.rs::execute_node_full	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	788edc5bb42ec494
+vb_runtime/engine/execute/handlers_concurrent.rs::lane_execute	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	1474026d89fb13ec
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::append_continuing_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	c408f061a21a1194
+vb_runtime/engine/execute/handlers_concurrent/fixed.rs::finish_first_success	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	bb58e21d5f6bcf98
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::continue_active_fixed_lane	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	be4e688979a01ac5
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::lane_finish	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	1	8e50d19d4b35a77d
+vb_runtime/engine/execute/handlers_concurrent/lanes.rs::lane_result	excluded	-	-	Reads the lane result slot and taint only; changes nothing.	1	923f13973fd3ab36
+vb_runtime/engine/jitter.rs::jitter_delay	excluded	-	-	Returns a random delay within bounds; changes no run state.	1	dfbd463a2239fef4
+vb_runtime/primitives/collect/execute.rs::accept_empty_collect_page	bound	EmptyPage	engine::drive::tests::collect_drive::empty_page_replays_tlc_edges	-	1	1571cdd7f179a258
+vb_runtime/primitives/collect/execute.rs::collect_next	bound	EmptyPage	engine::drive::tests::collect_drive::empty_page_replays_tlc_edges	-	1	22dde724828ac9cc
+vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra	bound	CollectRestore	primitives::collect::tests::collect_restore_replays_tlc_edges	-	1	da1189d9ef4f9cbe
+vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra_with_context	bound	CollectRestore	primitives::collect::tests::collect_restore_replays_tlc_edges	-	1	807cec99e9455a88
+vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_frame_extra	bound	CollectRestore	primitives::collect::tests::collect_restore_replays_tlc_edges	-	1	59b99b08061c6c65
+vb_runtime/primitives/for_each.rs::for_each_next	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	fa659e6874fc74a3
+vb_runtime/primitives/reduce.rs::reduce_next	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	aced776e919a5623
+vb_runtime/primitives/repeat.rs::repeat_check	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	cb4863e6e797b49c
+velvet_ballistics/step_helpers.rs::write_step_inputs	excluded	-	-	Writes CLI input values into the frame that build_step_frame creates for one call; that frame is local and not shared run state.	1	b31ba391b4e3552d
 vb_core/budget/aggregate.rs::ShardUsageSnapshot::record_tenant_cost	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	f0925ebbebddcaf8
 vb_core/budget/aggregate/release.rs::ShardUsageSnapshot::release_tenant_cost	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	abd784ce66bae7bb
 vb_core/budget/concurrent/engine.rs::push_targets	excluded	-	-	Pushes jump targets onto the local budget-walk stack of concurrent/engine.rs:53; no run state.	1	f59540d8b0a00a36

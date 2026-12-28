@@ -1,3 +1,4 @@
+use super::super::lane_bounds;
 use super::node_at;
 use crate::budget::BudgetTraversalError;
 use crate::ids::StepIdx;
@@ -7,7 +8,7 @@ fn validate_join(
     node: &CompiledNode,
     join: StepIdx,
 ) -> Result<(), BudgetTraversalError> {
-    if join.as_usize() <= node.id.as_usize() {
+    if !lane_bounds::forward(node.id.as_usize(), join.as_usize()) {
         return Err(BudgetTraversalError::BackwardScopeExit {
             from: node.id,
             to: join,
@@ -30,7 +31,7 @@ fn validate_entries(
     join: StepIdx,
 ) -> Result<(), BudgetTraversalError> {
     for b in branches {
-        if b.as_usize() <= node.id.as_usize() || b.as_usize() >= join.as_usize() {
+        if !lane_bounds::inside(node.id.as_usize(), b.as_usize(), join.as_usize()) {
             return Err(BudgetTraversalError::BackwardScopeExit {
                 from: node.id,
                 to: *b,
@@ -60,12 +61,12 @@ fn validate_new_start(
         } => (branches.to_vec(), join, None),
         _ => return Ok(()),
     };
-    if branches.is_empty() {
+    if !lane_bounds::nonempty(branches.len()) {
         return Err(BudgetTraversalError::StepOutOfBounds { step: node.id });
     }
     validate_join(nodes, node, join)?;
     if let Some(n) = at_once
-        && n.get() == 0
+        && !lane_bounds::nonempty(usize::from(n.get()))
     {
         return Err(BudgetTraversalError::StepOutOfBounds { step: node.id });
     }

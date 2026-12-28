@@ -52,19 +52,23 @@ impl ExecutorCatalog {
         pack: &ActionPack,
     ) -> Result<(), ExecutorError> {
         check_contract(contract)?;
-        if pack.action != contract.id
-            || pack.executor != ExecutorIdentity::FjallRegisterV1
-            || pack.executor_version != version()
-            || pack.receipt_schema != receipt_schema()
-            || pack.manifest != ManifestDigest::from_digest(hash(&postcard::to_allocvec(contract)?))
-            || pack.duplicate_ticket_test != self.checked.digest()
-            || pack.timeout.timeout_ms != contract.timeout_ms
-            || pack.idempotency != IdempotencyClass::KeyEnforcedByExecutor
-            || !matches!(
-                pack.recovery,
-                RecoveryClass::Blocked | RecoveryClass::ReconcileReceipt
-            )
-        {
+        use crate::register_policy;
+        if !register_policy::identity(
+            pack.action == contract.id,
+            pack.executor == ExecutorIdentity::FjallRegisterV1,
+            pack.executor_version == version(),
+            pack.receipt_schema == receipt_schema(),
+        ) || !register_policy::evidence(
+            pack.manifest == ManifestDigest::from_digest(hash(&postcard::to_allocvec(contract)?)),
+            pack.duplicate_ticket_test == self.checked.digest(),
+            pack.timeout.timeout_ms == contract.timeout_ms,
+            pack.idempotency == IdempotencyClass::KeyEnforcedByExecutor,
+            register_policy::recovery(
+                pack.recovery == RecoveryClass::Blocked,
+                pack.recovery == RecoveryClass::ReconcileReceipt,
+                false,
+            ),
+        ) {
             return Err(ExecutorError::PackMismatch);
         }
         Ok(())
@@ -78,7 +82,12 @@ impl ExecutorCatalog {
     ) -> Result<RegisterGrant, ExecutorError> {
         self.verify_artifact(artifact, vb_core::RuntimePolicy::Strict)?;
         let pack = self.pack_for(artifact, ticket.action)?;
-        if pack.scope != scope {
+        if !crate::register_policy::scoped(
+            pack.scope.namespace,
+            pack.scope.key,
+            scope.namespace,
+            scope.key,
+        ) {
             return Err(ExecutorError::Unauthorized);
         }
         let grant = RegisterGrant {
@@ -180,7 +189,12 @@ impl ExecutorCatalog {
         action: vb_core::ActionId,
     ) -> Result<(), ExecutorError> {
         self.verify_artifact(artifact, vb_core::RuntimePolicy::Strict)?;
-        if self.pack_for(artifact, action)?.recovery != RecoveryClass::ReconcileReceipt {
+        let class = self.pack_for(artifact, action)?.recovery;
+        if !crate::register_policy::recovery(
+            class == RecoveryClass::Blocked,
+            class == RecoveryClass::ReconcileReceipt,
+            true,
+        ) {
             return Err(ExecutorError::PackMismatch);
         }
         Ok(())
@@ -189,17 +203,20 @@ impl ExecutorCatalog {
 
 fn check_contract(contract: &ActionContract) -> Result<(), ExecutorError> {
     let cap = vb_core::Capability::new("velvet.register.write".into(), contract.id);
-    if contract.side_effect != SideEffect::Writes
-        || contract.idempotency != Idempotency::IdempotentExternal
-        || contract.retry_safety != RetrySafety::KeyRequired
-        || contract.input_slot_count != 1
-        || contract.output_slot_count != 1
-        || contract.max_input_bytes < 11
-        || contract.max_output_bytes < 11
-        || contract.timeout_ms == 0
-        || contract.timeout_ms > 60_000
-        || contract.required_capabilities.as_ref() != [cap]
-    {
+    let sized = crate::register_policy::shape(
+        contract.input_slot_count,
+        contract.output_slot_count,
+        contract.max_input_bytes,
+        contract.max_output_bytes,
+        contract.timeout_ms,
+    );
+    if !crate::register_policy::contract(
+        contract.side_effect == SideEffect::Writes,
+        contract.idempotency == Idempotency::IdempotentExternal,
+        contract.retry_safety == RetrySafety::KeyRequired,
+        contract.required_capabilities.as_ref() == [cap],
+        sized,
+    ) {
         return Err(ExecutorError::PackMismatch);
     }
     Ok(())

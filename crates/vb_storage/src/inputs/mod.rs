@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 
+mod admission_binding;
 mod digest;
 mod owned;
+mod retained_identity;
 mod submission;
 mod validation;
 
@@ -80,9 +82,12 @@ impl RunInputsRecord {
                 input_digest: RunInputBinding::Digest(input_digest),
                 policy_pin: RunPolicyPin::Pinned(_),
                 ..
-            } if *run == self.run
-                && *artifact_digest == self.artifact_digest
-                && *input_digest == self.input_digest =>
+            } if admission_binding::matches_record(
+                self.run.get(),
+                run.get(),
+                *artifact_digest == self.artifact_digest,
+                *input_digest == self.input_digest,
+            ) =>
             {
                 Ok(())
             }
@@ -91,9 +96,9 @@ impl RunInputsRecord {
     }
 
     pub fn validate_workflow(&self, workflow: &CompiledWorkflow) -> Result<(), JournalError> {
-        if self.workflow_digest != workflow.digest()
-            || compute_input_digest(&self.inputs)? != self.input_digest
-        {
+        let identity = self.workflow_digest == workflow.digest();
+        let digest = identity && compute_input_digest(&self.inputs)? == self.input_digest;
+        if !crate::input_projection::intact(identity, digest) {
             return Err(JournalError::PayloadDigestMismatch);
         }
         validation::validate_inputs(workflow, &self.inputs)
@@ -153,9 +158,9 @@ impl EnforceKindParity for RunInputsRecord {
                 payload_kind: RecordKind::RunInputs.id(),
             });
         }
-        if envelope.sequence != value.run.get()
-            || compute_input_digest(&value.inputs)? != value.input_digest
-        {
+        let identity = crate::input_projection::owner_matches(envelope.sequence, value.run.get());
+        let digest = identity && compute_input_digest(&value.inputs)? == value.input_digest;
+        if !crate::input_projection::intact(identity, digest) {
             return Err(JournalError::PayloadDigestMismatch);
         }
         Ok(())
@@ -171,7 +176,7 @@ impl FjallJournal {
             MAGIC_INDEX_RECORD,
             MAX_RUN_INPUT_BYTES,
             |_, record: &RunInputsRecord| {
-                if record.run == run {
+                if crate::index_identity::same_owner(record.run.get(), run.get()) {
                     Ok(())
                 } else {
                     Err(JournalError::WrongRun {

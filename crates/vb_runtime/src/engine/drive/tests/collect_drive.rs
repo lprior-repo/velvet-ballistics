@@ -427,3 +427,66 @@ fn replay_collect_drive_fixture() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn empty_page_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = include_str!("../../../../tests/fixtures/empty_page.txt");
+    assert_eq!(fixture.lines().count(), 3);
+    for row in fixture.lines() {
+        let seed = row.split('|').next().ok_or("missing seed")?;
+        let (_, mut run, mut store, mut states, _) = initialize("Empty")?;
+        let page = store.insert_list([])?;
+        run.write_slot(COLLECTOR, SlotValue::List(page))?;
+        run.set_pc(StepIdx::new(3))?;
+        let state = CollectPaginationState {
+            run_id: run.run_id(),
+            collector_slot: COLLECTOR,
+            source: page,
+            current_page: page,
+            cursor: 0,
+            page_size: 1,
+            item_count: usize::from(seed == "Early"),
+            limit: 1,
+            time_limit_ms: None,
+            start_millis: 10,
+        };
+        if seed != "Absent" {
+            states.upsert(state)?;
+        }
+        let prior = states.clone();
+        let before = run.clone();
+        let result = crate::primitives::collect::collect_next(
+            &mut run,
+            &mut store,
+            &mut states,
+            COLLECTOR,
+            StepIdx::new(1),
+            StepIdx::new(4),
+        );
+        let verdict = match result {
+            Ok(vb_core::EngineSignal::Continue) => "Done",
+            Err(vb_core::EngineError::InvalidCompiledWorkflow {
+                reason: "collect empty page before terminal cursor",
+            }) => {
+                assert_eq!(run, before);
+                assert_eq!(states, prior);
+                "Refused"
+            }
+            other => return Err(format!("unexpected empty page: {other:?}").into()),
+        };
+        let live = if states.capture_state(run.run_id(), COLLECTOR).is_some() {
+            "TRUE"
+        } else {
+            "FALSE"
+        };
+        assert_eq!(
+            format!(
+                "{seed}|{verdict}|{live}|{}|{}",
+                run.pc().get(),
+                run.executed()
+            ),
+            row
+        );
+    }
+    Ok(())
+}
