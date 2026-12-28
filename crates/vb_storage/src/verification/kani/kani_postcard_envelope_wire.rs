@@ -2,7 +2,7 @@
 #![cfg(kani)]
 
 use crate::codec::header::{
-    decode_record_header, validate_header_lengths, validate_magic_and_schema,
+    decode_with_checksum, validate_header_lengths, validate_magic_and_schema,
 };
 use crate::constants::{
     CRC_OFFSET, CURRENT_SCHEMA_VERSION, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
@@ -54,37 +54,41 @@ fn kani_harness_payload_len_bounds() {
     }
 }
 
-// The 56-byte CRC input splits into at most seven leading bytes,
-// seven aligned u64 words and seven trailing bytes. Each loop
-// needs at most seven visits plus its exit check.
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// Quantify over the CRC result, including collisions. The native bit-flip
+// regression and kani_record_crc separately exercise the actual CRC32C.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
-)]
-#[kani::unwind(8)]
+#[kani::unwind(1)]
 fn kani_harness_storage_decode_order() {
     let size: u32 = kani::any();
     let mut header = journal_header(size);
     let magic: u32 = kani::any();
     header[..4].copy_from_slice(&magic.to_le_bytes());
-    let result = decode_record_header(
+    let calculated: u32 = kani::any();
+    let checked = ManuallyDrop::new(decode_with_checksum(
         &header,
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    );
+        |prefix| {
+            assert_eq!(prefix.len(), 56);
+            calculated
+        },
+    ));
+    let result = &*checked;
     if magic != MAGIC_JOURNAL_EVENT {
-        assert!(matches!(result, Err(JournalError::BadMagic {found}) if found == magic));
+        assert!(matches!(result, Err(JournalError::BadMagic {found}) if *found == magic));
     } else if size > MAX_JOURNAL_EVENT_PAYLOAD_BYTES {
         assert!(
-            matches!(result, Err(JournalError::PayloadTooLarge { len, max: MAX_JOURNAL_EVENT_PAYLOAD_BYTES }) if len == size)
+            matches!(result, Err(JournalError::PayloadTooLarge { len, max: MAX_JOURNAL_EVENT_PAYLOAD_BYTES }) if *len == size)
         );
     } else {
-        assert!(matches!(
-            result,
-            Ok(_) | Err(JournalError::HeaderChecksumMismatch)
-        ));
+        let stored = u32::from_le_bytes([header[56], header[57], header[58], header[59]]);
+        if calculated == stored {
+            assert!(
+                matches!(result, Ok(h) if h.payload_len == size && h.header_checksum == calculated)
+            );
+        } else {
+            assert!(matches!(result, Err(JournalError::HeaderChecksumMismatch)));
+        }
     }
     kani::cover!(result.is_ok(), "decode succeeds");
     kani::cover!(
@@ -101,22 +105,25 @@ fn kani_harness_storage_decode_order() {
     );
 }
 
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// Quantify over the CRC result, including collisions. The native bit-flip
+// regression and kani_record_crc separately exercise the actual CRC32C.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
-)]
-#[kani::unwind(8)]
+#[kani::unwind(1)]
 fn kani_harness_crc_before_digest() {
     let mut header = journal_header(0);
-    let bad_crc = crc32c::crc32c(&header[..CRC_OFFSET]) ^ 1;
+    let calculated: u32 = kani::any();
+    let bad_crc = calculated ^ 1;
     header[CRC_OFFSET..].copy_from_slice(&bad_crc.to_le_bytes());
-    let result = decode_record_header(
+    let checked = ManuallyDrop::new(decode_with_checksum(
         &header,
         MAGIC_JOURNAL_EVENT,
         MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    );
+        |prefix| {
+            assert_eq!(prefix.len(), 56);
+            calculated
+        },
+    ));
+    let result = &*checked;
     assert!(matches!(result, Err(JournalError::HeaderChecksumMismatch)));
     kani::cover!(
         matches!(result, Err(JournalError::HeaderChecksumMismatch)),

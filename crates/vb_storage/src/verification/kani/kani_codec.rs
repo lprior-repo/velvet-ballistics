@@ -4,10 +4,7 @@
 use core::mem::ManuallyDrop;
 
 use crate::{
-    codec::{
-        decode_record_header,
-        header::{record_header_bytes, validate_magic_and_schema},
-    },
+    codec::header::{decode_with_checksum, record_header_bytes, validate_magic_and_schema},
     constants::{CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES},
     error::JournalError,
 };
@@ -138,19 +135,27 @@ fn kani_bad_crc() {
     kani::cover!(calculated == stored, "matching checksum");
 }
 
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// Quantify over the CRC result, including collisions. The native bit-flip
+// regression and kani_record_crc separately exercise the actual CRC32C.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
-)]
-#[kani::unwind(8)]
+#[kani::unwind(1)]
 fn kani_arbitrary_header_60_bytes() {
     let header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
+    let calculated: u32 = kani::any();
+    let checked = ManuallyDrop::new(decode_with_checksum(
+        &header,
+        EXPECTED_MAGIC,
+        MAX_PAYLOAD_LEN,
+        |prefix| {
+            assert_eq!(prefix.len(), 56);
+            calculated
+        },
+    ));
+    let result = &*checked;
     match result {
         Ok(decoded) => {
             assert_eq!(decoded.magic, EXPECTED_MAGIC);
+            assert_eq!(decoded.header_checksum, calculated);
             assert_eq!(decoded.schema_version, CURRENT_SCHEMA_VERSION);
             assert_eq!(decoded.header_len, crate::constants::RECORD_HEADER_LEN);
             assert!(decoded.payload_len <= MAX_PAYLOAD_LEN);
@@ -166,18 +171,25 @@ fn kani_arbitrary_header_60_bytes() {
     }
 }
 
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// Quantify over the CRC result, including collisions. The native bit-flip
+// regression and kani_record_crc separately exercise the actual CRC32C.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
-)]
-#[kani::unwind(8)]
+#[kani::unwind(1)]
 fn kani_decode_header_exhaustive_error_coverage() {
     let header: [u8; RECORD_HEADER_BYTES] = kani::any();
     let length: usize = kani::any();
     let input = &header[..length.min(RECORD_HEADER_BYTES)];
-    let result = decode_record_header(input, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
+    let calculated: u32 = kani::any();
+    let checked = ManuallyDrop::new(decode_with_checksum(
+        input,
+        EXPECTED_MAGIC,
+        MAX_PAYLOAD_LEN,
+        |prefix| {
+            assert_eq!(prefix.len(), 56);
+            calculated
+        },
+    ));
+    let result = &*checked;
     assert_eq!(
         matches!(result, Err(JournalError::UnexpectedEof)),
         length < RECORD_HEADER_BYTES
