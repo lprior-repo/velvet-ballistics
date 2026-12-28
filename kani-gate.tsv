@@ -436,6 +436,8 @@ vb_runtime	verification::kani::kani_engine_signals::kani_drive_finished_signal_t
 vb_runtime	verification::kani::kani_recovery_hydration::verify_action_replay_tracker_new_has_nothing_resolved	0.414	yes	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	3.276	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_rejects_any_mismatch	4.953	no	default
+vb_runtime	verification::kani::kani_recovery_hydration::verify_corrupt_snapshot_with_mismatched_run_is_rejected	0.092	no	default
+vb_runtime	verification::kani::kani_recovery_hydration::verify_empty_snapshot_and_tail_rejected	0.079	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	0.331	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_failed_runtime_state_insert_rejected	35.293	yes	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	0.09	no	default

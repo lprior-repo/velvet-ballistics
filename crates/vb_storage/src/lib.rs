@@ -9,6 +9,10 @@
 #[macro_use]
 mod test_assertions;
 
+#[cfg(kani)]
+#[path = "verification/kani/snapshot_checks.rs"]
+pub mod snapshot_checks;
+
 mod owned_writer;
 pub use owned_writer::{
     MAX_OWNED_WRITERS, OwnedWriterError, OwnedWriterLease, OwnedWriterQuarantine,

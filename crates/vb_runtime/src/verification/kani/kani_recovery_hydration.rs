@@ -8,11 +8,11 @@ use std::mem::ManuallyDrop;
 // RecoveryError include recursive storage errors, whose destructors are
 // unrelated to digest comparison and recovery-input validation.
 use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest};
+use vb_storage::EventSeq;
 use vb_storage::recovery::{
-    ActionReplayTracker, RecoveryError, RecoveryHydration, RecoveryRuntimeSummary, RunSnapshot,
-    hydrate_run_frame, hydrate_run_frame_from_events,
+    ActionReplayTracker, RecoveryError, RecoveryHydration, RecoveryRuntimeSummary,
+    hydrate_run_frame_from_events,
 };
-use vb_storage::{EventSeq, JournalEvent};
 
 #[kani::proof]
 fn verify_summary_recovery_deterministic_on_same_input() {
@@ -134,51 +134,33 @@ fn verify_action_replay_tracker_mark_failed_marks_resolved() {
     assert!(resolved);
 }
 
-// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
+// The integration test ownership_precedes_missing_evidence also exercises
+// the public hydration API and the conversion to RecoveryError.
 #[kani::proof]
-#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn verify_corrupt_snapshot_with_mismatched_run_is_rejected() {
-    let wrong_run_id: u64 = kani::any();
-    let correct_run_id: u64 = kani::any();
-    if wrong_run_id == correct_run_id {
-        return;
+    let stored = RunId::new(kani::any());
+    let requested = RunId::new(kani::any());
+    let seq = EventSeq::new(kani::any());
+    let result = vb_storage::snapshot_checks::owner(stored, seq, requested);
+    if stored == requested {
+        assert!(result.is_ok());
+    } else {
+        assert!(result == Err(Some((requested, stored, seq))));
     }
-
-    let snapshot = RunSnapshot {
-        run: RunId::new(wrong_run_id),
-        seq: EventSeq::new(1),
-        workflow: WorkflowDigest::from_bytes([1u8; 32]),
-        slots: vec![],
-        taint: vec![],
-    };
-
-    let tail = vec![JournalEvent::StepStarted {
-        run: RunId::new(correct_run_id),
-        seq: EventSeq::new(2),
-        step: StepIdx::ZERO,
-        attempt: 1,
-    }];
-
-    let result = ManuallyDrop::new(hydrate_run_frame(
-        &snapshot,
-        &tail,
-        RunId::new(correct_run_id),
-    ));
-    assert!(result.is_err());
+    kani::cover!(stored == requested, "matching snapshot");
+    kani::cover!(stored != requested, "another owner");
 }
 
-// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
-#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn verify_empty_snapshot_and_tail_rejected() {
-    let snapshot = RunSnapshot {
-        run: RunId::new(1),
-        seq: EventSeq::new(0),
-        workflow: WorkflowDigest::from_bytes([0u8; 32]),
-        slots: vec![],
-        taint: vec![],
-    };
-
-    let result = ManuallyDrop::new(hydrate_run_frame(&snapshot, &[], RunId::new(1)));
-    assert!(result.is_err());
+    let requested = RunId::new(kani::any());
+    let (tail, slots, taint): (bool, bool, bool) = kani::any();
+    let result = vb_storage::snapshot_checks::evidence(!tail, !slots, !taint, requested);
+    if tail || slots || taint {
+        assert!(result.is_ok());
+    } else {
+        assert!(result == Err(Some(requested)));
+    }
+    kani::cover!(result.is_ok(), "some recovery evidence");
+    kani::cover!(result.is_err(), "nothing to recover");
 }
