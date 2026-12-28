@@ -86,8 +86,8 @@ vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCal
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
-vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	6ef08bec642b50a4
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	67	13ac6a605162ac4f
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	3	657cefaf1331b39d
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	68	8ec2d0ead8ad9f59
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	6	fea8cbce90d64da2
@@ -100,7 +100,7 @@ vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_rep
 vb_storage/keys/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	1	1992f5b385c1e76b
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
-vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	a4ea8ed91868cc75
+vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	fb97f69b01ed7211
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
 vb_storage/process_lock.rs	uncovered	-	-	no model: QueueCrash has no lock or lease	1	62e4292712959ebc
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
@@ -154,9 +154,9 @@ vb_runtime/shard/impl_parts/chunk_002.rs::Shard::drain_queued_commands	unmeasure
 vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::publish_journal_attempt	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	9f6b9e417d98318b
 vb_runtime/shard/impl_parts/chunk_001/run_slots.rs::Shard::reserve_journal_attempt_slot	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	0d2cb027d2531378
 vb_storage/recovery/complete_scalar/driver/rewind.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	6	fd43a77a3af0a66f
-vb_storage/journal/startup_discovery.rs	unmeasured	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	4	40f48f1e5e46b587
+vb_storage/journal/startup_discovery.rs	unmeasured	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	4	870f3142581789a0
 vb_runtime/shard/lifecycle/chunk_001/recover_forget.rs	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	c7cee342bfa023c6
-velvet_ballistics/ipc_serve/startup	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	10	5d95ca7328805902
+velvet_ballistics/ipc_serve/startup	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	10	daf0f5a56a4e0ad0
 velvet_ballistics/ipc_serve.rs::IpcJournalService::serve_waiting	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	78b3fe7e414613a6
 vb_core/engine/signals.rs::StepBudget::charge	excluded	-	-	no TLA+ model: charges long lists against the drive budget; the subtraction is proved in verification/verus/step_budget.rs	1	163fabdf17a2d17f
 velvet_ballistics/ipc_serve.rs::report_startup	excluded	-	-	prints what startup recovery did; the report that it empties is bound	1	c62b21de2c7b7c9d

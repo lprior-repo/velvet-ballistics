@@ -96,7 +96,11 @@ impl Shard {
         }
     }
 
+    /// A start drives the run before any tick asks whether its history has room.
     fn drive_recovered_run(&mut self, run: RunId) -> RuntimeResult<()> {
+        if self.end_run_without_history(run)? {
+            return Ok(());
+        }
         match self.drive_run(run) {
             Ok(()) => Ok(()),
             Err(error) => {

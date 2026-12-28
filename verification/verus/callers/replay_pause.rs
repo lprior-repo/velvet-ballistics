@@ -27,6 +27,7 @@ impl<'a> RunReplay<'a> {
             waits_for: waits_for?,
             settled_retry_fence: driver.settled_retry_fence,
             action_attempts: driver.issued_action_attempts.clone(),
+            action_calls: driver.issued_action_calls.clone(),
         })
     }
 

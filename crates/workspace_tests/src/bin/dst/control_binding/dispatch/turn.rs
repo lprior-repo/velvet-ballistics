@@ -166,9 +166,13 @@ fn reject_planted_bugs(source: &syn::File) -> Result<(), String> {
             body.truncate(1);
             body.push(parse_quote!(return Ok(());));
         }),
-        ("timer served without room for its rows", "serve_due_timer", |body| {
-            body.remove(1);
-        }),
+        (
+            "timer served without room for its rows",
+            "serve_due_timer",
+            |body| {
+                body.remove(1);
+            },
+        ),
         ("quota left open", "serve_command", |body| {
             body.pop();
         }),

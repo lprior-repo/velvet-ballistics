@@ -390,7 +390,10 @@ fn the_middle_of_a_run_that_is_over_is_not_read() -> TestResult {
     let live = visit(&journal, 100, 1 << 20)?;
     check_condition!(matches!(
         live.as_slice(),
-        [StartupRun { state: StartupRunState::Damaged(_), .. }]
+        [StartupRun {
+            state: StartupRunState::Damaged(_),
+            ..
+        }]
     ));
     journal.append_strict(&JournalEvent::RunFinished {
         run: RunId::new(1),

@@ -608,6 +608,8 @@ fn startup_sets_one_unrecoverable_run_aside_and_recovers_the_others() -> TestRes
     Ok(())
 }
 
+#[path = "ipc_startup_recovery_tests/full_history.rs"]
+mod full_history;
 #[path = "ipc_startup_recovery_tests/isolation.rs"]
 mod isolation;
 #[path = "ipc_startup_recovery_tests/server_startup.rs"]
