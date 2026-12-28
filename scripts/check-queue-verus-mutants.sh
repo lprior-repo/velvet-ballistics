@@ -386,6 +386,9 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_ipc/src/server/connection_io.rs 'Ok(ReadProgress::Incomplete) => Ok(false)' 'Ok(ReadProgress::Incomplete) => Ok(true)' handle_readable 'close partial frames'
+caller_mutant vb_ipc/src/server/dispatch.rs 'SubmitRun => handle_submit_run(header, payload, runtime, resolver)' 'SubmitRun => handle_submit_run(header, payload, runtime, None)' dispatch_command_with_resolver 'lose the named workflow resolver'
+caller_mutant vb_ipc/src/server/handlers/runs.rs 'if workflow.digest() != submit.workflow' 'if workflow.digest() == submit.workflow' resolve_submission 'invert workflow identity'
 caller_mutant vb_http/src/transport/body.rs 'b"identity", b"IDENTITY"' 'b"identity", b"identity"' check_encoding 'reject uppercase encoding'
 caller_mutant vb_ipc/src/server/reactor.rs 'WouldBlock => AcceptOutcome::WouldBlock' 'WouldBlock => AcceptOutcome::Broken' accept_outcome 'idle listener misclassified as broken'
 caller_mutant vb_http/src/workflows.rs 'projection_policy::countable(value)' 'projection_policy::countable(0)' try_from 'accept a negative workflow count'

@@ -159,6 +159,33 @@ pub fn frame_total_len(header: &IpcFrameHeader) -> Result<usize, IpcServerError>
 
 #[path = "crates/vb_ipc/src/server/connection_io.rs"]
 mod connection_io {
+impl IpcServer {
+    pub(crate) fn handle_readable(
+        &mut self,
+        token: usize,
+        runtime: &mut Runtime,
+        resolver: Option<&mut dyn WorkflowResolver>,
+    ) -> Result<bool, IpcServerError> {
+        match self.read_client_request(token) {
+            Ok(ReadProgress::Closed) => Ok(true),
+            Ok(ReadProgress::Incomplete) => Ok(false),
+            Ok(ReadProgress::Request(header)) => {
+                self.dispatch_request(ReadyRequest { token, header }, runtime, resolver)
+            }
+            Err(IpcServerError::FrameInvalid { source }) => self.reject_frame(token, source),
+            Err(error) => Err(error),
+        }
+    }
+    fn read_client_request(&mut self, token: usize) -> Result<ReadProgress, IpcServerError> {
+        let Some(client) = self.clients.get_mut(&token) else {
+            return Ok(ReadProgress::Closed);
+        };
+        if !client.write_buffer.is_empty() {
+            return Ok(ReadProgress::Incomplete);
+        }
+        read_request(client)
+    }
+}
 fn read_request(client: &mut ClientConnection) -> Result<ReadProgress, IpcServerError> {
     for _ in 0..IO_OPERATIONS_PER_TURN {
         let remaining = request_remaining(client)?;
