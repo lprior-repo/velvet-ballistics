@@ -110,8 +110,9 @@ pub(crate) fn find_mentioned_variants(body: &str, type_name: &str) -> Result<Vec
     let escaped = regex::escape(type_name);
     let pattern = format!(r"\b{}::([A-Z][A-Za-z0-9_]*)\b", escaped);
     let re = Regex::new(&pattern).map_err(|e| format!("mention regex: {}", e))?;
+    let code = strip_strings(body)?;
     let mentioned = re
-        .captures_iter(body)
+        .captures_iter(&code)
         .filter_map(|cap| cap.get(1).map(|name| name.as_str().to_owned()))
         .fold(Vec::new(), append_unique);
     Ok(mentioned)
@@ -124,28 +125,39 @@ fn append_unique(mut names: Vec<String>, name: String) -> Vec<String> {
     names
 }
 
-/// Whether an arm that matches every variant lets the error pass instead of refusing it.
+/// Whether an oracle lets an error pass instead of refusing it: in an arm that matches every
+/// variant, or by ending before it looked at the variant.
 pub(crate) fn has_graceful_wildcard(body: &str) -> Result<bool, String> {
-    const REFUSALS: [&str; 7] = [
-        "panic!",
-        "unreachable!",
-        "abort(",
-        "Err(",
-        "fail",
-        "false",
-        "prop_assert!(false",
-    ];
-    let regex = |pattern| Regex::new(pattern).map_err(|error| format!("wildcard regex: {error}"));
-    let arm = regex(
+    let code = strip_strings(body)?;
+    let arm = wildcard_regex(
         r"(?s)(?:^|[,{}|])\s*(?:_|[a-z][a-z0-9_]*)\s*(?:\bif\b[^=]*(?:==[^=]*)?)?=>\s*(\{\s*\}|\([^)]*\)|[^,}]*)",
     )?;
-    let alternative = regex(r"\|\s*_\s*\)")?;
-    let passes = |text: &str| !REFUSALS.iter().any(|refusal| text.contains(refusal));
+    let alternative = wildcard_regex(r"\|\s*_\s*\)")?;
+    let early =
+        wildcard_regex(r"\bif\s+(?:true|false)\b|\breturn\s*(?:;|\}|true\b|Ok\(\s*\(\s*\)\s*\))")?;
+    let leaves = wildcard_regex(r"\breturn\s+Err\(|\bpanic!|\bunreachable!|\babort\(")?;
+    let refuses = wildcard_regex(r"^(?:false\b|Err\(|prop_assert!\(false\b)|::fail\(")?;
+    let refused = |action: &str| {
+        let action = action.trim().trim_start_matches('{');
+        let value = action.rsplit(';').next().unwrap_or_default().trim();
+        leaves.is_match(action) || refuses.is_match(value)
+    };
     let graceful = arm
-        .captures_iter(body)
+        .captures_iter(&code)
         .filter_map(|found| found.get(1))
-        .any(|action| passes(action.as_str()));
-    Ok(graceful || alternative.is_match(body))
+        .any(|action| !refused(action.as_str()));
+    Ok(graceful || alternative.is_match(&code) || early.is_match(&code))
+}
+
+fn wildcard_regex(pattern: &str) -> Result<Regex, String> {
+    Regex::new(pattern).map_err(|error| format!("wildcard regex: {error}"))
+}
+
+/// What a string says is not code.
+fn strip_strings(text: &str) -> Result<String, String> {
+    let string =
+        Regex::new(r#"(?s)"(?:[^"\\]|\\.)*""#).map_err(|error| format!("string regex: {error}"))?;
+    Ok(string.replace_all(text, "\"\"").into_owned())
 }
 
 #[cfg(test)]
