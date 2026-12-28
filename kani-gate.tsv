@@ -70,10 +70,10 @@ vb_core	engine::expr_eval::kani_stack::harness_push_with_room	366.07	no	default
 vb_core	engine::expr_eval::kani_stack_bounds::expr_stack_rejects_oversized_capacity	190.81	no	default
 vb_core	frame::validate_transition_exhaustive_64	154.71	no	default
 vb_core	frame::checked_frame_write	248.6	no	default
-vb_core	frame::validate_transition_idempotent	188.47	no	default
-vb_core	frame::validate_transition_no_panic_random	156.65	no	default
-vb_core	frame::validate_transition_running_to_all_valid_targets	149.31	no	default
-vb_core	frame::validate_transition_terminal_blocks_all	117.68	no	default
+vb_core	frame::validate_transition_idempotent	0.04	no	default
+vb_core	frame::validate_transition_no_panic_random	0.134	no	default
+vb_core	frame::validate_transition_running_to_all_valid_targets	0.063	no	default
+vb_core	frame::validate_transition_terminal_blocks_all	0.125	no	default
 vb_core	frame::parallel_in_flight_kani::add_parallel_in_flight_no_panic	412.73	no	default
 vb_core	frame::parallel_in_flight_kani::sub_parallel_in_flight_no_panic	301.68	no	default
 vb_core	frame::checked_pc_assignment	387.23	no	default
@@ -174,8 +174,8 @@ vb_core	kani_step_budget_zero::kani_aggregate_usage_zero	34.41	no	default
 vb_core	kani_step_budget_zero::kani_budget_add_dim_zero	0.116	no	default
 vb_core	kani_step_budget_zero::kani_budget_sub_dim_zero	0.083	no	default
 vb_core	kani_step_budget_zero::kani_try_add_budget_zero_current	153.88	no	default
-vb_core	kani_step_harnesses::kani_boundedness::step_state_transition_predicate_never_panics	106.99	no	default
-vb_core	kani_step_state_transition::kani_step_state_transition_matches_contract	115.21	no	default
+vb_core	kani_step_harnesses::kani_boundedness::step_state_transition_predicate_never_panics	0.099	no	default
+vb_core	kani_step_state_transition::kani_step_state_transition_matches_contract	0.074	no	default
 vb_core	kani_taint::join_taint_commutative	155.46	no	default
 vb_core	kani_taint::join_taint_ge_first_arg	0.261	no	default
 vb_core	kani_taint::join_taint_ge_second_arg	0.037	no	default
