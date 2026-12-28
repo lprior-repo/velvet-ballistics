@@ -1,4 +1,5 @@
-const CALLS: [&str; 3] = [
+const CALLS: [&str; 4] = [
+    "frame_size::complete",
     "frame_size::admitted",
     "frame_size::total",
     "frame_size::missing",
@@ -6,6 +7,30 @@ const CALLS: [&str; 3] = [
 
 #[path = "crates/vb_ipc/src/frame_types.rs"]
 mod frame_types {
+impl IpcFrame {
+    pub fn new(
+        header: IpcFrameHeader,
+        payload: Bytes,
+        max_payload: MaxPayloadBytes,
+    ) -> Result<Self, IpcError> {
+        let actual_len = payload.len();
+        let expected_len = crate::error::u32_to_usize(header.payload_len)?;
+        if !frame_size::complete(actual_len, expected_len) {
+            return Err(IpcError::PayloadLengthMismatch {
+                header: expected_len,
+                actual: actual_len,
+            });
+        }
+
+        let bounded = BoundedPayload::new(payload, max_payload)?;
+        CommandFlags::validate(header.command, header.flags)?;
+
+        Ok(Self {
+            header,
+            payload: bounded,
+        })
+    }
+}
 impl IpcFrameHeader {
     pub fn decode(
         bytes: &[u8; IPC_HEADER_LEN],
@@ -134,6 +159,33 @@ pub fn frame_total_len(header: &IpcFrameHeader) -> Result<usize, IpcServerError>
 
 #[path = "crates/vb_ipc/src/server/connection_io.rs"]
 mod connection_io {
+impl IpcServer {
+    pub(crate) fn handle_readable(
+        &mut self,
+        token: usize,
+        runtime: &mut Runtime,
+        resolver: Option<&mut dyn WorkflowResolver>,
+    ) -> Result<bool, IpcServerError> {
+        match self.read_client_request(token) {
+            Ok(ReadProgress::Closed) => Ok(true),
+            Ok(ReadProgress::Incomplete) => Ok(false),
+            Ok(ReadProgress::Request(header)) => {
+                self.dispatch_request(ReadyRequest { token, header }, runtime, resolver)
+            }
+            Err(IpcServerError::FrameInvalid { source }) => self.reject_frame(token, source),
+            Err(error) => Err(error),
+        }
+    }
+    fn read_client_request(&mut self, token: usize) -> Result<ReadProgress, IpcServerError> {
+        let Some(client) = self.clients.get_mut(&token) else {
+            return Ok(ReadProgress::Closed);
+        };
+        if !client.write_buffer.is_empty() {
+            return Ok(ReadProgress::Incomplete);
+        }
+        read_request(client)
+    }
+}
 fn read_request(client: &mut ClientConnection) -> Result<ReadProgress, IpcServerError> {
     for _ in 0..IO_OPERATIONS_PER_TURN {
         let remaining = request_remaining(client)?;
@@ -191,4 +243,167 @@ fn request_remaining(client: &mut ClientConnection) -> Result<usize, IpcServerEr
     Ok(frame_size::missing(length, total))
 }
 
+}
+
+#[path = "crates/vb_ipc/src/server/handlers/command.rs"]
+mod command {
+pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
+    let Ok(crate::IpcPayload::AnswerAskBound {
+        run_id,
+        ticket,
+        boundary_seq,
+        answer,
+        taint,
+    }) = decode_payload::<crate::IpcPayload>(payload)
+    else {
+        return IpcResponse::BadRequest;
+    };
+    if !crate::frame_size::admitted(answer.len(), MAX_ANSWER_ASK_BYTES) {
+        return IpcResponse::PayloadError {
+            diagnostic: crate::IpcError::PayloadDecodeFailed
+                .diagnostic_code()
+                .code(),
+            message: String::from("answer payload exceeds maximum allowed size"),
+        };
+    }
+
+    let Some(target) = answer_target_from_ticket(ticket) else {
+        return IpcResponse::BadRequest;
+    };
+    let encoded_len = match u32::try_from(answer.len()) {
+        Ok(len) => len,
+        Err(_) => {
+            return IpcResponse::RuntimeError {
+                message: String::from("answer payload size exceeds u32::MAX"),
+            };
+        }
+    };
+    let value = match postcard::take_from_bytes::<SlotValue>(&answer) {
+        Ok((v, [])) => v,
+        Ok(_) | Err(_) => {
+            return IpcResponse::RuntimeError {
+                message: String::from("answer bytes are not valid postcard-encoded SlotValue"),
+            };
+        }
+    };
+    let pending = match target {
+        AnswerTarget::Step(ask_step) => runtime.lookup_pending_ask_ticket(run_id, ask_step),
+        AnswerTarget::Slot(slot) => runtime.lookup_pending_ask_ticket_for_slot(run_id, slot),
+    };
+    let Some(ticket) = pending.filter(|ticket| ticket.boundary_seq().get() == boundary_seq) else {
+        return IpcResponse::BadRequest;
+    };
+    let answer = AskAnswer {
+        answer_slot: ticket.answer_slot(),
+        ticket,
+        value,
+        taint: taint.unwrap_or(Taint::Clean),
+        encoded_len,
+    };
+
+    match runtime.answer_ask_from_ipc(answer) {
+        Ok(()) => IpcResponse::AcceptedRun {
+            run_id: run_id.get(),
+        },
+        Err(e) => IpcResponse::RuntimeError {
+            message: sanitize_runtime_error(&e),
+        },
+    }
+}
+pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
+    let Ok(crate::IpcPayload::CompleteActionTicket { ticket, output }) =
+        decode_payload::<crate::IpcPayload>(payload)
+    else {
+        return IpcResponse::BadRequest;
+    };
+
+    if !crate::frame_size::admitted(output.len(), MAX_ACTION_OUTPUT_LEN) {
+        return IpcResponse::PayloadError {
+            diagnostic: crate::IpcError::PayloadDecodeFailed
+                .diagnostic_code()
+                .code(),
+            message: String::from("action output exceeds maximum allowed size"),
+        };
+    }
+    if !runtime.is_pending_action_ticket(ticket) {
+        return IpcResponse::BadRequest;
+    }
+    let decoded_output = match decode_payload::<crate::IpcActionOutputPayload>(&output) {
+        Ok(d) => d,
+        Err(response) => return response,
+    };
+    let Some(output_len) = postcard::serialize_with_flavor(
+        &decoded_output.value,
+        postcard::ser_flavors::Size::default(),
+    )
+    .ok()
+    .and_then(|len| u32::try_from(len).ok()) else {
+        return IpcResponse::PayloadError {
+            diagnostic: crate::IpcError::PayloadEncodeFailed
+                .diagnostic_code()
+                .code(),
+            message: crate::IpcError::PayloadEncodeFailed.to_string(),
+        };
+    };
+    match runtime.complete_action_from_ipc(ticket, decoded_output.into_action_output(output_len)) {
+        Ok(()) => IpcResponse::AcceptedRun {
+            run_id: ticket.run.get(),
+        },
+        Err(e) if complete_refusal_is_ownership(&e) => IpcResponse::BadRequest,
+        Err(e) => IpcResponse::RuntimeError {
+            message: sanitize_runtime_error(&e),
+        },
+    }
+}
+pub fn handle_fail_action(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
+    let Ok(crate::IpcPayload::FailActionTicket { ticket, error }) =
+        decode_payload::<crate::IpcPayload>(payload)
+    else {
+        return IpcResponse::BadRequest;
+    };
+
+    if !crate::frame_size::admitted(error.len(), MAX_ACTION_ERROR_LEN) {
+        return IpcResponse::PayloadError {
+            diagnostic: crate::IpcError::PayloadDecodeFailed
+                .diagnostic_code()
+                .code(),
+            message: String::from("action error payload exceeds maximum allowed size"),
+        };
+    }
+    if !runtime.is_pending_action_ticket(ticket) {
+        return IpcResponse::BadRequest;
+    }
+    let failure = ActionFailure {
+        code: ActionFailureCode::Unknown,
+        retry_policy: RetryPolicy::NonRetryable,
+        taint: Taint::Clean,
+        detail: None,
+        encoded_len: payload_len(error.len()),
+    };
+
+    match runtime.fail_action_from_ipc(ticket, failure) {
+        Ok(()) => IpcResponse::AcceptedRun {
+            run_id: ticket.run.get(),
+        },
+        Err(e) if e.is_action_ownership_refusal() => IpcResponse::BadRequest,
+        Err(e) => IpcResponse::RuntimeError {
+            message: sanitize_runtime_error(&e),
+        },
+    }
+}
+}
+
+#[path = "crates/vb_ipc/src/server/handlers/runs.rs"]
+mod runs {
+fn submit_input_error(submit: &SubmitRunPayload) -> Option<IpcResponse> {
+    if crate::frame_size::admitted(submit.input.len(), MAX_SUBMIT_INPUT_LEN) {
+        return None;
+    }
+    Some(IpcResponse::PayloadError {
+        diagnostic: crate::IpcError::PayloadDecodeFailed
+            .diagnostic_code()
+            .code(),
+        message: String::from("submit input exceeds maximum allowed size"),
+    })
+}
 }

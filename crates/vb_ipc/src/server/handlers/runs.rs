@@ -5,6 +5,7 @@ use vb_core::value::SlotValue;
 use vb_core::workflow::CompiledWorkflow;
 use vb_runtime::runtime::Runtime;
 
+use super::submit_policy::{self, Kind};
 use super::{MAX_SUBMIT_INPUT_LEN, decode_payload, ipc_error_response, sanitize_runtime_error};
 use crate::server::{IpcResponse, IpcServerError, WorkflowResolutionError, WorkflowResolver};
 use vb_runtime::RuntimeError;
@@ -43,11 +44,24 @@ pub(crate) fn handle_socket_submit(
     Ok(response)
 }
 
+fn submit_kind(command: IpcCommand) -> Kind {
+    match command {
+        IpcCommand::SubmitRun => Kind::Named,
+        IpcCommand::SubmitRunInline => Kind::Inline,
+        _ => Kind::Other,
+    }
+}
+
 fn decode_submit(command: IpcCommand, payload: &[u8]) -> Result<SubmitRunPayload, IpcResponse> {
-    match (command, decode_payload::<crate::IpcPayload>(payload)?) {
-        (IpcCommand::SubmitRun, crate::IpcPayload::SubmitRun(submit))
-        | (IpcCommand::SubmitRunInline, crate::IpcPayload::SubmitRunInline(submit)) => Ok(submit),
-        _ => Err(IpcResponse::CommandPayloadMismatch),
+    let (kind, submit) = match decode_payload::<crate::IpcPayload>(payload)? {
+        crate::IpcPayload::SubmitRun(submit) => (Kind::Named, submit),
+        crate::IpcPayload::SubmitRunInline(submit) => (Kind::Inline, submit),
+        _ => return Err(IpcResponse::CommandPayloadMismatch),
+    };
+    if submit_policy::accepts(submit_kind(command), Some(kind)) {
+        Ok(submit)
+    } else {
+        Err(IpcResponse::CommandPayloadMismatch)
     }
 }
 
@@ -66,7 +80,7 @@ pub fn submit_resolved_workflow(
     runtime: &mut Runtime,
     resolver: Option<&mut dyn WorkflowResolver>,
 ) -> IpcResponse {
-    if !matches!(command, IpcCommand::SubmitRun | IpcCommand::SubmitRunInline) {
+    if !submit_policy::accepts(submit_kind(command), None) {
         return IpcResponse::CommandPayloadMismatch;
     }
     admit_submission(submit, runtime, resolver).unwrap_or_else(|error| IpcResponse::RuntimeError {
@@ -107,7 +121,7 @@ fn admit_submission(
 }
 
 fn submit_input_error(submit: &SubmitRunPayload) -> Option<IpcResponse> {
-    if submit.input.len() <= MAX_SUBMIT_INPUT_LEN {
+    if crate::frame_size::admitted(submit.input.len(), MAX_SUBMIT_INPUT_LEN) {
         return None;
     }
     Some(IpcResponse::PayloadError {
@@ -137,7 +151,10 @@ fn resolve_submission(
                 IpcResponse::WorkflowResolutionUnsupported
             }
         })?;
-    if workflow.digest() != submit.workflow {
+    if !super::submission_identity::matches_digest(
+        &workflow.digest().as_bytes(),
+        &submit.workflow.as_bytes(),
+    ) {
         return Err(IpcResponse::WorkflowDigestMismatch);
     }
     let inputs = map_submit_inputs(&workflow, &submit.input)?;
@@ -177,16 +194,13 @@ fn submission_error(error: RuntimeError) -> Result<IpcResponse, IpcServerError> 
     }
 }
 
-fn map_submit_inputs(
-    workflow: &CompiledWorkflow,
-    bytes: &[u8],
-) -> Result<Box<[(SlotIdx, SlotValue)]>, IpcResponse> {
+fn decode_submit_values(bytes: &[u8], slots: usize) -> Result<Box<[SlotValue]>, IpcResponse> {
     let invalid = || ipc_error_response(crate::IpcError::PayloadDecodeFailed);
     let values: Box<[SlotValue]> = if bytes.is_empty() {
         Box::from([])
     } else {
         let (count, _) = postcard::take_from_bytes::<usize>(bytes).map_err(|_| invalid())?;
-        if count > workflow.input_slots().len() {
+        if count > slots {
             return Err(invalid());
         }
         let (values, remainder) =
@@ -196,10 +210,25 @@ fn map_submit_inputs(
         }
         values
     };
-    let declarations = workflow.input_slots();
-    if values.len() > declarations.len() {
+    if values.len() > slots {
         return Err(invalid());
     }
+    Ok(values)
+}
+
+#[cfg(feature = "test-util")]
+pub fn fuzz_submit_count(bytes: &[u8], slots: usize) -> Result<usize, IpcResponse> {
+    decode_submit_values(bytes, slots).map(|values| values.len())
+}
+
+fn map_submit_inputs(
+    workflow: &CompiledWorkflow,
+    bytes: &[u8],
+) -> Result<Box<[(SlotIdx, SlotValue)]>, IpcResponse> {
+    let invalid = || ipc_error_response(crate::IpcError::PayloadDecodeFailed);
+    let declarations = workflow.input_slots();
+    let values = decode_submit_values(bytes, declarations.len())?;
+
     let mut mapped = Vec::new();
     mapped
         .try_reserve_exact(declarations.len())
@@ -233,3 +262,7 @@ fn map_submit_inputs(
     }
     Ok(mapped.into_boxed_slice())
 }
+
+#[cfg(test)]
+#[path = "submit_input_tests.rs"]
+mod input_properties;

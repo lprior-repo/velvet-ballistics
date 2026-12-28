@@ -32,7 +32,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits", "frame_size::admitted", "frame_size::complete", "answer_ticket::step", "answer_ticket::valid", "poll_policy::earlier"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -84,6 +84,15 @@ mutant "$separation" '    high_risk || separation_distinct' '    high_risk && se
 mutant "$connection" '    buffered == 0' '    buffered > 0' endless_frame
 mutant "$pages" '    count <= limit' '    count < limit' full_collection
 mutant "$runs" '    held < capacity' '    held <= capacity' one_run_over
+mutant crates/vb_http/src/limit_policy.rs 'value != 0 && value <= cap' 'value <= cap' zero_http_limit
+mutant crates/vb_http/src/limit_policy.rs 'nanos != 0 && nanos <= 60_000_000_000' 'nanos != 0 && nanos < 60_000_000_000' exact_http_deadline
+mutant crates/vb_ipc/src/frame_size.rs '    payload <= limit' '    payload < limit' exact_command_size
+mutant crates/vb_ipc/src/server/answer_ticket.rs '    ticket < 131_072' '    ticket <= 131_072' invalid_ticket
+mutant crates/vb_ipc/src/server/answer_ticket.rs '    ticket < 65_536' '    ticket <= 65_536' first_slot_as_step
+mutant crates/vb_ipc/src/frame_size.rs '    actual == declared' '    actual <= declared' partial_frame
+mutant crates/vb_http/src/limit_policy.rs '    elapsed <= budget' '    elapsed < budget' exact_observation_deadline
+mutant crates/vb_http/src/limit_policy.rs '    bytes <= cap' '    bytes < cap' exact_header_size
+mutant crates/vb_ipc/src/server/poll_policy.rs '    next < current' '    next > current' latest_poll_deadline
 mutant "$places" '    places > 0 && places <= most' '    places <= most' no_place_at_all
 mutant "$places" '    steps > 0' '    steps > 1' one_step_refused
 mutant "$moves" '    waiting <= depth' '    waiting < depth' full_depth

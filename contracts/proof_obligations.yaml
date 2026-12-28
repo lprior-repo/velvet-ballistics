@@ -1109,6 +1109,66 @@ verus_registry:
     verus: verification/verus/failure_kernel.rs
     production: crates/vb_runtime/src/shard/failure_kernel.rs
 
+  - id: PO-VERUS-230
+    description: "IPC accepts exactly the prefix with no reserved or command-invalid bits, with reserved errors first"
+    verus: verification/verus/flag_policy.rs
+    production: crates/vb_ipc/src/flag_policy.rs
+
+  - id: PO-VERUS-231
+    description: "No sequence of permitted HTTP resolutions drifts from the pinned scheme or authority"
+    verus: verification/verus/origin_policy.rs
+    production: crates/vb_http/src/transport/origin_policy.rs
+
+  - id: PO-VERUS-232
+    description: "Every accepted decoder and transport size fits its own positive bound and deadlines lie in (0, 60s]"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-233
+    description: "Only a JSON 200 response in its own right can supply a workflow count, with status errors first"
+    verus: verification/verus/projection_policy.rs
+    production: crates/vb_http/src/projection_policy.rs
+
+  - id: PO-VERUS-235
+    description: "Distinct valid wire tickets never name the same step or slot and invalid tickets have no target"
+    verus: verification/verus/answer_ticket.rs
+    production: crates/vb_ipc/src/server/answer_ticket.rs
+
+  - id: PO-VERUS-236
+    description: "No two submit commands accept the same envelope, and decoding implies typed admission eligibility"
+    verus: verification/verus/submit_policy.rs
+    production: crates/vb_ipc/src/server/handlers/submit_policy.rs
+
+  - id: PO-VERUS-238
+    description: "A later clock read cannot revive an expired workflow observation and success is within one minute"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-239
+    description: "An accepted aggregate response header size bounds every copied field, with no wrapping sum"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
+  - id: PO-VERUS-240
+    description: "Ready work never sleeps and a waiting turn chooses the earliest request, retry and idle bound without truncation"
+    verus: verification/verus/poll_policy.rs
+    production: crates/vb_ipc/src/server/poll_policy.rs
+
+  - id: PO-VERUS-241
+    description: "A workflow count exists only for a JSON 200 with a nonnegative decoded integer, preserving zero exactly"
+    verus: verification/verus/projection_policy.rs
+    production: crates/vb_http/src/projection_policy.rs
+
+  - id: PO-VERUS-242
+    description: "Each content coding must spell identity in any case and later headers cannot cure an invalid token"
+    verus: verification/verus/encoding_policy.rs
+    production: crates/vb_http/src/transport/encoding_policy.rs
+
+  - id: PO-VERUS-243
+    description: "The earliest accepted resolver result matches all requested digest bytes and no earlier result does"
+    verus: verification/verus/submission_identity.rs
+    production: crates/vb_ipc/src/server/handlers/submission_identity.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs
@@ -1233,6 +1293,16 @@ verus_registry:
     description: "The lanes in flight are those of the open Together blocks and never more than the limit of the frame"
     verus: verification/verus/parallel_capacity.rs
     production: crates/vb_core/src/frame/parallel_capacity.rs
+
+  - id: PO-VERUS-234
+    description: "A mixed sequence passes all command size checks exactly when every payload decodes and fits its own bound"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-237
+    description: "An admitted header has exactly one complete payload cut, never beyond its limit"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
 
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
