@@ -129,11 +129,11 @@ vb_core	kani_idempotency_gates::validate_action_outcome_certificate_rejects_unde
 vb_core	kani_idempotency_gates::validate_action_outcome_certificate_stale_nonterminal	143.24	no	default
 vb_core	kani_idempotency_gates::validate_action_outcome_symbolic_completion_matrix	200.1	no	default
 vb_core	kani_index_access::kani_read_slot_in_bounds	82.665	no	default
-vb_core	kani_index_access::kani_read_slot_out_of_bounds	293.88	no	default
+vb_core	kani_index_access::kani_read_slot_out_of_bounds	10.241	no	default
 vb_core	kani_index_access::kani_slot_idx_valid	0.02	no	default
 vb_core	kani_index_access::kani_step_idx_valid	0.02	no	default
 vb_core	kani_index_access::kani_write_slot_in_bounds	63.739	no	default
-vb_core	kani_index_access::kani_write_slot_out_of_bounds	239.98	no	default
+vb_core	kani_index_access::kani_write_slot_out_of_bounds	6.582	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_overflow_rejection	258.34	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_underflow_rejection	250.85	no	default
 vb_core	kani_reduce_repeat_invariants::slotcell_discriminator_coherence	0.35	no	default
