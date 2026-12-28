@@ -458,7 +458,7 @@ caller_mutant vb_storage/src/executor/register.rs 'record == expected' 'true' lo
 caller_mutant vb_storage/src/executor/receipt.rs 'intact(input, digest,' 'intact(input, true,' validate_record 'skip stored digest'
 kernel_mutant stage_limit vb_storage/src/stage_limit.rs '    attempted <= limit' '    attempted < limit' 'exclude exact staged cap'
 kernel_mutant stage_limit vb_storage/src/stage_limit.rs 'current.checked_add(extra)' 'current.checked_sub(extra)' 'subtract staged charge'
-kernel_mutant stage_limit vb_storage/src/stage_limit.rs 'if aborted { 0 }' 'if aborted { staged }' 'expose aborted entries'
+kernel_mutant stage_limit vb_storage/src/stage_limit.rs '    if aborted { 0 }' '    if aborted { staged }' 'expose aborted entries'
 caller_mutant vb_storage/src/batch/artifact_acceptance.rs 'accumulate(self.staged_bytes,' 'accumulate(0,' stage_artifact_sequence 'forget staged charges'
 caller_mutant vb_storage/src/batch/types.rs 'visible(self.aborted,' 'visible(false,' len 'expose aborted batch'
 caller_mutant vb_storage/src/journal/admission.rs 'artifact.verification.digest == record.digest,' 'true,' verify_compiled_ir_record_digest 'ignore verification digest'

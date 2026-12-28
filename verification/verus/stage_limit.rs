@@ -12,7 +12,7 @@ spec fn total(s: Seq<u64>) -> int
 /// including overflow. Otherwise the exact mathematical total fits.
 fn stage(charges: Vec<u64>, limit: u64) -> (n: usize)
     ensures n == 0 || (n == charges@.len() && total(charges@) <= limit),
-        n < charges@.len() ==> exists|j: int| 0 < j <= charges@.len() && total(charges@.take(j)) > limit,
+        n < charges@.len() ==> exists|j: int| 0 < j <= charges@.len() && #[trigger] total(charges@.take(j)) > limit,
 {
     let mut i = 0usize;
     let mut bytes = 0u64;
