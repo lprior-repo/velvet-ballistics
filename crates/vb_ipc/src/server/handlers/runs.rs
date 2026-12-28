@@ -269,6 +269,47 @@ mod input_properties {
     use crate::server::trace::tests::chain_workflow;
     use proptest::prelude::*;
 
+    struct Resolution(Result<CompiledWorkflow, WorkflowResolutionError>);
+
+    impl WorkflowResolver for Resolution {
+        fn resolve_workflow(
+            &mut self,
+            _: vb_core::WorkflowDigest,
+        ) -> Result<CompiledWorkflow, WorkflowResolutionError> {
+            self.0.clone()
+        }
+    }
+
+    #[test]
+    fn resolution_precedes_input_decoding() -> proptest::test_runner::TestCaseResult {
+        use WorkflowResolutionError::{InvalidArtifact, NotFound, Required};
+        let workflow = chain_workflow()?;
+        let mut digest = workflow.digest().as_bytes();
+        digest[31] ^= 1;
+        let mut submit = SubmitRunPayload {
+            run_id: vb_core::RunId::new(42),
+            workflow: vb_core::WorkflowDigest::from_bytes(digest),
+            input: vec![0xff],
+        };
+        for (result, response) in [
+            (Err(Required), IpcResponse::WorkflowResolutionRequired),
+            (Err(NotFound), IpcResponse::WorkflowResolutionUnsupported),
+            (
+                Err(InvalidArtifact),
+                IpcResponse::WorkflowResolutionUnsupported,
+            ),
+            (Ok(workflow.clone()), IpcResponse::WorkflowDigestMismatch),
+        ] {
+            let error = resolve_submission(&submit, &mut Resolution(result)).err();
+            prop_assert_eq!(error, Some(response));
+        }
+        submit.workflow = workflow.digest();
+        let error = resolve_submission(&submit, &mut Resolution(Ok(workflow))).err();
+        let malformed = matches!(error, Some(IpcResponse::PayloadError { .. }));
+        prop_assert!(malformed);
+        Ok(())
+    }
+
     proptest! {
         #[test]
         fn positional_values_bind_declared_slots(number in any::<i64>(), flag in any::<bool>()) {
