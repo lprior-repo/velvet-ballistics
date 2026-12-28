@@ -451,6 +451,7 @@ fn drive_case(case: &str, rows: &mut BTreeSet<&str>) -> TestResult<()> {
 
 #[test]
 fn parallel_drive_replays_tlc_edges() -> TestResult<()> {
+    active_first_success_end()?;
     uninterrupted("first")?;
     uninterrupted("together")?;
     let mut rows: BTreeSet<_> = ROWS.lines().collect();
@@ -541,5 +542,43 @@ fn uninterrupted(case: &str) -> TestResult<()> {
     assert!(matches!(outcome, RuntimeSignal::Finished(value) if value == *run.read_slot(cursor)?));
     assert_eq!(wrapped, run);
     assert_eq!(grant.remaining(), budget.remaining());
+    Ok(())
+}
+
+// In an uninterrupted lane the outer group writes the join again. Observe
+// the dispatch boundary too, before that second write can mask a missed jump.
+fn active_first_success_end() -> TestResult<()> {
+    use crate::engine::drive::DriveState;
+    use crate::engine::execute::{NodeDispatchContext, execute_node_deferred};
+    let row = ROWS
+        .lines()
+        .find(|r| r.starts_with("ConcurrentLaneEnd|first|"))
+        .ok_or("missing first-success end")?;
+    let mut fields = row.split('|').skip(3);
+    let pc = StepIdx::new(fields.next().ok_or("missing lane pc")?.parse()?);
+    let join = StepIdx::new(fields.next().ok_or("missing join")?.parse()?);
+    let plan = fixed_group(true, false, false)?;
+    let mut run = RunFrame::new(RunId::new(1), pc, plan.node_count(), plan.slot_count())?;
+    let mut drive = DriveState::new();
+    assert_eq!(drive.enter_concurrent_lane(StepIdx::ZERO), None);
+    let mut expected = run.clone();
+    expected.set_pc(join)?;
+    let result = execute_node_deferred(NodeDispatchContext {
+        plan: &plan,
+        run: &mut run,
+        store: &mut ValueStore::new(),
+        node: plan.node(pc).ok_or("missing lane end")?,
+        contracts: &[],
+        retry_policy: RetryPolicy::NEVER,
+        collect_states: &mut CollectStates::new(),
+        granted: &CapabilitySet::empty(),
+        state_run_attempt: 1,
+        budget: None,
+        evidence: None,
+        drive_state: Some(&mut drive),
+    })?;
+    assert!(matches!(result, RuntimeSignal::Continue));
+    assert_eq!(run, expected);
+    assert_eq!(drive.active_concurrent_lane(), Some(StepIdx::ZERO));
     Ok(())
 }
