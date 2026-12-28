@@ -64,3 +64,5 @@ mod places;
 mod ticket_match;
 #[path = "../../crates/vb_core/src/action/name_rules.rs"]
 mod name_rules;
+#[path = "../../crates/vb_runtime/src/primitives/branch_bounds.rs"]
+mod branch_bounds;

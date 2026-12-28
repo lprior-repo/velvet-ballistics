@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub(crate) mod body_entry;
+mod branch_bounds;
 pub mod collect;
 pub mod for_each;
 pub(crate) mod helpers;
