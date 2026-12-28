@@ -4,7 +4,7 @@ use crate::EngineSignal;
 use crate::engine::step_once;
 use crate::frame::{RunFrame, StepState};
 use crate::ids::{RunId, SlotIdx, StepIdx};
-use crate::value::{SlotValue, Taint};
+use crate::value::Taint;
 use crate::value_store::ValueStore;
 use crate::workflow::{CompiledWorkflow, WorkflowParts};
 use kani_support::fixed_random_state;
@@ -277,67 +277,23 @@ fn step_once_pc_bounds_harness() {
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+// Initialize and drop at most 32 cells, then check loop exit.
+#[kani::unwind(33)]
 fn taint_validity_harness() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count <= 32);
-    let effective_slot_count = if slot_count == 0 { 1 } else { slot_count };
-
-    let mut run: RunFrame =
-        match RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, effective_slot_count) {
-            Ok(f) => f,
-            Err(_) => return,
-        };
-
-    let slot_idx = SlotIdx::new(kani::any::<u16>() % effective_slot_count);
-    let value: SlotValue = kani::any();
-    kani::assume(matches!(
-        value,
-        SlotValue::Null
-            | SlotValue::Bool(_)
-            | SlotValue::I64(_)
-            | SlotValue::F64(_)
-            | SlotValue::Symbol(_)
-    ));
+    // A valid access depends only on the selected cell. Padding every shorter
+    // frame to 32 preserves the original indices, including equal slot pairs.
+    let Ok(mut run) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 32) else {
+        panic!("valid frame rejected")
+    };
+    let first = SlotIdx::new(kani::any::<u16>() % 32);
+    let second = SlotIdx::new(kani::any::<u16>() % 32);
     let taint: Taint = kani::any();
-
-    let write_result = run.write_slot_with_taint(slot_idx, value, taint);
-
-    if write_result.is_ok() {
-        let taint_read = run.read_taint(slot_idx);
-        kani::assert(taint_read.is_ok(), "taint read does not panic");
-
-        if let Ok(t) = taint_read {
-            match t {
-                Taint::Clean
-                | Taint::DerivedFromSecret
-                | Taint::Secret
-                | Taint::Random
-                | Taint::TimeDependent => {}
-            }
-        }
-    }
-
-    let slot_idx2 = SlotIdx::new(kani::any::<u16>() % effective_slot_count.max(1));
-    let value2: SlotValue = kani::any();
-    kani::assume(matches!(
-        value2,
-        SlotValue::Null
-            | SlotValue::Bool(_)
-            | SlotValue::I64(_)
-            | SlotValue::F64(_)
-            | SlotValue::Symbol(_)
-    ));
-    let write_slot_result = run.write_slot(slot_idx2, value2);
-    kani::assert(
-        write_slot_result.is_ok(),
-        "write_slot within effective slot count succeeds",
-    );
-    let taint_after_write_slot = run.read_taint(slot_idx2);
-    kani::assert(
-        taint_after_write_slot.is_ok(),
-        "read_taint after write_slot does not panic",
-    );
+    assert!(run.write_slot_with_taint(first, kani::any(), taint).is_ok());
+    assert_eq!(run.read_taint(first), Ok(taint));
+    assert!(run.write_slot(second, kani::any()).is_ok());
+    assert_eq!(run.read_taint(second), Ok(Taint::Clean));
+    let expected = if first == second { Taint::Clean } else { taint };
+    assert_eq!(run.read_taint(first), Ok(expected));
 }
 
 #[kani::proof]
