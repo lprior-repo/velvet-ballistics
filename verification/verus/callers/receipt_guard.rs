@@ -72,3 +72,24 @@ pub(super) fn validate_record(record: &ReceiptRecord) -> Result<(), ExecutorErro
     Ok(())
 }
 }
+#[path = "crates/vb_storage/src/executor/receipt.rs"]
+mod endpoint_receipt_key {
+pub(super) fn receipt_key(ticket: ActionTicket) -> Result<[u8; 32], ExecutorError> {
+    let bytes = postcard::to_allocvec(&Invocation::from(ticket))?;
+    Ok(blake3::hash(&bytes).into())
+}
+}
+#[path = "crates/vb_storage/src/executor/receipt.rs"]
+mod endpoint_from {
+impl From<ActionTicket> for Invocation {
+    fn from(ticket: ActionTicket) -> Self {
+        Self {
+            run: ticket.run,
+            step: ticket.step,
+            seq: ticket.seq,
+            action: ticket.action,
+            key: ticket.idempotency_key,
+        }
+    }
+}
+}

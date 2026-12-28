@@ -51,3 +51,40 @@ pub(crate) fn payload_len_u32(len: usize, max: u32) -> Result<u32, JournalError>
     Ok(payload_len)
 }
 }
+#[path = "crates/vb_storage/src/queue/writer.rs"]
+mod endpoint_check_event_payload_size {
+pub(super) fn check_event_payload_size(
+    event: &JournalEvent,
+    max_payload_bytes: u32,
+) -> Result<u64, JournalError> {
+    if event.run_id().get() == 0 {
+        return Err(JournalError::InvalidRunId {
+            run: event.run_id(),
+        });
+    }
+    if !event.has_valid_attempt() {
+        return Err(JournalError::InvalidEvent);
+    }
+    let size = postcard::experimental::serialized_size(event).map_err(JournalError::Encode)?;
+    crate::codec::payload::payload_len_u32(size, max_payload_bytes)?;
+    u64::try_from(size)
+        .map_err(|_| JournalError::SequenceOverflow)?
+        .checked_add(u64::from(crate::constants::RECORD_HEADER_LEN))
+        .ok_or(JournalError::SequenceOverflow)
+}
+}
+#[path = "crates/vb_storage/src/inputs/owned/record.rs"]
+mod endpoint_validate_encoded_size {
+impl OwnedRunInputsRecordV1 {
+    fn validate_encoded_size(&self) -> Result<(), JournalError> {
+        codec::encode_record(
+            MAGIC_INDEX_RECORD,
+            RecordKind::RunOwnedInputs,
+            self.run().get(),
+            self,
+            MAX_RUN_INPUT_BYTES,
+        )
+        .map(drop)
+    }
+}
+}
