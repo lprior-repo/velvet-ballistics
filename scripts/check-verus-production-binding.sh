@@ -182,7 +182,7 @@ verify_kernel batch_shape vb_storage/src/queue/writer/group.rs vb_storage/src/qu
 verify_kernel schema_transition vb_storage/src/compat.rs vb_storage/src/compat/schema_transition.rs schema_transition::transition schema_transition::live_refusal live_chain
 verify_kernel admission_binding vb_storage/src/inputs/mod.rs vb_storage/src/inputs/admission_binding.rs admission_binding::matches_record scan
 verify_kernel submission_origin vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_origin.rs submission_origin::has_started first_eligible
-verify_kernel submission_identity vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_identity.rs submission_identity::coherent reissue
+verify_kernel storage_submission_identity vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/storage_submission_identity.rs storage_submission_identity::coherent reissue
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \

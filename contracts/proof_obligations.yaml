@@ -1311,8 +1311,8 @@ verus_registry:
 
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
-    verus: verification/verus/submission_identity.rs
-    production: crates/vb_storage/src/inputs/submission/submission_identity.rs
+    verus: verification/verus/storage_submission_identity.rs
+    production: crates/vb_storage/src/inputs/submission/storage_submission_identity.rs
 
   - id: PO-VERUS-201
     description: "A submission retry never begins its budget before the recorded origin, including after a clock rollback"

@@ -1,5 +1,5 @@
-#[path = "../../crates/vb_storage/src/inputs/submission/submission_identity.rs"]
-mod submission_identity;
+#[path = "../../crates/vb_storage/src/inputs/submission/storage_submission_identity.rs"]
+mod storage_submission_identity;
 
 use vstd::prelude::*;
 
@@ -35,7 +35,7 @@ fn reissue(issues: Vec<Issue>, run: bool, compiled: bool, source: bool, workflow
         decreases issues@.len() - i,
     {
         let r = &issues[i];
-        if !submission_identity::coherent(r.digest == r.recorded, r.digest == r.evidence,
+        if !storage_submission_identity::coherent(r.digest == r.recorded, r.digest == r.evidence,
             r.digest == r.input, run, compiled, source, workflow) {
             return false;
         }

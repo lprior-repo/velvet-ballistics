@@ -380,7 +380,7 @@ kernel_mutant replay_sequence vb_storage/src/codec/sequence.rs \
     '    key == envelope && key == event
 }' '    key == event
 }' 'the envelope may give another number'
-kernel_mutant submission_identity vb_storage/src/inputs/submission/submission_identity.rs \
+kernel_mutant storage_submission_identity vb_storage/src/inputs/submission/storage_submission_identity.rs \
     '    artifact && evidence && input' '    artifact && input' 'stale verification evidence passes'
 kernel_mutant submission_origin vb_storage/src/inputs/submission/submission_origin.rs \
     '    origin <= now' '    origin < now' 'reject an origin exactly at the current time'

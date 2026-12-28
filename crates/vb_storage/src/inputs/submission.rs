@@ -7,7 +7,7 @@ use crate::{
 use vb_core::{AggregateResourceBudget, CapabilitySet, RuntimePolicy};
 mod catalog;
 mod issuance;
-mod submission_identity;
+mod storage_submission_identity;
 mod submission_origin;
 pub use catalog::ExecutorCatalogSubmissionContext;
 
@@ -91,7 +91,7 @@ impl RunSubmission {
     fn validate_identities(&self) -> Result<(), JournalError> {
         crate::keys::run_header_key(self.header.run)?;
         let digest = crate::admission::accepted_artifact_digest(&self.artifact)?;
-        if !submission_identity::coherent(
+        if !storage_submission_identity::coherent(
             digest == self.artifact.digest,
             digest == self.artifact.verification.digest,
             digest == self.inputs.artifact_digest(),
