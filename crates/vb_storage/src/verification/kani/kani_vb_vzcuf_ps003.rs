@@ -80,7 +80,7 @@ mod kani_errors_ps003 {
 
     #[kani::proof]
     // The fixed values format to 37 ASCII bytes. Include one exit check
-    // for searches through the complete diagnostic.
+    // for the complete diagnostic.
     #[kani::unwind(38)]
     fn check_payload_too_large_carries_fields() {
         let err = JournalError::PayloadTooLarge {
@@ -88,8 +88,7 @@ mod kani_errors_ps003 {
             max: 1000,
         };
         let msg = format!("{err}");
-        assert!(msg.contains("5000"), "error message missing len: {msg}");
-        assert!(msg.contains("1000"), "error message missing max: {msg}");
+        assert!(msg == "record payload too large: 5000 > 1000");
     }
 
     #[kani::proof]
