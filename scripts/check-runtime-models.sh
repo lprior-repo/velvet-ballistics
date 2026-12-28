@@ -38,6 +38,11 @@ check_model() (
     fi
 )
 
+check_model HeaderCommit 31 10 vb_storage/tests/fixtures/header_commit.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANTS Published RefusalAtomic
+CFG
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -883,6 +888,10 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant HeaderCommit Published 'acknowledge without publishing the new header' \
+    's/THEN request. ELSE row/THEN row ELSE row/'
+check_mutant HeaderCommit RefusalAtomic 'clear the previous header on invalid run' \
+    's/ELSE row$/ELSE 0/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
