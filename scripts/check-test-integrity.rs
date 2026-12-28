@@ -67,6 +67,7 @@ use check_test_integrity_cases_rename::{
 use check_test_integrity_compare::compare_files;
 use check_test_integrity_diff::{changed_files, rename_pairs};
 use check_test_integrity_justification_tests::run_justification_tests;
+use check_test_integrity_replay::shrunk_fixtures;
 use check_test_integrity_roots::{
     chosen_base, resolve_base_hash, root_dir, validate_base_revision,
 };
@@ -86,14 +87,19 @@ mod check_test_integrity_conditions;
 mod check_test_integrity_deletion;
 mod check_test_integrity_diff;
 mod check_test_integrity_fixture;
+mod check_test_integrity_functions;
+mod check_test_integrity_inputs;
 mod check_test_integrity_justification_tests;
 mod check_test_integrity_justifications;
 mod check_test_integrity_paths;
 mod check_test_integrity_propose;
+mod check_test_integrity_reach;
+mod check_test_integrity_replay;
 mod check_test_integrity_roots;
 mod check_test_integrity_scan;
 mod check_test_integrity_signal_cases;
 mod check_test_integrity_skip;
+mod check_test_integrity_weaker_cases;
 mod check_test_ownership;
 
 fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<(usize, Vec<Finding>), String> {
@@ -124,9 +130,13 @@ fn collect_findings(root: &Path, base: &str, vcs: Vcs) -> Result<(usize, Vec<Fin
     for finding in compare_files(root, base, &entries, &renames, vcs) {
         add(&mut findings, finding);
     }
+    findings.extend(shrunk_fixtures(root, base, &entries, &renames, vcs));
     Ok((entries.len(), findings))
 }
 
+
+/// Findings that say something else than that assertions were lost.
+const OWN_KINDS: &[&str] = &["ConditionalTest", "NarrowedInput", "SkippedTest"];
 
 /// A file already reported for its exact assertions is not reported again for the same loss.
 fn add(findings: &mut Vec<Finding>, finding: Finding) {
@@ -134,7 +144,7 @@ fn add(findings: &mut Vec<Finding>, finding: Finding) {
         known.kind == "WeakenedAssertion" && known.path == finding.path
     });
     match known {
-        Some(known) if finding.kind != "ConditionalTest" => known.notes.extend(finding.notes),
+        Some(known) if !OWN_KINDS.contains(&finding.kind) => known.notes.extend(finding.notes),
         _ => findings.push(finding),
     }
 }
@@ -197,6 +207,7 @@ fn self_test() -> i32 {
     all &= check_test_integrity_signal_cases::run_signal_cases();
     all &= check_test_integrity_compare_cases::run_compare_cases();
     all &= check_test_integrity_base_cases::run_base_cases();
+    all &= check_test_integrity_weaker_cases::run_weaker_cases();
     let ownership_ok = check_test_ownership::self_test();
     println!(
         "SelfTest:ownership-lexer: {}",

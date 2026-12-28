@@ -1,5 +1,6 @@
 //! Compares the assertions of a test file before and after a change, token by
 //! token, so that formatting does not matter and every removed or changed one is seen.
+use super::check_test_integrity_functions::{functions, owner};
 use super::check_test_integrity_paths::is_test_path;
 use super::check_test_ownership::{Token, lexer_tokens, test_scopes};
 use std::collections::BTreeMap;
@@ -62,14 +63,27 @@ pub(crate) fn starts(tokens: &[Token], wanted: &[&str]) -> bool {
             .all(|(token, text)| token.text == *text)
 }
 
-pub(crate) fn assertions(path: &str, text: &str) -> Vec<Assertion> {
+/// An assertion and the function it stands in, unless that function is a test itself.
+pub(crate) struct Placed {
+    pub(crate) assertion: Assertion,
+    pub(crate) helper: Option<String>,
+}
+
+pub(crate) fn assertions(path: &str, text: &str) -> Vec<Placed> {
     let scopes = scopes(path, text);
     let tokens = lexer_tokens(text)
         .into_iter()
         .filter(|token| scopes.iter().any(|scope| scope.contains(&token.start)))
         .collect::<Vec<_>>();
+    let functions = functions(&tokens);
     (0..tokens.len())
-        .filter_map(|index| assertion_at(&tokens, index))
+        .filter_map(|index| {
+            let helper = owner(&functions, index).filter(|function| !function.is_test);
+            Some(Placed {
+                assertion: assertion_at(&tokens, index)?,
+                helper: helper.map(|function| function.name.clone()),
+            })
+        })
         .collect()
 }
 
@@ -194,10 +208,10 @@ pub(crate) fn join(tokens: &[String]) -> String {
 
 pub(crate) type Counts = BTreeMap<Assertion, usize>;
 
-pub(crate) fn count(assertions: &[Assertion]) -> Counts {
+pub(crate) fn count<'a>(placed: impl IntoIterator<Item = &'a Placed>) -> Counts {
     let mut counts = Counts::new();
-    for assertion in assertions {
-        let entry = counts.entry(assertion.clone()).or_default();
+    for one in placed {
+        let entry = counts.entry(one.assertion.clone()).or_default();
         *entry = entry.saturating_add(1);
     }
     counts
