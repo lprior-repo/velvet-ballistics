@@ -156,6 +156,9 @@ pub(crate) fn run_from_env() -> ExitCode {
             reason,
             output,
         }) => crate::run_cancel_ops::cmd_cancel(&run_id, &db, reason, output),
+        Ok(Command::Kill { run_id, db, output }) => {
+            crate::run_cancel_ops::cmd_kill(&run_id, &db, output)
+        }
         Err(e) => exit_from_io(
             &write_parse_error_stderr(&e, crate::args::OutputFormat::Text),
             CliExitCode::ValidationFailed.into(),

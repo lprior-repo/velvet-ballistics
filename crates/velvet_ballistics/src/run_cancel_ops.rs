@@ -120,3 +120,77 @@ pub(crate) fn cmd_cancel(
     };
     format_cancel_output(run_id, reason, CancelOutcome::Cancelled, output)
 }
+
+enum KillOutcome {
+    NotFound,
+    AlreadyTerminal,
+    Killed,
+}
+
+fn format_kill_output(run_id: &str, outcome: KillOutcome, output: OutputFormat) -> ExitCode {
+    let (status, detail) = match outcome {
+        KillOutcome::NotFound => ("idempotent_no_op", "not found (idempotent no-op)"),
+        KillOutcome::AlreadyTerminal => ("already_terminal", "already terminal (idempotent no-op)"),
+        KillOutcome::Killed => ("killed", "killed"),
+    };
+    if output != OutputFormat::Text {
+        emit_json_or_return!(
+            &serde_json::json!({"success": true, "run_id": run_id, "status": status, "detail": detail}),
+            output,
+        );
+        ExitCode::SUCCESS
+    } else {
+        outln!("Run {run_id} {detail}");
+        ExitCode::SUCCESS
+    }
+}
+
+pub(crate) fn cmd_kill(run_id: &str, db: &Path, output: OutputFormat) -> ExitCode {
+    let rid = match parse_run_id(run_id, output) {
+        Ok(id) => id,
+        Err(code) => return code,
+    };
+    if let Err(code) = check_journal_dir(db, output) {
+        return code;
+    }
+    let journal = match vb_storage::FjallJournal::open(db, None) {
+        Ok(journal) => journal,
+        Err(error) => {
+            report_storage_open_error(&error, db, output);
+            return CliExitCode::StorageError.into();
+        }
+    };
+    let events = match journal.lifecycle_events(rid) {
+        Ok(events) => events,
+        Err(error) => {
+            let message = format!("error reading run {run_id}: {error}");
+            if output == OutputFormat::Text {
+                errln!("{message}");
+            } else {
+                write_failure_message(&message, output, CliExitCode::StorageError);
+            }
+            return CliExitCode::StorageError.into();
+        }
+    };
+    let Some(last) = events.last() else {
+        return format_kill_output(run_id, KillOutcome::NotFound, output);
+    };
+    if velvet_ballistics::lifecycle::run_is_over(&events) {
+        return format_kill_output(run_id, KillOutcome::AlreadyTerminal, output);
+    }
+    let event = vb_storage::JournalEvent::RunKilled {
+        run: rid,
+        seq: vb_storage::EventSeq::new(last.seq().get().saturating_add(1)),
+        attempt: velvet_ballistics::lifecycle::current_attempt(&events),
+    };
+    if let Err(error) = journal.append_strict(&event) {
+        let message = format!("error writing kill event: {error}");
+        if output == OutputFormat::Text {
+            errln!("{message}");
+        } else {
+            write_failure_message(&message, output, CliExitCode::StorageError);
+        }
+        return CliExitCode::StorageError.into();
+    }
+    format_kill_output(run_id, KillOutcome::Killed, output)
+}

@@ -143,6 +143,21 @@ pub(super) fn parse_cancel(args: &[OsString]) -> Result<Command, ParseError> {
     })
 }
 
+pub(super) fn parse_kill(args: &[OsString]) -> Result<Command, ParseError> {
+    validate_known_flags(args, "kill")?;
+    let run_id = find_positional(args, 2)
+        .and_then(|path| path.to_str().map(String::from))
+        .ok_or(ParseError::MissingArgument("run_id"))?;
+    validate_run_id(&run_id)?;
+    let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
+    let output = parse_output_format(args);
+    Ok(Command::Kill {
+        run_id,
+        db: PathBuf::from(db),
+        output,
+    })
+}
+
 pub(super) fn parse_incident(args: &[OsString]) -> Result<Command, ParseError> {
     validate_known_flags(args, "incident")?;
     let a = parse_run_db_args(args, "incident")?;
