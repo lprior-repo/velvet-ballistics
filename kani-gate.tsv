@@ -518,11 +518,11 @@ vb_validate	verification::kani_gate_08_structural::kani_gate_08_expressions_with
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_full_structure_no_panic	953.26	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_step_names_independent_of_slots	153.98	no	default
 vb_validate	verification::kani_gate_08_structural::kani_gate_08_structure_coverage	671.08	no	default
-vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	45.93	no	default
-vb_validate	verification::kani_idempotency_contract::decision_table_deterministic_rejected	25.48	no	default
-vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	71.56	no	default
-vb_validate	verification::kani_idempotency_contract::decision_table_unsafe_rejected	13.52	no	default
-vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combinations	50.89	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_at_least_once_rejected	0.582	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_deterministic_rejected	0.642	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_ok_branch	0.289	no	default
+vb_validate	verification::kani_idempotency_contract::decision_table_unsafe_rejected	0.429	no	default
+vb_validate	verification::kani_idempotency_contract::kani_decision_001_all_combinations	0.891	no	default
 vb_validate	verification::kani_schema::step_doc_field_names_matches_input	43.3	no	default
 vb_validate	verification::kani_schema::validate_single_primitive_deterministic	265.69	no	default
 vb_validate	verification::kani_schema::validate_single_primitive_no_panic	708.52	no	default
