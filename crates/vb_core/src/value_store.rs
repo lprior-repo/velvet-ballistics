@@ -26,6 +26,7 @@ mod lists;
 mod objects;
 mod resolve;
 mod symbols;
+pub(crate) mod value_bounds;
 mod usage;
 pub(crate) use blobs::validate_blob_len;
 #[cfg(test)]

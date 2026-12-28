@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+use crate::value_store::value_bounds;
 
 use serde::{Deserialize, Serialize};
 
@@ -72,22 +73,27 @@ impl RunFrame {
         if step_count == 0 {
             return Err(RunFrameCheckpointV1Error::EmptySteps);
         }
-        if checkpoint.slots.len() != checkpoint.taint.len() {
+        if !value_bounds::paired(checkpoint.slots.len(), checkpoint.taint.len()) {
             return Err(RunFrameCheckpointV1Error::SlotTaintLengthMismatch);
         }
         if checkpoint
             .slots
             .iter()
             .zip(&checkpoint.taint)
-            .any(|(value, taint)| value.is_none() && *taint != Taint::Clean)
+            .any(|(value, taint)| {
+                !value_bounds::valid_cell(value.is_some(), *taint == Taint::Clean)
+            })
         {
             return Err(RunFrameCheckpointV1Error::TaintWithoutValue);
         }
-        if checkpoint.parallel_in_flight > checkpoint.max_parallel_in_flight {
+        if !value_bounds::within(
+            usize::from(checkpoint.parallel_in_flight),
+            usize::from(checkpoint.max_parallel_in_flight),
+        ) {
             return Err(RunFrameCheckpointV1Error::ParallelCountOutOfBounds);
         }
 
-        if checkpoint.pc.as_usize() >= usize::from(step_count) {
+        if !value_bounds::exists(checkpoint.pc.as_usize(), usize::from(step_count)) {
             return Err(RunFrameCheckpointV1Error::InvalidFrame);
         }
         Ok(Self {

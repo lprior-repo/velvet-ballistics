@@ -53,3 +53,5 @@ mod loop_guards;
 mod action_bounds;
 #[path = "../../crates/vb_runtime/src/action/dispatch_guard.rs"]
 mod dispatch_guard;
+#[path = "../../crates/vb_core/src/value_store/value_bounds.rs"]
+mod value_bounds;

@@ -314,6 +314,8 @@ kernel_mutant action_bounds vb_core/src/action/action_bounds.rs \
     '    size <= limit' '    size < limit' 'boundary violation in payload'
 kernel_mutant dispatch_guard vb_runtime/src/action/dispatch_guard.rs \
     '    actual <= limit' '    actual < limit' 'boundary violation in input_fits'
+kernel_mutant value_bounds vb_core/src/value_store/value_bounds.rs \
+    '    count <= limit' '    count < limit' 'boundary violation in within'
 kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
@@ -407,6 +409,8 @@ caller_mutant vb_core/src/engine/step/action_lifecycle/validation.rs 'payload(ac
     'payload(actual_len, actual_len)' validate_payload_limit 'payload cap bypassed'
 caller_mutant vb_runtime/src/action.rs 'input_fits(actual_bytes, contract.max_input_bytes)' \
     'input_fits(actual_bytes, actual_bytes)' validate_input_bytes 'self-authorized input length'
+caller_mutant vb_core/src/value_store/transport/cursor.rs 'within(count, limit)' \
+    'within(count, count)' length 'wire length bypass'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \

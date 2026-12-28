@@ -1,4 +1,5 @@
 use super::CheckpointTransportError as Error;
+use crate::value_store::value_bounds;
 
 pub struct CheckpointWireCursor<'a> {
     remaining: &'a [u8],
@@ -56,7 +57,7 @@ impl<'a> CheckpointWireCursor<'a> {
 
     pub fn length(&mut self, limit: usize, field: &'static str) -> Result<usize, Error> {
         let count = usize::try_from(self.unsigned(64)?).map_err(|_| Error::Overflow)?;
-        if count > limit {
+        if !value_bounds::within(count, limit) {
             return Err(Error::Bound(field));
         }
         Ok(count)

@@ -26,6 +26,7 @@ lane_limits=crates/vb_runtime/src/engine/execute/lane_limits.rs
 loop_guards=crates/vb_runtime/src/engine/drive/loop_guards.rs
 action_bounds=crates/vb_core/src/action/action_bounds.rs
 dispatch_guard=crates/vb_runtime/src/action/dispatch_guard.rs
+value_bounds=crates/vb_core/src/value_store/value_bounds.rs
 pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
 identity=crates/vb_runtime/src/primitives/collect/page_identity.rs
 runs=crates/vb_runtime/src/shard/run_table.rs
@@ -36,7 +37,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "loop_guards::ordered", "loop_guards::backedge", "loop_guards::contains", "action_bounds::payload", "action_bounds::declared", "action_bounds::addressable", "action_bounds::reported", "action_bounds::incrementable", "dispatch_guard::input_fits", "dispatch_guard::identity", "dispatch_guard::another", "page_kernel::within", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "loop_guards::ordered", "loop_guards::backedge", "loop_guards::contains", "action_bounds::payload", "action_bounds::declared", "action_bounds::addressable", "action_bounds::reported", "action_bounds::incrementable", "dispatch_guard::input_fits", "dispatch_guard::identity", "dispatch_guard::another", "value_bounds::within", "value_bounds::paired", "value_bounds::exists", "value_bounds::budget", "page_kernel::within", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -109,3 +110,7 @@ mutant "$action_bounds" '    used < maximum' '    used <= maximum' action_bounds
 mutant "$dispatch_guard" '    actual <= limit' '    actual < limit' dispatch_guard_input_fits
 mutant "$dispatch_guard" '    stored == requested' '    stored >= requested' dispatch_guard_identity
 mutant "$dispatch_guard" '    attempt < cap' '    attempt <= cap' dispatch_guard_another
+mutant "$value_bounds" '    count <= limit' '    count < limit' value_bounds_within
+mutant "$value_bounds" '    values == markers' '    values >= markers' value_bounds_paired
+mutant "$value_bounds" '    index < size' '    index <= size' value_bounds_exists
+mutant "$value_bounds" '    value > 0 && value <= cap' '    value <= cap' value_bounds_budget
