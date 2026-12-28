@@ -79,7 +79,8 @@ pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &Journal
         | JournalEvent::GateDecisionBoundEvent { .. } => {}
         JournalEvent::CompatibilityDecisionEvent { .. }
         | JournalEvent::TenantAdmissionEvent { .. }
-        | JournalEvent::RunBudgetOriginEvent { .. } => {}
+        | JournalEvent::RunBudgetOriginEvent { .. }
+        | JournalEvent::SuspensionDeadlineEvent { .. } => {}
     }
 }
 

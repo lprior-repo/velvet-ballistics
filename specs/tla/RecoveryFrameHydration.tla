@@ -142,6 +142,14 @@ RawSeedHydrationIsRefused == hydration = "Err" => hydration_error # "None"
 TailRejectsUnreconstructableState ==
     (tail_error # "None" \/ seed.pending_action_count > 0 \/ TailParallel(journal) # 0)
         => tail_hydration = "Err"
+\* A slot whose only writes carry no taint may hold a secret, so it is restored as one.
+UntaintedWritesOnly(slot) ==
+    /\ \E i \in DOMAIN journal : journal[i].kind = "LegacyExtra" /\ journal[i].slot = slot
+    /\ ~\E i \in DOMAIN journal : journal[i].kind = "SlotWrite" /\ journal[i].slot = slot
+UnknownTaintIsSecret ==
+    \A slot \in 0..(MaxSlotCount - 1) : UntaintedWritesOnly(slot) =>
+        /\ seed.slots[slot].present /\ seed.slots[slot].taint = "Secret"
+        /\ tail_hydration = "Ok" => frame.slots[slot].taint = "Secret"
 TailPcUsesFirstObserved == tail_hydration = "Ok" => frame.pc = TailFirstStep(journal)
 FrameDimensionsMatchJournal == tail_hydration = "Ok" => frame.step_count = TailStepCount(journal) /\ frame.slot_count = TailSlotCount(journal)
 FrameAccountingMatchesJournal == tail_hydration = "Ok" => frame.executed = TailExecuted(journal) /\ frame.parallel = TailParallel(journal) /\ frame.max_parallel = 0 /\ frame.written = Cardinality({i \in DOMAIN seed.slots : seed.slots[i].present})

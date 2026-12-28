@@ -35,3 +35,6 @@ impl FjallJournal {
         self.owned_writers.validate(lease.key)
     }
 }
+
+#[cfg(test)]
+mod lease_model_tests;

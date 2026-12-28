@@ -94,6 +94,7 @@ mod run_checkpoint_tests;
 pub mod run_continuation;
 pub mod runtime;
 pub mod shard;
+mod sync;
 pub mod taint;
 pub mod trace;
 #[cfg(all(kani, feature = "kani-yaml-e2e-admission-matrix"))]

@@ -77,10 +77,7 @@ pub fn frame_total_len(header: &IpcFrameHeader) -> Result<usize, IpcServerError>
                 actual: header.payload_len,
             },
         })?;
-    let total_len = IPC_HEADER_LEN
-        .checked_add(payload_len)
-        .ok_or(IpcServerError::ReadBufferTooLarge)?;
-    Ok(total_len)
+    crate::frame_size::total(IPC_HEADER_LEN, payload_len).ok_or(IpcServerError::ReadBufferTooLarge)
 }
 
 pub fn extract_payload(

@@ -6,6 +6,7 @@ fn with_run_attempt(mut event: JournalEvent, current: NonZeroU16) -> JournalEven
     | JournalEvent::AskScheduledEvent { attempt, .. }
     | JournalEvent::AskAnsweredEvent { attempt, .. }
     | JournalEvent::AskTimedOutEvent { attempt, .. }
+    | JournalEvent::SuspensionDeadlineEvent { attempt, .. }
     | JournalEvent::SlotWrittenEvent { attempt, .. } = &mut event
     {
         *attempt = current.get();

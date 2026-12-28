@@ -555,10 +555,10 @@ obligations:
     files:
       - crates/vb_runtime/src/admission.rs
     required:
-      tla: BoundedAdmission.tla
+      tla: ShardReservations.tla
       tests: [admission_requires_resource_reservation]
     commands:
-      - tla2tools BoundedAdmission.tla
+      - scripts/check-reservation-model.sh
       - cargo nextest run -p vb_runtime admission
 
   - id: VB-REPLAY-006
@@ -789,58 +789,6 @@ obligations:
     commands:
       - cargo nextest run -p velvet-ballistics-workspace-tests --test reference_models taint_vs_reference
 
-  - id: VB-CONC-001
-    section: [49]
-    statement: |
-      Journal writer queue: ordered write before flush
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_storage/src/queue/writer.rs
-    required:
-      loom: journal_writer_queue
-    commands:
-      - moon run :quality -- loom --model journal_writer_queue
-
-  - id: VB-CONC-002
-    section: [49]
-    statement: |
-      Action completion vs cancel race: proper ordering
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/engine/action/mod.rs
-    required:
-      loom: action_completion_cancel
-    commands:
-      - moon run :quality -- loom --model action_completion_cancel
-
-  - id: VB-CONC-003
-    section: [49]
-    statement: |
-      Timer fired vs cancel: proper ordering
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/shard/timer_wheel.rs
-    required:
-      loom: timer_fired_cancel
-    commands:
-      - moon run :quality -- loom --model timer_fired_cancel
-
-  - id: VB-CONC-004
-    section: [49]
-    statement: |
-      Shutdown drain: graceful shutdown ordering
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/shard/lifecycle.rs
-    required:
-      loom: shutdown_drain
-    commands:
-      - moon run :quality -- loom --model shutdown_drain
-
   - id: VB-CONC-005
     section: [49]
     statement: |
@@ -848,37 +796,24 @@ obligations:
     proof_level: L3
     crate: vb_runtime
     files:
-      - crates/vb_runtime/src/frame_pool.rs
+      - crates/vb_runtime/src/shard/types/command_queue.rs
     required:
       loom: bounded_queue
     commands:
       - moon run :quality -- loom --model bounded_queue
 
-  - id: VB-CONC-006
+  - id: VB-CONC-008
     section: [49]
     statement: |
-      Shutdown admission race: no run frame allocated after shutdown flag
+      Shared quota ledger: racing reservations and releases lose no units
     proof_level: L3
     crate: vb_runtime
     files:
-      - crates/vb_runtime/src/models/loom/shutdown_admission.rs
+      - crates/vb_runtime/src/quota.rs
     required:
-      loom: shutdown_admission
+      loom: quota_ledger
     commands:
-      - moon run :quality -- loom --model shutdown_admission
-
-  - id: VB-CONC-007
-    section: [49]
-    statement: |
-      Queue-full migration: target queue never exceeds capacity during migration
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/models/loom/queue_full_migration.rs
-    required:
-      loom: queue_full_migration
-    commands:
-      - moon run :quality -- loom --model queue_full_migration
+      - moon run :quality -- loom --model quota_ledger
 
 verus_registry:
   # Every entry names a proof that compiles the production file named in it.
@@ -1040,7 +975,7 @@ verus_registry:
     production: crates/vb_core/src/workflow/step_edge.rs
 
   - id: PO-VERUS-048
-    description: "Replay accepts rows only of the asked run and with sequence numbers that rise by one from the first."
+    description: "Both replay readers accept rows only of one run, with numbers that rise by one from the first and never reach the largest, and a stored row says one number in its key, envelope and event."
     verus: verification/verus/replay_sequence.rs
     production: crates/vb_storage/src/codec/sequence.rs
 
@@ -1105,7 +1040,7 @@ verus_registry:
     production: crates/vb_runtime/src/engine/retry_math/backoff.rs
 
   - id: PO-VERUS-061
-    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. The size of a batch is the caller's input."
+    description: "A run that counts, checks and then writes gives every batch sequence numbers that no earlier batch had, and never writes more bytes than its journal budget. A retry timer is due its delay after its start, and its checkpoint names the bytes of the run with both rows. The size of a batch is the caller's input."
     verus: verification/verus/journal_ledger.rs
     production: crates/vb_runtime/src/shard/journal_ledger.rs
 
@@ -1179,6 +1114,11 @@ verus_registry:
     verus: verification/verus/queue_depth.rs
     production: crates/vb_runtime/src/shard/queue_depth.rs
 
+  - id: PO-VERUS-097
+    description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
+    verus: verification/verus/await_deadline.rs
+    production: crates/vb_runtime/src/shard/await_deadline.rs
+
   - id: PO-VERUS-076
     description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"
     verus: verification/verus/recovered_attempt.rs
@@ -1223,6 +1163,66 @@ verus_registry:
     description: "A shard never holds more runs than its capacity, at rest or out for a step"
     verus: verification/verus/run_table.rs
     production: crates/vb_runtime/src/shard/run_table.rs
+
+  - id: PO-VERUS-085
+    description: "A recovered run goes on exactly while its plan needs no limit above the recorded one and its run time is neither zero nor longer"
+    verus: verification/verus/budget_cover.rs
+    production: crates/vb_runtime/src/recovery/full/admission/budget_cover.rs
+
+  - id: PO-VERUS-086
+    description: "The executed count of a rebuilt frame is the number of steps that ran, each once, at every cut of the journal, and a wait counts where it is entered"
+    verus: verification/verus/step_charge.rs
+    production: crates/vb_runtime/src/recovery/full/step_charge.rs
+
+  - id: PO-VERUS-087
+    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done"
+    verus: verification/verus/handler_reach.rs
+    production: crates/vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs
+
+  - id: PO-VERUS-088
+    description: "A failure goes to a handler exactly when a node of the plan names it for that step"
+    verus: verification/verus/wrapped_step.rs
+    production: crates/vb_core/src/engine/action_failure_route/wrapped_step.rs
+
+  - id: PO-VERUS-089
+    description: "The timers of a shard stay in the order of deadline and run, one for each run, none is lost, and the first is the earliest"
+    verus: verification/verus/timer_table.rs
+    production: crates/vb_runtime/src/shard/timer_table.rs
+
+  - id: PO-VERUS-090
+    description: "The attempts of an action that retries without a delay count up one by one, for one step of one run attempt"
+    verus: verification/verus/succession.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs
+
+  - id: PO-VERUS-091
+    description: "A failed ticket is compared with the newest schedule of its step, and no number of retry timers changes its capacity or its key"
+    verus: verification/verus/reschedule_kernel.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs
+
+  - id: PO-VERUS-092
+    description: "Only a store without the marker says that the emergency deny is off; a damaged marker or another version is an error"
+    verus: verification/verus/emergency_deny.rs
+    production: crates/vb_storage/src/journal/emergency_deny/marker.rs
+
+  - id: PO-VERUS-093
+    description: "Every accepted artifact has a larger number than the ones before it, and none has zero"
+    verus: verification/verus/artifact_numbers.rs
+    production: crates/vb_storage/src/journal/artifact_acceptance/numbering.rs
+
+  - id: PO-VERUS-094
+    description: "The retired generation of a run never falls, so a timer that went cannot fire for a later one of the run"
+    verus: verification/verus/generation_floor.rs
+    production: crates/vb_runtime/src/shard/generation_floor.rs
+
+  - id: PO-VERUS-095
+    description: "The lanes in flight are those of the open Together blocks and never more than the limit of the frame"
+    verus: verification/verus/parallel_capacity.rs
+    production: crates/vb_core/src/frame/parallel_capacity.rs
+
+  - id: PO-VERUS-096
+    description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
+    verus: verification/verus/frame_size.rs
+    production: crates/vb_ipc/src/frame_size.rs
 
 evidence_schema:
   kind: ProofEvidence

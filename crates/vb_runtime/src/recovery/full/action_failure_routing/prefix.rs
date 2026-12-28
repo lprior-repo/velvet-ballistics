@@ -45,12 +45,14 @@ impl<'a> FailedActionPrefix<'a> {
         route: HandlerRoute,
         current_pc: StepIdx,
     ) -> RecoveryResult<Option<StepIdx>> {
-        if self.tail.is_empty() && current_pc == self.step {
-            return Ok(Some(route.handler));
-        }
-        let pc = self
-            .run_attempt(workflow)
-            .and_then(|attempt| started_handler_pc(workflow, route, self.seq, self.tail, attempt));
+        let pc = started_handler_pc(
+            workflow,
+            route,
+            self.seq,
+            self.tail,
+            self.run_attempt(workflow),
+            current_pc == self.step,
+        );
         if pc.is_none() && is_handler_ask_prefix(self.tail, route) {
             return Err(RecoveryError::ReplayDivergence {
                 step: self.step,

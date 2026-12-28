@@ -6,12 +6,13 @@ pub use super::attempt::{
     replay_event_has_state_effect, replay_event_is_stale_state_effect, replay_step_order_diverges,
 };
 use crate::admission::{AcceptedArtifact, accepted_artifact_digest};
+use crate::codec::sequence::{self, RowOrder};
 use crate::journal::FjallJournal;
 use crate::recovery::hydrate_support::{
     verified_action_envelope_digest, verify_action_ticket_event,
 };
 use crate::recovery::types::{ActionReplayTracker, RecoveryError, RecoveryResult};
-use crate::{EventSeq, JournalError, JournalEvent, RunInputBinding};
+use crate::{JournalError, JournalEvent, RunInputBinding};
 use vb_core::action::ActionContract;
 use vb_core::workflow::{
     CompiledWorkflow, WorkflowParts, plan_step_transition_allowed, try_from_parts_detected,
@@ -396,43 +397,35 @@ fn validate_contiguous_sequences(events: &[JournalEvent]) -> RecoveryResult<()> 
     let Some(first) = events.first() else {
         return Ok(());
     };
-    let expected_run = first.run_id();
-    let mut expected = Some(first.seq());
+    let run = first.run_id();
+    let mut expected = first.seq().get();
     for event in events {
-        if event.run_id() != expected_run {
-            return Err(RecoveryError::ReplayDivergence {
+        expected = number_behind(run, expected, event).map_err(|detail| {
+            RecoveryError::ReplayDivergence {
                 step: StepIdx::ZERO,
-                detail: format!(
-                    "journal run mismatch: expected {:?}, found {:?}",
-                    expected_run,
-                    event.run_id()
-                ),
-            });
-        }
-        let seq = event.seq();
-        if seq == EventSeq::MAX {
-            return Err(RecoveryError::ReplayDivergence {
-                step: StepIdx::ZERO,
-                detail: format!("overflow sentinel sequence {} is not valid", seq.get()),
-            });
-        }
-        let Some(expected_seq) = expected else {
-            return Err(RecoveryError::ReplayDivergence {
-                step: StepIdx::ZERO,
-                detail: format!("journal sequence overflow before sequence {}", seq.get()),
-            });
-        };
-        if seq != expected_seq {
-            return Err(RecoveryError::ReplayDivergence {
-                step: StepIdx::ZERO,
-                detail: format!(
-                    "journal sequence violation: expected {}, found {}",
-                    expected_seq.get(),
-                    seq.get()
-                ),
-            });
-        }
-        expected = expected_seq.get().checked_add(1).map(EventSeq::new);
+                detail,
+            }
+        })?;
     }
     Ok(())
+}
+
+/// The number that must stand behind this row, or what is wrong with the row.
+fn number_behind(run: RunId, expected: u64, event: &JournalEvent) -> Result<u64, String> {
+    let seq = event.seq().get();
+    let order = sequence::judge(event.run_id() == run, expected, seq);
+    if order == RowOrder::WrongRun {
+        return Err(format!(
+            "journal run mismatch: expected {run:?}, found {:?}",
+            event.run_id()
+        ));
+    }
+    let next = sequence::successor(seq)
+        .ok_or_else(|| format!("overflow sentinel sequence {seq} is not valid"))?;
+    if order == RowOrder::Gap {
+        return Err(format!(
+            "journal sequence violation: expected {expected}, found {seq}"
+        ));
+    }
+    Ok(next)
 }

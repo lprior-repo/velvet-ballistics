@@ -1,3 +1,4 @@
+use super::timer_table;
 use super::timer_wheel::TimerEntry;
 use super::types::PendingTimer;
 use crate::{RuntimeError, RuntimeResult};
@@ -85,7 +86,12 @@ impl AdmittedTimers {
             .iter()
             .flatten()
             .filter(|other| {
-                other.run != entry.run && (other.deadline, other.run) < (entry.deadline, entry.run)
+                other.run != entry.run
+                    && timer_table::comes_before(
+                        other.deadline.cmp(&entry.deadline),
+                        other.run.get(),
+                        entry.run.get(),
+                    )
             })
             .count();
         Ok(TimerPositions {
@@ -105,17 +111,7 @@ impl AdmittedTimers {
             .steps
             .iter()
             .position(|slot| slot.is_some_and(|(owner, _)| owner == run));
-        match (old, step) {
-            (Some(old), Some(step)) => Ok((old, step, self.len)),
-            (None, None) => Ok((
-                self.len,
-                self.len,
-                self.len
-                    .checked_add(1)
-                    .ok_or(RuntimeError::InvalidTimerFire)?,
-            )),
-            _ => Err(RuntimeError::InvalidTimerFire),
-        }
+        timer_table::places(old, step, self.len).ok_or(RuntimeError::InvalidTimerFire)
     }
 
     pub(crate) fn prepare(
@@ -156,38 +152,16 @@ impl AdmittedTimers {
         step: StepIdx,
         positions: TimerPositions,
     ) -> RuntimeResult<()> {
-        let start = positions.old.min(positions.new);
-        let end = positions
-            .old
-            .max(positions.new)
-            .checked_add(1)
-            .ok_or(RuntimeError::InvalidTimerFire)?;
-        let entries = self
-            .entries
-            .get_mut(start..end)
-            .ok_or(RuntimeError::InvalidTimerFire)?;
         let metadata = self
             .steps
             .get_mut(positions.step)
             .ok_or(RuntimeError::InvalidTimerFire)?;
-        Self::rotate_replace(entries, entry, positions.old < positions.new);
+        if !timer_table::put(&mut self.entries, positions.old, positions.new, entry) {
+            return Err(RuntimeError::InvalidTimerFire);
+        }
         *metadata = Some((entry.run, step));
         self.len = positions.len;
         Ok(())
-    }
-
-    fn rotate_replace(entries: &mut [Option<TimerEntry>], entry: TimerEntry, forward: bool) {
-        if forward {
-            entries.rotate_left(1);
-            if let Some(slot) = entries.last_mut() {
-                *slot = Some(entry);
-            }
-        } else {
-            entries.rotate_right(1);
-            if let Some(slot) = entries.first_mut() {
-                *slot = Some(entry);
-            }
-        }
     }
 
     pub(crate) fn remove(&mut self, run: RunId) -> Option<PendingTimer> {
@@ -201,17 +175,10 @@ impl AdmittedTimers {
             .iter()
             .position(|slot| slot.is_some_and(|(owner, _)| owner == run))?;
         let len = self.len.checked_sub(1)?;
-        let entries = self.entries.get_mut(entry..self.len)?;
-        let steps = self.steps.get_mut(step..self.len)?;
-        entries.rotate_left(1);
-        if let Some(last) = entries.last_mut() {
-            *last = None;
-        }
-        if let Some((last, rest)) = steps.split_last_mut() {
-            if let Some(first) = rest.first_mut() {
-                *first = *last;
-            }
-            *last = None;
+        if !timer_table::take(&mut self.entries, entry, self.len)
+            || !timer_table::take_unordered(&mut self.steps, step, self.len)
+        {
+            return None;
         }
         self.len = len;
         Some(previous)

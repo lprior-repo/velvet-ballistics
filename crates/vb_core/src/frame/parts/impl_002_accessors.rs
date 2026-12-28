@@ -38,23 +38,25 @@ impl RunFrame {
         self.parallel_in_flight
     }
 
-    pub fn add_parallel_in_flight(&mut self, count: u16) -> CoreResult<()> {
-        let requested = self.parallel_in_flight.checked_add(count).ok_or(
-            CoreError::InternalInvariantViolation {
+    /// The lanes in flight once this many more have started. Changes nothing.
+    pub fn parallel_with(&self, count: u16) -> CoreResult<u16> {
+        let limit = self.max_parallel_in_flight;
+        match parallel_capacity::enter(self.parallel_in_flight, count, limit) {
+            Room::Lanes(lanes) => Ok(lanes),
+            Room::OverLimit => Err(CoreError::ParallelLimitExceeded { limit }),
+            Room::Overflow => Err(CoreError::InternalInvariantViolation {
                 reason: "parallel_in_flight overflow".into(),
-            },
-        )?;
-        if !parallel_capacity::within_limit(requested, self.max_parallel_in_flight) {
-            return Err(CoreError::ParallelLimitExceeded {
-                limit: self.max_parallel_in_flight,
-            });
+            }),
         }
-        self.parallel_in_flight = requested;
+    }
+
+    pub fn add_parallel_in_flight(&mut self, count: u16) -> CoreResult<()> {
+        self.parallel_in_flight = self.parallel_with(count)?;
         Ok(())
     }
 
     pub fn sub_parallel_in_flight(&mut self, count: u16) -> CoreResult<()> {
-        self.parallel_in_flight = self.parallel_in_flight.checked_sub(count).ok_or(
+        self.parallel_in_flight = parallel_capacity::leave(self.parallel_in_flight, count).ok_or(
             CoreError::InternalInvariantViolation {
                 reason: "parallel_in_flight underflow".into(),
             },

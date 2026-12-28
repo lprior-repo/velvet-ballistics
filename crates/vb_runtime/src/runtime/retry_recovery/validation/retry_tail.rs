@@ -1,3 +1,4 @@
+use super::reschedule_kernel::{self, Authority};
 use super::tail_kernel::{self, Phase, TailRow};
 use super::*;
 
@@ -122,13 +123,18 @@ pub(super) fn validate_rescheduled_ticket(
     next: vb_core::ActionTicket,
     timer: &RetryTimerV1,
 ) -> RuntimeResult<()> {
-    if next.attempt != timer.next_attempt
-        || next.capacity != failed.capacity
-        || next.idempotency_key != failed.idempotency_key
-    {
+    if !reschedule_kernel::carries_on(authority(&failed), authority(&next), timer.next_attempt) {
         return Err(invalid("rescheduled action authority mismatch"));
     }
     Ok(())
+}
+
+fn authority(ticket: &vb_core::ActionTicket) -> Authority {
+    Authority {
+        attempt: ticket.attempt,
+        capacity: ticket.capacity,
+        key: ticket.idempotency_key,
+    }
 }
 
 pub(super) fn validate_rescheduled_action(

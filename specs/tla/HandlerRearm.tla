@@ -219,6 +219,30 @@ DecisionCorrectness ==
         /\ error = IF CanRearm(beforePc, beforeStates, handlers)
                     THEN "-" ELSE ExpectedError(beforePc, beforeStates)
 
+(* A failure is handled when it sits in a set of failed steps that is closed under
+   "goes to its handler": every member's handler lies later in the loop region and
+   has either succeeded or is a member itself. Handlers only point forward, so such
+   a set always ends in a handler that succeeded. *)
+FailureHandled(step) ==
+    \E chain \in SUBSET (Body..Control) :
+        /\ step \in chain
+        /\ \A s \in chain :
+              /\ beforeStates[s] = "Failed"
+              /\ handlers[s] \in (s + 1)..Control
+              /\ beforeStates[handlers[s]] = "Succeeded" \/ handlers[s] \in chain
+LoopSettled ==
+    /\ beforePc = Body
+    /\ beforeStates[Control] = "Succeeded"
+    /\ \A s \in Body..Control : beforeStates[s] \in {"Pending", "Succeeded", "Failed"}
+    /\ \A s \in Body..Control :
+          beforeStates[s] = "Failed" => beforeStates[0] = "Succeeded" /\ FailureHandled(s)
+RearmOnlyASettledLoop ==
+    phase = "Recorded" =>
+        /\ (outcome = "Success") <=> LoopSettled
+        /\ outcome = "Success" =>
+              /\ \A s \in Body..Control : states[s] = "Pending"
+              /\ \A s \in Steps \ (Body..Control) : states[s] = beforeStates[s]
+
 RefusalAtomicity ==
     phase = "Recorded" /\ outcome = "Refusal" =>
         /\ pc = beforePc

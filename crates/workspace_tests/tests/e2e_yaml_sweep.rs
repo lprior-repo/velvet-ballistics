@@ -18,7 +18,7 @@ const SEEDS: &[&str] = &[
     "version: velvet-ballistics/v1\nname: sweep_choose\nwhen:\n  manual: {}\nsteps:\n  - id: flag\n    set:\n      output: flag_value\n      value: \"true\"\n  - id: route\n    choose:\n      branches:\n        - when: \"0\"\n          steps:\n            - id: body_set\n              set:\n                output: branch_value\n                value: \"7\"\n      otherwise: done\n  - id: done\n    finish:\n      result: 0\n",
     "version: velvet-ballistics/v1\nname: sweep_foreach\nwhen:\n  manual: {}\ninputs:\n  entries: {is: list, of: any, max: 4}\nsteps:\n  - id: seed\n    set:\n      output: anchor\n      value: '42'\n  - id: bounded\n    for_each:\n      input: '$input.entries'\n      variable: entry\n      at_once: 1\n      steps:\n        - id: copy_first\n          set:\n            output: copied\n            value: '$entry'\n  - id: done\n    finish:\n      result: anchor\n",
     "version: velvet-ballistics/v1\nname: sweep_do\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: act\n    do: { action: \"1\", input: \"$seed\" }\n  - id: end\n    finish: { result: \"$seed\" }",
-    "version: velvet-ballistics/v1\nname: sweep_wait\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: w\n    wait: { event: \"1\" }\n  - id: end\n    finish: { result: \"$seed\" }",
+    "version: velvet-ballistics/v1\nname: sweep_wait\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: w\n    wait: { event: \"1\", timeout: \"0\" }\n  - id: end\n    finish: { result: \"$seed\" }",
     "version: velvet-ballistics/v1\nname: sweep_ask\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: q\n    ask: { prompt: \"1\" }\n  - id: end\n    finish: { result: \"$seed\" }",
     "version: velvet-ballistics/v1\nname: sweep_repeat\nwhen:\n  manual: {}\nsteps:\n  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: r\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: inner\n          do: { action: \"1\", input: \"$seed\" }\n  - id: end\n    finish: { result: \"$seed\" }",
 ];
@@ -119,7 +119,10 @@ fn emit_step(
             None,
         )
     } else if shape == 5 {
-        (format!("  - id: {id}\n    wait: {{ event: {val} }}"), None)
+        (
+            format!("  - id: {id}\n    wait: {{ event: {val}, timeout: {val} }}"),
+            None,
+        )
     } else if shape == 6 {
         (format!("  - id: {id}\n    ask: {{ prompt: {val} }}"), None)
     } else if shape == 7 {

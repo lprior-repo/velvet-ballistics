@@ -324,6 +324,9 @@ fn report_bounds_details_without_losing_actual_totals() -> proptest::test_runner
 #[path = "shutdown_failure_tests.rs"]
 mod failure_tests;
 
+#[path = "shutdown_model_tests.rs"]
+mod shutdown_model;
+
 #[test]
 fn a_shutdown_with_a_backlog_larger_than_the_journal_queue_runs_every_command()
 -> Result<(), Box<dyn std::error::Error>> {

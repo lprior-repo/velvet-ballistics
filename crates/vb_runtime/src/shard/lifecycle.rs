@@ -52,7 +52,7 @@ include!("lifecycle/gate_recovery.rs");
 include!("lifecycle/gate_restore.rs");
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     mod recover_command_model {
         use super::*;
         include!("lifecycle_tests/recover_command_model.rs");
@@ -117,6 +117,7 @@ mod tests {
     include!("lifecycle_tests/timer_answer_regressions.rs");
     include!("lifecycle_tests/resume_while_suspended_regressions.rs");
     include!("lifecycle_tests/timer_cold_regressions.rs");
+    include!("lifecycle_tests/wait_deadline_replay.rs");
     include!("lifecycle_tests/timer_wheel_authority_regressions.rs");
     include!("lifecycle_tests/timer_wheel_capacity_regressions.rs");
     include!("lifecycle_tests/timer_wheel_integration_regressions.rs");

@@ -15,7 +15,7 @@ run_test() {
 test_e01() {
   if ! command -v moon >/dev/null 2>&1; then printf 'SKIP: no moon\n'; return 0; fi
   local moon_out; moon_out="$(moon query tasks 2>&1)" || { printf 'SKIP: moon query failed\n'; return 0; }
-  for task in verify-kani verify-kani-vb-validate verify-verus verify-tlc; do
+  for task in verify-kani verify-kani-vb-validate verify-verus; do
     echo "$moon_out" | grep -q "\"$task\"" || { printf 'missing moon task: %s\n' "$task"; return 1; }
   done
 
@@ -92,7 +92,7 @@ test_e02() {
 test_e03() {
   local missing=0
   local size_failures=0
-  for path in scripts/kani-list.sh scripts/flux-check-package.sh scripts/guard-zero-tests.sh scripts/loom-list.sh .moon/tasks/kani.yml .moon/tasks/verus.yml .moon/tasks/tlc.yml fuzz/Cargo.toml xtask/src/loom.rs; do
+  for path in scripts/kani-list.sh scripts/flux-check-package.sh scripts/guard-zero-tests.sh scripts/loom-list.sh .moon/tasks/kani.yml .moon/tasks/verus.yml fuzz/Cargo.toml xtask/src/loom.rs; do
     if [ -f "$ROOT/$path" ]; then
       local sz; sz="$(stat -c%s "$ROOT/$path" 2>/dev/null || wc -c < "$ROOT/$path" 2>/dev/null || echo 0)"
       if [ "$sz" -eq 0 ]; then

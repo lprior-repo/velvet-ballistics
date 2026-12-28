@@ -45,16 +45,7 @@ fn validate_parallel_capacity(run: &RunFrame, branches: &[StepIdx]) -> Result<u1
             reason: "together_start requires at least one branch",
         });
     }
-    let requested = run.parallel_in_flight().checked_add(count).ok_or(
-        EngineError::InternalInvariantViolation {
-            reason: "parallel_in_flight overflow".into(),
-        },
-    )?;
-    let max = run.max_parallel_in_flight();
-    if requested > max {
-        return Err(EngineError::ParallelLimitExceeded { limit: max });
-    }
-    Ok(count)
+    run.parallel_with(count).map(|_lanes| count)
 }
 
 fn validate_together_targets(

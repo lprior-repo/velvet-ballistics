@@ -46,11 +46,21 @@ fn activation_commit_code(events: &[JournalEvent]) -> RuntimeResult<&'static str
                 step,
                 attempt: 1,
             },
+            JournalEvent::SuspensionDeadline {
+                run: timed_run,
+                step: timed,
+                deadline_unix_ms,
+            },
             JournalEvent::WaitScheduled {
                 run: scheduled,
                 step: waiting,
             },
-        ] if run == scheduled && *step == StepIdx::new(1) && *waiting == StepIdx::new(1) => {
+        ] if run == scheduled
+            && (timed_run, timed) == (run, step)
+            && *deadline_unix_ms == ORIGIN + 61_000
+            && *step == StepIdx::new(1)
+            && *waiting == StepIdx::new(1) =>
+        {
             Ok("1U")
         }
         _ => Err(RuntimeError::UnsupportedOperation {
@@ -221,6 +231,9 @@ fn observe(
                 output: SlotIdx::ZERO,
                 ..
             } => 'P',
+            Event::SuspensionDeadlineEvent {
+                step, attempt: 1, ..
+            } if step.get() == 1 => continue,
             Event::WaitScheduledEvent {
                 step, attempt: 1, ..
             } if step.get() == 1 => 'U',

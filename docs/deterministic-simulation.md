@@ -75,7 +75,7 @@ cargo dst wait-sim-replay /tmp/wait-sim/wait-sim-failure-73.trace
 
 `wait-sim-replay` distinguishes reproduced, changed and absent failures (all nonzero). After repair, use `wait-sim-replay --fixed FILE` to require a clean replay matching the recorded expectation. The runner retains failing traces. Bounds: one shard and run, due waits, 24 operations plus 12 healing steps. At 128+ cases require six phases, 1,064 transitions and 11 fault classes.
 
-`strict_timer_recovery.txt`: `F` fire, `X` fire then refuse the next batch, `R` reopen, `S` stale delivery. Suffix `1/G/2/H/0` means first wait pending/resolved, second pending/resolved, finished (9/10/12/13/16 rows). `strict_restart_matrix` also checks truncated prefixes. Seven rows can be a legal one-step tick: derive the successor from the workflow, never a lifecycle marker alone.
+`strict_timer_recovery.txt`: `F` fire, `X` fire then refuse the next batch, `R` reopen, `S` stale delivery. Suffix `1/G/2/H/0` means first wait pending/resolved, second pending/resolved, finished (10/11/14/15/18 rows). `strict_restart_matrix` also checks truncated prefixes. Seven rows can be a legal one-step tick: derive the successor from the workflow, never a lifecycle marker alone.
 
 `commit_boundary_census` compares fresh recovery at each actual commit with uninterrupted execution. Check exact rows, charges, taints and fences, not just terminal status. At `handler_action_ask` row 15 the answer is durable; use the verified action receipt rather than dispatching again or reading a later overwrite of its slot.
 

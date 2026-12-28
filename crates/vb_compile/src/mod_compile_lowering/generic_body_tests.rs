@@ -16,7 +16,7 @@ fn step(index: usize, kind: u8) -> StepAst {
         },
         2 => StepPrimitive::Wait {
             event: Some("0".into()),
-            timeout: None,
+            timeout: Some("0".into()),
         },
         3 => StepPrimitive::Do {
             action: "bad".into(),

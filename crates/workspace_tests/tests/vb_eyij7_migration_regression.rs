@@ -40,10 +40,11 @@ fn workspace_members() -> Result<Vec<String>, Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn workspace_has_exactly_12_members() -> Result<(), Box<dyn std::error::Error>> {
+fn workspace_has_exactly_13_members() -> Result<(), Box<dyn std::error::Error>> {
     let actual = workspace_members()?;
 
     let expected: BTreeSet<String> = BTreeSet::from([
+        "crates/kani_support".to_string(),
         "crates/vb_core".to_string(),
         "crates/vb_http".to_string(),
         "crates/vb_yaml".to_string(),
@@ -58,9 +59,9 @@ fn workspace_has_exactly_12_members() -> Result<(), Box<dyn std::error::Error>> 
         "fuzz".to_string(),
     ]);
 
-    if actual.len() != 12 {
+    if actual.len() != 13 {
         return Err(format!(
-            "Expected 12 workspace members, got {}: {:?}",
+            "Expected 13 workspace members, got {}: {:?}",
             actual.len(),
             actual
         )
@@ -94,6 +95,7 @@ fn workspace_members_are_in_canonical_order() -> Result<(), Box<dyn std::error::
     let actual = workspace_members()?;
 
     let canonical = [
+        "crates/kani_support",
         "crates/vb_core",
         "crates/vb_http",
         "crates/vb_yaml",
@@ -133,7 +135,7 @@ fn workspace_no_old_member_names() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::error::Error>> {
+fn cargo_metadata_resolves_exactly_13_packages() -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
     let output = std::process::Command::new("cargo")
         .args(["metadata", "--no-deps", "--format-version", "1"])
@@ -154,9 +156,9 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
         .and_then(|p| p.as_array())
         .ok_or("packages array not found in cargo metadata")?;
 
-    if packages.len() != 12 {
+    if packages.len() != 13 {
         return Err(format!(
-            "Expected 12 packages, got {}: {:?}",
+            "Expected 13 packages, got {}: {:?}",
             packages.len(),
             packages
                 .iter()
@@ -167,6 +169,7 @@ fn cargo_metadata_resolves_exactly_12_packages() -> Result<(), Box<dyn std::erro
     }
 
     let name_to_path: BTreeMap<&str, &str> = BTreeMap::from([
+        ("kani_support", "crates/kani_support"),
         ("vb_core", "crates/vb_core"),
         ("vb_http", "crates/vb_http"),
         ("vb_yaml", "crates/vb_yaml"),

@@ -54,7 +54,27 @@ IdentitySafe == layer # "Identity" \/ result = Unclassified \/
     (CASE result = 0 -> state = 0
        [] result = 4 -> state \in {8,16,24}
        [] OTHER -> result \in 1..3 /\ state % (2^result) = 2^(result-1))
-BoundarySafe == layer # "Boundary" \/ result = Unclassified \/ result \in 0..7
+\* What a reported gap means, read off the recovered step and its boundary.
+\* Nothing reported: whatever the step stands at is backed by a live boundary of
+\* that same step. Something reported: a boundary really is absent or misplaced.
+Backed(s, kinds) == Boundaries[s[1]] \in kinds /\ s[4] = 1
+AskKinds == {"OpenAsk", "TimedAsk"}
+BoundarySafe == layer # "Boundary" \/ result = Unclassified \/
+    LET actionGap == result % 2 = 1
+        askGap == (result \div 2) % 2 = 1
+        timerGap == result >= 4
+        at == Steps[state[2]]
+        own == state[3] = 1
+        boundary == Boundaries[state[1]]
+    IN /\ result \in 0..7
+       /\ ~askGap /\ at = "Asking" => Backed(state, AskKinds) /\ own
+       /\ ~askGap /\ boundary \in AskKinds => state[4] = 1
+       /\ askGap => at = "Asking" \/ boundary \in AskKinds
+       /\ ~timerGap /\ at = "Waiting" => boundary \in {"WaitingTimer", "OpenWaitEvent"} /\ own
+       /\ ~timerGap /\ boundary = "WaitingTimer" => state[4] = 1
+       /\ timerGap => at = "Waiting" \/ boundary = "WaitingTimer"
+       /\ ~actionGap => (boundary = "PendingAction" => state[4] = 1) /\ (state[5] = 1 => boundary = "PendingAction")
+       /\ actionGap => state[5] = 1 \/ boundary = "PendingAction"
 SeedSafe == layer # "Seed" \/ result = Unclassified \/
     /\ result \in 8128..8191
     /\ (\A i \in 1..3 : i \in Bad(result) <=> i \in Bad(state[1]))

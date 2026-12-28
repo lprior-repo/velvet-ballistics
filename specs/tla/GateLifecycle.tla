@@ -243,5 +243,13 @@ GateSafety == /\ (refuse => limited /\ phase = "Resumable")
                     /\ lastResult = "GateJournalBudgetExceeded"
                     /\ phase = "Failed" /\ writes \in {"OF", "BF"}
                     /\ callbacks \in {"OFF", "BFF"})
+LastWrite == SubSeq(writes, Len(writes), Len(writes))
+\* A failed run has RunFailed as its last row; a resumed one has RunResumed.
+EndingIsJournaled == /\ (phase = "Failed" => LastWrite = "F")
+                     /\ (decision \in {"Approved", "BreakGlassApproved"} => LastWrite = "R")
+\* Only a decision bound to the gate as it stands now approves it.
+ApprovalMatchesTheGate == decision = "Approved" => bindingOk
+\* After the deadline the timeout is the only thing that still succeeds.
+LateDecisionRefused == now > 1500 /\ lastResult = "Ok" => decision = "Escalated"
 FiniteProgress == <> (pc = PlanLength + 1)
 ====

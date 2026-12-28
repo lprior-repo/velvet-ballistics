@@ -5,7 +5,7 @@ use super::helpers::{MagicValidationState, validate_magic_early};
 use super::{
     ClientConnection, ClosePolicy, IpcResponse, IpcServer, IpcServerError, WorkflowResolver,
 };
-use crate::{IPC_HEADER_LEN, IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes};
+use crate::{IPC_HEADER_LEN, IpcCommand, IpcError, IpcFrameHeader, MaxPayloadBytes, frame_size};
 use mio::{Interest, Token};
 use std::io::{Read, Write};
 use std::ops::ControlFlow;
@@ -247,17 +247,18 @@ fn without_refusable_fields(mut header: [u8; IPC_HEADER_LEN]) -> [u8; IPC_HEADER
 fn request_remaining(client: &mut ClientConnection) -> Result<usize, IpcServerError> {
     let length = client.read_buffer.len();
     if length < 4 {
-        return Ok(4_usize.saturating_sub(length));
+        return Ok(frame_size::missing(length, 4));
     }
     client.magic_state = validate_magic_early(&client.read_buffer)
         .map_err(|source| IpcServerError::FrameInvalid { source })?;
     if length < IPC_HEADER_LEN {
-        return Ok(IPC_HEADER_LEN.saturating_sub(length));
+        return Ok(frame_size::missing(length, IPC_HEADER_LEN));
     }
     let bytes = super::read_buffer_header(&client.read_buffer)?;
     let header = IpcFrameHeader::decode(&bytes, MaxPayloadBytes::DEFAULT)
         .map_err(|source| IpcServerError::FrameInvalid { source })?;
-    Ok(super::frame_total_len(&header)?.saturating_sub(length))
+    let total = super::frame_total_len(&header)?;
+    Ok(frame_size::missing(length, total))
 }
 
 fn queue_response(

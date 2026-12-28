@@ -144,4 +144,9 @@ pub enum RuntimeJournalEvent {
         step: StepIdx,
         timer: vb_storage::retry_timer::RetryTimerV1,
     },
+    SuspensionDeadline {
+        run: RunId,
+        step: StepIdx,
+        deadline_unix_ms: u64,
+    },
 }

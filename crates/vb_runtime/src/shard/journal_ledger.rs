@@ -3,7 +3,8 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-/// A run's journal counter, bytes or sequence, after `by` more. It never wraps.
+/// A counter of a run, its journal bytes, its next sequence or the milliseconds
+/// of its clock, after `by` more. It never wraps.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (if held + by <= u64::MAX { Some((held + by) as u64) } else { None }),
 ))]

@@ -251,12 +251,27 @@ impl RecoveredOpenAsk {
 pub struct RecoveredTimerSuspension {
     step: StepIdx,
     boundary_seq: vb_storage::EventSeq,
+    deadline_unix_ms: Option<u64>,
 }
 
 impl RecoveredTimerSuspension {
     #[must_use]
-    pub(crate) const fn new(step: StepIdx, boundary_seq: vb_storage::EventSeq) -> Self {
-        Self { step, boundary_seq }
+    pub(crate) const fn new(
+        step: StepIdx,
+        boundary_seq: vb_storage::EventSeq,
+        deadline_unix_ms: Option<u64>,
+    ) -> Self {
+        Self {
+            step,
+            boundary_seq,
+            deadline_unix_ms,
+        }
+    }
+
+    /// `None` for a schedule journaled without its deadline.
+    #[must_use]
+    pub(crate) const fn deadline_unix_ms(self) -> Option<u64> {
+        self.deadline_unix_ms
     }
 
     #[must_use]

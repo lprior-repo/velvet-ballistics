@@ -27,14 +27,56 @@ fn awaiting_schedule_event(
 
 pub(crate) fn awaiting_deadline(state: &RunState, step: StepIdx) -> std::time::Instant {
     let now = crate::shard::helpers::timer::monotonic_now();
-    let Some(slot) = awaiting_timeout_slot(state, step) else {
-        return now;
-    };
-    let Ok(value) = state.frame.read_slot(slot) else {
-        return now;
-    };
-    let millis = awaiting_timeout_millis(value);
+    let millis = awaiting_full_millis(state, step);
     saturating_await_deadline(now, std::time::Duration::from_millis(millis))
+}
+
+/// The deadline of a wait or ask restored from its journal rows. Rows written before
+/// deadlines were journaled have none and start again from the full length, as does
+/// a restart whose wall clock cannot be read.
+fn recovered_awaiting_deadline(
+    state: &RunState,
+    step: StepIdx,
+    deadline_unix_ms: Option<u64>,
+) -> std::time::Instant {
+    let (Some(deadline), Some(wall)) = (
+        deadline_unix_ms,
+        crate::shard::helpers::wall_clock_millis_since_epoch(),
+    ) else {
+        return awaiting_deadline(state, step);
+    };
+    let full = awaiting_full_millis(state, step);
+    let left = crate::shard::await_deadline::remaining_ms(wall, deadline, full);
+    saturating_await_deadline(
+        crate::shard::helpers::timer::monotonic_now(),
+        std::time::Duration::from_millis(left),
+    )
+}
+
+fn awaiting_full_millis(state: &RunState, step: StepIdx) -> u64 {
+    awaiting_timeout_slot(state, step)
+        .and_then(|slot| state.frame.read_slot(slot).ok())
+        .map_or(0, awaiting_timeout_millis)
+}
+
+impl Shard {
+    /// The row that goes before the schedule of a timed wait or ask. A journal without
+    /// storage is never recovered and gets none, nor does an unreadable wall clock.
+    pub(crate) fn awaiting_deadline_event(
+        &self,
+        run: RunId,
+        state: &RunState,
+        step: StepIdx,
+    ) -> Option<RuntimeJournalEvent> {
+        self.journal.storage_journal()?;
+        let now = crate::shard::helpers::wall_clock_millis_since_epoch()?;
+        let full = awaiting_full_millis(state, step);
+        Some(RuntimeJournalEvent::SuspensionDeadline {
+            run,
+            step,
+            deadline_unix_ms: crate::shard::await_deadline::due_at(now, full),
+        })
+    }
 }
 
 fn saturating_await_deadline(

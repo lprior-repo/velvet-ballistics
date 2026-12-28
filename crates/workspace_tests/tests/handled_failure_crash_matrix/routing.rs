@@ -65,7 +65,10 @@ fn refusing() -> [(&'static str, &'static str); 5] {
             "    if: '1 / $vars.zero > 0'\n    set: {output: work, value: '1'}\n",
         ),
         ("inputs: {bad: any}\n", "    ask: {prompt: '$input.bad'}\n"),
-        ("inputs: {bad: any}\n", "    wait: {event: '$input.bad'}\n"),
+        (
+            "inputs: {bad: any}\n",
+            "    wait: {event: '$input.bad', timeout: '$vars.zero'}\n",
+        ),
         (
             "inputs: {bad: any}\n",
             "    wait: {timeout: '$input.bad'}\n",

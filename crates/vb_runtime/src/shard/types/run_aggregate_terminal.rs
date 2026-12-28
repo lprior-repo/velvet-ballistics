@@ -105,7 +105,7 @@ impl RunAggregate {
             self.retire_generation(run, old.generation);
         }
         if let Some(manual) = self.manual_generations.get_mut(&run) {
-            *manual = (*manual).max(timer.generation);
+            *manual = super::generation_floor::raise(*manual, timer.generation);
         }
         Ok(previous)
     }
@@ -133,10 +133,10 @@ impl RunAggregate {
     }
 
     pub(crate) fn pending_timer_clear(&mut self) {
-        self.retired_generation = self
+        let highest = self
             .pending_timer_wheel
-            .highest_generation(&self.manual_generations)
-            .max(self.retired_generation);
+            .highest_generation(&self.manual_generations);
+        self.retired_generation = super::generation_floor::raise(self.retired_generation, highest);
         self.pending_timer_wheel.clear();
     }
 

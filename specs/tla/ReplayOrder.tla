@@ -16,7 +16,10 @@ Succ(s) == CASE s = 0 -> {1}
              [] s = 5 -> {6}
              [] OTHER -> {}
 
-MaxLen == 4
+\* Every history up to four steps, and every history up to eight in which only the
+\* last step can be wrong. A repeat body that runs twice needs eight.
+MaxLen == 8
+FullLen == 4
 
 VARIABLES hist
 
@@ -44,10 +47,24 @@ Join(h) == IF Len(h) = 0 THEN "" ELSE ToString(h[1]) \o Join(SubSeq(h, 2, Len(h)
 Init == hist = <<>> /\ PrintT("VBROW:|1")
 Extend == \E n \in Nodes :
             /\ Len(hist) < MaxLen
+            /\ Len(hist) < FullLen \/ IsWalk(hist)
             /\ hist' = Append(hist, n)
             /\ PrintT("VBROW:" \o Join(hist') \o "|" \o (IF IsWalk(hist') THEN "1" ELSE "0"))
-Next == Extend \/ (Len(hist) = MaxLen /\ UNCHANGED vars)
+Next == Extend \/ (~ENABLED Extend /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars
 
 Agree == Accepts(hist) = IsWalk(hist)
+
+\* Written from the workflow, not from Succ. The body is 2, 3, 4; it runs once or
+\* twice between the start (0, 1) and the finish (5, 6), or not at all.
+Schedules == {<<0, 1, 5, 6>>, <<0, 1, 2, 3, 4, 5, 6>>, <<0, 1, 2, 3, 4, 2, 3, 4>>}
+Begins(h, schedule) == Len(h) <= Len(schedule) /\ h = SubSeq(schedule, 1, Len(h))
+SchedulesReplay == (\E s \in Schedules : Begins(hist, s)) => Accepts(hist)
+
+\* The only way back is from the end of the body to its start, and nothing jumps
+\* over the body's steps.
+OnlyTheLoopGoesBack ==
+    Accepts(hist) => \A i \in 1..(Len(hist) - 1) :
+        /\ hist[i + 1] < hist[i] => hist[i] = 4 /\ hist[i + 1] = 2
+        /\ hist[i + 1] > hist[i] + 1 => hist[i] = 1 /\ hist[i + 1] = 5
 ====
