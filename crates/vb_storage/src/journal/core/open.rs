@@ -92,6 +92,7 @@ impl FjallJournal {
             fail_next_compiled_ir_readback: AtomicBool::new(false),
             #[cfg(test)]
             fail_next_batch_commit: AtomicBool::new(false),
+            artifact_index: Mutex::default(),
             write_lock: Mutex::new(()),
             owned_writers: crate::owned_writer::OwnedWriterRegistry::new(),
             _process_lock,

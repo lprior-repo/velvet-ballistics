@@ -7,6 +7,7 @@ pub(crate) mod append;
 mod append_baseline;
 mod append_place;
 pub(crate) mod artifact_acceptance;
+pub(crate) mod artifact_index;
 pub(crate) mod batch;
 mod emergency_deny;
 pub use self::emergency_deny::EmergencyDenyState;

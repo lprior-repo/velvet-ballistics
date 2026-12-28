@@ -74,6 +74,7 @@ impl<'j> JournalWriteBatch<'j> {
                 return Err(e);
             }
         };
+        self.journal.announce_artifact(record.digest)?;
         self.inner.insert(&self.journal.compiled_ir, key, value);
         Ok(())
     }
