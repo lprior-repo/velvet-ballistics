@@ -5,13 +5,10 @@ use vstd::prelude::*;
 
 verus! {
 
-pub fn prepare_schedule_decision(register_timer: bool, ask: bool) -> (out: awaiting_kernel::AwaitingScheduleDecision)
-    ensures
-        out.deadline == register_timer,
-        out.boundary == ask,
-        out.timer == register_timer,
+pub fn record_boundary(sequence: Option<u64>) -> (out: bool)
+    ensures out == sequence.is_some(),
 {
-    awaiting_kernel::prepare_awaiting_schedule(register_timer, ask)
+    awaiting_kernel::record_timer_ask_boundary(sequence)
 }
 
 } // verus!
