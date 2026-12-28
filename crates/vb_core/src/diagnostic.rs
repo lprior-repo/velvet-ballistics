@@ -992,6 +992,14 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    pub(crate) const fn codes(code: SymbolicCode) -> (SymbolicCode, DiagnosticCode) {
+        let numeric = match code.as_diagnostic_code() {
+            Some(nc) => nc,
+            None => DiagnosticCode::new(0x1309),
+        };
+        (code, numeric)
+    }
+
     #[must_use]
     pub fn new(
         code: SymbolicCode,
@@ -1000,10 +1008,7 @@ impl Diagnostic {
         span: Span,
         source_file: Option<Box<str>>,
     ) -> Self {
-        let numeric_code = match code.as_diagnostic_code() {
-            Some(nc) => nc,
-            None => DiagnosticCode::new(0x1309),
-        };
+        let (code, numeric_code) = Self::codes(code);
         Self {
             code,
             numeric_code,

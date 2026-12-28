@@ -87,6 +87,8 @@ vb_core	ids::kani_shard_index_bounds::shard_index_bounded	316.48	no	default
 vb_core	ids::kani_shard_index_bounds::shard_index_cover_boundaries	0.704	no	default
 vb_core	ids::kani_shard_index_bounds::shard_index_u64_max	0.904	no	z3
 vb_core	kani::kani_determinism::harnesses::kani_symbolic_code_consistency	0.463	no	default
+vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_constructor_consistency	1.144	no	default
+vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_no_mismatch	0.749	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_all_constants	964.11	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_boundary_anchors	0.087	no	default
 vb_core	kani::kani_registry_bijection::harnesses::kani_registry_nonzero	428.82	no	default
