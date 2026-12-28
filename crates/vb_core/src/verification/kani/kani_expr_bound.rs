@@ -144,9 +144,10 @@ fn harness_all_unary_ops_valid() {
     }
 }
 
-// At most 18 iterations in the longest loop, plus its exit check.
+// A symbolic index ranges over all 18 operators. Production traverses
+// two loads and the selected operator, followed by the loop exit.
 #[kani::proof]
-#[kani::unwind(19)]
+#[kani::unwind(4)]
 fn harness_all_binary_ops_valid() {
     let binary_ops = [
         ExprOp::Eq,
@@ -168,19 +169,18 @@ fn harness_all_binary_ops_valid() {
         ExprOp::Append,
         ExprOp::Merge,
     ];
-    for op in binary_ops {
-        let ops = [
-            ExprOp::LoadSlot(SlotIdx::new(0)),
-            ExprOp::LoadSlot(SlotIdx::new(1)),
-            op,
-        ];
-        let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
-        kani::assert(result.is_ok(), "binary op should be valid");
-        kani::assert(
-            matches!(result, Ok(2)),
-            "binary op should require stack of 2",
-        );
-    }
+    let op = binary_ops[kani::any::<usize>() % binary_ops.len()];
+    let ops = [
+        ExprOp::LoadSlot(SlotIdx::new(0)),
+        ExprOp::LoadSlot(SlotIdx::new(1)),
+        op,
+    ];
+    let result = check_expr_stack_bound(&ops, MAX_EXPRESSION_STACK);
+    kani::assert(result.is_ok(), "binary op should be valid");
+    kani::assert(
+        matches!(result, Ok(2)),
+        "binary op should require stack of 2",
+    );
 }
 
 // At most 3 iterations in the longest loop, plus its exit check.
