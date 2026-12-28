@@ -1179,6 +1179,11 @@ verus_registry:
     verus: verification/verus/loop_guards.rs
     production: crates/vb_runtime/src/engine/drive/loop_guards.rs
 
+  - id: PO-VERUS-254
+    description: "Aliased slots emit once and loop body evidence stops at a done or foreign destination"
+    verus: verification/verus/evidence_route.rs
+    production: crates/vb_runtime/src/engine/drive/evidence_route.rs
+
   - id: PO-VERUS-081
     description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
     verus: verification/verus/collect_pages.rs
