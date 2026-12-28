@@ -242,7 +242,7 @@ verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account
 verify_kernel ticket_authority vb_runtime/src/shard/mod.rs vb_runtime/src/shard/ticket_kernel.rs \
     ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt serve stale_is_behind
 verify_kernel queue_room vb_storage/src/queue/writer.rs vb_storage/src/queue/writer/pending_room.rs \
-    pending_room::hold pending_room::retire pending_room::places serve
+    pending_room::hold pending_room::retire pending_room::places pending_room::charge_batch serve reserve
 verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/window.rs \
     window::moment one_outcome no_deadline_no_decision
 verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/engine/retry_math/backoff.rs \

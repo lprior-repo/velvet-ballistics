@@ -105,8 +105,8 @@ impl JournalWriterQueue {
         input_bytes: u64,
         event_count: NonZeroUsize,
     ) -> Result<u64, JournalError> {
-        let record_bytes = total_batch_record_bytes(events, self.max_event_payload_bytes)?
-            .and_then(|bytes| bytes.checked_add(input_bytes));
+        let records = total_batch_record_bytes(events, self.max_event_payload_bytes)?;
+        let record_bytes = super::pending_room::charge_batch(records, input_bytes);
         super::require_places(state.pending.len(), event_count.get(), self.capacity)?;
         record_bytes.ok_or(JournalError::JournalBatchBytesExceeded {
             attempted: u64::MAX,
@@ -215,7 +215,7 @@ fn total_batch_record_bytes(
 ) -> Result<Option<u64>, JournalError> {
     events.iter().try_fold(Some(0_u64), |total, event| {
         let record_bytes = super::check_event_payload_size(event, max_payload_bytes)?;
-        Ok(total.and_then(|current| current.checked_add(record_bytes)))
+        Ok(super::pending_room::charge_batch(total, record_bytes))
     })
 }
 

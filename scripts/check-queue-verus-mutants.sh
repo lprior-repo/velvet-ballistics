@@ -146,6 +146,8 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant queue_room vb_storage/src/queue/writer/pending_room.rs \
+    'Some(bytes) => bytes.checked_add(row),' 'Some(bytes) => Some(bytes.saturating_add(row)),' 'a saturated charge hides overflow'
 kernel_mutant status_byte vb_storage/src/status_byte.rs \
     '        _ => Header::Unknown(byte),' '        _ => Header::Finished,' 'unknown header becomes terminal'
 kernel_mutant status_byte vb_storage/src/status_byte.rs \
@@ -413,6 +415,10 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(records, input_bytes)' 'charge_batch(records, 0)' \
+    checked_batch_bytes 'retained inputs are free'
+caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(total, record_bytes)' 'charge_batch(Some(0), record_bytes)' \
+    total_batch_record_bytes 'only the last row is billed'
 caller_mutant vb_storage/src/records/status.rs 'return RunHeaderStatusClass::Unknown(raw)' 'return RunHeaderStatusClass::Unknown(0)' classify 'discard unrecognized status'
 caller_mutant vb_storage/src/types/keys.rs 'matches!(self, Self::Other(_)),' 'false,' to_u8_checked 'permit custom state to impersonate submitted'
 caller_mutant vb_storage/src/keys/shape.rs 'key_guard::usable_run(run.get())' 'key_guard::usable_run(1)' require_non_zero_run 'zero-run key is emitted'

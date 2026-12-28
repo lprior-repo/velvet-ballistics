@@ -1025,7 +1025,7 @@ verus_registry:
     production: crates/vb_runtime/src/shard/ticket_kernel.rs
 
   - id: PO-VERUS-058
-    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. The size of one record is the caller's input."
+    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. Batches include every record and retained inputs, rejecting overflow. Each record size is a caller input."
     verus: verification/verus/queue_room.rs
     production: crates/vb_storage/src/queue/writer/pending_room.rs
 
