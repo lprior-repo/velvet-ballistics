@@ -1249,6 +1249,11 @@ verus_registry:
     verus: verification/verus/trim_scope.rs
     production: crates/vb_storage/src/keys/trim_scope.rs
 
+  - id: PO-VERUS-206
+    description: "Header and secondary index reads reject another owner before reporting mismatched fields"
+    verus: verification/verus/index_identity.rs
+    production: crates/vb_storage/src/index_identity.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs

@@ -73,16 +73,19 @@ pub(crate) fn action_value(action: ActionId, run: RunId) -> Result<Vec<u8>, Jour
     )
 }
 
+use crate::index_identity::{self, Identity};
+
 pub(crate) fn read_status(
     bytes: &[u8],
     state: IndexStatusState,
     run: RunId,
 ) -> Result<IndexStatusRecord, JournalError> {
     let record = decode::<IndexStatusRecord>(bytes, run)?;
-    if record.run_id != run {
+    // Check the owner before the fallible custom-byte conversion.
+    if !index_identity::same_owner(record.run_id.get(), run.get()) {
         return Err(mismatch(KEYSPACE_INDEX_STATUS, "run_id"));
     }
-    if record.state != state.to_u8_checked()? {
+    if !index_identity::same_field(u64::from(record.state), u64::from(state.to_u8_checked()?)) {
         return Err(mismatch(KEYSPACE_INDEX_STATUS, "state"));
     }
     Ok(record)
@@ -94,13 +97,16 @@ pub(crate) fn read_workflow(
     run: RunId,
 ) -> Result<IndexWorkflowRecord, JournalError> {
     let record = decode::<IndexWorkflowRecord>(bytes, run)?;
-    if record.run_id != run {
-        return Err(mismatch(KEYSPACE_INDEX_WORKFLOW, "run_id"));
+    match index_identity::identify(
+        record.run_id.get(),
+        run.get(),
+        u64::from(record.workflow_id.get()),
+        u64::from(workflow.get()),
+    ) {
+        Identity::WrongRun => Err(mismatch(KEYSPACE_INDEX_WORKFLOW, "run_id")),
+        Identity::WrongField => Err(mismatch(KEYSPACE_INDEX_WORKFLOW, "workflow_id")),
+        Identity::Exact => Ok(record),
     }
-    if record.workflow_id != workflow {
-        return Err(mismatch(KEYSPACE_INDEX_WORKFLOW, "workflow_id"));
-    }
-    Ok(record)
 }
 
 pub(crate) fn read_action(
@@ -109,11 +115,14 @@ pub(crate) fn read_action(
     run: RunId,
 ) -> Result<IndexActionRecord, JournalError> {
     let record = decode::<IndexActionRecord>(bytes, run)?;
-    if record.run_id != run {
-        return Err(mismatch(KEYSPACE_INDEX_ACTION, "run_id"));
+    match index_identity::identify(
+        record.run_id.get(),
+        run.get(),
+        u64::from(record.action_id.get()),
+        u64::from(action.get()),
+    ) {
+        Identity::WrongRun => Err(mismatch(KEYSPACE_INDEX_ACTION, "run_id")),
+        Identity::WrongField => Err(mismatch(KEYSPACE_INDEX_ACTION, "action_id")),
+        Identity::Exact => Ok(record),
     }
-    if record.action_id != action {
-        return Err(mismatch(KEYSPACE_INDEX_ACTION, "action_id"));
-    }
-    Ok(record)
 }

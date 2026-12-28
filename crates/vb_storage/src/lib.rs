@@ -34,6 +34,7 @@ pub mod error;
 pub mod events;
 pub mod executor;
 pub mod headers;
+mod index_identity;
 mod index_records;
 pub mod indexes;
 pub mod inputs;

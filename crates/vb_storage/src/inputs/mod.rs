@@ -175,7 +175,7 @@ impl FjallJournal {
             MAGIC_INDEX_RECORD,
             MAX_RUN_INPUT_BYTES,
             |_, record: &RunInputsRecord| {
-                if record.run == run {
+                if crate::index_identity::same_owner(record.run.get(), run.get()) {
                     Ok(())
                 } else {
                     Err(JournalError::WrongRun {

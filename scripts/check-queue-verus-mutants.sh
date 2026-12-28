@@ -146,6 +146,10 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant index_identity vb_storage/src/index_identity.rs \
+    '    owner == run' '    owner >= run' 'accept later owners'
+kernel_mutant index_identity vb_storage/src/index_identity.rs \
+    '    actual == expected' '    actual >= expected' 'accept larger fields'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -393,6 +397,11 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_storage/src/index_records.rs 'u64::from(record.state)' '0' read_status 'forget the stored status'
+caller_mutant vb_storage/src/index_records.rs 'u64::from(record.workflow_id.get())' '0' read_workflow 'forget the stored workflow'
+caller_mutant vb_storage/src/index_records.rs 'u64::from(record.action_id.get())' '0' read_action 'forget the stored action'
+caller_mutant vb_storage/src/headers.rs 'run.get(), envelope.sequence, run.get()' 'run.get(), run.get(), run.get()' validate_run_header_read 'ignore header sequence'
+caller_mutant vb_storage/src/inputs/mod.rs 'same_owner(record.run.get(), run.get())' 'same_owner(run.get(), run.get())' run_inputs 'foreign scalar record passes'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'
