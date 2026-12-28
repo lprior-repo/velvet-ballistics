@@ -16,14 +16,14 @@ fn validate_page_bound(page_size: usize, limit: u32) -> Result<(), EngineError> 
         .ok_or(EngineError::CollectPageLimitExceeded)
 }
 
-fn copy_page_range(
+pub(super) fn copy_page_range(
     items: &[SlotValue],
     start: usize,
     page_size: usize,
 ) -> Result<Box<[SlotValue]>, EngineError> {
     let source = page_kernel::page_end(start, page_size, items.len())
         .and_then(|end| items.get(start..end))
-        .ok_or(EngineError::InternalInvariantViolation {
+        .ok_or_else(|| EngineError::InternalInvariantViolation {
             reason: "collect cursor beyond item count".into(),
         })?;
     let mut page = Vec::new();
