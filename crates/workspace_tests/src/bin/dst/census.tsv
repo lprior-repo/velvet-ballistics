@@ -54,7 +54,7 @@ vb_runtime/engine/jitter.rs	uncovered	-	-	the replay that this row used to name,
 vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	6	8b1ad2ccf24c3462
 vb_runtime/frame_pool.rs	uncovered	-	-	the replay that this row used to name, frame::reuse_model::frame_reuse_replays_tlc_edges, was measured and never enters these functions	4	56f04276e7097031
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
-vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
+vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	5	c78da91356b44cf5
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
 vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
 vb_runtime/primitives/for_each	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	8	8202bb5c72f04923
@@ -70,7 +70,6 @@ vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::ac
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
 vb_runtime/runtime/construction.rs	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	1	6fc70486d4dcae67
 vb_runtime/runtime/quota_api.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	2	5e2dfdf43efb56be
-vb_runtime/runtime/registered_executor	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts, was measured and never enters these functions	1	5bcc140c35cb7717
 vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	a8eb1e9a65a35d0b
 vb_runtime/runtime/shutdown	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes, was measured and never enters these functions	2	dd3b49e0df59e3ed
 vb_runtime/runtime/submission.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands, was measured and never enters these functions	1	f99ea14d06ac02c2
@@ -80,14 +79,14 @@ vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::c
 vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	2988cd19a8dee9a8
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	4	7d457c9d08cb0f5d
-vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	61	df21ec910a74b37f
+vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	50	5f29c96be59ad3b6
 vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	5e5614b6cd1e3d5e
 vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	326a5e33857d223e
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	6ef08bec642b50a4
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	67	13ac6a605162ac4f
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	47	011789b5338b121c
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	6	fea8cbce90d64da2
@@ -485,3 +484,42 @@ vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a
 vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
 velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
 velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
+vb_runtime/shard/impl_parts/chunk_001/dispatch_gates.rs::Shard::dispatch_bound_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	54ec4d68cced6d35
+vb_runtime/shard/impl_parts/chunk_001/dispatch_gates.rs::Shard::dispatch_legacy_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	c08ff57d3e7e1797
+vb_runtime/shard/impl_parts/gate_bound.rs::Shard::append_bound_gate_failure_strict	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	afda69c427fcbb14
+vb_runtime/shard/impl_parts/gate_bound.rs::Shard::append_gate_decision_bound_strict	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	4fd243e9329995c1
+vb_runtime/shard/impl_parts/gate_bound.rs::Shard::append_gate_opened_bound_record	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	a4e1d687c7a2d2ec
+vb_runtime/shard/impl_parts/gate_bound.rs::Shard::append_gate_opened_bound_strict	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	6eaa3d5701f4efb0
+vb_runtime/shard/impl_parts/gate_decision.rs::Shard::append_gate_decision_strict	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	b9448638c0f6e653
+vb_runtime/shard/impl_parts/gate_decision.rs::Shard::append_gate_failure	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	d0bacc99455682e4
+vb_runtime/shard/impl_parts/gate_decision.rs::Shard::append_legacy_gate_failure_strict	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	7176dbb36b696414
+vb_runtime/shard/impl_parts/gate_opened.rs::Shard::append_gate_opened_record	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	b220d3e27940ef93
+vb_runtime/shard/impl_parts/gate_opened.rs::Shard::append_gate_opened_strict	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	f71e6418464b01fb
+vb_runtime/shard/lifecycle/gate_recovery.rs::RecoveredGates::prepare	excluded	-	-	Checks recovered gates against the run boundary and reserves capacity; no run, journal or open-gate entry is written here	1	f549de8187094106
+vb_runtime/shard/lifecycle/gate_recovery.rs::RecoveredGates::publish	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	07d25d3b250cf676
+vb_runtime/shard/lifecycle/gate_recovery.rs::RecoveredGates::reserve_slots	excluded	-	-	Reserves allocation only and adds no entry; called from prepare	1	86e59a26f65e3889
+vb_runtime/shard/lifecycle/gate_registry.rs::Shard::reserve_open_gate_slot	excluded	-	-	Checks the total open-gate count against max_open_gates and reserves capacity; adds no entry	1	62037620b2b9f33f
+vb_runtime/shard/lifecycle/gate_restore.rs::GatePreflight < 'a >::validate	excluded	-	-	Duplicate and capacity check that inserts into a local preflight set; no shard map is written	1	b6851408570d4154
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::apply_gate_decision_effects	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	74616eb426d20865
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::escalate_timed_out_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	dc883469426cdcab
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::fail_gate_run	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	6e3a232ad85ca4f4
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::fail_legacy_gate_run	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	972baca584353132
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::open_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	a31801a75ebaf546
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::open_legacy_gate_for	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	363cbe09b50ab60a
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::resume_when_no_gate_is_open	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	d50b35cc1c6070df
+vb_runtime/shard/lifecycle/gate_submission.rs::Shard::submit_gate_decision	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	7c0c6de124373225
+vb_runtime/shard/lifecycle/gate_submission_bound/decision.rs::Shard::apply_bound_gate_decision_effects	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	37dbaf950add9f69
+vb_runtime/shard/lifecycle/gate_submission_bound/decision.rs::Shard::escalate_timed_out_bound_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	cd9229ae90d2679e
+vb_runtime/shard/lifecycle/gate_submission_bound/decision.rs::Shard::fail_bound_gate_run	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	9241be87b3f3bee7
+vb_runtime/shard/lifecycle/gate_submission_bound/decision.rs::Shard::open_bound_gate_for_decision	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	b9f8316d046eb31c
+vb_runtime/shard/lifecycle/gate_submission_bound/decision.rs::Shard::submit_bound_gate_decision	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	986769554c9659ff
+vb_runtime/shard/lifecycle/gate_submission_bound/open.rs::Shard::open_bound_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	95223069edc09024
+vb_runtime/shard/lifecycle/gate_submission_bound/open.rs::Shard::register_open_bound_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	a2d77f83fc1a1672
+vb_runtime/manual_gate/bound_recovery.rs::BoundLedger::admit_decision	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	73fc97016e9fa21b
+vb_runtime/manual_gate/bound_recovery.rs::BoundLedger::close_failed_run	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	1a702f222feb237c
+vb_runtime/manual_gate/bound_recovery.rs::BoundLedger::open_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	ae450521b33d3ff5
+vb_runtime/manual_gate/bound_recovery.rs::BoundLedger::record_bound_receipt	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	96135cbb9e7d6441
+vb_runtime/manual_gate/bound_recovery.rs::apply_bound_outcome	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	cddc491d6ab49ea0
+vb_runtime/manual_gate/replay.rs::apply_recovery_decision	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	6c7da73b42f5d8e7
+vb_runtime/manual_gate/replay.rs::insert_open_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	d6de23b81804b1fd
+vb_runtime/runtime/registered_executor/gate_authority/pending_ticket.rs::advance_pending_ticket	bound	PendingTicket	runtime::registered_executor::gate_authority::pending_replay::pending_ticket_replays_tlc_scan	-	1	5bcc140c35cb7717
