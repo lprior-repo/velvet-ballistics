@@ -178,3 +178,16 @@ fn non_concurrent_kind_invalid_shape() {
     let res = group_frame_peak(owner(), &kind, &[], 10);
     assert_eq!(res, Err(FrameBoundError::InvalidShape { owner: owner() }));
 }
+
+#[test]
+fn simultaneous_children_cost_more_than_sequential_roots() {
+    let children = [3u16, 7];
+    let sequential = children.into_iter().fold(0, peak_policy::peak);
+    let simultaneous = group_frame_peak(owner(), &branches(false), &children, 2);
+    assert_eq!(sequential, 7);
+    assert_eq!(simultaneous, Ok(11));
+    assert!(compile_limits::positive(u64::from(sequential)));
+    assert!(compile_limits::fits_count(children.len(), 2));
+    assert!(peak_policy::accounted(false, false));
+    assert!(!peak_policy::accounted(true, false));
+}

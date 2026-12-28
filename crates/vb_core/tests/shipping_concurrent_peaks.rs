@@ -211,3 +211,31 @@ fn invalid_branch_entry_mismatch() -> Result<(), PeakError> {
     require_equal(analyze(&parts, &regions), Err(PeakError::InvalidLayout))?;
     Ok(())
 }
+
+#[test]
+fn nested_starts_route_only_through_distinct_lanes() -> Result<(), PeakError> {
+    let (parts, regions) = nested(8, 4);
+    for group in regions {
+        let node = parts
+            .nodes
+            .get(group.owner.as_usize())
+            .ok_or(PeakError::InvalidLayout)?;
+        require_equal(
+            pair_policy::plain(
+                node.output.slot().is_some(),
+                node.retry.is_some(),
+                node.routing.next.step().is_some(),
+            ),
+            true,
+        )?;
+        require_equal(compile_limits::positive(u64::from(group.capacity)), true)?;
+        require_equal(target_policy::routed(group.lanes.len(), false), true)?;
+        for lane in group.lanes {
+            require_equal(
+                target_policy::distinct(lane.entry.get(), group.join.get()),
+                true,
+            )?;
+        }
+    }
+    Ok(())
+}
