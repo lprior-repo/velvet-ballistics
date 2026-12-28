@@ -34,7 +34,7 @@ vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_reset_pre
 vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_take_preserves_other_entries_and_pending	18.253	no	default
 vb_core	engine::run_loop::bounded_step_dispatch	472.85	no	default
 vb_core	engine::signals::step_budget_transition	1.23	no	default
-vb_core	frame::checked_frame_write	248.6	no	default
+vb_core	frame::checked_frame_write	7.979	no	default
 vb_core	frame::checked_pc_assignment	32.446	no	default
 vb_core	frame::execution_charge	11.346	no	default
 vb_core	frame::parallel_in_flight_kani::add_parallel_in_flight_no_panic	8.502	no	default
