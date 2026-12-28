@@ -367,7 +367,7 @@ vb_runtime	primitives::collect::kani_collect_verification::collect_prefix_preser
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	55.05	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_attempt_reentry	50.43	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_check_reentry	60.82	no	default
-vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_append_before_insert	76.25	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_append_before_insert	0.054	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_journal_monotonicity	5.65	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
@@ -406,9 +406,9 @@ vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir
 vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	103.16	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	0.09	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_before_drive	0.08	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	63.16	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	0.063	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_apply_state_transitions	0.302	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_drive_failure_preserves_journal	48.33	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_drive_failure_preserves_journal	0.206	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	0.08	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	0.04	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no	default
