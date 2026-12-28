@@ -20,7 +20,7 @@ pub(super) fn validate_branch_route(
     branch_count: usize,
     otherwise: Option<StepIdx>,
 ) -> Result<(), WorkflowError> {
-    if branch_count == 0 && otherwise.is_none() {
+    if !super::target_policy::routed(branch_count, otherwise.is_some()) {
         Err(WorkflowError::EmptyBranchTable)
     } else {
         Ok(())
@@ -35,7 +35,7 @@ pub(super) fn validate_optional_step(
 }
 
 pub(super) fn validate_expr(expr: ExprIdx, expression_count: usize) -> Result<(), WorkflowError> {
-    if expr.as_usize() < expression_count {
+    if super::target_policy::available(expr.as_usize(), expression_count) {
         Ok(())
     } else {
         Err(WorkflowError::Expression(CoreError::ExprOutOfBounds {
@@ -45,7 +45,7 @@ pub(super) fn validate_expr(expr: ExprIdx, expression_count: usize) -> Result<()
 }
 
 pub(super) fn validate_step(step: StepIdx, node_count: usize) -> Result<(), WorkflowError> {
-    if step.as_usize() < node_count {
+    if super::target_policy::available(step.as_usize(), node_count) {
         Ok(())
     } else {
         Err(WorkflowError::StepOutOfBounds { step })
@@ -53,7 +53,7 @@ pub(super) fn validate_step(step: StepIdx, node_count: usize) -> Result<(), Work
 }
 
 pub(super) fn validate_slot(slot: SlotIdx, slot_count: u16) -> Result<(), WorkflowError> {
-    if slot.as_usize() < usize::from(slot_count) {
+    if super::target_policy::available(slot.as_usize(), usize::from(slot_count)) {
         Ok(())
     } else {
         Err(WorkflowError::SlotOutOfBounds { slot })
@@ -61,7 +61,7 @@ pub(super) fn validate_slot(slot: SlotIdx, slot_count: u16) -> Result<(), Workfl
 }
 
 pub(super) fn validate_const(constant: ConstIdx, const_count: usize) -> Result<(), WorkflowError> {
-    if constant.as_usize() < const_count {
+    if super::target_policy::available(constant.as_usize(), const_count) {
         Ok(())
     } else {
         Err(WorkflowError::ConstOutOfBounds { constant })
@@ -105,7 +105,7 @@ pub(super) fn validate_accessor(
     accessor: AccessorIdx,
     accessor_count: usize,
 ) -> Result<(), WorkflowError> {
-    if accessor.as_usize() < accessor_count {
+    if super::target_policy::available(accessor.as_usize(), accessor_count) {
         Ok(())
     } else {
         Err(WorkflowError::Expression(

@@ -1,0 +1,254 @@
+file	function	assignment	decision	disposition	evidence_or_boundary
+crates/vb_core/src/action/name.rs	ActionName::new	prove (Verus)	action_name_is_valid	bound caller	name_rules
+crates/vb_core/src/action/name.rs	ActionName::validate_stored	prove (Verus)	action_name_is_valid	bound caller	name_rules
+crates/vb_core/src/action/ticket.rs	ActionTicket::same_invocation	prove (Verus)	same_action_invocation	bound caller	ticket_match
+crates/vb_core/src/action/ticket.rs	action_ticket_has_valid_key	prove (Verus)	action_ticket_key_is_valid	bound caller	ticket_match
+crates/vb_core/src/action/validation.rs	propagate_action_taint	prove (Verus)	action_output_taint	bound caller	action_secrecy
+crates/vb_core/src/action/validation.rs	validate_action_outcome	prove (Verus)	action_outcome_accepted	bound caller	action_bounds
+crates/vb_core/src/action/validation.rs	check_output_size_in_bounds	prove (Verus)	action_output_within_size_limit	bound caller	action_bounds
+crates/vb_core/src/action/validation.rs	check_output_slot_declared	prove (Verus)	action_output_slot_declared	bound caller	action_bounds
+crates/vb_core/src/engine/action_failure_route.rs	find_error_handler_for_failure	prove (Verus)	failure_error_route	bound caller	wrapped_step
+crates/vb_core/src/engine/choose.rs	choose_expr_branch_target	prove (Verus)	choose_branch_target	bound caller	operand_policy
+crates/vb_core/src/engine/choose.rs	choose_slot_branch_target	prove (Verus)	choose_branch_target	bound caller	operand_policy
+crates/vb_core/src/engine/expr_eval/ops_text_list.rs	eval_contains	prove (Verus)	expr_contains_result	bound caller	operand_bounds | Library membership and list lookup adapter. Empty needle: contains_empty_symbol_at_the_start.
+crates/vb_core/src/engine/expr_eval/ops_text_list.rs	eval_has	prove (Verus)	expr_has_result	bound caller	operand_bounds
+crates/vb_core/src/engine/expr_eval/ops_text_list.rs	value_is_empty	prove (Verus)	expr_empty_result	bound caller	operand_bounds
+crates/vb_core/src/engine/expr_eval/stack.rs	ExprStack::new	prove (Verus)	expr_stack_capacity_limit	bound caller	operand_bounds
+crates/vb_core/src/engine/expr_eval/stack.rs	ExprStack::result_taint	prove (Verus)	expr_result_taint	bound caller	operand_bounds
+crates/vb_core/src/engine/step/action_lifecycle.rs	validate_suspended_ticket	prove (Verus)	resume_ticket_matches_suspension	bound caller	ticket_match
+crates/vb_core/src/engine/step/action_lifecycle.rs	validate_contract_output_slot	prove (Verus)	contract_declares_output_slot	bound caller	action_bounds
+crates/vb_core/src/engine/step/action_lifecycle.rs	resolve_completion_context	prove (Verus)	action_completion_context	bound caller	action_bounds
+crates/vb_core/src/engine/step/action_lifecycle.rs	resolve_action_resume	prove (Verus)	resume_target_step	bound caller	ticket_match
+crates/vb_core/src/engine/step/action_lifecycle.rs	validate_next_step	prove (Verus)	next_step_in_program	bound caller	action_bounds
+crates/vb_core/src/engine/step/action_lifecycle.rs	validate_can_increment	prove (Verus)	executed_counter_can_increment	bound caller	action_bounds
+crates/vb_core/src/engine/step/action_lifecycle/validation.rs	validate_resume_ticket	prove (Verus)	resume_ticket_matches_run_pc	bound caller	ticket_match
+crates/vb_core/src/engine/step/action_lifecycle/validation.rs	validate_ticket_shape	prove (Verus)	ticket_shape_valid	bound caller	ticket_match
+crates/vb_core/src/engine/step/action_lifecycle/validation.rs	validate_payload_limit	prove (Verus)	resume_payload_within_limit	bound caller	action_bounds
+crates/vb_core/src/engine/suspension.rs	validate_ask_inputs	prove (Verus)	ask_inputs_valid	bound caller	operand_policy
+crates/vb_core/src/frame/checkpoint.rs	RunFrame::from_checkpoint_v1	prove (Verus)	checkpoint_frame_valid	bound caller	value_bounds
+crates/vb_core/src/frame/parts/impl_001_construct.rs	validate_frame_dimensions	prove (Verus)	frame_dimensions_fit	bound caller	run_frame_invariant
+crates/vb_core/src/frame/parts/impl_003_slots_taints.rs	read_taint_cell	prove (Verus)	slot_read_taint	bound caller	taint_read
+crates/vb_core/src/frame/parts/impl_004_state_machines.rs	RunFrame::write_step_state	prove (Verus)	step_state_transition_allowed	adapter	Checked state lookup then transition::mark (frame_marks). Maps false to an invariant error.
+crates/vb_core/src/value/finite.rs	FiniteF64::new	prove (Verus)	number_is_finite	bound caller	finite_bits
+crates/vb_core/src/value_store.rs	ValueStore::check_arena_cap	prove (Verus)	value_arena_capacity	bound caller	value_store_invariant
+crates/vb_core/src/value_store/blobs.rs	next_blob_id	prove (Verus)	blob_id_is_next_index	property	next_ids_do_not_truncate
+crates/vb_core/src/value_store/blobs.rs	validate_blob_len	prove (Verus)	blob_bytes_per_value_limit	bound caller	value_bounds
+crates/vb_core/src/value_store/checkpoint.rs	validate_value_reference	prove (Verus)	value_reference_in_checkpoint	bound caller	value_bounds
+crates/vb_core/src/value_store/list_ops.rs	ValueStore::list_items_with_taint	prove (Verus)	list_item_taints_aligned	bound caller	value_bounds
+crates/vb_core/src/value_store/lists.rs	next_list_id	prove (Verus)	list_id_is_next_index	property	next_ids_do_not_truncate
+crates/vb_core/src/value_store/lists.rs	validate_list_len	prove (Verus)	list_items_per_value_limit	bound caller	value_bounds
+crates/vb_core/src/value_store/objects.rs	validate_object_len	prove (Verus)	object_fields_per_value_limit	bound caller	value_bounds
+crates/vb_core/src/value_store/symbols.rs	validate_symbol_len	prove (Verus)	symbol_bytes_per_value_limit	bound caller	value_bounds
+crates/vb_core/src/value_store/transport/budget.rs	CheckpointTransportBudget::new	prove (Verus)	transport_budget_limits_valid	bound caller	value_bounds
+crates/vb_core/src/value_store/transport/cursor.rs	CheckpointWireCursor::length	prove (Verus)	wire_length_within_bound	bound caller	value_bounds
+crates/vb_core/src/value_store/transport/cursor.rs	CheckpointWireCursor::matching	prove (Verus)	wire_authority_matches	bound caller	value_bounds | Exact byte equality exercised by authority_prefix_consumption.
+crates/vb_runtime/src/action.rs	ActionRegistry::resolve_compile_time	prove (Verus)	action_id_resolves_to_registered_contract	bound caller	dispatch_guard
+crates/vb_runtime/src/action.rs	ActionRegistry::resolve_by_name	prove (Verus)	action_name_resolves_to_contract	bound caller	dispatch_guard
+crates/vb_runtime/src/action.rs	validate_input_bytes	prove (Verus)	action_input_within_limit	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/action/mod.rs	resolve_registry_contract	prove (Verus)	action_id_resolves_to_registered_contract	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/action/mod.rs	validate_action_input	prove (Verus)	deterministic_action_input_is_clean	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/action/mod.rs	validate_output_taint	prove (Verus)	action_output_taint	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/action/mod.rs	execute_do_without_contract	prove (Verus)	do_without_contract_refused	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/action/mod.rs	execute_retry_check	prove (Verus)	retry_attempts_left	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/action/mod.rs	resolve_contract	prove (Verus)	action_id_resolves_to_registered_contract	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/drive/actions.rs	emit_slot_evidence	prove (Verus)	slot_evidence_targets	bound caller	evidence_route
+crates/vb_runtime/src/engine/drive/actions.rs	compute_max_parallel_in_flight	prove (Verus)	max_parallel_in_flight	adapter	Delegates to vb_core::budget and translates errors. No second budget calculation.
+crates/vb_runtime/src/engine/drive/loop_control_evidence.rs	classify_for_each	prove (Verus)	loop_evidence_destinations	bound caller	evidence_route
+crates/vb_runtime/src/engine/drive/loop_rearm.rs	check_region	prove (Verus)	loop_region_matches_control	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_rearm.rs	loop_body_rearm	prove (Verus)	loop_rearm_allowed	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_rearm.rs	validate_activation	prove (Verus)	validate_activation	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_rearm/nested.rs	validate_nested_region	prove (Verus)	validate_nested_region	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_rearm/nested.rs	validate_together_completion	prove (Verus)	validate_together_completion	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_step/first_success_error.rs	route_resumed_first_success_error	prove (Verus)	route_resumed_first_success_error	bound caller	lane_owner
+crates/vb_runtime/src/engine/drive/reduce_evidence.rs	classify_reduce_node	prove (Verus)	classify_reduce_node	bound caller	evidence_route | Node variant dispatch to reduce evidence adapters.
+crates/vb_runtime/src/engine/drive/transitions.rs	owned_continuation_rearm	prove (Verus)	loop_body_rearm_on_continuation	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/transitions.rs	signal_is_success	prove (Verus)	signal_counts_as_success	bound caller	step_route
+crates/vb_runtime/src/engine/execute/budget.rs	read_policy_taint	prove (Verus)	policy_taint_default	bound caller	taint_read
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	item_value	prove (Verus)	item_taint_inherited	bound caller	lane_limits | Typed list lookup and taint retrieval, not a proof of storage.
+crates/vb_runtime/src/engine/execute/dispatch.rs	execute_node_with_policy	prove (Verus)	execute_node_with_policy	bound caller	step_route
+crates/vb_runtime/src/engine/execute/handlers_concurrent/fixed.rs	fixed_group	prove (Verus)	fixed_group	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs	run_lane	prove (Verus)	run_lane	bound caller	lane_owner
+crates/vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs	lane_end	prove (Verus)	lane_end	bound caller	lane_owner
+crates/vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs	lane_value	prove (Verus)	lane_result_taint	bound caller	lane_owner | Optional result slot read or Null/Clean default.
+crates/vb_runtime/src/engine/execute/handlers_concurrent_foreach/complete_lane.rs	lane_value	prove (Verus)	lane_result_taint	bound caller	lane_owner | Optional result slot read or Null/Clean default.
+crates/vb_runtime/src/engine/execute/handlers_concurrent_foreach/start.rs	start	prove (Verus)	start	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/handlers_suspend.rs	execute_context_action	prove (Verus)	action_contract_enforced	bound caller	step_route
+crates/vb_runtime/src/engine/helpers.rs	engine_signal	prove (Verus)	finished_signal_taint	adapter	Variant adapter. Finished injects Clean and Unknown returns an error. No numeric or state predicate.
+crates/vb_runtime/src/engine/retry_math.rs	RetryPolicy::initial_cursor	prove (Verus)	initial_cursor	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/retry_math.rs	RetryPolicy::next_cursor	prove (Verus)	next_cursor	bound caller	retry_backoff
+crates/vb_runtime/src/engine/signal.rs	runtime_from_core	prove (Verus)	runtime_from_core	adapter	Variant adapter. Drops Finished taint and creates a placeholder AwaitingAction ticket. Not an inverse of engine_signal.
+crates/vb_runtime/src/primitives/collect/execute.rs	collect_next_with_policy	prove (Verus)	collect_next_with_policy	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/execute_helpers.rs	finish_collect_start	prove (Verus)	finish_collect_start	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/helpers.rs	check_time_limit	prove (Verus)	check_time_limit	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/helpers.rs	page_size_from	prove (Verus)	collect_page_size_valid	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/helpers.rs	validate_collect_state	prove (Verus)	validate_collect_state	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::require_current_page	prove (Verus)	require_current_page	bound caller	collect_identity
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::hydrate_extra_with_context	prove (Verus)	hydrate_extra_with_context	bound caller	collect_identity
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::hydrate_journal_event	prove (Verus)	hydrate_journal_event	bound caller	collect_identity
+crates/vb_runtime/src/primitives/for_each.rs	prepare_for_each_advance	prove (Verus)	prepare_for_each_advance	bound caller	iteration_bounds
+crates/vb_runtime/src/primitives/for_each/start.rs	for_each_start_with_request	prove (Verus)	for_each_start_with_request	bound caller	iteration_bounds
+crates/vb_runtime/src/primitives/helpers/mod.rs	require_next_step	prove (Verus)	require_next_step	bound caller	branch_bounds
+crates/vb_runtime/src/primitives/reduce.rs	bounded_input	prove (Verus)	bounded_input	bound caller	iteration_bounds
+crates/vb_runtime/src/primitives/reduce.rs	prepare_reduce_advance	prove (Verus)	prepare_reduce_advance	bound caller	iteration_bounds
+crates/vb_runtime/src/primitives/reduce/start.rs	reduce_start_with_request	prove (Verus)	reduce_start_with_request	bound caller	iteration_bounds
+crates/vb_runtime/src/primitives/retry.rs	is_failure_retriable	prove (Verus)	is_failure_retriable	bound caller	step_route
+crates/vb_runtime/src/primitives/together.rs	together_branch	prove (Verus)	together_branch	bound caller	branch_bounds
+crates/vb_runtime/src/primitives/together/accumulator.rs	collect_join_result	prove (Verus)	collect_join_result	bound caller	branch_bounds
+crates/vb_runtime/src/primitives/wait_ask/mod.rs	wait_event	prove (Verus)	wait_event	bound caller	operand_policy
+crates/vb_core/src/engine/expr_eval/core.rs	next_expr_index	Kani, property test or fuzz	expr_op_index_advance	property	expression_successor
+crates/vb_core/src/engine/expr_eval/ops.rs	eval_div	Kani, property test or fuzz	none	property	integer_division_on_stack
+crates/vb_core/src/engine/expr_eval/ops_text_list.rs	length_of_value	Kani, property test or fuzz	expr_length_value	property	list_length_and_count
+crates/vb_core/src/engine/expr_eval/ops_text_list.rs	eval_count	Kani, property test or fuzz	expr_length_value	property	list_length_and_count
+crates/vb_core/src/engine/object_list.rs	next_object_field_index	Kani, property test or fuzz	object_field_index_advance	property	object_and_list_successors
+crates/vb_core/src/engine/object_list.rs	next_list_item_index	Kani, property test or fuzz	list_item_index_advance	property	object_and_list_successors
+crates/vb_core/src/engine/repeat.rs	encode_repeat_state	Kani, property test or fuzz	repeat_state_packing	property	repeat_wire_fields
+crates/vb_core/src/engine/repeat.rs	decode_repeat_state	Kani, property test or fuzz	repeat_state_packing	property	repeat_wire_fields
+crates/vb_core/src/engine/step/action_lifecycle/validation.rs	encoded_payload_len	Kani, property test or fuzz	resume_payload_length	property	reported_bytes_match_payload
+crates/vb_core/src/frame/parts/impl_001_construct.rs	try_frame_array	Kani, property test or fuzz	frame_array_allocation	property	frame_dimensions_and_distinct_writes
+crates/vb_core/src/frame/parts/impl_001_construct.rs	frame_arrays	Kani, property test or fuzz	frame_array_allocation	property	frame_dimensions_and_distinct_writes
+crates/vb_core/src/frame/parts/impl_003_slots_taints.rs	RunFrame::written_slot_count	Kani, property test or fuzz	total_slots_written	property	frame_dimensions_and_distinct_writes
+crates/vb_core/src/value/finite.rs	FiniteF64::serialize	Kani, property test or fuzz	finite_f64_round_trip	property	finite_wire_preserves_bits
+crates/vb_core/src/value_store.rs	checked_len_to_u64	Kani, property test or fuzz	length_as_u64_saturating	property	byte_totals_and_lengths
+crates/vb_core/src/value_store/deep_size.rs	add_size	Kani, property test or fuzz	deep_size_total	property	byte_totals_and_lengths
+crates/vb_core/src/value_store/deep_size.rs	len_to_u64	Kani, property test or fuzz	deep_size_total	property	byte_totals_and_lengths
+crates/vb_core/src/value_store/transport/cursor.rs	CheckpointWireCursor::taint	Kani, property test or fuzz	wire_taint_tag	property	checkpoint_tags_and_payload_consumption
+crates/vb_core/src/value_store/transport/cursor.rs	CheckpointWireCursor::value	Kani, property test or fuzz	wire_slot_value_tag	property	checkpoint_tags_and_payload_consumption
+crates/vb_runtime/src/action.rs	ActionRegistry::ensure_slot_capacity	Kani, property test or fuzz	registry_slot_growth	property	registry_slot_growth
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	lane_bound	Kani, property test or fuzz	-	property	lane_append_and_saturated_work_bound
+crates/vb_runtime/src/engine/execute/handlers.rs	read_attempt_from_slot	Kani, property test or fuzz	-	property	attempt_slot_domain
+crates/vb_runtime/src/engine/execute/handlers_concurrent_foreach/complete_lane.rs	append_lane_result	Kani, property test or fuzz	-	property	lane_append_and_saturated_work_bound
+crates/vb_runtime/src/engine/jitter.rs	scale_random	Kani, property test or fuzz	-	property	jitter_fixed_point_oracle
+crates/vb_runtime/src/engine/jitter.rs	jitter_delay_from_random	Kani, property test or fuzz	-	property	jitter_fixed_point_oracle
+crates/vb_runtime/src/engine/retry_math.rs	RetryPolicy::delay_after_valid_attempt	Kani, property test or fuzz	-	property	retry_delay_closed_form
+crates/vb_runtime/src/primitives/collect/finalization.rs	encode_finalization_extra	Kani, property test or fuzz	-	property	finalization_framing
+crates/vb_runtime/src/primitives/collect/finalization.rs	decode_finalization_extra	Kani, property test or fuzz	-	property	finalization_framing
+crates/vb_runtime/src/primitives/collect/helpers.rs	checked_add_usize	Kani, property test or fuzz	-	property	cursor_sum
+crates/vb_runtime/src/primitives/collect/hydration.rs	collect_page_from_event_value	Kani, property test or fuzz	-	property	page_wire_and_accounting
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::decode_hydrated_state	Kani, property test or fuzz	-	property	page_wire_and_accounting
+crates/vb_runtime/src/primitives/collect/states_helpers.rs	updated_pages_total	Kani, property test or fuzz	-	property	page_wire_and_accounting
+crates/vb_runtime/src/primitives/for_each.rs	decode_for_each_advance_state	Kani, property test or fuzz	-	property	iterator_tokens_and_empty_sentinel
+crates/vb_runtime/src/primitives/helpers/mod.rs	decode_iterator_state	Kani, property test or fuzz	-	property	iterator_tokens_and_empty_sentinel
+crates/vb_runtime/src/primitives/reduce.rs	advance_cursor	Kani, property test or fuzz	-	property	reduce_state_and_cursor_bounds
+crates/vb_runtime/src/primitives/reduce.rs	decode_reduce_advance_state	Kani, property test or fuzz	-	property	reduce_state_and_cursor_bounds
+crates/vb_core/src/action/name.rs	ActionName::validate	part of another decision	ActionName::new	bound caller	name_rules
+crates/vb_core/src/engine/action_failure_route.rs	wrapper_route	part of another decision	find_error_handler_for_failure	bound caller	wrapped_step
+crates/vb_core/src/engine/expr_eval/accessors.rs	traverse_accessor_segment_with_taint	part of another decision	traverse_accessor_path	adapter	Accessor segment variant dispatch to field or index lookup, else type error.
+crates/vb_core/src/engine/step/action_lifecycle/validation.rs	validate_payload_contract	part of another decision	validate_resume_payload	bound caller	action_bounds
+crates/vb_core/src/engine/step/action_lifecycle/validation.rs	validate_reported_payload_len	part of another decision	validate_resume_payload	bound caller	action_bounds
+crates/vb_core/src/engine/suspension.rs	validate_prompt	part of another decision	ask_inputs_valid	bound caller	operand_policy
+crates/vb_core/src/engine/validate/nested_together.rs	collect_together_starts	part of another decision	validate_no_nested_together	bound caller	nested_bounds
+crates/vb_core/src/engine/validate/nested_together.rs	find_nested_together_in_branch	part of another decision	validate_no_nested_together	bound caller	nested_bounds
+crates/vb_core/src/value/finite.rs	FiniteF64::deserialize	part of another decision	FiniteF64::new	adapter	Serde adapter to FiniteF64::new (finite_bits).
+crates/vb_runtime/src/engine/drive/actions.rs	skips_slot_evidence	part of another decision	emit_slot_evidence	bound caller	evidence_route
+crates/vb_runtime/src/engine/drive/actions.rs	CollectEvidenceTarget::frame_extra	part of another decision	emit_slot_evidence	bound caller	evidence_route
+crates/vb_runtime/src/engine/drive/actions.rs	collect_evidence_target	part of another decision	emit_slot_evidence	bound caller	evidence_route
+crates/vb_runtime/src/engine/drive/loop_control_evidence.rs	loop_control_evidence	part of another decision	emit_slot_evidence	bound caller	evidence_route
+crates/vb_runtime/src/engine/drive/loop_rearm.rs	validate_running_state	part of another decision	validate_activation	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_rearm.rs	requires_activation_metadata	part of another decision	validate_activation	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_rearm/nested.rs	nested_region_completed	part of another decision	validate_nested_region	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_rearm/nested.rs	validate_together_join	part of another decision	validate_together_completion	bound caller	loop_guards
+crates/vb_runtime/src/engine/drive/loop_step.rs	route_drive_error	part of another decision	route_resumed_first_success_error	adapter	Delegates to route_resumed_first_success_error (lane_owner).
+crates/vb_runtime/src/engine/drive/loop_step/first_success_error.rs	waiting_first_success	part of another decision	route_resumed_first_success_error	bound caller	lane_owner
+crates/vb_runtime/src/engine/drive/loop_step/first_success_error.rs	active_branch	part of another decision	route_resumed_first_success_error	bound caller	lane_owner
+crates/vb_runtime/src/engine/drive/reduce_evidence.rs	classify_reduce_start	part of another decision	classify_reduce_node	bound caller	evidence_route
+crates/vb_runtime/src/engine/drive/reduce_evidence.rs	classify_reduce_next	part of another decision	classify_reduce_node	bound caller	evidence_route
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	group_bounds	part of another decision	check_lane_bound	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	check_capacity	part of another decision	check_lane_bound	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	check_join_owner	part of another decision	check_lane_bound	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	check_frame_bound	part of another decision	check_lane_bound	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	check_contract_fanout	part of another decision	check_lane_bound	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	ordinary_lane_failure	part of another decision	route_resumed_first_success_error	bound caller	lane_owner
+crates/vb_runtime/src/engine/execute/dispatch.rs	routes_action_error	part of another decision	execute_node_with_policy	bound caller	step_route
+crates/vb_runtime/src/engine/execute/handlers_concurrent/fixed.rs	group_progress	part of another decision	fixed_group	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/handlers_concurrent/fixed.rs	group_cursor	part of another decision	fixed_group	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/handlers_concurrent/fixed.rs	run_next_lane	part of another decision	fixed_group	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs	classify_lane_step	part of another decision	run_lane	bound caller	lane_owner
+crates/vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs	is_active_lane	part of another decision	lane_end	bound caller	lane_owner
+crates/vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs	continue_active_fixed_lane	part of another decision	lane_end	bound caller	lane_owner
+crates/vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs	finish_fixed_lane	part of another decision	lane_end	bound caller	lane_owner
+crates/vb_runtime/src/engine/execute/handlers_concurrent_foreach/complete_lane.rs	source_list	part of another decision	lane_context	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/handlers_concurrent_foreach/complete_lane.rs	partial_result	part of another decision	lane_context	bound caller	lane_limits
+crates/vb_runtime/src/engine/execute/handlers_concurrent_foreach/start.rs	checked_source	part of another decision	start	bound caller	lane_limits
+crates/vb_runtime/src/engine/retry_math.rs	RetryPolicy::validate_attempt	part of another decision	next_cursor	bound caller	dispatch_guard
+crates/vb_runtime/src/engine/retry_math.rs	RetryPolicy::validate_cursor	part of another decision	next_cursor	bound caller	retry_backoff
+crates/vb_runtime/src/primitives/collect/execute.rs	finish_collect_start_page	part of another decision	finish_collect_start	adapter	Checked cursor arithmetic (cursor_sum), plan recording and jump after page check.
+crates/vb_runtime/src/primitives/collect/execute.rs	build_collect_next_plan	part of another decision	collect_next_with_policy	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/execute.rs	validate_cursor_in_source	part of another decision	collect_next_with_policy	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/helpers.rs	millis_since_epoch	part of another decision	check_time_limit	adapter	Clock or test override supplies input to check_time_limit. No elapsed-time policy here.
+crates/vb_runtime/src/primitives/collect/hydration.rs	validate_hydrated_run	part of another decision	validate_hydrated_identity	bound caller	collect_identity
+crates/vb_runtime/src/primitives/collect/hydration.rs	validate_hydrated_slot	part of another decision	validate_hydrated_identity	bound caller	collect_identity
+crates/vb_runtime/src/primitives/collect/hydration.rs	validate_hydrated_page	part of another decision	hydrate_extra_with_context	bound caller	collect_identity
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::transport_tables_empty	part of another decision	frame	bound caller	transport_guard
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::hydrate_slot_written_extra	part of another decision	hydrate_journal_event	bound caller	collect_identity
+crates/vb_runtime/src/primitives/for_each/start.rs	validate_for_each_limit	part of another decision	for_each_start_with_request	bound caller	iteration_bounds
+crates/vb_runtime/src/primitives/helpers/mod.rs	iterator_state_token	part of another decision	decode_iterator_state	adapter	Typed token extraction exercised by iterator_tokens_and_empty_sentinel.
+crates/vb_runtime/src/primitives/together.rs	validate_parallel_capacity	part of another decision	validate_together_start	bound caller	parallel_capacity
+crates/vb_runtime/src/primitives/together.rs	validate_together_targets	part of another decision	validate_together_start	bound caller	branch_bounds
+crates/vb_runtime/src/primitives/collect/helpers.rs	validate_item_limit	already proved	collect_item_limit_within	bound caller	collect_pages
+crates/vb_runtime/src/primitives/collect/helpers.rs	validate_page_bound	already proved	collect_page_limit_within	bound caller	collect_pages
+crates/vb_core/src/action/payload.rs	EncodedActionInputLen::from_precomputed_len	unused, delete or explain	EncodedActionInputLen::from_precomputed_len	retained caller	EncodedActionInputLen::from_encoded_payload
+crates/vb_core/src/action/payload.rs	EncodedActionInputLen::from_encoded_payload	unused, delete or explain	EncodedActionInputLen::from_precomputed_len	retained caller	ActionInput::new
+crates/vb_core/src/action/payload.rs	ActionInput::new	unused, delete or explain	action_input_binds_ticket	retained caller	vb_runtime/src/action/tests.rs and action_dispatch benchmark
+crates/vb_core/src/action/payload.rs	ActionInput::from_checked_len	unused, delete or explain	action_input_binds_ticket	retained caller	ActionInput::new
+crates/vb_core/src/engine/expr_eval/accessors.rs	traverse_accessor_segment	unused, delete or explain	accessor_path_traversal	retained caller	eval_accessor_program
+crates/vb_core/src/engine/run_loop.rs	drive_deterministic	unused, delete or explain	run_until_blocked_budget	retained caller	run_until_blocked
+crates/vb_core/src/value/slot.rs	SlotValue::is_true	unused, delete or explain	boolean_truth	retained caller	vb_core/src/value/tests.rs:93
+crates/vb_runtime/src/action.rs	ActionRegistry::dispatch	unused, delete or explain	action_dispatch_contract_match	retained caller	vb_runtime/src/action/tests.rs:103
+crates/vb_runtime/src/action.rs	ActionRegistry::is_empty	unused, delete or explain	registry_has_entries	retained caller	vb_runtime/src/action/tests.rs:161
+crates/vb_runtime/src/action_queue/queue.rs	BoundedActionCompletionQueue::backpressure_warning_outcome	unused, delete or explain	backpressure_warning_sent	retained caller	enqueue_with_backpressure_warning_outcome
+crates/vb_runtime/src/action_queue/queue.rs	BoundedActionCompletionQueue::is_empty	unused, delete or explain	completion_queue_empty	retained caller	action_queue/tests/bounded_queue_tests.rs
+crates/vb_runtime/src/action_queue/queue.rs	BoundedActionCompletionQueue::is_full	unused, delete or explain	completion_queue_full	retained caller	action_queue/tests/bounded_queue_tests.rs:98,326
+crates/vb_runtime/src/action_queue/queue.rs	parse_capacity	unused, delete or explain	action_queue_capacity_valid	retained caller	BoundedActionCompletionQueue::new and with_backpressure
+crates/vb_runtime/src/action_queue/queue.rs	backpressure_threshold	unused, delete or explain	backpressure_threshold	retained caller	backpressure_warning_outcome
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::find	unused, delete or explain	-	retained caller	fuzz/fuzz_targets/collect_hydrate_events.rs:76
+crates/vb_core/src/action/payload.rs	ActionInput::encoded_len	nothing	none	no separate rule	Returns the stored encoded length with no decision
+crates/vb_core/src/engine/expr_eval/accessors.rs	path_segment_name	nothing	none	no separate rule	Maps a path segment to a fixed label string for an error message, with no decision
+crates/vb_core/src/engine/expr_eval/core.rs	eval_expr_op_inner	nothing	none	no separate rule	Matches the op kind and sends each load to its own handler, with no decision of its own
+crates/vb_core/src/engine/expr_eval/ops.rs	eval_eq	nothing	none	no separate rule	Compares the two popped values with == and negates the result for NotEq
+crates/vb_core/src/engine/expr_eval/ops.rs	eval_exists	nothing	none	no separate rule	A single null test that pushes true when the value is not Null
+crates/vb_core/src/engine/expr_eval/ops.rs	eval_expr_operator	nothing	none	no separate rule	Routes each operator to the collection or scalar dispatcher and matches the enum without its own rule
+crates/vb_core/src/engine/expr_eval/ops.rs	eval_collection_operator	nothing	none	no separate rule	Dispatch table from collection operators to their functions, with an internal-error arm for misrouted ops
+crates/vb_core/src/engine/expr_eval/ops.rs	eval_scalar_operator	nothing	none	no separate rule	Dispatch table that sends each scalar operator, including the and, or and not closures, to its function
+crates/vb_core/src/engine/expr_eval/stack.rs	expect_bool	nothing	none	no separate rule	Extracts the boolean variant and otherwise builds a type error, with no decision of its own
+crates/vb_core/src/engine/expr_eval/stack.rs	expect_i64	nothing	none	no separate rule	Extracts the number variant and otherwise builds a type error, with no decision of its own
+crates/vb_core/src/engine/expr_eval/stack.rs	expect_symbol	nothing	none	no separate rule	Extracts the text (symbol) variant and otherwise builds a type error
+crates/vb_core/src/engine/expr_eval/stack.rs	expect_list	nothing	none	no separate rule	Extracts the list variant and otherwise builds a type error
+crates/vb_core/src/engine/expr_eval/stack.rs	expect_object	nothing	none	no separate rule	Extracts the object variant and otherwise builds a type error
+crates/vb_core/src/engine/repeat.rs	expect_i64	nothing	none	no separate rule	Extracts the number variant and otherwise builds a type error, with no decision of its own
+crates/vb_core/src/engine/step.rs	execute_node	nothing	none	no separate rule	Matches the node kind and routes each to its handler, with no decision of its own
+crates/vb_core/src/engine/step.rs	execute_boundary_node	nothing	none	no separate rule	Matches boundary node kinds to signals and jumps, with an unsupported-primitive error for the rest
+crates/vb_core/src/engine/suspension.rs	validate_numeric	nothing	none	no separate rule	Accepts an integer or float variant and otherwise builds a type error naming the expected field
+crates/vb_core/src/value/slot.rs	ConstValue::to_slot_value	nothing	none	no separate rule	Maps each constant variant one-to-one to the matching slot value with no rule of its own
+crates/vb_core/src/value/slot.rs	SlotValue::type_name	nothing	none	no separate rule	Returns a fixed label for each variant, used to build error messages
+crates/vb_core/src/value/taint.rs	SlotCell::is_initialized	nothing	none	no separate rule	A single variant test that reports whether the cell holds a value
+crates/vb_runtime/src/engine/drive/loop_step.rs	dispatch_drive_step	nothing	-	no separate rule	Builds the dispatch context, forwards the node result as a signal, and sends errors to route_drive_error without deciding anything itself.
+crates/vb_runtime/src/engine/drive/loop_step/first_success_error.rs	group_progress	nothing	-	no separate rule	Reads the length of the join's output list and returns it, making no decision (the other group_progress in handlers_concurrent/fixed.rs is a different function).
+crates/vb_runtime/src/engine/execute/concurrent_support.rs	group_output	nothing	-	no separate rule	Looks up the output slot of the join step and errors if it is absent
+crates/vb_runtime/src/engine/execute/dispatch.rs	dispatch_kind	nothing	-	no separate rule	Forwards each dispatch family to its one handler, with no decision of its own.
+crates/vb_runtime/src/engine/execute/dispatch/action_signal.rs	dispatch_action_and_signal	nothing	-	no separate rule	Forwards each node kind to the signal, action or core-step handler, making no decision itself.
+crates/vb_runtime/src/engine/execute/dispatch/action_signal.rs	dispatch_signal	nothing	-	no separate rule	Forwards each wait and ask node kind to its signal handler
+crates/vb_runtime/src/engine/execute/dispatch/action_signal.rs	dispatch_action	nothing	-	no separate rule	Forwards each do, retry-check and error-handler node kind to its action handler
+crates/vb_runtime/src/engine/execute/dispatch/compound.rs	dispatch_collect	nothing	-	no separate rule	Forwards each collect node kind to its handler
+crates/vb_runtime/src/engine/execute/dispatch/compound.rs	dispatch_reduce	nothing	-	no separate rule	Forwards each reduce node kind to its handler
+crates/vb_runtime/src/engine/execute/dispatch/compound.rs	dispatch_repeat	nothing	-	no separate rule	Forwards each repeat node kind to its handler, passing the attempt and done data
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_for_each	nothing	-	no separate rule	Forwards each for-each node kind to its start, next or join handler
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_for_each_start	nothing	-	no separate rule	Forwards the for-each start node's fields to its handler
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_for_each_next	nothing	-	no separate rule	Forwards the for-each next node's fields to its handler
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_for_each_join	nothing	-	no separate rule	Forwards the for-each join node's fields to its handler
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_together	nothing	-	no separate rule	Forwards each together node kind to its start, branch or join dispatcher
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_together_start	nothing	-	no separate rule	Forwards the together start node's fields to its handler
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_together_branch	nothing	-	no separate rule	Forwards the together branch node's fields to its handler
+crates/vb_runtime/src/engine/execute/dispatch/iteration.rs	dispatch_together_join	nothing	-	no separate rule	Forwards the together join node's fields to its handler
+crates/vb_runtime/src/engine/execute/handlers_compound.rs	handle_for_each_join	nothing	-	no separate rule	Forwards to the for-each join primitive and maps its signal and error.
+crates/vb_runtime/src/engine/execute/handlers_compound.rs	handle_together_join	nothing	-	no separate rule	Forwards to the together join primitive and maps its signal and error.
+crates/vb_runtime/src/engine/execute/handlers_compound.rs	handle_collect_finish	nothing	-	no separate rule	Forwards to the collect finish primitive and maps its signal and error.
+crates/vb_runtime/src/engine/execute/handlers_compound.rs	handle_reduce_finish	nothing	-	no separate rule	Forwards to the reduce finish primitive and maps its signal and error.
+crates/vb_runtime/src/engine/execute/handlers_concurrent.rs	group_join	nothing	-	no separate rule	Jumps to the join's compiled continuation and returns Continue
+crates/vb_runtime/src/engine/execute/handlers_concurrent.rs	dispatch_concurrent	nothing	-	no separate rule	Forwards each concurrent node kind to its handler
+crates/vb_runtime/src/engine/execute/handlers_concurrent_foreach/complete_lane.rs	foreach_spec	nothing	-	no separate rule	Copies the fields of a for-each concurrent start into a spec and rejects any other kind.
+crates/vb_runtime/src/engine/types/evidence.rs	EvidenceCollector::with_capacity	nothing	-	no separate rule	Stores the given capacity in an empty collector with an unlimited tick-row limit and makes no decision
+crates/vb_runtime/src/engine/types/evidence.rs	EvidenceCollector::slot_written_capacity_error	nothing	-	no separate rule	Builds the capacity-exceeded error for a slot write, choosing the variant from the collect extra
+crates/vb_runtime/src/primitives/collect/finalization.rs	finalization_decode_failed	nothing	-	no separate rule	Builds the decode-failed hydration error for a collect finalization and makes no decision.
+crates/vb_runtime/src/primitives/collect/states.rs	CollectStates::classify_observed_page	nothing	-	no separate rule	Labels a page-order violation as duplicate, stale or out of order for the error
+crates/vb_runtime/src/primitives/helpers/mod.rs	expect_list	nothing	-	no separate rule	Extracts the list id from a slot value or reports a type mismatch
+crates/vb_runtime/src/primitives/repeat.rs	apply_flow	nothing	-	no separate rule	Forwards a forward flow to jump_to and a body flow to the body entry policy's jump

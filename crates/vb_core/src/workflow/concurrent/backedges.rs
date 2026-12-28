@@ -39,7 +39,7 @@ fn check_join(
     super::concurrent_pair::validate_concurrent_pair(parts, owner)?;
     let source = super::concurrent_pair::at(parts, owner)?;
     let (_, join) = super::concurrent_lane_walk::entries(source)?;
-    if join != node.id {
+    if !super::scope_policy::belongs(join.get(), node.id.get()) {
         return Err(WorkflowError::LoopRegionUnpaired { control: node.id });
     }
     Ok(())

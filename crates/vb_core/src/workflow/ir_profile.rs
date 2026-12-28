@@ -2,17 +2,13 @@
 
 use super::{CompiledNodeKind, WorkflowError, WorkflowParts};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WorkflowIrProfile {
-    LegacyV2,
-    ConcurrentV3,
-}
+pub use super::profile_policy::WorkflowIrProfile;
 
 pub(super) fn validate_profile(
     parts: &WorkflowParts,
     profile: WorkflowIrProfile,
 ) -> Result<(), WorkflowError> {
-    if profile == WorkflowIrProfile::ConcurrentV3 {
+    if super::profile_policy::needs_analysis(profile) {
         return Ok(());
     }
 
@@ -24,15 +20,12 @@ pub(super) fn validate_profile(
     Ok(())
 }
 
-fn is_concurrent(kind: &CompiledNodeKind) -> bool {
-    matches!(
-        kind,
-        CompiledNodeKind::ForEachConcurrentStart { .. }
-            | CompiledNodeKind::TogetherConcurrentStart { .. }
-            | CompiledNodeKind::FirstSuccessStart { .. }
-            | CompiledNodeKind::ConcurrentLaneEnd { .. }
-            | CompiledNodeKind::ConcurrentGroupJoin { .. }
-    )
+pub(super) fn is_concurrent(kind: &CompiledNodeKind) -> bool {
+    super::profile_policy::needs_analysis(super::profile_policy::detect(
+        super::concurrent_ownership::is_start(kind),
+        matches!(kind, CompiledNodeKind::ConcurrentLaneEnd { .. }),
+        matches!(kind, CompiledNodeKind::ConcurrentGroupJoin { .. }),
+    ))
 }
 
 /// The profile an untrusted parts value declares by its node kinds. This is

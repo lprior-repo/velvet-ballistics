@@ -7,6 +7,8 @@ use crate::{
 use vb_core::{AggregateResourceBudget, CapabilitySet, RuntimePolicy};
 mod catalog;
 mod issuance;
+mod storage_submission_identity;
+mod submission_origin;
 pub use catalog::ExecutorCatalogSubmissionContext;
 
 pub struct RunSubmission {
@@ -76,8 +78,11 @@ impl RunSubmission {
         &self,
         workflow: &vb_core::CompiledWorkflow,
     ) -> Result<(), JournalError> {
-        self.inputs.validate_workflow(workflow)?;
-        if crate::admission::compute_policy_digest(workflow)? != self.artifact.policy_digest {
+        let inputs = self.inputs.validate_workflow(workflow);
+        let policy = inputs.is_ok()
+            && crate::admission::compute_policy_digest(workflow)? == self.artifact.policy_digest;
+        if !crate::row_binding::bound(inputs.is_ok(), policy) {
+            inputs?;
             return Err(JournalError::PayloadDigestMismatch);
         }
         Ok(())
@@ -86,14 +91,15 @@ impl RunSubmission {
     fn validate_identities(&self) -> Result<(), JournalError> {
         crate::keys::run_header_key(self.header.run)?;
         let digest = crate::admission::accepted_artifact_digest(&self.artifact)?;
-        if digest != self.artifact.digest
-            || digest != self.artifact.verification.digest
-            || digest != self.inputs.artifact_digest()
-            || self.header.run != self.inputs.run()
-            || self.header.compiled_digest != self.inputs.workflow_digest()
-            || self.source.digest != self.inputs.source_digest()
-            || self.artifact.source_digest != self.inputs.workflow_digest()
-        {
+        if !storage_submission_identity::coherent(
+            digest == self.artifact.digest,
+            digest == self.artifact.verification.digest,
+            digest == self.inputs.artifact_digest(),
+            self.header.run == self.inputs.run(),
+            self.header.compiled_digest == self.inputs.workflow_digest(),
+            self.source.digest == self.inputs.source_digest(),
+            self.artifact.source_digest == self.inputs.workflow_digest(),
+        ) {
             return Err(JournalError::PayloadDigestMismatch);
         }
         Ok(())
@@ -109,7 +115,7 @@ impl RunSubmission {
 
     fn validate_policy(&self, policy: RuntimePolicy) -> Result<(), JournalError> {
         self.validate_policy_requirements(policy)?;
-        if !self.artifact.required_capabilities.is_empty() {
+        if !crate::submission_policy::exact_grants(self.artifact.required_capabilities.len(), 0) {
             return Err(JournalError::CapabilityDenied);
         }
         crate::admission::verify_accepted_artifact_for_policy(&self.artifact, policy)?;
@@ -117,20 +123,23 @@ impl RunSubmission {
     }
 
     fn validate_policy_requirements(&self, policy: RuntimePolicy) -> Result<(), JournalError> {
-        if !matches!(
+        use crate::submission_policy::Requirement;
+        let known = matches!(
             policy,
             RuntimePolicy::Relaxed | RuntimePolicy::Journaled | RuntimePolicy::Strict
-        ) {
-            return Err(JournalError::AdmissionRequired);
-        }
-        if policy != RuntimePolicy::Relaxed {
-            let decision = self.ir_compat_decision();
-            if decision.authorize_live_effect().is_err() {
-                return Err(JournalError::ArtifactVersionIncompatible {
-                    held: self.artifact.artifact_version,
-                    required: crate::compat::CURRENT_IR_VERSION,
-                    class: decision.class,
-                });
+        );
+        match crate::submission_policy::requirement(known, policy == RuntimePolicy::Relaxed) {
+            Requirement::Refuse => return Err(JournalError::AdmissionRequired),
+            Requirement::Relaxed => return Ok(()),
+            Requirement::CheckLive => {
+                let decision = self.ir_compat_decision();
+                if decision.authorize_live_effect().is_err() {
+                    return Err(JournalError::ArtifactVersionIncompatible {
+                        held: self.artifact.artifact_version,
+                        required: crate::compat::CURRENT_IR_VERSION,
+                        class: decision.class,
+                    });
+                }
             }
         }
         Ok(())
@@ -280,7 +289,7 @@ fn validate_submission_origin(submission: &RunSubmission) -> Result<(), JournalE
         field: "run_budget_origin",
         reason: "clock_overflow",
     })?;
-    if origin > now {
+    if !submission_origin::has_started(origin, now) {
         return Err(JournalError::InvalidConfig {
             field: "run_budget_origin",
             reason: "future",

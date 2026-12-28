@@ -48,16 +48,22 @@ fn serialize_admission_payload<S>(
 where
     S: Serializer,
 {
-    match (binding, pin) {
-        (crate::RunInputBinding::LegacyUnbound, crate::RunPolicyPin::Unverified) => {
+    use crate::admission_layout::Layout;
+    let shape = crate::admission_layout::layout(
+        matches!(binding, crate::RunInputBinding::Digest(_)),
+        matches!(pin, crate::RunPolicyPin::Pinned(_)),
+    );
+    match (shape, binding, pin) {
+        (Layout::Legacy, _, _) => {
             serialize_record_kind_variant(serializer, TAG_RUN_ADMISSION, "RunAdmission", &fields)
         }
-        (crate::RunInputBinding::Digest(digest), crate::RunPolicyPin::Unverified) => {
+        (Layout::Bound, crate::RunInputBinding::Digest(digest), _) => {
             serialize_bound_admission_payload(serializer, fields, digest)
         }
-        (_, crate::RunPolicyPin::Pinned(policy_digest)) => {
+        (Layout::Pinned | Layout::Both, _, crate::RunPolicyPin::Pinned(policy_digest)) => {
             serialize_pinned_admission_payload(serializer, fields, binding, policy_digest)
         }
+        _ => serialize_routing_error::<S>(),
     }
 }
 

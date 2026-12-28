@@ -4,8 +4,10 @@ mod actions;
 mod decode;
 mod error;
 mod github;
+mod limit_policy;
 mod limits;
 mod observation;
+mod projection_policy;
 mod request;
 pub mod request_profile;
 mod transport;
@@ -29,7 +31,7 @@ pub fn observe_workflow_count(
 ) -> std::result::Result<WorkflowCount, WorkflowObservationFailure> {
     let started = std::time::Instant::now();
     let observed = action.observe()?;
-    if started.elapsed() > action.deadline() {
+    if !limit_policy::on_time(started.elapsed().as_nanos(), action.deadline().as_nanos()) {
         return Err(AttemptFailure::Timeout.into());
     }
     Ok(observed)

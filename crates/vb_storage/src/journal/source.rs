@@ -130,7 +130,11 @@ impl FjallJournal {
                 continue;
             };
             let rank = (fit(&artifact), artifact.accepted_at_seq);
-            if best.as_ref().is_none_or(|(held, _)| *held < rank) {
+            if best.as_ref().is_none_or(|(held, _)| {
+                held.0 < rank.0
+                    || (held.0 == rank.0
+                        && crate::digest_binding::newer(held.1.get(), rank.1.get()))
+            }) {
                 best = Some((rank, record));
             }
         }
@@ -162,15 +166,17 @@ fn bound_artifact(
     record: &CompiledIrRecord,
     source_digest: vb_core::WorkflowDigest,
 ) -> Result<Option<crate::admission::AcceptedArtifact>, JournalError> {
-    let Ok((artifact, [])) =
+    let Ok((artifact, trailing)) =
         postcard::take_from_bytes::<crate::admission::AcceptedArtifact>(record.ir.as_slice())
     else {
         return Ok(None);
     };
-    let bound = artifact.source_digest == source_digest
-        && artifact.digest == record.digest
-        && artifact.verification.digest == record.digest
-        && crate::admission::accepted_artifact_digest(&artifact)? == record.digest;
+    let bound = crate::digest_binding::candidate(
+        trailing.is_empty(),
+        artifact.source_digest == source_digest,
+        artifact.digest == record.digest,
+        artifact.verification.digest == record.digest,
+    ) && crate::admission::accepted_artifact_digest(&artifact)? == record.digest;
     Ok(bound.then_some(artifact))
 }
 
@@ -179,20 +185,28 @@ fn validate_workflow_source_read(
     record: &WorkflowSourceRecord,
 ) -> Result<(), JournalError> {
     let expected = requested_digest.as_bytes();
-    if record.digest.as_bytes() != expected {
-        return Err(JournalError::PayloadDigestMismatch);
+    let identity = record.digest.as_bytes() == expected;
+    let content = identity && verify_content_digest(record.source.as_slice(), &expected).is_ok();
+    if crate::row_binding::bound(identity, content) {
+        Ok(())
+    } else {
+        Err(JournalError::PayloadDigestMismatch)
     }
-    verify_content_digest(record.source.as_slice(), &expected)
 }
 
 fn validate_compiled_ir_read(
     requested_digest: vb_core::WorkflowDigest,
     record: &CompiledIrRecord,
 ) -> Result<(), JournalError> {
-    if record.digest.as_bytes() != requested_digest.as_bytes() {
-        return Err(JournalError::PayloadDigestMismatch);
+    let identity = record.digest.as_bytes() == requested_digest.as_bytes();
+    let verified = identity
+        .then(|| verify_compiled_ir_record_digest(record))
+        .transpose()?;
+    if crate::row_binding::bound(identity, verified.is_some()) {
+        Ok(())
+    } else {
+        Err(JournalError::PayloadDigestMismatch)
     }
-    verify_compiled_ir_record_digest(record)
 }
 
 fn compiled_ir_digest_from_key(key: &[u8]) -> Result<vb_core::WorkflowDigest, JournalError> {
@@ -391,4 +405,31 @@ mod tests {
         }
         Ok(())
     }
+}
+
+#[test]
+fn artifact_key_and_content_boundaries() -> Result<(), Box<dyn std::error::Error>> {
+    for byte in 0..=u8::MAX {
+        let content = vec![byte; usize::from(byte)];
+        let mut hash = blake3::Hasher::new();
+        for chunk in content.chunks(7) {
+            hash.update(chunk);
+        }
+        let mut digest = *hash.finalize().as_bytes();
+        verify_content_digest(&content, &digest)?;
+        let key = compiled_ir_key(digest)?;
+        if compiled_ir_digest_from_key(&key)?.as_bytes() != digest
+            || compiled_ir_digest_from_key(&workflow_source_key(digest)?).is_ok()
+            || compiled_ir_digest_from_key(key.get(1..).ok_or("key suffix")?).is_ok()
+        {
+            return Err("compiled artifact key".into());
+        }
+        *digest
+            .get_mut(usize::from(byte) % 32)
+            .ok_or("digest byte")? ^= 1;
+        if verify_content_digest(&content, &digest).is_ok() {
+            return Err("wrong content digest accepted".into());
+        }
+    }
+    Ok(())
 }

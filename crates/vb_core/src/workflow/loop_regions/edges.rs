@@ -69,13 +69,21 @@ fn validate_edge(
 ) -> Result<(), WorkflowError> {
     let from = node.id;
     let invalid = match (region.contains(from), region.contains(to)) {
-        (false, true) => origin != EdgeOrigin::Kind || from != region.start || to != region.body,
-        (true, false) => {
-            to != region.done
-                && !is_finish(parts, to)
-                && !(origin == EdgeOrigin::Error && to > region.control)
+        (false, true) => !super::super::loop_policy::enters(
+            origin == EdgeOrigin::Kind,
+            from == region.start,
+            to == region.body,
+        ),
+        (true, false) => !super::super::loop_policy::exits(
+            to == region.done,
+            is_finish(parts, to),
+            origin == EdgeOrigin::Error,
+            to > region.control,
+        ),
+        (true, true) => {
+            super::super::scope_policy::needs_backedge(from.get(), to.get())
+                && !owned_backedge(region, regions, node, to, origin)
         }
-        (true, true) => to <= from && !owned_backedge(region, regions, node, to, origin),
         (false, false) => false,
     };
     if invalid {
@@ -105,7 +113,13 @@ fn owned_backedge(
         .copied()
         .flatten()
         .is_some_and(|inner| {
-            inner.body == to && outer.body <= inner.body && inner.control <= outer.control
+            super::super::loop_policy::owns(
+                outer.body.get(),
+                outer.control.get(),
+                inner.body.get(),
+                inner.control.get(),
+                to.get(),
+            )
         })
 }
 
@@ -113,10 +127,10 @@ fn validate_recovery_support(
     region: CompiledLoopRegion,
     node: &CompiledNode,
 ) -> Result<(), WorkflowError> {
-    if !region.contains(node.id) {
-        return Ok(());
-    }
-    if matches!(node.kind, CompiledNodeKind::ErrorHandler { .. }) {
+    if !super::super::loop_policy::supported(
+        region.contains(node.id),
+        matches!(node.kind, CompiledNodeKind::ErrorHandler { .. }),
+    ) {
         return Err(WorkflowError::LoopRegionUnsupported {
             control: region.control,
             step: node.id,

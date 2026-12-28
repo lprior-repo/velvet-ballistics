@@ -28,7 +28,7 @@ fn check_region(
     let start = region.start();
     let done = region.done();
 
-    if !(start.get() < body.get() && body.get() < control.get() && control.get() < done.get()) {
+    if !super::loop_guards::ordered(start.get(), body.get(), control.get(), done.get()) {
         return Err(invalid("loop_region index ordering violated"));
     }
 
@@ -137,7 +137,7 @@ fn validate_running_state(
     allow_running: bool,
 ) -> RuntimeEngineResult<()> {
     let state = run.step_state(node.id).map_err(RuntimeEngineError::Core)?;
-    if state == StepState::Running && !allow_running {
+    if !super::loop_guards::may_enter(state == StepState::Running, allow_running) {
         return Err(invalid("node already running"));
     }
     Ok(())
@@ -151,8 +151,11 @@ fn validate_containing_loop_starts(
     for raw in 0..plan.node_count() {
         let control = StepIdx::new(raw);
         if let Some(region) = plan.loop_region(control)
-            && region.body() <= node_id
-            && node_id <= region.control()
+            && super::loop_guards::contains(
+                region.body().get(),
+                node_id.get(),
+                region.control().get(),
+            )
         {
             let start_state = run
                 .step_state(region.start())

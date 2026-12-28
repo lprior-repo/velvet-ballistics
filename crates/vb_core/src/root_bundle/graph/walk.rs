@@ -108,12 +108,14 @@ fn process_child(
 ) -> Result<(), OwnedRootBundleError> {
     let child_state = graph.state(child_node)?;
 
-    if child_state.color == Color::Black {
-        absorb_black_child(stack, child_state)?;
-    } else if child_state.color == Color::Gray {
-        return Err(OwnedRootBundleError::GraphCycle { node: child_node });
-    } else {
-        handle_white(graph, stack, child_node)?;
+    use super::visit_policy::Child;
+    match super::visit_policy::classify(
+        child_state.color == Color::Black,
+        child_state.color == Color::Gray,
+    ) {
+        Child::Reuse => absorb_black_child(stack, child_state)?,
+        Child::RejectCycle => return Err(OwnedRootBundleError::GraphCycle { node: child_node }),
+        Child::Descend => handle_white(graph, stack, child_node)?,
     }
 
     Ok(())

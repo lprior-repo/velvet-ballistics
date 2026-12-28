@@ -83,7 +83,9 @@ fn writes_slot(parts: &WorkflowParts, node: &CompiledNode, slot: SlotIdx) -> boo
             accumulator: source,
         }
         | K::RepeatFinish { result: source }
-        | K::AskResume { answer: source } => output == Some(slot) && source != slot,
+        | K::AskResume { answer: source } => {
+            super::secret_policy::changes(output == Some(slot), source == slot)
+        }
         K::ForEachStart { item_slot, .. } => output == Some(slot) || item_slot == slot,
         K::ReduceStart {
             input, accumulator, ..
@@ -96,9 +98,9 @@ fn writes_slot(parts: &WorkflowParts, node: &CompiledNode, slot: SlotIdx) -> boo
             accumulator,
             ..
         } => branch.get() != 0 && accumulator == slot,
-        K::TogetherJoin { accumulator, .. } => {
-            output.is_some_and(|out| out != accumulator && (out == slot || accumulator == slot))
-        }
+        K::TogetherJoin { accumulator, .. } => output.is_some_and(|out| {
+            super::secret_policy::moves(out == accumulator, out == slot, accumulator == slot)
+        }),
         K::CollectStart { source, .. } => output.map_or(source, core::convert::identity) == slot,
         K::CollectNext { collector_slot, .. } => collector_slot == slot,
         K::RepeatCheck { attempt_slot, .. } => attempt_slot == slot,

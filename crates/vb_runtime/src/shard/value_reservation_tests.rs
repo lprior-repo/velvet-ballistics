@@ -11,6 +11,9 @@ use vb_core::workflow::{
 };
 use vb_core::{ConstValue, CoreError, ValueStore};
 
+#[path = "value_insert_replay.rs"]
+mod inserts;
+
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 const ROWS: &str = include_str!("../../tests/fixtures/value_ledger.txt");
@@ -128,6 +131,7 @@ fn value_ledger_replays_tlc_rows() -> TestResult {
             "Insert" => {
                 kinds[1] += 1;
                 replay_insert(before, asked, outcome, after)?;
+                inserts::replay(before, asked, outcome, after)?;
             }
             _ => return Err(row.into()),
         }

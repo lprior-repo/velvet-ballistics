@@ -61,20 +61,19 @@ fn validate_run_header_read(
     run: vb_core::RunId,
     record: &RunHeaderRecord,
 ) -> Result<(), JournalError> {
-    if record.run != run {
-        return Err(JournalError::WrongRun {
+    use crate::index_identity::{self, Identity};
+    match index_identity::identify(record.run.get(), run.get(), envelope.sequence, run.get()) {
+        Identity::WrongRun => Err(JournalError::WrongRun {
             expected: run,
             actual: record.run,
-        });
-    }
-    if envelope.sequence != run.get() {
-        return Err(JournalError::ReplayEnvelopeSequenceMismatch {
+        }),
+        Identity::WrongField => Err(JournalError::ReplayEnvelopeSequenceMismatch {
             run,
             envelope_seq: envelope.sequence,
             payload_seq: run.get(),
-        });
+        }),
+        Identity::Exact => Ok(()),
     }
-    Ok(())
 }
 
 pub(crate) fn run_from_header_key(key: &[u8]) -> Result<vb_core::RunId, JournalError> {
@@ -232,4 +231,25 @@ mod put_run_header_atomicity_tests {
         }
         Ok(())
     }
+}
+
+#[test]
+fn header_key_owner_and_shape() -> Result<(), Box<dyn std::error::Error>> {
+    for bit in 0..64 {
+        let run = vb_core::RunId::new(1u64 << bit);
+        let key = run_header_key(run)?;
+        if run_from_header_key(&key)? != run
+            || run_from_header_key(key.get(..8).ok_or("prefix")?).is_ok()
+        {
+            return Err("header owner or width".into());
+        }
+        for prefix in 0..=u8::MAX {
+            let mut alternate = key;
+            *alternate.first_mut().ok_or("tag")? = prefix;
+            if run_from_header_key(&alternate).is_ok() != (prefix == PREFIX_RUN_HEADER) {
+                return Err("header family".into());
+            }
+        }
+    }
+    Ok(())
 }

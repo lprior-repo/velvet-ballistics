@@ -7,6 +7,7 @@ use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 
 #[path = "admission/repeat_safety.rs"]
 mod repeat_safety;
+mod submission_tag;
 
 #[path = "admission/proof.rs"]
 mod proof;
@@ -66,9 +67,10 @@ pub(crate) fn submit_prepared_artifact(
     artifact: AcceptedArtifact,
     policy: vb_core::RuntimePolicy,
 ) -> Result<AcceptedArtifact, JournalError> {
-    if matches!(policy, vb_core::RuntimePolicy::Strict)
-        && !is_strict_accepted_artifact_tag(classify_accepted_artifact(&artifact))
-    {
+    if !submission_tag::publish(
+        matches!(policy, vb_core::RuntimePolicy::Strict),
+        is_strict_accepted_artifact_tag(classify_accepted_artifact(&artifact)),
+    ) {
         return Err(JournalError::ArtifactMalformed);
     }
 

@@ -92,5 +92,12 @@ NothingLeaks == (\A r \in Runs : phase[r] \notin {"live"}) => reserved = 0
 FailsAlone == [][\A r \in Runs : (phase[r] = "live" /\ phase'[r] = "failed") =>
     /\ event'[1] = "insert" /\ event'[2] = r
     /\ \A o \in Runs \ {r} : phase'[o] = phase[o] /\ held'[o] = held[o]]_vars
+\* The exported refusal observes the intact store before End releases it.
+InsertAccounting == [][event'[1] = "insert" =>
+    LET r == event'[2]
+        total == held[r] + event'[3]
+    IN IF total <= Bound
+       THEN phase' = phase /\ reserved' = reserved /\ held' = [held EXCEPT ![r] = total]
+       ELSE phase'[r] = "failed" /\ held'[r] = 0 /\ reserved' + Bound = reserved]_vars
 Progress == <>Ended
 ====

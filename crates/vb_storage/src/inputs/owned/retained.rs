@@ -1,5 +1,6 @@
 use super::OwnedRunInputsRecordV1;
 use crate::constants::{MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES};
+use crate::inputs::retained_identity::Read;
 use crate::{FjallJournal, JournalError, RecordKind, RunInputsRecord, codec};
 use vb_core::{CompiledWorkflow, RunId, WorkflowDigest};
 
@@ -18,15 +19,12 @@ fn scalar(
 ) -> Result<RetainedRunInputs, JournalError> {
     let (_, record): (_, RunInputsRecord) =
         codec::decode_record(bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
-    if record.run() != run {
-        return Err(JournalError::WrongRun {
-            expected: run,
-            actual: record.run(),
-        });
-    }
-    if record.artifact_digest() != artifact || record.source_digest() != source {
-        return Err(super::OwnedInputError::IdentityMismatch.into());
-    }
+    super::require_retained_identity(
+        record.run(),
+        run,
+        record.artifact_digest() == artifact,
+        Read::Direct(record.source_digest() == source),
+    )?;
     record.validate_workflow(workflow)?;
     Ok(RetainedRunInputs::Scalar(record))
 }
@@ -60,15 +58,12 @@ fn scalar_for_recovery(
 ) -> Result<RetainedRunInputs, JournalError> {
     let (_, record): (_, RunInputsRecord) =
         codec::decode_record(bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
-    if record.run() != run {
-        return Err(JournalError::WrongRun {
-            expected: run,
-            actual: record.run(),
-        });
-    }
-    if record.artifact_digest() != artifact {
-        return Err(super::OwnedInputError::IdentityMismatch.into());
-    }
+    super::require_retained_identity(
+        record.run(),
+        run,
+        record.artifact_digest() == artifact,
+        Read::Recovery,
+    )?;
     record.validate_workflow(workflow)?;
     Ok(RetainedRunInputs::Scalar(record))
 }
@@ -115,9 +110,12 @@ impl FjallJournal {
             Some(RecordKind::RunInputs) => {
                 let (_, record): (_, RunInputsRecord) =
                     codec::decode_record(&bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
-                if record.run() != run || record.artifact_digest() != artifact {
-                    return Err(super::OwnedInputError::IdentityMismatch.into());
-                }
+                super::require_retained_identity(
+                    record.run(),
+                    run,
+                    record.artifact_digest() == artifact,
+                    Read::Admitted,
+                )?;
                 record.validate_admission(admission)?;
                 record.validate_workflow(workflow)?;
                 RetainedRunInputs::Scalar(record)

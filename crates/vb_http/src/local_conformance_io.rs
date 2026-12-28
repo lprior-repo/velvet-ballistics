@@ -101,3 +101,33 @@ pub(super) fn serve(
     }
     Err(FixtureError::Deadline)
 }
+
+#[cfg(test)]
+mod deadline_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn remaining_is_bracketed(age in 0u64..2000) {
+            let Some(start) = Instant::now().checked_sub(Duration::from_millis(age)) else {
+                return Err(TestCaseError::reject("instant before clock epoch"));
+            };
+            let end = start.checked_add(IO_BUDGET).ok_or_else(|| TestCaseError::fail("deadline overflow"))?;
+            let before = Instant::now();
+            let result = remaining(start);
+            let after = Instant::now();
+            match result {
+                Ok(left) => {
+                    prop_assert!(!left.is_zero());
+                    prop_assert!(left <= end.saturating_duration_since(before));
+                    prop_assert!(left >= end.saturating_duration_since(after));
+                }
+                Err(error) => {
+                    prop_assert_eq!(error, FixtureError::Deadline);
+                    prop_assert!(after >= end);
+                }
+            }
+        }
+    }
+}
