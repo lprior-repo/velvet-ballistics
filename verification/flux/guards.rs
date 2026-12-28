@@ -51,3 +51,5 @@ mod lane_limits;
 mod loop_guards;
 #[path = "../../crates/vb_core/src/action/action_bounds.rs"]
 mod action_bounds;
+#[path = "../../crates/vb_runtime/src/action/dispatch_guard.rs"]
+mod dispatch_guard;

@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub(crate) mod dispatch_guard;
 use std::collections::HashMap;
 
 use vb_core::action::{
@@ -95,7 +96,7 @@ impl ActionRegistry {
         self.slots
             .get(index)
             .and_then(ActionSlot::registered_contract)
-            .filter(|contract| contract.id == action)
+            .filter(|contract| dispatch_guard::identity(contract.id.get(), action.get()))
             .ok_or(ActionError::UnknownAction { action })
     }
 
@@ -115,7 +116,7 @@ impl ActionRegistry {
         contract: &ActionContract,
     ) -> ActionResult<ActionOutcome> {
         let resolved = self.resolve_compile_time(input.action)?;
-        if resolved.id != contract.id {
+        if !dispatch_guard::identity(resolved.id.get(), contract.id.get()) {
             return Err(ActionError::UnknownAction {
                 action: input.action,
             });
@@ -175,7 +176,7 @@ fn dispatch_generic(input: &ActionInput, contract: &ActionContract) -> ActionRes
 
 fn validate_input_bytes(input: &ActionInput, contract: &ActionContract) -> ActionResult<()> {
     let actual_bytes = input.encoded_len();
-    if actual_bytes > contract.max_input_bytes {
+    if !dispatch_guard::input_fits(actual_bytes, contract.max_input_bytes) {
         return Err(ActionError::PayloadTooLarge {
             max_bytes: contract.max_input_bytes,
             actual_bytes,
