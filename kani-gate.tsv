@@ -441,9 +441,9 @@ vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_slot	0.1	n
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_step	0.084	no	default
 vb_storage	kani_hydrate_proofs::kani_events_preconditions_empty	0.096	no	default
 vb_storage	kani_hydrate_proofs::kani_events_preconditions_non_empty	1.591	no	default
-vb_storage	kani_hydrate_proofs::kani_has_evidence_all_empty	80.95	no	default
-vb_storage	kani_hydrate_proofs::kani_has_evidence_slots_non_empty	100.56	no	default
-vb_storage	kani_hydrate_proofs::kani_has_evidence_tail_non_empty	136.69	no	default
+vb_storage	kani_hydrate_proofs::kani_has_evidence_all_empty	0.12	no	default
+vb_storage	kani_hydrate_proofs::kani_has_evidence_slots_non_empty	0.301	no	default
+vb_storage	kani_hydrate_proofs::kani_has_evidence_tail_non_empty	2.222	no	default
 vb_storage	kani_hydrate_proofs::kani_run_matches_event_differs	109.17	no	default
 vb_storage	kani_hydrate_proofs::kani_run_matches_snapshot_differs	78.2	no	default
 vb_storage	kani_hydrate_proofs::kani_run_matches_true	51.27	no	default
