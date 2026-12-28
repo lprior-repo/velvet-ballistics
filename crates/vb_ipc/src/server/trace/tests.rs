@@ -239,7 +239,7 @@ fn trace_event_kind_maps_run_cancelled() {
 #[test]
 fn typed_events_response_returns_empty_for_no_events() -> proptest::test_runner::TestCaseResult {
     let events: Vec<TraceEvent> = Vec::new();
-    let response = typed_events_response(&events, 0);
+    let response = typed_events_response(&numbered(events), 0);
     match response {
         IpcResponse::Events { events: evts } => {
             proptest::prop_assert_eq!(evts.len(), 0, "no events should produce empty response");
@@ -260,7 +260,7 @@ fn typed_events_response_returns_all_events_from_sequence_zero()
         TraceEvent::RunSubmitted { run: run_id(1) },
         TraceEvent::RunFinished { run: run_id(1) },
     ];
-    let response = typed_events_response(&events, 0);
+    let response = typed_events_response(&numbered(events), 0);
     match response {
         IpcResponse::Events { events: evts } => {
             proptest::prop_assert_eq!(evts.len(), 2);
@@ -293,7 +293,7 @@ fn typed_events_response_filters_by_from_sequence() -> proptest::test_runner::Te
         TraceEvent::RunFinished { run: run_id(1) },
         TraceEvent::RunFailed { run: run_id(2) },
     ];
-    let response = typed_events_response(&events, 1);
+    let response = typed_events_response(&numbered(events), 1);
     match response {
         IpcResponse::Events { events: evts } => {
             proptest::prop_assert_eq!(evts.len(), 2);
@@ -323,7 +323,7 @@ fn typed_events_response_filters_by_from_sequence() -> proptest::test_runner::Te
 fn typed_events_response_filters_all_when_from_sequence_exceeds_count()
 -> proptest::test_runner::TestCaseResult {
     let events = vec![TraceEvent::RunSubmitted { run: run_id(1) }];
-    let response = typed_events_response(&events, 10);
+    let response = typed_events_response(&numbered(events), 10);
     match response {
         IpcResponse::Events { events: evts } => {
             proptest::prop_assert!(
@@ -346,7 +346,7 @@ fn typed_events_response_preserves_event_kind_mapping() -> proptest::test_runner
         run: run_id(1),
         step: StepIdx::new(0),
     }];
-    let response = typed_events_response(&events, 0);
+    let response = typed_events_response(&numbered(events), 0);
     match response {
         IpcResponse::Events { events: evts } => {
             proptest::prop_assert_eq!(evts.len(), 1);
@@ -593,4 +593,8 @@ fn ipc_trace_event_kind_roundtrip_run_failed() -> proptest::test_runner::TestCas
 fn ipc_trace_event_kind_roundtrip_run_cancelled() -> proptest::test_runner::TestCaseResult {
     roundtrip_ipc_trace_event_kind(IpcTraceEventKind::RunCancelled { run: run_id(14) })?;
     Ok(())
+}
+
+fn numbered(events: Vec<TraceEvent>) -> Vec<(u64, TraceEvent)> {
+    (0..).zip(events).collect()
 }

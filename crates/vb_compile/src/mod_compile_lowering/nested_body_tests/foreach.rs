@@ -94,10 +94,12 @@ fn foreach_repeat_body_capture_rejected() -> Result<(), String> {
 #[test]
 fn foreach_at_once_hardened() -> Result<(), String> {
     for at_once in ["0", "1", "2", "4294967295"] {
+        // above the fanout limit of 64 the bound is refused, not lowered
+
         let text = source(&format!(
             "  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: outer\n    for_each:\n      input: '$input.outer_items'\n      variable: entry\n      at_once: {at_once}\n      steps:\n        - id: leaf\n          set: {{output: picked, value: '$entry'}}\n"
         )) + finish_tail();
-        if at_once == "0" {
+        if at_once == "0" || at_once == "4294967295" {
             rejects(&text, |e| {
                 matches!(
                     e,

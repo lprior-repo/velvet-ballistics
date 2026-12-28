@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod attempt;
+mod attempt_kernel;
 pub mod core;
 pub mod owned_for_each;
 mod owned_for_each_summary;
@@ -15,9 +16,10 @@ pub use core::{
 };
 pub use owned_for_each::{
     OwnedForEachReplay, OwnedForEachReplayWithCollectSnapshots, is_owned_for_each_contract,
-    is_owned_input_replay_contract, replay_owned_for_each,
-    replay_owned_for_each_with_collect_snapshots,
+    is_owned_input_replay_contract, replay_between_steps, replay_owned_for_each,
+    replay_owned_for_each_with_collect_snapshots, replay_retried_run,
 };
+pub use owned_for_each_summary::summarize_replayed_events;
 pub use summary::{
     RecoveryFrameSeedBuilder, apply_summary_event, recover_raw_runtime_frame_seed_from_events,
     recover_raw_runtime_frame_seed_from_events_with_workflow, recover_run_admission_from_events,

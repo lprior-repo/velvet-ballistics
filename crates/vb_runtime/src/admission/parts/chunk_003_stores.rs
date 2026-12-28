@@ -131,24 +131,33 @@ impl StorageArtifactStore {
         &self,
         artifact_digest: WorkflowDigest,
     ) -> Result<Vec<u8>, ArtifactEnvelopeError> {
-        let record = match self.journal.compiled_ir(artifact_digest) {
-            Ok(Some(record)) => record,
-            Ok(None) => self
+        let refused = |error| unreadable_artifact(artifact_digest, error);
+        let direct = self.journal.compiled_ir(artifact_digest).map_err(refused)?;
+        let record = match direct {
+            Some(record) => Some(record),
+            None => self
                 .journal
                 .compiled_ir_for_source_digest(artifact_digest)
-                .map_err(|_jb_err| ArtifactEnvelopeError::ArtifactNotFound {
-                    digest: artifact_digest,
-                })?
-                .ok_or(ArtifactEnvelopeError::ArtifactNotFound {
-                    digest: artifact_digest,
-                })?,
-            Err(_) => {
-                return Err(ArtifactEnvelopeError::ArtifactNotFound {
-                    digest: artifact_digest,
-                });
-            }
+                .map_err(refused)?,
         };
-        Ok(record.ir)
+        record
+            .map(|record| record.ir)
+            .ok_or(ArtifactEnvelopeError::ArtifactNotFound {
+                digest: artifact_digest,
+            })
+    }
+}
+
+fn unreadable_artifact(
+    digest: WorkflowDigest,
+    error: vb_storage::JournalError,
+) -> ArtifactEnvelopeError {
+    match error.fault() {
+        vb_storage::JournalFault::Record => ArtifactEnvelopeError::ArtifactNotFound { digest },
+        vb_storage::JournalFault::Store => ArtifactEnvelopeError::StoreUnreadable {
+            digest,
+            source: StoreReadFailure(Arc::new(error)),
+        },
     }
 }
 

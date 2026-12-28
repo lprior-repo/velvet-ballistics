@@ -17,7 +17,7 @@ impl Shard {
                     operation: "owned_activation_queue_authority_mismatch",
                 });
             }
-            return Ok(minimum_queue_depth(
+            return Ok(crate::shard::queue_depth::tighter(
                 self.active_run_queue_depth(command),
                 verified.depth(),
             ));

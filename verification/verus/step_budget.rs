@@ -45,4 +45,33 @@ pub fn refused_preserves_state(current: u64, limit: u64) -> (out: (Option<bool>,
     (result, remaining)
 }
 
+// A turn that pays for each step and for the work inside it ends within its
+// budget, and every step after the first was paid for in full before it began.
+pub fn charged_drive(limit: u64, work: &Vec<u64>) -> (out: (u64, usize))
+    ensures
+        out.0 <= limit,
+        out.1 <= work.len(),
+        out.1 <= limit,
+        limit > 0 && work.len() > 0 ==> out.1 > 0,
+{
+    let mut remaining = limit;
+    let mut taken = 0usize;
+    while taken < work.len()
+        invariant
+            taken <= work.len(),
+            remaining + taken <= limit,
+            taken == 0 ==> remaining == limit,
+        decreases work.len() - taken,
+    {
+        match budget::take(&mut remaining, limit) {
+            Some(true) => {
+                remaining = budget::after_work(remaining, work[taken]);
+                taken += 1;
+            },
+            _ => { return (remaining, taken); },
+        }
+    }
+    (remaining, taken)
+}
+
 }

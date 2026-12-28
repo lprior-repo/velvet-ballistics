@@ -16,7 +16,7 @@ arrayvec.workspace = true
 byteorder.workspace = true
 bytes.workspace = true
 crossbeam-channel.workspace = true
-mio = { workspace = true, features = ["net", "os-poll"] }
+mio = { workspace = true, features = ["net", "os-ext", "os-poll"] }
 postcard.workspace = true
 serde.workspace = true
 thiserror.workspace = true

@@ -14,7 +14,7 @@ use vb_storage::recovery::{
 pub use full::{
     NonResumableRecoveryProduct, RecoveredOpenAsk, RecoveredRunBoundary, RecoveredRunBoundaryKind,
     RecoveredTimerSuspension, ResumableRecoveryProduct, RuntimeRecoveryProduct,
-    SummaryRecoveryProduct,
+    SummaryRecoveryProduct, current_run_attempt,
 };
 pub(crate) use full::{
     RecoveredAdmissionContext, RecoveredAdmissionEvidence, RecoveredFrameCounters,

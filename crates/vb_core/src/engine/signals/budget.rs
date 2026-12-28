@@ -25,3 +25,12 @@ pub(super) fn take(remaining: &mut u64, limit: u64) -> Option<bool> {
     *remaining = remaining.saturating_sub(1);
     Some(true)
 }
+
+// Charge work inside the step that was just taken. The run goes on in a later
+// turn, so an estimate that is too high costs time and never a result.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (if extra <= remaining { remaining - extra } else { 0 }),
+))]
+pub(super) const fn after_work(remaining: u64, extra: u64) -> u64 {
+    remaining.saturating_sub(extra)
+}

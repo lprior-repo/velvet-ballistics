@@ -216,15 +216,29 @@ fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest()
     );
     let workflow = vb_compile::compile_workflow(source.as_bytes())
         .map_err(|e| format!("bounded unknown source: {e:?}"))?;
-    let mut parts = workflow.to_parts();
-    let fallback = u32::try_from(vb_core::limits::MAX_LIST_ITEMS_PER_VALUE)
-        .map_err(|e| format!("u32 list cap: {e:?}"))?;
-    check_condition!(
-        parts.nodes.iter().any(
-            |node| matches!(node.kind, K::ForEachStart {limit, ..} if limit.get() == fallback)
-        )
+    let limits = workflow
+        .to_parts()
+        .nodes
+        .iter()
+        .filter_map(|node| match node.kind {
+            K::ForEachStart { limit, .. } => Some(limit.get()),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    // The second loop reads a list without a declared maximum: 500 items is its limit.
+    check_assert_eq!(limits, [4, 500]);
+    check_assert_eq!(
+        workflow.resource_contract().max_collect_items,
+        vb_core::ResourceContract::DEFAULT.max_collect_items
     );
-    check_assert_eq!(parts.resource_contract.max_collect_items, fallback);
+    binds_a_raised_cap_to_the_digest(&source.replacen("max: 4", "max: 1100", 1))
+}
+
+fn binds_a_raised_cap_to_the_digest(source: &str) -> Result<(), String> {
+    let workflow = vb_compile::compile_workflow(source.as_bytes())
+        .map_err(|e| format!("declared source above the default: {e:?}"))?;
+    let mut parts = workflow.to_parts();
+    check_assert_eq!(parts.resource_contract.max_collect_items, 1100);
     let digest = parts.digest;
     parts.digest = vb_core::WorkflowDigest::from_bytes([0; 32]);
     let bytes = postcard::to_allocvec(&parts).map_err(|e| format!("encode digest input: {e:?}"))?;
@@ -255,6 +269,23 @@ fn compiler_retains_unknown_source_bound_and_binds_truthful_contract_to_digest()
 }
 
 #[test]
+fn nested_repeats_past_the_step_policy_are_refused_whole() -> Result<(), String> {
+    let source = |attempts: u32| {
+        format!(
+            "{HEADER}steps:\n  - id: outer\n    repeat:\n      max_attempts: {attempts}\n      steps:\n        - id: inner\n          repeat:\n            max_attempts: {attempts}\n            steps:\n              - id: body\n                set: {{output: value, value: '1'}}\n  - id: done\n    finish: {{result: 0}}\n"
+        )
+    };
+    vb_compile::compile_workflow(source(4).as_bytes()).map_err(|e| format!("small: {e:?}"))?;
+    let Err(errors) = vb_compile::compile_workflow(source(4_000).as_bytes()) else {
+        return Err("whole workflow policy".to_owned());
+    };
+    for error in errors.iter() {
+        assert_unbounded(error, vb_core::budget::BudgetDimension::TotalSteps);
+    }
+    Ok(())
+}
+
+#[test]
 fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals()
 -> Result<(), String> {
     let collect = format!(
@@ -269,27 +300,18 @@ fn compiler_inferred_local_caps_preserve_hard_and_whole_workflow_policy_refusals
     };
     check_condition!(matches!(
         errors.0.as_slice(),
-        [vb_compile::CompileError::Workflow(
-            WorkflowError::ResourceContractTooLarge {
-                resource: ContractResource::CollectItems
-            }
-        )]
+        [vb_compile::CompileError::InvalidInputSchema { field, .. }] if &**field == "inputs.max"
     ));
     let nested = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 1024}}\nsteps:\n  - id: seed\n    set: {{output: value, value: '1'}}\n  - id: outer\n    for_each:\n      variable: entry\n      input: '$input.items'\n      steps:\n        - id: inner\n          for_each:\n            variable: sub\n            input: '$input.items'\n            steps:\n              - id: body\n                set: {{output: value, value: '$sub'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n"
     );
     let Err(errors) = vb_compile::compile_workflow(nested.as_bytes()) else {
-        return Err("whole workflow policy".to_owned());
+        return Err("nested loops over one list".to_owned());
     };
     check_condition!(matches!(
         errors.0.as_slice(),
-        [vb_compile::CompileError::UnboundedWorkflow {
-            detail: vb_core::budget::BudgetDimension::TotalSteps
-        }]
+        [vb_compile::CompileError::InvalidInputSchema { field, .. }] if &**field == "inputs.max"
     ));
-    for error in errors.iter() {
-        assert_unbounded(error, vb_core::budget::BudgetDimension::TotalSteps);
-    }
     check_condition!(
         vb_compile::compile_workflow(nested.replace("max: 1024", "max: 4").as_bytes()).is_ok()
     );

@@ -13,7 +13,6 @@ impl Drop for CleanupPath<'_> {
     }
 }
 
-use super::dispatch::serve_ipc_with_resolver;
 use super::{WorkflowResolutionError, WorkflowResolver};
 use crate::SubmitRunPayload;
 
@@ -47,7 +46,7 @@ fn serve_ipc_with_resolver_none_timeout_none_resolver_returns_ok_when_client_con
 
     let _client = make_client(&path)?;
 
-    let result = serve_ipc_with_resolver(&mut server, &mut runtime, None, None);
+    let result = server.poll_once_with_resolver(&mut runtime, None, None);
 
     proptest::prop_assert_eq!(
         result,

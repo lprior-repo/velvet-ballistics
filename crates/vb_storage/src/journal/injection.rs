@@ -43,4 +43,11 @@ impl FjallJournal {
         self.events.insert(key.to_vec(), value)?;
         Ok(())
     }
+
+    /// Overwrites the retained inputs of one run with bytes that are no record.
+    pub fn inject_damaged_run_inputs(&self, run: vb_core::RunId) -> Result<(), JournalError> {
+        let key = crate::keys::run_header_key(run)?;
+        self.run_inputs.insert(key.to_vec(), [0_u8; 40])?;
+        Ok(())
+    }
 }

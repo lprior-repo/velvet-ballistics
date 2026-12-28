@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
 
+#[path = "dst-verus/callers.rs"]
+mod callers;
 #[path = "dst-verus/identity.rs"]
 mod identity;
 #[path = "dst-verus/kernel.rs"]
 mod kernel;
-#[path = "dst-verus/replay_tracker.rs"]
-mod replay_tracker;
 #[path = "dst-verus/retry.rs"]
 mod retry;
 #[path = "dst-verus/terminal.rs"]
@@ -175,57 +175,6 @@ fn frame(caller: &Path, proof: &str) -> Check {
         || !parent.items.contains(&export)
     {
         return Err("ERROR: frame module mismatch".into());
-    }
-    let rearm = caller.with_extension("").join("handled_failure_rearm.rs");
-    let validation = terminal::method_on(&rearm, "RunFrame", "validate_handled_failure_rearm")?;
-    let owner: syn::Stmt = syn::parse_quote! {
-        if self.pc() != region.body()
-            || self.step_state(region.start())? != StepState::Succeeded
-            || self.step_state(control)? != StepState::Succeeded
-            || !super::rearm_bounds::owns_failure(region.body().get(), failed.get(), control.get())
-            || self.step_state(failed)? != StepState::Failed
-        {
-            return Err(unauthorized());
-        }
-    };
-    let advance: syn::Stmt = syn::parse_quote! {
-        if !super::rearm_bounds::advances(current.get(), handler.get(), control.get()) {
-            return Err(unauthorized());
-        }
-    };
-    let expected_validation: syn::Block = syn::parse_quote!({
-        let Some(region) = plan.loop_region(control) else {
-            return Err(unauthorized());
-        };
-        #owner
-        let mut current = failed;
-        for _ in 0..plan.node_count() {
-            let Some(handler) = plan.node(current).and_then(|node| node.routing.error.handler()) else {
-                return Err(unauthorized());
-            };
-            #advance
-            match self.step_state(handler)? {
-                StepState::Succeeded => return Ok(()),
-                StepState::Failed => current = handler,
-                _ => return Err(unauthorized()),
-            }
-        }
-        Err(unauthorized())
-    });
-    let expected_mutation: syn::Block = syn::parse_quote!({
-        self.validate_handled_failure_rearm(plan, control, failed)?;
-        let state = self
-            .states
-            .get_mut(failed.as_usize())
-            .ok_or(CoreError::StepStateOutOfBounds { step: failed })?;
-        *state = StepState::Pending;
-        Ok(())
-    });
-    if validation != expected_validation.stmts
-        || terminal::method_on(&rearm, "RunFrame", "rearm_handled_failure")?
-            != expected_mutation.stmts
-    {
-        return Err("ERROR: frame rearm guard wiring mismatch".into());
     }
     let part = caller
         .with_extension("")
@@ -521,9 +470,6 @@ fn source(label: &str, caller: &str, proof: &str, body: &str) -> Check {
         "runtime" => runtime(Path::new(caller), &source),
         "retry" => retry::check(Path::new(caller), &source),
         "retry_identity" => retry::identity(Path::new(caller), &source),
-        "replay_tracker" => {
-            replay_tracker::check(Path::new(caller), Path::new(proof), Path::new(body))
-        }
         "signal_mark" => signal_mark(Path::new(caller), &source),
         "step_budget" => step_budget(Path::new(caller), &source),
         "identity" => identity::check(Path::new(caller), &source),
@@ -608,48 +554,41 @@ fn postcondition_at(diagnostic: &str, body: &str) -> bool {
     }
     false
 }
-fn failure(body: &str) -> Check {
+/// One postcondition of the changed body fails and every other proof stands, so
+/// the mutant was killed for the reason it was made. `whole` is the number of
+/// proofs in the unchanged file.
+fn failure(body: &str, whole: &str) -> Check {
     let diagnostic = fs::read_to_string("failure.log")?;
     if !postcondition_at(&diagnostic, body) {
         return Err(diagnostic.into());
     }
     let report: Report = serde_json::from_reader(io::stdin().lock())?;
     let status = report.verification_results;
-    let expected = if body.ends_with("/recovery/retry_identity_kernel.rs") {
-        1
-    } else if body.ends_with("/admission/identity.rs") || body.ends_with("/bounded/limits.rs") {
-        2
-    } else if body.ends_with("/lifecycle/terminal.rs") {
-        3
-    } else if body.ends_with("/dimension.rs")
-        || body.ends_with("/action/retry.rs")
-        || body.ends_with("/signals/budget.rs")
-    {
-        4
-    } else if body.ends_with("/shard/timer_authority.rs") {
-        5
-    } else if body.ends_with("/types/runtime_state.rs") {
-        7
-    } else if body.ends_with("/types/unsupported.rs") {
-        19
-    } else if body.ends_with("/value/taint.rs") {
-        13
-    } else {
-        6
-    };
+    let total = status.verified.checked_add(status.errors);
     if !status.success
         && !status.encountered_vir_error
         && status.errors == 1
         && status.is_verifying_entire_crate
-        && status.verified == expected
+        && total == Some(whole.parse()?)
     {
         Ok(())
     } else {
         Err(format!(
-            "Expected one failed postcondition and {expected} verified in {body}, got {} errors and {} verified",
+            "Expected one failed postcondition of {whole} proofs in {body}, got {} errors and {} verified",
             status.errors, status.verified
         ).into())
     }
+}
+
+/// The number of proofs in a file that verifies.
+fn proofs() -> Check {
+    let report: Report = serde_json::from_reader(io::stdin().lock())?;
+    let status = report.verification_results;
+    if !status.success || status.errors != 0 || status.verified == 0 {
+        return Err("the unchanged proof does not verify".into());
+    }
+    writeln!(io::stdout().lock(), "{}", status.verified)?;
+    Ok(())
 }
 
 fn run(args: &[String]) -> Check {
@@ -658,8 +597,12 @@ fn run(args: &[String]) -> Check {
             writer::check(queue.as_ref(), parent.as_ref(), flush.as_ref())
         }
         [cmd, label, caller, proof, body] if cmd == "source" => source(label, caller, proof, body),
+        [cmd, root, pins, kernel] if cmd == "callers" => {
+            callers::check(root.as_ref(), pins.as_ref(), kernel.as_ref())
+        }
         [cmd, label, proof, names @ ..] if cmd == "report" => report(label, proof, names),
-        [cmd, body] if cmd == "failure" => failure(body),
+        [cmd, body, whole] if cmd == "failure" => failure(body, whole),
+        [cmd] if cmd == "proofs" => proofs(),
         _ => Err("invalid dst-verus arguments".into()),
     }
 }

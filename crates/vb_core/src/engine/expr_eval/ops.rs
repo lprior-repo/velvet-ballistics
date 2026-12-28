@@ -132,9 +132,7 @@ fn eval_merge_insert_and_push(
     for field in &merged {
         stack.join_operand_taint(field.taint);
     }
-    let new_object = store
-        .insert_object(merged.into_boxed_slice())
-        .map_err(|_| EngineError::AllocationFailed)?;
+    let new_object = store.insert_object(merged.into_boxed_slice())?;
     push_value(stack, SlotValue::Object(new_object))
 }
 

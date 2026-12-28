@@ -33,4 +33,19 @@ pub fn restoring_is_idempotent(counter: u64, journaled: u64) -> (out: bool)
     fencing_kernel::restored_counter(once, journaled) == once
 }
 
+/// Once a run has its next fence, a completion under any earlier fence is
+/// refused, also after the counter was restored from the journal.
+pub fn earlier_fences_are_refused(counter: u64, journaled: u64, old: u64) -> (out: bool)
+    requires 0 < old, old <= counter || old <= journaled,
+    ensures !out || counter == u64::MAX || journaled == u64::MAX,
+{
+    match fencing_kernel::next_fence(fencing_kernel::restored_counter(counter, journaled)) {
+        Some(latest) => {
+            assert(old < latest);
+            fencing_kernel::may_act(Some(latest), old) || !fencing_kernel::may_act(Some(latest), latest)
+        },
+        None => false,
+    }
+}
+
 }

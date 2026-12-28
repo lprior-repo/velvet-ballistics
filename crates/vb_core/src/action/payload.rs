@@ -111,11 +111,6 @@ impl ActionInput {
     pub const fn encoded_len(&self) -> u32 {
         self.encoded_len.get()
     }
-
-    #[must_use]
-    pub const fn encoded_input_len(&self) -> EncodedActionInputLen {
-        self.encoded_len
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

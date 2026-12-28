@@ -24,20 +24,6 @@ fn pipeline_default_is_all_gates() {
 }
 
 #[test]
-fn pipeline_no_gates_disables_all() {
-    let pipeline = ValidationPipeline::no_gates();
-    assert!(!pipeline.gate_07_expression_stack);
-    assert!(!pipeline.gate_08_accessor_paths);
-    assert!(!pipeline.gate_09_slot_references);
-    assert!(!pipeline.gate_10_node_kind_specific);
-    assert!(!pipeline.gate_11_loop_body_graph);
-    assert!(!pipeline.gate_12_action_contracts);
-    assert!(!pipeline.gate_13_no_slot_cycles);
-    assert!(!pipeline.gate_14_slot_type_consistency);
-    assert!(!pipeline.gate_15_determinism_proof);
-}
-
-#[test]
 fn validate_convenience_passes_valid_parts() {
     let mut parts = make_parts(vec![finish_node(0, 0)], 1);
     parts.input_slots = Box::new([vb_core::workflow::CompiledInputSlot {
@@ -73,8 +59,15 @@ fn selective_gates_skip_disabled() {
     );
     let parts = make_parts(vec![node], 1);
     let pipeline = ValidationPipeline {
+        gate_07_expression_stack: false,
+        gate_08_accessor_paths: false,
         gate_09_slot_references: false,
-        ..ValidationPipeline::no_gates()
+        gate_10_node_kind_specific: false,
+        gate_11_loop_body_graph: false,
+        gate_12_action_contracts: false,
+        gate_13_no_slot_cycles: false,
+        gate_14_slot_type_consistency: false,
+        gate_15_determinism_proof: false,
     };
     assert_eq!(pipeline.validate(&parts), Ok(()));
 }

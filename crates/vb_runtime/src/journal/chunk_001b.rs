@@ -132,6 +132,24 @@ pub trait RuntimeJournal: Send + Sync {
         self.append_sequenced(event.clone(), start_seq)
     }
 
+    /// Appends rows written by a run attempt after the first.
+    ///
+    /// # Errors
+    /// Refuses when a durable journal cannot record the attempt with its rows.
+    fn append_attempt_batch(
+        &self,
+        events: &[RuntimeJournalEvent],
+        start_seq: EventSeq,
+        attempt: NonZeroU16,
+    ) -> RuntimeResult<()> {
+        if attempt == NonZeroU16::MIN || self.storage_journal().is_none() {
+            return self.append_sequenced_batch(events, start_seq);
+        }
+        Err(RuntimeError::UnsupportedOperation {
+            operation: "runtime_journal_attempt_append",
+        })
+    }
+
     fn append_admission_batch(
         &self,
         events: &[RuntimeJournalEvent],
@@ -232,6 +250,14 @@ pub trait RuntimeJournal: Send + Sync {
     fn probe(&self) -> RuntimeResult<()>;
 
     fn drain_for_shutdown(&self) -> RuntimeResult<JournalWriterFlushReport> {
+        Ok(JournalWriterFlushReport {
+            drained: 0,
+            written: 0,
+        })
+    }
+
+    /// Writes every queued event out, so the queue has room for the next command.
+    fn write_out_queued(&self) -> RuntimeResult<JournalWriterFlushReport> {
         Ok(JournalWriterFlushReport {
             drained: 0,
             written: 0,

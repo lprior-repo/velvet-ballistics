@@ -214,7 +214,7 @@ impl Submission<'_> {
             shard.release_frame(frame);
             return Err(error);
         }
-        if let Err(error) = shard.reserve_run_budget(run, admission) {
+        if let Err(error) = shard.reserve_run_budget(run, admission, &self.workflow) {
             shard.release_frame(frame);
             return Err(error);
         }
@@ -249,7 +249,7 @@ fn validate_capacity(shard: &Shard, run: RunId) -> RuntimeResult<()> {
     if shard.run_state_contains(run) {
         return Err(RuntimeError::RunAlreadyExists);
     }
-    if shard.active_run_count() >= shard.max_active_runs {
+    if !crate::shard::run_table::has_room(shard.active_run_count(), shard.max_active_runs) {
         return Err(RuntimeError::ActiveRunCapacityExceeded {
             capacity: shard.max_active_runs,
         });

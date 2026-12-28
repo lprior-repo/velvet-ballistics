@@ -342,3 +342,34 @@ fn pristine_resume_without_host_presence_is_typed_and_does_not_append() -> TestR
     check_assert_eq!(events(directory.path())?, before);
     Ok(())
 }
+
+#[test]
+fn a_retried_run_with_a_secret_resumes_in_another_process() -> TestResult {
+    let _guard = journal_guard::acquire()?;
+    let directory = tempfile::tempdir()?;
+    let db = directory.path();
+    let step = failed_run(db)?;
+    let output = command("retry", db, true)
+        .args(["--step", &step.get().to_string()])
+        .output()?;
+    check_condition!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut runtime = Runtime::new(
+        NonZeroUsize::MIN,
+        ShardConfig::default(),
+        StorageRuntimeJournal::shared_strict(Arc::new(FjallJournal::open(db, None)?)),
+    )?;
+    runtime.set_available_secret_names(Box::new([KEY.into()]));
+    runtime.recover_and_resume(RUN)?;
+    runtime.tick_all()?;
+    let ticket = runtime
+        .lookup_pending_action_ticket(RUN, u64::from(step.get()))
+        .ok_or("the retried action is not pending")?;
+    check_assert_eq!(ticket.run_attempt, 2);
+    drop(runtime);
+    events(db)?;
+    Ok(())
+}

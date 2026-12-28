@@ -18,7 +18,7 @@ use vb_storage::EventSeq;
 
 use crate::RuntimeResult;
 use crate::counters::ShardCounters;
-use crate::frame_pool::FramePool;
+use crate::frame_pool::FramePools;
 use crate::journal::SharedRuntimeJournal;
 use crate::primitives::collect::{CollectStates, CollectStatesCheckpointV1};
 

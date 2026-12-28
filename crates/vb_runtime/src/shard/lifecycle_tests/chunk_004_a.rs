@@ -184,7 +184,8 @@ fn stale_attempt_completion_leaves_run_counters_journal_and_frame_unchanged()
 }
 
 #[test]
-fn scheduling_propagates_zero_retry_policy_error() -> proptest::test_runner::TestCaseResult {
+fn scheduling_with_a_zero_retry_policy_fails_the_run_and_not_the_tick()
+-> proptest::test_runner::TestCaseResult {
     let mut shard = Shard::new(small_config())?;
     let Some(wf) = zero_retry_policy_workflow() else {
         proptest::prop_assert_eq!(
@@ -210,12 +211,10 @@ fn scheduling_propagates_zero_retry_policy_error() -> proptest::test_runner::Tes
         }),
         Ok(())
     );
-    proptest::prop_assert_eq!(
-        shard.tick(),
-        Err(RuntimeError::UnsupportedOperation {
-            operation: "retry_policy_attempts_zero",
-        })
-    );
+    proptest::prop_assert_eq!(shard.tick(), Ok(true));
+    proptest::prop_assert!(shard.terminal_runs_contains(RunId::new(42)));
+    proptest::prop_assert!(!shard.run_state_contains(RunId::new(42)));
+    proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);
     Ok(())
 }
 
@@ -560,11 +559,15 @@ fn handle_ask_answer_batch_append_failures_leave_no_partial_rows()
                         shard.journal_sequences.get(&run).copied(),
                         previous_seq
                     );
+                    let mut expected = trace;
+                    if channel == "Ipc" && result == "Ok" && answer.ticket.run == run {
+                        expected.push(TraceEvent::CommandDropped { run });
+                    }
                     proptest::prop_assert_eq!(
                         shard
                             .trace_ring()
                             .snapshot_for_run(run, shard.trace_ring().capacity()),
-                        trace
+                        expected
                     );
                     "-,-,-,-,-,-,-,-"
                 };

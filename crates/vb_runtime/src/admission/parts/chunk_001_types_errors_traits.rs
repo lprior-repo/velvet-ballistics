@@ -1,21 +1,41 @@
 pub const REQUIRED_GATE_COUNT: u8 = 15;
 
+/// A storage error that concerns the store, not one record.
+#[derive(Debug, Clone, Error)]
+#[error(transparent)]
+pub struct StoreReadFailure(Arc<vb_storage::JournalError>);
+
+impl PartialEq for StoreReadFailure {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.to_string() == other.0.to_string()
+    }
+}
+
+impl Eq for StoreReadFailure {}
+
+impl From<StoreReadFailure> for crate::RuntimeError {
+    fn from(failure: StoreReadFailure) -> Self {
+        Self::StorageJournalAppend { source: failure.0 }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 #[non_exhaustive]
 pub enum ArtifactEnvelopeError {
     #[error("artifact not found: {digest:?}")]
-    ArtifactNotFound {
+    ArtifactNotFound { digest: WorkflowDigest },
+    /// The store failed. The artifact may well be there.
+    #[error("artifact {digest:?} cannot be read: {source}")]
+    StoreUnreadable {
         digest: WorkflowDigest,
+        source: StoreReadFailure,
     },
     #[error("artifact envelope decode failed")]
     PostcardDecodeFailed,
     #[error("artifact evidence verification failed")]
     ArtifactEvidenceInvalid,
     #[error("invalid gate count: found {found}, required {required}")]
-    InvalidGateCount {
-        found: u8,
-        required: u8,
-    },
+    InvalidGateCount { found: u8, required: u8 },
     #[error("missing required proof flag: bounded")]
     MissingRequiredProofFlagBounded,
     #[error("missing required proof flag: taint_safe")]
@@ -29,9 +49,7 @@ pub enum ArtifactEnvelopeError {
     #[error("missing required proof flag: idempotency_verified")]
     MissingRequiredProofFlagIdempotencyVerified,
     #[error("missing idempotency attestation for action {action:?}")]
-    MissingIdempotencyAttestation {
-        action: ActionId,
-    },
+    MissingIdempotencyAttestation { action: ActionId },
     #[error("artifact verification digest mismatch: requested {requested:?}, found {found:?}")]
     ArtifactDigestMismatch {
         requested: WorkflowDigest,
@@ -42,9 +60,7 @@ pub enum ArtifactEnvelopeError {
 #[non_exhaustive]
 pub enum AdmissionError {
     #[error("admission rejected: compiled artifact not found for digest {digest:?}")]
-    ArtifactNotFound {
-        digest: WorkflowDigest,
-    },
+    ArtifactNotFound { digest: WorkflowDigest },
     #[error("admission rejected: capability denied for action {action:?}")]
     CapabilityDenied {
         action: ActionId,
@@ -73,38 +89,21 @@ pub enum AdmissionError {
         limit: u64,
     },
     #[error("admission rejected: aggregate budget overflow for {resource}")]
-    ResourceBudgetOverflow {
-        resource: &'static str,
-    },
+    ResourceBudgetOverflow { resource: &'static str },
     #[error("admission rejected: aggregate budget underflow for {resource}")]
-    ResourceBudgetUnderflow {
-        resource: &'static str,
-    },
+    ResourceBudgetUnderflow { resource: &'static str },
     #[error("admission rejected: invalid aggregate capacity for {resource}")]
-    ResourceBudgetInvalidCapacity {
-        resource: &'static str,
-    },
+    ResourceBudgetInvalidCapacity { resource: &'static str },
     #[error("admission rejected: step ceiling exceeded: {requested} > {limit}")]
-    ResourceStepCeilingExceeded {
-        requested: u64,
-        limit: u64,
-    },
+    ResourceStepCeilingExceeded { requested: u64, limit: u64 },
     #[error("admission rejected: transition ceiling exceeded: {requested} > {limit}")]
-    ResourcePerTickCeilingExceeded {
-        requested: u64,
-        limit: u64,
-    },
+    ResourcePerTickCeilingExceeded { requested: u64, limit: u64 },
     #[error("admission rejected: artifact envelope decode failed")]
     ArtifactEnvelopeDecodeFailed,
     #[error("admission rejected: artifact gate count {found} != {required}")]
-    ArtifactInvalidGateCount {
-        found: u8,
-        required: u8,
-    },
+    ArtifactInvalidGateCount { found: u8, required: u8 },
     #[error("admission rejected: artifact proof flag {flag} is false")]
-    ArtifactInvalidProofFlag {
-        flag: &'static str,
-    },
+    ArtifactInvalidProofFlag { flag: &'static str },
     #[error(
         "admission rejected: artifact digest mismatch: requested {requested:?}, found {found:?}"
     )]

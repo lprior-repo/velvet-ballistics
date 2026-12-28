@@ -69,11 +69,7 @@ fn unrepresentable_local_gather_contract_fails_with_typed_hard_limit_error() -> 
     };
     ensure!(matches!(
         errors.0.as_slice(),
-        [vb_compile::CompileError::Workflow(
-            vb_core::WorkflowError::ResourceContractTooLarge {
-                resource: vb_core::workflow::ContractResource::CollectItems
-            }
-        )]
+        [vb_compile::CompileError::InvalidInputSchema { field, .. }] if &**field == "inputs.max"
     ))?;
     Ok(())
 }

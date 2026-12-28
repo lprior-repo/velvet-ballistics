@@ -167,60 +167,6 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
     },
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum DurabilityError {
-    MissingPrimitiveRow { primitive: String },
-    MissingReplayProof { primitive: String, event: String },
-    AckBeforePersist { primitive: String, handler: String },
-    OrphanEvent { event: String },
-}
-
-pub fn verify_matrix_completeness() -> Result<(), DurabilityError> {
-    for &primitive in REQUIRED_PRIMITIVES {
-        let found = DURABILITY_MATRIX
-            .iter()
-            .any(|row| row.primitive == primitive);
-        if !found {
-            return Err(DurabilityError::MissingPrimitiveRow {
-                primitive: primitive.to_owned(),
-            });
-        }
-    }
-    Ok(())
-}
-
-pub fn verify_matrix_replay_proofs() -> Result<(), DurabilityError> {
-    for row in DURABILITY_MATRIX {
-        if row.test_evidence.is_empty() {
-            return Err(DurabilityError::MissingReplayProof {
-                primitive: row.primitive.to_owned(),
-                event: format!("{:?}", row.journal_events.first()),
-            });
-        }
-    }
-    Ok(())
-}
-
-pub fn verify_ack_after_persist() -> Result<(), DurabilityError> {
-    for row in DURABILITY_MATRIX {
-        if row.ack_point == AckPoint::BeforeJournalAppend {
-            return Err(DurabilityError::AckBeforePersist {
-                primitive: row.primitive.to_owned(),
-                handler: row.compiled_node_kind.to_owned(),
-            });
-        }
-    }
-    Ok(())
-}
-
-pub fn verify_matrix() -> Result<(), DurabilityError> {
-    verify_matrix_completeness()?;
-    verify_matrix_replay_proofs()?;
-    verify_ack_after_persist()?;
-    Ok(())
-}
-
 #[cfg(test)]
 #[path = "durability_matrix/tests.rs"]
 mod tests;

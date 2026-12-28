@@ -79,14 +79,6 @@ impl CurrentLivePolicy {
     }
 
     #[must_use]
-    pub fn rule(&self) -> Option<PolicyRule> {
-        match self {
-            Self::Unconfigured => None,
-            Self::Configured { rule, .. } => Some(*rule),
-        }
-    }
-
-    #[must_use]
     pub fn identity(&self) -> CurrentPolicyIdentity {
         match self {
             Self::Unconfigured => CurrentPolicyIdentity::Unconfigured,

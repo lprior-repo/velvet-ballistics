@@ -43,23 +43,6 @@ fn format_cancel_output(
     }
 }
 
-fn run_is_terminal(events: &[vb_storage::JournalEvent], attempt: u16) -> bool {
-    use vb_storage::JournalEvent;
-    for event in events.iter().rev() {
-        match event {
-            JournalEvent::RunResumed { .. } | JournalEvent::RunRetried { .. } => return false,
-            JournalEvent::RunAnswered { .. } => return true,
-            _ if event.attempt() == Some(attempt)
-                && vb_storage::recovery::is_terminal_event(event) =>
-            {
-                return true;
-            }
-            _ => {}
-        }
-    }
-    false
-}
-
 pub(crate) fn cmd_cancel(
     run_id: &str,
     db: &Path,
@@ -101,7 +84,7 @@ pub(crate) fn cmd_cancel(
     };
 
     let attempt = velvet_ballistics::lifecycle::current_attempt(&events);
-    if run_is_terminal(&events, attempt) {
+    if velvet_ballistics::lifecycle::run_is_over(&events) {
         return format_cancel_output(
             run_id,
             reason.as_deref(),

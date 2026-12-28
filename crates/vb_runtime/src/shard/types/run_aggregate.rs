@@ -44,7 +44,7 @@ impl RunAggregate {
         if self.runtime_states.contains_key(&run) {
             return Ok(());
         }
-        if self.runtime_states.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.runtime_states.len(), capacity) {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
         self.runtime_states
@@ -106,7 +106,7 @@ impl RunAggregate {
         if self.checked_out_contains(run) {
             return Ok(());
         }
-        if self.checked_out_runs.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.checked_out_runs.len(), capacity) {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
         self.checked_out_runs

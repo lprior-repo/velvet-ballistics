@@ -537,6 +537,7 @@ fn yaml_error_match_covers_all_variants() {
             YamlError::BinaryScalar => "binary_scalar",
             YamlError::MultipleDocuments { .. } => "multiple_documents",
             YamlError::AmbiguousScalar { .. } => "ambiguous_scalar",
+            YamlError::NonCanonicalScalar { .. } => "non_canonical_scalar",
             YamlError::SourceTooLarge { .. } => "source_too_large",
             YamlError::NestingTooDeep { .. } => "nesting_too_deep",
             YamlError::NodeLimitExceeded { .. } => "node_limit_exceeded",

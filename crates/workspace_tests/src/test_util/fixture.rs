@@ -25,26 +25,6 @@ impl FixtureCapacity {
     }
 }
 
-pub struct FixtureBuilder {
-    capacity: FixtureCapacity,
-}
-
-impl FixtureBuilder {
-    pub fn with_capacity(cap: FixtureCapacity) -> Result<Self, TestSetupError> {
-        Ok(Self { capacity: cap })
-    }
-
-    pub fn build_bytes(self, seed: u64) -> Vec<u8> {
-        use rand::rngs::StdRng;
-        use rand::{Rng, SeedableRng};
-
-        let mut rng = StdRng::seed_from_u64(seed);
-        let mut vec = vec![0u8; self.capacity.value];
-        rng.fill(vec.as_mut_slice());
-        vec
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -436,3 +436,25 @@ mod artifact_envelope_bdd_tests {
         Ok(())
     }
 }
+
+#[test]
+fn a_failing_store_is_not_reported_as_a_missing_artifact() {
+    use crate::admission::ArtifactEnvelopeError;
+    use crate::{RecoveryFault, RuntimeError};
+    use vb_core::ids::WorkflowDigest;
+    let digest = WorkflowDigest::from_bytes([3; 32]);
+    let refused = |error| super::unreadable_artifact(digest, error);
+    assert_eq!(
+        refused(vb_storage::JournalError::HeaderChecksumMismatch),
+        ArtifactEnvelopeError::ArtifactNotFound { digest }
+    );
+    let device = refused(vb_storage::JournalError::StrictDurabilityFailed);
+    assert!(matches!(
+        &device,
+        ArtifactEnvelopeError::StoreUnreadable { digest: found, .. } if *found == digest
+    ));
+    if let ArtifactEnvelopeError::StoreUnreadable { source, .. } = device {
+        let error = RuntimeError::from(source);
+        assert_eq!(error.recovery_fault(), RecoveryFault::Engine);
+    }
+}

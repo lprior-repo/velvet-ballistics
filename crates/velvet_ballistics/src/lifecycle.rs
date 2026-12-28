@@ -12,13 +12,30 @@ pub use commands::{AnswerValue, JournalCommand, answer, cancel, resume, resume_w
 
 pub type LifecycleResult<T> = Result<T, CoreError>;
 
+/// The run attempt a run is on. Shared with replay and recovery through `vb_storage`.
 #[must_use]
 pub fn current_attempt(events: &[vb_storage::JournalEvent]) -> u16 {
-    events
-        .iter()
-        .filter_map(vb_storage::JournalEvent::attempt)
-        .max()
-        .unwrap_or(1)
+    vb_storage::recovery::run_attempt(events)
+}
+
+/// Whether the run's current attempt has ended, and no resume or retry has reopened it.
+#[must_use]
+pub fn run_is_over(events: &[vb_storage::JournalEvent]) -> bool {
+    use vb_storage::JournalEvent;
+    let attempt = current_attempt(events);
+    for event in events.iter().rev() {
+        match event {
+            JournalEvent::RunResumed { .. } | JournalEvent::RunRetried { .. } => return false,
+            JournalEvent::RunAnswered { .. } => return true,
+            _ if event.attempt() == Some(attempt)
+                && vb_storage::recovery::is_terminal_event(event) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+    }
+    false
 }
 
 pub fn replay(journal: &FjallJournal) -> LifecycleResult<Vec<RunState>> {

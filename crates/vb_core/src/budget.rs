@@ -107,7 +107,7 @@ pub(super) fn check_policy(
     actual: u64,
     limit: u64,
 ) -> Result<(), AggregateBudgetError> {
-    if actual > limit {
+    if !dimension::fits(actual, limit) {
         Err(AggregateBudgetError::PolicyExceeded {
             resource,
             actual,

@@ -95,11 +95,10 @@ fn dispatch(body: &Block, mut handlers: BTreeMap<&str, &str>) -> Result<(), Stri
     for arm in &m.arms {
         let unknown: Pat = parse_quote!(IpcCommand::UnknownCommand(_));
         let name = match &arm.pat {
-            Pat::Path(p)
-                if p.path.segments.len() == 2 && p.path.segments[0].ident == "IpcCommand" =>
-            {
-                p.path.segments[1].ident.to_string()
-            }
+            Pat::Path(p) => match p.path.segments.iter().collect::<Vec<_>>().as_slice() {
+                [first, second] if first.ident == "IpcCommand" => second.ident.to_string(),
+                _ => return Err("unbound IPC command pattern".into()),
+            },
             pat if *pat == unknown => "UnknownCommand".into(),
             _ => return Err("unbound IPC command pattern".into()),
         };
@@ -157,7 +156,13 @@ fn socket(root: &Path) -> Result<(), String> {
             super::frame_total_len(&request.header)?,
         )?;
         let response = dispatch_external_command(&request.header, &payload, runtime, resolver)?;
-        let close = queue_response(client, registry, request.token, &request.header, &response)?;
+        let close = queue_response(
+            client,
+            self.poll.registry(),
+            request.token,
+            &request.header,
+            &response,
+        )?;
         self.shutdown_requested |= matches!(response, IpcResponse::ShuttingDown);
         Ok(close)
     });

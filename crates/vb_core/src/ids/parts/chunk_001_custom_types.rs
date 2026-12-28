@@ -157,7 +157,7 @@ impl StepIdx {
 
     #[must_use]
     pub const fn checked_add(self, rhs: u16) -> Option<Self> {
-        match self.0.checked_add(rhs) {
+        match offset::forward(self.0, rhs) {
             Some(value) => Some(Self(value)),
             None => None,
         }
@@ -171,7 +171,7 @@ impl SlotIdx {
 
     #[must_use]
     pub const fn checked_add(self, rhs: u16) -> Option<Self> {
-        match self.0.checked_add(rhs) {
+        match offset::forward(self.0, rhs) {
             Some(value) => Some(Self(value)),
             None => None,
         }
@@ -181,7 +181,7 @@ impl SlotIdx {
 impl ConstIdx {
     #[must_use]
     pub const fn checked_add(self, rhs: u16) -> Option<Self> {
-        match self.0.checked_add(rhs) {
+        match offset::forward(self.0, rhs) {
             Some(value) => Some(Self(value)),
             None => None,
         }

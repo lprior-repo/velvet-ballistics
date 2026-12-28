@@ -16,7 +16,6 @@ pub struct RefTables {
     vars: HashSet<String>,
     secrets: HashSet<String>,
     step_ids: Vec<String>,
-    step_ids_set: HashSet<String>,
 }
 
 impl RefTables {
@@ -36,13 +35,11 @@ impl RefTables {
         step_ids: &[String],
     ) -> Self {
         let step_ids_vec = step_ids.to_vec();
-        let step_ids_set = string_set(step_ids);
         Self {
             inputs: string_set(inputs),
             vars: string_set(vars),
             secrets: string_set(secrets),
             step_ids: step_ids_vec,
-            step_ids_set,
         }
     }
 
@@ -56,10 +53,6 @@ impl RefTables {
 
     pub fn contains_secret(&self, name: &str) -> bool {
         self.secrets.contains(name)
-    }
-
-    pub fn contains_step_id(&self, name: &str) -> bool {
-        self.step_ids_set.contains(name)
     }
 
     pub fn step_index(&self, step_id: &str) -> Option<usize> {
@@ -120,19 +113,6 @@ fn validate_rooted_reference(
             reference: reference.to_owned(),
         }),
     }
-}
-
-pub fn parse_step_reference(reference: &str) -> Option<(&str, &str)> {
-    let body = reference.strip_prefix('$')?;
-    let (root, tail) = body.split_once('.')?;
-    if !matches!(root, "step" | "steps") {
-        return None;
-    }
-    let (step_id, field) = tail.split_once('.')?;
-    if step_id.is_empty() || has_empty_segment(field) {
-        return None;
-    }
-    Some((step_id, field))
 }
 
 fn validate_step_reference(

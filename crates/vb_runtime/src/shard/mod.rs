@@ -1,27 +1,38 @@
 #![forbid(unsafe_code)]
 
 mod ask_authority;
+pub(crate) mod boundary_kernel;
 pub mod completion_watermark;
 pub mod contract_validation;
 mod delivery;
+pub(crate) use delivery::CancelRequest;
 pub mod directive;
 mod failure_kernel;
 mod fencing;
 mod fencing_kernel;
 mod fixed_timers;
+pub(crate) mod generation_range;
 pub mod helpers;
 pub mod impl_;
+pub(crate) mod journal_ledger;
 pub mod lifecycle;
+pub(crate) mod queue_depth;
 mod resume_decision;
-mod run_failure;
+pub(crate) mod run_failure;
+pub(crate) mod run_limits;
+pub(crate) mod run_table;
 mod secrets;
 pub mod snapshot;
-pub mod tests;
+#[cfg(test)]
+pub(crate) mod tests;
+pub(crate) mod ticket_kernel;
 mod timer_authority;
 pub mod timer_wheel;
 pub mod transitions;
 pub mod transitions_cleanup;
+pub(crate) mod turn;
 pub mod types;
+pub mod value_reservation;
 
 pub use completion_watermark::{CompletionDrain, CompletionWatermark, CompletionWatermarkError};
 pub use directive::ShardDirective;

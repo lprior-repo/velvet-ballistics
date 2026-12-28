@@ -227,7 +227,6 @@ fn action_input_constructor_preserves_checked_len_and_rejects_ticket_mismatch() 
     .map_err(|error| error.to_string())?;
 
     check_assert_eq!(input.encoded_len(), 5);
-    check_assert_eq!(input.encoded_input_len().get(), 5);
 
     let wrong_ticket = input_len_ticket(run, StepIdx::new(3), action);
     check_assert_eq!(

@@ -467,8 +467,8 @@
         check_condition!(journal.is_ok(), "open_store should succeed");
         drop(journal);
 
-        let reopened = init_keyspaces(temp_dir.path());
-        check_condition!(reopened.is_ok(), "init_keyspaces should succeed");
+        let reopened = open_store(temp_dir.path());
+        check_condition!(reopened.is_ok(), "open_store should reopen the store");
         check_assert_eq!(FjallJournal::declared_keyspaces().len(), 12);
         Ok(())
     }

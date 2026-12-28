@@ -27,9 +27,12 @@ pub enum RetryWithheld {
     StepNotRetryable,
     /// The run state fails the validation a retry repeats on the checkpoint.
     StateRejected,
-    /// The checkpoint cannot be encoded within one journal record.
+    /// The checkpoint cannot be encoded within the batch of the failure.
     Unencodable,
 }
+
+/// Bytes of a batch set aside for its record headers.
+const BATCH_HEADER_ROOM: u64 = 1_024;
 
 /// Whether the journal byte budget gates a failure batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,6 +63,8 @@ struct CheckpointSite {
     step: StepIdx,
     seq: EventSeq,
     base_bytes: u64,
+    /// Bytes the batch already holds: the prefix and RunFailed.
+    batched_bytes: u64,
 }
 
 impl Shard {
@@ -141,7 +146,15 @@ impl Shard {
         let over_budget = Self::journal_bytes_exceeds_budget(state, projected);
         let mut next = state.clone();
         next.journal_bytes_written = projected;
-        let checkpoint = self.failed_run_checkpoint(run, retry_step, failed_seq, &mut next)?;
+        let checkpoint = self.failed_run_checkpoint(
+            run,
+            retry_step,
+            (
+                failed_seq,
+                projected.saturating_sub(state.journal_bytes_written),
+            ),
+            &mut next,
+        )?;
         let batch = failure_batch(
             gate == BudgetGate::Enforced,
             over_budget,
@@ -189,7 +202,7 @@ impl Shard {
         &self,
         run: RunId,
         step: StepIdx,
-        failed_seq: EventSeq,
+        (failed_seq, batched_bytes): (EventSeq, u64),
         state: &mut RunState,
     ) -> RuntimeResult<Result<(RuntimeJournalEvent, u64), RetryWithheld>> {
         let asked = matches!(state.frame.step_state(step), Ok(StepState::Asking));
@@ -206,6 +219,7 @@ impl Shard {
             step,
             seq,
             base_bytes: state.journal_bytes_written,
+            batched_bytes,
         };
         Ok(
             RunCheckpointV1::capture(run, digest, attempt, step, failed_seq.get(), state)
@@ -229,7 +243,7 @@ impl Shard {
             let bytes = self
                 .failure_event_bytes(&event, site.seq)
                 .map_err(|_| RetryWithheld::Unencodable)?;
-            if !self.fits_journal_record(bytes) {
+            if !self.fits_failure_batch(site.batched_bytes.saturating_add(bytes)) {
                 return Err(RetryWithheld::Unencodable);
             }
             let total = site
@@ -256,10 +270,12 @@ impl Shard {
         )
     }
 
-    /// A record over the storage limit would be refused on every attempt.
-    fn fits_journal_record(&self, bytes: u64) -> bool {
-        self.journal.storage_journal().is_none()
-            || bytes <= u64::from(vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+    /// One batch holds as many bytes as one record. A batch over the limit would be
+    /// refused on every attempt, and then the run could never fail.
+    fn fits_failure_batch(&self, bytes: u64) -> bool {
+        let limit = u64::from(vb_storage::MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+            .saturating_sub(BATCH_HEADER_ROOM);
+        self.journal.storage_journal().is_none() || bytes <= limit
     }
 
     /// The reason a run that failed on this shard cannot be retried.
@@ -280,7 +296,9 @@ impl Shard {
     /// Drops the oldest reason of a full table, only once the failure is durable.
     fn record_retry_withheld(&mut self, run: RunId, reason: RetryWithheld) {
         let reasons = &mut self.control.retry_withheld;
-        if reasons.len() >= self.max_active_runs && !reasons.contains_key(&run) {
+        if !super::run_table::has_room(reasons.len(), self.max_active_runs)
+            && !reasons.contains_key(&run)
+        {
             let _oldest = reasons.shift_remove_index(0);
         }
         reasons.insert(run, reason);

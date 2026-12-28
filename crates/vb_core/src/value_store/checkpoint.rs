@@ -6,6 +6,7 @@ use crate::errors::{CoreError, CoreResult};
 use crate::ids::{BlobId, ListId, ObjectId, SymbolId};
 use crate::value::{SlotValue, Taint};
 
+use super::usage::Usage;
 use super::{ObjectField, ValueStore};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +34,8 @@ impl ValueStore {
 
     pub fn from_checkpoint_v1(checkpoint: ValueStoreCheckpointV1) -> CoreResult<Self> {
         validate_checkpoint(&checkpoint)?;
+        let measured = crate::root_bundle::measure(&checkpoint)?;
+        let longest_list = checkpoint.lists.iter().map(|list| list.len()).max();
         let mut object_field_index = Vec::new();
         object_field_index
             .try_reserve_exact(checkpoint.objects.len())
@@ -60,6 +63,13 @@ impl ValueStore {
             object_taint_index,
             blobs: checkpoint.blobs,
             max_arena_entries: checkpoint.max_arena_entries,
+            usage: Usage::restored(
+                measured.bytes,
+                measured.edges,
+                super::checked_len_to_u64(longest_list.unwrap_or(0)),
+                measured.list_heights,
+                measured.object_heights,
+            ),
         })
     }
 }

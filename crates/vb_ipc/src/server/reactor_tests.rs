@@ -92,7 +92,7 @@ fn listener_drains_a_preconnected_burst() -> proptest::test_runner::TestCaseResu
 }
 
 #[test]
-fn overload_rejects_extra_peer_and_existing_client_stays_usable()
+fn overload_makes_room_for_the_extra_peer_and_other_clients_stay_usable()
 -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("overload");
     let mut server = IpcServer::bind(&path)?;
@@ -103,15 +103,21 @@ fn overload_rejects_extra_peer_and_existing_client_stays_usable()
         poll(&mut server, &mut runtime, 1)?;
     }
     let mut extra = UnixStream::connect(&path)?;
-    poll(&mut server, &mut runtime, 1)?;
-    extra.set_read_timeout(Some(Duration::from_millis(50)))?;
-    proptest::prop_assert_eq!(extra.read(&mut [0; 1])?, 0);
-    let first = clients
-        .first_mut()
-        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing first client"))?;
-    first.write_all(&health(90, 0)?)?;
+    extra.write_all(&health(89, 0)?)?;
     poll(&mut server, &mut runtime, 2)?;
-    proptest::prop_assert_eq!(response(first)?.1, IpcResponse::Healthy);
+    proptest::prop_assert_eq!(response(&mut extra)?.1, IpcResponse::Healthy);
+    proptest::prop_assert_eq!(server.rejected_clients(), 0);
+    proptest::prop_assert_eq!(server.displaced_clients(), 1);
+    let [idlest, second, ..] = clients.as_mut_slice() else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "missing clients",
+        ));
+    };
+    idlest.set_read_timeout(Some(Duration::from_millis(50)))?;
+    proptest::prop_assert_eq!(idlest.read(&mut [0; 1])?, 0);
+    second.write_all(&health(90, 0)?)?;
+    poll(&mut server, &mut runtime, 2)?;
+    proptest::prop_assert_eq!(response(second)?.1, IpcResponse::Healthy);
     std::fs::remove_file(path)?;
     Ok(())
 }

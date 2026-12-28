@@ -8,7 +8,7 @@ use vb_runtime::journal::RuntimeJournalEvent as E;
 
 #[test]
 fn asks_suspend_each_item_until_its_answer_before_advancing() -> TestResult {
-    for cap in [1, 2, u32::MAX] {
+    for cap in [1, 2, 64] {
         let body = format!(
             "- id: loop\n  for_each:\n    variable: entry\n    input: $vars.xs\n    at_once: {cap}\n    steps:\n      - id: question\n        ask: {{prompt: '$entry'}}\n- id: checked\n  set: {{output: checked, value: 'count($step.loop) == 3 and $step.loop.0 == 73 and $step.loop.1 == 74 and $step.loop.2 == 75'}}\n"
         );

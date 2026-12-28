@@ -2,7 +2,7 @@ use crate::trimming::logic::decode_event_seq_for_trim;
 use crate::trimming::{TrimError, TrimPolicy, TrimResult};
 use crate::{FjallJournal, JournalError};
 use fjall::Readable;
-use vb_core::{RunId, WorkflowId};
+use vb_core::RunId;
 
 impl FjallJournal {
     pub(crate) fn has_terminal_event(&self, run: RunId) -> TrimResult<bool> {
@@ -73,51 +73,5 @@ impl FjallJournal {
         }
 
         Ok(())
-    }
-
-    pub fn compute_retained_terminal_runs(
-        &self,
-        policy: &TrimPolicy,
-    ) -> Result<std::collections::HashSet<RunId>, JournalError> {
-        if policy.retain_last_n_terminal == 0 {
-            return Ok(std::collections::HashSet::new());
-        }
-
-        let headers = self.run_headers()?;
-        let mut by_workflow: std::collections::BTreeMap<WorkflowId, Vec<(RunId, u64)>> =
-            std::collections::BTreeMap::new();
-        for h in headers {
-            if self.has_terminal_event(h.run).map_err(JournalError::from)? {
-                by_workflow
-                    .entry(h.workflow_id)
-                    .or_default()
-                    .push((h.run, h.accepted_at_ms));
-            }
-        }
-
-        Ok(Self::retained_terminal_runs_top_n(
-            by_workflow,
-            policy.retain_last_n_terminal,
-        ))
-    }
-
-    pub fn retained_terminal_runs_top_n(
-        mut by_workflow: std::collections::BTreeMap<WorkflowId, Vec<(RunId, u64)>>,
-        retain_last_n_terminal: u32,
-    ) -> std::collections::HashSet<RunId> {
-        if retain_last_n_terminal == 0 {
-            return std::collections::HashSet::new();
-        }
-
-        let retain_count = usize::try_from(retain_last_n_terminal).unwrap_or(usize::MAX);
-        let mut retained: std::collections::HashSet<RunId> = std::collections::HashSet::new();
-        for runs in by_workflow.values_mut() {
-            runs.sort_by_key(|(_, ts)| std::cmp::Reverse(*ts));
-            for (run, _) in runs.iter().copied().take(retain_count) {
-                retained.insert(run);
-            }
-        }
-
-        retained
     }
 }

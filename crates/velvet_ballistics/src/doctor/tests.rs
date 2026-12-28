@@ -13,8 +13,8 @@ fn doctor_probe_leaves_no_run_visible_to_startup_discovery() -> TestResult {
     journal.try_for_each_startup_run_bounded(
         std::num::NonZeroUsize::new(1024).ok_or("row limit")?,
         std::num::NonZeroUsize::new(1 << 20).ok_or("byte limit")?,
-        |run| {
-            visited.push(run);
+        |found| {
+            visited.push(found.run);
             Ok::<(), vb_storage::JournalError>(())
         },
     )?;

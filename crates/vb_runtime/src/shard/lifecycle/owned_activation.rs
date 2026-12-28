@@ -59,7 +59,8 @@ impl Shard {
         state: crate::shard::RunState,
         next_seq: vb_storage::EventSeq,
     ) -> RuntimeResult<()> {
-        if let Err(error) = self.reserve_run_budget(run, state.admission.as_ref()) {
+        if let Err(error) = self.reserve_run_budget(run, state.admission.as_ref(), &state.workflow)
+        {
             self.release_frame(state.frame);
             return Err(error);
         }
@@ -115,7 +116,7 @@ impl Shard {
         {
             return Err(RuntimeError::RunAlreadyExists);
         }
-        if self.active_run_count() >= self.max_active_runs {
+        if !crate::shard::run_table::has_room(self.active_run_count(), self.max_active_runs) {
             return Err(RuntimeError::ActiveRunCapacityExceeded {
                 capacity: self.max_active_runs,
             });

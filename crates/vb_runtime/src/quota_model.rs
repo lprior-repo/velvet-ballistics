@@ -1,4 +1,5 @@
-use super::{RuntimeError, SharedQuotaLedger, TenantId};
+use super::{SharedQuotaLedger, TenantId};
+use crate::RuntimeError;
 use std::{collections::BTreeSet, sync::Barrier};
 
 const A: TenantId = TenantId::new(1);

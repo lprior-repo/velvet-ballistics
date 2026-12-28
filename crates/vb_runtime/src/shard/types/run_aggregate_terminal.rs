@@ -41,7 +41,7 @@ impl RunAggregate {
         if capacity == 0 {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
-        if self.terminal_runs.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.terminal_runs.len(), capacity) {
             return Ok(());
         }
         self.terminal_runs
@@ -56,7 +56,7 @@ impl RunAggregate {
         if capacity == 0 {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
-        if self.terminal_runs.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.terminal_runs.len(), capacity) {
             let evicted = self.terminal_runs.iter().next().copied();
             if let Some(evicted) = evicted {
                 let _removed = self.terminal_runs.shift_remove(&evicted);
@@ -140,6 +140,10 @@ impl RunAggregate {
         self.pending_timer_wheel.clear();
     }
 
+    pub(crate) fn next_timer_deadline(&self) -> Option<Instant> {
+        self.pending_timer_wheel.next_deadline()
+    }
+
     pub(crate) fn pending_timer_due_peek(
         &self,
         now: Instant,
@@ -169,7 +173,7 @@ impl RunAggregate {
         if self.pending_actions.contains_key(&run) {
             return Ok(());
         }
-        if self.pending_actions.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.pending_actions.len(), capacity) {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
         self.pending_actions

@@ -3,17 +3,19 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-/// What the listener does after one `accept` attempt.
+/// What the listener does after one `accept` call.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(super) enum AcceptStep {
-    Admit,
-    /// Nothing is waiting; the next readiness event restarts accepting.
-    Idle,
-    Again,
-    /// The connection could not be taken now. Try again next turn without
-    /// spinning, because edge-triggered readiness will not repeat.
-    Defer,
+    Continue,
+    /// The line is empty; the next readiness event restarts accepting.
+    Listen,
+    /// The turn used up its calls. Edge-triggered readiness will not repeat for
+    /// whoever is still in line, so come back at once.
+    Soon,
+    /// The connection could not be taken now. Come back next turn, without
+    /// spinning.
+    Later,
     /// The listener itself is unusable.
     Stop,
 }
@@ -28,19 +30,25 @@ pub(super) enum AcceptOutcome {
     Broken,
 }
 
+/// `last` says that this turn may not call `accept` again.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    (out == AcceptStep::Admit) == (outcome == AcceptOutcome::Accepted),
-    (out == AcceptStep::Idle) == (outcome == AcceptOutcome::WouldBlock),
-    (out == AcceptStep::Again) == (outcome == AcceptOutcome::Interrupted),
-    (out == AcceptStep::Defer) == (outcome == AcceptOutcome::Failed),
+    (out == AcceptStep::Listen) == (outcome == AcceptOutcome::WouldBlock),
+    (out == AcceptStep::Later) == (outcome == AcceptOutcome::Failed),
     (out == AcceptStep::Stop) == (outcome == AcceptOutcome::Broken),
+    out == AcceptStep::Soon ==> last,
+    out == AcceptStep::Continue ==> !last,
 ))]
-pub(super) const fn next(outcome: AcceptOutcome) -> AcceptStep {
+pub(super) const fn next(outcome: AcceptOutcome, last: bool) -> AcceptStep {
     match outcome {
-        AcceptOutcome::Accepted => AcceptStep::Admit,
-        AcceptOutcome::WouldBlock => AcceptStep::Idle,
-        AcceptOutcome::Interrupted => AcceptStep::Again,
-        AcceptOutcome::Failed => AcceptStep::Defer,
+        AcceptOutcome::Accepted | AcceptOutcome::Interrupted => {
+            if last {
+                AcceptStep::Soon
+            } else {
+                AcceptStep::Continue
+            }
+        }
+        AcceptOutcome::WouldBlock => AcceptStep::Listen,
+        AcceptOutcome::Failed => AcceptStep::Later,
         AcceptOutcome::Broken => AcceptStep::Stop,
     }
 }
@@ -53,7 +61,9 @@ mod tests {
     fn accept_decisions_match_the_tlc_rows() -> Result<(), Box<dyn std::error::Error>> {
         let mut rows = 0;
         for line in include_str!("../../tests/fixtures/listener_accept.txt").lines() {
-            let (outcome, step) = line.split_once('|').ok_or(line)?;
+            let [outcome, last, step] = line.split('|').collect::<Vec<_>>()[..] else {
+                return Err(line.into());
+            };
             let outcome = match outcome {
                 "Accepted" => AcceptOutcome::Accepted,
                 "WouldBlock" => AcceptOutcome::WouldBlock,
@@ -63,18 +73,17 @@ mod tests {
                 other => return Err(other.into()),
             };
             let expected = match step {
-                "Admit" => AcceptStep::Admit,
-                "Idle" => AcceptStep::Idle,
-                "Again" => AcceptStep::Again,
-                "Defer" => AcceptStep::Defer,
+                "Continue" => AcceptStep::Continue,
+                "Listen" => AcceptStep::Listen,
+                "Soon" => AcceptStep::Soon,
+                "Later" => AcceptStep::Later,
                 "Stop" => AcceptStep::Stop,
                 other => return Err(other.into()),
             };
-            if next(outcome) != expected {
-                return Err(line.into());
-            }
+            assert_eq!(next(outcome, last == "1"), expected, "{line}");
             rows += 1;
         }
-        (rows == 5).then_some(()).ok_or_else(|| "row count".into())
+        assert_eq!(rows, 10);
+        Ok(())
     }
 }

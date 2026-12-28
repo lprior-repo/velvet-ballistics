@@ -34,7 +34,6 @@ fn timer_duration_is_u64_wrapper() {
     for val in [0u64, 1, 100, u64::MAX / 2, u64::MAX] {
         let dur = TimerDuration::new(val);
         assert_eq!(dur.get(), val);
-        assert_eq!(dur.as_ticks(), val);
     }
 }
 

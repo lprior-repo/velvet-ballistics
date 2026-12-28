@@ -30,10 +30,6 @@ impl CompileErrors {
         self.0.iter()
     }
 
-    pub fn diagnostic_codes(&self) -> impl Iterator<Item = SymbolicCode> + '_ {
-        self.0.iter().map(CompileError::code)
-    }
-
     #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()

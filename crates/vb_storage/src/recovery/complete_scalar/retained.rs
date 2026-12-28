@@ -41,6 +41,7 @@ fn replay_with_roots(
     let input = TraceReplayInput {
         initial_inputs: inputs,
         store_checkpoint: None,
+        rewind_points: &[],
         mode: TraceReplayMode::Scalar,
     };
     let replayed = driver::replay_with_inputs(events, plan, &input)

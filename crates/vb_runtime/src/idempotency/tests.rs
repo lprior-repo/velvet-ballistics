@@ -68,27 +68,27 @@ fn idempotency_tracker_default_matches_new() {
 }
 
 #[test]
-fn idempotency_tracker_mark_dispatched_new_is_true() {
+fn idempotency_tracker_new_ticket_is_not_completed() {
     let tracker = IdempotencyTracker::with_default_capacity();
     let ticket = make_ticket(10);
-    assert!(tracker.mark_dispatched(&ticket));
+    assert!(!tracker.is_completed(&ticket));
 }
 
 #[test]
-fn idempotency_tracker_mark_dispatched_duplicate_is_false() {
+fn idempotency_tracker_duplicate_ticket_is_completed() {
     let mut tracker = IdempotencyTracker::with_default_capacity();
     let ticket = make_ticket(10);
     assert_eq!(tracker.mark_completed(&ticket), Ok(()));
-    assert!(!tracker.mark_dispatched(&ticket));
+    assert!(tracker.is_completed(&ticket));
 }
 
 #[test]
-fn idempotency_tracker_is_duplicate_completion_true_after_record() {
+fn idempotency_tracker_completion_changes_after_record() {
     let mut tracker = IdempotencyTracker::with_default_capacity();
     let ticket = make_ticket(55);
-    assert!(!tracker.is_duplicate_completion(&ticket));
+    assert!(!tracker.is_completed(&ticket));
     assert_eq!(tracker.mark_completed(&ticket), Ok(()));
-    assert!(tracker.is_duplicate_completion(&ticket));
+    assert!(tracker.is_completed(&ticket));
 }
 
 #[test]

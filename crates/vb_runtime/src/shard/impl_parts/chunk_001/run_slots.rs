@@ -17,7 +17,7 @@ impl Shard {
         if slots.contains_key(&run_id) {
             return Ok(());
         }
-        if slots.len() >= capacity {
+        if !crate::shard::run_table::has_room(slots.len(), capacity) {
             return Err(Self::run_capacity_error(capacity));
         }
         slots
@@ -41,6 +41,10 @@ impl Shard {
 
     fn reserve_journal_sequence_slot(&mut self, run_id: RunId) -> RuntimeResult<()> {
         Self::reserve_index_map_slot(&mut self.journal_sequences, run_id, self.max_active_runs)
+    }
+
+    pub(crate) fn reserve_journal_attempt_slot(&mut self, run_id: RunId) -> RuntimeResult<()> {
+        Self::reserve_index_map_slot(&mut self.journal_attempts, run_id, self.max_active_runs)
     }
 
     pub(crate) fn reserve_pending_timer_slot(&mut self, run_id: RunId) -> RuntimeResult<()> {

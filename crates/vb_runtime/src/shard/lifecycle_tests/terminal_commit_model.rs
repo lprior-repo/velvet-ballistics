@@ -216,10 +216,15 @@ fn workflow(path: &str) -> Case<CompiledWorkflow> {
         .ok_or_else(|| TestCaseError::fail("workflow template"))?
         .to_parts();
     if path != "drive" {
-        parts.input_slots = Box::from([]);
+        // No step reads it. A run of a plan without such an input may not hold the large blob.
+        parts.input_slots = Box::from([vb_core::CompiledInputSlot {
+            slot: SlotIdx::new(3),
+            kind: vb_core::InputSlotKind::Any,
+            constraint: vb_core::CompiledInputConstraint::required(),
+        }]);
     }
     parts.constants = Box::from([ConstValue::I64(0)]);
-    parts.slot_count = 3;
+    parts.slot_count = 4;
     let finish = |index: u16, result: u16| {
         node(
             index,

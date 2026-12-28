@@ -180,20 +180,3 @@ pub(super) fn validate_branch_route(
         Ok(())
     }
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum StepPrimitive {
-    Set,
-    Run,
-    Do,
-    Save,
-    Choose,
-    ForEach,
-    Parallel,
-    Collect,
-    Aggregate,
-    Repeat,
-    Wait,
-    Ask,
-    Finish,
-}

@@ -280,7 +280,7 @@ fn replay(before: State, input: Input, edges: &Graph) -> Case<State> {
             i
         }
         Input::Quiesce(i) => {
-            let count = shards[i].quiesce_for_shutdown()?;
+            let count = shards[i].quiesce_for_shutdown()?.commands;
             assert_eq!(count, commands(consumed).count());
             assert!(
                 commands(before.queues[i])

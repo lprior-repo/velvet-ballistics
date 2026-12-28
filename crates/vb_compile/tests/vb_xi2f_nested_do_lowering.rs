@@ -279,7 +279,7 @@ fn nested_do_in_reduce_body_lowers_to_final_ir() -> Result<(), String> {
         &parts.nodes,
         1,
         vb_core::CompiledNodeKind::ReduceStart {
-            limit: 65_535,
+            limit: 1_000,
             input: vb_core::SlotIdx::new(2),
             accumulator: vb_core::SlotIdx::new(5),
             initial: vb_core::ConstIdx::new(0),

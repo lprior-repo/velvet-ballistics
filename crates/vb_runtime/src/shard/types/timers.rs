@@ -17,11 +17,6 @@ impl TimerTick {
     pub fn checked_add(self, duration: TimerDuration) -> Option<Self> {
         self.0.checked_add(duration.get()).map(Self)
     }
-
-    #[must_use]
-    pub fn has_elapsed(self, deadline: TimerDeadline) -> bool {
-        self.0 >= deadline.get()
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -35,11 +30,6 @@ impl TimerDuration {
 
     #[must_use]
     pub const fn get(self) -> u64 {
-        self.0
-    }
-
-    #[must_use]
-    pub const fn as_ticks(self) -> u64 {
         self.0
     }
 
@@ -61,16 +51,6 @@ impl TimerDeadline {
     #[must_use]
     pub const fn get(self) -> u64 {
         self.0
-    }
-
-    #[must_use]
-    pub fn from_tick_and_duration(tick: TimerTick, duration: TimerDuration) -> Option<Self> {
-        tick.get().checked_add(duration.get()).map(Self)
-    }
-
-    #[must_use]
-    pub fn is_past(self, current: TimerTick) -> bool {
-        current.has_elapsed(self)
     }
 }
 

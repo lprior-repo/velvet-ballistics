@@ -738,7 +738,10 @@ fn eight_nested_foreach_and_reduce_levels_keep_distinct_cursors_and_finish() -> 
             let signal = match result {
                 Ok(signal) => signal,
                 Err(vb_runtime::engine::RuntimeEngineError::Core(
-                    vb_core::EngineError::AllocationFailed,
+                    vb_core::EngineError::BudgetExceeded {
+                        budget: "max_slots",
+                        limit: 1024,
+                    },
                 )) if !completes => {
                     try_assert_eq!(store.total_arena_count(), u64::from(arena_slots))?;
                     exhausted = true;

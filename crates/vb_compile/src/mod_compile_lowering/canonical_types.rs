@@ -2,24 +2,11 @@
 
 use crate::CompileError;
 use crate::expression::{BinaryOp, ExpressionHelper, ExpressionLiteral, ParsedExpression, UnaryOp};
-use std::collections::HashMap;
-use vb_core::SlotIdx;
 use vb_expr::expr_parser::types::{ExprAst, ExprHelper, ExprLiteral};
 use vb_expr::expr_typecheck::{ExprType, TypeContext, typecheck_expr};
 
 use super::canonical_references::StepReferenceResolver;
 use super::canonical_scope::CanonicalScope;
-
-#[allow(dead_code)]
-pub(super) fn infer_canonical_expr_type(
-    expr: &ParsedExpression,
-    slot_types: &HashMap<SlotIdx, ExprType>,
-    resolver: &StepReferenceResolver<'_>,
-) -> Result<ExprType, CompileError> {
-    let ast = to_vb_expr_ast(expr)?;
-    let context = build_type_context(expr, slot_types, resolver)?;
-    typecheck_expr(&ast, &context).map_err(vb_expr_error_to_compile)
-}
 
 pub(super) fn infer_canonical_expr_type_scoped(
     expr: &ParsedExpression,
@@ -29,16 +16,6 @@ pub(super) fn infer_canonical_expr_type_scoped(
     let ast = to_vb_expr_ast(expr)?;
     let context = build_type_context_scoped(expr, scope, resolver)?;
     typecheck_expr(&ast, &context).map_err(vb_expr_error_to_compile)
-}
-
-#[allow(dead_code)]
-pub(super) fn validate_canonical_references(
-    expr: &ParsedExpression,
-    outputs: &HashMap<String, SlotIdx>,
-    step_outputs: &HashMap<String, SlotIdx>,
-) -> Result<(), CompileError> {
-    let resolver = StepReferenceResolver::from_maps(outputs, step_outputs);
-    validate_canonical_references_with_resolver(expr, &resolver)
 }
 
 pub(super) fn validate_canonical_references_scoped(
@@ -83,25 +60,6 @@ fn collect_refs_inner(expr: &ParsedExpression, refs: &mut Vec<(String, bool)>) {
         }
         ParsedExpression::Literal(_) => {}
     }
-}
-
-#[allow(dead_code)]
-fn build_type_context(
-    expr: &ParsedExpression,
-    slot_types: &HashMap<SlotIdx, ExprType>,
-    resolver: &StepReferenceResolver<'_>,
-) -> Result<TypeContext, CompileError> {
-    let mut context = TypeContext::new();
-    for (reference, _) in collect_references(expr) {
-        let (slot, path) = resolver.resolve_path(&reference)?;
-        let ty = if path.is_some() {
-            ExprType::Unknown
-        } else {
-            slot_types.get(&slot).copied().unwrap_or(ExprType::Unknown)
-        };
-        context.add_variable(reference.clone().into(), ty);
-    }
-    Ok(context)
 }
 
 fn build_type_context_scoped(

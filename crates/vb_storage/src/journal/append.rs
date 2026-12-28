@@ -2,7 +2,7 @@ mod ops;
 
 use crate::{
     error::JournalError,
-    journal::FjallJournal,
+    journal::{FjallJournal, append_baseline},
     keys::{decode_run_event_key, run_event_key, run_prefix_key},
     snapshots::decode_snapshot_seq,
     types::EventSeq,
@@ -29,12 +29,17 @@ impl FjallJournal {
             return Ok(());
         };
         let snapshot_seq = decode_snapshot_seq(snapshot_row.key()?.as_ref(), run)?;
-        let baseline = match view.prefix(&self.events, run_prefix_key(run)?).next() {
-            Some(row) => snapshot_seq.min(decode_run_event_key(row.key()?.as_ref(), run)?.1),
-            None => snapshot_seq,
+        let first_kept = match view.prefix(&self.events, run_prefix_key(run)?).next() {
+            Some(row) => Some(decode_run_event_key(row.key()?.as_ref(), run)?.1.get()),
+            None => None,
         };
-        if seq < baseline {
-            return Err(JournalError::AppendBeforeRetainedBaseline { run, seq, baseline });
+        let baseline = append_baseline::baseline(snapshot_seq.get(), first_kept);
+        if !append_baseline::may_append(seq.get(), baseline) {
+            return Err(JournalError::AppendBeforeRetainedBaseline {
+                run,
+                seq,
+                baseline: EventSeq::new(baseline),
+            });
         }
         Ok(())
     }

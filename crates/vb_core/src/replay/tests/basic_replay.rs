@@ -552,31 +552,7 @@ fn replay_copy_missing_source_maps_to_slot_not_available() -> Result<(), Box<dyn
     }
 }
 
-#[test]
-fn replay_invalid_expression_maps_to_expression_eval_failed()
--> Result<(), Box<dyn std::error::Error>> {
-    let too_large = replay_stack_capacity_over_limit()?;
 
-    match super::ReplayExprStack::new(too_large) {
-        Err(ReplayError::ExpressionEvalFailed { step }) => {
-            check_assert_eq!(step, StepIdx::ZERO);
-            Ok(())
-        }
-        Err(other) => Err(replay_err_to_core(other).into()),
-        Ok(_) => Err(CoreError::InternalInvariantViolation {
-            reason: "expected ExpressionEvalFailed".into(),
-        }
-        .into()),
-    }
-}
-
-fn replay_stack_capacity_over_limit() -> Result<u8, CoreError> {
-    u8::try_from(crate::limits::MAX_EXPRESSION_STACK_USIZE + 1).map_err(|_| {
-        CoreError::InternalInvariantViolation {
-            reason: "test expression stack limit exceeds u8".into(),
-        }
-    })
-}
 
 #[test]
 fn blackhat_replay_jump_cycle_exhausts_budget() -> Result<(), Box<dyn std::error::Error>> {

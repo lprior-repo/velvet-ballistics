@@ -2,6 +2,8 @@ use super::*;
 
 #[path = "validation/retry_tail.rs"]
 mod retry_tail;
+#[path = "validation/tail_kernel.rs"]
+mod tail_kernel;
 use retry_tail::{
     scheduled_retry_action, validate_rescheduled_action, validate_rescheduled_ticket,
     validate_retry_tail,
@@ -43,7 +45,7 @@ fn retry_timer_schedule(
     Ok(((*seq, *step, *attempt), timer))
 }
 
-fn validate_checkpoint_admission(
+pub(super) fn validate_checkpoint_admission(
     run: RunId,
     prefix: &RecoveryPrefixEvidence,
     recovered: &RecoveryArtifactWorkflow,

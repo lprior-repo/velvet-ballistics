@@ -3,8 +3,14 @@ impl Shard {
         let Some(first) = events.first() else {
             return Ok(0);
         };
-        let seq = self.journal_sequence_for(first.run_id());
-        crate::journal::charged_batch_bytes(self.journal.as_ref(), events, seq)
+        let run = first.run_id();
+        let seq = self.journal_sequence_for(run);
+        crate::journal::charged_attempt_bytes(
+            self.journal.as_ref(),
+            events,
+            seq,
+            self.journal_attempt_for(run),
+        )
     }
 
     pub(crate) fn journal_event_bytes(&self, event: &RuntimeJournalEvent) -> RuntimeResult<u64> {
@@ -30,17 +36,16 @@ impl Shard {
         events: &[RuntimeJournalEvent],
     ) -> RuntimeResult<u64> {
         let bytes = self.journal_batch_bytes(events)?;
-        state
-            .journal_bytes_written
-            .checked_add(bytes)
+        crate::shard::journal_ledger::advance(state.journal_bytes_written, bytes)
             .ok_or(RuntimeError::EncodeFailed)
     }
 
     pub(crate) fn journal_bytes_exceeds_budget(state: &RunState, projected: u64) -> bool {
-        let Some(budget) = state.admission.as_ref().and_then(|a| a.budget()) else {
-            return false;
-        };
-        projected > budget.max_journal_bytes_total
+        let budget = state.admission.as_ref().and_then(|a| a.budget());
+        crate::shard::journal_ledger::over_budget(
+            projected,
+            budget.map(|budget| budget.max_journal_bytes_total),
+        )
     }
 
     fn command_journal_bytes_exceeds(
