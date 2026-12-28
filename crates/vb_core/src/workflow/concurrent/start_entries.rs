@@ -98,7 +98,7 @@ fn validate_concurrent_entries(
     let node_count = parts.nodes.len();
     for entry in entries {
         validate_step(*entry, node_count)?;
-        if !(*entry > src.id && *entry < join) {
+        if !super::lane_order::interior(src.id.get(), entry.get(), join.get()) {
             return Err(WorkflowError::LoopRegionCrossing {
                 control: src.id,
                 from: src.id,

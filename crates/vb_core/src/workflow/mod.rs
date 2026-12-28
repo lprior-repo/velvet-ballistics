@@ -81,6 +81,7 @@ pub use input_slot::{
     CompiledInputSlot, ExprBranch, InputSlotKind, Nullability, Presence, SlotBranch,
 };
 
+mod lane_order;
 mod lifecycle;
 pub use lifecycle::{LifecycleCommand, LifecycleState, RunState, check_lifecycle_transition};
 

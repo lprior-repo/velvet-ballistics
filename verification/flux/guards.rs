@@ -50,3 +50,5 @@ mod interval;
 mod compile_limits;
 #[path = "../../crates/vb_core/src/root_bundle/bundle_limits.rs"]
 mod bundle_limits;
+#[path = "../../crates/vb_core/src/workflow/lane_order.rs"]
+mod lane_order;

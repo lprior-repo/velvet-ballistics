@@ -14,7 +14,7 @@ fn derive_join(parts: &WorkflowParts, owner: StepIdx) -> Result<StepIdx, Workflo
 }
 
 fn check_bounds(owner: StepIdx, end: StepIdx, join: StepIdx) -> Result<(), WorkflowError> {
-    if owner.as_usize() < end.as_usize() && end.as_usize() < join.as_usize() {
+    if super::lane_order::interior(owner.get(), end.get(), join.get()) {
         Ok(())
     } else {
         Err(WorkflowError::LoopRegionCrossing {
@@ -67,7 +67,7 @@ fn check_error_routes(
     join: StepIdx,
 ) -> Result<(), WorkflowError> {
     for target in super::concurrent_targets::targets(parts, end)? {
-        if target <= owner || target >= join {
+        if !super::lane_order::interior(owner.get(), target.get(), join.get()) {
             return Err(WorkflowError::LoopRegionCrossing {
                 control: owner,
                 from: end.id,

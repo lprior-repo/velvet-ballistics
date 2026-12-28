@@ -1139,6 +1139,11 @@ verus_registry:
     verus: verification/verus/workflow_bundle.rs
     production: crates/vb_core/src/root_bundle/bundle_limits.rs
 
+  - id: PO-VERUS-215
+    description: "An unsorted sibling scan excludes every later lane and stays inside the owner and join"
+    verus: verification/verus/workflow_lanes.rs
+    production: crates/vb_core/src/workflow/lane_order.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs
