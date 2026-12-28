@@ -169,3 +169,27 @@ fn workflow_count_digest_binds_destination_and_each_resource_limit()
     }
     Ok(())
 }
+
+proptest::proptest! {
+    #[test]
+    fn escaped_count_wire(n in proptest::prelude::any::<u64>(), negative in proptest::prelude::any::<bool>(),
+                          duplicate in proptest::prelude::any::<bool>(), short in proptest::prelude::any::<bool>()) {
+        let sign = if negative { "-" } else { "" };
+        let extra = if duplicate { r#", "total_count":0"# } else { "" };
+        let input = format!(r#"{{"\u0074otal_count":{sign}{n}{extra}}}"#);
+        let budget = input.len().saturating_sub(usize::from(short));
+        let limits = crate::DecodeLimits::new(budget, 8, 32, 128)?;
+        let expected = if short {
+            Err(crate::DecodeError::BodyLimit)
+        } else if duplicate {
+            Err(crate::DecodeError::DuplicateWorkflowCount)
+        } else if negative {
+            Err(crate::DecodeError::WorkflowCountOutOfRange)
+        } else {
+            i64::try_from(n).map_err(|_| crate::DecodeError::WorkflowCountOutOfRange)
+        };
+        let observed = crate::decode_workflow_count_body(input.as_bytes(), limits);
+        proptest::prop_assert_eq!(observed.map(crate::WorkflowCount::get), expected);
+    }
+}
+
