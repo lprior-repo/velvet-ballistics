@@ -652,7 +652,7 @@ check_model ConnectionLifecycle 7729 2696 vb_ipc/tests/fixtures/connection_lifec
 SPECIFICATION Spec
 CONSTANTS Peers = {p1, p2, p3} Table = 2 Limit = 2
 INVARIANTS TypeOK FrameBounded HeardBeforeDisplaced
-PROPERTIES NobodyTurnedAway TakenIn
+PROPERTIES NobodyTurnedAway TakenIn AskPending
 CFG
 
 check_model ValueLedger 11731 2746 vb_runtime/tests/fixtures/value_ledger.txt <<'CFG'
@@ -883,6 +883,8 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant ConnectionLifecycle AskPending 'one frame marks every peer pending' \
+    's/asked EXCEPT !\[p\] = TRUE/q \\in Peers |-> TRUE/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \

@@ -47,8 +47,14 @@ mod tests {
     #[test]
     fn connection_decisions_match_the_tlc_rows() -> Result<(), Box<dyn std::error::Error>> {
         let mut rows = 0;
+        let mut asks = 0;
         for line in include_str!("../../tests/fixtures/connection_lifecycle.txt").lines() {
             match line.split('|').collect::<Vec<_>>()[..] {
+                ["Ask", place @ ("Held" | "Line"), "TRUE"] => {
+                    replay_ask(place)?;
+                    asks += 1;
+                    continue;
+                }
                 ["Byte", buffered, starts] => {
                     assert_eq!(starts_clock(buffered.parse()?), starts == "1", "{line}");
                 }
@@ -67,6 +73,54 @@ mod tests {
             rows += 1;
         }
         assert_eq!(rows, 8);
+        assert_eq!(asks, 2);
+        Ok(())
+    }
+
+    fn replay_ask(place: &str) -> Result<(), Box<dyn std::error::Error>> {
+        use crate::{IpcCommand, IpcPayload, client::IpcClient};
+        use std::io::Read;
+        use std::os::unix::net::UnixListener;
+
+        // Each call gets its own socket: Ask permits just one pending frame.
+        for request in ["health", "shutdown", "command", "raw"] {
+            let path = crate::tests::temp_socket_path("ask");
+            let listener = UnixListener::bind(&path)?;
+            let mut client = IpcClient::connect(&path)?;
+            std::fs::remove_file(path)?;
+            let held = (place == "Held").then(|| listener.accept()).transpose()?;
+            let correlation = 0x0102_0304_0506_0708;
+            let (command, payload) = match request {
+                "health" => {
+                    client.health(correlation)?;
+                    (IpcCommand::Health, vec![])
+                }
+                "shutdown" => {
+                    client.shutdown(correlation)?;
+                    (IpcCommand::Shutdown, vec![])
+                }
+                "command" => {
+                    client.send_command(IpcCommand::Health, correlation, &IpcPayload::Health)?;
+                    (
+                        IpcCommand::Health,
+                        postcard::to_allocvec(&IpcPayload::Health)?,
+                    )
+                }
+                _ => {
+                    client.send_raw(IpcCommand::Health, correlation, b"raw")?;
+                    (IpcCommand::Health, b"raw".to_vec())
+                }
+            };
+            drop(client);
+            let (mut peer, _) = match held {
+                Some(peer) => peer,
+                None => listener.accept()?,
+            };
+            let mut bytes = Vec::new();
+            peer.read_to_end(&mut bytes)?;
+            let expected = crate::encode_frame(command, 0, correlation, &payload)?;
+            assert_eq!(bytes, expected, "{place} {request}");
+        }
         Ok(())
     }
 }
