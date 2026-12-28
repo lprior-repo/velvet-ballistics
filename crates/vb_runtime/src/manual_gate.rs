@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod gate_replay;
 mod bound;
 mod bound_open;
 mod bound_receipt;

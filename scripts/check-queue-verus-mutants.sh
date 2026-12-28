@@ -160,6 +160,8 @@ kernel_mutant gate_identity vb_core/src/manual_gate/gate_identity.rs \
     'attempt && !(artifact_zero || policy_zero || input_zero)' 'attempt && !(artifact_zero || policy_zero)' 'ignore input digest'
 kernel_mutant receipt_shape vb_core/src/manual_gate/receipt_shape.rs \
     'required == present && (!present || valid)' 'required == present' 'invalid field accepted'
+kernel_mutant gate_replay vb_runtime/src/manual_gate/gate_replay.rs \
+    '    matches || escalation' '    matches && escalation' 'timeout needs a delegate'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
     'AcceptOutcome::Failed => AcceptStep::Later' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
 kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
@@ -405,6 +407,8 @@ caller_mutant vb_core/src/manual_gate/binding.rs \
     'self.is_zero_digest(self.policy_digest)' 'false' is_valid 'skip policy digest'
 caller_mutant vb_core/src/manual_gate/bound.rs \
     'self.operator_trust.is_some(),' 'true,' is_structurally_valid 'missing trust accepted'
+caller_mutant vb_runtime/src/manual_gate/bound_open.rs \
+    'record.opening_seq.get() == opening_seq' 'true' decision_matches_opening 'wrong opening accepted'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'

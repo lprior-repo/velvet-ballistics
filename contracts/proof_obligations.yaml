@@ -1144,6 +1144,11 @@ verus_registry:
     verus: verification/verus/receipt_shape.rs
     production: crates/vb_core/src/manual_gate/receipt_shape.rs
 
+  - id: PO-VERUS-276
+    description: "Delegation leaves a pending gate. Only the delegate can approve that opening subject to separation, but timeout still closes it."
+    verus: verification/verus/gate_replay.rs
+    production: crates/vb_runtime/src/manual_gate/gate_replay.rs
+
   - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs
