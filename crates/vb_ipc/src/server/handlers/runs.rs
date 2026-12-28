@@ -191,16 +191,13 @@ fn submission_error(error: RuntimeError) -> Result<IpcResponse, IpcServerError> 
     }
 }
 
-fn map_submit_inputs(
-    workflow: &CompiledWorkflow,
-    bytes: &[u8],
-) -> Result<Box<[(SlotIdx, SlotValue)]>, IpcResponse> {
+fn decode_submit_values(bytes: &[u8], slots: usize) -> Result<Box<[SlotValue]>, IpcResponse> {
     let invalid = || ipc_error_response(crate::IpcError::PayloadDecodeFailed);
     let values: Box<[SlotValue]> = if bytes.is_empty() {
         Box::from([])
     } else {
         let (count, _) = postcard::take_from_bytes::<usize>(bytes).map_err(|_| invalid())?;
-        if count > workflow.input_slots().len() {
+        if count > slots {
             return Err(invalid());
         }
         let (values, remainder) =
@@ -210,10 +207,25 @@ fn map_submit_inputs(
         }
         values
     };
-    let declarations = workflow.input_slots();
-    if values.len() > declarations.len() {
+    if values.len() > slots {
         return Err(invalid());
     }
+    Ok(values)
+}
+
+#[cfg(feature = "test-util")]
+pub fn fuzz_submit_count(bytes: &[u8], slots: usize) -> Result<usize, IpcResponse> {
+    decode_submit_values(bytes, slots).map(|values| values.len())
+}
+
+fn map_submit_inputs(
+    workflow: &CompiledWorkflow,
+    bytes: &[u8],
+) -> Result<Box<[(SlotIdx, SlotValue)]>, IpcResponse> {
+    let invalid = || ipc_error_response(crate::IpcError::PayloadDecodeFailed);
+    let declarations = workflow.input_slots();
+    let values = decode_submit_values(bytes, declarations.len())?;
+
     let mut mapped = Vec::new();
     mapped
         .try_reserve_exact(declarations.len())

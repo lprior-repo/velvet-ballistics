@@ -3,6 +3,19 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    if let Some((limit, bytes)) = data.split_first() {
+        let slots = usize::from(*limit);
+        if let Ok(count) = vb_ipc::server::handlers::runs::fuzz_submit_count(bytes, slots) {
+            assert!(count <= slots);
+            if !bytes.is_empty() {
+                let mut extended = bytes.to_vec();
+                extended.push(0);
+                assert!(
+                    vb_ipc::server::handlers::runs::fuzz_submit_count(&extended, slots).is_err()
+                );
+            }
+        }
+    }
     if let Ok(response) = vb_ipc::client::IpcClient::fuzz_response(data) {
         let mut extended = data.to_vec();
         extended.push(0);
