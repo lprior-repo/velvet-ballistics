@@ -30,7 +30,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["key_guard::usable_run", "digest_binding::may_scan", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["push_limit::has_place", "key_guard::usable_run", "digest_binding::may_scan", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -85,6 +85,7 @@ mutant crates/vb_storage/src/keys/trim_scope.rs '    owner == run' '    owner >=
 mutant crates/vb_storage/src/keys/trim_scope.rs '    seq < cutoff' '    seq <= cutoff' inclusive_snapshot_cutoff
 mutant crates/vb_storage/src/digest_binding.rs '    scanned < limit' '    scanned <= limit' source_scan_overrun
 mutant crates/vb_storage/src/keys/key_guard.rs '    run != 0' '    run > 1' reject_first_run
+mutant crates/vb_storage/src/journal/replay/push_limit.rs '    held < limit' '    held <= limit' zero_replay
 mutant "$separation" '    high_risk || separation_distinct' '    high_risk && separation_distinct' own_approval
 mutant "$connection" '    buffered == 0' '    buffered > 0' endless_frame
 mutant "$pages" '    count <= limit' '    count < limit' full_collection

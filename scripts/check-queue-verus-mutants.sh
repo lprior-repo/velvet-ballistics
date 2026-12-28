@@ -238,7 +238,7 @@ kernel_mutant action_record vb_storage/src/recovery/action_record_kernel.rs \
 kernel_mutant run_frame_invariant vb_core/src/frame/dimensions.rs \
     '    } else if first >= steps {' '    } else if first > steps {' 'a run starts after its last step'
 kernel_mutant replay_push_limit vb_storage/src/journal/replay/push_limit.rs \
-    '    if held < limit {' '    if held <= limit {' 'one row over the replay limit'
+    '    held < limit' '    held <= limit' 'one row over the replay limit'
 kernel_mutant batch_bytes vb_storage/src/batch/stage_guard.rs \
     'if total > max =>' 'if total > max && held > 0 =>' 'an oversized first row is staged'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
@@ -466,6 +466,8 @@ caller_mutant vb_storage/src/recovery/types/replay.rs 'action_record_kernel::com
 caller_mutant vb_core/src/frame/parts/impl_001_construct.rs '            self.slot_count,
         );' '            slot_count,
         );' reinitialize 'a frame is reused with another number of slots'
+caller_mutant vb_storage/src/journal/core.rs 'push_limit::push(0, max_events)' 'push_limit::push(1, max_events)' \
+    new 'a single-row replay has no usable limit'
 caller_mutant vb_storage/src/journal/replay.rs 'push_limit::push(current_len, limit.max_events())' \
     'push_limit::push(0, limit.max_events())' classify_replay_push_len 'the replay limit never counts'
 caller_mutant vb_storage/src/batch/append_event.rs 'stage_guard::grow(self.staged_bytes,' \

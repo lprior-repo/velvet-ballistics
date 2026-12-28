@@ -1000,7 +1000,7 @@ verus_registry:
     production: crates/vb_core/src/frame/dimensions.rs
 
   - id: PO-VERUS-053
-    description: "A bounded replay never holds more rows than its limit and refuses only a longer journal."
+    description: "A replay limit must admit the first row. A bounded replay never holds more rows than its limit and refuses only a longer journal."
     verus: verification/verus/replay_push_limit.rs
     production: crates/vb_storage/src/journal/replay/push_limit.rs
 

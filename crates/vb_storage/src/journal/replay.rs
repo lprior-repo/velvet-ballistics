@@ -9,7 +9,7 @@ use crate::{
 };
 use fjall::Readable;
 
-mod push_limit;
+pub(super) mod push_limit;
 pub(crate) use push_limit::ReplayPushLimitDecision;
 
 pub(crate) fn classify_replay_push_len(

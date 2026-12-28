@@ -230,7 +230,7 @@ verify_kernel action_record vb_storage/src/recovery/types/replay.rs vb_storage/s
 verify_kernel run_frame_invariant vb_core/src/frame.rs vb_core/src/frame/dimensions.rs \
     dimensions::fresh dimensions::reuse serve
 verify_kernel replay_push_limit vb_storage/src/journal/replay.rs vb_storage/src/journal/replay/push_limit.rs \
-    push_limit::push read_rows
+    push_limit::push push_limit::has_place read_rows
 verify_kernel batch_bytes vb_storage/src/batch/mod.rs vb_storage/src/batch/stage_guard.rs stage_guard::grow stage
 # default_lifetime_seconds also fills a constant of the default policy; no pin covers that.
 verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.rs \
