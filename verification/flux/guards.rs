@@ -44,3 +44,6 @@ mod run_table;
 
 #[path = "../../crates/vb_storage/src/inputs/submission/submission_origin.rs"]
 mod submission_origin;
+
+#[path = "../../crates/vb_storage/src/queue/writer/group/batch_shape.rs"]
+mod batch_shape;

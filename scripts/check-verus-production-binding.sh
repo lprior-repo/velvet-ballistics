@@ -157,6 +157,7 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel batch_shape vb_storage/src/queue/writer/group.rs vb_storage/src/queue/writer/group/batch_shape.rs batch_shape::admission batch_shape::batch_head batch_shape::group_at batch_shape::singleton stage
 verify_kernel schema_transition vb_storage/src/compat.rs vb_storage/src/compat/schema_transition.rs schema_transition::transition schema_transition::live_refusal live_chain
 verify_kernel admission_binding vb_storage/src/inputs/mod.rs vb_storage/src/inputs/admission_binding.rs admission_binding::matches_record scan
 verify_kernel submission_origin vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_origin.rs submission_origin::has_started first_eligible

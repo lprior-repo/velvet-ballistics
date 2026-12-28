@@ -1239,6 +1239,11 @@ verus_registry:
     verus: verification/verus/schema_transition.rs
     production: crates/vb_storage/src/compat/schema_transition.rs
 
+  - id: PO-VERUS-204
+    description: "An empty batch never carries inputs and only a single event or atomic start can retain them"
+    verus: verification/verus/batch_shape.rs
+    production: crates/vb_storage/src/queue/writer/group/batch_shape.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs

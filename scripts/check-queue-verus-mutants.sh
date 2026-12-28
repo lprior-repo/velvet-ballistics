@@ -347,6 +347,10 @@ kernel_mutant schema_transition vb_storage/src/compat/schema_transition.rs \
     'if migration {' 'if migration && !replay {' 'replay takes priority over migration'
 kernel_mutant schema_transition vb_storage/src/compat/schema_transition.rs \
     'Transition::Replay => Some(Refusal::ReplayOnly),' 'Transition::Replay => None,' 'replay permits live effects'
+kernel_mutant batch_shape vb_storage/src/queue/writer/group/batch_shape.rs \
+    '(true, true) => Admission::Invalid,' '(true, true) => Admission::Empty,' 'drop inputs on an empty batch'
+kernel_mutant batch_shape vb_storage/src/queue/writer/group/batch_shape.rs \
+    'else if batch_head(position) {' 'else if !batch_head(position) {' 'atomic members become starts'
 kernel_mutant emergency_deny vb_storage/src/journal/emergency_deny/marker.rs \
     '        _ => Marker::Malformed,' '        _ => Marker::Missing,' 'a damaged marker turns the deny off'
 kernel_mutant artifact_numbers vb_storage/src/journal/artifact_acceptance/numbering.rs \
@@ -516,6 +520,12 @@ caller_mutant vb_storage/src/compat/decision.rs '(required.major, required.minor
     classify 'major changes disappear'
 caller_mutant vb_storage/src/compat/decision.rs 'CompatibilityClass::ReplayOnly => Transition::Replay,' 'CompatibilityClass::ReplayOnly => Transition::Same,' \
     authorize_live_effect 'replay becomes identical'
+caller_mutant vb_storage/src/queue/writer/group.rs 'admission(events.is_empty(), inputs.is_some())' 'admission(events.is_empty(), false)' \
+    validated_batch_count 'skip validating retained inputs'
+caller_mutant vb_storage/src/queue/writer/group.rs 'batch_head(position)' 'batch_head(0)' \
+    stage_batch 'every event takes the retained inputs'
+caller_mutant vb_storage/src/queue/writer/group.rs 'group_at(position, event_count.get())' 'group_at(0, event_count.get())' \
+    group_for_batch_position 'every member claims the whole batch'
 caller_mutant vb_storage/src/journal/emergency_deny.rs 'Marker::Malformed => Err(JournalError::EmergencyDenyMarkerMalformed),' \
     'Marker::Malformed => Ok(EmergencyDenyState::Inactive),' emergency_deny_state 'a damaged marker is reported as off'
 caller_mutant vb_storage/src/journal/artifact_acceptance.rs '    prepare_artifact(read_counter(journal)?, artifact)' \
