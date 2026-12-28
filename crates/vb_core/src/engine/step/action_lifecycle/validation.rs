@@ -119,3 +119,17 @@ pub(super) fn resume_rejection(
         report: ActionResumeReport::new(rejection, ticket),
     }
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn reported_bytes_match_payload(size in 0_u16..4096) {
+        use crate::ids::{ActionId, RunId, SeqNo, StepIdx};
+        let ticket = ActionTicket {
+            run: RunId::new(1), step: StepIdx::ZERO, seq: SeqNo::new(1), action: ActionId::new(0),
+            run_attempt: 1, attempt: 1, idempotency_key: 0, capacity: 1, fencing_token: 0,
+        };
+        let payload = vec![0xff; usize::from(size)];
+        proptest::prop_assert_eq!(encoded_payload_len(ticket, &payload)?, u32::from(size));
+    }
+}

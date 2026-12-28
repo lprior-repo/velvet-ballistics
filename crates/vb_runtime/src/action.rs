@@ -187,3 +187,20 @@ fn validate_input_bytes(input: &ActionInput, contract: &ActionContract) -> Actio
 #[cfg(test)]
 #[path = "action/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn registry_slot_growth(indices in proptest::collection::vec(0_usize..128, 1..32)) {
+        let mut registry = ActionRegistry::new();
+        let mut largest = 0;
+        for slot in indices {
+            largest = largest.max(slot);
+            registry.ensure_slot_capacity(slot)?;
+            proptest::prop_assert_eq!(registry.slots.len(), largest + 1);
+            proptest::prop_assert!(registry.slots.iter().all(|s| matches!(s, ActionSlot::Empty)));
+        }
+        proptest::prop_assert!(registry.ensure_slot_capacity(usize::MAX).is_err());
+        proptest::prop_assert_eq!(registry.slots.len(), largest + 1);
+    }
+}
