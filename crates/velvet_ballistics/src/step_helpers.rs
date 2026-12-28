@@ -68,10 +68,13 @@ pub(crate) fn decode_step_inputs(
     if data.is_empty() {
         return Ok(Box::from([]));
     }
-    match postcard::from_bytes::<Box<[vb_core::SlotValue]>>(data) {
-        Ok(values) => Ok(values),
-        Err(e) => {
-            let msg = format!("step-input decode error: {e}");
+    let result = postcard::take_from_bytes::<Box<[vb_core::SlotValue]>>(data)
+        .ok()
+        .and_then(|(values, trailing)| trailing.is_empty().then_some(values));
+    match result {
+        Some(values) => Ok(values),
+        None => {
+            let msg = "step-input decode error: trailing bytes or malformed payload".to_string();
             if output != OutputFormat::Text {
                 write_contract_error_json(
                     &serde_json::json!({
@@ -87,6 +90,10 @@ pub(crate) fn decode_step_inputs(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "step_helpers/tests.rs"]
+mod tests;
 
 pub(crate) fn execute_step_isolated(
     compiled: &vb_core::CompiledWorkflow,
