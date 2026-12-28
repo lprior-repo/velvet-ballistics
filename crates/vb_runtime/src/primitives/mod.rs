@@ -4,6 +4,7 @@ pub(crate) mod body_entry;
 pub mod collect;
 pub mod for_each;
 pub(crate) mod helpers;
+pub(crate) mod iteration;
 pub mod reduce;
 pub mod repeat;
 pub mod retry;

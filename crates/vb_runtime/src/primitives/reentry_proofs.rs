@@ -13,11 +13,10 @@ pub mod reentry_harnesses {
     use crate::primitives::collect::{
         CollectStates, PageWrite, collect_page, copy_page_range, publish_page,
     };
-    use crate::primitives::for_each::for_each_next;
-    use crate::primitives::helpers::build_iterator_state;
-    use crate::primitives::reduce::reduce_next;
+    use crate::primitives::helpers::decode_iterator_state;
+    use crate::primitives::iteration::{self, Cursor};
     use crate::primitives::repeat::{repeat_attempt, repeat_check};
-
+    use std::mem::ManuallyDrop;
     use vb_core::{ListId, Taint};
 
     const STATE: SlotIdx = SlotIdx::new(0);
@@ -75,48 +74,88 @@ pub mod reentry_harnesses {
         assert!(matches!(run.step_state(BODY),Ok(v) if v == expected));
     }
 
-    fn iterator() -> (RunFrame, ValueStore) {
+    // Cursor tokens and the two actual items fit on the stack. Check the
+    // production selection and frame commit without materializing an arena.
+    fn iterator(overflow: &'static str) -> (ManuallyDrop<RunFrame>, Cursor) {
         let mut run = frame();
-        let mut store = ValueStore::new();
-        let Ok(list) = store.insert_list([SlotValue::I64(7), SlotValue::I64(8)]) else {
-            panic!("two items")
-        };
-        let Ok(state) = build_iterator_state(list, 1) else {
-            panic!("cursor for second item")
-        };
-        let Ok(id) = store.insert_list(state) else {
+        let list = ListId::new(kani::any());
+        let state = [SlotValue::I64(i64::from(list.get())), SlotValue::I64(1)];
+        let Ok((source, index)) = decode_iterator_state(&state) else {
             panic!("iterator state")
         };
-        assert!(run.write_slot(STATE, SlotValue::List(id)).is_ok());
-        (run, store)
+        assert_eq!(source, list);
+        assert_eq!(index, 1);
+        let id = ListId::new(kani::any());
+        assert!(ManuallyDrop::new(run.write_slot(STATE, SlotValue::List(id))).is_ok());
+        (
+            ManuallyDrop::new(run),
+            Cursor {
+                slot: STATE,
+                source,
+                index,
+                taint: Taint::Clean,
+                overflow,
+            },
+        )
+    }
+
+    fn advance_item(
+        run: &mut RunFrame,
+        cursor: Cursor,
+        taint: Taint,
+    ) -> Result<EngineSignal, EngineError> {
+        let items = [SlotValue::I64(7), SlotValue::I64(8)];
+        let Some(item) = cursor.item(&items) else {
+            panic!("missing second item")
+        };
+        let state = ListId::new(kani::any());
+        let result =
+            iteration::publish::<LegacyEntry>(run, cursor, OUTPUT, BODY, item, taint, state);
+        assert!(
+            matches!(&*ManuallyDrop::new(run.read_slot(STATE)),Ok(SlotValue::List(id)) if *id == state)
+        );
+        result
     }
 
     #[kani::proof]
     #[kani::unwind(4)]
     fn for_each_next_reentry() {
-        let (mut run, mut store) = iterator();
+        let (mut run, cursor) = iterator("for_each cursor overflow");
         let before = seed_body(&mut run);
-        let result = for_each_next(&mut run, &mut store, STATE, BODY, DONE, Some(OUTPUT));
+        let result = advance_item(&mut run, cursor, Taint::Clean);
         check_entry(&run, before, 0, result);
-        assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
+        assert!(matches!(
+            &*ManuallyDrop::new(run.read_slot(OUTPUT)),
+            Ok(SlotValue::I64(8))
+        ));
+        assert!(matches!(
+            &*ManuallyDrop::new(run.read_taint(OUTPUT)),
+            Ok(Taint::Clean)
+        ));
     }
 
     #[kani::proof]
     #[kani::unwind(4)]
     fn reduce_next_reentry() {
-        let (mut run, mut store) = iterator();
+        let (mut run, cursor) = iterator("reduce cursor overflow");
         let before = seed_body(&mut run);
-        let result = reduce_next(
-            &mut run,
-            &mut store,
-            STATE,
-            SOURCE,
-            BODY,
-            DONE,
-            Some(OUTPUT),
-        );
+        let accumulator = SlotValue::I64(kani::any());
+        assert!(ManuallyDrop::new(run.write_slot(SOURCE, accumulator)).is_ok());
+        let taint = if kani::any() {
+            Taint::Secret
+        } else {
+            Taint::Clean
+        };
+        let result = advance_item(&mut run, cursor, taint);
         check_entry(&run, before, 0, result);
-        assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
+        assert!(matches!(
+            &*ManuallyDrop::new(run.read_slot(OUTPUT)),
+            Ok(SlotValue::I64(8))
+        ));
+        assert!(matches!(&*ManuallyDrop::new(run.read_taint(OUTPUT)),Ok(value) if *value == taint));
+        assert!(
+            matches!(&*ManuallyDrop::new(run.read_slot(SOURCE)),Ok(value) if **value == accumulator)
+        );
     }
 
     // The allocator supplies an opaque handle. The production publication

@@ -38,23 +38,6 @@ fn allocate_iterator_state(
     store.insert_list(state)
 }
 
-fn get_item_at(source: &[SlotValue], cursor: usize) -> Result<SlotValue, EngineError> {
-    source
-        .get(cursor)
-        .copied()
-        .ok_or(EngineError::InternalInvariantViolation {
-            reason: "reduce cursor bounds-checked above".into(),
-        })
-}
-
-fn advance_cursor(cursor: usize) -> Result<usize, EngineError> {
-    cursor
-        .checked_add(1)
-        .ok_or(EngineError::InternalInvariantViolation {
-            reason: "reduce cursor overflow".into(),
-        })
-}
-
 fn bounded_input(
     run: &RunFrame,
     store: &ValueStore,
@@ -105,109 +88,22 @@ pub(crate) fn reduce_next_with_policy<P: super::body_entry::BodyEntryPolicy>(
     done: StepIdx,
     output: Option<SlotIdx>,
 ) -> Result<vb_core::EngineSignal, EngineError> {
-    let seed = decode_reduce_advance_state(run, store, iterator_slot)?;
-    let Some(plan) = prepare_reduce_advance(run, store, seed, output, body)? else {
-        return jump_to(run, done);
-    };
-    commit_reduce_advance::<P>(run, store, plan)
-}
-
-struct ReduceAdvanceSeed {
-    iterator_slot: SlotIdx,
-    iter_taint: Taint,
-    source_id: ListId,
-    cursor: usize,
-}
-
-fn decode_reduce_advance_state(
-    run: &RunFrame,
-    store: &ValueStore,
-    iterator_slot: SlotIdx,
-) -> Result<ReduceAdvanceSeed, EngineError> {
     let state_id = expect_list(*run.read_slot(iterator_slot)?)?;
-    let iter_taint = run.read_taint(iterator_slot)?;
+    let taint = run.read_taint(iterator_slot)?;
     let state_items = store.list(state_id)?;
-    let (source_id, cursor) = decode_iterator_state(state_items)?;
-    Ok(ReduceAdvanceSeed {
-        iterator_slot,
-        iter_taint,
-        source_id,
-        cursor,
-    })
-}
-
-fn prepare_reduce_advance(
-    run: &RunFrame,
-    store: &ValueStore,
-    seed: ReduceAdvanceSeed,
-    output: Option<SlotIdx>,
-    body: StepIdx,
-) -> Result<Option<ReduceAdvancePlan>, EngineError> {
-    let source = store.list(seed.source_id)?;
-    if seed.cursor >= source.len() {
-        return Ok(None);
-    }
-    let item_output = require_output(output, run.pc())?;
-    let (item, item_taint) =
-        reduce_advance_item(store, source, seed.source_id, seed.cursor, seed.iter_taint)?;
-    Ok(Some(ReduceAdvancePlan {
-        iterator_slot: seed.iterator_slot,
-        item_output,
-        item,
-        item_taint,
-        iter_taint: seed.iter_taint,
-        source_id: seed.source_id,
-        cursor: seed.cursor,
-        body,
-    }))
-}
-
-fn reduce_advance_item(
-    store: &ValueStore,
-    source: &[SlotValue],
-    source_id: ListId,
-    cursor: usize,
-    iter_taint: Taint,
-) -> Result<(SlotValue, Taint), EngineError> {
-    let item = get_item_at(source, cursor)?;
-    let item_taint = vb_core::value::join_taint(
-        iter_taint,
-        store
-            .list_item_with_taint(
-                source_id,
-                u32::try_from(cursor).map_err(|_| EngineError::AllocationFailed)?,
-            )?
-            .1,
-    );
-    Ok((item, item_taint))
-}
-
-struct ReduceAdvancePlan {
-    iterator_slot: SlotIdx,
-    item_output: SlotIdx,
-    item: SlotValue,
-    item_taint: Taint,
-    iter_taint: Taint,
-    source_id: ListId,
-    cursor: usize,
-    body: StepIdx,
-}
-
-fn commit_reduce_advance<P: super::body_entry::BodyEntryPolicy>(
-    run: &mut RunFrame,
-    store: &mut ValueStore,
-    plan: ReduceAdvancePlan,
-) -> Result<vb_core::EngineSignal, EngineError> {
-    preflight_slot_writes(run, &[plan.item_output, plan.iterator_slot], plan.body)?;
-    let next_cursor = advance_cursor(plan.cursor)?;
-    let state_id = allocate_iterator_state(store, plan.source_id, next_cursor)?;
-    run.write_slot_with_taint(plan.item_output, plan.item, plan.item_taint)?;
-    run.write_slot_with_taint(
-        plan.iterator_slot,
-        SlotValue::List(state_id),
-        plan.iter_taint,
-    )?;
-    P::jump(run, plan.body)
+    let (source, index) = decode_iterator_state(state_items)?;
+    super::iteration::advance::<P>(
+        run,
+        store,
+        super::iteration::Cursor {
+            slot: iterator_slot,
+            taint,
+            source,
+            index,
+            overflow: "reduce cursor overflow",
+        },
+        super::iteration::Targets { output, body, done },
+    )
 }
 
 pub fn reduce_next(

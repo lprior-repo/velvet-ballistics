@@ -366,6 +366,8 @@ vb_runtime	primitives::collect::kani_collect_verification::collect_page_paginati
 vb_runtime	primitives::collect::kani_collect_verification::collect_prefix_preserves_order	34.70	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_next_reentry	51.377	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	55.05	no	default
+vb_runtime	primitives::reentry_proofs::reentry_harnesses::for_each_next_reentry	50.338	no	default
+vb_runtime	primitives::reentry_proofs::reentry_harnesses::reduce_next_reentry	59.269	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_attempt_reentry	50.43	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_check_reentry	60.82	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_append_before_insert	0.054	no	default
