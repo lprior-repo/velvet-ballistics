@@ -166,6 +166,8 @@ kernel_mutant participants vb_runtime/src/manual_gate/participants.rs \
     '    } else if !approver {' '    } else if approver {' 'deny valid actor'
 kernel_mutant receipt_check vb_runtime/src/manual_gate/receipt_check.rs \
     '    gate && run && approval' '    gate && approval' 'ignore run'
+kernel_mutant admission_route vb_runtime/src/admission/admission_route.rs \
+    '    if durable {' '    if !durable {' 'durability inverted'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
     'AcceptOutcome::Failed => AcceptStep::Later' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
 kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
@@ -417,6 +419,8 @@ caller_mutant vb_runtime/src/manual_gate/evaluate.rs \
     'participants::check(gate, approver, requester)' 'participants::check(gate, approver, true)' check_participants 'ignore requester'
 caller_mutant vb_runtime/src/manual_gate/receipt.rs \
     'receipt.run == gate.run' 'true' verify_receipt 'do not compare run'
+caller_mutant vb_runtime/src/admission.rs \
+    'requires_artifact(policy)? && !store.compiled_ir_exists(digest)' 'requires_artifact(policy)? && false' admit_run_with_budget_policy 'missing artifact admitted'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'
