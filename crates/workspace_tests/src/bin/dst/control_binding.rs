@@ -97,10 +97,13 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
             "AnswerRefusal",
             "crates/velvet_ballistics/src/lifecycle/commands.rs",
         ),
-        ("LifecycleState", "crates/vb_core/src/workflow/lifecycle.rs"),
+        (
+            "LifecycleState",
+            "crates/vb_core/src/workflow/lifecycle_policy.rs",
+        ),
         (
             "LifecycleCommand",
-            "crates/vb_core/src/workflow/lifecycle.rs",
+            "crates/vb_core/src/workflow/lifecycle_policy.rs",
         ),
         (
             "RuntimeState",

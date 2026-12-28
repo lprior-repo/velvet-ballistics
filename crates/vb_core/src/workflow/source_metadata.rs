@@ -45,7 +45,7 @@ impl WorkflowSourceMetadata {
         symbols: Box<[Box<str>]>,
         secret_requirements: Box<[CompiledSecretRequirement]>,
     ) -> Result<Self, SourceMetadataError> {
-        if secret_requirements.len() > symbols.len() {
+        if !super::source_policy::accommodates(secret_requirements.len(), symbols.len()) {
             return Err(SourceMetadataError::TooManyRequirements {
                 count: secret_requirements.len(),
                 symbols: symbols.len(),
@@ -98,7 +98,7 @@ impl WorkflowSourceMetadata {
     }
 
     pub fn validate_symbols_count(&self, declared: u32) -> Result<(), SourceMetadataError> {
-        if declared != self.symbols_count {
+        if !super::source_policy::consistent(declared, self.symbols_count) {
             return Err(SourceMetadataError::SymbolCountMismatch {
                 declared,
                 actual: self.symbols_count,
@@ -154,7 +154,7 @@ pub enum SourceMetadataError {
 }
 
 fn validate_symbols(symbols: &[Box<str>]) -> Result<(u32, u64), SourceMetadataError> {
-    if symbols.len() > MAX_VALUES_PER_RUN {
+    if !super::source_policy::accommodates(symbols.len(), MAX_VALUES_PER_RUN) {
         return Err(SourceMetadataError::TooManySymbols {
             count: symbols.len(),
             max: MAX_VALUES_PER_RUN,
@@ -171,7 +171,7 @@ fn validate_symbols(symbols: &[Box<str>]) -> Result<(u32, u64), SourceMetadataEr
         let id = SymbolId::new(
             u32::try_from(index).map_err(|_| SourceMetadataError::SymbolIndexOverflow)?,
         );
-        if payload.len() > MAX_SYMBOL_BYTES_PER_VALUE {
+        if !super::source_policy::accommodates(payload.len(), MAX_SYMBOL_BYTES_PER_VALUE) {
             return Err(SourceMetadataError::SymbolTooLong {
                 id,
                 bytes: payload.len(),
@@ -208,7 +208,7 @@ fn validate_requirements(
     symbols: &[Box<str>],
     requirements: &[CompiledSecretRequirement],
 ) -> Result<(), SourceMetadataError> {
-    let mut previous = None;
+    let mut previous: Option<SymbolId> = None;
     for requirement in requirements {
         let name = requirement.alias();
         validate_requirement_name(symbols, name, SecretNameRole::Alias)?;
@@ -218,7 +218,7 @@ fn validate_requirements(
             SecretNameRole::Requirement,
         )?;
         if let Some(previous) = previous
-            && previous >= name
+            && !super::source_policy::ordered(previous.get(), name.get())
         {
             return Err(SourceMetadataError::RequirementsNotStrictlyOrdered { previous, name });
         }

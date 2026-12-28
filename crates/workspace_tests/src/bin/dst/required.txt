@@ -253,3 +253,16 @@ shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path
 shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path
 recovery_cuts_replay_every_tlc_path
+replay::tests::history::history_replays_tlc_edges
+engine::step::tests_actions::core_resume_replays_tlc_edges
+engine::run_loop::tests::drive_steps_replays_tlc_grants
+engine::drive::tests::collect_drive::empty_page_replays_tlc_edges
+primitives::collect::tests::collect_restore_replays_tlc_edges
+runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges
+runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths
+shard::lifecycle::tests::finish_budget_replays_tlc_edges
+runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge
+runtime::tests::scenarios::empty_terminal::empty_terminal_replays_tlc_commits
+runtime::registered_executor::gate_authority::pending_replay::pending_ticket_replays_tlc_scan
+ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries
+ipc_serve::tests::prepare_runtime::prepare_runtime_replays_tlc_names

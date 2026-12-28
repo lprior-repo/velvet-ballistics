@@ -551,3 +551,101 @@ fn journal_projection_replays_all_events() -> Check<()> {
     assert_eq!(variants.len(), 38);
     Ok(())
 }
+
+// Numeric wire assignments are intentionally independent of RecordKind and its id table.
+const STABLE_EVENTS: [(&str, u8); 37] = [
+    ("RunAccepted", 10),
+    ("StepStarted", 11),
+    ("SlotWrittenEvent", 12),
+    ("ActionScheduled", 13),
+    ("ActionCompletedEvent", 14),
+    ("ActionFailedEvent", 15),
+    ("WaitScheduledEvent", 16),
+    ("AskScheduledEvent", 17),
+    ("AskAnsweredEvent", 18),
+    ("RetryScheduledEvent", 19),
+    ("StepFailed", 20),
+    ("RunCancelled", 21),
+    ("RunFinished", 22),
+    ("RunFailedEvent", 23),
+    ("RunAdmission", 24),
+    ("RunResumed", 25),
+    ("RunRetried", 26),
+    ("RunAnswered", 27),
+    ("RunKilled", 28),
+    ("AskTimedOutEvent", 29),
+    ("WaitResolvedEvent", 31),
+    ("ActionAbandoned", 32),
+    ("StepSucceeded", 33),
+    ("ActionScheduledTicket", 34),
+    ("ActionCompletedEnvelope", 35),
+    ("RetryCheckpoint", 37),
+    ("PolicyDecisionEvent", 38),
+    ("GateDecisionEvent", 44),
+    ("CompatibilityDecisionEvent", 45),
+    ("RunAdmissionBudget", 47),
+    ("GateOpenedEvent", 48),
+    ("TenantAdmissionEvent", 49),
+    ("RetryTimerScheduled", 51),
+    ("GateOpenedBoundEvent", 54),
+    ("GateDecisionBoundEvent", 55),
+    ("RunBudgetOriginEvent", 56),
+    ("SuspensionDeadlineEvent", 57),
+];
+
+fn check_stable_event(value: &JournalEvent, tag: u8, run: RunId) -> Check<()> {
+    let mut bytes = postcard::to_allocvec(value)?;
+    let mut prefix = vec![tag];
+    let mut id = run.get();
+    while id >= 128 {
+        prefix.push(u8::try_from(id & 127)? | 128);
+        id >>= 7;
+    }
+    prefix.extend([u8::try_from(id)?, 1]);
+    if !bytes.starts_with(&prefix) || value.record_kind().id() != u16::from(tag) {
+        return Err(format!("wrong tag or identity for {tag}").into());
+    }
+    for cut in 0..bytes.len() {
+        let partial = bytes.get(..cut).ok_or("cut")?;
+        if postcard::take_from_bytes::<JournalEvent>(partial).is_ok() {
+            return Err(format!("tag {tag} accepted truncation at {cut}").into());
+        }
+    }
+    bytes.extend([0xa5, 0x5a]);
+    let (actual, tail) = postcard::take_from_bytes::<JournalEvent>(&bytes)?;
+    if &actual != value || tail != [0xa5, 0x5a] {
+        return Err(format!("tag {tag} lost fields or frame boundary").into());
+    }
+    Ok(())
+}
+
+#[test]
+fn stable_wire_identity_and_frame_boundaries() -> Check<()> {
+    for raw in [1, 127, 128, 16383, 16384, u64::MAX] {
+        let run = RunId::new(raw);
+        for (name, tag) in STABLE_EVENTS {
+            check_stable_event(&event(name, run)?, tag, run)?;
+        }
+        let bound = crate::RunInputBinding::Digest(WorkflowDigest::from_bytes([2; 32]));
+        let pinned = crate::RunPolicyPin::Pinned(WorkflowDigest::from_bytes([3; 32]));
+        for (binding, pin, tag) in [
+            (bound, crate::RunPolicyPin::Unverified, 36),
+            (crate::RunInputBinding::LegacyUnbound, pinned, 39),
+            (bound, pinned, 41),
+        ] {
+            let mut value = event("RunAdmission", run)?;
+            let JournalEvent::RunAdmission {
+                input_digest,
+                policy_pin,
+                ..
+            } = &mut value
+            else {
+                return Err("expected admission".into());
+            };
+            *input_digest = binding;
+            *policy_pin = pin;
+            check_stable_event(&value, tag, run)?;
+        }
+    }
+    Ok(())
+}

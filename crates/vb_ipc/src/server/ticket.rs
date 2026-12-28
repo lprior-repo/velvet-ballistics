@@ -9,14 +9,12 @@ pub(crate) enum AnswerTarget {
 }
 
 pub(crate) fn answer_target_from_ticket(ticket: u64) -> Option<AnswerTarget> {
-    if let Ok(step) = u16::try_from(ticket) {
-        return Some(AnswerTarget::Step(StepIdx::new(step)));
+    use super::answer_ticket::{self, Target};
+    match answer_ticket::decode(ticket)? {
+        Target::Step(n) => Some(AnswerTarget::Step(StepIdx::new(u16::try_from(n).ok()?))),
+        Target::Slot(n) => Some(AnswerTarget::Slot(SlotIdx::new(u16::try_from(n).ok()?))),
     }
-    let slot = u16::try_from(ticket.checked_sub(SLOT_TICKET_BASE)?).ok()?;
-    Some(AnswerTarget::Slot(SlotIdx::new(slot)))
 }
-
-const SLOT_TICKET_BASE: u64 = 1 << 16;
 
 pub fn payload_len(len: usize) -> u32 {
     u32::try_from(len).map_or(u32::MAX, |value| value)

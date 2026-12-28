@@ -37,8 +37,12 @@ pub(super) fn node_at(
 impl Boundary {
     pub(super) fn stops(&self, step: StepIdx) -> bool {
         match *self {
-            Boundary::Lane { join, .. } => step == join,
-            Boundary::Loop { done, .. } => step == done,
+            Boundary::Lane { join, .. } => {
+                super::lane_bounds::stops(step.as_usize(), join.as_usize())
+            }
+            Boundary::Loop { done, .. } => {
+                super::lane_bounds::stops(step.as_usize(), done.as_usize())
+            }
             Boundary::Run => false,
         }
     }
@@ -54,9 +58,12 @@ mod header;
 mod legacy;
 
 pub(super) fn dependencies(node: &CompiledNode, boundary: Boundary, active: bool) -> Vec<Key> {
-    let active = active
-        && !matches!(node.kind,
-        crate::workflow::CompiledNodeKind::ForEachConcurrentStart { limit, .. } if limit.get() == 0);
+    let active = match node.kind {
+        crate::workflow::CompiledNodeKind::ForEachConcurrentStart { limit, .. } => {
+            super::loop_width::active(active, u64::from(limit.get()))
+        }
+        _ => active,
+    };
     dependencies::build(node, boundary)
         .into_iter()
         .map(|key| Key { active, ..key })

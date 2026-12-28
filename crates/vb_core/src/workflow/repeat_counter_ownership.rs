@@ -84,9 +84,6 @@ fn is_paired_check(
     else {
         return false;
     };
-    if *attempt_slot != slot {
-        return false;
-    }
     let owner_node = parts.nodes.get(owner.as_usize());
     let Some(owner_node) = owner_node else {
         return false;
@@ -99,13 +96,14 @@ fn is_paired_check(
     else {
         return false;
     };
-    if *check_done != *start_done {
-        return false;
-    }
-    let body_u = body.as_usize();
-    let check_u = node.id.as_usize();
-    let done_u = start_done.as_usize();
-    body_u < check_u && check_u < done_u && node.routing.next.step() == Some(*body)
+    super::loop_policy::paired(
+        *attempt_slot == slot,
+        node.routing.next.step() == Some(*body),
+        *check_done == *start_done,
+        body.as_usize(),
+        node.id.as_usize(),
+        start_done.as_usize(),
+    )
 }
 
 fn writes_slot(node: &CompiledNode, slot: SlotIdx) -> bool {

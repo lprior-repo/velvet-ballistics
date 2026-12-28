@@ -14,12 +14,10 @@ impl JournalWriteBatch<'_> {
         let value = next.to_be_bytes();
         let bytes = u64::try_from(key.len().saturating_add(value.len()))
             .map_err(|_| JournalError::SequenceOverflow)?;
-        let attempted = self
-            .staged_bytes
-            .checked_add(bytes)
+        let attempted = crate::stage_limit::accumulate(self.staged_bytes, bytes)
             .ok_or(JournalError::SequenceOverflow)?;
         if let Some(limit) = self.byte_limit
-            && attempted > limit
+            && !crate::stage_limit::within(attempted, limit)
         {
             return Err(JournalError::JournalBatchBytesExceeded { attempted, limit });
         }

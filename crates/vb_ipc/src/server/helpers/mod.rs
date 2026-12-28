@@ -150,3 +150,44 @@ pub(crate) fn frame_total_len_checked_add(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod wire_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn magic_prefix(word in prop_oneof![Just(IPC_MAGIC), any::<u32>()],
+                        cut in 0usize..=5, tail in any::<u8>()) {
+            let mut bytes = word.to_le_bytes().to_vec();
+            bytes.push(tail);
+            bytes.truncate(cut);
+            let result = validate_magic_early(&bytes);
+            if cut < 4 {
+                prop_assert_eq!(result.ok(), Some(MagicValidationState::AwaitingMagic));
+            } else if word == IPC_MAGIC {
+                prop_assert_eq!(result.ok(), Some(MagicValidationState::MagicValidated));
+            } else {
+                let actual = match result {
+                    Err(IpcError::InvalidMagic { actual }) => Some(actual),
+                    _ => None,
+                };
+                prop_assert_eq!(actual, Some(word));
+            }
+        }
+
+        #[test]
+        fn payload_cut(mut bytes in prop::collection::vec(any::<u8>(), 0..128), total in 0usize..140) {
+            let original = bytes.clone();
+            let result = extract_payload(&mut bytes, total);
+            if let Some(expected) = original.get(IPC_HEADER_LEN..total) {
+                prop_assert_eq!(result?, expected);
+                prop_assert_eq!(bytes, original.into_iter().skip(total).collect::<Vec<_>>());
+            } else {
+                prop_assert!(matches!(result, Err(IpcServerError::IncompleteFrame)));
+                prop_assert_eq!(bytes, original);
+            }
+        }
+    }
+}

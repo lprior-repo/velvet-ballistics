@@ -7,7 +7,7 @@ pub(super) fn finish_collect_start(
     plan: CollectStartPlan,
     finish: CollectStartFinishRequest,
 ) -> Result<vb_core::EngineSignal, EngineError> {
-    if plan.page.is_empty() {
+    if !page_kernel::progresses(plan.page.len()) {
         return finish_empty_collect_start(
             run,
             store,

@@ -59,8 +59,13 @@ fn validate_blob_read(
     requested_digest: [u8; crate::constants::DIGEST_BYTES],
     record: &BlobRecord,
 ) -> Result<(), JournalError> {
-    if record.digest != requested_digest {
-        return Err(JournalError::PayloadDigestMismatch);
+    let identity = record.digest == requested_digest;
+    let content = identity
+        && crate::journal::verify_content_digest(record.bytes.as_slice(), &requested_digest)
+            .is_ok();
+    if crate::row_binding::bound(identity, content) {
+        Ok(())
+    } else {
+        Err(JournalError::PayloadDigestMismatch)
     }
-    crate::journal::verify_content_digest(record.bytes.as_slice(), &requested_digest)
 }

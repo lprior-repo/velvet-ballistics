@@ -187,3 +187,58 @@ fn every_variant_maps_without_fabrication() -> proptest::test_runner::TestCaseRe
     }
     Ok(())
 }
+
+#[test]
+fn projected_record_sizes_and_offsets() -> Result<(), Box<dyn std::error::Error>> {
+    for raw in [0, 1, 127, 128, 16384, u64::MAX - 1, u64::MAX] {
+        let seq = EventSeq::new(raw);
+        for offset in [0usize, 1, 2, 127, usize::MAX] {
+            let wide = u128::from(raw) + u128::try_from(offset)?;
+            let result = StorageRuntimeJournal::sequence_at_offset(seq, offset);
+            if result.ok().map(EventSeq::get) != u64::try_from(wide).ok() {
+                return Err("offset wrapped or refused".into());
+            }
+        }
+        for tag in 0..VARIANT_COUNT {
+            let event = event_for_tag(tag).ok_or("tag")?;
+            let stored = StorageRuntimeJournal::storage_event(event, seq)?;
+            let expected = postcard::experimental::serialized_size(&stored)?;
+            if stored.seq() != seq
+                || super::storage_event_bytes(&stored)? != u64::try_from(expected)?
+            {
+                return Err(format!("wrong sequence or byte count for tag {tag}").into());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn projected_slot_taint_and_extra() -> Result<(), Box<dyn std::error::Error>> {
+    for taint in [
+        Taint::Clean,
+        Taint::Secret,
+        Taint::DerivedFromSecret,
+        Taint::Random,
+        Taint::TimeDependent,
+    ] {
+        for extra in [
+            None,
+            Some(Vec::new()),
+            Some(vec![0; 127]),
+            Some((0..=255).collect()),
+        ] {
+            let bytes =
+                super::encoded_slot_taint_extra(taint, extra.clone())?.ok_or("missing taint")?;
+            let Ok(vb_storage::DecodedSlotWrittenExtra::Envelope(decoded)) =
+                vb_storage::decode_slot_written_extra(&bytes)
+            else {
+                return Err("not a taint envelope".into());
+            };
+            if decoded.taint != taint || decoded.frame_extra != extra {
+                return Err("lost taint or extra".into());
+            }
+        }
+    }
+    Ok(())
+}
