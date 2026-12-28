@@ -443,10 +443,10 @@ vb_storage	kani_record_kind::check_runkilled_zero_attempt_invalid	286.24	no	defa
 vb_storage	kani_record_kind::check_runkilled_zero_run_invalid	201.46	no	default
 vb_storage	kani_record_kind::check_unknown_kind_rejected	387.1	no	default
 vb_storage	kani_record_kind::check_wait_resolved_kind_id	74.02	no	default
-vb_storage	kani_record_schema::kani_record_schema_accepts_current_version	82.26	no	default
-vb_storage	kani_record_schema::kani_record_schema_rejects_future_version	83.55	no	default
-vb_storage	kani_record_schema::kani_record_schema_rejects_old_version	117.31	no	default
-vb_storage	kani_record_schema::kani_record_schema_zero_returns_migration_required	92.65	no	default
+vb_storage	kani_record_schema::kani_record_schema_accepts_current_version	1.144	no	default
+vb_storage	kani_record_schema::kani_record_schema_rejects_future_version	3.9	no	default
+vb_storage	kani_record_schema::kani_record_schema_rejects_old_version	3.299	no	default
+vb_storage	kani_record_schema::kani_record_schema_zero_returns_migration_required	1.494	no	default
 vb_storage	kani_typed_partitioned_ids::vb_eepg_record_kind_contracts	95.43	no	default
 vb_storage	kani_typed_partitioned_ids::vb_eepg_unknown_record_kind_error_contract	69.28	no	default
 vb_storage	kani_vb_vzcuf_ps002::kani_overflow_ps002::check_max_encoded_fits_in_u64	129.31	no	default
@@ -539,9 +539,9 @@ vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_three	43.88
 vb_runtime	kani_trace_ring::verify_terminal_event_variants	48.07	no	default
 vb_core	kani_expr_bound::harness_all_binary_ops_valid	165.29	no	default
 vb_core	kani_expr_bound::harness_extra_results_are_rejected	249.22	no	default
-vb_storage	kani_codec::kani_future_schema_version	16.392	no	default
-vb_storage	kani_codec::kani_past_schema_version	17.301	no	default
-vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_bad_version	16.946	no	default
+vb_storage	kani_codec::kani_future_schema_version	3.73	no	default
+vb_storage	kani_codec::kani_past_schema_version	3.891	no	default
+vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_bad_version	3.128	no	default
 vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_unknown_kind	4.582	no	default
 vb_storage	kani_vb_u8gi_storage_decode_order::vb_u8gi_storage_decode_order_family_mismatch	23.756	no	default
 vb_storage	kani_record_kind::check_suspension_deadline_id_round_trip	4.206	no	default
