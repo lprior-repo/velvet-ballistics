@@ -377,7 +377,7 @@ vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceed
 vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no	default
 vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	80.42	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	0.084	no	default
-vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no	default
+vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	0.154	no	default
 vb_runtime	shard::tests::kani_proofs::verify_shard_config_new_zero_capacity_always_rejected	2.20	no	default
 vb_runtime	verification::kani::for_each_checks::kani_for_each_join_passthrough	48.91	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	5.28	no	default
