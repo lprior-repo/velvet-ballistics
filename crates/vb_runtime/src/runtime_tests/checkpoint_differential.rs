@@ -9,13 +9,16 @@
 // after every tick. Rows behind a checkpoint are not covered: nothing can replay them yet.
 
 use crate::journal::StorageRuntimeJournal;
-use crate::primitives::collect::{CollectStates, CollectStatesCheckpointV1};
+use crate::primitives::collect::{
+    CollectStates, CollectStatesCheckpointV1, install_deterministic_time_source_for_test,
+};
 use crate::recovery::RuntimeRecoveryProduct;
 use crate::runtime::PolicyAuthority;
 use crate::runtime::tlc_paths::Check;
 use std::collections::{BTreeMap, BTreeSet};
 use vb_core::CompiledWorkflow;
 use vb_core::frame::{RunFrame, RunFrameCheckpointV1};
+use vb_core::time::DeterministicTimeSource;
 use vb_core::value_store::ValueStoreCheckpointV1;
 use vb_storage::{FjallJournal, JournalEvent as J, RunInputsRecord};
 
@@ -76,7 +79,7 @@ const GAPS: &[&str] = &[
 /// How many pauses of each kind were compared.
 const PAUSES: [(&str, usize); 5] = [
     ("action", 14),
-    ("nothing", 44),
+    ("nothing", 49),
     ("question", 2),
     ("timed question", 1),
     ("timer", 4),
@@ -468,6 +471,8 @@ type Compared = (BTreeSet<String>, BTreeMap<String, usize>);
 
 /// Compares every pause of one plan. Returns the gaps and how often the run paused for what.
 fn compare_plan(hex: &str, failures: u16) -> Check<Compared> {
+    // A collect has a clock of its own. This thread ends with the plan.
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
     let workflow = load(hex)?;
     let (live, points) = uninterrupted(&workflow, failures)?;
     let rows = live.db.events_for_run_full(RUN)?;
@@ -478,14 +483,7 @@ fn compare_plan(hex: &str, failures: u16) -> Check<Compared> {
     );
     let inputs = live.db.run_inputs(RUN)?.ok_or("run inputs")?;
     let mut compared = Compared::default();
-    // A collect takes its start from the real clock, which no test can stop. Only the
-    // pauses behind it can be compared.
-    let collects = |point: &Point| {
-        let held = point.parts.get("collect");
-        held.is_some_and(|held| held.contains("start_millis"))
-    };
-    let first = points.iter().position(collects).unwrap_or(0);
-    for at in first..points.len() - 1 {
+    for at in 0..points.len() - 1 {
         let waits_for = &points[at].waits_for;
         *compared.1.entry(waits_for.clone()).or_default() += 1;
         compare_from(
