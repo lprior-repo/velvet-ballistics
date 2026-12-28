@@ -123,7 +123,7 @@ fn parse_compile_rejects_deferred_rust_emit_target() {
 }
 
 #[test]
-fn parse_emit_takes_precedence_over_legacy_json_flags() {
+fn parse_rejects_legacy_json_flags_everywhere() {
     for legacy in ["--json", "--jsonl"] {
         let parsed = parse_args(&args(&[
             "velvet-ballistics",
@@ -134,14 +134,8 @@ fn parse_emit_takes_precedence_over_legacy_json_flags() {
             legacy,
         ]));
         assert!(
-            matches!(
-                parsed,
-                Ok(Command::Verify {
-                    output: OutputFormat::Yaml,
-                    ..
-                })
-            ),
-            "{legacy} must not override explicit --emit yaml: {parsed:?}"
+            matches!(parsed, Err(ParseError::InvalidArgument(ref message)) if message.contains(legacy)),
+            "{legacy} must be rejected even with explicit --emit: {parsed:?}"
         );
 
         let fallback = parse_args(&args(&[
@@ -151,14 +145,8 @@ fn parse_emit_takes_precedence_over_legacy_json_flags() {
             legacy,
         ]));
         assert!(
-            matches!(
-                fallback,
-                Ok(Command::Verify {
-                    output: OutputFormat::Text,
-                    ..
-                })
-            ),
-            "{legacy} alone should default to text output: {fallback:?}"
+            matches!(fallback, Err(ParseError::InvalidArgument(ref message)) if message.contains(legacy)),
+            "{legacy} alone must be rejected: {fallback:?}"
         );
     }
 }

@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
+use crate::args::shared::parse_output_format;
 use crate::args::{Command, parse_args};
 use crate::exit_code::CliExitCode;
 use crate::io_helpers::{
@@ -157,7 +158,7 @@ pub(crate) fn run_from_env() -> ExitCode {
             output,
         }) => crate::run_cancel_ops::cmd_cancel(&run_id, &db, reason, output),
         Err(e) => exit_from_io(
-            &write_parse_error_stderr(&e, crate::args::OutputFormat::Text),
+            &write_parse_error_stderr(&e, parse_output_format(&args)),
             CliExitCode::ValidationFailed.into(),
         ),
     }

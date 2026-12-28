@@ -32,7 +32,6 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             .or_else(|| value_flag_spec(token, "--step")),
         "verify" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--profile")),
         "compile" => match token {
-            "--json" | "--jsonl" => Some(FlagSpec::Switch),
             "--emit" => Some(FlagSpec::Value("--emit")),
             "--out" => Some(FlagSpec::Value("--out")),
             _ => None,
@@ -103,7 +102,6 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
 
 fn output_flag_spec(token: &str) -> Option<FlagSpec> {
     match token {
-        "--json" | "--jsonl" => Some(FlagSpec::Switch),
         "--emit" => Some(FlagSpec::Value("--emit")),
         _ => None,
     }
