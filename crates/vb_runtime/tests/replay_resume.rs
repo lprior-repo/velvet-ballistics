@@ -202,8 +202,9 @@ fn resume_tail_replay_rejects_sequence_gap_before_resume_continuation()
 
     {
         let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;
-        write_events_strict(&journal, &events)
-            .map_err(proptest::test_runner::TestCaseError::fail)?;
+        for event in &events {
+            journal.insert_event_unchecked(event)?;
+        }
     }
 
     let journal = open_journal(&dir).map_err(proptest::test_runner::TestCaseError::fail)?;

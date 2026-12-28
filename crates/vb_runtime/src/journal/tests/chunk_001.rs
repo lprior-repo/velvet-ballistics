@@ -142,6 +142,11 @@ fn queued_runtime_admission_flush_does_not_fabricate_recovery_indexes()
     let run = RunId::new(41_010);
     let workflow = WorkflowDigest::from_bytes([0x12; 32]);
     let seq = EventSeq::new(7);
+    journal.insert_event_unchecked(&JournalEvent::RunAccepted {
+        run,
+        seq: EventSeq::new(6),
+        workflow,
+    })?;
 
     proptest::prop_assert_eq!(
         adapter.append_sequenced(RuntimeJournalEvent::RunSubmitted { run, workflow }, seq),

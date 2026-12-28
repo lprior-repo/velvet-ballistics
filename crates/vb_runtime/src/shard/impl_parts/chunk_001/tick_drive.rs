@@ -89,6 +89,9 @@ impl Shard {
         let Some(timer) = self.due_timer() else {
             return Ok(());
         };
+        if self.end_run_without_history(timer.run)? {
+            return Ok(());
+        }
         self.handle_timer(timer.run, timer.generation, timer.deadline, timer.kind)
     }
 
@@ -104,8 +107,26 @@ impl Shard {
             .map(|(reservation, run)| (run, reservation));
         let cmd = queued.command;
         let submit_run = submission_run(&cmd);
-        let result = self.dispatch_command(cmd);
+        let result = self
+            .make_history_room_for(&cmd)
+            .and_then(|()| self.dispatch_command(cmd));
         self.finish_queued_quota(submit_run, result)
+    }
+
+    /// A run without room for the command ends first, and the command then meets a run that
+    /// is over. A command that only ends or reads its run needs no such room.
+    fn make_history_room_for(&mut self, cmd: &ShardCommand) -> RuntimeResult<()> {
+        let ends_or_reads = matches!(
+            cmd,
+            ShardCommand::Cancel { .. }
+                | ShardCommand::IpcCancel { .. }
+                | ShardCommand::Kill { .. }
+                | ShardCommand::Inspect { .. }
+        );
+        match cmd.run_id() {
+            Some(run) if !ends_or_reads => self.end_run_without_history(run).map(|_| ()),
+            _ => Ok(()),
+        }
     }
 
     fn runtime_action_failure_error(error: RuntimeError) -> RuntimeError {

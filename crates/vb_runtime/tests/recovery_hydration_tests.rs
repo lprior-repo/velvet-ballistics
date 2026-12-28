@@ -1035,7 +1035,9 @@ fn max_size_journal_near_max_seq_events_recoverable() -> proptest::test_runner::
 
     {
         let journal = open_journal(&dir)?;
-        write_events_strict(&journal, &events)?;
+        for event in &events {
+            journal.insert_event_unchecked(event)?;
+        }
     }
 
     let journal = open_journal(&dir)?;

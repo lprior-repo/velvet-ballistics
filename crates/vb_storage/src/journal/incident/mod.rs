@@ -185,7 +185,8 @@ fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
             | JournalEvent::CompatibilityDecisionEvent { .. }
             | JournalEvent::TenantAdmissionEvent { .. }
             | JournalEvent::SuspensionDeadlineEvent { .. }
-            | JournalEvent::RunContinuation { .. } | JournalEvent::RetryCheckpoint { .. }
+            | JournalEvent::RunContinuation { .. }
+            | JournalEvent::RetryCheckpoint { .. }
     )
 }
 

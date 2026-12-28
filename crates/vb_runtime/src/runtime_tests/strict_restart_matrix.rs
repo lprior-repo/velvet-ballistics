@@ -641,6 +641,15 @@ fn labels(rows: &[JournalEvent]) -> String {
     rows.iter().map(label).collect::<Vec<_>>().join(",")
 }
 
+/// Rows as a damaged store may hold them. The journal itself refuses a hole.
+fn seed_rows(db: &FjallJournal, rows: &[JournalEvent]) -> TraceResult<()> {
+    for row in rows {
+        db.insert_event_unchecked(row)?;
+    }
+    db.persist_strict()?;
+    Ok(())
+}
+
 fn seed_journal(
     path: &Path,
     workflow: &CompiledWorkflow,
@@ -657,10 +666,10 @@ fn seed_journal(
             vb_storage::DurabilityProfile::Strict,
         )?;
         if let Some(rest) = rows.get(admission.len()..) {
-            db.append_strict_batch(rest)?;
+            seed_rows(&db, rest)?;
         }
     } else {
-        db.append_strict_batch(rows)?;
+        seed_rows(&db, rows)?;
     }
     Ok(db)
 }

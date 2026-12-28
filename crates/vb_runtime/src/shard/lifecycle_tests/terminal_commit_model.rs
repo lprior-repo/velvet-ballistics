@@ -528,6 +528,7 @@ fn reason_name(reason: Option<RetryWithheld>) -> &'static str {
         Some(RetryWithheld::Unencodable) => "unencodable",
         Some(RetryWithheld::StepNotRetryable) => "step",
         Some(RetryWithheld::StateRejected) => "state",
+        Some(RetryWithheld::HistoryFull) => "history",
     }
 }
 
