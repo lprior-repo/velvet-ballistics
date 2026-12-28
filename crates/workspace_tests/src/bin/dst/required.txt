@@ -254,3 +254,4 @@ shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_ro
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path
 recovery_cuts_replay_every_tlc_path
 runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges
+runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths

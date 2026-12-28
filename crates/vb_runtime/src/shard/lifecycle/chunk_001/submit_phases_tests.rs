@@ -78,3 +78,9 @@ fn failed_submit_cleanup_releases_unowned_and_terminal_only_accounting()
     }
     Ok(())
 }
+
+impl Shard {
+    pub(crate) fn replay_failed_drive_cleanup(&mut self, run: RunId) -> RuntimeResult<()> {
+        release_unowned_submission_after_drive_failure(self, run)
+    }
+}

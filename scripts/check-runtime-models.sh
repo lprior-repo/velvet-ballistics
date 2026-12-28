@@ -38,6 +38,11 @@ check_model() (
     fi
 )
 
+check_model AdmissionCleanup 24 20 vb_runtime/tests/fixtures/admission_cleanup.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK Capacity OneCharge Returned CursorCustody
+CFG
+
 check_model AdmissionStock 72 48 vb_runtime/tests/fixtures/admission_stock.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT TypeOK Stock Ownership Counts
@@ -888,6 +893,10 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant AdmissionCleanup Capacity 'shrink with unreserved owner' "s/IF owned THEN cap ELSE 1/1/"
+check_mutant AdmissionCleanup OneCharge 'refused charge leaks' "/^Refuse/s/cost' = cost/cost' = 2/"
+check_mutant AdmissionCleanup Returned 'orphan keeps charge' "s/IF owned THEN cost ELSE 0/cost/"
+check_mutant AdmissionCleanup CursorCustody 'drive loses owned cursor' "/cursor' = IF/s/ ~owned/ TRUE/"
 check_mutant AdmissionStock Stock 'take does not consume capacity' "/idle' = IF/s/n - 1/n/"
 check_mutant AdmissionStock Stock 'return loses idle frame' "s/idle' = cache + 1/idle' = cache/"
 check_mutant AdmissionStock Ownership 'check-in keeps ownership' "s/left' = 0/left' = n/"
