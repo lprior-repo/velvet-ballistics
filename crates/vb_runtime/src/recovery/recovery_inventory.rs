@@ -142,6 +142,7 @@ fn boundary(
             step,
             generation: seq.get(),
             deadline_unix_ms: 42,
+            delay_ms: 10,
             failed_ticket: ticket,
         }),
         5 => B::from_waiting_timer(timer),

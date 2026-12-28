@@ -15,7 +15,12 @@ impl Shard {
         self.fencing_tokens
             .restore(checkpoint.run_id, timer.failed_ticket.fencing_token);
         self.fencing_tokens.remember_failed(timer.failed_ticket)?;
-        let deadline = retry_deadline(timer.deadline_unix_ms)?;
+        let left = crate::shard::await_deadline::remaining_ms(
+            retry_wall_clock()?,
+            timer.deadline_unix_ms,
+            timer.delay_ms,
+        );
+        let deadline = retry_instant(left)?;
         Ok(Some(PendingTimer {
             step: timer.step,
             generation: timer.generation,
@@ -46,13 +51,19 @@ impl Shard {
 }
 
 fn retry_deadline(deadline_unix_ms: u64) -> RuntimeResult<std::time::Instant> {
-    let now = crate::shard::helpers::wall_clock_millis_since_epoch()
-        .ok_or(RuntimeError::InvalidTimerFire)?;
     let remaining = deadline_unix_ms
-        .saturating_sub(now)
+        .saturating_sub(retry_wall_clock()?)
         .checked_add(1)
         .ok_or(RuntimeError::InvalidTimerFire)?;
+    retry_instant(remaining)
+}
+
+fn retry_wall_clock() -> RuntimeResult<u64> {
+    crate::shard::helpers::wall_clock_millis_since_epoch().ok_or(RuntimeError::InvalidTimerFire)
+}
+
+fn retry_instant(remaining_ms: u64) -> RuntimeResult<std::time::Instant> {
     crate::shard::helpers::timer::monotonic_now()
-        .checked_add(std::time::Duration::from_millis(remaining))
+        .checked_add(std::time::Duration::from_millis(remaining_ms))
         .ok_or(RuntimeError::InvalidTimerFire)
 }

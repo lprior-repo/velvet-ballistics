@@ -67,6 +67,7 @@ fn handler_row(workflow: &CompiledWorkflow, event: &JournalEvent, attempt: Optio
             fits: *attempt == 1 && is_ask(workflow, *step),
         },
         JournalEvent::SuspensionDeadlineEvent { step, .. } => Row::Timed { step: step.get() },
+        event if keeps_position(event) => Row::Aside,
         _ => Row::Other,
     }
 }

@@ -279,7 +279,7 @@ verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/
 verify_kernel step_charge vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/step_charge.rs \
     step_charge::begun step_charge::went_on step_charge::after step_charge::count step_charge::at_cut recover a_wait_counts_on_entry
 verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.rs vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
-    handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover
+    handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover resume
 verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
     wrapped_step::answers_for find
 verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \

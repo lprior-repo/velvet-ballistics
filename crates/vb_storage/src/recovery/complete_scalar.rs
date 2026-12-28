@@ -274,7 +274,7 @@ fn ends_after_success(events: &[E]) -> bool {
 }
 
 /// Rows that leave the run where it stood.
-pub(crate) const fn keeps_position(event: &E) -> bool {
+pub const fn keeps_position(event: &E) -> bool {
     matches!(
         event,
         E::RunResumed { .. }

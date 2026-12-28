@@ -132,8 +132,8 @@ fn check_schedule(methods: &BTreeMap<String, Method>) -> Result<(), String> {
         ),
         ("apply_awaiting_action", "commit_awaiting_action"),
         (
-            "commit_journaled_action",
-            "prepare_awaiting_action__BeforeCommit__map_err__try__commit_awaiting_action_plan",
+            "commit_awaiting_action",
+            "prepare_fenced_action_ticket__BeforeCommit__map_err__try__prepare_awaiting_action__BeforeCommit__map_err__try__commit_awaiting_action_plan",
         ),
         (
             "commit_awaiting_action_plan",

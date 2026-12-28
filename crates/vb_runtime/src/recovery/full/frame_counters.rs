@@ -2,6 +2,7 @@
 
 use vb_core::{ActionTicket, CompiledNodeKind as K, CompiledWorkflow, RunFrame, StepIdx};
 use vb_storage::JournalEvent as E;
+use vb_storage::recovery::complete_scalar::keeps_position;
 
 use crate::{RuntimeError, RuntimeResult};
 
@@ -294,11 +295,9 @@ fn attempt_is_not_the_run_attempt(event: &E) -> bool {
 }
 
 fn is_routed_handler_start(events: &[E], plan: &CompiledWorkflow, started: StepIdx) -> bool {
-    let [
-        ..,
-        E::ActionFailedEvent { step: failed, .. },
-        E::StepStarted { step, .. },
-    ] = events
+    let mut rows = events.iter().rev().filter(|event| !keeps_position(event));
+    let (Some(E::StepStarted { step, .. }), Some(E::ActionFailedEvent { step: failed, .. })) =
+        (rows.next(), rows.next())
     else {
         return false;
     };

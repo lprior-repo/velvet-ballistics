@@ -2,6 +2,7 @@
 
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow};
 use vb_core::{ActionId, SlotIdx, SlotValue, StepIdx, Taint};
+use vb_storage::recovery::complete_scalar::keeps_position;
 use vb_storage::recovery::{
     RecoveredSlotEntry, RecoveredStepState, RecoveryError, RecoveryFrameSeed, RecoveryResult,
 };
@@ -78,7 +79,7 @@ fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
                 schedule_seq,
                 ..
             } => timed == step && *schedule_seq == *seq,
-            _ => false,
+            row => keeps_position(row),
         })
 }
 
@@ -145,6 +146,7 @@ fn handler_row(workflow: &CompiledWorkflow, event: &JournalEvent, attempt: Optio
             fits: *attempt == 1 && is_ask(workflow, *step),
         },
         JournalEvent::SuspensionDeadlineEvent { step, .. } => Row::Timed { step: step.get() },
+        event if keeps_position(event) => Row::Aside,
         _ => Row::Other,
     }
 }

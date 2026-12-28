@@ -321,6 +321,8 @@ kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.r
 kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
     '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::Keep)),' '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::One)),' 'a wait counts again where it ends'
 kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    '(_, Row::Aside) => (true, stage),' '(_, Row::Aside) => (true, Stage::Failed),' 'a resume starts the handler again'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
     'Stage::Timed | Stage::Asking => Some(route.work),' 'Stage::Timed | Stage::Asking => Some(route.handler),' 'a wrapper that is done runs again'
 kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
     '(Stage::WorkBegan, Row::Timed { step }) => (step == route.work, Stage::Timed)' \

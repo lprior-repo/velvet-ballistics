@@ -119,6 +119,11 @@ pub(crate) mod scenarios {
         include!("runtime_tests/delayed_retry_model.rs");
     }
 
+    mod handler_schedule_model {
+        use super::*;
+        include!("runtime_tests/handler_schedule_model.rs");
+    }
+
     mod run_isolation_model {
         use super::*;
         include!("runtime_tests/run_isolation_model.rs");
