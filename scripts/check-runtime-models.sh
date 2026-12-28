@@ -545,7 +545,7 @@ INVARIANTS TypeOK HealthyRunsAreServed StopNamesNoRun EveryRunIsNamed
 PROPERTY Progress
 CFG
 
-check_model ReplayHistory 112 96 vb_core/tests/fixtures/replay_history.txt <<'CFG'
+check_model ReplayHistory 129 110 vb_core/tests/fixtures/replay_history.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT ScalarHistory
 INVARIANT RetryBound
@@ -557,6 +557,8 @@ INVARIANT JoinBalance
 INVARIANT LaneResults
 INVARIANT TraceOrder
 INVARIANT RearmAuthority
+INVARIANT PrefixReceipts
+INVARIANT HandlerAuthority
 CFG
 
 check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
@@ -927,6 +929,8 @@ check_mutant ReplayHistory JoinBalance "release only one branch" 's/!.flight = @
 check_mutant ReplayHistory LaneResults "ignore first success" 's/IF program = "First"/IF FALSE/'
 check_mutant ReplayHistory TraceOrder "repeat first lane" 's/!.slots\[2\] = Item(2), !.slots\[3\] = "s\[" \\o s/!.slots[2] = Item(1), !.slots[3] = "s[" \\o s/'
 check_mutant ReplayHistory RearmAuthority "rearm without owner" 's/"PS" -> Refuse/"PS" -> [x EXCEPT !.marks = "PP"]/'
+check_mutant ReplayHistory PrefixReceipts "charge the unresolved wait" 's/tick = 3 -> x/tick = 3 -> Go(3)/'
+check_mutant ReplayHistory HandlerAuthority "leak abandoned reservation" 's/!.flight = @-1/!.flight = @/'
 check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
     's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
 check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \

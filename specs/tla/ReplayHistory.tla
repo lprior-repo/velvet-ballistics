@@ -5,7 +5,7 @@
 EXTENDS Naturals, Sequences, TLC
 VARIABLES program, tick, x
 vars == <<program,tick,x>>
-Programs == {"True","False","Missing","Retry","Pages","Empty","Each","Reduce","Repeat","Together","First","All","Fan","Trace","Lane","Denied"}
+Programs == {"True","False","Missing","Retry","Pages","Empty","Each","Reduce","Repeat","Together","First","All","Fan","Trace","Lane","Denied","Boundary","Failure","Wrong"}
 Frame(input) == [pc |-> 0, charged |-> 0, slots |-> <<input,"-","-","-","-","-">>,
                  flight |-> 0, page |-> 0, marks |-> "-", result |-> "go"]
 Seed == CASE program = "True" -> Frame("sT")
@@ -13,6 +13,7 @@ Seed == CASE program = "True" -> Frame("sT")
           [] program = "Empty" -> Frame("s[]")
           [] program \in {"Pages","Each","Reduce"} -> Frame("s[c3s5]")
           [] program = "Repeat" -> Frame("s9")
+          [] program \in {"Failure","Wrong"} -> Frame("s9")
           [] program \in {"Together","First","All"} -> Frame("s9")
           [] program \in {"Fan","Trace"} -> Frame("s[c3s5]")
           [] program \in {"Lane","Denied"} -> [Frame("s[c3s5]") EXCEPT !.pc = 1, !.marks = IF program = "Denied" THEN "PS" ELSE "-"]
@@ -93,7 +94,24 @@ Trace == CASE p = 0 -> [Jump(1) EXCEPT !.slots[2] = Item(1), !.slots[3] = "s[]",
                          [] OTHER -> [Jump(2) EXCEPT !.marks = "SS", !.slots[3] = "s[s3" \o s[2] \o "]"]
            [] p = 2 -> Jump(3)
            [] p = 3 -> Stop
+\* Rebuild successive durable prefixes. At the target itself a suspension
+\* consumes no receipt; a deterministic target executes. Ask resume and Wait
+\* are separate boundaries, so stopping at Wait does not charge it yet.
+Boundary == CASE tick = 0 -> [x EXCEPT !.slots[1] = "s9"]
+              [] tick = 1 -> Put(1,1,"s8")
+              [] tick = 2 -> [Put(3,2,"s6") EXCEPT !.slots[4] = "s6", !.charged = @+1, !.marks = "PS"]
+              [] tick = 3 -> x
+              [] tick = 4 -> [Go(4) EXCEPT !.charged = @+1, !.marks = "PSPS", !.result = "end"]
+\* A receipt crossing the join abandons the open scope, but a bad receipt
+\* may neither release the reservation nor scribble on the error slot.
+Failure == CASE p = 0 -> [Put(1,1,"c[]") EXCEPT !.flight = 1, !.marks = "SP"]
+             [] p = 1 -> IF program = "Wrong" THEN Refuse ELSE
+                         [Jump(3) EXCEPT !.flight = @-1, !.slots[3] = "c" \o ToString(p), !.marks = "SF"]
+             [] p = 3 -> Go(4)
+             [] p = 4 -> Stop
 Step == CASE program = "Retry" -> Retry
+          [] program = "Boundary" -> Boundary
+          [] program \in {"Failure","Wrong"} -> Failure
           [] program = "Together" -> Together
           [] program \in {"All","First"} -> Fixed
           [] program \in {"Fan","Lane"} -> Fan
@@ -157,4 +175,13 @@ TraceOrder == program = "Trace" =>
     /\ tick >= 4 => s[3] = "s[s3s5]" /\ p >= 2
 RearmAuthority == /\ program = "Trace" => x.marks = <<"-","SP","SS","SP","SS","SS","SS">>[tick+1]
                   /\ program = "Denied" /\ tick > 0 => x.marks = "PS" /\ x.result = "refused"
+PrefixReceipts == program = "Boundary" /\ tick > 0 =>
+    /\ p = <<0,1,3,3,4>>[tick]
+    /\ x.charged = <<0,1,3,3,5>>[tick]
+    /\ s[1] = "s9" /\ s[2] = IF tick = 1 THEN "-" ELSE "s8"
+    /\ s[3] = s[4] /\ s[3] = IF tick < 3 THEN "-" ELSE "s6"
+    /\ x.marks = <<"-","-","PS","PS","PSPS">>[tick]
+HandlerAuthority == program \in {"Failure","Wrong"} /\ tick >= 2 =>
+    IF program = "Wrong" THEN x.result = "refused" /\ x.flight = 1 /\ x.marks = "SP" /\ s[3] = "-"
+    ELSE x.flight = 0 /\ x.marks = "SF" /\ s[3] = "c1" /\ x.charged = tick-1 /\ p >= 3
 ====

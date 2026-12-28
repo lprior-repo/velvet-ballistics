@@ -90,6 +90,8 @@ fn plan(case: &str) -> Fallible<CompiledWorkflow> {
         "Together" => together(),
         "First" | "All" => fixed(case == "First"),
         "Fan" | "Trace" | "Lane" | "Denied" => return fan(),
+        "Boundary" => boundary(),
+        "Failure" | "Wrong" => failure(),
         "Retry" => vec![
             n(
                 0,
@@ -197,7 +199,30 @@ impl Walk {
         } else {
             step::replay_step_with_collect(node, run, &mut self.store, plan, &mut self.pages)
         };
+        if matches!(case, "Failure" | "Wrong") && node.id == p(0) {
+            run.mark_succeeded(node.id)?;
+        }
         match action {
+            Ok(ReplayAction::Suspended {
+                kind: SuspensionKind::ActionPending,
+                step,
+            }) if step == p(1) => {
+                let handler = if case == "Wrong" { p(4) } else { p(3) };
+                match crate::replay::suspension::apply(
+                    plan,
+                    node,
+                    run,
+                    SuspensionKind::ActionPending,
+                    crate::replay::ReplaySuspensionOutcome::ActionFailed { handler },
+                ) {
+                    Ok(next) if next == run.pc() => Ok("go"),
+                    Err(ReplayError::NonDeterministicStep {
+                        step,
+                        kind: SuspensionKind::ActionPending,
+                    }) if step == node.id => Ok("refused"),
+                    other => Err(format!("resolution {other:?}").into()),
+                }
+            }
             Ok(ReplayAction::Continue(next)) if next == run.pc() => Ok("go"),
             Ok(ReplayAction::Finished) => Ok("end"),
             Err(ReplayError::SlotNotAvailable { slot }) if case == "Missing" && slot == s(0) => {
@@ -214,7 +239,8 @@ fn history_replays_tlc_edges() -> Fallible<()> {
     let mut remaining: BTreeSet<_> = fixture.lines().collect();
     for case in [
         "True", "False", "Missing", "Retry", "Pages", "Empty", "Each", "Reduce", "Repeat",
-        "Together", "First", "All", "Fan", "Lane", "Trace", "Denied",
+        "Together", "First", "All", "Fan", "Lane", "Trace", "Denied", "Boundary", "Failure",
+        "Wrong",
     ] {
         let plan = plan(case)?;
         let mut walk = Walk::default();
@@ -247,11 +273,28 @@ fn history_replays_tlc_edges() -> Fallible<()> {
                 run.mark_succeeded(p(1))?;
             }
         }
-        if matches!(case, "Repeat" | "First" | "All" | "Together") {
+        if matches!(
+            case,
+            "Repeat" | "First" | "All" | "Together" | "Failure" | "Wrong"
+        ) {
             run.write_slot_with_taint(s(0), SlotValue::I64(9), Taint::Secret)?;
         }
         for tick in 1..=16 {
-            let result = walk.advance(case, &plan, &mut run)?;
+            let result = if case == "Boundary" {
+                run = walk.prefix(&plan, tick - 1)?;
+                if tick == 5 { "end" } else { "go" }
+            } else {
+                walk.advance(case, &plan, &mut run)?
+            };
+            if case == "Retry" && tick == 3 {
+                let before = ReplayEngine::new(&plan)
+                    .replay_frame_up_to(p(2), &mut walk.store)
+                    .map_err(|e| format!("before {e:?}"))?;
+                assert_eq!(
+                    walk.snapshot(&before, result)?,
+                    walk.snapshot(&run, result)?
+                );
+            }
             let row = format!("{case}|{tick}|{}", walk.snapshot(&run, result)?);
             if !remaining.remove(row.as_str()) {
                 return Err(format!("unexpected edge: {row}").into());
@@ -514,5 +557,114 @@ fn marks(run: &RunFrame) -> Fallible<String> {
     if result.chars().all(|c| c == 'P') {
         return Ok("-".into());
     }
-    Ok(result.chars().take(2).collect())
+    let len = result.trim_end_matches('P').len().max(2);
+    Ok(result.chars().take(len).collect())
+}
+
+fn action() -> K {
+    K::Do {
+        action: ActionId::new(0),
+        input: s(0),
+    }
+}
+fn boundary() -> Vec<CompiledNode> {
+    vec![
+        n(0, action(), Some(1), Some(1)),
+        n(
+            1,
+            K::Ask {
+                prompt: s(1),
+                timeout_slot: crate::workflow::Deadline::Unset,
+            },
+            None,
+            Some(2),
+        ),
+        n(2, K::AskResume { answer: s(2) }, Some(3), Some(3)),
+        n(
+            3,
+            K::WaitUntil {
+                deadline_slot: s(0),
+            },
+            None,
+            Some(4),
+        ),
+        finish(4, 3),
+    ]
+}
+fn failure() -> Vec<CompiledNode> {
+    let mut call = n(1, action(), Some(3), Some(2));
+    call.routing.error = crate::workflow::ErrorRouting::Handler {
+        handler: p(3),
+        error_slot: Some(s(2)),
+    };
+    vec![
+        n(
+            0,
+            K::TogetherStart {
+                branches: Box::new([p(1)]),
+                join: p(2),
+            },
+            Some(1),
+            None,
+        ),
+        call,
+        n(
+            2,
+            K::TogetherJoin {
+                branch_count: 1.into(),
+                accumulator: s(1),
+            },
+            Some(3),
+            Some(4),
+        ),
+        n(
+            3,
+            K::ErrorHandler {
+                body: p(4),
+                handler: p(4),
+                error_slot: Some(s(2)).into(),
+            },
+            None,
+            None,
+        ),
+        finish(4, 2),
+    ]
+}
+impl Walk {
+    fn prefix(&mut self, plan: &CompiledWorkflow, target: u16) -> Fallible<RunFrame> {
+        use crate::replay::ReplaySuspensionOutcome as O;
+        let mut receipts = Vec::new();
+        let taint = Taint::Secret;
+        let run = ReplayEngine::new(plan)
+            .replay_frame_at_boundary_with_inputs(
+                p(target),
+                &mut self.store,
+                &[(s(0), SlotValue::I64(9), taint)],
+                |node| {
+                    receipts.push(node.id.get());
+                    match node.kind {
+                        K::Do { .. } => Some(O::ActionResult {
+                            value: SlotValue::I64(8),
+                            taint,
+                        }),
+                        K::Ask { .. } => Some(O::AskAnswered {
+                            slot: s(2),
+                            value: SlotValue::I64(6),
+                            taint,
+                        }),
+                        K::WaitUntil { .. } => Some(O::WaitResolved),
+                        _ => None,
+                    }
+                },
+            )
+            .map_err(|e| format!("boundary {target}: {e:?}"))?;
+        assert_eq!(
+            receipts,
+            [0, 1, 3]
+                .into_iter()
+                .filter(|id| *id < target)
+                .collect::<Vec<_>>()
+        );
+        Ok(run)
+    }
 }
