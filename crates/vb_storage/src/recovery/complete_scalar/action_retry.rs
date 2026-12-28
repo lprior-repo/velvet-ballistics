@@ -27,11 +27,7 @@ impl Driver<'_> {
             }
             Some(E::StepStarted {
                 run, step, attempt, ..
-            }) => {
-                *run == ticket.run
-                    && *attempt == ticket.run_attempt
-                    && handler == Some(*step)
-            }
+            }) => *run == ticket.run && *attempt == ticket.run_attempt && handler == Some(*step),
             _ => false,
         };
         if resolved {
