@@ -125,6 +125,7 @@ impl From<WorkflowError> for BudgetError {
     }
 }
 
+mod action_passes;
 mod aggregate;
 mod aggregate_validate;
 mod compute;

@@ -11,6 +11,42 @@ pub(super) struct ActionLimits {
     pub(super) cost: u64,
 }
 
+/// The limits of a plan with loops: what its passes may issue, cut at the ceiling. Actions
+/// that pass the ceiling when each counts once keep that count, which refuses the plan.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out.tickets >= once.tickets && out.cost >= once.cost,
+    out.tickets <= ceiling.tickets <==> once.tickets <= ceiling.tickets,
+    out.cost <= ceiling.cost <==> once.cost <= ceiling.cost,
+    out.tickets >= passes.tickets || out.tickets >= ceiling.tickets,
+    out.cost >= passes.cost || out.cost >= ceiling.cost,
+    out.tickets == once.tickets || out.tickets <= passes.tickets,
+    out.cost == once.cost || out.cost <= passes.cost,
+))]
+pub(super) const fn held(
+    once: ActionLimits,
+    passes: ActionLimits,
+    ceiling: ActionLimits,
+) -> ActionLimits {
+    let tickets = if passes.tickets < ceiling.tickets {
+        passes.tickets
+    } else {
+        ceiling.tickets
+    };
+    let cost = if passes.cost < ceiling.cost {
+        passes.cost
+    } else {
+        ceiling.cost
+    };
+    ActionLimits {
+        tickets: if tickets > once.tickets {
+            tickets
+        } else {
+            once.tickets
+        },
+        cost: if cost > once.cost { cost } else { once.cost },
+    }
+}
+
 /// The limits a run is held to. Older releases counted an action in a loop once, so a record
 /// with exactly that count gets what the plan needs. Any other record stands as written.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures

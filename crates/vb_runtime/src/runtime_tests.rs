@@ -119,6 +119,11 @@ pub(crate) mod scenarios {
         include!("runtime_tests/action_calls_model.rs");
     }
 
+    mod contract_choice_tests {
+        use super::*;
+        include!("runtime_tests/contract_choice_tests.rs");
+    }
+
     mod delayed_retry_model {
         use super::*;
         include!("runtime_tests/delayed_retry_model.rs");
