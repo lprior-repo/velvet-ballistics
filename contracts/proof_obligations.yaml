@@ -1119,6 +1119,11 @@ verus_registry:
     verus: verification/verus/await_deadline.rs
     production: crates/vb_runtime/src/shard/await_deadline.rs
 
+  - id: PO-VERUS-211
+    description: "A path of ordinary forward edges spans at least its edge count"
+    verus: verification/verus/workflow_progress.rs
+    production: crates/vb_core/src/workflow/forward_edges/progress.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs
