@@ -251,26 +251,14 @@ fn kani_harness_step_budget_consume() {
     let mut budget: StepBudget = kani::any();
     let before = budget.remaining();
     let result = budget.try_take();
-    match result {
-        Ok(true) => {
-            kani::assert(
-                budget.remaining() == before.saturating_sub(1),
-                "remaining decremented correctly",
-            );
-        }
-        Ok(false) => {
-            kani::assert(
-                before == 0,
-                "try_take returns false only when budget is exhausted",
-            );
-        }
-        Err(_) => {
-            kani::assert(
-                before > crate::limits::MAX_STEP_BUDGET,
-                "invariant violation: remaining exceeds hard ceiling",
-            );
-        }
-    }
-    kani::cover!(result.is_ok(), "try_take returns Ok");
-    kani::cover!(result.is_err(), "try_take returns Err");
+    // Arbitrary uses StepBudget::new, so only raw states in step_budget_transition
+    // can exceed the hard ceiling and trigger StepCounterOverflow.
+    assert!(before <= crate::limits::MAX_STEP_BUDGET);
+    assert!(matches!(result, Ok(granted) if granted == (before > 0)));
+    assert_eq!(budget.remaining(), before.saturating_sub(1));
+    kani::cover!(matches!(result, Ok(true)), "positive budget grants a step");
+    kani::cover!(
+        matches!(result, Ok(false)),
+        "exhausted budget refuses a step"
+    );
 }

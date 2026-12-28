@@ -209,7 +209,7 @@ vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_try_take_no_panic	2.405	no	de
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_zero_returns_false	0.507	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_boundedness_policy_validate	200.13	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_fits_within_exact	4.786	no	default
-vb_core	kani_workflow_budget_harnesses::kani_harness_step_budget_consume	2.114	no	default
+vb_core	kani_workflow_budget_harnesses::kani_harness_step_budget_consume	1.694	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_try_add_budget_no_overflow	8.568	no	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_empty	478.29	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::kani_harness_whole_workflow_budget_compute_one_ask	428.72	yes	default
