@@ -12,11 +12,26 @@ struct Walk<'a> {
     entry: StepIdx,
     bound: StepIdx,
     queue: Vec<StepIdx>,
+    /// One flag for each step from `entry` to `bound`. Flags for the whole plan would make
+    /// the check of a plan with many lanes quadratic.
     seen: Vec<bool>,
     ends: Vec<StepIdx>,
     children: Vec<StepIdx>,
     suspension: Option<StepIdx>,
     legacy: &'a Backedges,
+}
+
+impl Walk<'_> {
+    fn place(&self, step: StepIdx) -> Option<usize> {
+        step.as_usize().checked_sub(self.entry.as_usize())
+    }
+
+    fn repeats(&self, from: StepIdx, target: StepIdx) -> bool {
+        super::concurrent_backedges::loop_start(self.legacy, from, target)
+            .and_then(|start| self.seen.get(self.place(start)?))
+            .copied()
+            == Some(true)
+    }
 }
 
 pub(super) fn scratch<T>(count: usize) -> Result<Vec<T>, WorkflowError> {
@@ -31,9 +46,9 @@ fn init(
     owner: StepIdx,
     entry: StepIdx,
     bound: StepIdx,
-    count: usize,
     legacy: &Backedges,
 ) -> Result<Walk<'_>, WorkflowError> {
+    let count = bound.as_usize().saturating_sub(entry.as_usize());
     let mut seen = scratch(count)?;
     seen.resize(count, false);
     let queue = scratch(count)?;
@@ -88,15 +103,15 @@ fn enqueue(w: &mut Walk<'_>, from: StepIdx, target: StepIdx) -> Result<(), Workf
             to: target,
         });
     }
-    if target <= from && !super::concurrent_backedges::known(w.legacy, &w.seen, from, target) {
+    if target <= from && !w.repeats(from, target) {
         return Err(WorkflowError::LoopRegionUnsupported {
             control: w.owner,
             step: from,
         });
     }
     let flag = w
-        .seen
-        .get_mut(target.as_usize())
+        .place(target)
+        .and_then(|place| w.seen.get_mut(place))
         .ok_or(WorkflowError::StepOutOfBounds { step: target })?;
     if !*flag {
         *flag = true;
@@ -180,7 +195,7 @@ fn walk_state<'a>(
     entry: StepIdx,
 ) -> Result<Walk<'a>, WorkflowError> {
     let bound = boundary(parts, owner, entry)?;
-    let mut w = init(owner, entry, bound, parts.nodes.len(), legacy)?;
+    let mut w = init(owner, entry, bound, legacy)?;
     enqueue(&mut w, owner, entry)?;
     for index in 0..parts.nodes.len() {
         let Some(step) = w.queue.get(index).copied() else {

@@ -44,7 +44,7 @@ fn prepare_submission_pair_fixture(
         vb_storage::inputs::compute_input_digest(&inputs).map_err(RuntimeError::from)?;
     let caps = strict_submit_caps();
     let admission = shard
-        .build_admission_with_budget(run, &workflow, caps.clone(), None)?
+        .build_admission_with_budget(run, &workflow, workflow.digest(), caps.clone(), None)?
         .ok_or(RuntimeError::InvalidActionCompletion)?
         .with_input_digest(vb_storage::RunInputBinding::Digest(input_digest));
     Ok(PreparedSubmissionPair {

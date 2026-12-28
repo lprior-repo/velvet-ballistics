@@ -38,6 +38,7 @@ fn map_artifact_envelope_error(source: ArtifactEnvelopeError) -> AdmissionError 
         }
         ArtifactEnvelopeError::PostcardDecodeFailed => AdmissionError::ArtifactEnvelopeDecodeFailed,
         ArtifactEnvelopeError::ArtifactEvidenceInvalid
+        | ArtifactEnvelopeError::PlanRefused { .. }
         | ArtifactEnvelopeError::MissingRequiredProofFlagBounded
         | ArtifactEnvelopeError::MissingRequiredProofFlagTaintSafe
         | ArtifactEnvelopeError::MissingRequiredProofFlagRetrySafe
@@ -59,6 +60,7 @@ fn map_artifact_envelope_error(source: ArtifactEnvelopeError) -> AdmissionError 
 fn map_artifact_proof_error(source: ArtifactEnvelopeError) -> AdmissionError {
     let flag = match source {
         ArtifactEnvelopeError::ArtifactEvidenceInvalid => "evidence",
+        ArtifactEnvelopeError::PlanRefused { .. } => "plan",
         ArtifactEnvelopeError::MissingRequiredProofFlagBounded => "bounded",
         ArtifactEnvelopeError::MissingRequiredProofFlagTaintSafe => "taint_safe",
         ArtifactEnvelopeError::MissingRequiredProofFlagRetrySafe => "retry_safe",

@@ -75,6 +75,8 @@ impl crate::shard::Shard {
         }))
     }
 
+    /// A recovered run is charged what its record says, not what `with_loop_tickets` lets it
+    /// issue: a run or its neighbours that fitted their quota before a restart must fit after it.
     fn recovered_quota(
         command: &crate::shard::types::RecoverRunCommand,
     ) -> Option<PendingQuotaReservation> {

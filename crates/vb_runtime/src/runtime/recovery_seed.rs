@@ -273,6 +273,11 @@ fn load_recovery_artifact(
                     reason: String::from("artifact_missing"),
                 }
             }
+            refused @ crate::admission::ArtifactEnvelopeError::PlanRefused { .. } => {
+                RuntimeError::RecoveryCannotResume {
+                    reason: refused.to_string(),
+                }
+            }
             _ => RuntimeError::RecoveryCannotResume {
                 reason: String::from("artifact_decode_failed"),
             },
