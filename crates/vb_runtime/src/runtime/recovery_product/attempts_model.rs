@@ -1,4 +1,5 @@
-use super::RunAttemptAuthority;
+use super::RunAttemptRows;
+use crate::recovery::readers::read;
 use vb_core::{ActionId, RunId, StepIdx};
 use vb_storage::{EventSeq, JournalEvent};
 
@@ -55,7 +56,9 @@ fn run_epoch_histories_are_judged_as_tlc_says() -> Check {
             let attempt = u16::from(pair[1] - b'0');
             events.push(row(pair[0], attempt, EventSeq::new(seq))?);
         }
-        let accepted = RunAttemptAuthority::validate(&events).is_ok();
+        let accepted = read(RunAttemptRows::default(), &events)
+            .validate()
+            .is_ok();
         assert_eq!(if accepted { "1" } else { "0" }, expected, "{history}");
     }
     assert_eq!(rows.lines().count(), 1088);

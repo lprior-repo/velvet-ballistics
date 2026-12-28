@@ -711,6 +711,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "recovery_image"
+path = "fuzz_targets/recovery_image.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "accepted_artifact_decode"
 path = "fuzz_targets/accepted_artifact_decode.rs"
 test = false

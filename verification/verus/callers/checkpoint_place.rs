@@ -113,30 +113,57 @@ fn failed_attempt_at(events: &[vb_storage::JournalEvent], run: RunId, seq: u64) 
 
 #[path = "crates/vb_runtime/src/runtime/recovery_product/retried_run.rs"]
 mod retried_run {
-
-fn durable_checkpoint(
-    run: RunId,
-    events: &[JournalEvent],
-    event: &JournalEvent,
-) -> RuntimeResult<RunCheckpointV1> {
-    let JournalEvent::RetryCheckpoint {
-        run: durable_run,
-        seq,
-        attempt,
-        step,
-        payload_digest,
-        payload,
-    } = event
-    else {
-        return Err(checkpoint_mismatch());
-    };
-    let checkpoint = decode_durable_checkpoint(payload, payload_digest)?;
-    let row = (*durable_run, *attempt, seq.get());
-    let (claim, record) = checkpoint_record(events, run, row, &checkpoint);
-    require_place(retry_recovery::checkpoint_place::belongs(claim, record))?;
-    if checkpoint.retry_step != *step {
-        return Err(checkpoint_mismatch());
+impl RetriedRows {
+    fn durable_checkpoint(
+        &self,
+        run: RunId,
+        event: &JournalEvent,
+    ) -> RuntimeResult<RunCheckpointV1> {
+        let JournalEvent::RetryCheckpoint {
+            run: durable_run,
+            seq,
+            attempt,
+            step,
+            payload_digest,
+            payload,
+        } = event
+        else {
+            return Err(checkpoint_mismatch());
+        };
+        let checkpoint = decode_durable_checkpoint(payload, payload_digest)?;
+        let (claim, record) =
+            self.checkpoint_record(run, (*durable_run, *attempt, seq.get()), &checkpoint);
+        require_place(retry_recovery::checkpoint_place::belongs(claim, record))?;
+        if checkpoint.retry_step != *step {
+            return Err(checkpoint_mismatch());
+        }
+        Ok(checkpoint)
     }
-    Ok(checkpoint)
+
+    fn checkpoint_record(
+        &self,
+        run: RunId,
+        (durable_run, attempt, at): (RunId, u16, u64),
+        checkpoint: &RunCheckpointV1,
+    ) -> (Claim, Record) {
+        let claim = Claim {
+            prior: checkpoint.prior_seq,
+            attempt: checkpoint.run_attempt.get(),
+        };
+        let failure = self
+            .last_failure
+            .filter(|(of, seq, _)| *of == run && *seq == checkpoint.prior_seq);
+        let record = Record {
+            same_run: durable_run == run,
+            attempt,
+            at,
+            head: Some(at),
+            failed: failure.map(|(_, _, attempt)| attempt),
+        };
+        (claim, record)
+    }
+
 }
+
 }
+

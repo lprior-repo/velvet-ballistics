@@ -110,7 +110,7 @@ fn reserve<T>(entries: &mut HashMap<RunId, T>, run: RunId) -> crate::RuntimeResu
         .map_err(|_| crate::RuntimeError::from(vb_storage::JournalError::QueueFull))
 }
 
-fn call(ticket: &ActionTicket) -> Call {
+const fn call(ticket: &ActionTicket) -> Call {
     Call {
         run_attempt: ticket.run_attempt,
         step: ticket.step.get(),
@@ -119,16 +119,9 @@ fn call(ticket: &ActionTicket) -> Call {
     }
 }
 
-/// The count of a run that goes on from its journal.
-pub(crate) fn issued_in(events: &[vb_storage::JournalEvent]) -> Issued {
-    events
-        .iter()
-        .fold(Issued::default(), |so_far, event| match event {
-            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. } => {
-                issued::after(so_far, call(ticket))
-            }
-            _ => so_far,
-        })
+/// The count of a run whose journal goes on with this ticket.
+pub(crate) const fn issued_behind(before: Issued, ticket: &ActionTicket) -> Issued {
+    issued::after(before, call(ticket))
 }
 
 #[cfg(test)]

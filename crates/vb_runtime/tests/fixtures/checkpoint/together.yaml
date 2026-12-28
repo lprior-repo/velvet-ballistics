@@ -1,0 +1,27 @@
+version: velvet-ballistics/v1
+name: checkpoint_together
+when: {manual: {}}
+inputs: {payload: {is: number, secret: true}}
+vars: {prompt: 'what now?', one: 1}
+steps:
+  - id: seed
+    set: {output: seed, value: '$input.payload + 1'}
+  - id: group
+    on_error: {handler: after}
+    together:
+      branches:
+        - label: first
+          steps:
+            - id: act
+              try_again: {max_attempts: 2}
+              do: {action: '0', input: '$vars.one'}
+            - id: tail
+              set: {output: tail, value: '3'}
+        - label: second
+          steps:
+            - id: question
+              ask: {prompt: '$vars.prompt'}
+  - id: after
+    set: {output: after, value: '5'}
+  - id: done
+    finish: {result: '$step.after'}

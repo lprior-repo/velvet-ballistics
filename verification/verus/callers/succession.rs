@@ -2,57 +2,77 @@ const CALLS: [&str; 1] = ["succession::follows"];
 
 #[path = "crates/vb_runtime/src/runtime/recovery_product/immediate_retry.rs"]
 mod immediate_retry {
-fn matching_schedule(failed: &FailedAction<'_>) -> Option<ActionTicket> {
-    failed.prefix.iter().rev().find_map(|event| match event {
-        JournalEvent::ActionScheduledTicket { run, ticket, .. }
-            if *run == failed.run
-                && ticket.run == failed.run
-                && ticket.step == failed.step
-                && ticket.action == failed.action
-                && ticket.attempt == failed.action_attempt =>
-        {
-            Some(*ticket)
+impl ImmediateRetryRows {
+    pub(super) fn push(&mut self, row: &JournalEvent, workflow: &CompiledWorkflow) {
+        match row {
+            JournalEvent::ActionFailedEvent {
+                run,
+                step,
+                action,
+                attempt,
+                ..
+            } => {
+                let ticket = self.tickets.get(&(*step, *action, *attempt));
+                self.failed = Some(FailedAction {
+                    run: *run,
+                    step: *step,
+                    action: *action,
+                    ticket: ticket.filter(|ticket| ticket.run == *run).copied(),
+                    decision: Decision::Open,
+                });
+                return;
+            }
+            JournalEvent::ActionScheduledTicket { run, ticket, .. } if ticket.run == *run => {
+                let key = (ticket.step, ticket.action, ticket.attempt);
+                self.tickets.insert(key, *ticket);
+            }
+            _ => {}
         }
-        _ => None,
-    })
-}
-
-fn selected_failure_outcome(
-    failed: &FailedAction<'_>,
-    workflow: &CompiledWorkflow,
-    ticket: ActionTicket,
-) -> bool {
-    let mut tail = failed
-        .tail
-        .iter()
-        .filter(|event| !vb_storage::recovery::complete_scalar::keeps_position(event));
-    match tail.next() {
-        Some(JournalEvent::RunFailedEvent { run, attempt, .. }) => {
-            *run == failed.run && *attempt == ticket.run_attempt
+        if let Some(failed) = &mut self.failed {
+            failed.decision = decision_kernel::after(failed.decision, failed.row(row, workflow));
         }
-        Some(JournalEvent::StepStarted {
-            run, step, attempt, ..
-        }) => {
-            *run == failed.run
-                && *attempt == ticket.run_attempt
-                && (crate::recovery::handler_route_for_failure(workflow, failed.step)
-                    .is_some_and(|route| route.handler == *step)
-                    || selected_retry_ticket(failed, ticket, *step, tail.next()))
-        }
-        _ => false,
     }
+
 }
 
-fn selected_retry_ticket(
-    failed: &FailedAction<'_>,
-    previous: ActionTicket,
-    step: StepIdx,
-    following: Option<&JournalEvent>,
-) -> bool {
-    matches!(following, Some(JournalEvent::ActionScheduledTicket { run, ticket, .. })
-        if step == failed.step
-            && *run == failed.run
-            && succession::follows(attempt_of(&previous), attempt_of(ticket)))
+impl FailedAction {
+    fn row(&self, row: &JournalEvent, workflow: &CompiledWorkflow) -> Row {
+        if vb_storage::recovery::complete_scalar::keeps_position(row) {
+            return Row::Bystander;
+        }
+        let Some(ticket) = self.ticket else {
+            return Row::Other;
+        };
+        let same = |run, attempt| run == self.run && attempt == ticket.run_attempt;
+        match row {
+            JournalEvent::RunFailedEvent { run, attempt, .. } if same(*run, *attempt) => {
+                Row::RunFailed
+            }
+            JournalEvent::StepStarted {
+                run, step, attempt, ..
+            } if same(*run, *attempt) => self.started(*step, workflow),
+            JournalEvent::ActionScheduledTicket {
+                run, ticket: next, ..
+            } if *run == self.run
+                && succession::follows(attempt_of(&ticket), attempt_of(next)) =>
+            {
+                Row::NextAttempt
+            }
+            _ => Row::Other,
+        }
+    }
+
+    fn started(&self, step: StepIdx, workflow: &CompiledWorkflow) -> Row {
+        let handler = crate::recovery::handler_route_for_failure(workflow, self.step);
+        if handler.is_some_and(|route| route.handler == step) {
+            Row::HandlerStarted
+        } else if step == self.step {
+            Row::StepRestarted
+        } else {
+            Row::Other
+        }
+    }
+
 }
 
 fn attempt_of(ticket: &ActionTicket) -> Attempt {
@@ -66,3 +86,4 @@ fn attempt_of(ticket: &ActionTicket) -> Attempt {
 }
 
 }
+

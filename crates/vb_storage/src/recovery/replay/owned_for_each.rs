@@ -13,8 +13,9 @@ use crate::recovery::complete_scalar::driver;
 use crate::recovery::complete_scalar::driver::OwnedCollectReplaySnapshot;
 use crate::recovery::complete_scalar::{TraceReplayInput, TraceReplayMode};
 use crate::recovery::types::{
-    RecoveredSlotEntry, RecoveredStepEntry, RecoveredStepState, RecoveryError, RecoveryFrameSeed,
-    RecoveryFrameSeedProduct, RecoveryResult, UnsupportedRecoveryState,
+    RecoveredPendingAction, RecoveredSlotEntry, RecoveredStepEntry, RecoveredStepState,
+    RecoveryError, RecoveryFrameSeed, RecoveryFrameSeedProduct, RecoveryResult,
+    RecoveryRuntimeSummary, UnsupportedRecoveryState,
 };
 
 #[path = "owned_for_each/supported_route.rs"]
@@ -278,7 +279,16 @@ fn seed_from_frame(
     plan: &CompiledWorkflow,
     frame: &RunFrame,
 ) -> RecoveryResult<RecoveryFrameSeedProduct> {
-    let summary = summary(events);
+    replayed_seed(plan, frame, summary(events), pending_actions(events))
+}
+
+/// What a replay that ended in this frame says about its run.
+pub fn replayed_seed(
+    plan: &CompiledWorkflow,
+    frame: &RunFrame,
+    summary: RecoveryRuntimeSummary,
+    pending_actions: Vec<RecoveredPendingAction>,
+) -> RecoveryResult<RecoveryFrameSeedProduct> {
     let steps = recovered_steps(plan, frame)?;
     let slots = recovered_slots(frame)?;
     Ok(RecoveryFrameSeedProduct::from_seed(RecoveryFrameSeed {
@@ -289,7 +299,7 @@ fn seed_from_frame(
         pc: frame.pc(),
         steps,
         slots,
-        pending_actions: pending_actions(events),
+        pending_actions,
         unsupported: UnsupportedRecoveryState::SUPPORTED,
     }))
 }

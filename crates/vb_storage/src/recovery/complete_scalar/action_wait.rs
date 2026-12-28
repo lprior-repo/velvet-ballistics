@@ -11,7 +11,7 @@ use vb_core::{
     StepState, WorkflowDigest,
 };
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct ScheduledAction {
     pub(super) ticket: ActionTicket,
     pub(super) output: SlotIdx,
@@ -21,6 +21,7 @@ pub(super) struct ScheduledAction {
 
 #[path = "action_retry.rs"]
 mod action_retry;
+pub(super) use action_retry::OpenFailure;
 
 impl Driver<'_> {
     pub(super) fn pending_boundary(&self) -> bool {
@@ -120,7 +121,6 @@ impl Driver<'_> {
         step: StepIdx,
         action_id: vb_core::ActionId,
         attempt: u16,
-        tail: &[crate::JournalEvent],
     ) -> RecoveryResult<()> {
         let (active, action) = self
             .active
@@ -139,22 +139,7 @@ impl Driver<'_> {
             return Err(invalid(step, "action failure authority mismatch"));
         }
         self.validate_failed_schedule(step, action_id, attempt)?;
-        if let Some(ticket) = self.selected_retry(tail)? {
-            self.frame
-                .mark_waiting(step)
-                .and_then(|()| self.frame.set_pc(step))
-                .map_err(|error| invalid(step, error.to_string()))?;
-            self.retry_ticket = Some(ticket);
-            self.action = None;
-            self.active = None;
-            return Ok(());
-        }
-        self.require_failure_outcome(tail)?;
-        self.frame
-            .mark_failed(step)
-            .map_err(|e| invalid(step, e.to_string()))?;
-        route_action_failure(self.plan, &mut self.frame, step)?;
-        self.action = None;
+        self.failure = self.action.take().map(OpenFailure::new);
         self.active = None;
         Ok(())
     }
@@ -232,6 +217,16 @@ impl Driver<'_> {
         {
             return Err(invalid(step, "Ask schedule without suspension"));
         }
+        let question = self.question(step)?;
+        self.frame
+            .mark_asking(step)
+            .map_err(|e| invalid(step, e.to_string()))?;
+        self.ask = Some(question);
+        Ok(())
+    }
+
+    /// The question, the step that takes its answer, and the slot of the answer.
+    pub(super) fn question(&self, step: StepIdx) -> RecoveryResult<(StepIdx, StepIdx, SlotIdx)> {
         let ask = self
             .plan
             .node(step)
@@ -244,11 +239,7 @@ impl Driver<'_> {
         let Some(K::AskResume { answer }) = self.plan.node(resume).map(|node| &node.kind) else {
             return Err(invalid(step, "Ask resume authority missing"));
         };
-        self.frame
-            .mark_asking(step)
-            .map_err(|e| invalid(step, e.to_string()))?;
-        self.ask = Some((step, resume, *answer));
-        Ok(())
+        Ok((step, resume, *answer))
     }
 
     pub(super) fn timed_out_ask(&mut self, step: StepIdx) -> RecoveryResult<()> {

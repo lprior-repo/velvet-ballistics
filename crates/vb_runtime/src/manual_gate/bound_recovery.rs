@@ -10,10 +10,11 @@ use vb_core::manual_gate::{
     ApproverId, BoundGateOutcomeRecord, BoundManualGate, GateDigest, GateOutcome,
 };
 
+#[cfg(test)]
 pub(crate) fn reconstruct_bound_open_gates(
     events: &[vb_storage::JournalEvent],
 ) -> Result<Vec<BoundOpenGate>, GateError> {
-    Ok(walk_bound_history(events, |_| {})?.into_open())
+    walk_bound_history(events, |_| {}).map(|ledger| ledger.open())
 }
 
 pub(super) fn walk_bound_history(
@@ -22,6 +23,48 @@ pub(super) fn walk_bound_history(
 ) -> Result<BoundLedger, GateError> {
     let mut ledger = BoundLedger::default();
     for event in events {
+        ledger.apply(event)?;
+        if let vb_storage::JournalEvent::GateDecisionBoundEvent { record, .. } = event {
+            on_decision(record);
+        }
+    }
+    Ok(ledger)
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct BoundLedger {
+    open: IndexMap<u64, BoundOpenGate>,
+    closed: BTreeSet<u64>,
+    seen_receipts: IndexMap<GateDigest, u64>,
+}
+
+/// A ledger as an image holds it: the open gates and the used receipts in their order.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct StoredBoundLedger {
+    open: Vec<BoundOpenGate>,
+    closed: BTreeSet<u64>,
+    seen_receipts: Vec<(GateDigest, u64)>,
+}
+
+impl BoundLedger {
+    pub(crate) fn stored(&self) -> StoredBoundLedger {
+        StoredBoundLedger {
+            open: self.open(),
+            closed: self.closed.clone(),
+            seen_receipts: self.seen_receipts.iter().map(|(d, g)| (*d, *g)).collect(),
+        }
+    }
+
+    pub(crate) fn from_stored(stored: StoredBoundLedger) -> Self {
+        let open = stored.open.into_iter();
+        Self {
+            open: open.map(|gate| (gate.gate.gate.id.get(), gate)).collect(),
+            closed: stored.closed,
+            seen_receipts: stored.seen_receipts.into_iter().collect(),
+        }
+    }
+
+    pub(crate) fn apply(&mut self, event: &vb_storage::JournalEvent) -> Result<(), GateError> {
         match event {
             vb_storage::JournalEvent::GateOpenedBoundEvent {
                 gate,
@@ -29,26 +72,16 @@ pub(super) fn walk_bound_history(
                 opened_at_ms,
                 requester,
                 ..
-            } => ledger.open_gate(gate, seq.get(), *opened_at_ms, requester)?,
+            } => self.open_gate(gate, seq.get(), *opened_at_ms, requester)?,
             vb_storage::JournalEvent::GateDecisionBoundEvent { record, .. } => {
-                ledger.admit_decision(record)?;
-                on_decision(record);
+                self.admit_decision(record)?;
             }
-            vb_storage::JournalEvent::RunFailedEvent { run, .. } => ledger.close_failed_run(*run),
+            vb_storage::JournalEvent::RunFailedEvent { run, .. } => self.close_failed_run(*run),
             _ => {}
         }
+        Ok(())
     }
-    Ok(ledger)
-}
 
-#[derive(Default)]
-pub(super) struct BoundLedger {
-    open: IndexMap<u64, BoundOpenGate>,
-    closed: BTreeSet<u64>,
-    seen_receipts: IndexMap<GateDigest, u64>,
-}
-
-impl BoundLedger {
     pub(super) fn open_gate(
         &mut self,
         gate: &BoundManualGate,
@@ -153,8 +186,8 @@ impl BoundLedger {
         }
     }
 
-    pub(super) fn into_open(self) -> Vec<BoundOpenGate> {
-        self.open.into_values().collect()
+    pub(crate) fn open(&self) -> Vec<BoundOpenGate> {
+        self.open.values().cloned().collect()
     }
 }
 

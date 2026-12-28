@@ -1,4 +1,4 @@
-use super::action_wait::ScheduledAction;
+use super::action_wait::{OpenFailure, ScheduledAction};
 use super::{TraceReplayInput, TraceReplayMode, invalid};
 use crate::JournalEvent as E;
 use crate::recovery::RecoveryResult;
@@ -11,6 +11,7 @@ use vb_core::{
     ValueStore,
 };
 
+#[derive(Clone)]
 pub(super) struct Driver<'a> {
     pub(super) plan: &'a CompiledWorkflow,
     pub(super) frame: RunFrame,
@@ -25,11 +26,17 @@ pub(super) struct Driver<'a> {
     pub(super) finished: bool,
     terminal: bool,
     pub(super) action: Option<ScheduledAction>,
+    /// An action failed, and the rows so far do not say what follows.
+    pub(super) failure: Option<OpenFailure>,
+    /// A later attempt failed for good. The run fails or its handler starts next.
+    pub(super) owed_outcome: Option<vb_core::ActionTicket>,
     pub(super) retry_ticket: Option<vb_core::ActionTicket>,
     pub(super) settled_retry_fence: Option<u64>,
     pub(super) issued_action_attempts: Box<[u16]>,
     attempt: Attempt,
     rewind_points: &'a [RetryRewindPoint],
+    /// A retry checkpoint without a rewind point. Only the last row may be one.
+    unproven_checkpoint: Option<(u16, StepIdx)>,
     pub(super) waiting: Option<(StepIdx, u16)>,
     /// The ask whose expiry failed the run.
     pub(super) expired_ask: Option<StepIdx>,
@@ -50,8 +57,12 @@ pub(super) struct Driver<'a> {
 
 #[path = "driver/events.rs"]
 mod events;
+pub(super) use events::unsupported_kind;
+#[path = "driver/image.rs"]
+mod image;
 #[path = "driver/rewind.rs"]
 mod rewind;
+pub use image::{ReplayImage, RunReplay};
 pub use rewind::RetryRewindPoint;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -104,14 +115,10 @@ pub(crate) fn replay_with_inputs_and_store_and_collect_snapshots(
     input: &TraceReplayInput<'_>,
 ) -> RecoveryResult<(RunFrame, ValueStore, Vec<OwnedCollectReplaySnapshot>)> {
     let run_id = first_run_id(events, plan)?;
-    let mut driver = replay_driver(plan, input, run_id)?;
-    events.iter().enumerate().try_for_each(|(index, event)| {
-        let tail = index
-            .checked_add(1)
-            .and_then(|next| events.get(next..))
-            .ok_or_else(|| invalid(plan.entry(), "bound event index overflow"))?;
-        driver.apply_bound_event(event, tail)
-    })?;
+    let mut driver = replay_driver(plan, input, input.rewind_points, run_id)?;
+    events
+        .iter()
+        .try_for_each(|event| driver.apply_bound_event(event))?;
     driver.finish(input.mode)
 }
 
@@ -124,7 +131,8 @@ fn first_run_id(events: &[E], plan: &CompiledWorkflow) -> RecoveryResult<vb_core
 
 fn replay_driver<'a>(
     plan: &'a CompiledWorkflow,
-    input: &TraceReplayInput<'a>,
+    input: &TraceReplayInput<'_>,
+    rewind_points: &'a [RetryRewindPoint],
     run_id: vb_core::RunId,
 ) -> RecoveryResult<Driver<'a>> {
     let store = initial_store(plan, input)?;
@@ -145,6 +153,8 @@ fn replay_driver<'a>(
         finished: false,
         terminal: false,
         action: None,
+        failure: None,
+        owed_outcome: None,
         retry_ticket: None,
         settled_retry_fence: None,
         issued_action_attempts: vec![0; usize::from(plan.node_count())].into_boxed_slice(),
@@ -152,7 +162,8 @@ fn replay_driver<'a>(
             current: 1,
             phase: Phase::Open,
         },
-        rewind_points: input.rewind_points,
+        rewind_points,
+        unproven_checkpoint: None,
         waiting: None,
         expired_ask: None,
         mode: input.mode,
@@ -228,9 +239,10 @@ fn trace_budget(plan: &CompiledWorkflow, mode: TraceReplayMode) -> RecoveryResul
 
 impl Driver<'_> {
     fn finish(
-        self,
+        mut self,
         mode: TraceReplayMode,
     ) -> RecoveryResult<(RunFrame, ValueStore, Vec<OwnedCollectReplaySnapshot>)> {
+        self.settle_failure_at_end()?;
         self.validate_final_state(mode)?;
         Ok((self.frame, self.store, self.collect_snapshots))
     }

@@ -106,29 +106,24 @@ impl Runtime {
         ))
     }
 
-    fn recovered_boundary_from_events(
+    fn recovered_boundary_from_rows(
         seed: &vb_storage::recovery::RecoveryFrameSeedProduct,
-        events: &[vb_storage::JournalEvent],
+        rows: &RunRows,
         workflow: &CompiledWorkflow,
-        expected: &[(vb_core::ActionId, WorkflowDigest)],
     ) -> RuntimeResult<crate::recovery::RecoveredRunBoundary> {
-        let pending_action = crate::recovery::pending_action_ticket_from_events(
-            seed.seed(),
-            events,
-            workflow,
-            expected,
-        )?;
+        let pending_action = rows.tickets.pending(&seed.seed().pending_actions)?;
         Ok(crate::recovery::recovered_run_boundary_from_seed(
             seed.seed(),
             pending_action,
             workflow,
-            events,
+            &rows.suspended,
         ))
     }
 
     fn product_from_recovered_seed(
         run: RunId,
         prefix: RecoveryPrefixEvidence,
+        rows: RunRows,
         evidence: RecoveredSeedEvidence,
         boundary: crate::recovery::RecoveredRunBoundary,
         retained_inputs: crate::recovery::RecoveredRetainedInputs,
@@ -136,6 +131,7 @@ impl Runtime {
         let context = RecoveredSeedProductContext {
             run,
             prefix,
+            rows,
             seed: evidence.seed,
             boundary,
             complete_frame: evidence.complete_frame,
@@ -185,24 +181,11 @@ impl Runtime {
         if context.complete_frame.is_none() && context.summary_counters.is_none() {
             return Some("execution_accounting_unproven");
         }
-        let proven = context.run_attempt.get();
-        let started = |event: &vb_storage::JournalEvent| matches!(event, vb_storage::JournalEvent::StepStarted { attempt, .. } if *attempt > proven);
         context
-            .prefix
-            .events
-            .iter()
-            .any(started)
+            .rows
+            .newest_start
+            .is_behind(context.run_attempt)
             .then_some("run_attempt_restore_unproven")
-    }
-
-    fn hydrate_recovered_collect_states(
-        events: &[vb_storage::JournalEvent],
-    ) -> RuntimeResult<crate::primitives::collect::CollectStates> {
-        crate::primitives::collect::hydrate_collect_states_from_recovered_journal(events).map_err(
-            |_| RuntimeError::RecoveryCannotResume {
-                reason: String::from("collect_states_missing"),
-            },
-        )
     }
 
     fn enqueue_recovered_product(

@@ -129,6 +129,16 @@ pub(crate) mod scenarios {
         include!("runtime_tests/delayed_retry_model.rs");
     }
 
+    mod checkpoint_differential {
+        use super::*;
+        include!("runtime_tests/checkpoint_differential.rs");
+        include!("runtime_tests/checkpoint_histories.rs");
+        include!("runtime_tests/recovery_recording.rs");
+        include!("runtime_tests/reader_agreement.rs");
+        include!("runtime_tests/stored_recovery.rs");
+        include!("runtime_tests/checkpoint_restart.rs");
+    }
+
     mod handler_schedule_model {
         use super::*;
         include!("runtime_tests/handler_schedule_model.rs");

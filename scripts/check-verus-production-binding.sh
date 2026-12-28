@@ -300,6 +300,26 @@ verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_
     parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
 verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
     frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
+verify_kernel retry_rows vb_storage/src/recovery/complete_scalar.rs vb_storage/src/recovery/complete_scalar/retry_rows.rs \
+    retry_rows::after retry_rows::at_end retry_rows::outcome retry_rows::outcome_at_end decided_at ends settles cut_behind_a_failure
+verify_kernel run_ending vb_runtime/src/recovery/readers/ending.rs vb_runtime/src/recovery/readers/ending_kernel.rs \
+    ending_kernel::first ending_kernel::newer ending_kernel::after ending_kernel::is_over over
+verify_kernel sole_admission vb_runtime/src/recovery/readers/admission.rs vb_runtime/src/recovery/readers/admission_kernel.rs \
+    admission_kernel::one_more admission_kernel::is_sole trusted
+verify_kernel retry_decision vb_runtime/src/runtime/recovery_product/immediate_retry.rs vb_runtime/src/runtime/recovery_product/immediate_retry/decision_kernel.rs \
+    decision_kernel::after decision_kernel::is_taken decided
+verify_kernel pending_ticket vb_runtime/src/recovery/full/pending.rs vb_runtime/src/recovery/full/pending/held_kernel.rs \
+    held_kernel::after pending
+verify_kernel open_schedule vb_runtime/src/recovery/full.rs vb_runtime/src/recovery/full/schedule_kernel.rs \
+    schedule_kernel::after schedule_kernel::still_counts open dropped_for_good
+verify_kernel retry_timer_rows vb_runtime/src/runtime/retry_recovery.rs vb_runtime/src/runtime/retry_recovery/timer_kernel.rs \
+    timer_kernel::after behind
+verify_kernel handler_start vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/handler_start_kernel.rs \
+    handler_start_kernel::after last_moves
+verify_kernel replay_pause vb_storage/src/recovery/complete_scalar/driver/image.rs vb_storage/src/recovery/complete_scalar/driver/pause.rs \
+    pause::may_store one_row stored_behind
+verify_kernel image_envelope vb_runtime/src/recovery/image.rs vb_runtime/src/recovery/image/envelope.rs \
+    envelope::body_end first_usable reads_what_it_wrote
 verify_kernel timer_fire vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/timer_fire.rs \
     timer_fire::is_due timer_fire::may_act compare serve a_due_timer_is_not_sent_back

@@ -1,6 +1,6 @@
 use super::super::*;
 use crate::recovery::RuntimeRecoveryProduct;
-use crate::runtime::{RecoveredSeedProductContext, Runtime};
+use crate::runtime::RecoveredSeedProductContext;
 
 pub(super) struct RecoveredResumableComponents {
     frame: vb_core::RunFrame,
@@ -63,7 +63,7 @@ pub(super) fn nonresumable_product(
             cannot_resume,
         ));
     }
-    crate::recovery::run_is_currently_terminal(&context.prefix.events)
+    context.rows.ending.is_over()
         .then(|| RuntimeRecoveryProduct::cannot_resume_terminal(summary))
 }
 
@@ -91,11 +91,9 @@ pub(super) fn resumable_components(
         Some(frame) => frame,
         None => summary_frame(context, retained_inputs, store)?,
     };
-    let collect_states = Runtime::hydrate_recovered_collect_states(&context.prefix.events)?;
-    let open_gates = crate::manual_gate::reconstruct_open_gates(&context.prefix.events)
-        .map_err(|source| RuntimeError::GateEvaluationFailed { source })?;
-    let bound_open_gates = crate::manual_gate::reconstruct_bound_open_gates(&context.prefix.events)
-        .map_err(|source| RuntimeError::GateEvaluationFailed { source })?;
+    let collect_states = context.rows.collect.states()?.clone();
+    let open_gates = context.rows.gates.open()?;
+    let bound_open_gates = context.rows.bound_gates.open()?;
     Ok(RecoveredResumableComponents {
         frame,
         collect_states,
@@ -128,16 +126,11 @@ fn recovered_accounting(
     frame_step_count: u16,
 ) -> RuntimeResult<RecoveredAccounting> {
     Ok(RecoveredAccounting {
-        action_attempts: crate::recovery::recover_action_attempts(
-            &context.prefix.events,
-            frame_step_count,
-        ),
-        journal_bytes_written: crate::recovery::recover_journal_bytes_written(
-            &context.prefix.events,
-        )?,
-        issued: crate::shard::issued_in(&context.prefix.events),
-        tenant: crate::recovery::hydrate_run_tenant(&context.prefix.events),
-        fencing_token: crate::recovery::recover_highest_fencing_token(&context.prefix.events),
+        action_attempts: context.rows.action_attempts.of(frame_step_count),
+        journal_bytes_written: context.rows.bytes.total()?,
+        issued: context.rows.issued.count(),
+        tenant: context.rows.tenant.tenant(),
+        fencing_token: context.rows.token.token(),
     })
 }
 

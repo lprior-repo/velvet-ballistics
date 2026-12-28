@@ -1,3 +1,6 @@
+#[cfg(test)]
+use super::readers::ActionAttempts;
+use super::readers::{HighestToken, JournalBytes, read};
 use crate::{RuntimeError, RuntimeResult};
 
 #[path = "accounting/origin.rs"]
@@ -7,56 +10,25 @@ mod origin_kernel;
 
 #[cfg(test)]
 pub(crate) use origin::hydrate_run_budget_origin;
-pub(crate) use origin::{recover_run_budget_origin, resolve_run_started_millis};
+pub(crate) use origin::{BudgetOriginRows, recover_run_budget_origin, resolve_run_started_millis};
 
-#[must_use]
+#[cfg(test)]
 pub(crate) fn recover_action_attempts(
     events: &[vb_storage::JournalEvent],
     step_count: u16,
 ) -> Box<[u16]> {
-    let mut attempts = crate::shard::helpers::new_action_attempts(step_count);
-    for event in events {
-        let (step, attempt) = match event {
-            vb_storage::JournalEvent::ActionScheduled { step, attempt, .. }
-            | vb_storage::JournalEvent::ActionCompletedEvent { step, attempt, .. }
-            | vb_storage::JournalEvent::ActionFailedEvent { step, attempt, .. } => {
-                (*step, *attempt)
-            }
-            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. }
-            | vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
-            | vb_storage::JournalEvent::ActionAbandoned { ticket, .. } => {
-                (ticket.step, ticket.attempt)
-            }
-            _ => continue,
-        };
-        if let Some(slot) = attempts.get_mut(step.as_usize())
-            && attempt > *slot
-        {
-            *slot = attempt;
-        }
-    }
-    attempts
-}
-
-#[must_use]
-pub(crate) fn hydrate_run_tenant(
-    events: &[vb_storage::JournalEvent],
-) -> Option<vb_core::ids::TenantId> {
-    events.iter().rev().find_map(|event| match event {
-        vb_storage::JournalEvent::TenantAdmissionEvent { tenant, .. } => Some(*tenant),
-        _ => None,
-    })
+    read(ActionAttempts::default(), events).of(step_count)
 }
 
 pub(crate) fn recover_journal_bytes_written(
     events: &[vb_storage::JournalEvent],
 ) -> RuntimeResult<u64> {
-    let mut total = 0u64;
-    for event in events {
-        let len = crate::journal::storage_event_bytes(event)?;
-        total = total.checked_add(len).ok_or(RuntimeError::EncodeFailed)?;
-    }
-    Ok(total)
+    read(JournalBytes::default(), events).total()
+}
+
+/// Highest action fencing token journaled for a run. Zero when none is recorded.
+pub(crate) fn recover_highest_fencing_token(events: &[vb_storage::JournalEvent]) -> u64 {
+    read(HighestToken::default(), events).token()
 }
 
 pub(crate) fn recover_admission_accounting(
@@ -159,19 +131,4 @@ fn recovery_wall_clock() -> RuntimeResult<u64> {
             reason: String::from("wall_clock_unavailable"),
         },
     )
-}
-
-/// Highest action fencing token journaled for a run. Zero when none is recorded.
-pub(crate) fn recover_highest_fencing_token(events: &[vb_storage::JournalEvent]) -> u64 {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            vb_storage::JournalEvent::ActionScheduledTicket { ticket, .. }
-            | vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
-            | vb_storage::JournalEvent::ActionAbandoned { ticket, .. } => {
-                Some(ticket.fencing_token)
-            }
-            _ => None,
-        })
-        .fold(0, u64::max)
 }

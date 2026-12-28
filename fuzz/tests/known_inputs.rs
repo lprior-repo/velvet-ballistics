@@ -72,6 +72,7 @@ const BODIES: &[Body] = &[
         fuzz_lib::fuzz_readback_family_set,
     ),
     ("fuzz_recovery_decode", fuzz_lib::fuzz_recovery_decode),
+    ("fuzz_recovery_image", fuzz_lib::fuzz_recovery_image),
     ("fuzz_replay_events", fuzz_lib::fuzz_replay_events),
     ("fuzz_resource_budget", fuzz_lib::fuzz_resource_budget),
     (
@@ -129,6 +130,41 @@ fn every_body_survives_the_known_crashes_and_boundary_inputs()
         failed.extend(failing.map(|input| format!("{name} fails for {input:02X?}")));
     }
     assert_eq!(failed, Vec::<String>::new());
+    Ok(())
+}
+
+fn stored_images() -> Result<Vec<Vec<u8>>, Box<dyn std::error::Error>> {
+    let recorded = include_str!("../../crates/vb_runtime/tests/fixtures/checkpoint/images.txt");
+    let mut images = Vec::new();
+    for line in recorded.lines() {
+        let (_, digits) = line.split_once(' ').ok_or("no image")?;
+        let bytes: Result<Vec<u8>, _> = (0..digits.len() / 2)
+            .map(|at| u8::from_str_radix(&digits[2 * at..2 * at + 2], 16))
+            .collect();
+        images.push(bytes?);
+    }
+    Ok(images)
+}
+
+/// The body seals what it gets, so each change is read behind a good digest.
+#[test]
+fn a_stored_recovery_survives_every_changed_bit_and_every_cut()
+-> Result<(), Box<dyn std::error::Error>> {
+    let images = stored_images()?;
+    assert!(images.len() >= 4, "the recorded images are missing");
+    for image in &images {
+        assert!(vb_runtime::runtime::RunImage::load(image).is_ok());
+        let body =
+            vb_runtime::recovery::image::open(image).map_err(|error| format!("{error:?}"))?;
+        for at in 0..body.len() {
+            fuzz_lib::fuzz_recovery_image(&body[..at]);
+            for bit in 0..8 {
+                let mut changed = body.to_vec();
+                changed[at] ^= 1 << bit;
+                fuzz_lib::fuzz_recovery_image(&changed);
+            }
+        }
+    }
     Ok(())
 }
 

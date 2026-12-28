@@ -1,0 +1,14 @@
+version: velvet-ballistics/v1
+name: checkpoint_handler
+when: {manual: {}}
+vars: {prompt: 'what now?'}
+steps:
+  - id: seed
+    set: {output: seed, value: '1'}
+  - id: act
+    on_error: {handler: rescue}
+    do: {action: '0', input: '$step.seed'}
+  - id: rescue
+    ask: {prompt: '$vars.prompt'}
+  - id: done
+    finish: {result: '$step.seed'}

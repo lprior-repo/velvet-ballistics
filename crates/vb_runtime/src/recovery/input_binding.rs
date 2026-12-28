@@ -3,6 +3,7 @@
 use vb_core::{CompiledWorkflow, RunId, SlotIdx, SlotValue, Taint, ValueStore, WorkflowDigest};
 use vb_storage::{FjallJournal, JournalEvent, RetainedRunInputs, RunInputsRecord};
 
+use super::readers::AdmissionRows;
 use crate::{RuntimeError, RuntimeResult};
 
 pub fn validate_input_record_binding(
@@ -73,24 +74,7 @@ pub fn admission_is_new_bound(event: &JournalEvent) -> bool {
     )
 }
 
-pub(crate) fn current_admission_event(events: &[JournalEvent]) -> Option<&JournalEvent> {
-    let mut admissions = events.iter().filter(|event| {
-        matches!(
-            event,
-            JournalEvent::RunAdmission { .. } | JournalEvent::RunAdmissionBudget { .. }
-        )
-    });
-    let admission = admissions.next()?;
-    if admissions.next().is_some() {
-        return None;
-    }
-    if admission_is_new_bound(admission) {
-        Some(admission)
-    } else {
-        None
-    }
-}
-
+#[derive(Clone)]
 pub(crate) struct RecoveredRetainedInputs {
     initial_inputs: Vec<(SlotIdx, SlotValue, Taint)>,
     store: Option<ValueStore>,
@@ -119,13 +103,13 @@ impl RecoveredRetainedInputs {
 }
 
 pub(crate) fn load_retained_inputs_for_recovery(
-    events: &[JournalEvent],
+    admissions: &AdmissionRows,
     journal: &FjallJournal,
     artifact: &vb_storage::admission::AcceptedArtifact,
     workflow: &CompiledWorkflow,
     run: RunId,
 ) -> RuntimeResult<RecoveredRetainedInputs> {
-    let admission_event = current_admission_for_run(events, run)?;
+    let admission_event = current_admission_for_run(admissions, run)?;
     let retained = journal
         .admitted_run_inputs(run, artifact.digest, workflow, admission_event)?
         .ok_or(RuntimeError::Recovery {
@@ -141,9 +125,13 @@ pub(crate) fn load_retained_inputs_for_recovery(
     }
 }
 
-fn current_admission_for_run(events: &[JournalEvent], run: RunId) -> RuntimeResult<&JournalEvent> {
-    let admission_event =
-        current_admission_event(events).ok_or(RuntimeError::RecoveryCannotResume {
+fn current_admission_for_run(
+    admissions: &AdmissionRows,
+    run: RunId,
+) -> RuntimeResult<&JournalEvent> {
+    let admission_event = admissions
+        .current()
+        .ok_or(RuntimeError::RecoveryCannotResume {
             reason: String::from("current_admission_missing_or_invalid"),
         })?;
     if admission_event.run_id() != run {

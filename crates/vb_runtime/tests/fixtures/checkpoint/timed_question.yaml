@@ -1,0 +1,11 @@
+version: velvet-ballistics/v1
+name: checkpoint_timed_question
+when: {manual: {}}
+vars: {prompt: 'go on?'}
+steps:
+  - id: limit
+    set: {output: limit, value: '100'}
+  - id: question
+    ask: {prompt: '$vars.prompt', timeout: '$step.limit'}
+  - id: done
+    finish: {result: '$step.question'}

@@ -1,104 +1,115 @@
 #![forbid(unsafe_code)]
 
 use super::origin_kernel::{self, Prefix, PrefixRow};
+use crate::recovery::readers::{RowReader, read};
 use crate::{RuntimeError, RuntimeResult};
+use serde::{Deserialize, Serialize};
+use vb_core::RunId;
+use vb_storage::JournalEvent as E;
 
 #[must_use]
 #[cfg(test)]
-pub(crate) fn hydrate_run_budget_origin(events: &[vb_storage::JournalEvent]) -> Option<u64> {
+pub(crate) fn hydrate_run_budget_origin(events: &[E]) -> Option<u64> {
     let run = events.first()?.run_id();
-    let budgeted = matches!(
-        events.get(1),
-        Some(vb_storage::JournalEvent::RunAdmissionBudget { .. })
-    );
-    parse_budget_origin_prefix(events, run, budgeted)
+    let budgeted = matches!(events.get(1), Some(E::RunAdmissionBudget { .. }));
+    read(BudgetOriginRows::default(), events)
+        .started(run, budgeted)
         .ok()
         .flatten()
 }
 
 pub(crate) fn recover_run_budget_origin(
-    events: &[vb_storage::JournalEvent],
-    run: vb_core::RunId,
+    events: &[E],
+    run: RunId,
     admission: &crate::admission::RunAdmission,
 ) -> RuntimeResult<Option<u64>> {
-    let budgeted = admission.budget().is_some();
-    let found = parse_budget_origin_prefix(events, run, budgeted)?;
-    resolve_run_started_millis(Some(admission), found)
+    read(BudgetOriginRows::default(), events).recover(run, admission)
 }
 
-fn parse_budget_origin_prefix(
-    events: &[vb_storage::JournalEvent],
-    run: vb_core::RunId,
-    budgeted: bool,
-) -> RuntimeResult<Option<u64>> {
-    validate_origin_header(events, run, budgeted)?;
-    let mut prefix = BudgetOriginPrefix::new(run, budgeted);
-    events
-        .iter()
-        .skip(2)
-        .try_for_each(|event| prefix.accept(event))?;
-    prefix.finish()
+/// The rows in front of the work of a run, up to the moment its budget started.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum BudgetOriginRows {
+    #[default]
+    Empty,
+    Accepted(RunId),
+    Admitted(Admitted),
+    Refused,
 }
 
-fn validate_origin_header(
-    events: &[vb_storage::JournalEvent],
-    run: vb_core::RunId,
-    budgeted: bool,
-) -> RuntimeResult<()> {
-    let accepted = events.first().ok_or_else(invalid_origin_prefix)?;
-    let admission = events.get(1).ok_or_else(invalid_origin_prefix)?;
-    if !matches!(accepted, vb_storage::JournalEvent::RunAccepted { run: found, seq, .. }
-        if *found == run && seq.get() == 0)
-    {
-        return Err(invalid_origin_prefix());
-    }
-    let valid_admission = match admission {
-        vb_storage::JournalEvent::RunAdmissionBudget {
-            run: found, seq, ..
-        } => *found == run && seq.get() == 1 && budgeted,
-        vb_storage::JournalEvent::RunAdmission {
-            run: found, seq, ..
-        } => *found == run && seq.get() == 1 && !budgeted,
-        _ => false,
-    };
-    if valid_admission {
-        Ok(())
-    } else {
-        Err(invalid_origin_prefix())
-    }
-}
-
-struct BudgetOriginPrefix {
-    run: vb_core::RunId,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Admitted {
+    run: RunId,
     budgeted: bool,
     at: Prefix,
     origin: Option<u64>,
 }
 
-impl BudgetOriginPrefix {
-    fn new(run: vb_core::RunId, budgeted: bool) -> Self {
-        Self {
-            run,
-            budgeted,
-            at: origin_kernel::after_admission(),
-            origin: None,
-        }
+impl BudgetOriginRows {
+    pub(crate) fn recover(
+        self,
+        run: RunId,
+        admission: &crate::admission::RunAdmission,
+    ) -> RuntimeResult<Option<u64>> {
+        let found = self.started(run, admission.budget().is_some())?;
+        resolve_run_started_millis(Some(admission), found)
     }
 
-    fn accept(&mut self, event: &vb_storage::JournalEvent) -> RuntimeResult<()> {
-        let row = match event {
-            vb_storage::JournalEvent::CompatibilityDecisionEvent { .. } => PrefixRow::Compatibility,
-            vb_storage::JournalEvent::TenantAdmissionEvent { .. } => PrefixRow::Tenant,
-            vb_storage::JournalEvent::RunBudgetOriginEvent { started_millis, .. } => {
-                self.origin = Some(*started_millis);
-                PrefixRow::Origin
+    fn started(self, run: RunId, budgeted: bool) -> RuntimeResult<Option<u64>> {
+        match self {
+            Self::Admitted(rows) if rows.run == run && rows.budgeted == budgeted => rows.finish(),
+            _ => Err(invalid_origin_prefix()),
+        }
+    }
+}
+
+impl RowReader for BudgetOriginRows {
+    fn push(&mut self, row: &E) {
+        *self = match *self {
+            Self::Empty => accepted(row),
+            Self::Accepted(run) => admitted(run, row),
+            Self::Admitted(rows) => rows.accept(row).map_or(Self::Refused, Self::Admitted),
+            Self::Refused => Self::Refused,
+        };
+    }
+}
+
+fn accepted(row: &E) -> BudgetOriginRows {
+    match row {
+        E::RunAccepted { run, seq, .. } if seq.get() == 0 => BudgetOriginRows::Accepted(*run),
+        _ => BudgetOriginRows::Refused,
+    }
+}
+
+fn admitted(run: RunId, row: &E) -> BudgetOriginRows {
+    let budgeted = match row {
+        E::RunAdmissionBudget { .. } => true,
+        E::RunAdmission { .. } => false,
+        _ => return BudgetOriginRows::Refused,
+    };
+    if row.run_id() != run || row.seq().get() != 1 {
+        return BudgetOriginRows::Refused;
+    }
+    BudgetOriginRows::Admitted(Admitted {
+        run,
+        budgeted,
+        at: origin_kernel::after_admission(),
+        origin: None,
+    })
+}
+
+impl Admitted {
+    fn accept(self, event: &E) -> Option<Self> {
+        let (row, origin) = match event {
+            E::CompatibilityDecisionEvent { .. } => (PrefixRow::Compatibility, self.origin),
+            E::TenantAdmissionEvent { .. } => (PrefixRow::Tenant, self.origin),
+            E::RunBudgetOriginEvent { started_millis, .. } => {
+                (PrefixRow::Origin, Some(*started_millis))
             }
-            _ => PrefixRow::Work,
+            _ => (PrefixRow::Work, self.origin),
         };
         let seq = (event.run_id() == self.run).then(|| event.seq().get());
-        self.at = origin_kernel::follow(self.at, row, seq, self.budgeted)
-            .ok_or_else(invalid_origin_prefix)?;
-        Ok(())
+        let at = origin_kernel::follow(self.at, row, seq, self.budgeted)?;
+        Some(Self { at, origin, ..self })
     }
 
     fn finish(self) -> RuntimeResult<Option<u64>> {

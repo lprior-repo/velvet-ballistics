@@ -1,60 +1,122 @@
 use crate::{RuntimeError, RuntimeResult};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use vb_core::{ActionId, ActionTicket, CompiledNodeKind, CompiledWorkflow, RunId, StepIdx};
 use vb_storage::JournalEvent;
 
+#[path = "immediate_retry/decision_kernel.rs"]
+mod decision_kernel;
 #[path = "immediate_retry/succession.rs"]
 mod succession;
+use decision_kernel::{Decision, Row};
 use succession::Attempt;
 
-struct FailedAction<'a> {
+/// Whether the latest action failure that allows a retry at once was decided.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct ImmediateRetryRows {
+    /// The newest ticket of each attempt of each action.
+    tickets: BTreeMap<(StepIdx, ActionId, u16), ActionTicket>,
+    failed: Option<FailedAction>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct FailedAction {
     run: RunId,
     step: StepIdx,
     action: ActionId,
-    action_attempt: u16,
-    prefix: &'a [JournalEvent],
-    tail: &'a [JournalEvent],
+    ticket: Option<ActionTicket>,
+    decision: Decision,
 }
 
-pub(super) fn validate(events: &[JournalEvent], workflow: &CompiledWorkflow) -> RuntimeResult<()> {
-    let Some(failed) = latest_failed_action(events) else {
-        return Ok(());
-    };
-    let Some(ticket) = remaining_immediate_retry(&failed, workflow)? else {
-        return Ok(());
-    };
-    if selected_failure_outcome(&failed, workflow, ticket) {
-        return Ok(());
+impl ImmediateRetryRows {
+    pub(super) fn push(&mut self, row: &JournalEvent, workflow: &CompiledWorkflow) {
+        match row {
+            JournalEvent::ActionFailedEvent {
+                run,
+                step,
+                action,
+                attempt,
+                ..
+            } => {
+                let ticket = self.tickets.get(&(*step, *action, *attempt));
+                self.failed = Some(FailedAction {
+                    run: *run,
+                    step: *step,
+                    action: *action,
+                    ticket: ticket.filter(|ticket| ticket.run == *run).copied(),
+                    decision: Decision::Open,
+                });
+                return;
+            }
+            JournalEvent::ActionScheduledTicket { run, ticket, .. } if ticket.run == *run => {
+                let key = (ticket.step, ticket.action, ticket.attempt);
+                self.tickets.insert(key, *ticket);
+            }
+            _ => {}
+        }
+        if let Some(failed) = &mut self.failed {
+            failed.decision = decision_kernel::after(failed.decision, failed.row(row, workflow));
+        }
     }
-    Err(RuntimeError::RecoveryCannotResume {
-        reason: String::from("immediate_retry_decision_missing"),
-    })
+
+    pub(super) fn validate(&self, workflow: &CompiledWorkflow) -> RuntimeResult<()> {
+        let Some(failed) = &self.failed else {
+            return Ok(());
+        };
+        if remaining_immediate_retry(failed, workflow)?.is_none()
+            || decision_kernel::is_taken(failed.decision)
+        {
+            return Ok(());
+        }
+        Err(RuntimeError::RecoveryCannotResume {
+            reason: String::from("immediate_retry_decision_missing"),
+        })
+    }
 }
 
-fn latest_failed_action(events: &[JournalEvent]) -> Option<FailedAction<'_>> {
-    events.iter().enumerate().rev().find_map(|(index, event)| {
-        let JournalEvent::ActionFailedEvent {
-            run,
-            step,
-            action,
-            attempt,
-            ..
-        } = event
-        else {
-            return None;
+impl FailedAction {
+    /// A row behind the failure, as far as it is about the ticket that failed.
+    fn row(&self, row: &JournalEvent, workflow: &CompiledWorkflow) -> Row {
+        if vb_storage::recovery::complete_scalar::keeps_position(row) {
+            return Row::Bystander;
+        }
+        let Some(ticket) = self.ticket else {
+            return Row::Other;
         };
-        Some(FailedAction {
-            run: *run,
-            step: *step,
-            action: *action,
-            action_attempt: *attempt,
-            prefix: events.get(..index)?,
-            tail: events.get(index.checked_add(1)?..)?,
-        })
-    })
+        let same = |run, attempt| run == self.run && attempt == ticket.run_attempt;
+        match row {
+            JournalEvent::RunFailedEvent { run, attempt, .. } if same(*run, *attempt) => {
+                Row::RunFailed
+            }
+            JournalEvent::StepStarted {
+                run, step, attempt, ..
+            } if same(*run, *attempt) => self.started(*step, workflow),
+            JournalEvent::ActionScheduledTicket {
+                run, ticket: next, ..
+            } if *run == self.run
+                && succession::follows(attempt_of(&ticket), attempt_of(next)) =>
+            {
+                Row::NextAttempt
+            }
+            _ => Row::Other,
+        }
+    }
+
+    fn started(&self, step: StepIdx, workflow: &CompiledWorkflow) -> Row {
+        let handler = crate::recovery::handler_route_for_failure(workflow, self.step);
+        if handler.is_some_and(|route| route.handler == step) {
+            Row::HandlerStarted
+        } else if step == self.step {
+            Row::StepRestarted
+        } else {
+            Row::Other
+        }
+    }
+
 }
 
 fn remaining_immediate_retry(
-    failed: &FailedAction<'_>,
+    failed: &FailedAction,
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<Option<ActionTicket>> {
     let Some(node) = workflow.node(failed.step) else {
@@ -77,58 +139,8 @@ fn remaining_immediate_retry(
     Ok(vb_core::action::retry::can_advance(ticket.attempt, policy.max_attempts).then_some(ticket))
 }
 
-fn matching_schedule(failed: &FailedAction<'_>) -> Option<ActionTicket> {
-    failed.prefix.iter().rev().find_map(|event| match event {
-        JournalEvent::ActionScheduledTicket { run, ticket, .. }
-            if *run == failed.run
-                && ticket.run == failed.run
-                && ticket.step == failed.step
-                && ticket.action == failed.action
-                && ticket.attempt == failed.action_attempt =>
-        {
-            Some(*ticket)
-        }
-        _ => None,
-    })
-}
-
-fn selected_failure_outcome(
-    failed: &FailedAction<'_>,
-    workflow: &CompiledWorkflow,
-    ticket: ActionTicket,
-) -> bool {
-    let mut tail = failed
-        .tail
-        .iter()
-        .filter(|event| !vb_storage::recovery::complete_scalar::keeps_position(event));
-    match tail.next() {
-        Some(JournalEvent::RunFailedEvent { run, attempt, .. }) => {
-            *run == failed.run && *attempt == ticket.run_attempt
-        }
-        Some(JournalEvent::StepStarted {
-            run, step, attempt, ..
-        }) => {
-            *run == failed.run
-                && *attempt == ticket.run_attempt
-                && (crate::recovery::handler_route_for_failure(workflow, failed.step)
-                    .is_some_and(|route| route.handler == *step)
-                    || selected_retry_ticket(failed, ticket, *step, tail.next()))
-        }
-        _ => false,
-    }
-}
-
-/// The row behind the start is the next attempt of the action that failed.
-fn selected_retry_ticket(
-    failed: &FailedAction<'_>,
-    previous: ActionTicket,
-    step: StepIdx,
-    following: Option<&JournalEvent>,
-) -> bool {
-    matches!(following, Some(JournalEvent::ActionScheduledTicket { run, ticket, .. })
-        if step == failed.step
-            && *run == failed.run
-            && succession::follows(attempt_of(&previous), attempt_of(ticket)))
+const fn matching_schedule(failed: &FailedAction) -> Option<ActionTicket> {
+    failed.ticket
 }
 
 fn attempt_of(ticket: &ActionTicket) -> Attempt {
@@ -143,14 +155,22 @@ fn attempt_of(ticket: &ActionTicket) -> Attempt {
 
 #[cfg(test)]
 mod tests {
-    use super::validate;
-    use crate::RuntimeError;
+    use super::ImmediateRetryRows;
+    use crate::{RuntimeError, RuntimeResult};
     use vb_core::workflow::{
         CompiledNode, CompiledNodeKind, CompiledRetryPolicy, CompiledWorkflow, ErrorRouting,
         NodeContinuation, NodeOutput, NodeRouting, ResourceContract, WorkflowParts,
     };
     use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
     use vb_storage::{EventSeq, JournalEvent};
+
+    fn validate(events: &[JournalEvent], workflow: &CompiledWorkflow) -> RuntimeResult<()> {
+        let mut rows = ImmediateRetryRows::default();
+        for event in events {
+            rows.push(event, workflow);
+        }
+        rows.validate(workflow)
+    }
 
     fn immediate_retry_workflow() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
         CompiledWorkflow::try_from_parts(WorkflowParts {

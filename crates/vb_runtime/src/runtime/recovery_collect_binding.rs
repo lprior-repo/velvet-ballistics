@@ -74,6 +74,21 @@ impl<'a> CollectSnapshotScan<'a> {
     }
 }
 
+/// Compares what one row says of a collect with what the replay of that row said. Returns
+/// the step whose writes come next.
+fn compare_replayed_collect(
+    workflow: &CompiledWorkflow,
+    active_step: Option<vb_core::StepIdx>,
+    event: &vb_storage::JournalEvent,
+    snapshots: &[CollectSnapshot],
+) -> RuntimeResult<Option<vb_core::StepIdx>> {
+    let mut scan = CollectSnapshotScan::new(workflow, snapshots);
+    scan.active_step = active_step;
+    scan.observe(event)?;
+    scan.finish()?;
+    Ok(scan.active_step)
+}
+
 impl Runtime {
     fn validate_replayed_collect_snapshots(
         events: &[vb_storage::JournalEvent],

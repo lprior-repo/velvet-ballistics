@@ -1,27 +1,44 @@
 #![forbid(unsafe_code)]
 
-use super::attempt_kernel::{self, AttemptRow};
+use super::attempt_kernel::{self, Attempt, AttemptRow};
 use crate::recovery::RecoveredRetainedInputs;
 use crate::recovery::RecoveredRunBoundary;
+use crate::recovery::readers::RowReader;
 use crate::{RuntimeError, RuntimeResult};
+use serde::{Deserialize, Serialize};
 use vb_core::{CompiledNodeKind, CompiledWorkflow, RunFrame, SlotValue, StepIdx};
 use vb_storage::JournalEvent;
 
-pub(super) fn validate_owned_run_attempts(
-    events: &[JournalEvent],
-    workflow: &CompiledWorkflow,
-    retained: &RecoveredRetainedInputs,
-) -> RuntimeResult<()> {
-    if !owned_replay_candidate(workflow, retained) && !selected_scalar_retry(events, workflow) {
-        return Ok(());
-    }
-    RunAttemptAuthority::validate(events)
+/// The run attempts of the rows, and whether they hold a retry at once that a summary
+/// cannot follow.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct OwnedAttemptRows {
+    attempts: RunAttemptRows,
+    selected_retry: bool,
 }
 
-fn selected_scalar_retry(events: &[JournalEvent], workflow: &CompiledWorkflow) -> bool {
-    events.iter().any(|event| matches!(event, JournalEvent::ActionScheduledTicket { ticket, .. }
+impl OwnedAttemptRows {
+    pub(super) fn push(&mut self, row: &JournalEvent, workflow: &CompiledWorkflow) {
+        self.attempts.push(row);
+        self.selected_retry |= is_selected_retry(row, workflow);
+    }
+
+    pub(super) fn validate(
+        self,
+        workflow: &CompiledWorkflow,
+        retained: &RecoveredRetainedInputs,
+    ) -> RuntimeResult<()> {
+        if !owned_replay_candidate(workflow, retained) && !self.selected_retry {
+            return Ok(());
+        }
+        self.attempts.validate()
+    }
+}
+
+fn is_selected_retry(row: &JournalEvent, workflow: &CompiledWorkflow) -> bool {
+    matches!(row, JournalEvent::ActionScheduledTicket { ticket, .. }
         if ticket.attempt > 1 && workflow.node(ticket.step).is_some_and(|node|
-            matches!(node.kind, CompiledNodeKind::Do { .. }) && node.retry.is_some_and(|policy| policy.delay_ms == 0))))
+            matches!(node.kind, CompiledNodeKind::Do { .. }) && node.retry.is_some_and(|policy| policy.delay_ms == 0)))
 }
 
 pub(super) fn validate_pending_action_capacity(
@@ -102,17 +119,30 @@ fn owned_replay_candidate(workflow: &CompiledWorkflow, retained: &RecoveredRetai
         )
 }
 
-pub(super) struct RunAttemptAuthority;
+/// The attempt that the rows put their run on. `None` behind a row that was not allowed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct RunAttemptRows(Option<Attempt>);
 
-impl RunAttemptAuthority {
-    pub(super) fn validate(events: &[JournalEvent]) -> RuntimeResult<()> {
-        let mut at = attempt_kernel::first();
-        for event in events {
-            at = attempt_kernel::follow(at, attempt_row(event)).ok_or_else(attempt_mismatch)?;
-        }
-        attempt_kernel::complete(at)
+impl Default for RunAttemptRows {
+    fn default() -> Self {
+        Self(Some(attempt_kernel::first()))
+    }
+}
+
+impl RunAttemptRows {
+    pub(super) fn validate(self) -> RuntimeResult<()> {
+        self.0
+            .is_some_and(attempt_kernel::complete)
             .then_some(())
             .ok_or_else(attempt_mismatch)
+    }
+}
+
+impl RowReader for RunAttemptRows {
+    fn push(&mut self, row: &JournalEvent) {
+        self.0 = self
+            .0
+            .and_then(|at| attempt_kernel::follow(at, attempt_row(row)));
     }
 }
 
@@ -144,9 +174,15 @@ pub(super) fn action_capacity_mismatch() -> RuntimeError {
 
 #[cfg(test)]
 mod tests {
-    use super::{RunAttemptAuthority, attempt_mismatch};
+    use super::{RunAttemptRows, attempt_mismatch};
+    use crate::RuntimeResult;
+    use crate::recovery::readers::read;
     use vb_core::{ActionId, RunId, StepIdx};
     use vb_storage::{EventSeq, JournalEvent};
+
+    fn validate(rows: &[JournalEvent]) -> RuntimeResult<()> {
+        read(RunAttemptRows::default(), rows).validate()
+    }
 
     fn action_failure(attempt: u16) -> JournalEvent {
         JournalEvent::ActionFailedEvent {
@@ -170,7 +206,7 @@ mod tests {
     #[test]
     fn action_failure_does_not_authorize_matching_next_run_epoch() {
         assert_eq!(
-            RunAttemptAuthority::validate(&[action_failure(2), next_run_start()]),
+            validate(&[action_failure(2), next_run_start()]),
             Err(attempt_mismatch())
         );
     }
@@ -195,7 +231,7 @@ mod tests {
             next_run_start(),
         ];
         assert_eq!(
-            RunAttemptAuthority::validate(&events),
+            validate(&events),
             Err(attempt_mismatch())
         );
     }

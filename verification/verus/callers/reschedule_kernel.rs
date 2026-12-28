@@ -2,26 +2,26 @@ const CALLS: [&str; 2] = ["reschedule_kernel::schedules", "reschedule_kernel::ca
 
 #[path = "crates/vb_runtime/src/runtime/retry_recovery/validation.rs"]
 mod validation {
-fn failed_ticket_schedule(
-    events: &[JournalEvent],
-    index: usize,
-    ticket: vb_core::ActionTicket,
-) -> RuntimeResult<&JournalEvent> {
-    let prefix = events
-        .get(..index.saturating_sub(1))
-        .ok_or_else(|| invalid("failure prefix"))?;
-    prefix
-        .iter()
-        .rev()
-        .find(|event| reschedule_kernel::schedules(scheduled_step(event), ticket.step.get()))
-        .ok_or_else(|| invalid("missing failed ticket schedule"))
+pub(super) fn replace_schedule(
+    schedules: &mut Vec<ScheduledRetryAction>,
+    next: ScheduledRetryAction,
+) {
+    let step = next.ticket.step.get();
+    schedules.retain(|old| !reschedule_kernel::schedules(Some(old.ticket.step.get()), step));
+    schedules.push(next);
 }
 
-fn scheduled_step(event: &JournalEvent) -> Option<u16> {
-    match event {
-        JournalEvent::ActionScheduledTicket { ticket, .. } => Some(ticket.step.get()),
-        _ => None,
-    }
+fn failed_ticket_schedule(
+    schedules: &[ScheduledRetryAction],
+    ticket: vb_core::ActionTicket,
+) -> RuntimeResult<&ScheduledRetryAction> {
+    schedules
+        .iter()
+        .rev()
+        .find(|event| {
+            reschedule_kernel::schedules(Some(event.ticket.step.get()), ticket.step.get())
+        })
+        .ok_or_else(|| invalid("missing failed ticket schedule"))
 }
 
 }
@@ -48,3 +48,4 @@ fn authority(ticket: &vb_core::ActionTicket) -> Authority {
 }
 
 }
+

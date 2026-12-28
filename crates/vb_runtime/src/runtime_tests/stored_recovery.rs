@@ -1,0 +1,386 @@
+// The promise of a checkpoint: continue(load(store(fold(0..S))), S..T) == fold(0..T), for
+// every pause S and every end T of every history, and fold(0..T) is what a recovery from all
+// rows says. Compared is the whole recovery command.
+
+use crate::recovery::image::{self, ImageRefusal};
+use crate::runtime::recovery_fold::{RecoveryFold, RunKnowledge};
+use crate::runtime::run_image::{HeadRows, RunImage};
+use crate::shard::types::RecoverRunCommand;
+
+/// A recovery command, or how the run ended, or why there is none.
+type Outcome = Result<Result<RecoverRunCommand, String>, String>;
+
+fn outcome(product: crate::RuntimeResult<RuntimeRecoveryProduct>) -> Outcome {
+    match product.map_err(|error| error.to_string())? {
+        RuntimeRecoveryProduct::Resumable(product) => Ok(Ok(product.into_recover_command())),
+        over => Ok(Err(format!("{over:?}"))),
+    }
+}
+
+/// A command without values means the values that the source brings. The replay names them.
+fn with_values(mut said: Outcome, known: &RunKnowledge) -> Outcome {
+    if let Ok(Ok(command)) = &mut said
+        && command.restored_store.is_none()
+        && command.retry_checkpoint.is_none()
+    {
+        let plan = &known.recovered.workflow;
+        let mut store = vb_core::ValueStore::with_max_slots(plan.resource_contract().max_slots);
+        if let Some(metadata) = plan.source_metadata() {
+            vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut store)
+                .map_err(|error| error.to_string())?;
+        }
+        command.restored_store = Some(store.checkpoint_v1());
+    }
+    said
+}
+
+struct Story {
+    world: World,
+    known: RunKnowledge,
+    rows: Vec<J>,
+    /// How many rows the live run had written at each of its pauses.
+    pauses: Vec<usize>,
+}
+
+fn story(case: Case) -> Check<Story> {
+    let mut pauses = Vec::new();
+    let (world, _plan) = history_seen(case, |rows| pauses.push(rows))?;
+    let rows = world.db.events_for_run_full(RUN)?;
+    let head = read(HeadRows::default(), &rows);
+    let known = world.runtime.run_knowledge(RUN, &head)?;
+    Ok(Story {
+        world,
+        known,
+        rows,
+        pauses,
+    })
+}
+
+impl Story {
+    fn at<T>(&self, act: impl FnOnce() -> T) -> T {
+        timed(self.world.clock, act)
+    }
+
+    fn from_all_rows(&self, rows: &[J]) -> Outcome {
+        let policy = PolicyAuthority::Runtime;
+        let (runtime, db) = (&self.world.runtime, self.world.db.clone());
+        let product = self.at(|| runtime.recover_product_from(RUN, rows.to_vec(), db, policy));
+        with_values(outcome(product), &self.known)
+    }
+
+    fn says(&self, fold: &RecoveryFold<'_>) -> Outcome {
+        outcome(self.at(|| fold.product(&self.world.runtime)))
+    }
+}
+
+/// Fails with the lines that differ. A whole command is too long to read.
+fn same<T: PartialEq + std::fmt::Debug>(left: &T, right: &T, place: &str) {
+    let (left_text, right_text) = (format!("{left:#?}"), format!("{right:#?}"));
+    let lines = left_text.lines().zip(right_text.lines());
+    let differ = lines.filter(|(left, right)| left != right).take(6);
+    let differ: Vec<_> = differ.map(|(l, r)| (l.trim(), r.trim())).collect();
+    assert!(left == right, "{place}: {differ:?}");
+}
+
+/// Where a fold says less than a recovery from all rows: the journal ends in the middle of
+/// a step, and only a summary goes on from there. No image is taken at such a place.
+type Gaps = BTreeSet<String>;
+
+fn stores_and_goes_on(case: Case) -> Check<Gaps> {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(case)?;
+    let rows = &story.rows;
+    let mut fold = RecoveryFold::new(&story.known);
+    let mut said = vec![story.says(&fold)];
+    let mut images: Vec<Option<RunImage>> = vec![None];
+    let mut gaps = Gaps::new();
+    for (at, row) in rows.iter().enumerate() {
+        fold.push(row);
+        said.push(story.says(&fold));
+        images.push(fold.image());
+        let whole = story.from_all_rows(&rows[..=at]);
+        match (&said[at + 1], whole) {
+            (Ok(fold), Ok(whole)) => same(fold, &whole, &format!("behind row {at}")),
+            (Err(_), Err(_)) => assert!(images[at + 1].is_none(), "behind row {at}"),
+            (Err(less), Ok(whole)) => {
+                assert!(images[at + 1].is_none(), "behind row {at}");
+                let less = less.rsplit(": ").next().unwrap_or(less);
+                let all_rows = if whole.is_ok() {
+                    "resume"
+                } else {
+                    "do not resume"
+                };
+                gaps.insert(format!("{less} | all rows {all_rows}"));
+            }
+            (Ok(more), Err(whole)) => panic!(
+                "behind row {at}: more than all rows, which say {whole}; {:.90}",
+                format!("{more:?}")
+            ),
+        }
+    }
+    for pause in &story.pauses {
+        assert!(
+            images[*pause].is_some(),
+            "no image at the pause behind {pause}"
+        );
+    }
+    for (from, image) in images.iter().enumerate() {
+        let Some(image) = image else { continue };
+        let read = RunImage::load(&image.store()?)?;
+        assert_eq!(&read, image);
+        assert_eq!(read.covers().last.get() + 1, u64::try_from(from)?);
+        let mut fold = RecoveryFold::from_image(&story.known, read)?;
+        same(&story.says(&fold), &said[from], &format!("at {from}"));
+        for (to, row) in rows.iter().enumerate().skip(from) {
+            fold.push(row);
+            let place = format!("from {from} to {}", to + 1);
+            same(&story.says(&fold), &said[to + 1], &place);
+            same(&fold.image(), &images[to + 1], &place);
+        }
+    }
+    Ok(gaps)
+}
+
+#[test]
+fn a_stored_recovery_goes_on_as_if_it_had_never_stopped() -> Check {
+    let mut gaps = Gaps::new();
+    std::thread::scope(|scope| -> Check {
+        let cases = CASES.map(|case| {
+            let goes_on = move || stores_and_goes_on(case).map_err(|error| error.to_string());
+            (case.name, scope.spawn(goes_on))
+        });
+        for (name, case) in cases {
+            let less = case.join().map_err(|_| format!("{name}: see above"))?;
+            gaps.extend(less.map_err(|error| format!("{name}: {error}"))?);
+        }
+        Ok(())
+    })?;
+    assert_eq!(Vec::from_iter(gaps.iter().map(String::as_str)), LESS);
+    Ok(())
+}
+
+/// What the fold says there, and whether a recovery from all rows would go on.
+const LESS: &[&str] = &[
+    "incomplete step receipt | all rows do not resume",
+    "incomplete step receipt | all rows resume",
+    "terminal receipt missing | all rows do not resume",
+    "the rows end in a decision | all rows do not resume",
+    "the rows end in a decision | all rows resume",
+    "the run is over | all rows do not resume",
+    "unsupported or out-of-order bound event ActionAbandoned | all rows do not resume",
+];
+
+/// The image of the last pause of a case.
+fn last_image(story: &Story) -> Check<(usize, RunImage)> {
+    let mut fold = RecoveryFold::new(&story.known);
+    let mut last = None;
+    for (at, row) in story.rows.iter().enumerate() {
+        fold.push(row);
+        last = fold.image().map(|image| (at + 1, image)).or(last);
+    }
+    Ok(last.ok_or("the run never paused")?)
+}
+
+fn find(name: &str) -> Check<Case> {
+    let case = CASES.into_iter().find(|case| case.name == name);
+    Ok(case.ok_or("no such case")?)
+}
+
+/// The place of the format, of the rules and of the length in the head of an image.
+const FORMAT_AT: usize = 4;
+const RULES_AT: usize = 6;
+
+#[test]
+fn a_damaged_or_foreign_image_is_refused_by_name() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("gates_in_loop")?)?;
+    let bytes = last_image(&story)?.1.store()?;
+    for at in 0..bytes.len() {
+        let mut damaged = bytes.clone();
+        damaged[at] ^= 0x10;
+        assert!(RunImage::load(&damaged).is_err(), "byte {at} may change");
+        assert!(
+            RunImage::load(&bytes[..at]).is_err(),
+            "{at} bytes are enough"
+        );
+    }
+    let changed = |at: usize| {
+        let mut damaged = bytes.clone();
+        damaged[at] ^= 1;
+        RunImage::load(&damaged).err()
+    };
+    assert_eq!(changed(0), Some(ImageRefusal::Foreign));
+    assert_eq!(changed(FORMAT_AT), Some(ImageRefusal::Format));
+    assert_eq!(changed(RULES_AT), Some(ImageRefusal::Rules));
+    assert_eq!(changed(20), Some(ImageRefusal::Digest));
+    assert_eq!(changed(bytes.len() - 1), Some(ImageRefusal::Digest));
+    let longer = [bytes.as_slice(), &[0]].concat();
+    assert_eq!(RunImage::load(&longer).err(), Some(ImageRefusal::Length));
+    let body = image::open(&bytes)?;
+    let longer = image::seal(&[body, &[0]].concat())?;
+    let unread = Some(ImageRefusal::Body { part: "body" });
+    assert_eq!(RunImage::load(&longer).err(), unread);
+    let largest = image::MAX_IMAGE_BYTES - (bytes.len() - body.len());
+    assert!(image::open(&image::seal(&vec![0; largest])?).is_ok());
+    assert_eq!(
+        image::seal(&vec![0; largest + 1]).err(),
+        Some(ImageRefusal::TooLarge)
+    );
+    let too_large = vec![0; image::MAX_IMAGE_BYTES + 1];
+    let too_large = [&bytes[..14], &too_large].concat();
+    assert_eq!(image::open(&too_large).err(), Some(ImageRefusal::TooLarge));
+    Ok(())
+}
+
+#[test]
+fn an_image_of_another_run_or_plan_is_refused() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let here = story(find("wait")?)?;
+    let there = story(find("question")?)?;
+    let (rows, image) = last_image(&here)?;
+    let runtime = &here.world.runtime;
+    let foreign = RunId::new(1);
+    let refused = here.at(|| runtime.recover_product_from_image(foreign, image.clone(), &[]));
+    let refusal = ImageRefusal::Run {
+        expected: foreign,
+        found: RUN,
+    };
+    assert_eq!(
+        refused.map_err(|error| error.to_string()).err(),
+        Some(format!("durable recovery failed: {refusal}"))
+    );
+    assert_eq!(
+        RecoveryFold::from_image(&there.known, image.clone()).err(),
+        Some(ImageRefusal::Plan)
+    );
+    // The way that a start will take: the image and the rows behind it.
+    let behind = &here.rows[rows..];
+    let product = here.at(|| runtime.recover_product_from_image(RUN, image.clone(), behind));
+    let over = "durable recovery failed: only all rows can tell: the run is over";
+    assert_eq!(outcome(product), Err(over.to_owned()));
+    let product = here.at(|| runtime.recover_product_from_image(RUN, image, &[]));
+    assert_eq!(outcome(product), here.from_all_rows(&here.rows[..rows]));
+    let stored = here.at(|| runtime.image_of_rows(RUN, &here.rows[..rows]))?;
+    assert_eq!(stored, Some(last_image(&here)?.1));
+    Ok(())
+}
+
+/// The bytes of three images. If this fails and the format did not change on purpose, old
+/// images would be misread. If it did, raise `FORMAT`; `VB_WRITE_FIXTURES` writes the file.
+const IMAGES: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/checkpoint/images.txt"
+);
+
+#[test]
+fn the_bytes_of_an_image_stay_as_they_are() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let mut found = String::new();
+    for name in ["retry_later", "gates_in_loop", "together", "collect"] {
+        let story = story(find(name)?)?;
+        let mut fold = RecoveryFold::new(&story.known);
+        let waits = story.pauses.len() / 2;
+        for row in &story.rows[..story.pauses[waits]] {
+            fold.push(row);
+        }
+        let bytes = fold.image().ok_or("no image")?.store()?;
+        let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        writeln!(found, "{name} {hex}")?;
+    }
+    if std::env::var_os("VB_WRITE_FIXTURES").is_some() {
+        std::fs::write(IMAGES, &found)?;
+    }
+    let golden = std::fs::read_to_string(IMAGES)?;
+    assert!(found == golden, "the bytes of an image changed");
+    Ok(())
+}
+
+/// Update this after an edit that reads and replays every row as before. If the same rows
+/// now lead to another state, raise `RULES_VERSION` too: images of older code are then
+/// ignored.
+const REVIEWED_RULES: (u32, &str) = (
+    1,
+    "63404c6a9aa520eb51fd393d2c34488c75d2103f5ada01cc40130814f2246681",
+);
+
+fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    if name.contains("test") || name.contains("model") || name.contains("kani") {
+        return Ok(());
+    }
+    if path.is_dir() {
+        for entry in std::fs::read_dir(path)? {
+            rule_sources(&entry?.path(), found)?;
+        }
+    } else if path.extension().is_some_and(|extension| extension == "rs") {
+        found.push(path.to_path_buf());
+    }
+    Ok(())
+}
+
+#[test]
+fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut found = Vec::new();
+    for source in [
+        "src/recovery/accounting",
+        "src/recovery/full",
+        "src/recovery/readers",
+        "src/recovery/readers.rs",
+        "src/runtime/recovery_product",
+        "src/runtime/retry_recovery",
+        "src/runtime/retry_recovery.rs",
+        "src/runtime/retry_validation.rs",
+        "src/runtime/recovery_collect_binding.rs",
+        "src/manual_gate/bound_recovery.rs",
+        "src/manual_gate/replay.rs",
+        "src/primitives/collect",
+        "src/shard/issued.rs",
+        "../vb_core/src/replay",
+        "../vb_storage/src/recovery/complete_scalar",
+        "../vb_storage/src/recovery/replay/owned_for_each_summary.rs",
+        "../vb_storage/src/recovery/run_attempt_kernel.rs",
+    ] {
+        rule_sources(&root.join(source), &mut found)?;
+    }
+    found.sort();
+    let mut hasher = blake3::Hasher::new();
+    for path in &found {
+        hasher.update(&std::fs::read(path)?);
+    }
+    let source = hasher.finalize().to_hex().to_string();
+    assert_eq!((image::RULES_VERSION, source.as_str()), REVIEWED_RULES);
+    Ok(())
+}
+
+/// A digest does not help against an image that was written wrong. Whatever its parts say,
+/// reading it and going on from it ends in a recovery or in a refusal.
+#[test]
+fn an_image_with_a_wrong_part_never_panics() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let mut read_wrong = 0;
+    for name in ["gates_in_wait", "retry_later", "collect"] {
+        let story = story(find(name)?)?;
+        let (rows, image) = last_image(&story)?;
+        let bytes = image.store()?;
+        let body = image::open(&bytes)?;
+        for at in 0..body.len() {
+            let mut wrong = body.to_vec();
+            wrong[at] = wrong[at].wrapping_add(1);
+            let Ok(image) = RunImage::load(&image::seal(&wrong)?) else {
+                continue;
+            };
+            let Ok(mut fold) = RecoveryFold::from_image(&story.known, image) else {
+                continue;
+            };
+            read_wrong += 1;
+            let _said = story.says(&fold);
+            for row in &story.rows[rows..] {
+                fold.push(row);
+                let _said = story.says(&fold);
+            }
+        }
+    }
+    assert!(read_wrong > 100, "only {read_wrong} wrong images were read");
+    Ok(())
+}

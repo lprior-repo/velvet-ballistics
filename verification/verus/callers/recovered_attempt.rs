@@ -2,22 +2,51 @@ const CALLS: [&str; 3] = ["attempt_kernel::first", "attempt_kernel::follow", "at
 
 #[path = "crates/vb_runtime/src/runtime/recovery_product/attempts.rs"]
 mod attempts {
-impl RunAttemptAuthority {
-    pub(super) fn validate(events: &[JournalEvent]) -> RuntimeResult<()> {
-        let mut at = attempt_kernel::first();
-        for event in events {
-            at = attempt_kernel::follow(at, attempt_row(event)).ok_or_else(attempt_mismatch)?;
+impl OwnedAttemptRows {
+    pub(super) fn push(&mut self, row: &JournalEvent, workflow: &CompiledWorkflow) {
+        self.attempts.push(row);
+        self.selected_retry |= is_selected_retry(row, workflow);
+    }
+
+    pub(super) fn validate(
+        self,
+        workflow: &CompiledWorkflow,
+        retained: &RecoveredRetainedInputs,
+    ) -> RuntimeResult<()> {
+        if !owned_replay_candidate(workflow, retained) && !self.selected_retry {
+            return Ok(());
         }
-        attempt_kernel::complete(at)
+        self.attempts.validate()
+    }
+
+}
+
+impl Default for RunAttemptRows {
+    fn default() -> Self {
+        Self(Some(attempt_kernel::first()))
+    }
+
+}
+
+impl RunAttemptRows {
+    pub(super) fn validate(self) -> RuntimeResult<()> {
+        self.0
+            .is_some_and(attempt_kernel::complete)
             .then_some(())
             .ok_or_else(attempt_mismatch)
     }
 
 }
+
+impl RowReader for RunAttemptRows {
+    fn push(&mut self, row: &JournalEvent) {
+        self.0 = self
+            .0
+            .and_then(|at| attempt_kernel::follow(at, attempt_row(row)));
+    }
+
 }
 
-#[path = "crates/vb_runtime/src/runtime/recovery_product/attempts.rs"]
-mod attempts {
 fn attempt_row(event: &JournalEvent) -> AttemptRow {
     match event {
         // The attempt of an action, not of its run.
@@ -33,3 +62,4 @@ fn attempt_row(event: &JournalEvent) -> AttemptRow {
 }
 
 }
+

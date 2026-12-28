@@ -30,6 +30,7 @@ struct RecoveryArtifactWorkflow {
 
 struct RecoveryPrefixEvidence {
     events: Vec<vb_storage::JournalEvent>,
+    admissions: crate::recovery::readers::AdmissionRows,
     admission: crate::admission::RunAdmission,
     workflow_digest: WorkflowDigest,
     next_seq: vb_storage::EventSeq,
@@ -41,6 +42,7 @@ struct RecoveryPrefixEvidence {
 struct RecoveredSeedProductContext {
     run: RunId,
     prefix: RecoveryPrefixEvidence,
+    rows: RunRows,
     seed: vb_storage::recovery::RecoveryFrameSeedProduct,
     boundary: crate::recovery::RecoveredRunBoundary,
     complete_frame: Option<vb_core::RunFrame>,
