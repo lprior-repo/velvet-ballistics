@@ -77,37 +77,16 @@ pub(super) fn validate(
             });
         }
     };
-    if owner.output.slot() != Some(check_attempt) {
-        return Err(WorkflowError::BackwardEdge {
-            from: check.id,
-            to: back_target,
-        });
-    }
-    if owner_body != back_target {
-        return Err(WorkflowError::BackwardEdge {
-            from: check.id,
-            to: back_target,
-        });
-    }
-    if owner_done != check_done {
-        return Err(WorkflowError::BackwardEdge {
-            from: check.id,
-            to: back_target,
-        });
-    }
-    if owner_index >= check_index {
-        return Err(WorkflowError::BackwardEdge {
-            from: check.id,
-            to: back_target,
-        });
-    }
-    if owner_body.as_usize() >= check_index {
-        return Err(WorkflowError::BackwardEdge {
-            from: check.id,
-            to: back_target,
-        });
-    }
-    if check_index >= owner_done.as_usize() {
+    if owner_index >= check_index
+        || !super::loop_policy::paired(
+            owner.output.slot() == Some(check_attempt),
+            owner_body == back_target,
+            owner_done == check_done,
+            owner_body.as_usize(),
+            check_index,
+            owner_done.as_usize(),
+        )
+    {
         return Err(WorkflowError::BackwardEdge {
             from: check.id,
             to: back_target,

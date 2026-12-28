@@ -192,6 +192,25 @@ verify_kernel schema_transition vb_storage/src/compat.rs vb_storage/src/compat/s
 verify_kernel admission_binding vb_storage/src/inputs/mod.rs vb_storage/src/inputs/admission_binding.rs admission_binding::matches_record scan
 verify_kernel submission_origin vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_origin.rs submission_origin::has_started first_eligible
 verify_kernel storage_submission_identity vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/storage_submission_identity.rs storage_submission_identity::coherent reissue
+verify_kernel workflow_progress vb_core/src/workflow/forward_edges.rs vb_core/src/workflow/forward_edges/progress.rs progress::advances accepts_path
+verify_kernel workflow_intervals vb_core/src/workflow/loop_regions.rs vb_core/src/workflow/loop_regions/interval.rs interval::covers interval::compatible shared_step nested_chain
+verify_kernel workflow_limits vb_core/src/workflow/mod.rs vb_core/src/workflow/compile_limits.rs compile_limits::fits_count compile_limits::fits_amount compile_limits::positive contract_chain budget_chain
+verify_kernel workflow_bundle vb_core/src/root_bundle.rs vb_core/src/root_bundle/bundle_limits.rs bundle_limits::bound_to bundle_limits::blob_cap bundle_limits::admits restore revalidate bundle_limits::before partition
+verify_kernel workflow_lanes vb_core/src/workflow/mod.rs vb_core/src/workflow/lane_order.rs lane_order::interior lane_order::tighten lane_order::in_lane sibling_scan order_independent
+verify_kernel workflow_input_bounds vb_core/src/workflow/mod.rs vb_core/src/workflow/input_bounds.rs input_bounds::accepts input_bounds::empty input_bounds::negative endpoints lengths
+verify_kernel workflow_facts vb_core/src/workflow/slot_flow/mod.rs vb_core/src/workflow/slot_flow/fact_policy.rs fact_policy::readable fact_policy::compatible_kinds fact_policy::conflicts merged_read constant_chain
+verify_kernel workflow_lifecycle vb_core/src/workflow/mod.rs vb_core/src/workflow/lifecycle_policy.rs lifecycle_policy::permits terminal_commands retry_excludes_cancel
+verify_kernel workflow_peaks vb_core/src/workflow/mod.rs vb_core/src/workflow/peak_policy.rs peak_policy::effective peak_policy::peak peak_policy::accounted capacity_chain sibling_order root_once peak_policy::accumulate parent_charge
+verify_kernel workflow_loops vb_core/src/workflow/mod.rs vb_core/src/workflow/loop_policy.rs loop_policy::paired loop_policy::enters loop_policy::exits loop_policy::supported repeat_endpoints error_detour loop_policy::owns nesting
+verify_kernel workflow_profile vb_core/src/workflow/mod.rs vb_core/src/workflow/profile_policy.rs profile_policy::needs_analysis profile_policy::detect profile_scan
+verify_kernel workflow_source vb_core/src/workflow/mod.rs vb_core/src/workflow/source_policy.rs source_policy::accommodates source_policy::consistent source_policy::ordered ordered_names table_capacity one_declaration
+verify_kernel workflow_targets vb_core/src/workflow/mod.rs vb_core/src/workflow/target_policy.rs target_policy::available target_policy::routed target_policy::distinct continuation split fallback_only
+verify_kernel workflow_visit vb_core/src/root_bundle/graph.rs vb_core/src/root_bundle/graph/visit_policy.rs visit_policy::classify revisit
+verify_kernel workflow_scope vb_core/src/workflow/mod.rs vb_core/src/workflow/scope_policy.rs scope_policy::same_lane scope_policy::belongs scope_policy::covered scope_policy::ready same_owner join_ready scope_policy::needs_backedge ordinary_path first_wrapper
+verify_kernel workflow_schema vb_core/src/workflow/mod.rs vb_core/src/workflow/schema_policy.rs schema_policy::omittable schema_policy::unambiguous schema_policy::applicable default_choice keyword_chain
+verify_kernel workflow_secrets vb_core/src/workflow/mod.rs vb_core/src/workflow/secret_policy.rs secret_policy::untouched secret_policy::root_valid root_phases protected_writes secret_policy::changes secret_policy::moves round_trip
+verify_kernel workflow_pair vb_core/src/workflow/mod.rs vb_core/src/workflow/pair_policy.rs pair_policy::plain pair_policy::linked before_join
+verify_kernel workflow_stack vb_core/src/workflow/mod.rs vb_core/src/workflow/stack_policy.rs stack_policy::observe stack_policy::exact exact_peak
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \

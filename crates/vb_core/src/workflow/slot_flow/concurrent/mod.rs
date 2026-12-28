@@ -41,7 +41,10 @@ fn model_error(error: WorkflowError, entry: StepIdx) -> SlotFlowError {
 }
 
 pub(super) fn validate(parts: &crate::workflow::WorkflowParts) -> FlowResult<()> {
-    if parts.nodes.len() > crate::limits::MAX_STEPS_PER_WORKFLOW {
+    if !crate::workflow::compile_limits::fits_count(
+        parts.nodes.len(),
+        crate::limits::MAX_STEPS_PER_WORKFLOW,
+    ) {
         return Err(capacity());
     }
     let regions = crate::workflow::concurrent_analyze::analyze_raw(parts)

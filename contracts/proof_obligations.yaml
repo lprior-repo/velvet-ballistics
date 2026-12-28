@@ -1179,6 +1179,101 @@ verus_registry:
     verus: verification/verus/await_deadline.rs
     production: crates/vb_runtime/src/shard/await_deadline.rs
 
+  - id: PO-VERUS-211
+    description: "A path of ordinary forward edges spans at least its edge count"
+    verus: verification/verus/workflow_progress.rs
+    production: crates/vb_core/src/workflow/forward_edges/progress.rs
+
+  - id: PO-VERUS-212
+    description: "Compatible loops sharing a step are strictly nested and containment composes"
+    verus: verification/verus/workflow_intervals.rs
+    production: crates/vb_core/src/workflow/loop_regions/interval.rs
+
+  - id: PO-VERUS-213
+    description: "An accepted use cannot exceed the hard ceiling through an intermediate declared cap"
+    verus: verification/verus/workflow_limits.rs
+    production: crates/vb_core/src/workflow/compile_limits.rs
+
+  - id: PO-VERUS-214
+    description: "Restored counts respect the saved cap and blob ceilings intersect across checks"
+    verus: verification/verus/workflow_bundle.rs
+    production: crates/vb_core/src/root_bundle/bundle_limits.rs
+
+  - id: PO-VERUS-215
+    description: "An unsorted sibling scan excludes every later lane and stays inside the owner and join"
+    verus: verification/verus/workflow_lanes.rs
+    production: crates/vb_core/src/workflow/lane_order.rs
+
+  - id: PO-VERUS-216
+    description: "Consistency is witnessed by both endpoints and valid lengths cannot admit negative values"
+    verus: verification/verus/workflow_input_bounds.rs
+    production: crates/vb_core/src/workflow/input_bounds.rs
+
+  - id: PO-VERUS-217
+    description: "Checked typed reads distribute over unions and successful constant writes preserve the first kind"
+    verus: verification/verus/workflow_facts.rs
+    production: crates/vb_core/src/workflow/slot_flow/fact_policy.rs
+
+  - id: PO-VERUS-218
+    description: "No sequence of commands can be accepted against a fixed completed or cancelled lifecycle state"
+    verus: verification/verus/workflow_lifecycle.rs
+    production: crates/vb_core/src/workflow/lifecycle_policy.rs
+
+  - id: PO-VERUS-219
+    description: "Foreach capacity respects every enclosing cap and sequential child peaks are order independent"
+    verus: verification/verus/workflow_peaks.rs
+    production: crates/vb_core/src/workflow/peak_policy.rs
+
+  - id: PO-VERUS-220
+    description: "Matched repeat checks cannot alias an endpoint and nonterminal error exits cannot reenter as handlers"
+    verus: verification/verus/workflow_loops.rs
+    production: crates/vb_core/src/workflow/loop_policy.rs
+
+  - id: PO-VERUS-221
+    description: "Profile detection cannot skip concurrent analysis when any inspected node is a start, lane end or join"
+    verus: verification/verus/workflow_profile.rs
+    production: crates/vb_core/src/workflow/profile_policy.rs
+
+  - id: PO-VERUS-222
+    description: "Alias ordering forbids repeated names across adjacent checks and source capacities compose"
+    verus: verification/verus/workflow_source.rs
+    production: crates/vb_core/src/workflow/source_policy.rs
+
+  - id: PO-VERUS-223
+    description: "A validated owner and join leave a distinct in-bounds continuation and branch targets remain distinguishable"
+    verus: verification/verus/workflow_targets.rs
+    production: crates/vb_core/src/workflow/target_policy.rs
+
+  - id: PO-VERUS-224
+    description: "A revisit before completion is rejected while a completed child can supply descendant taint"
+    verus: verification/verus/workflow_visit.rs
+    production: crates/vb_core/src/root_bundle/graph/visit_policy.rs
+
+  - id: PO-VERUS-225
+    description: "A child seeded and finished through the same mapping belongs to one owner and first-success joins wait for observation"
+    verus: verification/verus/workflow_scope.rs
+    production: crates/vb_core/src/workflow/scope_policy.rs
+
+  - id: PO-VERUS-226
+    description: "A required input may be omitted only with a unique validated default and every supplied keyword is supported"
+    verus: verification/verus/workflow_schema.rs
+    production: crates/vb_core/src/workflow/schema_policy.rs
+
+  - id: PO-VERUS-227
+    description: "Runtime secret acceptance implies pre-default acceptance and excludes missing, public and mismatched roots"
+    verus: verification/verus/workflow_secrets.rs
+    production: crates/vb_core/src/workflow/secret_policy.rs
+
+  - id: PO-VERUS-228
+    description: "A concurrent start and lane end cannot retry or publish an ordinary output before a linked join"
+    verus: verification/verus/workflow_pair.rs
+    production: crates/vb_core/src/workflow/pair_policy.rs
+
+  - id: PO-VERUS-229
+    description: "The accepted stack declaration bounds every observed depth and is attained for a nonempty program"
+    verus: verification/verus/workflow_stack.rs
+    production: crates/vb_core/src/workflow/stack_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs

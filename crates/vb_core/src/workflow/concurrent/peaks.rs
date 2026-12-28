@@ -114,12 +114,8 @@ fn lane_peak(
     };
     for child_owner in lane.children.iter() {
         let child_req = child_peak(current_owner, *child_owner, registry, peaks, seen)?;
-        if child_req.frames > result.frames {
-            result.frames = child_req.frames;
-        }
-        if child_req.groups > result.groups {
-            result.groups = child_req.groups;
-        }
+        result.frames = super::peak_policy::peak(result.frames, child_req.frames);
+        result.groups = super::peak_policy::peak(result.groups, child_req.groups);
     }
     Ok(result)
 }
@@ -168,11 +164,11 @@ fn group_count(
         }
         GroupMode::TogetherOrdered | GroupMode::FirstSuccess => {
             lane_peaks.iter().try_fold(0u64, |acc, p| {
-                acc.checked_add(u64::from(p.groups)).ok_or(overflow(owner))
+                super::peak_policy::accumulate(acc, u64::from(p.groups)).ok_or(overflow(owner))
             })
         }
     }?;
-    let total = payload.checked_add(1).ok_or(overflow(owner))?;
+    let total = super::peak_policy::accumulate(payload, 1).ok_or(overflow(owner))?;
     u16::try_from(total).map_err(|_| PeakError::GroupOverflow {
         owner,
         actual: total,
@@ -197,12 +193,8 @@ fn roots(
     };
     for region in regions {
         if let Some(req) = root_peak(region, peaks, seen)? {
-            if req.frames > result.frames {
-                result.frames = req.frames;
-            }
-            if req.groups > result.groups {
-                result.groups = req.groups;
-            }
+            result.frames = super::peak_policy::peak(result.frames, req.frames);
+            result.groups = super::peak_policy::peak(result.groups, req.groups);
         }
     }
     Ok(result)
@@ -217,7 +209,7 @@ fn root_peak(
     let idx = owner.as_usize();
     let s = seen.get(idx).ok_or(PeakError::InvalidLayout)?;
     let expected_seen = region.parent.is_some();
-    if *s != expected_seen {
+    if !super::peak_policy::accounted(*s, expected_seen) {
         return Err(PeakError::InvalidLayout);
     }
     let peak = peaks

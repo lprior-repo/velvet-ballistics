@@ -98,3 +98,28 @@ mod submission_policy;
 mod move_kernel;
 #[path = "../../crates/vb_runtime/src/shard/helpers/capacity.rs"]
 mod places;
+
+#[path = "../../crates/vb_core/src/workflow/forward_edges/progress.rs"]
+mod progress;
+#[path = "../../crates/vb_core/src/workflow/loop_regions/interval.rs"]
+mod interval;
+#[path = "../../crates/vb_core/src/workflow/compile_limits.rs"]
+mod compile_limits;
+#[path = "../../crates/vb_core/src/root_bundle/bundle_limits.rs"]
+mod bundle_limits;
+#[path = "../../crates/vb_core/src/workflow/lane_order.rs"]
+mod lane_order;
+#[path = "../../crates/vb_core/src/workflow/input_bounds.rs"]
+mod input_bounds;
+#[path = "../../crates/vb_core/src/workflow/peak_policy.rs"]
+mod peak_policy;
+#[path = "../../crates/vb_core/src/workflow/loop_policy.rs"]
+mod loop_policy;
+#[path = "../../crates/vb_core/src/workflow/source_policy.rs"]
+mod source_policy;
+#[path = "../../crates/vb_core/src/workflow/target_policy.rs"]
+mod target_policy;
+#[path = "../../crates/vb_core/src/workflow/scope_policy.rs"]
+mod scope_policy;
+#[path = "../../crates/vb_core/src/workflow/stack_policy.rs"]
+mod stack_policy;

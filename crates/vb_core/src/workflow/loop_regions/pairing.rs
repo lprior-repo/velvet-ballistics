@@ -70,8 +70,10 @@ pub(super) fn validate_region_relations(
     Ok(())
 }
 fn disjoint_or_nested(first: CompiledLoopRegion, second: CompiledLoopRegion) -> bool {
-    first.control < second.body
-        || second.control < first.body
-        || (first.body < second.body && second.control < first.control)
-        || (second.body < first.body && first.control < second.control)
+    super::interval::compatible(
+        first.body.get(),
+        first.control.get(),
+        second.body.get(),
+        second.control.get(),
+    )
 }

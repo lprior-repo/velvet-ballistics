@@ -829,3 +829,10 @@ path = "fuzz_targets/byte_flip_storage_codec.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "workflow_wire"
+path = "fuzz_targets/workflow_wire.rs"
+test = false
+doc = false
+bench = false
