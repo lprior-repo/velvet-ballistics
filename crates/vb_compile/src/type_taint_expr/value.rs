@@ -1,18 +1,13 @@
 use super::super::{Facts, ValueFact, ValueType};
 use super::MAX_TYPE_TAINT_DEPTH;
 use crate::ast::{AstMapEntry, AstValue};
-use vb_validate::type_taint::Taint;
-
 pub(in crate::type_taint) fn value_fact(value: &AstValue, facts: Option<&Facts<'_>>) -> ValueFact {
     value_fact_depth(value, facts, 0)
 }
 
 fn value_fact_depth(value: &AstValue, facts: Option<&Facts<'_>>, depth: usize) -> ValueFact {
     if depth > MAX_TYPE_TAINT_DEPTH {
-        return ValueFact {
-            value_type: ValueType::Any,
-            taint: Taint::Secret,
-        };
+        return ValueFact::secret(ValueType::Any);
     }
     let next_depth = depth.saturating_add(1);
     match value {
@@ -55,13 +50,14 @@ fn optional_object_fact_depth(
 
 pub(super) fn reference_fact(reference: &str, facts: Option<&Facts<'_>>) -> ValueFact {
     let Some(facts) = facts else {
-        return ValueFact::clean(ValueType::Any);
+        return ValueFact::secret(ValueType::Any);
     };
     let Some(body) = reference.strip_prefix('$') else {
         return ValueFact::clean(ValueType::Text);
     };
     let Some((root, tail)) = body.split_once('.') else {
-        return ValueFact::clean(ValueType::Any);
+        // An unresolved reference is not known to be public, so it must not be treated as clean.
+        return ValueFact::secret(ValueType::Any);
     };
     let (name, sub_path) = match tail.split_once('.') {
         Some((name, rest)) => (name, Some(rest)),
@@ -87,7 +83,8 @@ pub(super) fn reference_fact(reference: &str, facts: Option<&Facts<'_>>) -> Valu
             taint: fact.taint,
         },
         Some(fact) => fact,
-        None => ValueFact::clean(ValueType::Any),
+        // An unresolved root is not known to be public, so it must not be treated as clean.
+        None => ValueFact::secret(ValueType::Any),
     }
 }
 

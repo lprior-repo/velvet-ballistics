@@ -43,6 +43,32 @@ fn parse_workflow(source: &[u8]) -> Result<WorkflowAst, String> {
         .map_err(|errors| format!("parse_ast unexpectedly failed: {errors}"))
 }
 
+#[test]
+fn unresolved_reference_is_secret_tainted() {
+    let ast = WorkflowAst {
+        version: "velvet-ballistics/v1".into(),
+        name: "unknown_root".into(),
+        trigger: TriggerAst::Manual { mark: None },
+        inputs: Vec::new(),
+        vars: vec![AstMapEntry {
+            name: "value".into(),
+            value: AstValue::Reference("$unknown.value".into()),
+            mark: None,
+        }],
+        secrets: Vec::new(),
+        result: Vec::new(),
+        examples: Vec::new(),
+        steps: Vec::new(),
+        mark: None,
+    };
+    let facts = super::Facts::new(&ast);
+    let fact = facts.vars.get("value").copied();
+    assert_eq!(
+        fact.map(|value| value.taint),
+        Some(vb_validate::type_taint::Taint::Secret)
+    );
+}
+
 fn parse_ast_valid(source: &[u8]) -> Result<(), String> {
     let ast = parse_workflow(source)?;
     validate_workflow_ast(&ast).map_err(|e| format!("{e:?}"))
