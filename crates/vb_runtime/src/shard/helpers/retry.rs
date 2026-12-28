@@ -151,3 +151,23 @@ pub fn record_retry_attempt(
     *attempt = next;
     Ok(true)
 }
+
+#[cfg(all(test, not(kani)))]
+mod number_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn a_slot_names_a_limit_or_nothing(
+            near in -3_i64..70_000, any_number: i64,
+        ) {
+            for number in [near, any_number] {
+                let taken = retry_policy_attempts(&SlotValue::I64(number)).ok();
+                let expected = (0..=65_535).contains(&number).then_some(number);
+                prop_assert_eq!(taken.map(i64::from), expected);
+            }
+            prop_assert!(retry_policy_attempts(&SlotValue::Null).is_err());
+        }
+    }
+}

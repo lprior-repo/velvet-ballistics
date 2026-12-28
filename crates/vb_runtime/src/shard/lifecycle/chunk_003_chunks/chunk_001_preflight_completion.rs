@@ -179,6 +179,11 @@ pub(crate) fn validate_completion_taint(
     }
 }
 
+#[cfg(all(test, not(kani)))]
+mod number_tests {
+    include!("number_tests.rs");
+}
+
 #[cfg(any(test, kani))]
 mod completion_taint_checks {
     include!("completion_taint_checks.rs");

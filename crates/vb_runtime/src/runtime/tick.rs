@@ -207,3 +207,8 @@ fn tick_shard_shutdown(
     shard.drain_pending_and_shutdown()?;
     Ok(false)
 }
+
+#[cfg(all(test, not(kani)))]
+mod number_tests {
+    include!("number_tests.rs");
+}
