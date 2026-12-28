@@ -294,16 +294,3 @@ fn text_rendering_lists_each_semantic_change_with_its_category() -> TestResult {
     );
     Ok(())
 }
-
-#[test]
-fn workflow_diff_is_classified_as_a_storage_mode_command() {
-    use crate::args::{Command, OutputFormat};
-    use crate::mode_error::{CommandMode, command_mode};
-    let command = Command::WorkflowDiff {
-        workflow: PathBuf::from("new.yaml"),
-        against: None,
-        db: Some(PathBuf::from("journal")),
-        output: OutputFormat::Text,
-    };
-    assert_eq!(command_mode(&command), CommandMode::Storage);
-}

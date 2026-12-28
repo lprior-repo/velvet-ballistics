@@ -182,14 +182,6 @@ fn chrono_timestamp_boundaries_and_offsets() {
             .map(|t| (t.timestamp(), t.timestamp_subsec_nanos())),
         Some((-1, 999_000_000))
     );
-    assert_eq!(
-        UtcTimestamp::from_timestamp(-1, 999_999_999).map(|t| t.timestamp_millis()),
-        Some(-1)
-    );
-    assert_eq!(
-        UtcTimestamp::from_timestamp(59, 1_500_000_000).map(|t| t.timestamp_millis()),
-        Some(60_500)
-    );
     assert_eq!(UtcTimestamp::from_timestamp(58, 1_000_000_000), None);
     assert_eq!(UtcTimestamp::from_timestamp(59, 2_000_000_000), None);
     assert_eq!(UtcTimestamp::from_timestamp(-8_334_601_228_801, 0), None);

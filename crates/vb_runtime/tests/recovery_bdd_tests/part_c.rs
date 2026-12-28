@@ -913,7 +913,9 @@ fn verify_digests_at_workflow_source_only_level() -> proptest::test_runner::Test
     let result = verify_digests(
         &journal,
         run,
-        DigestVerificationRequest::workflow_source_only(source_digest),
+        DigestVerificationRequest::WorkflowSourceOnly {
+            expected_workflow_digest: source_digest,
+        },
     );
     proptest::prop_assert!(
         result.is_ok(),

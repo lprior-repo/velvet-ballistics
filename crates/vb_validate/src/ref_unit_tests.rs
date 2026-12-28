@@ -35,7 +35,7 @@ mod tests {
         assert!(tables.contains_input("user"));
         assert!(tables.contains_var("count"));
         assert!(tables.contains_secret("token"));
-        assert!(tables.contains_step_id("done"));
+        assert!(tables.step_index("done").is_some());
     }
 
     #[test]

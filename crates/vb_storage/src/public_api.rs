@@ -11,10 +11,6 @@ pub fn open_store(path: impl AsRef<std::path::Path>) -> Result<FjallJournal, Jou
     FjallJournal::open(path, None)
 }
 
-pub fn init_keyspaces(path: impl AsRef<std::path::Path>) -> Result<FjallJournal, JournalError> {
-    FjallJournal::open(path, None)
-}
-
 pub fn replay_journal(
     journal: &FjallJournal,
     run: vb_core::RunId,

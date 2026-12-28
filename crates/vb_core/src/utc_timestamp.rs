@@ -61,12 +61,6 @@ impl UtcTimestamp {
         self.nanos
     }
 
-    pub fn timestamp_millis(self) -> i64 {
-        self.seconds
-            .saturating_mul(1000)
-            .saturating_add(i64::from(self.nanos / 1_000_000))
-    }
-
     /// CLI rendering uses an explicit offset. Journal serialization uses Z.
     pub fn to_rfc3339(self) -> String {
         Render(self, 'T', "+00:00").to_string()

@@ -1,4 +1,4 @@
-name:fmt	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	42	eb57811bce7b0144
+name:fmt	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	38	cfd8ec4ac54e12b0
 name:expecting	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	2	ff98f4e59d68adac
 name:write_fraction	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	1	dac0a540975be2fc
 vb_runtime/error/	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	11	70e5d184b5fe082f
@@ -33,16 +33,15 @@ vb_core/engine/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_
 vb_core/engine/run_loop.rs	uncovered	-	-	the replay that this row used to name, engine::signals::tests::drive_budget_replays_tlc_consumption, was measured and never enters these functions	3	e27447d108ac70f3
 vb_core/engine/signals	bound	DriveBudget	engine::signals::tests::drive_budget_replays_tlc_consumption	-	2	511ac0198b08e4e6
 vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	10	8234ea5615aa485a
-vb_core/execution_lanes/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges, was measured and never enters these functions	23	cd95436423511472
 vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	14	963650b790d1a23f
 vb_core/frame/parts/impl_004_state_machines.rs	uncovered	-	-	no replay: the write test checks all 64 state pairs against a table in Rust and reads no row of StepState; the marks themselves are proved in verification/verus/frame_marks.rs	9	52078d07fa18dc9e
-vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	103	ac530596f2e964f2
+vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	64	277f4b152b272bd9
 vb_core/value_store/	uncovered	-	-	the replay that this row used to name, frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges, was measured and never enters these functions	19	9bc8198b5ad4021a
 vb_http/decode/	uncovered	-	-	no replay: the framing test reads no row of HttpBody	19	9474b50400b35f08
 vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	2	ac134f36e0283a26
-vb_ipc/client/	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	11	13c1b64d7d90e2c2
+vb_ipc/client/	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	9	1e647ddfdb098083
 vb_ipc/frame.rs	uncovered	-	-	the replay that this row used to name, commands::header_model::header_model_replays_tlc_precedence, was measured and never enters these functions	6	e997e0279f59132f
-vb_ipc/server/dispatch.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	0f8cb3e4ae033597
+vb_ipc/server/dispatch.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	3	41a22fdd55d642eb
 vb_ipc/server/handlers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	14	6ffad963a4d81df0
 vb_ipc/server/helpers/	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	6d2566472dfe0f96
 vb_ipc/server/mod.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	469004fe996176ec
@@ -72,7 +71,6 @@ vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive
 vb_runtime/primitives/body_entry.rs	uncovered	-	-	the replay that this row used to name, engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges, was measured and never enters these functions	2	36560e4fc036cff1
 vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
 vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
-vb_runtime/primitives/retry.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	3	d8789fe09367dbdc
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
 vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	19	273525fc6f4789f6
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
@@ -141,7 +139,6 @@ vb_runtime/action_queue/	uncovered	-	-	no model of the completion queue	4	1b3370
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
 vb_runtime/models/loom/	excluded	-	-	verification harness, proof kernel or test support compiled out of the shipped runtime	11	28bfe0b34b3aaa16
 vb_runtime/quota.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	7	5134c03ef7d838ea
-vb_storage/artifacts.rs	uncovered	-	-	no model: a direct write of one keyspace	1	0fdd4b715fa9b7d2
 vb_storage/blobs.rs	uncovered	-	-	no model: a direct write of one keyspace	2	d124a5f6b68c957e
 vb_storage/headers.rs	uncovered	-	-	no model: a direct write of one keyspace	1	9a65d424a87a4236
 vb_storage/indexes.rs	uncovered	-	-	no model: a direct write of one keyspace	4	6484ce24d3cccd12

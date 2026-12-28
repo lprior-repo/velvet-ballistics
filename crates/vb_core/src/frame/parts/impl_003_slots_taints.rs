@@ -79,47 +79,6 @@ impl RunFrame {
             .and_then(|cell| cell.taint())
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn find_handle_taint(&self, value: &SlotValue) -> CoreResult<Taint> {
-        match value {
-            SlotValue::Object(id) => {
-                let mut idx = 0usize;
-                while idx < usize::from(self.slot_count) {
-                    if let Some(SlotValue::Object(vid)) =
-                        self.cells.get(idx).and_then(|cell| cell.value_ref())
-                        && *vid == *id
-                    {
-                        return self.cells.get(idx).and_then(|cell| cell.taint()).ok_or(
-                            CoreError::InternalInvariantViolation {
-                                reason: "taint_slots_diverged".into(),
-                            },
-                        );
-                    }
-                    idx = idx.saturating_add(1);
-                }
-                Ok(Taint::Clean)
-            }
-            SlotValue::List(id) => {
-                let mut idx = 0usize;
-                while idx < usize::from(self.slot_count) {
-                    if let Some(SlotValue::List(vid)) =
-                        self.cells.get(idx).and_then(|cell| cell.value_ref())
-                        && *vid == *id
-                    {
-                        return self.cells.get(idx).and_then(|cell| cell.taint()).ok_or(
-                            CoreError::InternalInvariantViolation {
-                                reason: "taint_slots_diverged".into(),
-                            },
-                        );
-                    }
-                    idx = idx.saturating_add(1);
-                }
-                Ok(Taint::Clean)
-            }
-            _ => Ok(Taint::Clean),
-        }
-    }
-
     pub fn write_taint(&mut self, slot: SlotIdx, taint: Taint) -> CoreResult<()> {
         let cell = self.cells.get_mut(slot.as_usize());
         let initialized = cell.as_ref().map(|cell| cell.is_initialized());

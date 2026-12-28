@@ -7,9 +7,10 @@ use std::collections::BTreeSet;
 use vb_core::{CapabilitySet, RunId, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 use vb_storage::records::{RunHeaderRecord, RunHeaderStatus};
 use vb_storage::recovery::recover::{
-    check_workflow_source_digest, recover_all_incomplete_runs, recover_run_admission,
-    recover_runtime_frame_seed, recover_runtime_summary, recover_runtime_summary_with_expected,
+    check_workflow_source_digest, recover_all_incomplete_runs, recover_runtime_frame_seed,
+    recover_runtime_summary, recover_runtime_summary_with_expected,
 };
+use vb_storage::recovery::replay::recover_run_admission_from_events;
 use vb_storage::recovery::types::{RecoveryHydration, RecoveryTerminalState, RunSnapshot};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent, constants::DIGEST_BYTES};
 
@@ -177,7 +178,7 @@ fn recover_run_admission_finds_pre_snapshot_admission_event()
     journal.append_journaled(&step_started(run, 2, 0))?;
     journal.put_snapshot(&make_snapshot(run, 2, wf))?;
 
-    let admission = recover_run_admission(&journal, run)?
+    let admission = recover_run_admission_from_events(&journal.events_for_run_full(run)?)
         .ok_or("expected Some(RecoveredRunAdmission), got None")?;
     try_assert_eq!(admission.run_id, run)?;
     try_assert_eq!(admission.artifact_digest, artifact)?;

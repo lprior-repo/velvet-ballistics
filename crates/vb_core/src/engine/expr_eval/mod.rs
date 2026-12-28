@@ -27,3 +27,7 @@ mod tests;
 
 #[cfg(test)]
 mod taint_tests;
+
+#[cfg(test)]
+#[path = "../../replay/ops/tests.rs"]
+mod replay_tests;

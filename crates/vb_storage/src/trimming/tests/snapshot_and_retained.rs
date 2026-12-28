@@ -117,7 +117,7 @@ fn latest_durable_snapshot_seq_rejects_overlong_snapshot_key() -> crate::test_as
 }
 
 #[test]
-fn compute_retained_terminal_runs_matches_per_run_check() -> crate::test_assertions::TestResult {
+fn retention_check_blocks_only_the_newest_terminal_runs_per_workflow() -> crate::test_assertions::TestResult {
     use vb_core::WorkflowId;
 
     let (_temp, journal) = temp_journal()?;
@@ -145,86 +145,13 @@ fn compute_retained_terminal_runs_matches_per_run_check() -> crate::test_asserti
         retain_last_n_terminal: 2,
         ..TrimPolicy::default()
     };
-    let retained = journal.compute_retained_terminal_runs(&policy)?;
-
-    check_condition!(retained.contains(&RunId::new(0xA002)));
-    check_condition!(retained.contains(&RunId::new(0xA003)));
-    check_condition!(
-        !retained.contains(&RunId::new(0xA001)),
-        "oldest workflow-A run must not be retained"
-    );
-    check_condition!(retained.contains(&RunId::new(0xB001)));
+    for retained in [0xA002, 0xA003, 0xB001].map(RunId::new) {
+        let result = journal.check_retention_policy(retained, &policy);
+        check_condition!(
+            matches!(result, Err(TrimError::RetentionPolicyBlocks { run }) if run == retained),
+            "one of the newest terminal runs must be retained, got {result:?}"
+        );
+    }
+    journal.check_retention_policy(RunId::new(0xA001), &policy)?;
     Ok(())
-}
-
-#[test]
-fn compute_retained_terminal_runs_empty_when_retention_zero() -> crate::test_assertions::TestResult
-{
-    let (_temp, journal) = temp_journal()?;
-
-    let policy = TrimPolicy {
-        retain_last_n_terminal: 0,
-        ..TrimPolicy::default()
-    };
-    let retained = journal.compute_retained_terminal_runs(&policy)?;
-    check_condition!(
-        retained.is_empty(),
-        "zero retention policy must yield empty set without scanning"
-    );
-    Ok(())
-}
-
-#[test]
-fn retained_terminal_runs_top_n_pure_helper_picks_newest_per_workflow() {
-    let workflow_a = WorkflowId::new(0xA_AAAAA);
-    let workflow_b = WorkflowId::new(0xB_BBBBB);
-
-    let mut by_workflow: std::collections::BTreeMap<WorkflowId, Vec<(RunId, u64)>> =
-        std::collections::BTreeMap::new();
-    by_workflow.insert(
-        workflow_a,
-        vec![
-            (RunId::new(0xA_0001), 100),
-            (RunId::new(0xA_0002), 300),
-            (RunId::new(0xA_0003), 200),
-        ],
-    );
-    by_workflow.insert(
-        workflow_b,
-        vec![(RunId::new(0xB_0001), 50), (RunId::new(0xB_0002), 75)],
-    );
-
-    let retained = FjallJournal::retained_terminal_runs_top_n(by_workflow, 1);
-    assert_eq!(retained.len(), 2, "one per workflow");
-    assert!(retained.contains(&RunId::new(0xA_0002)));
-    assert!(retained.contains(&RunId::new(0xB_0002)));
-    assert!(!retained.contains(&RunId::new(0xA_0001)));
-    assert!(!retained.contains(&RunId::new(0xA_0003)));
-    assert!(!retained.contains(&RunId::new(0xB_0001)));
-}
-
-#[test]
-fn retained_terminal_runs_top_n_pure_helper_zero_yields_empty() {
-    let workflow_a = WorkflowId::new(0xA_AAAAA);
-    let mut by_workflow: std::collections::BTreeMap<WorkflowId, Vec<(RunId, u64)>> =
-        std::collections::BTreeMap::new();
-    by_workflow.insert(
-        workflow_a,
-        vec![(RunId::new(0xA_0001), 100), (RunId::new(0xA_0002), 200)],
-    );
-    let retained = FjallJournal::retained_terminal_runs_top_n(by_workflow, 0);
-    assert!(retained.is_empty(), "zero retention must short-circuit");
-}
-
-#[test]
-fn retained_terminal_runs_top_n_pure_helper_top_n_larger_than_set_keeps_all() {
-    let workflow_a = WorkflowId::new(0xA_AAAAA);
-    let mut by_workflow: std::collections::BTreeMap<WorkflowId, Vec<(RunId, u64)>> =
-        std::collections::BTreeMap::new();
-    by_workflow.insert(
-        workflow_a,
-        vec![(RunId::new(0xA_0001), 100), (RunId::new(0xA_0002), 200)],
-    );
-    let retained = FjallJournal::retained_terminal_runs_top_n(by_workflow, 10);
-    assert_eq!(retained.len(), 2, "top-N larger than set keeps all");
 }

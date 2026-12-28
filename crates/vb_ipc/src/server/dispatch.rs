@@ -13,15 +13,6 @@ pub fn serve_ipc(
     server.poll_once(runtime, timeout)
 }
 
-pub fn serve_ipc_with_resolver(
-    server: &mut IpcServer,
-    runtime: &mut Runtime,
-    timeout: Option<std::time::Duration>,
-    resolver: Option<&mut dyn WorkflowResolver>,
-) -> Result<bool, IpcServerError> {
-    server.poll_once_with_resolver(runtime, timeout, resolver)
-}
-
 use super::handlers::runs::handle_socket_submit;
 use super::handlers::{
     handle_answer_ask, handle_cancel_run, handle_complete_action, handle_fail_action,
@@ -139,45 +130,6 @@ mod tests {
         let mut runtime = make_runtime()?;
         server.set_test_poll_once_result(Err(IpcServerError::TooManyClients));
         let result = serve_ipc(&mut server, &mut runtime, Some(Duration::ZERO));
-        proptest::prop_assert!(matches!(result, Err(IpcServerError::TooManyClients)));
-        Ok(())
-    }
-
-    #[test]
-    fn serve_ipc_with_resolver_forwards_to_poll_once_with_resolver()
-    -> proptest::test_runner::TestCaseResult {
-        let path = temp_socket_path("resolver");
-        let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path)?;
-        let mut runtime = make_runtime()?;
-        server.set_test_poll_once_result(Ok(true));
-        let result = serve_ipc_with_resolver(&mut server, &mut runtime, Some(Duration::ZERO), None);
-        proptest::prop_assert_eq!(result, Ok(true));
-        Ok(())
-    }
-
-    #[test]
-    fn serve_ipc_with_resolver_returns_false_when_server_should_shutdown()
-    -> proptest::test_runner::TestCaseResult {
-        let path = temp_socket_path("resolver_shutdown");
-        let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path)?;
-        let mut runtime = make_runtime()?;
-        server.set_test_poll_once_result(Ok(false));
-        let result = serve_ipc_with_resolver(&mut server, &mut runtime, Some(Duration::ZERO), None);
-        proptest::prop_assert_eq!(result, Ok(false));
-        Ok(())
-    }
-
-    #[test]
-    fn serve_ipc_with_resolver_propagates_poll_once_errors() -> proptest::test_runner::TestCaseResult
-    {
-        let path = temp_socket_path("resolver_error");
-        let _cleanup = CleanupPath(&path);
-        let mut server = IpcServer::bind(&path)?;
-        let mut runtime = make_runtime()?;
-        server.set_test_poll_once_result(Err(IpcServerError::TooManyClients));
-        let result = serve_ipc_with_resolver(&mut server, &mut runtime, Some(Duration::ZERO), None);
         proptest::prop_assert!(matches!(result, Err(IpcServerError::TooManyClients)));
         Ok(())
     }

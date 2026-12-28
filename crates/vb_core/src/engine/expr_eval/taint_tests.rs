@@ -67,17 +67,6 @@ fn evaluate(
             store,
             ExprIdx::new(0),
         )?),
-        1 => {
-            let mut stack =
-                crate::replay::ReplayExprStack::new(64).map_err(|e| format!("{e:?}"))?;
-            let mut taint = Taint::Clean;
-            let program = plan.expression(ExprIdx::new(0)).ok_or("expression")?;
-            for op in &program.ops {
-                crate::replay::ops::eval_replay_op(plan, run, store, *op, &mut stack, &mut taint)
-                    .map_err(|e| format!("{e:?}"))?;
-            }
-            Ok((stack.pop().map_err(|e| format!("{e:?}"))?, taint))
-        }
         _ => {
             let mut frame = run.clone();
             let node = plan.node(StepIdx::ZERO).ok_or("node")?;
@@ -177,10 +166,6 @@ fn core_append_preserves_operand_and_old_item_taints() -> TestResult {
     append_contract(0)
 }
 #[test]
-fn standalone_replay_append_preserves_operand_and_old_item_taints() -> TestResult {
-    append_contract(1)
-}
-#[test]
 fn public_replay_append_preserves_operand_and_old_item_taints() -> TestResult {
     append_contract(2)
 }
@@ -194,7 +179,7 @@ fn arithmetic_operand_taint_does_not_include_unconsumed_list_root() -> TestResul
         ExprOp::Add,
         ExprOp::Append,
     ])?;
-    for backend in 0..3 {
+    for backend in [0, 2] {
         let mut store = ValueStore::new();
         let old = store.insert_list(Box::from([]))?;
         let mut run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 4)?;
@@ -242,10 +227,6 @@ fn clean_append_secret(backend: u8) -> TestResult {
 #[test]
 fn core_clean_append_preserves_new_secret_operand() -> TestResult {
     clean_append_secret(0)
-}
-#[test]
-fn standalone_clean_append_preserves_new_secret_operand() -> TestResult {
-    clean_append_secret(1)
 }
 #[test]
 fn public_replay_clean_append_preserves_new_secret_operand() -> TestResult {
