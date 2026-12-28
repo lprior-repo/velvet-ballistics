@@ -1,27 +1,25 @@
 #![forbid(unsafe_code)]
 
-use crate::codec::header::decode_record_header;
-use crate::constants::{CURRENT_SCHEMA_VERSION, MAGIC_WORKFLOW_SOURCE, RECORD_HEADER_BYTES};
+use crate::codec::header::validate_magic_and_schema;
+use crate::constants::{CURRENT_SCHEMA_VERSION, MAGIC_WORKFLOW_SOURCE};
 use crate::error::JournalError;
+use core::mem::ManuallyDrop;
 
 fn check_magic(found: u32, expected: u32) {
-    let mut bytes = [0; RECORD_HEADER_BYTES];
-    bytes[..4].copy_from_slice(&found.to_le_bytes());
-    // A future version witnesses successful magic validation without depending on the CRC.
+    // A future version witnesses successful magic validation before schema refusal.
     let version = CURRENT_SCHEMA_VERSION + 1;
-    bytes[4..6].copy_from_slice(&version.to_le_bytes());
-    let result = decode_record_header(&bytes, expected, u32::MAX);
+    let result = ManuallyDrop::new(validate_magic_and_schema(found, expected, version));
     if found == expected {
         assert!(
-            matches!(result, Err(JournalError::UnsupportedSchemaVersion {version: v}) if v == version)
+            matches!(*result, Err(JournalError::UnsupportedSchemaVersion {version: v}) if v == version)
         );
     } else {
-        assert!(matches!(result, Err(JournalError::BadMagic {found: actual}) if actual == found));
+        assert!(matches!(*result, Err(JournalError::BadMagic {found: actual}) if actual == found));
     }
 }
 
-// Every input fails at the magic or schema check. Fixed-size field reads
-// and these flat errors need no iteration or recursive error cleanup.
+// Every input fails at the magic or schema check. The scalar inputs
+// and flat errors need no iteration or recursive error cleanup.
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_record_magic_rejects_wrong_magic() {

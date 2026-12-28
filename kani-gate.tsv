@@ -389,6 +389,11 @@ vb_storage	kani_admission::submit_artifact_with_contracts_kani	64.45	no	default
 vb_storage	kani_admission::verification_proof_all_claim_flags_unconditional	95.12	no	default
 vb_storage	kani_admission::verification_proof_digest_binding	105.13	no	default
 vb_storage	kani_admission::verification_proof_digest_binding_relaxed	107.38	no	default
+vb_storage	kani_codec::kani_bad_magic_bytes	2.35	no	default
+vb_storage	kani_codec::kani_truncated_header_30_bytes	48.817	no	default
+vb_storage	kani_codec::kani_truncated_header_59_bytes	48.727	no	default
+vb_storage	kani_codec::kani_truncated_header_zero_bytes	48.355	no	default
+vb_storage	kani_codec::kani_wrong_magic_any_value	3.183	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_all_match	122.11	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_empty	142.09	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no	default
@@ -443,6 +448,15 @@ vb_storage	kani_record_kind::check_runkilled_zero_attempt_invalid	286.24	no	defa
 vb_storage	kani_record_kind::check_runkilled_zero_run_invalid	201.46	no	default
 vb_storage	kani_record_kind::check_unknown_kind_rejected	387.1	no	default
 vb_storage	kani_record_kind::check_wait_resolved_kind_id	74.02	no	default
+vb_storage	kani_record_magic::kani_record_magic_accepts_correct_magic	3.933	no	default
+vb_storage	kani_record_magic::kani_record_magic_rejects_all_ones	2.276	no	default
+vb_storage	kani_record_magic::kani_record_magic_rejects_wrong_magic	3.89	no	default
+vb_storage	kani_record_magic::kani_record_magic_rejects_zero	2.225	no	default
+vb_storage	kani_record_payload_len::kani_record_payload_len_exactly_at_max	2.793	no	default
+vb_storage	kani_record_payload_len::kani_record_payload_len_exactly_over_max	2.687	no	default
+vb_storage	kani_record_payload_len::kani_record_payload_len_exceeds_max	3.345	no	default
+vb_storage	kani_record_payload_len::kani_record_payload_len_rejects_nonzero_when_max_zero	2.89	no	default
+vb_storage	kani_record_payload_len::kani_record_payload_len_within_max	2.614	no	default
 vb_storage	kani_record_schema::kani_record_schema_accepts_current_version	1.144	no	default
 vb_storage	kani_record_schema::kani_record_schema_rejects_future_version	3.9	no	default
 vb_storage	kani_record_schema::kani_record_schema_rejects_old_version	3.299	no	default

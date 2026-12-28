@@ -1,8 +1,13 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
+use core::mem::ManuallyDrop;
+
 use crate::{
-    codec::decode_record_header,
+    codec::{
+        decode_record_header,
+        header::{record_header_bytes, validate_magic_and_schema},
+    },
     constants::{CRC_OFFSET, CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES},
     error::JournalError,
 };
@@ -12,55 +17,61 @@ const EXPECTED_MAGIC: u32 = 0x5642_4A45;
 
 // Truncation, bad magic and incompatible schema all fail before the CRC.
 // These paths only use fixed-size reads and return flat errors, so a single
-// unwind suffices even though other JournalError variants own recursive data.
+// unwind suffices. Only scalar errors are possible here. Do not pull the
+// recursive drop glue of unrelated errors into the verification condition.
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_truncated_header_zero_bytes() {
     let header: &[u8] = &[];
-    let result = decode_record_header(header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(result, Err(JournalError::UnexpectedEof)));
+    let result = ManuallyDrop::new(record_header_bytes(header));
+    assert!(matches!(*result, Err(JournalError::UnexpectedEof)));
 }
 
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_truncated_header_30_bytes() {
     let header: [u8; 30] = kani::any();
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(result, Err(JournalError::UnexpectedEof)));
+    let result = ManuallyDrop::new(record_header_bytes(&header));
+    assert!(matches!(*result, Err(JournalError::UnexpectedEof)));
 }
 
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_truncated_header_59_bytes() {
     let header: [u8; 59] = kani::any();
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(result, Err(JournalError::UnexpectedEof)));
+    let result = ManuallyDrop::new(record_header_bytes(&header));
+    assert!(matches!(*result, Err(JournalError::UnexpectedEof)));
 }
 
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_bad_magic_bytes() {
-    let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    header[0..4].copy_from_slice(&0xDEADBEEFu32.to_le_bytes());
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(result, Err(JournalError::BadMagic { .. })));
+    let found = u32::from_le_bytes([0xef, 0xbe, 0xad, 0xde]);
+    let result = ManuallyDrop::new(validate_magic_and_schema(
+        found,
+        EXPECTED_MAGIC,
+        kani::any(),
+    ));
+    assert!(matches!(
+        *result,
+        Err(JournalError::BadMagic { found: 0xDEADBEEF })
+    ));
 }
 
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_wrong_magic_any_value() {
-    let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    let wrong_magic: u32 = kani::any();
-    if wrong_magic == EXPECTED_MAGIC {
-        return;
+    let found: u32 = kani::any();
+    if found != EXPECTED_MAGIC {
+        let result = ManuallyDrop::new(validate_magic_and_schema(
+            found,
+            EXPECTED_MAGIC,
+            CURRENT_SCHEMA_VERSION,
+        ));
+        assert!(
+            matches!(*result, Err(JournalError::BadMagic { found: actual }) if actual == found)
+        );
     }
-    header[0..4].copy_from_slice(&wrong_magic.to_le_bytes());
-    header[4..6].copy_from_slice(&CURRENT_SCHEMA_VERSION.to_le_bytes());
-    header[6..8].copy_from_slice(&10u16.to_le_bytes());
-    header[8..12].copy_from_slice(&60u32.to_le_bytes());
-    header[12..16].copy_from_slice(&0u32.to_le_bytes());
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(result, Err(JournalError::BadMagic { .. })));
 }
 
 #[kani::proof]
