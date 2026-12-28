@@ -45,7 +45,7 @@ impl RunFrame {
             Room::Lanes(lanes) => Ok(lanes),
             Room::OverLimit => Err(CoreError::ParallelLimitExceeded { limit }),
             Room::Overflow => Err(CoreError::InternalInvariantViolation {
-                reason: "parallel_in_flight overflow".into(),
+                reason: crate::errors::InvariantKind::ParallelInFlightOverflow,
             }),
         }
     }
@@ -58,7 +58,7 @@ impl RunFrame {
     pub fn sub_parallel_in_flight(&mut self, count: u16) -> CoreResult<()> {
         self.parallel_in_flight = parallel_capacity::leave(self.parallel_in_flight, count).ok_or(
             CoreError::InternalInvariantViolation {
-                reason: "parallel_in_flight underflow".into(),
+                reason: crate::errors::InvariantKind::ParallelInFlightUnderflow,
             },
         )?;
         Ok(())
