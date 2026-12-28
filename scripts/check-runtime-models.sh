@@ -707,11 +707,16 @@ INVARIANTS TypeOK NoCommandIsLost NoRowIsLost AllRanWhenStopped
 PROPERTY Stops
 CFG
 
+check_model ClientAdmission 21 14 vb_ipc/tests/fixtures/client_admission.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RejectionRecorded Placement TokenOrder
+CFG
+
 check_model ConnectionLifecycle 7729 2696 vb_ipc/tests/fixtures/connection_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS Peers = {p1, p2, p3} Table = 2 Limit = 2
 INVARIANTS TypeOK FrameBounded HeardBeforeDisplaced
-PROPERTIES NobodyTurnedAway TakenIn
+PROPERTIES NobodyTurnedAway TakenIn AskPending
 CFG
 
 check_model ValueLedger 11731 2746 vb_runtime/tests/fixtures/value_ledger.txt <<'CFG'
@@ -981,6 +986,16 @@ check_mutant ServeTurn FlushBoundary 'skip final batch' 's/OTHER -> 65/OTHER -> 
 check_mutant ServeTurn TickBetweenFlushes 'tick despite first refusal' 's/THEN 1 ELSE 0/THEN 0 ELSE 0/'
 check_mutant PrepareRuntime KeepAvailable 'forget earlier workflow names' 's/installed \\cup ({name}/({name}/'
 check_mutant PrepareRuntime OnlyRequestedAndPresent 'install absent requirements' 's/({name} \\cap {"present"})/{name}/'
+check_mutant ClientAdmission RejectionRecorded 'rejection is not counted' \
+    "s/rejected' = 1/rejected' = 0/"
+check_mutant ClientAdmission RejectionRecorded 'registration error is lost' \
+    "s/error' = reason/error' = \"None\"/"
+check_mutant ClientAdmission Placement 'failed registration restores a displaced client' \
+    '/displaced.* = IF/s/THEN 1/THEN (IF fault = "Ok" THEN 1 ELSE 0)/'
+check_mutant ClientAdmission TokenOrder 'poll failure refunds the consumed token' \
+    '/advanced.* = IF/s/fault = "Overflow"/fault # "Ok"/'
+check_mutant ConnectionLifecycle AskPending 'one frame marks every peer pending' \
+    's/asked EXCEPT !\[p\] = TRUE/q \\in Peers |-> TRUE/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \

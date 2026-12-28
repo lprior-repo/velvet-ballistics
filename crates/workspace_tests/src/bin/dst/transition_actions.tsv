@@ -6,10 +6,11 @@ AdmissionPrefix	Append1
 AdmissionStock	Take
 AskLifecycle	Answer
 AttemptTracking	ScheduleAction
+ClientAdmission	Step
 CollectDrive	Progress
 CollectRestore	Step
 CompletionWatermark	Complete
-ConnectionLifecycle	Server
+ConnectionLifecycle	Ask
 ControlInventory	RouteStep
 CoreResume	Resolve
 CoreSignal	Step
@@ -40,6 +41,7 @@ JournalQueue	Flush
 LaneRearm	Advance
 ListenerAccept	Accept
 LoopDrive	Step
+MemoryIngress	Step
 OwnedActivation	Service
 ParallelDrive	Step
 PendingTicket	Scan
