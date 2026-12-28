@@ -247,11 +247,7 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
         });
         let results = traced(|event| matches!(event, TraceEvent::ActionCompleted { run: RUN, .. }));
         assert_eq!(failures, usize::from(op == "fail"), "{op}");
-        assert_eq!(
-            results,
-            usize::from(matches!(op, "complete" | "refuse-end")),
-            "{op}"
-        );
+        assert_eq!(results, usize::from(matches!(op, "complete" | "refuse-end")), "{op}");
         let seen = observe(&server, reply)?;
         Ok((server, seen))
     })
