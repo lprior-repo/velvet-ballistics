@@ -110,7 +110,7 @@ fn boundary(
     seq: EventSeq,
 ) -> Result<RecoveredRunBoundary, &'static str> {
     use RecoveredRunBoundary as B;
-    let timer = RecoveredTimerSuspension::new(step, seq);
+    let timer = RecoveredTimerSuspension::new(step, seq, None);
     Ok(match kind {
         0 => B::none(),
         1 => B::from_pending_action(RecoveredPendingActionTicket::new(

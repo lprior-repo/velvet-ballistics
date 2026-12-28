@@ -47,14 +47,15 @@ const RESTORE: &str = "
     fn restore_recovered_timer(
         &mut self,
         run: RunId,
-        step: StepIdx,
-        boundary_seq: vb_storage::EventSeq,
+        boundary: crate::recovery::RecoveredTimerSuspension,
         kind: PendingTimerKind,
     ) -> RuntimeResult<()> {
+        let step = boundary.step();
         let deadline = match self.run_state_get(run) {
-            Some(state) => awaiting_deadline(state, step),
+            Some(state) => recovered_awaiting_deadline(state, step, boundary.deadline_unix_ms()),
             None => return Err(RuntimeError::RunNotFound),
         };
+        let boundary_seq = boundary.boundary_seq();
         let generation = crate::shard::timer_authority::journal_generation(boundary_seq.get(), 0)
             .ok_or(RuntimeError::InvalidTimerFire)?;
         self.install_scheduled_timer(

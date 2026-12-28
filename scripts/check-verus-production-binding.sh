@@ -248,6 +248,8 @@ verify_kernel run_lifetime vb_core/src/budget/lifetime.rs vb_core/src/budget/lif
     lifetime_kernel::deadline lifetime_kernel::is_over first_overdue
 verify_kernel queue_depth vb_runtime/src/shard/mod.rs vb_runtime/src/shard/queue_depth.rs \
     queue_depth::tighter queue_depth::one_more queue_depth::one_less serve order
+verify_kernel await_deadline vb_runtime/src/shard/mod.rs vb_runtime/src/shard/await_deadline.rs \
+    await_deadline::due_at await_deadline::remaining_ms restart_keeps_the_deadline two_restarts_do_not_add_up any_clock_is_bounded
 verify_kernel recovered_attempt vb_runtime/src/runtime/recovery_product.rs vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
     attempt_kernel::first attempt_kernel::follow attempt_kernel::settled attempt_kernel::grant attempt_kernel::run_on attempt_kernel::complete read
 verify_kernel generation_range vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_range.rs \

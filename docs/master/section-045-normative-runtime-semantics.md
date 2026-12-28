@@ -170,7 +170,7 @@ Runtime engine extends `AwaitingAction` to carry `ActionTicket { run, step, seq,
 | Slots written | None |
 | Taint | None |
 | StepState | Pending → Running → Waiting |
-| Journal | WaitScheduled |
+| Journal | SuspensionDeadline, WaitScheduled |
 | Suspension | Returns `AwaitingWait` |
 | Next pc | No change |
 | Resource checks | Budget consumed |
@@ -185,11 +185,11 @@ Runtime engine extends `AwaitingAction` to carry `ActionTicket { run, step, seq,
 | Slots written | None |
 | Taint | None |
 | StepState | Pending → Running → Waiting |
-| Journal | WaitScheduled |
+| Journal | SuspensionDeadline, WaitScheduled (both only with a timeout) |
 | Suspension | Returns `AwaitingWait` |
 | Next pc | No change |
 | Resource checks | Budget consumed |
-| Errors | `TypeMismatch` if event or timeout is not numeric |
+| Errors | `TypeMismatch` if event or timeout is not numeric. The compiler refuses a wait on an event without a timeout: no command delivers an event yet, so it would never end |
 | Resume | Timer fire marks step Succeeded, sets pc to `node.next` |
 
 #### Ask { prompt: SlotIdx, timeout_slot: Option<SlotIdx> }
@@ -200,7 +200,7 @@ Runtime engine extends `AwaitingAction` to carry `ActionTicket { run, step, seq,
 | Slots written | None at suspension; answer written on AskResume |
 | Taint | None at suspension |
 | StepState | Pending → Running → Asking |
-| Journal | AskScheduled |
+| Journal | SuspensionDeadline (only with a timeout), AskScheduled |
 | Suspension | Returns `AwaitingAsk` |
 | Next pc | No change |
 | Resource checks | Budget consumed |

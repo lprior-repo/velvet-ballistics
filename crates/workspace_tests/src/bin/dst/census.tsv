@@ -95,7 +95,7 @@ vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::con
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	3	92ee68c808870b38
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	143	8a2f7603fdbc5b9c
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	142	d3b7f9952d1149f1
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	19	865919615ccb39ef

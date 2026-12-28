@@ -70,6 +70,9 @@ impl Shard {
         if !register_timer && kind != PendingTimerKind::Ask {
             return Ok((None, None));
         }
+        if register_timer && let Some(deadline) = self.awaiting_deadline_event(run, state, step) {
+            Self::push_drive_journal_event(journal_events, deadline)?;
+        }
         let boundary_seq = if kind == PendingTimerKind::Ask {
             Some(self.ask_boundary_sequence(run, journal_events.len())?)
         } else {

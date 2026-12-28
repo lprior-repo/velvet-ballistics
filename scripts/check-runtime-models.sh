@@ -367,7 +367,7 @@ INVARIANT Integrity
 PROPERTY Progress
 CFG
 
-check_model JournalProjection 148 111 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
+check_model JournalProjection 152 114 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK ProjectionPrefix RunOutcomeEndsTheRun
 PROPERTY Progress
@@ -573,6 +573,15 @@ SPECIFICATION Spec
 CONSTANT Patience = 8
 INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
+CFG
+
+check_model WaitDeadline 4184 1672 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Full = {0, 1, 3}
+    MaxStep = 2
+INVARIANTS TypeOK DeadlineKept NeverPastFullLength
+PROPERTIES Overdue Reached
 CFG
 
 check_model ShutdownDrain 372 291 vb_runtime/tests/fixtures/shutdown_drain.txt <<'CFG'
@@ -806,6 +815,10 @@ check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch uses up t
     "s/^Refuse(op, enabled) == \/\\\\ enabled/Refuse(op, enabled) == \/\\\\ enabled \/\\\\ due' = FALSE/; s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ UNCHANGED <<phase, attempt, rows>> \/\\\\ Step(op)/"
 check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
     "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = FALSE/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
+    's/^Armed == IF ~dated THEN full/Armed == IF TRUE THEN full/'
+check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
+    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

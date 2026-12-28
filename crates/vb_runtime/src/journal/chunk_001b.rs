@@ -30,6 +30,7 @@ impl RuntimeJournalEvent {
             | ActionCompletedEnvelope { ticket, .. }
             | ActionAbandoned { ticket } => ticket.run,
             WaitScheduled { run, .. } | WaitResolved { run, .. } => *run,
+            SuspensionDeadline { run, .. } => *run,
             AskScheduled { run, .. } | AskAnswered { run, .. } | AskTimedOut { run, .. } => *run,
             SlotWritten { run, .. } => *run,
             Resumed { run, .. } => *run,
@@ -63,6 +64,7 @@ impl RuntimeJournalEvent {
 
     const fn kind_tail(&self) -> &'static str {
         match self {
+            Self::SuspensionDeadline { .. } => "SuspensionDeadline",
             Self::WaitScheduled { .. } => "WaitScheduled",
             Self::WaitResolved { .. } => "WaitResolved",
             Self::AskScheduled { .. } => "AskScheduled",

@@ -117,6 +117,7 @@ pub(crate) mod tests {
     include!("lifecycle_tests/timer_answer_regressions.rs");
     include!("lifecycle_tests/resume_while_suspended_regressions.rs");
     include!("lifecycle_tests/timer_cold_regressions.rs");
+    include!("lifecycle_tests/wait_deadline_replay.rs");
     include!("lifecycle_tests/timer_wheel_authority_regressions.rs");
     include!("lifecycle_tests/timer_wheel_capacity_regressions.rs");
     include!("lifecycle_tests/timer_wheel_integration_regressions.rs");

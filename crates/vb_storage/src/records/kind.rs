@@ -51,6 +51,7 @@ pub enum RecordKind {
     GateOpenedBound = 54,
     GateDecisionBound = 55,
     RunBudgetOrigin = 56,
+    SuspensionDeadline = 57,
 }
 
 impl RecordKind {
@@ -104,6 +105,7 @@ impl RecordKind {
             Self::GateOpenedBound => 54,
             Self::GateDecisionBound => 55,
             Self::RunBudgetOrigin => 56,
+            Self::SuspensionDeadline => 57,
             Self::Blob => 40,
             Self::IndexUpdate => 50,
         }
@@ -159,6 +161,7 @@ impl RecordKind {
             54 => Some(Self::GateOpenedBound),
             55 => Some(Self::GateDecisionBound),
             56 => Some(Self::RunBudgetOrigin),
+            57 => Some(Self::SuspensionDeadline),
             40 => Some(Self::Blob),
             50 => Some(Self::IndexUpdate),
             _ => None,
@@ -208,6 +211,7 @@ impl RecordKind {
             | Self::GateOpenedBound
             | Self::GateDecisionBound
             | Self::RunBudgetOrigin
+            | Self::SuspensionDeadline
             | Self::RunContinuation => true,
             Self::WorkflowSource
             | Self::CompiledIr

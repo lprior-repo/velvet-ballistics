@@ -76,10 +76,10 @@ fn wait_until_recovers_from_cold_reopen_then_timer_finishes() -> TestResult {
 #[test]
 fn wait_event_without_timeout_recovers_pending_without_redrive() -> TestResult {
     let yaml = format!(
-        "{HEADER}steps:\n  - id: seed\n    set: {{output: seed, value: '42'}}\n  - id: signal\n    set: {{output: event_id, value: '1'}}\n  - id: gate\n    wait: {{event: '$step.signal'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n",
+        "{HEADER}steps:\n  - id: seed\n    set: {{output: seed, value: '42'}}\n  - id: signal\n    set: {{output: event_id, value: '1'}}\n  - id: gate\n    wait: {{event: '$step.signal', timeout: '$step.signal'}}\n  - id: done\n    finish: {{result: '$step.seed'}}\n",
         HEADER = crate::suspension_matrix::HEADER,
     );
-    let workflow = compile(&yaml)?;
+    let workflow = crate::plan::without_wait_timeout(&compile(&yaml)?)?;
     let wait_step = workflow
         .to_parts()
         .nodes

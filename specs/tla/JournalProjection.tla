@@ -2,7 +2,8 @@
 EXTENDS Naturals, Sequences, TLC
 
 LifecycleIgnored == {"PolicyDecisionEvent", "RunContinuation", "GateDecisionEvent", "CompatibilityDecisionEvent",
-                     "GateOpenedEvent", "TenantAdmissionEvent", "GateOpenedBoundEvent", "GateDecisionBoundEvent"}
+                     "GateOpenedEvent", "TenantAdmissionEvent", "GateOpenedBoundEvent", "GateDecisionBoundEvent",
+                     "SuspensionDeadlineEvent"}
 TerminalVariants == {"RunFinished", "RunCancelled", "RunKilled", "RunFailedEvent"}
 DispatchStep == {"StepStarted"}
 DispatchAction == {"ActionScheduled", "ActionScheduledTicket", "ActionCompletedEvent", "ActionFailedEvent"}
@@ -10,7 +11,7 @@ DispatchEnvelope == {"ActionCompletedEnvelope"}
 AttemptVariants == {"RunFinished", "RunCancelled", "RunKilled", "RunFailedEvent"} \cup DispatchStep \cup DispatchAction \cup DispatchEnvelope
     \cup {"RetryTimerScheduled", "RetryCheckpoint", "StepFailed", "ActionAbandoned", "SlotWrittenEvent",
           "WaitScheduledEvent", "AskScheduledEvent", "AskAnsweredEvent", "WaitResolvedEvent",
-          "RetryScheduledEvent", "AskTimedOutEvent", "RunContinuation"}
+          "RetryScheduledEvent", "AskTimedOutEvent", "RunContinuation", "SuspensionDeadlineEvent"}
 Variants == LifecycleIgnored \cup AttemptVariants \cup {"RunAccepted", "RunAdmission", "RunAdmissionBudget",
           "StepSucceeded", "RunResumed", "RunRetried", "RunAnswered", "RunBudgetOriginEvent"}
 

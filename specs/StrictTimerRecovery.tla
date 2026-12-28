@@ -8,12 +8,14 @@ EXTENDS Naturals, Sequences, FiniteSets
 \* batch. This consumes one of two restart opportunities and requires cold
 \* recovery. R may also interrupt either pending wait or reopen a terminal
 \* run. No torn writes, manual resume, cancellation or competing commands.
+\* A deadline row goes before each schedule, in its batch. The clock that gives it
+\* meaning, and that a restart does not move a deadline, are in tla/WaitDeadline.
 
 VARIABLES journal, live, paused, refused, restarts, label
 vars == <<journal, live, paused, refused, restarts, label>>
 
 First == <<"Accepted", "Admission", "Compatibility", "BudgetOrigin",
-           "Start0", "Slot0", "Success0", "Start1", "Schedule1">>
+           "Start0", "Slot0", "Success0", "Start1", "Deadline1", "Schedule1">>
 Frame(pc, charged, token, done) ==
     [pc |-> pc, charged |-> charged, token |-> token, done |-> done]
 
@@ -44,8 +46,8 @@ Cold(h) ==
 Drive(h, f) ==
     /\ f.token = 0 /\ ~f.done
     /\ IF f.pc = 2
-       THEN /\ journal' = h \o <<"Start2", "Schedule2">>
-            /\ live' = Frame(2, f.charged + 1, Len(h) + 1 + 1, FALSE)
+       THEN /\ journal' = h \o <<"Start2", "Deadline2", "Schedule2">>
+            /\ live' = Frame(2, f.charged + 1, Len(h) + 2 + 1, FALSE)
        ELSE /\ f.pc = 3
             /\ journal' = h \o <<"Start3", "Success3", "Finished">>
             /\ live' = Frame(3, f.charged + 1, 0, TRUE)
@@ -98,12 +100,12 @@ Next ==
 Spec == Init /\ [][Next]_vars /\ WF_vars(Service)
 
 \* Independent legal batch boundaries. No partial drive batch may survive.
-Full == First \o <<"Resolved1", "Start2", "Schedule2", "Resolved2",
+Full == First \o <<"Resolved1", "Start2", "Deadline2", "Schedule2", "Resolved2",
                    "Start3", "Success3", "Finished">>
 Boundaries ==
-    /\ Len(journal) \in {9, 10, 12, 13, 16}
+    /\ Len(journal) \in {10, 11, 14, 15, 18}
     /\ journal = SubSeq(Full, 1, Len(journal))
-    /\ paused = (Len(journal) \in {10, 13})
+    /\ paused = (Len(journal) \in {11, 15})
     /\ restarts \in 0..2 /\ refused \in BOOLEAN
     /\ paused => (refused /\ restarts < 2)
 Agreement == live = Cold(journal)

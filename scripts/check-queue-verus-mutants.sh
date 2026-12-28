@@ -280,6 +280,8 @@ kernel_mutant run_lifetime vb_core/src/budget/lifetime_kernel.rs \
 ' 'a run ends a moment too early'
 kernel_mutant queue_depth vb_runtime/src/shard/queue_depth.rs \
     'Some(limit) if waiting >= limit => None,' 'Some(limit) if waiting > limit => None,' 'a run gets one waiting command too many'
+kernel_mutant await_deadline vb_runtime/src/shard/await_deadline.rs \
+    'left.saturating_add(1)' 'full_ms' 'a restart waits the full length again'
 kernel_mutant recovered_attempt vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
     'if at.just_failed && attempt == next' 'if attempt == next' 'an attempt is granted without a failure'
 kernel_mutant generation_range vb_runtime/src/shard/generation_range.rs \

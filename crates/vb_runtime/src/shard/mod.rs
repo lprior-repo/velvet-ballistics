@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod ask_authority;
+mod await_deadline;
 pub(crate) mod boundary_kernel;
 pub mod completion_watermark;
 pub mod contract_validation;

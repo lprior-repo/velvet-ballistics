@@ -109,6 +109,44 @@ fn timed_cold_workflow(
         .map_err(proptest::test_runner::TestCaseError::fail)
 }
 
+/// One host clock across a restart: the wall clock and the monotonic clock advance
+/// together, and the process reads both only through this pair.
+struct ColdTimerClock {
+    instant: std::time::Instant,
+    wall_ms: u64,
+}
+
+impl ColdTimerClock {
+    fn now() -> Result<Self, proptest::test_runner::TestCaseError> {
+        Ok(Self {
+            instant: std::time::Instant::now(),
+            wall_ms: crate::shard::helpers::wall_clock_millis_since_epoch()
+                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("wall clock"))?,
+        })
+    }
+
+    fn instant_at(
+        &self,
+        elapsed: std::time::Duration,
+    ) -> Result<std::time::Instant, proptest::test_runner::TestCaseError> {
+        self.instant
+            .checked_add(elapsed)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("test instant"))
+    }
+
+    fn at<R>(
+        &self,
+        elapsed: std::time::Duration,
+        f: impl FnOnce() -> Result<R, proptest::test_runner::TestCaseError>,
+    ) -> Result<R, proptest::test_runner::TestCaseError> {
+        let wall_ms = self
+            .wall_ms
+            .checked_add(u64::try_from(elapsed.as_millis())?)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("test wall clock"))?;
+        crate::shard::helpers::timer::with_test_time(self.instant_at(elapsed)?, Some(wall_ms), f)
+    }
+}
+
 struct ColdTimerFixture {
     original_ask: Option<crate::shard::AskTicket>,
     runtime: crate::runtime::Runtime,
@@ -126,7 +164,8 @@ fn hydrate_strict_cold_timer(
     let workflow = timed_cold_workflow(workflow, timeout)?;
     let expected_budget = vb_core::AggregateResourceBudget::from_workflow(&workflow)?;
     let directory = tempfile::tempdir()?;
-    let (before, generation, original_ask) = {
+    let clock = ColdTimerClock::now()?;
+    let (before, generation, original_ask) = clock.at(std::time::Duration::ZERO, || {
         let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
         let artifact = vb_storage::submit_artifact_with_contracts(
             &journal,
@@ -145,18 +184,20 @@ fn hydrate_strict_cold_timer(
             (entry.run, entry.kind, entry.generation),
             (run, kind, generation)
         );
-        (
+        Ok::<_, proptest::test_runner::TestCaseError>((
             events,
             generation,
             runtime.lookup_pending_ask_ticket(run, step),
-        )
-    };
+        ))
+    })?;
     let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(directory.path(), None)?);
     let mut runtime = strict_cold_timer_runtime(journal.clone())?;
-    let started = crate::shard::helpers::timer::monotonic_now();
-    runtime.recover_and_resume(run)?;
-    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
-    let finished = crate::shard::helpers::timer::monotonic_now();
+    let down = timeout.checked_div(2).unwrap_or_default();
+    clock.at(down, || {
+        runtime.recover_and_resume(run)?;
+        proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+        Ok(())
+    })?;
     proptest::prop_assert_eq!(cold_timer_events(&journal, run)?, before);
     let boundary = runtime.pending_boundary_snapshot(8);
     proptest::prop_assert_eq!(boundary.pending_timer_count(), 1);
@@ -182,17 +223,14 @@ fn hydrate_strict_cold_timer(
         (entry.run, entry.kind, entry.generation, entry.deadline),
         (run, kind, generation, timer.deadline())
     );
+    let original = clock.instant_at(timeout)?;
+    let rounding = original
+        .checked_add(std::time::Duration::from_millis(1))
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("latest deadline"))?;
     proptest::prop_assert!(
-        timer.deadline()
-            >= started
-                .checked_add(timeout)
-                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("earliest deadline"))?
-    );
-    proptest::prop_assert!(
-        timer.deadline()
-            <= finished
-                .checked_add(timeout)
-                .ok_or_else(|| proptest::test_runner::TestCaseError::fail("latest deadline"))?
+        original <= timer.deadline() && timer.deadline() <= rounding,
+        "the restart moved the deadline by {:?}",
+        timer.deadline().saturating_duration_since(original)
     );
     proptest::prop_assert!(
         matches!(runtime.snapshot_run(run, 1), Ok(InspectResponse::Found(found)) if found.run == run && found.pc == step)
@@ -399,8 +437,7 @@ fn strict_fjall_cold_ask_hydrates_authority_without_journal_change_then_times_ou
 }
 
 #[test]
-fn strict_fjall_cold_wait_preserves_full_positive_timeout() -> proptest::test_runner::TestCaseResult
-{
+fn strict_fjall_cold_wait_keeps_its_original_deadline() -> proptest::test_runner::TestCaseResult {
     hydrate_strict_cold_timer(
         timer_wait_workflow()
             .ok_or("wait workflow")
@@ -414,8 +451,7 @@ fn strict_fjall_cold_wait_preserves_full_positive_timeout() -> proptest::test_ru
 }
 
 #[test]
-fn strict_fjall_cold_ask_preserves_full_positive_timeout() -> proptest::test_runner::TestCaseResult
-{
+fn strict_fjall_cold_ask_keeps_its_original_deadline() -> proptest::test_runner::TestCaseResult {
     hydrate_strict_cold_timer(
         timer_ask_workflow()
             .ok_or("ask workflow")
