@@ -86,7 +86,7 @@ fn secret_frame_replays_tlc_rows() -> TestResult {
             "Missing" => std::sync::Arc::from([Box::<str>::from("ONE")]),
             _ => return Err(row.into()),
         });
-        let mut frame = RunFrame::new(RunId::new(15), StepIdx::ZERO, 2, 1)?;
+        let mut frame = RunFrame::new(RunId::new(15), StepIdx::ZERO, 1, 2)?;
         let slots = [
             (SlotIdx::ZERO, 1, first, a),
             (SlotIdx::new(1), 3, second, b),
