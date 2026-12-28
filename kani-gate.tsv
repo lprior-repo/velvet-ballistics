@@ -382,7 +382,7 @@ vb_runtime	shard::tests::kani_proofs::verify_shard_config_new_zero_capacity_alwa
 vb_runtime	verification::kani::for_each_checks::kani_for_each_join_passthrough	48.91	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	5.28	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_path_coverage	0.47	no	default
-vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_before_insert	68.23	no	default
+vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_before_insert	0.164	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	4.20	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_action_ticket_fields_non_overflow	32.267	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_all_attempt_combinations_handled	17.947	no	default
@@ -407,7 +407,7 @@ vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	0.09	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_before_drive	0.08	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	63.16	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_apply_state_transitions	93.24	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_apply_state_transitions	0.302	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_drive_failure_preserves_journal	48.33	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	0.08	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	0.04	no	default
