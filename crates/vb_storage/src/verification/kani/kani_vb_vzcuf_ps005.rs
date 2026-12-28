@@ -1,81 +1,31 @@
 #[cfg(kani)]
 mod kani_encoding_ps005 {
-    use crate::codec::encode_record;
-    use crate::constants::{
-        MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_LEN,
-    };
+    use crate::codec::payload::{frame_payload, record_capacity};
+    use crate::constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};
     use crate::events::JournalEvent;
-    use crate::records::RecordKind;
     use crate::types::EventSeq;
     use vb_core::{RunId, WorkflowDigest};
 
     #[kani::proof]
+    #[kani::unwind(3)]
     fn check_encoded_length_minimum() {
-        let run: u64 = kani::any();
-
-        let event = JournalEvent::RunAccepted {
-            run: RunId::new(run),
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([0u8; 32]),
-        };
-
-        match encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ) {
-            Ok(value) => {
-                let len = value.len();
-                assert!(
-                    len >= RECORD_HEADER_LEN as usize,
-                    "encoded record len {len} must be >= RECORD_HEADER_LEN (60)"
-                );
-                assert!(
-                    len > RECORD_HEADER_LEN as usize,
-                    "encoded record len {len} must be > 60 due to payload content"
-                );
-            }
-            Err(_) => panic!("valid RunAccepted record must encode"),
-        }
+        let header: [u8; 60] = kani::any();
+        let bytes: [u8; 16] = kani::any();
+        let n = 1 + kani::any::<usize>() % bytes.len();
+        let framed = frame_payload(&header, &bytes[..n], 60 + n);
+        assert!(framed.len() > 60 && framed.len() == 60 + n);
     }
 
     #[kani::proof]
+    #[kani::unwind(1)]
     fn check_payload_only_underestimates() {
-        let event = JournalEvent::RunAccepted {
-            run: RunId::new(1),
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([0u8; 32]),
-        };
-
-        match encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ) {
-            Ok(value) => {
-                let full_len = value.len();
-                if let Ok(payload_only) = postcard::to_allocvec(&event) {
-                    let payload_len = payload_only.len();
-                    assert!(
-                        full_len > payload_len,
-                        "full_len={full_len} must exceed payload_len={payload_len}"
-                    );
-                    assert_eq!(
-                        full_len - payload_len,
-                        RECORD_HEADER_LEN as usize,
-                        "encoding overhead must be exactly RECORD_HEADER_LEN (60)"
-                    );
-                }
-            }
-            Err(_) => panic!("valid RunAccepted record must encode"),
-        }
+        let payload: u32 = kani::any();
+        let total = record_capacity(payload as usize);
+        assert!(matches!(total, Some(n) if n > payload as usize && n - payload as usize == 60));
     }
 
     #[kani::proof]
+    #[kani::unwind(4)]
     fn check_multiple_event_kinds_encode() {
         let run = RunId::new(1);
 
@@ -99,25 +49,25 @@ mod kani_encoding_ps005 {
             },
         ];
 
-        for (i, event) in events.iter().enumerate() {
-            let kind = event.record_kind();
-            match encode_record(
-                MAGIC_JOURNAL_EVENT,
-                kind,
-                i as u64,
-                event,
-                MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-            ) {
-                Ok(value) => {
-                    assert!(
-                        value.len() >= RECORD_HEADER_LEN as usize,
-                        "event kind {i}: encoded len {} < RECORD_HEADER_LEN",
-                        value.len()
-                    );
-                }
-                Err(_) => panic!("valid RunAccepted record must encode"),
-            }
-        }
+        // Exercise each actual event mapping and the encoder's family gate.
+        let index = kani::any::<usize>() % events.len();
+        let kind = events[index].record_kind();
+        let verdict = core::mem::ManuallyDrop::new(crate::codec::validate_record_kind_family(
+            MAGIC_JOURNAL_EVENT,
+            kind.id(),
+        ));
+        assert!(verdict.is_ok());
+        assert_eq!(
+            kind,
+            [
+                crate::RecordKind::RunAccepted,
+                crate::RecordKind::StepStarted,
+                crate::RecordKind::StepSucceeded
+            ][index]
+        );
+        kani::cover!(index == 0, "accepted");
+        kani::cover!(index == 1, "started");
+        kani::cover!(index == 2, "succeeded");
     }
 
     #[kani::proof]

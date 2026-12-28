@@ -15,10 +15,9 @@ pub fn verify_digest_match(
 }
 
 pub(crate) fn payload_len_u32(len: usize, max: u32) -> Result<u32, JournalError> {
-    let payload_len = u32::try_from(len).map_err(|_| JournalError::PayloadTooLarge {
-        len: 4_294_967_295,
-        max,
-    })?;
+    let Ok(payload_len) = u32::try_from(len) else {
+        return Err(JournalError::PayloadTooLarge { len: u32::MAX, max });
+    };
     if payload_len > max {
         return Err(JournalError::PayloadTooLarge {
             len: payload_len,
@@ -35,19 +34,27 @@ pub(crate) fn encode_record_payload(
     payload: &[u8],
     payload_len: u32,
 ) -> Result<Vec<u8>, JournalError> {
-    let capacity =
-        RECORD_HEADER_BYTES
-            .checked_add(payload.len())
-            .ok_or(JournalError::PayloadTooLarge {
-                len: payload_len,
-                max: 4_294_967_295,
-            })?;
+    let capacity = record_capacity(payload.len()).ok_or(JournalError::PayloadTooLarge {
+        len: payload_len,
+        max: u32::MAX,
+    })?;
     let header = build_record_header(magic, kind, sequence, payload, payload_len)?;
+    Ok(frame_payload(&header, payload, capacity))
+}
 
+pub(crate) const fn record_capacity(payload_bytes: usize) -> Option<usize> {
+    RECORD_HEADER_BYTES.checked_add(payload_bytes)
+}
+
+pub(crate) fn frame_payload(
+    header: &[u8; RECORD_HEADER_BYTES],
+    payload: &[u8],
+    capacity: usize,
+) -> Vec<u8> {
     let mut encoded = Vec::with_capacity(capacity);
-    encoded.extend_from_slice(&header);
+    encoded.extend_from_slice(header);
     encoded.extend_from_slice(payload);
-    Ok(encoded)
+    encoded
 }
 
 pub(crate) struct CheckedHeader<'a> {

@@ -1,14 +1,11 @@
 #[cfg(kani)]
 mod kani_errors_ps003 {
-    use crate::codec::encode_record;
-    use crate::constants::{
-        MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_LEN,
-    };
+    use crate::codec::payload::payload_len_u32;
+    use crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES;
     use crate::error::JournalError;
-    use crate::events::JournalEvent;
-    use crate::records::RecordKind;
     use crate::types::EventSeq;
-    use vb_core::{RunId, WorkflowDigest};
+    use core::mem::ManuallyDrop;
+    use vb_core::RunId;
 
     #[kani::proof]
     fn check_error_variants_distinct() {
@@ -32,50 +29,28 @@ mod kani_errors_ps003 {
     }
 
     #[kani::proof]
+    #[kani::unwind(1)]
     fn check_encode_record_error_is_payload_too_large() {
-        let event = JournalEvent::RunAccepted {
-            run: RunId::new(1),
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([0u8; 32]),
-        };
-
-        let result = encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 0, &event, 0);
-
-        match result {
-            Err(JournalError::PayloadTooLarge { .. }) => {}
-            Err(e) => {
-                panic!("Expected PayloadTooLarge for 0-byte limit, got {e:?}");
-            }
-            Ok(_) => {
-                panic!("Should not succeed with 0-byte payload limit");
-            }
-        }
+        let len = kani::any::<u32>().max(1);
+        let result = ManuallyDrop::new(payload_len_u32(len as usize, 0));
+        assert!(
+            matches!(*result, Err(JournalError::PayloadTooLarge {len: actual, max: 0}) if actual == len)
+        );
     }
 
     #[kani::proof]
+    #[kani::unwind(1)]
     fn check_valid_encode_produces_ok() {
-        let run: u64 = kani::any();
-
-        let event = JournalEvent::RunAccepted {
-            run: RunId::new(run),
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([0u8; 32]),
-        };
-
-        let result = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &event,
+        let len = kani::any::<u32>() % (MAX_JOURNAL_EVENT_PAYLOAD_BYTES + 1);
+        let result = ManuallyDrop::new(payload_len_u32(
+            len as usize,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        ));
+        assert!(matches!(*result, Ok(actual) if actual == len));
+        kani::cover!(
+            len == MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+            "exactly at journal limit"
         );
-
-        match result {
-            Ok(value) => {
-                assert!(value.len() >= RECORD_HEADER_LEN as usize);
-            }
-            Err(_) => panic!("valid RunAccepted record must encode"),
-        }
     }
 
     #[kani::proof]

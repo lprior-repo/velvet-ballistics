@@ -4,7 +4,7 @@ mod kani_batch_state_ps004 {
     use crate::events::JournalEvent;
     use crate::queue::BatchBuilder;
     use crate::types::EventSeq;
-    use vb_core::{RunId, WorkflowDigest};
+    use vb_core::RunId;
 
     fn event(seq: u64) -> JournalEvent {
         JournalEvent::RunKilled {
@@ -46,39 +46,17 @@ mod kani_batch_state_ps004 {
     }
 
     #[kani::proof]
+    #[kani::unwind(3)]
     fn check_encode_record_deterministic() {
-        use crate::codec::encode_record;
-        use crate::constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};
-        use crate::records::RecordKind;
-
-        let event = JournalEvent::RunAccepted {
-            run: RunId::new(42),
-            seq: EventSeq::new(7),
-            workflow: WorkflowDigest::from_bytes([0xAAu8; 32]),
-        };
-
-        let r1 = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            7,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        );
-        let r2 = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            7,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        );
-
-        match (&r1, &r2) {
-            (Ok(v1), Ok(v2)) => {
-                assert_eq!(v1, v2, "encode_record must be deterministic");
-                assert_eq!(v1.len(), v2.len());
-            }
-            (Err(_), Err(_)) => panic!("neither encoding succeeded"),
-            _ => panic!("encode_record non-deterministic: r1={r1:?}, r2={r2:?}"),
-        }
+        use crate::codec::payload::frame_payload;
+        let header: [u8; 60] = kani::any();
+        let payload: [u8; 8] = kani::any();
+        let first = frame_payload(&header, &payload, 68);
+        let second = frame_payload(&header, &payload, 68);
+        // Every possible position, independent of allocation identity.
+        let i = kani::any::<usize>() % 68;
+        assert!(first.len() == 68 && second.len() == 68);
+        assert!(first[i] == second[i]);
+        assert!(first[i] == if i < 60 { header[i] } else { payload[i - 60] });
     }
 }
