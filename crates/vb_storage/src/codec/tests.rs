@@ -10,6 +10,7 @@ use vb_core::{
 };
 
 mod admission_receipt;
+mod encoder_contract;
 mod kill_kind_admission;
 mod replay_integrity;
 mod timestamp_compat;
