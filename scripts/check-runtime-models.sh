@@ -81,6 +81,27 @@ INIT Init
 NEXT Next
 INVARIANTS Published RefusalAtomic
 CFG
+
+check_model InspectMailbox 28 9 vb_runtime/tests/fixtures/inspect_mailbox.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK LatestReply SingleTake
+CFG
+
+check_model EvidenceBuffer 1117 186 vb_runtime/tests/fixtures/evidence_buffer.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Ordered FullIntact TakenOnce
+CFG
+
+check_model JournalSnapshot 160 38 vb_storage/tests/fixtures/journal_snapshot.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Published Isolated RefusalAtomic
+CFG
+
+check_model SlotEmission 17 9 vb_runtime/tests/fixtures/slot_emission.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK DistinctWrites ReadOutcome
+CFG
+
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -1033,6 +1054,16 @@ check_mutant HeaderCommit Published 'acknowledge without publishing the new head
     's/THEN request. ELSE row/THEN row ELSE row/'
 check_mutant HeaderCommit RefusalAtomic 'clear the previous header on invalid run' \
     's/ELSE row$/ELSE 0/'
+check_mutant InspectMailbox LatestReply 'keep the earlier snapshot' "s/pending' = c/pending' = pending/"
+check_mutant InspectMailbox SingleTake 'return the same reply twice' "s/pending' = 0/pending' = pending/"
+check_mutant EvidenceBuffer Ordered 'prepend instead of appending' 's/ELSE rows \\o k/ELSE k \\o rows/'
+check_mutant EvidenceBuffer FullIntact 'discard rows on refusal' 's/THEN rows ELSE/THEN "" ELSE/'
+check_mutant EvidenceBuffer TakenOnce 'retain drained rows' "s/rows' = \"\"/rows' = rows/"
+check_mutant JournalSnapshot Published 'lose the committed snapshot on restart' 's/!\[k\] = p/![k] = 0/'
+check_mutant JournalSnapshot Isolated 'truncate the other key on update' 's/\[durable EXCEPT/[<<0,0>> EXCEPT/'
+check_mutant JournalSnapshot RefusalAtomic 'clear the old row before refusing' 's/THEN durable ELSE/THEN [durable EXCEPT ![k] = 0] ELSE/'
+check_mutant SlotEmission DistinctWrites 'repeat the aliased output' 's/IF r = "distinct" THEN "B" ELSE ""/IF r = "distinct" THEN "B" ELSE IF ok THEN "A" ELSE ""/'
+check_mutant SlotEmission ReadOutcome 'forget a missing slot' 's/THEN 0 ELSE 1/THEN 0 ELSE 0/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \

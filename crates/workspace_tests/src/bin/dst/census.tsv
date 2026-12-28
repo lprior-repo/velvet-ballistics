@@ -102,10 +102,9 @@ vb_ipc/server/connection_io.rs	bound	ReactorLifecycle	server::reactor::deadline_
 vb_ipc/server/reactor.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	10	cdfa8b82a86e1a39
 vb_ipc/server/response_io.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	5	29fbcef7a3263fd9
 vb_ipc/server/impl_.rs	bound	ReactorLifecycle	server::reactor::deadline_dst::reactor_model::reactor_model_replays_tlc_io	-	4	b65d4bab97c55745
-vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	22	be18a1f50b1770a9
+vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	18	d93361e44a60b3a6
 vb_runtime/engine/execute/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	3	dc19647a65ccebb8
 vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	96eff646118ce2d6
-vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	6	8b1ad2ccf24c3462
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	5	c78da91356b44cf5
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
@@ -117,7 +116,7 @@ vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::paralle
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
 vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	3	77fd34c016658148
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
-vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	3	70df3ec225f6eb09
+vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	2	b4a87bc1ce62a8d7
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
 vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	a8eb1e9a65a35d0b
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
@@ -125,20 +124,19 @@ vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::c
 vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	2988cd19a8dee9a8
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	4	7d457c9d08cb0f5d
-vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	45	7e1de4dead5dd4b8
+vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	37	2fe67f964cd1d503
 vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	5e5614b6cd1e3d5e
 vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	326a5e33857d223e
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	686baae94c400221
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	26854e1d0569db9c
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	29	8467be0d76da75a8
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	28	c1c0244d22bad661
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	9103fe4df3094ec3
-vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	2	c0951450d887d2d4
 vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	8	86ada3cd195fc61a
 vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	2	9e62530fd5cd305a
 vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	12	354ae3a5e4dda183
-vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	b6e34e74abb8cdaf
+vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	2	a796201cceff637f
 vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	4	c86915af257aaae3
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
@@ -154,7 +152,6 @@ velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display co
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
 vb_runtime/quota.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	6	a4f1d81d59182334
-vb_storage/snapshots.rs	uncovered	-	-	no model: a direct write of one keyspace	1	14ba7cbd10f006db
 velvet_ballistics/deliver_sink.rs	excluded	-	-	terminal and pipe output with no state transition	1	784ad46d3d6bff76
 velvet_ballistics/io_helpers.rs	excluded	-	-	terminal and pipe output with no state transition	4	c597c912c5ab583d
 velvet_ballistics/output.rs	excluded	-	-	terminal and pipe output with no state transition	4	ad76afa9add326c1
@@ -883,3 +880,28 @@ vb_storage/blobs.rs::FjallJournal::trim_blob	bound	BlobCustody	tests::blob_custo
 vb_storage/headers.rs::FjallJournal::put_run_header	bound	HeaderCommit	tests::header_commit::commit_run_header_replays_tlc_edges	-	1	9a65d424a87a4236
 vb_storage/indexes.rs::FjallJournal::put_status_index	excluded	-	-	Only tests call the direct setter (digests_snapshots_headers_and_indexes.rs). Production submission uses JournalWriteBatch under SubmissionCommit.	1	f573203d7bbc8dbc
 vb_storage/indexes.rs::FjallJournal::put_workflow_index	excluded	-	-	Only tests call the direct setter (digests_snapshots_headers_and_indexes.rs). Production submission uses JournalWriteBatch under SubmissionCommit.	1	725e62fb3ebfef51
+vb_runtime/engine/drive/actions.rs::emit_collect_slot_evidence	bound	SlotEmission	engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	-	1	595a43a243c499fc
+vb_runtime/engine/drive/actions.rs::emit_error_slot_evidence	bound	SlotEmission	engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	-	1	173be2b852095396
+vb_runtime/engine/drive/reduce_evidence.rs::emit_distinct	bound	SlotEmission	engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	-	1	f6fd74e01abb6093
+vb_runtime/engine/drive/reduce_evidence.rs::emit_slot	bound	SlotEmission	engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	-	1	0e5737ca9734f3cd
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::drain	bound	EvidenceBuffer	engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	-	1	f04333e5fb4ab770
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_slot_written_with_extra	bound	EvidenceBuffer	engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	-	1	d43ded99c54dc28d
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_slot_written_with_taint	bound	EvidenceBuffer	engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	-	1	ca3f3b6b66a0dfce
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_step_failed	bound	EvidenceBuffer	engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	-	1	b4f1ce21f3577f33
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_step_started	bound	EvidenceBuffer	engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	-	1	69cb3b4dbd000ce8
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_step_succeeded	bound	EvidenceBuffer	engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	-	1	beb5e9661b765669
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence.rs::Shard::prepare_slot_evidence_event	excluded	-	-	Only forwards to prepare_slot_written_event, which fills local vectors that the caller writes later; no persistent state changes here.	1	ba6fafd12ccb334c
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence.rs::Shard::prepare_slot_written_event	excluded	-	-	Encodes a slot value into local journal and trace vectors; the journal write happens in the caller, so nothing persistent changes here.	1	f811947e93a241fa
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence.rs::Shard::prepare_step_succeeded_event	excluded	-	-	Builds a StepSucceeded journal row into a local vector for the caller to write; nothing persistent changes here.	1	a578d2bd31a96dac
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence.rs::Shard::take_inspect_response	bound	InspectMailbox	runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges	-	1	b9f9c33c96faff25
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence.rs::Shard::trace_ring_mut	excluded	-	-	Returns a mutable reference to the trace ring and writes nothing itself.	1	76b2eae694838e63
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence_helpers.rs::Shard::prepare_succeeded_evidence	excluded	-	-	Prepares a succeeded row into local vectors via prepare_step_succeeded_event; the caller writes the journal later.	1	475e0271495bba89
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_inspect	bound	InspectMailbox	runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges	-	1	13aeb458dc786183
+vb_runtime/shard/snapshot_chunks/chunk_002_shard_impl.rs::Shard::push_asking_step_snapshots	excluded	-	-	Reads the frame steps and pushes snapshots into a caller-supplied Vec; no state is written.	1	4899604a2ccb6546
+vb_runtime/trace.rs::TraceRing::drain_into	excluded	-	-	Pops observability trace events from the bounded trace ring; the trace ring is not run, journal, timer, ticket, quota or queue state.	1	c366eb4c34aaa83e
+vb_runtime/runtime/actions.rs::Runtime::take_inspect_response	bound	InspectMailbox	runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges	-	1	eb62d66822427b52
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence.rs::Shard::prepare_step_failed_event	excluded	-	-	Builds a StepFailed journal row into a local vector for the caller to write; nothing persistent changes here.	1	2bad083d3374f4a9
+vb_runtime/shard/impl_parts/chunk_001/inspect_evidence_helpers.rs::Shard::prepare_failed_evidence	excluded	-	-	Prepares a failed row into local vectors via prepare_step_failed_event; the caller writes the journal later.	1	5c802b0e691287b0
+vb_runtime/trace.rs::TraceRing::drain	excluded	-	-	Public observer convenience over drain_into, exercised by trace tests and kani_trace_ring; consumes no run state	1	36446158d316175e
+vb_runtime/trace.rs::TraceRing::drain_for_run	excluded	-	-	Pops and re-queues observability trace events for one run (called by drain_trace_for_run); the trace ring is not run, journal, timer, ticket, quota or queue state.	1	cfb5a9864aa29da0
+vb_storage/snapshots.rs::FjallJournal::put_snapshot	bound	JournalSnapshot	journal::tests::journal_snapshot::journal_snapshot_replays_tlc_edges	-	1	14ba7cbd10f006db

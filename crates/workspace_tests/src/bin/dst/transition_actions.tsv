@@ -23,6 +23,7 @@ EmergencyDeny	Answer
 EmptyPage	Advance
 EmptyTerminal	Commit
 EndedRuns	End
+EvidenceBuffer	BufferStep
 FailureRouting	Step
 FinishBudget	Finish
 FrameAccounting	Step
@@ -34,12 +35,14 @@ HandlerRearm	Evaluate
 HandlerSchedule	Drive
 HeaderCommit	CommitRunHeader
 HttpBody	Read
+InspectMailbox	MailboxStep
 IpcDispatch	Service
 JournalBeforeDispatch	Offer
 JournalCursor	Append1
 JournalDecode	Advance
 JournalProjection	AppendEvent
 JournalQueue	Flush
+JournalSnapshot	PutSnapshot
 LaneRearm	Advance
 ListenerAccept	Accept
 LoopDrive	Step
@@ -71,6 +74,7 @@ ShardScheduler	NormalTick
 SharedQuota	Reserve
 ShutdownCustody	Close
 ShutdownDrain	Step
+SlotEmission	Emit
 StartupDiscovery	Work
 StartupIsolation	Recover
 StepState	Transition

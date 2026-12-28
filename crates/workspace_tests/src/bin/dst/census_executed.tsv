@@ -1,4 +1,4 @@
-measured	8e7d31ec3b713ff254a48051614df2518aac0283
+measured	ba15ccf4455bde9953474e3a24a85cbd5887dc09
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_digest
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u16
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u32
@@ -201,6 +201,10 @@ engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/en
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/execute/dispatch/action_signal.rs::dispatch_action_and_signal
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/execute/signals.rs::handle_core_step_once
 engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	vb_runtime/engine/helpers.rs::mark_step_after_signal
+engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	vb_runtime/engine/drive/actions.rs::emit_collect_slot_evidence
+engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	vb_runtime/engine/drive/actions.rs::emit_error_slot_evidence
+engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	vb_runtime/engine/drive/reduce_evidence.rs::emit_distinct
+engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges	vb_runtime/engine/drive/reduce_evidence.rs::emit_slot
 engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	vb_runtime/engine/execute/budget.rs::handle_retry_check
 engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	vb_runtime/engine/execute/dispatch/action_signal.rs::dispatch_action
 engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	vb_runtime/engine/execute/dispatch/action_signal.rs::dispatch_signal
@@ -225,6 +229,12 @@ engine::step::tests_state::step_once_signal_maps_to_correct_state	vb_core/engine
 engine::step::tests_state::step_once_signal_maps_to_correct_state	vb_core/engine/step.rs::execute_node
 engine::step::tests_state::step_once_signal_maps_to_correct_state	vb_core/engine/step.rs::record_requested_mark
 engine::step::tests_state::step_once_signal_maps_to_correct_state	vb_core/engine/step.rs::step_once
+engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	vb_runtime/engine/types/evidence.rs::EvidenceCollector::drain
+engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_slot_written_with_extra
+engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_slot_written_with_taint
+engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_step_failed
+engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_step_started
+engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges	vb_runtime/engine/types/evidence.rs::EvidenceCollector::push_step_succeeded
 events::journal_projection_tests::journal_projection_replays_all_events	vb_storage/continuation_carrier/budget.rs::ContinuationCarrierBudget::copy
 events::journal_projection_tests::journal_projection_replays_all_events	vb_storage/continuation_carrier/budget.rs::ContinuationCarrierBudget::reserve_outer
 events::journal_projection_tests::journal_projection_replays_all_events	vb_storage/continuation_carrier/budget.rs::ContinuationCarrierBudget::wire
@@ -275,6 +285,7 @@ inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	
 inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	vb_storage/inputs/submission.rs::RunSubmission::stage_acceptance
 ipc_serve::tests::prepare_runtime::prepare_runtime_replays_tlc_names	velvet_ballistics/ipc_serve.rs::StorageWorkflowResolver::prepare_runtime
 ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries	velvet_ballistics/ipc_serve.rs::IpcJournalService::turn
+journal::tests::journal_snapshot::journal_snapshot_replays_tlc_edges	vb_storage/snapshots.rs::FjallJournal::put_snapshot
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra_with_context
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_frame_extra
@@ -388,6 +399,9 @@ runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/ty
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/types/command_queue_quota.rs::replace_or_insert_live_queue_index
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_timer_clear
 runtime::scheduler_model::scheduler_model_replays_tlc_queues	vb_runtime/shard/types/timer_generations.rs::Shard::partition_timer_generations
+runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges	vb_runtime/runtime/actions.rs::Runtime::take_inspect_response
+runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges	vb_runtime/shard/impl_parts/chunk_001/inspect_evidence.rs::Shard::take_inspect_response
+runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges	vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_inspect
 runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	vb_runtime/runtime/actions.rs::Runtime::complete_action_with_output
 runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	vb_runtime/runtime/actions.rs::Runtime::drain_trace
 runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	vb_runtime/runtime/submission.rs::Runtime::admit_compiled_submission

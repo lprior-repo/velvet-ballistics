@@ -387,3 +387,6 @@ fn a_failure_batch_leaves_out_a_checkpoint_that_would_not_fit_it()
     }
     Ok(())
 }
+
+#[path = "inspect_mailbox.rs"]
+mod inspect_mailbox;
