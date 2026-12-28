@@ -75,11 +75,10 @@ impl ExecutorCatalog {
         contracts: &[ActionContract],
         packs: &[ActionPack],
     ) -> Result<(), ExecutorError> {
-        if packs.is_empty()
-            || packs.len() > MAX_PACKS
+        if !crate::pack_list::populated(packs.len(), MAX_PACKS)
             || !packs
                 .windows(2)
-                .all(|pair| matches!(pair, [a, b] if a.action < b.action))
+                .all(|pair| matches!(pair, [a, b] if crate::pack_list::ordered(a.action.get(), b.action.get())))
         {
             return Err(ExecutorError::PackMismatch);
         }
@@ -87,7 +86,7 @@ impl ExecutorCatalog {
             .iter()
             .filter(|contract| contract.side_effect != SideEffect::None)
             .count();
-        if expected != packs.len() {
+        if !crate::pack_list::complete(packs.len(), expected) {
             return Err(ExecutorError::PackMismatch);
         }
         packs.iter().try_for_each(|pack| {
@@ -127,10 +126,12 @@ fn checked_envelope(
         }
         .into());
     }
-    if packed.base.admission_policy != policy
-        || packed.packs.len() > MAX_PACKS
-        || artifact.digest != artifact.verification.digest
-        || crate::admission::accepted_artifact_digest(artifact)? != artifact.digest
+    if !crate::pack_list::envelope(
+        packed.base.admission_policy == policy,
+        packed.packs.len(),
+        MAX_PACKS,
+        artifact.digest == artifact.verification.digest,
+    ) || crate::admission::accepted_artifact_digest(artifact)? != artifact.digest
     {
         return Err(ExecutorError::PackMismatch);
     }
@@ -149,4 +150,38 @@ fn decode_workflow(artifact: &AcceptedArtifact) -> Result<CompiledWorkflow, Exec
     vb_core::workflow::try_from_parts_detected(parts).map_err(|source| {
         ExecutorError::Artifact(crate::JournalError::WorkflowReconstruction(source))
     })
+}
+
+#[test]
+fn packed_workflow_and_manifest_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = super::issuance_test_support::PackedFixture::new()?;
+    let mut pack = fixture.pack.clone();
+    let mut artifact = fixture.prepare(RuntimePolicy::Strict)?;
+    if decode_workflow(&artifact)?.digest() != fixture.workflow.digest() {
+        return Err("workflow identity".into());
+    }
+    for byte in 0..=u8::MAX {
+        pack.scope.key = u64::from(byte);
+        let mut stream = blake3::Hasher::new();
+        for chunk in postcard::to_allocvec(&pack)?.chunks(11) {
+            stream.update(chunk);
+        }
+        if super::catalog::pack_digest(&pack)?.digest().as_bytes() != *stream.finalize().as_bytes()
+        {
+            return Err("pack digest".into());
+        }
+        artifact.ir.push(byte);
+        if !matches!(decode_workflow(&artifact), Err(ExecutorError::Corrupt)) {
+            return Err("trailing IR byte".into());
+        }
+        artifact.ir.pop();
+    }
+    artifact.ir.resize(
+        usize::try_from(crate::constants::MAX_COMPILED_IR_BYTES)? + 1,
+        0,
+    );
+    if !matches!(decode_workflow(&artifact), Err(ExecutorError::Capacity)) {
+        return Err("IR cap".into());
+    }
+    Ok(())
 }

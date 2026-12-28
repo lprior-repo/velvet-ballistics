@@ -1000,7 +1000,7 @@ verus_registry:
     production: crates/vb_core/src/frame/dimensions.rs
 
   - id: PO-VERUS-053
-    description: "A bounded replay never holds more rows than its limit and refuses only a longer journal."
+    description: "A replay limit must admit the first row. A bounded replay never holds more rows than its limit and refuses only a longer journal."
     verus: verification/verus/replay_push_limit.rs
     production: crates/vb_storage/src/journal/replay/push_limit.rs
 
@@ -1025,7 +1025,7 @@ verus_registry:
     production: crates/vb_runtime/src/shard/ticket_kernel.rs
 
   - id: PO-VERUS-058
-    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. The size of one record is the caller's input."
+    description: "The byte count of the journal queue is the exact size of what waits, and neither the entries nor the bytes pass their limit. Batches include every record and retained inputs, rejecting overflow. Each record size is a caller input."
     verus: verification/verus/queue_room.rs
     production: crates/vb_storage/src/queue/writer/pending_room.rs
 
@@ -1303,6 +1303,136 @@ verus_registry:
     description: "An admitted header has exactly one complete payload cut, never beyond its limit"
     verus: verification/verus/frame_size.rs
     production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-285
+    description: "Every writable prefix remains readable under a no smaller payload cap"
+    verus: verification/verus/payload_bound.rs
+    production: crates/vb_storage/src/payload_bound.rs
+
+  - id: PO-VERUS-286
+    description: "A decoded prefix has valid event identities and only schema-one aliases can pass without exact writer parity"
+    verus: verification/verus/event_parity.rs
+    production: crates/vb_storage/src/event_parity.rs
+
+  - id: PO-VERUS-287
+    description: "Receipt prefixes respect register capacity and replay requires bounded intact matching records"
+    verus: verification/verus/receipt_guard.rs
+    production: crates/vb_storage/src/receipt_guard.rs
+
+  - id: PO-VERUS-288
+    description: "A refused prefix hides all staged entries and successful batches fit their byte ceiling"
+    verus: verification/verus/stage_limit.rs
+    production: crates/vb_storage/src/stage_limit.rs
+
+  - id: PO-VERUS-289
+    description: "Every restored input prefix binds owner and workflow and owned rows additionally retain canonical roots and checkpoint"
+    verus: verification/verus/input_projection.rs
+    production: crates/vb_storage/src/input_projection.rs
+
+  - id: PO-VERUS-290
+    description: "Retry chains strictly advance within register capacity with bounded positive delays and attested checkpoints"
+    verus: verification/verus/ticket_guard.rs
+    production: crates/vb_storage/src/ticket_guard.rs
+
+  - id: PO-VERUS-291
+    description: "Chained policy and manual gate envelopes retain their initial run identity across serialization and decoding"
+    verus: verification/verus/policy_owner.rs
+    production: crates/vb_storage/src/policy_owner.rs
+
+  - id: PO-VERUS-292
+    description: "Repeated admission re-encoding preserves both input binding and policy pin presence"
+    verus: verification/verus/admission_layout.rs
+    production: crates/vb_storage/src/admission_layout.rs
+
+  - id: PO-VERUS-293
+    description: "Legacy and current journal routes agree on shared classes and trailing metadata never changes the latest lifecycle event"
+    verus: verification/verus/event_route.rs
+    production: crates/vb_storage/src/event_route.rs
+
+  - id: PO-VERUS-294
+    description: "Journal decode prefixes prefer stable exact tags, exclude carriers and allow only schema-one legacy fallback"
+    verus: verification/verus/decode_path.rs
+    production: crates/vb_storage/src/decode_path.rs
+
+  - id: PO-VERUS-295
+    description: "Receipt reconciliation restricts ordinary register eligibility without widening scope across grant reissue"
+    verus: verification/verus/register_policy.rs
+    production: crates/vb_storage/src/register_policy.rs
+
+  - id: PO-VERUS-296
+    description: "Sorted action packs give globally unique action lookup within the evidence and side-effect count bounds"
+    verus: verification/verus/pack_list.rs
+    production: crates/vb_storage/src/pack_list.rs
+
+  - id: PO-VERUS-297
+    description: "Direct submission cannot reuse grants and relaxing version checks never broadens the exact grant count"
+    verus: verification/verus/submission_policy.rs
+    production: crates/vb_storage/src/submission_policy.rs
+
+  - id: PO-VERUS-298
+    description: "An accepted chain preserves every link between the requested identity, the declared row and its content witness"
+    verus: verification/verus/row_binding.rs
+    production: crates/vb_storage/src/row_binding.rs
+
+  - id: PO-VERUS-299
+    description: "A nonempty accepted prefix has one owner and stops at the first foreign or unknown kind"
+    verus: verification/verus/magic_owner.rs
+    production: crates/vb_storage/src/magic_owner.rs
+
+  - id: PO-VERUS-200
+    description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
+    verus: verification/verus/storage_submission_identity.rs
+    production: crates/vb_storage/src/inputs/submission/storage_submission_identity.rs
+
+  - id: PO-VERUS-201
+    description: "A submission retry never begins its budget before the recorded origin, including after a clock rollback"
+    verus: verification/verus/submission_origin.rs
+    production: crates/vb_storage/src/inputs/submission/submission_origin.rs
+
+  - id: PO-VERUS-202
+    description: "Scalar and owned input records cannot match a pinned admission from another run or with a different artifact or input digest"
+    verus: verification/verus/admission_binding.rs
+    production: crates/vb_storage/src/inputs/admission_binding.rs
+
+  - id: PO-VERUS-203
+    description: "Live upgrades and downgrades stop at the first major boundary, returning the exact refusal even when migration and replay are both requested"
+    verus: verification/verus/schema_transition.rs
+    production: crates/vb_storage/src/compat/schema_transition.rs
+
+  - id: PO-VERUS-204
+    description: "An empty batch never carries inputs and only a single event or atomic start can retain them"
+    verus: verification/verus/batch_shape.rs
+    production: crates/vb_storage/src/queue/writer/group/batch_shape.rs
+
+  - id: PO-VERUS-205
+    description: "A foreign key stops trimming with the exact number of earlier events in the accepted prefix, excluding the snapshot boundary"
+    verus: verification/verus/trim_scope.rs
+    production: crates/vb_storage/src/keys/trim_scope.rs
+
+  - id: PO-VERUS-206
+    description: "Header and secondary index reads reject another owner before reporting mismatched fields"
+    verus: verification/verus/index_identity.rs
+    production: crates/vb_storage/src/index_identity.rs
+
+  - id: PO-VERUS-207
+    description: "Within one fit class source lookup retains a newest complete matching artifact and requires the same digest binding as direct artifact verification"
+    verus: verification/verus/digest_binding.rs
+    production: crates/vb_storage/src/digest_binding.rs
+
+  - id: PO-VERUS-208
+    description: "Both retained input formats check run and artifact, direct reads add a source check, and admitted reads verify admission"
+    verus: verification/verus/retained_identity.rs
+    production: crates/vb_storage/src/inputs/retained_identity.rs
+
+  - id: PO-VERUS-209
+    description: "No batch of valid keys contains a zero run identifier, across all read and write families"
+    verus: verification/verus/key_guard.rs
+    production: crates/vb_storage/src/keys/key_guard.rs
+
+  - id: PO-VERUS-210
+    description: "Byte three alone is both a known run header and a legal custom index state, unknown header bytes are preserved"
+    verus: verification/verus/status_byte.rs
+    production: crates/vb_storage/src/status_byte.rs
 
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"

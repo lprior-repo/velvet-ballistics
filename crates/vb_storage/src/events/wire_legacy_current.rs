@@ -12,13 +12,7 @@ mod wait;
 use super::super::super::JournalEvent;
 use super::LegacyJournalEvent;
 
-#[derive(Clone, Copy)]
-enum LegacyEventCategory {
-    Run,
-    Step,
-    Action,
-    Wait,
-}
+use crate::event_route::LegacyEventCategory;
 
 impl LegacyJournalEvent {
     pub(super) fn into_current(self) -> JournalEvent {
@@ -26,15 +20,11 @@ impl LegacyJournalEvent {
     }
 
     fn category(&self) -> LegacyEventCategory {
-        if self.is_run_event() {
-            LegacyEventCategory::Run
-        } else if self.is_step_event() {
-            LegacyEventCategory::Step
-        } else if self.is_action_event() {
-            LegacyEventCategory::Action
-        } else {
-            LegacyEventCategory::Wait
-        }
+        crate::event_route::legacy_route(
+            self.is_run_event(),
+            self.is_step_event(),
+            self.is_action_event(),
+        )
     }
 
     fn is_run_event(&self) -> bool {

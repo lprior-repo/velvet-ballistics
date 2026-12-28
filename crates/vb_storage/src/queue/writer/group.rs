@@ -1,3 +1,4 @@
+mod batch_shape;
 mod selection;
 
 use self::selection::{Selection, select_group};
@@ -104,8 +105,8 @@ impl JournalWriterQueue {
         input_bytes: u64,
         event_count: NonZeroUsize,
     ) -> Result<u64, JournalError> {
-        let record_bytes = total_batch_record_bytes(events, self.max_event_payload_bytes)?
-            .and_then(|bytes| bytes.checked_add(input_bytes));
+        let records = total_batch_record_bytes(events, self.max_event_payload_bytes)?;
+        let record_bytes = super::pending_room::charge_batch(records, input_bytes);
         super::require_places(state.pending.len(), event_count.get(), self.capacity)?;
         record_bytes.ok_or(JournalError::JournalBatchBytesExceeded {
             attempted: u64::MAX,
@@ -124,17 +125,17 @@ fn validated_batch_count(
     events: &[JournalEvent],
     inputs: Option<&crate::inputs::RunInputsRecord>,
 ) -> Result<Option<NonZeroUsize>, JournalError> {
-    if events.is_empty() {
-        return if inputs.is_some() {
-            Err(JournalError::InvalidEvent)
-        } else {
-            Ok(None)
-        };
+    use batch_shape::Admission;
+    match batch_shape::admission(events.is_empty(), inputs.is_some()) {
+        Admission::Invalid => return Err(JournalError::InvalidEvent),
+        Admission::Empty => return Ok(None),
+        Admission::Validate => {
+            let inputs = inputs.ok_or(JournalError::InvalidEvent)?;
+            crate::inputs::validate_admission_inputs(events, inputs)?;
+        }
+        Admission::Plain => {}
     }
     let event_count = NonZeroUsize::new(events.len()).ok_or(JournalError::QueueCapacity)?;
-    if let Some(inputs) = inputs {
-        crate::inputs::validate_admission_inputs(events, inputs)?;
-    }
     Ok(Some(event_count))
 }
 
@@ -150,7 +151,7 @@ fn stage_batch(
     {
         state.pending.push_back(QueuedJournalEvent {
             event,
-            retained_inputs: if position == 0 {
+            retained_inputs: if batch_shape::batch_head(position) {
                 retained_inputs.take()
             } else {
                 None
@@ -214,7 +215,7 @@ fn total_batch_record_bytes(
 ) -> Result<Option<u64>, JournalError> {
     events.iter().try_fold(Some(0_u64), |total, event| {
         let record_bytes = super::check_event_payload_size(event, max_payload_bytes)?;
-        Ok(total.and_then(|current| current.checked_add(record_bytes)))
+        Ok(super::pending_room::charge_batch(total, record_bytes))
     })
 }
 
@@ -239,13 +240,12 @@ fn retained_input_record_bytes(
 }
 
 fn group_for_batch_position(position: usize, event_count: NonZeroUsize) -> QueuedJournalGroup {
-    if event_count.get() == 1 {
-        return QueuedJournalGroup::Single;
+    use batch_shape::Group;
+    match batch_shape::group_at(position, event_count.get()) {
+        Group::Single => QueuedJournalGroup::Single,
+        Group::Start => QueuedJournalGroup::AtomicBatchStart { event_count },
+        Group::Member => QueuedJournalGroup::AtomicBatchMember,
     }
-    if position == 0 {
-        return QueuedJournalGroup::AtomicBatchStart { event_count };
-    }
-    QueuedJournalGroup::AtomicBatchMember
 }
 
 fn queued_event_span(item: &QueuedJournalEvent) -> Result<usize, JournalError> {
@@ -254,4 +254,43 @@ fn queued_event_span(item: &QueuedJournalEvent) -> Result<usize, JournalError> {
         QueuedJournalGroup::AtomicBatchStart { event_count } => Ok(event_count.get()),
         QueuedJournalGroup::AtomicBatchMember => Err(JournalError::WriteLockPoisoned),
     }
+}
+
+#[test]
+fn batch_charge_matches_stored_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::constants::{MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_BYTES};
+    use vb_core::{RunId, WorkflowDigest};
+    let digest = WorkflowDigest::from_bytes([4; 32]);
+    let mut events = Vec::new();
+    let mut expected = 0u64;
+    for index in 1..=256 {
+        let run = RunId::new(index);
+        let event = JournalEvent::RunAccepted {
+            run,
+            seq: crate::EventSeq::new(index),
+            workflow: digest,
+        };
+        let len = postcard::to_allocvec(&event)?.len();
+        if total_batch_record_bytes(std::slice::from_ref(&event), u32::try_from(len - 1)?).is_ok() {
+            return Err("event cap".into());
+        }
+        expected += u64::try_from(RECORD_HEADER_BYTES + len)?;
+        events.push(event);
+        if total_batch_record_bytes(&events, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)? != Some(expected) {
+            return Err("batch charge".into());
+        }
+        let slots = vec![(
+            vb_core::SlotIdx::new(0),
+            vb_core::SlotValue::I64(i64::try_from(index)?),
+        )];
+        let input = crate::inputs::compute_input_digest(&slots)?;
+        let bytes = postcard::to_allocvec(&(run, digest, digest, digest, input, slots))?;
+        let record: crate::inputs::RunInputsRecord = postcard::from_bytes(&bytes)?;
+        if retained_input_record_bytes(&record)?
+            != u64::try_from(RECORD_HEADER_BYTES + bytes.len())?
+        {
+            return Err("retained input charge".into());
+        }
+    }
+    Ok(())
 }

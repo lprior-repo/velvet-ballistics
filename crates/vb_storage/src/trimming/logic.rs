@@ -107,11 +107,11 @@ impl FjallJournal {
             .try_fold(0u64, |count, row| {
                 let key = row.key()?;
                 let seq = decode_event_seq_for_trim(key.as_ref(), run, count)?;
-                Ok(if seq < cutoff {
-                    count.saturating_add(1)
-                } else {
-                    count
-                })
+                Ok(crate::keys::trim_scope::count_event(
+                    count,
+                    seq.get(),
+                    cutoff.get(),
+                ))
             })
     }
 }
@@ -133,7 +133,11 @@ pub(crate) fn decode_event_seq_for_trim(
     deleted_count: u64,
 ) -> TrimResult<EventSeq> {
     match decode_storage_key(key) {
-        Ok(StorageKey::RunEvent { run: key_run, seq }) if key_run == run => Ok(seq),
+        Ok(StorageKey::RunEvent { run: key_run, seq })
+            if crate::keys::trim_scope::owns_key(key_run.get(), run.get()) =>
+        {
+            Ok(seq)
+        }
         _ => Err(TrimError::IncompleteTrim { deleted_count }),
     }
 }

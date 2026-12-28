@@ -48,51 +48,45 @@ pub struct Classification {
 
 #[must_use]
 pub const fn classify(inputs: CompatInputs) -> Classification {
-    if inputs.held.major == inputs.required.major
-        && inputs.held.minor == inputs.required.minor
-        && inputs.held.patch == inputs.required.patch
-    {
-        return Classification {
+    use schema_transition::Transition;
+    let held = inputs.held;
+    let required = inputs.required;
+    match schema_transition::transition(
+        (held.major, held.minor, held.patch),
+        (required.major, required.minor, required.patch),
+        inputs.migration_available,
+        inputs.replay_only,
+    ) {
+        Transition::Same => Classification {
             class: CompatibilityClass::Identical,
             rule: CompatRule::IdenticalVersions,
             code: CompatDecisionCode::AllowIdentical,
-        };
-    }
-    if inputs.held.major == inputs.required.major {
-        if inputs.required.minor > inputs.held.minor
-            || (inputs.required.minor == inputs.held.minor
-                && inputs.required.patch > inputs.held.patch)
-        {
-            return Classification {
-                class: CompatibilityClass::BackwardCompatible,
-                rule: CompatRule::SameMajorNewerConsumer,
-                code: CompatDecisionCode::AllowBackward,
-            };
-        }
-        return Classification {
+        },
+        Transition::Upgrade => Classification {
+            class: CompatibilityClass::BackwardCompatible,
+            rule: CompatRule::SameMajorNewerConsumer,
+            code: CompatDecisionCode::AllowBackward,
+        },
+        Transition::Downgrade => Classification {
             class: CompatibilityClass::ForwardCompatible,
             rule: CompatRule::SameMajorOlderConsumer,
             code: CompatDecisionCode::AllowForward,
-        };
-    }
-    if inputs.migration_available {
-        return Classification {
+        },
+        Transition::Migrate => Classification {
             class: CompatibilityClass::MigrationRequired,
             rule: CompatRule::MajorChangeMigrationAvailable,
             code: CompatDecisionCode::BlockMigrationRequired,
-        };
-    }
-    if inputs.replay_only {
-        return Classification {
+        },
+        Transition::Replay => Classification {
             class: CompatibilityClass::ReplayOnly,
             rule: CompatRule::MajorChangeReplayOnly,
             code: CompatDecisionCode::ReplayOnlyNoLiveEffects,
-        };
-    }
-    Classification {
-        class: CompatibilityClass::Rejected,
-        rule: CompatRule::MajorChangeUnsupported,
-        code: CompatDecisionCode::BlockRejected,
+        },
+        Transition::Reject => Classification {
+            class: CompatibilityClass::Rejected,
+            rule: CompatRule::MajorChangeUnsupported,
+            code: CompatDecisionCode::BlockRejected,
+        },
     }
 }
 
@@ -100,19 +94,13 @@ pub const fn classify(inputs: CompatInputs) -> Classification {
 #[non_exhaustive]
 pub enum CompatError {
     #[error("compatibility blocked at {boundary:?}: migration required")]
-    MigrationRequired {
-        boundary: CompatBoundary,
-    },
+    MigrationRequired { boundary: CompatBoundary },
     #[error(
         "compatibility blocked at {boundary:?}: replay-only data cannot authorize live effects"
     )]
-    ReplayOnlyLiveEffect {
-        boundary: CompatBoundary,
-    },
+    ReplayOnlyLiveEffect { boundary: CompatBoundary },
     #[error("compatibility blocked at {boundary:?}: versions rejected")]
-    Rejected {
-        boundary: CompatBoundary,
-    },
+    Rejected { boundary: CompatBoundary },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -142,22 +130,21 @@ impl CompatDecision {
     }
 
     pub const fn authorize_live_effect(self) -> Result<(), CompatError> {
-        if self.class.authorizes_live_effect() {
-            return Ok(());
-        }
-        match self.class {
-            CompatibilityClass::MigrationRequired => Err(CompatError::MigrationRequired {
-                boundary: self.boundary,
-            }),
-            CompatibilityClass::ReplayOnly => Err(CompatError::ReplayOnlyLiveEffect {
-                boundary: self.boundary,
-            }),
-            CompatibilityClass::Rejected => Err(CompatError::Rejected {
-                boundary: self.boundary,
-            }),
-            CompatibilityClass::Identical
-            | CompatibilityClass::BackwardCompatible
-            | CompatibilityClass::ForwardCompatible => Ok(()),
+        use schema_transition::{Refusal, Transition};
+        let step = match self.class {
+            CompatibilityClass::Identical => Transition::Same,
+            CompatibilityClass::BackwardCompatible => Transition::Upgrade,
+            CompatibilityClass::ForwardCompatible => Transition::Downgrade,
+            CompatibilityClass::MigrationRequired => Transition::Migrate,
+            CompatibilityClass::ReplayOnly => Transition::Replay,
+            CompatibilityClass::Rejected => Transition::Reject,
+        };
+        let boundary = self.boundary;
+        match schema_transition::live_refusal(step) {
+            None => Ok(()),
+            Some(Refusal::Migration) => Err(CompatError::MigrationRequired { boundary }),
+            Some(Refusal::ReplayOnly) => Err(CompatError::ReplayOnlyLiveEffect { boundary }),
+            Some(Refusal::Rejected) => Err(CompatError::Rejected { boundary }),
         }
     }
 

@@ -166,6 +166,32 @@ verify_kernel projection_policy vb_http/src/lib.rs vb_http/src/projection_policy
 verify_kernel limit_policy vb_http/src/lib.rs vb_http/src/limit_policy.rs limit_policy::bounded limit_policy::deadline configuration limit_policy::on_time expiry limit_policy::fits capture
 verify_kernel origin_policy vb_http/src/transport.rs vb_http/src/transport/origin_policy.rs origin_policy::permits retries
 verify_kernel flag_policy vb_ipc/src/lib.rs vb_ipc/src/flag_policy.rs flag_policy::classify accepted_prefix
+verify_kernel status_byte vb_storage/src/lib.rs vb_storage/src/status_byte.rs status_byte::header_status status_byte::index_status_allowed overlap
+verify_kernel key_guard vb_storage/src/keys/mod.rs vb_storage/src/keys/key_guard.rs key_guard::usable_run valid_batch
+verify_kernel retained_identity vb_storage/src/inputs/mod.rs vb_storage/src/inputs/retained_identity.rs retained_identity::retained compare
+verify_kernel payload_bound vb_storage/src/lib.rs vb_storage/src/payload_bound.rs payload_bound::fits_payload readable_prefix
+verify_kernel event_parity vb_storage/src/lib.rs vb_storage/src/event_parity.rs event_parity::parity event_parity::valid_event decode_prefix
+verify_kernel receipt_guard vb_storage/src/lib.rs vb_storage/src/receipt_guard.rs receipt_guard::room receipt_guard::bounded receipt_guard::intact receipt_guard::reusable replayable
+verify_kernel stage_limit vb_storage/src/lib.rs vb_storage/src/stage_limit.rs stage_limit::within stage_limit::accumulate stage_limit::visible stage
+verify_kernel input_projection vb_storage/src/lib.rs vb_storage/src/input_projection.rs input_projection::projection input_projection::bundle_status input_projection::intact input_projection::owner_matches restore_prefix
+verify_kernel ticket_guard vb_storage/src/lib.rs vb_storage/src/ticket_guard.rs ticket_guard::in_capacity ticket_guard::successor ticket_guard::timely ticket_guard::attested retry_chain
+verify_kernel policy_owner vb_storage/src/lib.rs vb_storage/src/policy_owner.rs policy_owner::matches_owner forward
+verify_kernel admission_layout vb_storage/src/lib.rs vb_storage/src/admission_layout.rs admission_layout::layout admission_layout::fields reencode
+verify_kernel event_route vb_storage/src/lib.rs vb_storage/src/event_route.rs event_route::legacy_route event_route::route event_route::affects_state latest
+verify_kernel decode_path vb_storage/src/lib.rs vb_storage/src/decode_path.rs decode_path::ordinary decode_path::stable decode_path::legacy prefix
+verify_kernel register_policy vb_storage/src/lib.rs vb_storage/src/register_policy.rs register_policy::shape register_policy::contract register_policy::identity register_policy::evidence register_policy::recovery register_policy::scoped grants
+verify_kernel pack_list vb_storage/src/lib.rs vb_storage/src/pack_list.rs pack_list::populated pack_list::ordered pack_list::complete pack_list::envelope unique
+verify_kernel submission_policy vb_storage/src/lib.rs vb_storage/src/submission_policy.rs submission_policy::exact_grants submission_policy::requirement authorize_prefix
+verify_kernel row_binding vb_storage/src/lib.rs vb_storage/src/row_binding.rs row_binding::bound verify_chain
+verify_kernel magic_owner vb_storage/src/lib.rs vb_storage/src/magic_owner.rs magic_owner::accepts family_prefix
+verify_kernel digest_binding vb_storage/src/lib.rs vb_storage/src/digest_binding.rs digest_binding::newer digest_binding::candidate digest_binding::bound_artifact newest
+verify_kernel index_identity vb_storage/src/lib.rs vb_storage/src/index_identity.rs index_identity::same_owner index_identity::same_field index_identity::identify consistent_prefix
+verify_kernel trim_scope vb_storage/src/keys/mod.rs vb_storage/src/keys/trim_scope.rs trim_scope::owns_key trim_scope::before_snapshot trim_scope::count_event scan
+verify_kernel batch_shape vb_storage/src/queue/writer/group.rs vb_storage/src/queue/writer/group/batch_shape.rs batch_shape::admission batch_shape::batch_head batch_shape::group_at batch_shape::singleton stage
+verify_kernel schema_transition vb_storage/src/compat.rs vb_storage/src/compat/schema_transition.rs schema_transition::transition schema_transition::live_refusal live_chain
+verify_kernel admission_binding vb_storage/src/inputs/mod.rs vb_storage/src/inputs/admission_binding.rs admission_binding::matches_record scan
+verify_kernel submission_origin vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_origin.rs submission_origin::has_started first_eligible
+verify_kernel storage_submission_identity vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/storage_submission_identity.rs storage_submission_identity::coherent reissue
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
@@ -229,7 +255,7 @@ verify_kernel action_record vb_storage/src/recovery/types/replay.rs vb_storage/s
 verify_kernel run_frame_invariant vb_core/src/frame.rs vb_core/src/frame/dimensions.rs \
     dimensions::fresh dimensions::reuse serve
 verify_kernel replay_push_limit vb_storage/src/journal/replay.rs vb_storage/src/journal/replay/push_limit.rs \
-    push_limit::push read_rows
+    push_limit::push push_limit::has_place read_rows
 verify_kernel batch_bytes vb_storage/src/batch/mod.rs vb_storage/src/batch/stage_guard.rs stage_guard::grow stage
 # default_lifetime_seconds also fills a constant of the default policy; no pin covers that.
 verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.rs \
@@ -240,7 +266,7 @@ verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account
 verify_kernel ticket_authority vb_runtime/src/shard/mod.rs vb_runtime/src/shard/ticket_kernel.rs \
     ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt ticket_kernel::closes_step serve close_once stale_is_behind
 verify_kernel queue_room vb_storage/src/queue/writer.rs vb_storage/src/queue/writer/pending_room.rs \
-    pending_room::hold pending_room::retire pending_room::places serve
+    pending_room::hold pending_room::retire pending_room::places pending_room::charge_batch serve reserve
 verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/window.rs \
     window::moment one_outcome no_deadline_no_decision
 verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/engine/retry_math/backoff.rs \
