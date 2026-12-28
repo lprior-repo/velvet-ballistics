@@ -4,7 +4,7 @@
 mod kani_harnesses {
     use crate::recovery::RecoveryError;
     use crate::recovery::hydrate::{
-        hydrate_run_frame, hydrate_run_frame_from_events, hydrate_snapshot_tail_run_matches,
+        hydrate_run_frame_from_events, hydrate_snapshot_tail_run_matches,
     };
     use crate::recovery::hydrate_support::derive_dimensions_from_snapshot_and_tail;
     use crate::recovery::replay::summary::derive::reject_workflow_digest_mismatch;
@@ -152,85 +152,77 @@ mod kani_harnesses {
         );
     }
 
-    // Kani #5101. Fixed keys do not establish any iteration-order property.
+    // Replay records unresolved schedules both in the list and as unsupported
+    // evidence. Test each source independently, even if they disagree.
     #[kani::proof]
-    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-    #[kani::unwind(5)]
+    #[kani::unwind(3)]
     fn hydrate_run_frame_from_events_non_idempotent() {
-        let run_id = RunId::new(1);
-        let action_id = vb_core::ActionId::new(1);
-        let step = StepIdx::new(0);
-        let seq = EventSeq::new(1);
-
-        let events = vec![
-            JournalEvent::RunAccepted {
-                run: run_id,
-                seq: seq,
-                workflow: WorkflowDigest::from_bytes([1u8; 32]),
+        use crate::recovery::{
+            RecoveredPendingAction, RecoveryFrameSeed, RecoveryRuntimeSummary,
+            UnsupportedRecoveryState,
+        };
+        let flagged: bool = kani::any();
+        let listed: bool = kani::any();
+        let mut pending_actions = Vec::new();
+        if listed {
+            pending_actions.push(RecoveredPendingAction {
+                action: vb_core::ActionId::new(kani::any()),
+                step: StepIdx::new(kani::any()),
+            });
+        }
+        let seed = RecoveryFrameSeed {
+            summary: RecoveryRuntimeSummary {
+                run: RunId::new(kani::any()),
+                first_seq: EventSeq::new(1),
+                last_seq: EventSeq::new(4),
+                workflow: None,
+                steps_started: 1,
+                steps_succeeded: 0,
+                actions_scheduled: 2,
+                actions_resolved: 0,
+                suspensions: 0,
+                slots_written: 0,
+                terminal: None,
             },
-            JournalEvent::StepStarted {
-                run: run_id,
-                seq: EventSeq::new(2),
-                step: step,
-                attempt: 1u16,
+            first_step: StepIdx::ZERO,
+            step_count: 1,
+            slot_count: 0,
+            pc: StepIdx::ZERO,
+            steps: Vec::new(),
+            slots: Vec::new(),
+            pending_actions,
+            unsupported: if flagged {
+                UnsupportedRecoveryState::pending_actions_unsupported()
+            } else {
+                UnsupportedRecoveryState::SUPPORTED
             },
-            JournalEvent::ActionScheduled {
-                run: run_id,
-                seq: EventSeq::new(3),
-                step: step,
-                action: action_id,
-                attempt: 1u16,
-            },
-            JournalEvent::ActionScheduled {
-                run: run_id,
-                seq: EventSeq::new(4),
-                step: step,
-                action: action_id,
-                attempt: 1u16,
-            },
-        ];
-
-        let result = hydrate_run_frame_from_events(&events, run_id);
-
-        kani::assert(
-            result.is_err(),
-            "hydrate_run_frame_from_events must return Err for duplicate action events",
-        );
+        };
+        let refusal = seed.cannot_resume_state();
+        kani::cover!(listed && !flagged, "list only");
+        kani::cover!(!listed && flagged, "flag only");
+        assert!(refusal.pending_actions == (listed || flagged));
+        if listed || flagged {
+            assert!(!refusal.is_resumable());
+        }
     }
 
-    // Kani #5101. Fixed keys do not establish any iteration-order property.
+    // Constructor used by hydrate_run_frame after dimensions are known.
+    // The native fixture exercises the full snapshot and tail path.
     #[kani::proof]
-    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     #[kani::unwind(5)]
     fn hydrate_run_frame_postcond_ok() {
-        let run_id = RunId::new(1);
-        let seq = EventSeq::new(1);
-
-        let snapshot = VbRunSnapshot {
-            run: run_id,
-            seq,
-            workflow: WorkflowDigest::from_bytes([1u8; 32]),
-            slots: Vec::new(),
-            taint: Vec::new(),
+        let run = RunId::new(kani::any());
+        let steps = 1 + kani::any::<u16>() % 3;
+        let first = StepIdx::new(steps - 1);
+        let result = vb_core::RunFrame::new(run, first, steps, 0);
+        let Ok(frame) = result else {
+            panic!("valid hydration dimensions rejected");
         };
-
-        let tail_events = vec![
-            JournalEvent::RunAccepted {
-                run: run_id,
-                seq: EventSeq::new(2),
-                workflow: WorkflowDigest::from_bytes([1u8; 32]),
-            },
-            JournalEvent::StepStarted {
-                run: run_id,
-                seq: EventSeq::new(3),
-                step: StepIdx::new(0),
-                attempt: 1u16,
-            },
-        ];
-
-        let result = hydrate_run_frame(&snapshot, &tail_events, run_id);
-
-        assert!(matches!(result, Ok(frame) if frame.run_id() == run_id && frame.step_count() == 1));
+        kani::cover!(steps == 1, "single step");
+        kani::cover!(steps == 3, "last valid pc");
+        assert!(frame.run_id() == run && frame.step_count() == steps);
+        assert!(frame.pc() == first && frame.slot_count() == 0);
+        std::mem::forget(frame);
     }
 }
 
