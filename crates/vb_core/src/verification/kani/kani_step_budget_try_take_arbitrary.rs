@@ -126,20 +126,28 @@ fn verify_budget_and_frame(
 #[kani::unwind(3)]
 fn kani_step_budget_try_take_arbitrary() {
     let workflow: WorkflowShape = kani::any();
-    // Split before allocating a frame. CBMC otherwise has to encode symbolic
-    // allocation lengths. Keep the full input domain and reject missed shapes.
-    match (workflow.node_count, workflow.entry_raw, workflow.slot_count) {
-        (1, 0, 0) => check_shape::<1, 0, 0>(workflow),
-        (1, 0, 1) => check_shape::<1, 0, 1>(workflow),
-        (1, 0, 2) => check_shape::<1, 0, 2>(workflow),
-        (2, 0, 0) => check_shape::<2, 0, 0>(workflow),
-        (2, 0, 1) => check_shape::<2, 0, 1>(workflow),
-        (2, 0, 2) => check_shape::<2, 0, 2>(workflow),
-        (2, 1, 0) => check_shape::<2, 1, 0>(workflow),
-        (2, 1, 1) => check_shape::<2, 1, 1>(workflow),
-        (2, 1, 2) => check_shape::<2, 1, 2>(workflow),
-        _ => kani::assert(false, "every generated frame shape is covered"),
-    }
+    // Keep every shape, but share one construction and one assertion path.
+    let first = StepIdx::new(workflow.entry_raw);
+    let Ok(frame) = RunFrame::new(
+        RunId::new(kani::any()),
+        first,
+        workflow.node_count,
+        workflow.slot_count,
+    ) else {
+        kani::assert(false, "generated run frame shape must be valid");
+        return;
+    };
+    kani::assert(
+        (frame.step_count(), frame.pc().get(), frame.slot_count())
+            == (workflow.node_count, workflow.entry_raw, workflow.slot_count),
+        "the concrete frame uses exactly the generated shape",
+    );
+    verify_budget_and_frame(
+        &frame,
+        first,
+        StepBudget::new(workflow.resource_tick_budget),
+        StepBudget::new(workflow.resource_max_steps),
+    );
 }
 
 fn partition<const NODE: u16, const ENTRY: u16, const SLOTS: u16>() {

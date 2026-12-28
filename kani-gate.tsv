@@ -176,7 +176,7 @@ vb_core	kani_step_budget_one::kani_budget_add_zero_plus_one	0.104	no	default
 vb_core	kani_step_budget_one::kani_budget_sub_one_minus_one	0.056	no	default
 vb_core	kani_step_budget_one::kani_budget_sub_one_minus_two_underflow	0.187	no	default
 vb_core	kani_step_budget_one::kani_budget_sub_one_minus_zero	0.154	no	default
-vb_core	kani_step_budget_try_take_arbitrary::kani_step_budget_try_take_arbitrary	980.1	no	default
+vb_core	kani_step_budget_try_take_arbitrary::kani_step_budget_try_take_arbitrary	79.570	no	default
 vb_core	kani_step_budget_try_take_arbitrary::partition_1_0_0	480.65	no	default
 vb_core	kani_step_budget_try_take_arbitrary::partition_1_0_1	9.371	no	default
 vb_core	kani_step_budget_try_take_arbitrary::partition_1_0_2	8.612	no	default
