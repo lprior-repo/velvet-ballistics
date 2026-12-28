@@ -310,6 +310,8 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     }' 'the last body value is lost'
 kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.rs \
     'recorded.run_time == 0 || recorded.run_time > needed.run_time {' 'recorded.run_time > needed.run_time {' 'a run without a run time goes on'
+kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
+    '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::Keep)),' '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::One)),' 'a wait counts again where it ends'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -434,6 +436,8 @@ caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.curr
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
 caller_mutant vb_runtime/src/recovery/full/admission.rs 'budget_cover::judge(&limits(recorded), &limits(required))' \
     'budget_cover::judge(&limits(recorded), &limits(recorded))' validate_recorded_budget_limits 'the recorded budget is compared with itself'
+caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => Kind::OpenWait,' \
+    '' kind_of 'a wait without a deadline is not counted on entry'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

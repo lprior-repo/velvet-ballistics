@@ -268,6 +268,8 @@ verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_tab
     run_table::held run_table::has_room serve closed
 verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/budget_cover.rs \
     budget_cover::covers budget_cover::judge one_short_limit_stops recover
+verify_kernel step_charge vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/step_charge.rs \
+    step_charge::begun step_charge::went_on step_charge::after step_charge::count step_charge::at_cut recover a_wait_counts_on_entry
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
