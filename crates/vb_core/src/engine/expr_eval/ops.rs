@@ -44,9 +44,7 @@ fn map_numeric(error: NumericError) -> EngineError {
             expected: "number",
             found,
         },
-        NumericError::Overflow => EngineError::InvalidCompiledWorkflow {
-            reason: "integer arithmetic overflow",
-        },
+        NumericError::Overflow => EngineError::IntegerOverflow,
         NumericError::DivisionByZero => EngineError::DivisionByZero,
         NumericError::NonFinite => EngineError::NonFiniteNumber,
     }
@@ -55,9 +53,7 @@ fn map_numeric(error: NumericError) -> EngineError {
 fn eval_div(stack: &mut ExprStack) -> Result<(), EngineError> {
     let (left, right) = pop_pair(stack)?;
     let result = numeric::div(left, right).map_err(|error| match error {
-        NumericError::Overflow => EngineError::InvalidCompiledWorkflow {
-            reason: "integer division overflow",
-        },
+        NumericError::Overflow => EngineError::IntegerOverflow,
         other => map_numeric(other),
     })?;
     push_value(stack, result)

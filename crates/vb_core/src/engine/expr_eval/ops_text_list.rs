@@ -144,11 +144,7 @@ pub(super) fn eval_sum(stack: &mut ExprStack, store: &ValueStore) -> Result<(), 
     for (item, taint) in items {
         let n = expect_i64(item)?;
         stack.join_operand_taint(taint);
-        sum = sum
-            .checked_add(n)
-            .ok_or(EngineError::InvalidCompiledWorkflow {
-                reason: "sum overflow",
-            })?;
+        sum = sum.checked_add(n).ok_or(EngineError::IntegerOverflow)?;
     }
     push_value(stack, SlotValue::I64(sum))
 }
