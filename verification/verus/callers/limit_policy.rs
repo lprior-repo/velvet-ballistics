@@ -1,4 +1,4 @@
-const CALLS: [&str; 2] = ["limit_policy::bounded", "limit_policy::deadline"];
+const CALLS: [&str; 3] = ["limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time"];
 
 #[path = "crates/vb_http/src/limits.rs"]
 mod limits {
@@ -46,5 +46,19 @@ impl DecodeLimits {
             string_bytes,
         })
     }
+}
+}
+
+#[path = "crates/vb_http/src/lib.rs"]
+mod http {
+pub fn observe_workflow_count(
+    action: &WorkflowCountAction,
+) -> std::result::Result<WorkflowCount, WorkflowObservationFailure> {
+    let started = std::time::Instant::now();
+    let observed = action.observe()?;
+    if !limit_policy::on_time(started.elapsed().as_nanos(), action.deadline().as_nanos()) {
+        return Err(AttemptFailure::Timeout.into());
+    }
+    Ok(observed)
 }
 }

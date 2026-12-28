@@ -18,3 +18,10 @@ pub(crate) const fn bounded(value: usize, cap: usize) -> bool {
 pub(crate) const fn deadline(nanos: u128) -> bool {
     nanos != 0 && nanos <= 60_000_000_000
 }
+
+/// An observation ending exactly at the deadline is still usable.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (elapsed <= budget)))]
+#[cfg_attr(flux, flux_rs::sig(fn(elapsed: u128, budget: u128) -> bool[elapsed <= budget]))]
+pub(crate) const fn on_time(elapsed: u128, budget: u128) -> bool {
+    elapsed <= budget
+}

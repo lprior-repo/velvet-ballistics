@@ -1139,6 +1139,11 @@ verus_registry:
     verus: verification/verus/submit_policy.rs
     production: crates/vb_ipc/src/server/handlers/submit_policy.rs
 
+  - id: PO-VERUS-238
+    description: "A later clock read cannot revive an expired workflow observation and success is within one minute"
+    verus: verification/verus/limit_policy.rs
+    production: crates/vb_http/src/limit_policy.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs

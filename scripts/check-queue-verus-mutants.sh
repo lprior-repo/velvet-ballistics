@@ -146,6 +146,7 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant limit_policy vb_http/src/limit_policy.rs '    elapsed <= budget' '    elapsed < budget' 'reject deadline equality'
 kernel_mutant frame_size vb_ipc/src/frame_size.rs '    actual == declared' '    actual >= declared' 'trailing payload accepted'
 kernel_mutant submit_policy vb_ipc/src/server/handlers/submit_policy.rs 'Kind::Named, None | Some(Kind::Named)' 'Kind::Named, None | Some(Kind::Inline)' 'cross-wired named submission'
 kernel_mutant answer_ticket vb_ipc/src/server/answer_ticket.rs 'ticket.saturating_sub(65_536)' 'ticket.saturating_sub(65_535)' 'slot offset shifted'
@@ -380,6 +381,7 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_http/src/lib.rs 'started.elapsed().as_nanos()' '0' observe_workflow_count 'ignore elapsed observation time'
 caller_mutant vb_ipc/src/frame_types.rs 'complete(actual_len, expected_len)' 'complete(actual_len, actual_len)' new 'ignore declared length'
 caller_mutant vb_ipc/src/server/handlers/runs.rs '!submit_policy::accepts(submit_kind(command), None)' '!submit_policy::accepts(Kind::Inline, None)' submit_resolved_workflow 'all commands can submit'
 caller_mutant vb_ipc/src/server/handlers/runs.rs 'submit_kind(command), Some(kind)' 'submit_kind(command), None' decode_submit 'envelope ignored'

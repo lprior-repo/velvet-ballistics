@@ -27,4 +27,14 @@ fn configuration(settings: &[(usize, usize)], deadline: u128) -> (ok: bool)
     }
     true
 }
+
+/// No subsequent read of a monotone clock revives an expired observation.
+/// For an accepted configuration success is bounded by one minute.
+fn expiry(first: u128, later: u128, budget: u128) -> (ok: (bool, bool))
+    requires first <= later,
+    ensures !ok.0 ==> !ok.1, ok.1 ==> later <= 60000000000,
+{
+    let valid = limit_policy::deadline(budget);
+    (valid && limit_policy::on_time(first, budget), valid && limit_policy::on_time(later, budget))
+}
 }
