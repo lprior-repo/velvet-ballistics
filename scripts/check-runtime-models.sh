@@ -208,7 +208,7 @@ PROPERTY FiniteProgress
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model TerminalCommands 62 29 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
+check_model TerminalCommands 74 35 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT OneWinner
 PROPERTY Publication Drain
@@ -943,6 +943,11 @@ check_mutant SubmissionCommit OneSubmission 'a second submission of a run is sto
     's/^Submit(op, policy) == IF Has(file, "H") > 0 THEN/Submit(op, policy) == IF FALSE THEN/'
 check_mutant SubmissionCommit PromisesSurvive 'a strict submission is answered before the sync' \
     "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
+
+check_mutant TerminalCommands Publication 'a stop is journaled before the run can be taken out' \
+    's/(IF owner \\in Live THEN io/(IF owner \\in Live \\cup Crowded THEN io/'
+check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
+    's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

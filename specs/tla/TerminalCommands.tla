@@ -5,8 +5,10 @@ VARIABLES owner, history, replies
 vars == <<owner, history, replies>>
 Live == {"Action", "Timer"}
 Full == {"ActionFull", "TimerFull"}
+\* So many other runs are being worked on that this one cannot be taken out.
+Crowded == {"ActionCrowded", "TimerCrowded"}
 Choices == {"Cancel", "Kill"}
-Init == /\ owner \in Live \cup Full \cup {"Missing", "Foreign", "Terminal"}
+Init == /\ owner \in Live \cup Full \cup Crowded \cup {"Missing", "Foreign", "Terminal"}
         /\ history = <<>> /\ replies = 0
 
 Rows(o,c) == CASE o = "Action" -> <<"Abandoned", c>>
@@ -24,6 +26,7 @@ Stop(c,io) ==
            result == CASE owner = "Missing" -> "NotFound"
                        [] owner = "Foreign" -> "WrongTicket"
                        [] owner \in Full -> "EncodeFailed"
+                       [] owner \in Crowded -> "Crowded"
                        [] io = "Refuse" -> "JournalError"
                        [] OTHER -> "Ok"
        IN /\ owner' = IF commit THEN "Terminal" ELSE owner
