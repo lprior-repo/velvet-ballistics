@@ -28,11 +28,13 @@ fn millis_since_epoch() -> Result<u64, EngineError> {
     })
 }
 
+#[cfg(any(test, feature = "test-util"))]
 pub fn install_deterministic_time_source_for_test(source: DeterministicTimeSource) {
     let millis = source.now_millis().unwrap_or(0);
     TIME_OVERRIDE_MILLIS.with(|slot| slot.set(Some(millis)));
 }
 
+#[cfg(any(test, feature = "test-util"))]
 pub fn restore_real_time_source_for_test() {
     TIME_OVERRIDE_MILLIS.with(|slot| slot.set(None));
 }
