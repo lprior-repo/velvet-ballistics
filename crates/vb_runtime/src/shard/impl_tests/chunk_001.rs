@@ -240,7 +240,8 @@ fn tick_after_shutdown_always_returns_false() -> proptest::test_runner::TestCase
 }
 
 #[test]
-fn drain_for_shutdown_processes_pending_commands() -> proptest::test_runner::TestCaseResult {
+fn drain_pending_and_shutdown_processes_pending_commands() -> proptest::test_runner::TestCaseResult
+{
     let config = ShardConfig {
         command_queue_capacity: 4,
         trace_capacity: 4,
@@ -264,27 +265,8 @@ fn drain_for_shutdown_processes_pending_commands() -> proptest::test_runner::Tes
         Ok(())
     );
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
-    Ok(())
-}
-
-#[test]
-fn drain_for_shutdown_on_empty_queue_hits_capacity_limit() -> proptest::test_runner::TestCaseResult
-{
-    let config = ShardConfig {
-        command_queue_capacity: 2,
-        trace_capacity: 4,
-        step_budget_per_tick: 4,
-        max_active_runs: 4,
-        max_open_gates: 1024,
-        policy: vb_core::policy::RuntimePolicy::Relaxed,
-    };
-    let mut shard = Shard::new(config)?;
-    proptest::prop_assert_eq!(
-        shard.drain_for_shutdown(),
-        Err(RuntimeError::ShutdownInProgress)
-    );
     Ok(())
 }

@@ -11,7 +11,7 @@ fn vb1u88_tick_multiple_times_after_shutdown_all_false() -> proptest::test_runne
 }
 
 #[test]
-fn vb1u88_drain_for_shutdown_processes_submit_then_shutdown()
+fn vb1u88_drain_pending_and_shutdown_processes_submit_then_shutdown()
 -> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
@@ -29,31 +29,20 @@ fn vb1u88_drain_for_shutdown_processes_submit_then_shutdown()
         Ok(())
     );
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_completed, 1);
     Ok(())
 }
 
 #[test]
-fn vb1u88_drain_for_shutdown_on_already_shutting_down() -> proptest::test_runner::TestCaseResult {
+fn vb1u88_drain_pending_and_shutdown_on_already_shutting_down()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
     proptest::prop_assert_eq!(shard.tick(), Ok(false));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
-    Ok(())
-}
-
-#[test]
-fn vb1u88_drain_for_shutdown_empty_queue_returns_shutdown_in_progress()
--> proptest::test_runner::TestCaseResult {
-    let config = small_config();
-    let mut shard = Shard::new(config)?;
-    proptest::prop_assert_eq!(
-        shard.drain_for_shutdown(),
-        Err(RuntimeError::ShutdownInProgress)
-    );
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
     Ok(())
 }
 

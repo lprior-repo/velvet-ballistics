@@ -17,8 +17,7 @@ pub(crate) use preconditions::{
 };
 pub use preconditions::{
     hydrate_dimensions_positive, hydrate_events_preconditions, hydrate_snapshot_tail_has_evidence,
-    hydrate_snapshot_tail_preconditions, hydrate_snapshot_tail_run_matches,
-    hydrate_snapshot_tail_seq_after_snapshot,
+    hydrate_snapshot_tail_run_matches, hydrate_snapshot_tail_seq_after_snapshot,
 };
 
 use classify::reject_if_cannot_resume;

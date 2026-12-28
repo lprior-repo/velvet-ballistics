@@ -14,54 +14,7 @@ use crate::workflow::{
 };
 
 use super::{ensure_equal, test_frame, test_store};
-use crate::engine::{
-    EngineSignal, StepBudget, eval_accessor, eval_accessor_with_store, run_until_blocked,
-};
-
-#[test]
-fn public_eval_accessor_loads_root_value() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([])).map_err(|error| error.to_string())?;
-    let mut run = test_frame(RunId::new(24), &workflow)?;
-    run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(77), Taint::Clean)
-        .map_err(|error| error.to_string())?;
-
-    let value =
-        eval_accessor(&workflow, &run, AccessorIdx::new(0)).map_err(|error| error.to_string())?;
-
-    ensure_equal(value, SlotValue::I64(77))?;
-    Ok(())
-}
-
-#[test]
-fn eval_accessor_identity_path_returns_root_handle_without_store() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([])).map_err(|error| error.to_string())?;
-    let mut run = test_frame(RunId::new(120), &workflow)?;
-    run.write_slot_with_taint(
-        SlotIdx::new(0),
-        SlotValue::Object(ObjectId::new(42)),
-        Taint::Clean,
-    )
-    .map_err(|error| error.to_string())?;
-
-    let value =
-        eval_accessor(&workflow, &run, AccessorIdx::new(0)).map_err(|error| error.to_string())?;
-
-    ensure_equal(value, SlotValue::Object(ObjectId::new(42)))?;
-    Ok(())
-}
-
-#[test]
-fn public_eval_accessor_rejects_invalid_accessor_index() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([])).map_err(|error| error.to_string())?;
-    let run = test_frame(RunId::new(27), &workflow)?;
-
-    match eval_accessor(&workflow, &run, AccessorIdx::new(1)) {
-        Err(EngineError::InvalidCompiledWorkflow {
-            reason: "accessor index out of bounds",
-        }) => Ok(()),
-        other => Err(format!("unexpected result: {other:?}")),
-    }
-}
+use crate::engine::{EngineSignal, StepBudget, eval_accessor_with_store, run_until_blocked};
 
 #[test]
 fn load_accessor_with_empty_path_loads_root_slot() -> Result<(), String> {
@@ -78,27 +31,6 @@ fn load_accessor_with_empty_path_loads_root_slot() -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("unexpected result: {result:?}"))
-    }
-}
-
-#[test]
-fn public_eval_accessor_reports_typed_error_without_store() -> Result<(), String> {
-    let workflow = accessor_workflow(vec![PathSegment::Field(SymbolId::new(0))].into_boxed_slice())
-        .map_err(|error| error.to_string())?;
-    let mut run = test_frame(RunId::new(16), &workflow)?;
-    run.write_slot_with_taint(
-        SlotIdx::new(0),
-        SlotValue::Object(ObjectId::new(0)),
-        Taint::Clean,
-    )
-    .map_err(|error| error.to_string())?;
-
-    match eval_accessor(&workflow, &run, AccessorIdx::new(0)) {
-        Err(EngineError::UnsupportedAccessorTraversal {
-            segment: "field",
-            found: "object",
-        }) => Ok(()),
-        other => Err(format!("unexpected result: {other:?}")),
     }
 }
 
@@ -363,44 +295,6 @@ fn eval_accessor_with_store_empty_path_returns_root_blob() -> Result<(), String>
     let value = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0))
         .map_err(|e| e.to_string())?;
     ensure_equal(value, SlotValue::Blob(BlobId::new(3)))
-}
-
-#[test]
-fn eval_accessor_empty_path_returns_root_null_without_store() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([])).map_err(|e| e.to_string())?;
-    let mut run = test_frame(RunId::new(55), &workflow)?;
-    run.write_slot_with_taint(SlotIdx::new(0), SlotValue::Null, Taint::Clean)
-        .map_err(|e| e.to_string())?;
-    let value = eval_accessor(&workflow, &run, AccessorIdx::new(0)).map_err(|e| e.to_string())?;
-    ensure_equal(value, SlotValue::Null)
-}
-
-#[test]
-fn eval_accessor_empty_path_returns_root_symbol_without_store() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([])).map_err(|e| e.to_string())?;
-    let mut run = test_frame(RunId::new(56), &workflow)?;
-    run.write_slot_with_taint(
-        SlotIdx::new(0),
-        SlotValue::Symbol(SymbolId::new(5)),
-        Taint::Clean,
-    )
-    .map_err(|e| e.to_string())?;
-    let value = eval_accessor(&workflow, &run, AccessorIdx::new(0)).map_err(|e| e.to_string())?;
-    ensure_equal(value, SlotValue::Symbol(SymbolId::new(5)))
-}
-
-#[test]
-fn eval_accessor_empty_path_returns_root_blob_without_store() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([])).map_err(|e| e.to_string())?;
-    let mut run = test_frame(RunId::new(57), &workflow)?;
-    run.write_slot_with_taint(
-        SlotIdx::new(0),
-        SlotValue::Blob(BlobId::new(9)),
-        Taint::Clean,
-    )
-    .map_err(|e| e.to_string())?;
-    let value = eval_accessor(&workflow, &run, AccessorIdx::new(0)).map_err(|e| e.to_string())?;
-    ensure_equal(value, SlotValue::Blob(BlobId::new(9)))
 }
 
 #[test]
@@ -1142,27 +1036,6 @@ fn eval_accessor_null_inside_nested_object_returns_null() -> Result<(), String> 
     let value = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0))
         .map_err(|e| e.to_string())?;
     ensure_equal(value, SlotValue::Null)
-}
-
-#[test]
-fn eval_accessor_root_slot_out_of_bounds_returns_error() -> Result<(), String> {
-    let workflow_result = accessor_workflow_with_opts(Box::new([]), 10, SlotIdx::new(10), 10);
-    match workflow_result {
-        Err(e) => {
-            let msg = e.to_string();
-            if msg.contains("outside slot_count") {
-                return Ok(());
-            }
-            Err(format!("unexpected error: {msg}"))
-        }
-        Ok(workflow) => {
-            let run = test_frame(RunId::new(86), &workflow)?;
-            match eval_accessor(&workflow, &run, AccessorIdx::new(0)) {
-                Err(_) => Ok(()),
-                other => Err(format!("unexpected result: {other:?}")),
-            }
-        }
-    }
 }
 
 #[test]

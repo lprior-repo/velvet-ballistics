@@ -61,15 +61,6 @@ impl<'a> ReplayEngine<'a> {
         Self { plan }
     }
 
-    pub fn replay_up_to(
-        &self,
-        target_step: StepIdx,
-        store: &mut ValueStore,
-    ) -> Result<StepIdx, ReplayError> {
-        self.replay_frame_up_to(target_step, store)
-            .map(|frame| frame.pc())
-    }
-
     pub fn replay_frame_up_to(
         &self,
         target_step: StepIdx,
@@ -78,16 +69,6 @@ impl<'a> ReplayEngine<'a> {
         self.ensure_step_exists(target_step)?;
         let run = self.new_replay_frame()?;
         self.replay_until(target_step, store, run, ReplayTargetMode::Before, |_| None)
-    }
-
-    pub fn replay_frame_through(
-        &self,
-        target_step: StepIdx,
-        store: &mut ValueStore,
-    ) -> Result<RunFrame, ReplayError> {
-        self.ensure_step_exists(target_step)?;
-        let run = self.new_replay_frame()?;
-        self.replay_until(target_step, store, run, ReplayTargetMode::Through, |_| None)
     }
 
     /// Derive slots through a durable success boundary. At a suspension on the
@@ -210,7 +191,6 @@ impl<'a> ReplayEngine<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ReplayTargetMode {
     Before,
-    Through,
     Boundary,
 }
 

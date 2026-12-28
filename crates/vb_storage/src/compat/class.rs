@@ -20,11 +20,6 @@ impl CompatibilityClass {
     }
 
     #[must_use]
-    pub const fn authorizes_replay(self) -> bool {
-        !matches!(self, Self::Rejected)
-    }
-
-    #[must_use]
     pub const fn blocks_dispatch(self) -> bool {
         matches!(self, Self::MigrationRequired | Self::Rejected)
     }

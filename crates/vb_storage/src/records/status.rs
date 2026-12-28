@@ -156,23 +156,4 @@ mod run_header_status_tests {
         check_assert_eq!(u8::from(RunHeaderStatus::from_byte(7)), 7);
         Ok(())
     }
-
-    #[test]
-    fn run_header_record_setter_round_trips_typed_status() {
-        let mut record = super::super::RunHeaderRecord {
-            run: vb_core::RunId::new(7),
-            workflow_id: vb_core::WorkflowId::new(3),
-            compiled_digest: vb_core::WorkflowDigest::from_bytes(
-                [0xAB; crate::constants::DIGEST_BYTES],
-            ),
-            status: 0,
-            accepted_at_ms: 100,
-        };
-        record.set_run_header_status(RunHeaderStatus::from_byte(2));
-        assert_eq!(record.status, 2);
-        assert_eq!(
-            RunHeaderStatus::from_byte(record.status).known(),
-            Ok(KnownRunHeaderStatus::Active)
-        );
-    }
 }

@@ -1,5 +1,5 @@
 #[test]
-fn test_drain_for_shutdown_clears_mixed_wait_and_ask_timers()
+fn test_drain_pending_and_shutdown_clears_mixed_wait_and_ask_timers()
 -> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
@@ -43,7 +43,7 @@ fn test_drain_for_shutdown_clears_mixed_wait_and_ask_timers()
     proptest::prop_assert_eq!(shard.pending_timer_count(), 2);
 
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
 
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);

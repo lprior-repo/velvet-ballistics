@@ -16,13 +16,13 @@ pub mod tests;
 pub mod types;
 
 pub use action::{
-    compute_idempotency_key, execute_do, execute_do_without_contract, execute_error_handler,
-    execute_retry_check, resolve_contract, resume_action_outcome,
+    compute_idempotency_key, execute_do, execute_do_without_contract, execute_retry_check,
+    resolve_contract,
 };
 pub use drive::{drive_deterministic_full, drive_with_actions};
 pub use execute::execute_node_full;
 pub use helpers::mark_step_after_signal;
-pub use retry_math::{RetryCursor, RetryCursorIter, RetryPolicyLimits, RetryPolicyMathError};
+pub use retry_math::{RetryCursor, RetryPolicyMathError};
 pub use signal::runtime_from_core;
 pub use types::{
     EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeEngineError, RuntimeEngineResult,

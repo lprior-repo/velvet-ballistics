@@ -56,10 +56,7 @@ mod proptests {
 #[cfg(test)]
 mod blackhat_engine {
 
-    use vb_core::action::{
-        ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionOutcome, ActionTicket,
-        Idempotency, RetryPolicy as VbRetryPolicy, RetrySafety, SideEffect,
-    };
+    use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
     use vb_core::capability::CapabilitySet;
     use vb_core::engine::EngineSignal;
     use vb_core::frame::RunFrame;
@@ -71,8 +68,7 @@ mod blackhat_engine {
     use crate::engine::{
         EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeEngineError, RuntimeSignal,
         compute_idempotency_key, drive_deterministic_full, drive_with_actions, execute_do,
-        execute_do_without_contract, execute_error_handler, execute_node_full, execute_retry_check,
-        resume_action_outcome, runtime_from_core,
+        execute_do_without_contract, execute_node_full, execute_retry_check, runtime_from_core,
     };
     use crate::primitives::collect::CollectStates;
 
@@ -632,45 +628,6 @@ mod blackhat_engine {
     }
 
     #[test]
-    fn bh_eng_11_retry_ticket_uses_frame_run_id() -> proptest::test_runner::TestCaseResult {
-        let _run = RunFrame::new(RunId::new(99), StepIdx::ZERO, 4, 2)?;
-        let original = ActionTicket {
-            run: RunId::new(99),
-            step: StepIdx::ZERO,
-            seq: SeqNo::new(1),
-            action: ActionId::new(5),
-            run_attempt: 1,
-            attempt: 1,
-            idempotency_key: 0,
-            capacity: 3,
-            fencing_token: 0,
-        };
-        let failure = ActionFailure {
-            code: ActionFailureCode::Timeout,
-            retry_policy: VbRetryPolicy::Retryable,
-            taint: Taint::Clean,
-            detail: None,
-            encoded_len: 0,
-        };
-        let outcome = ActionOutcome::Failed(failure);
-        let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
-        match result {
-            Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-                proptest::prop_assert_eq!(
-                    ticket.run,
-                    original.run,
-                    "BH-ENG-11: retry ticket run must match original ticket run"
-                );
-            }
-            other => {
-                let msg = format!("expected AwaitingAction, got {other:?}");
-                return Err(proptest::test_runner::TestCaseError::fail(msg));
-            }
-        }
-        Ok(())
-    }
-
-    #[test]
     fn bh_eng_12_drive_with_actions_uses_fresh_value_store() -> proptest::test_runner::TestCaseResult
     {
         let set_const = vb_core::workflow::node(
@@ -695,48 +652,6 @@ mod blackhat_engine {
             result.is_ok(),
             "drive_with_actions should succeed: {result:?}"
         );
-        Ok(())
-    }
-
-    #[test]
-    fn bh_eng_13_suspended_outcome_ignores_original_ticket_bug_pin()
-    -> proptest::test_runner::TestCaseResult {
-        let _run = RunFrame::new(RunId::new(1), StepIdx::ZERO, 4, 2)?;
-        let suspended_ticket = ActionTicket {
-            run: RunId::new(999),
-            step: StepIdx::new(50),
-            seq: SeqNo::new(5),
-            action: ActionId::new(99),
-            run_attempt: 1,
-            attempt: 3,
-            idempotency_key: 99999,
-            capacity: 1,
-            fencing_token: 0,
-        };
-        let original = ActionTicket {
-            run: RunId::new(1),
-            step: StepIdx::ZERO,
-            seq: SeqNo::new(1),
-            action: ActionId::new(0),
-            run_attempt: 1,
-            attempt: 1,
-            idempotency_key: 0,
-            capacity: 1,
-            fencing_token: 0,
-        };
-        let outcome = ActionOutcome::Suspended(suspended_ticket);
-        let result = resume_action_outcome(&original, outcome, &dummy_contract()?);
-        match result {
-            Ok(RuntimeSignal::AwaitingAction(returned)) => {
-                proptest::prop_assert_eq!(returned.run, RunId::new(999));
-                proptest::prop_assert_eq!(returned.step, StepIdx::new(50));
-                proptest::prop_assert_eq!(returned.action, ActionId::new(99));
-            }
-            other => {
-                let msg = format!("expected AwaitingAction, got {other:?}");
-                return Err(proptest::test_runner::TestCaseError::fail(msg));
-            }
-        }
         Ok(())
     }
 

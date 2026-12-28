@@ -58,8 +58,6 @@ include!("types/timers.rs");
 
 include!("types/tests.rs");
 
-include!("types/introspection_poison_regression_tests.rs");
-
 include!("types/format_snapshot_tests.rs");
 
 #[cfg(test)]

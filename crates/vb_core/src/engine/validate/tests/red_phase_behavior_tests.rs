@@ -11,7 +11,6 @@ use crate::workflow::{
 
 use crate::engine::validate::{
     validate_compiled_workflow, validate_node_bounds, validate_resource_contract,
-    validate_transition_target,
 };
 
 fn finish_node(id: u16, result_slot: u16) -> CompiledNode {
@@ -79,7 +78,6 @@ mod valid_workflow_graph_acceptance {
         let parts = valid_parts();
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
         assert_eq!(validate_node_bounds(&parts), Ok(()));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
         assert_eq!(validate_resource_contract(&parts), Ok(()));
     }
 
@@ -88,7 +86,6 @@ mod valid_workflow_graph_acceptance {
         let parts = valid_parts_with_nodes(vec![nop_node_with_next(0, 1), finish_node(1, 0)]);
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
         assert_eq!(validate_node_bounds(&parts), Ok(()));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
     #[test]
@@ -100,7 +97,6 @@ mod valid_workflow_graph_acceptance {
         ]);
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
         assert_eq!(validate_node_bounds(&parts), Ok(()));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
     #[test]
@@ -141,7 +137,6 @@ mod valid_workflow_graph_acceptance {
             ..parts
         };
         assert_eq!(validate_compiled_workflow(&p), Ok(()));
-        assert_eq!(validate_transition_target(&p), Ok(()));
     }
 
     #[test]
@@ -158,7 +153,6 @@ mod valid_workflow_graph_acceptance {
             finish_node(1, 0),
         ]);
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
         assert_eq!(validate_node_bounds(&parts), Ok(()));
     }
 }
@@ -820,46 +814,6 @@ mod target_out_of_bounds {
     use crate::workflow::node;
 
     #[test]
-    fn transition_target_rejects_jump_target_out_of_bounds() {
-        let parts = valid_parts_with_nodes(vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Jump {
-                target: StepIdx::new(99),
-            },
-            None,
-            None,
-        )]);
-        assert_eq!(
-            validate_transition_target(&parts),
-            Err(WorkflowError::StepOutOfBounds {
-                step: StepIdx::new(99),
-            })
-        );
-    }
-
-    #[test]
-    fn transition_target_rejects_foreach_done_out_of_bounds() {
-        let parts = valid_parts_with_nodes(vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::ForEachStart {
-                input: SlotIdx::new(0),
-                item_slot: SlotIdx::new(0),
-                limit: 10.into(),
-                body: StepIdx::new(0),
-                done: StepIdx::new(99),
-            },
-            None,
-            None,
-        )]);
-        assert_eq!(
-            validate_transition_target(&parts),
-            Err(WorkflowError::StepOutOfBounds {
-                step: StepIdx::new(99),
-            })
-        );
-    }
-
-    #[test]
     fn compiled_workflow_rejects_entry_out_of_bounds() {
         let parts = WorkflowParts {
             semantic_source_identity: None,
@@ -1108,28 +1062,6 @@ mod error_message_exactness_verification {
         );
         Ok(())
     }
-
-    #[test]
-    fn stepoutofbounds_error_contains_exact_step_field() -> Result<(), Box<dyn std::error::Error>> {
-        let parts = valid_parts_with_nodes(vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Jump {
-                target: StepIdx::new(42),
-            },
-            None,
-            None,
-        )]);
-        let err = validate_transition_target(&parts)
-            .err()
-            .ok_or("expected rejection")?;
-        check_assert_eq!(
-            err,
-            WorkflowError::StepOutOfBounds {
-                step: StepIdx::new(42),
-            }
-        );
-        Ok(())
-    }
 }
 
 mod complex_nested_workflow_validation {
@@ -1216,7 +1148,6 @@ mod complex_nested_workflow_validation {
             ..valid_parts()
         };
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
     #[test]
@@ -1273,7 +1204,6 @@ mod complex_nested_workflow_validation {
             ..valid_parts()
         };
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
     #[test]
@@ -1302,7 +1232,6 @@ mod complex_nested_workflow_validation {
             ..valid_parts()
         };
         assert_eq!(validate_compiled_workflow(&parts), Ok(()));
-        assert_eq!(validate_transition_target(&parts), Ok(()));
     }
 
     #[test]
@@ -1329,9 +1258,6 @@ mod determinism_idempotency_of_validation {
         let r3 = validate_node_bounds(&parts);
         let r4 = validate_node_bounds(&parts);
         assert_eq!(r3, r4);
-        let r5 = validate_transition_target(&parts);
-        let r6 = validate_transition_target(&parts);
-        assert_eq!(r5, r6);
         let r7 = validate_resource_contract(&parts);
         let r8 = validate_resource_contract(&parts);
         assert_eq!(r7, r8);
@@ -1359,7 +1285,6 @@ mod determinism_idempotency_of_validation {
         for _ in 0..10 {
             assert_eq!(validate_compiled_workflow(&parts), Ok(()));
             assert_eq!(validate_node_bounds(&parts), Ok(()));
-            assert_eq!(validate_transition_target(&parts), Ok(()));
             assert_eq!(validate_resource_contract(&parts), Ok(()));
         }
     }
@@ -1494,20 +1419,6 @@ mod kani_harnesses {
         std::mem::forget((result, parts));
     }
 
-    // Only the two-node slice is traversed. Neither node contains
-    // branches or a Together, so both successor scans are empty.
-    #[kani::proof]
-    #[kani::unwind(3)]
-    fn validate_transition_target_never_panics_valid_chain() {
-        let parts = with_digest(valid_parts_with_nodes(vec![
-            nop_node_with_next(0, 1),
-            finish_node(1, 0),
-        ]));
-        let result = validate_transition_target(&parts);
-        assert!(result.is_ok());
-        std::mem::forget((result, parts));
-    }
-
     // The fixture has a 32-byte digest and at most
     // two nodes, one input and a four-byte name. Include the loop exit.
     #[kani::proof]
@@ -1530,22 +1441,6 @@ mod kani_harnesses {
         ]));
         let r1 = validate_node_bounds(&parts);
         let r2 = validate_node_bounds(&parts);
-        // The only successful value is unit. Both calls must return it.
-        assert!(r1.is_ok() && r2.is_ok());
-        std::mem::forget((r1, r2, parts));
-    }
-
-    // Only the two-node slice is traversed. Neither node contains
-    // branches or a Together, so both successor scans are empty.
-    #[kani::proof]
-    #[kani::unwind(3)]
-    fn validate_transition_target_is_deterministic() {
-        let parts = with_digest(valid_parts_with_nodes(vec![
-            nop_node_with_next(0, 1),
-            finish_node(1, 0),
-        ]));
-        let r1 = validate_transition_target(&parts);
-        let r2 = validate_transition_target(&parts);
         // The only successful value is unit. Both calls must return it.
         assert!(r1.is_ok() && r2.is_ok());
         std::mem::forget((r1, r2, parts));

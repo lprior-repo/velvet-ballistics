@@ -122,15 +122,3 @@ impl Default for ShardConfig {
         }
     }
 }
-
-impl ShardConfig {
-    /// Build a shard with aggregate admission limits and the default journal.
-    pub fn build_with_aggregate_capacity(
-        self,
-        capacity: AggregateResourceCapacity,
-    ) -> RuntimeResult<Shard> {
-        let mut shard = Shard::new(self)?;
-        shard.set_aggregate_capacity(capacity)?;
-        Ok(shard)
-    }
-}

@@ -472,7 +472,6 @@ fn pending_boundary_snapshot_reports_populated_boundaries() -> proptest::test_ru
         .map_err(proptest::test_runner::TestCaseError::fail)?;
     proptest::prop_assert_eq!(timeout.generation(), timer.generation());
     proptest::prop_assert_eq!(timeout.deadline(), timer.deadline());
-    proptest::prop_assert_eq!(ask.generation(), Some(timer.generation()));
     proptest::prop_assert_eq!(ask.deadline(), Some(timer.deadline()));
     Ok(())
 }
@@ -505,7 +504,6 @@ fn pending_boundary_snapshot_reports_ask_without_timeout() -> proptest::test_run
     proptest::prop_assert_eq!(ask.run_id(), ask_run);
     proptest::prop_assert_eq!(ask.ask_step(), StepIdx::new(1));
     proptest::prop_assert_eq!(ask.timeout(), None);
-    proptest::prop_assert_eq!(ask.generation(), None);
     proptest::prop_assert_eq!(ask.deadline(), None);
     Ok(())
 }

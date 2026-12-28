@@ -8,15 +8,6 @@ pub enum RepeatFlow {
     Body(StepIdx),
 }
 
-impl RepeatFlow {
-    #[must_use]
-    pub const fn target(self) -> StepIdx {
-        match self {
-            Self::Forward(target) | Self::Body(target) => target,
-        }
-    }
-}
-
 const REPEAT_SHIFT: u32 = 32;
 
 pub fn encode_repeat_state(max_attempts: u16, current_attempt: u16) -> Result<i64, EngineError> {

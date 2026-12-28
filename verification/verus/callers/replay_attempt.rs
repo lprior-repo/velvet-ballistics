@@ -22,8 +22,4 @@ pub const fn replay_step_order_diverges(previous: Option<StepIdx>, current: Step
     attempt_kernel::steps_back(previous, current.get())
 }
 
-pub fn replay_event_is_stale_state_effect(event: &JournalEvent, max_attempt: u16) -> bool {
-    replay_event_has_state_effect(event) && replay_attempt_is_stale(event.attempt(), max_attempt)
-}
-
 }

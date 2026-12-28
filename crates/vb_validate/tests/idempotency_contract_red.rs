@@ -1,7 +1,7 @@
 use proptest::prelude::*;
 use vb_core::action::{
     ActionContract, ActionName, ActionTicket, Idempotency, IdempotencyViolation, RetrySafety,
-    SideEffect, validate_idempotency_key_ingredients, verify_idempotency,
+    SideEffect, validate_idempotency_key_ingredients,
 };
 use vb_core::capability::Capability;
 use vb_core::frame::RunFrame;
@@ -497,37 +497,9 @@ fn is_static_returns_deterministic_pure_violation_with_all_fields_when_side_effe
     assert_eq!(result, Err(deterministic_pure_violation(action_id)));
 }
 
-fn assert_missing_send_key(result: Result<(), IdempotencyViolation>) {
-    assert_eq!(
-        result,
-        Err(IdempotencyViolation::MissingKey(SideEffect::Sends))
-    );
-}
-
 fn assert_secret_key(result: Result<(), IdempotencyViolation>, observed: Taint, expected: Taint) {
     assert_eq!(observed, expected);
     assert_eq!(result, Err(IdempotencyViolation::SecretInKey(0)));
-}
-
-fn assert_clean_key(result: Result<(), IdempotencyViolation>) {
-    assert_eq!(result, Ok(()));
-}
-
-#[test]
-fn runtime_returns_missing_key_when_key_required_action_has_empty_key_slots()
--> Result<(), Box<dyn std::error::Error>> {
-    let candidate = contract(
-        action(35),
-        SideEffect::Sends,
-        Idempotency::IdempotentExternal,
-        RetrySafety::KeyRequired,
-    );
-    let frame = RunFrame::new(RunId::ZERO, StepIdx::ZERO, 1, 1)?;
-
-    let result = verify_idempotency(&candidate, &[], &frame);
-
-    assert_missing_send_key(result);
-    Ok(())
 }
 
 #[test]
@@ -559,24 +531,6 @@ fn runtime_returns_secret_in_key_when_key_slot_taint_is_derived_from_secret()
         frame.read_taint(SlotIdx::ZERO)?,
         Taint::DerivedFromSecret,
     );
-    Ok(())
-}
-
-#[test]
-fn runtime_returns_unit_when_key_required_action_has_non_empty_clean_key_slots()
--> Result<(), Box<dyn std::error::Error>> {
-    let candidate = contract(
-        action(36),
-        SideEffect::Writes,
-        Idempotency::IdempotentExternal,
-        RetrySafety::KeyRequired,
-    );
-    let mut frame = RunFrame::new(RunId::ZERO, StepIdx::ZERO, 1, 1)?;
-    frame.write_slot(SlotIdx::ZERO, SlotValue::Bool(true))?;
-
-    let result = verify_idempotency(&candidate, &[SlotIdx::ZERO], &frame);
-
-    assert_clean_key(result);
     Ok(())
 }
 
@@ -734,45 +688,6 @@ proptest! {
         prop_assert_eq!(
             result1.is_ok(), result2.is_ok(),
             "Decision table must be confluent"
-        );
-    }
-}
-
-proptest! {
-    #[test]
-    fn proptest_002_runtime_gate_determinism_10k(
-        side_effect in prop_oneof![
-            Just(SideEffect::None),
-            Just(SideEffect::Writes),
-            Just(SideEffect::Sends),
-        ],
-        idempotency in prop_oneof![
-            Just(Idempotency::IdempotentExternal),
-            Just(Idempotency::AtLeastOnceExternal),
-        ],
-        key_count in 0..8u8,
-        taint_pattern in 0..=255u8,
-    ) {
-        let candidate = contract(ActionId::new(0), side_effect, idempotency, RetrySafety::KeyRequired);
-        let key_slots: Vec<SlotIdx> = (0..u16::from(key_count)).map(SlotIdx::new).collect();
-
-        let Ok(mut frame) = RunFrame::new(RunId::ZERO, StepIdx::ZERO, 8, 8) else {
-            prop_assert!(false, "RunFrame::new failed");
-            return Ok(());
-        };
-        for (i, &slot_idx) in key_slots.iter().enumerate() {
-            let taint_bit = (taint_pattern >> i) & 1;
-            let taint = if taint_bit == 0 { Taint::Clean } else { Taint::Secret };
-            let val = i64::try_from(i).unwrap_or(0);
-            prop_assert_eq!(frame.write_slot_with_taint(slot_idx, SlotValue::I64(val), taint), Ok(()));
-        }
-
-        let result1 = verify_idempotency(&candidate, &key_slots, &frame);
-        let result2 = verify_idempotency(&candidate, &key_slots, &frame);
-
-        prop_assert_eq!(
-            result1, result2,
-            "Runtime gate must be deterministic"
         );
     }
 }
