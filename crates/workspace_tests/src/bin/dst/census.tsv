@@ -54,7 +54,7 @@ vb_runtime/engine/jitter.rs	uncovered	-	-	the replay that this row used to name,
 vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	6	8b1ad2ccf24c3462
 vb_runtime/frame_pool.rs	uncovered	-	-	the replay that this row used to name, frame::reuse_model::frame_reuse_replays_tlc_edges, was measured and never enters these functions	4	56f04276e7097031
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
-vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
+vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	14	e25db6133a998147
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
 vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
 vb_runtime/primitives/for_each	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	8	8202bb5c72f04923
@@ -64,14 +64,14 @@ vb_runtime/primitives/body_entry.rs	uncovered	-	-	the replay that this row used 
 vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
 vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
-vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	3	77fd34c016658148
+vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	28	4a1cc98eec1d8fb5
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
 vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	3	70df3ec225f6eb09
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
 vb_runtime/runtime/construction.rs	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	1	6fc70486d4dcae67
 vb_runtime/runtime/quota_api.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	2	5e2dfdf43efb56be
 vb_runtime/runtime/registered_executor	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts, was measured and never enters these functions	1	5bcc140c35cb7717
-vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	a8eb1e9a65a35d0b
+vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	7	6f009232b74b3f52
 vb_runtime/runtime/shutdown	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes, was measured and never enters these functions	2	dd3b49e0df59e3ed
 vb_runtime/runtime/submission.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands, was measured and never enters these functions	1	f99ea14d06ac02c2
 vb_runtime/runtime/tick.rs	uncovered	-	-	the replay that this row used to name, runtime::scheduler_model::scheduler_model_replays_tlc_queues, was measured and never enters these functions	11	ddbf57ef88c08372
@@ -107,7 +107,7 @@ vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests:
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
 vb_storage/public_api.rs	uncovered	-	-	no model of snapshot, blob or direct writes: the recovery replay only reads events	1	94389d8560e92de1
 vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	10	943a15e80fc0afc3
-vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	5	5e8018a83c7a6a2c
+vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	11	d410d07d90e37e42
 vb_storage/admission/	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	2	c5c298aa0037707a
 vb_storage/inputs/	uncovered	-	-	no model of the submission commit: the journal projection never builds one	5	1fd1517a968ee233
 vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	39	3e78c2e3cd7a19a3
@@ -153,7 +153,7 @@ vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::serve_	unmeasured	Ti
 vb_runtime/shard/impl_parts/chunk_002.rs::Shard::drain_queued_commands	unmeasured	ShutdownDrain	runtime::shutdown_tests::failure_tests::drain_model::shutdown_drain_replays_every_tlc_ending	-	1	ff68b603eee5c320
 vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::publish_journal_attempt	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	9f6b9e417d98318b
 vb_runtime/shard/impl_parts/chunk_001/run_slots.rs::Shard::reserve_journal_attempt_slot	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	0d2cb027d2531378
-vb_storage/recovery/complete_scalar/driver/rewind.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	4	efe2bfab5f46cdf3
+vb_storage/recovery/complete_scalar/driver/rewind.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	6	fd43a77a3af0a66f
 vb_storage/journal/startup_discovery.rs	unmeasured	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	4	40f48f1e5e46b587
 vb_runtime/shard/lifecycle/chunk_001/recover_forget.rs	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	c7cee342bfa023c6
 velvet_ballistics/ipc_serve/startup	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	10	5d95ca7328805902
@@ -167,7 +167,7 @@ vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm_handled_failure	unmeasur
 vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::write_step_state	unmeasured	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	0c557c9d13e1c6c1
 vb_core/frame/transition.rs	unmeasured	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	9e32c4345165dda4
 vb_runtime/policy.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	2	3fb6de7692dbc1ce
-vb_runtime/recovery/accounting/origin.rs	unmeasured	AdmissionPrefix	recovery::admission_prefix_model::admission_prefix_readers_agree_with_tlc	-	1	057b47b9f9facb9e
+vb_runtime/recovery/accounting/origin.rs	unmeasured	AdmissionPrefix	recovery::admission_prefix_model::admission_prefix_readers_agree_with_tlc	-	1	4e1f8556f1ca4415
 vb_runtime/runtime/construction.rs::Runtime::activate_emergency_deny	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	26d3033b49fb0731
 vb_runtime/runtime/construction.rs::Runtime::configure_live_policy	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	aaff8cb383969207
 vb_runtime/runtime/live_policy_dispatch.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	3	fbd9a0bec2866370
@@ -396,7 +396,6 @@ vb_runtime/shard/lifecycle/owned_activation.rs::Shard::release_unowned_owned_act
 vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::prepare_owned_state	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8d3dc6911609d0d8
 vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::write_accepted_roots	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	f838c99b14667314
 vb_storage/recovery/complete_scalar/action_complete.rs::Driver < '_ >::completed_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3732a565946d14ac
-vb_storage/recovery/complete_scalar/action_retry.rs::Driver < '_ >::validate_retry_schedule	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	bf35c6d590696c4c
 vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::action_failed	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	bc7da5fd055003a1
 vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::answered_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	250f670052bc62da
 vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	60c249d37167292a
@@ -491,3 +490,12 @@ vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::drive_handler	un
 vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::await_failed_action	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	734d301259e6b2bd
 vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::after_drive	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	dbc969d8e9fdf020
 vb_runtime/engine/types/evidence.rs::EvidenceCollector::take_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	d3d033fb432c80e9
+vb_runtime/runtime/recovery_product/attempts.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	2	38bcde861eb18c46
+vb_runtime/runtime/recovery_product/retried_run.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	3	ae60435b25e5ad04
+vb_runtime/runtime/recovery_product/immediate_retry	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	fd37d97a92f9afbc
+vb_runtime/runtime/recovery_product/run_rows.rs	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	2	4cd4583627992f1b
+vb_storage/recovery/complete_scalar/action_retry	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	9	7b6b18be5d93c758
+vb_runtime/runtime/recovery_product/recovery_fold.rs	uncovered	-	-	no command of the server reaches it yet; a_stored_recovery_goes_on_as_if_it_had_never_stopped compares it with a recovery from all rows	2	50f0c032f9a958b5
+vb_runtime/runtime/recovery_product/run_image.rs	uncovered	-	-	no command of the server reaches it yet; a_stored_recovery_goes_on_as_if_it_had_never_stopped compares it with a recovery from all rows	2	a4d0c88f021a30bd
+vb_storage/recovery/complete_scalar/driver/events.rs	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	2	f7492962b5849c79
+vb_storage/recovery/complete_scalar/driver/image.rs	uncovered	-	-	no command of the server reaches it yet; a_stored_recovery_goes_on_as_if_it_had_never_stopped compares it with a recovery from all rows	6	610d255f1874a4d7

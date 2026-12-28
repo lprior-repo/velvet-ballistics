@@ -49,8 +49,12 @@ impl ImmediateRetryRows {
 
 }
 
+}
+
+#[path = "crates/vb_runtime/src/runtime/recovery_product/immediate_retry/failed_action.rs"]
+mod failed_action {
 impl FailedAction {
-    fn row(&self, row: &JournalEvent, workflow: &CompiledWorkflow) -> Row {
+    pub(super) fn row(&self, row: &JournalEvent, workflow: &CompiledWorkflow) -> Row {
         if vb_storage::recovery::complete_scalar::keeps_position(row) {
             return Row::Bystander;
         }
