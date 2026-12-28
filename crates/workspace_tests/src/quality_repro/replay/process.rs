@@ -3,11 +3,7 @@ use std::ffi::{OsStr, OsString};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
-use std::{
-    fs::File,
-    io::{Read, Seek, SeekFrom},
-    path::Path,
-};
+use std::{fs::File, io::Read, path::Path};
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(900);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 const OUTPUT_TAIL_BYTES: usize = 8_192;
@@ -169,23 +165,6 @@ fn read_output(log: &Path) -> Result<String, String> {
     let mut file = File::open(log).map_err(|err| format!("{}: {err}", log.display()))?;
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)
-        .map_err(|err| format!("{}: {err}", log.display()))?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
-}
-
-fn read_output_tail(log: &Path) -> Result<String, String> {
-    let mut file = File::open(log).map_err(|err| format!("{}: {err}", log.display()))?;
-    let len = file
-        .metadata()
-        .map_err(|err| format!("{}: {err}", log.display()))?
-        .len();
-    let tail_bytes = u64::try_from(OUTPUT_TAIL_BYTES).map_err(|err| err.to_string())?;
-    let start = len.saturating_sub(tail_bytes);
-    file.seek(SeekFrom::Start(start))
-        .map_err(|err| format!("{}: {err}", log.display()))?;
-    let mut bytes = Vec::new();
-    file.take(tail_bytes)
-        .read_to_end(&mut bytes)
         .map_err(|err| format!("{}: {err}", log.display()))?;
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
