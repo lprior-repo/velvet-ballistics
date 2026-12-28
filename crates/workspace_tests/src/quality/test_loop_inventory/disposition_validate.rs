@@ -50,9 +50,21 @@ fn validate_exception_metadata(exception: &ExceptionMetadata) -> Result<(), Inve
 }
 
 pub(crate) fn validate_case_evidence(
-    _behavior: &BehaviorEvidence,
-    _cases: &CaseEvidence,
+    behavior: &BehaviorEvidence,
+    cases: &CaseEvidence,
 ) -> Result<(), InventoryError> {
+    if behavior.0.trim().is_empty() {
+        return Err(InventoryError::PolicyViolation {
+            rule: "safe_label_behavior_nonempty".to_owned(),
+            field: "behavior".to_owned(),
+        });
+    }
+    if cases.0.is_empty() || cases.0.iter().any(|case| case.trim().is_empty()) {
+        return Err(InventoryError::PolicyViolation {
+            rule: "safe_label_cases_nonempty".to_owned(),
+            field: "cases".to_owned(),
+        });
+    }
     Ok(())
 }
 

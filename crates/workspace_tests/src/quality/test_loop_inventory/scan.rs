@@ -60,12 +60,16 @@ fn braces_are_unbalanced(source: &str) -> bool {
 fn scan_loop_patterns(path: &str, source: &str) -> Vec<LoopPattern> {
     let mut patterns = Vec::new();
     let mut open_for_lines: Vec<LoopStart> = Vec::new();
+    let mut case_values = Vec::new();
 
     for (line_index, line) in source.lines().enumerate() {
         let line_number = line_number(line_index);
+        if let Some(values) = parse_case_values(line) {
+            case_values = values;
+        }
         scan_iterator_loop(path, line, line_number, &mut patterns);
         scan_for_loop(path, line, line_number, &mut open_for_lines, &mut patterns);
-        apply_assertion_to_open_loop(line, &open_for_lines, &mut patterns);
+        apply_assertion_to_open_loop(line, &case_values, &open_for_lines, &mut patterns);
         close_for_scopes(line, &mut open_for_lines);
     }
     patterns
@@ -182,6 +186,7 @@ fn close_for_scopes(line: &str, open_for_lines: &mut Vec<LoopStart>) {
 
 fn apply_assertion_to_open_loop(
     line: &str,
+    case_values: &[String],
     open_for_lines: &[LoopStart],
     patterns: &mut [LoopPattern],
 ) {
@@ -197,7 +202,7 @@ fn apply_assertion_to_open_loop(
         {
             pattern.assertion_count = 1;
             if pattern.label_evidence == LabelEvidence::Absent {
-                pattern.label_evidence = label_evidence(line);
+                pattern.label_evidence = label_evidence(line, case_values);
             }
             return;
         }
@@ -217,11 +222,30 @@ fn assertion_count_on_line(line: &str) -> u32 {
     u32::try_from(count).map_or(u32::MAX, |value| value)
 }
 
-fn label_evidence(line: &str) -> LabelEvidence {
-    if line.contains("behavior=parser rejects invalid ids") && line.contains("case=") {
+fn label_evidence(line: &str, case_values: &[String]) -> LabelEvidence {
+    if let Some(behavior) = line.split_once("behavior=").map(|(_, rest)| {
+        rest.split("case=")
+            .next()
+            .map(str::trim)
+            .unwrap_or_default()
+            .trim_end_matches([';', ' '])
+    }) && !behavior.is_empty()
+    {
+        let mut cases = line
+            .split("case=")
+            .skip(1)
+            .filter_map(|case| case.split_whitespace().next())
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        if cases.len() == 1 && cases[0].starts_with('{') {
+            cases = case_values.to_vec();
+        }
+        if cases.is_empty() {
+            return LabelEvidence::Absent;
+        }
         LabelEvidence::BehaviorAndCases {
-            behavior: BehaviorEvidence::new("parser rejects invalid ids"),
-            cases: CaseEvidence(vec!["empty".to_owned(), "whitespace".to_owned()]),
+            behavior: BehaviorEvidence::new(behavior),
+            cases: CaseEvidence(cases),
         }
     } else {
         LabelEvidence::Absent
@@ -235,8 +259,20 @@ fn loop_label_evidence(line: &str, kind: LoopPatternKind) -> LabelEvidence {
             scope: ExceptionScope::new("single deterministic inline case"),
         }
     } else {
-        label_evidence(line)
+        label_evidence(line, &[])
     }
+}
+
+fn parse_case_values(line: &str) -> Option<Vec<String>> {
+    let (_, values) = line.split_once(" in [")?;
+    let values = values.split_once(']')?.0;
+    let cases = values
+        .split(',')
+        .map(str::trim)
+        .filter_map(|value| value.strip_prefix('"').and_then(|v| v.strip_suffix('"')))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    (!cases.is_empty()).then_some(cases)
 }
 
 fn is_inline_single_case_loop(line: &str) -> bool {
