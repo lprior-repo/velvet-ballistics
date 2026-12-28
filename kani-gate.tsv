@@ -431,10 +431,10 @@ vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_all_match	122.11	no
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_empty	4.537	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_mismatch_last	224.57	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_all_match	117.32	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_all_match	2.465	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_empty	56.942	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_mismatch_last	182.42	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	8.297	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_mismatch_last	5.253	no	default
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	0.194	no	default
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_both_zero	0.095	no	default
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_rejects_zero_slot	0.1	no	default
