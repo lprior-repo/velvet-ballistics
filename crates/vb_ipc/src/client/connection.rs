@@ -119,3 +119,45 @@ impl IpcClient {
         self.send_raw(IpcCommand::Shutdown, correlation, &[])
     }
 }
+
+#[cfg(test)]
+mod wire_properties {
+    use super::*;
+    use proptest::prelude::*;
+    use std::io::Read;
+    use std::os::unix::net::UnixStream;
+
+    proptest! {
+        #[test]
+        fn sends_health_frame(correlation in any::<u64>()) {
+            let (stream, mut peer) = UnixStream::pair()?;
+            let mut client = IpcClient { stream };
+            client.send_command(IpcCommand::Health, correlation, &IpcPayload::Health)?;
+            drop(client);
+            let mut actual = Vec::new();
+            peer.read_to_end(&mut actual)?;
+            // Postcard unit variant number, not the IPC command number.
+            let expected = crate::encode_frame(IpcCommand::Health, 0, correlation, &[9])?;
+            prop_assert_eq!(actual, expected);
+        }
+
+        #[test]
+        fn response_must_consume_frame(correlation in any::<u64>(), tail in prop::collection::vec(any::<u8>(), 0..8)) {
+            let (stream, mut peer) = UnixStream::pair()?;
+            let mut client = IpcClient { stream };
+            let mut payload = vec![1]; // Healthy
+            payload.extend_from_slice(&tail);
+            peer.write_all(&crate::encode_frame(IpcCommand::Health, 0, correlation, &payload)?)?;
+            drop(peer);
+            let result = client.recv_response(MaxPayloadBytes::DEFAULT);
+            if tail.is_empty() {
+                let (header, response) = result?;
+                prop_assert_eq!(header.correlation, correlation);
+                prop_assert!(matches!(response, IpcResponse::Healthy));
+            } else {
+                let refused = matches!(result, Err(IpcClientError::FrameError { source: IpcError::ResponseDecodeFailed }));
+                prop_assert!(refused);
+            }
+        }
+    }
+}
