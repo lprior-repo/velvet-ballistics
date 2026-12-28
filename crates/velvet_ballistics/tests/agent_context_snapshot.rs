@@ -58,6 +58,10 @@ fn agent_context_matches_snapshot() {
         String::from_utf8_lossy(&output.stderr)
     );
 
+    assert!(
+        output.stdout.len() <= 8192,
+        "agent-context exceeded 8 KiB including its envelope and newline"
+    );
     let actual = parse_json(&output.stdout, "stdout");
 
     let snapshot_bytes = include_bytes!("snapshots/agent_context.json");
@@ -107,4 +111,21 @@ fn agent_context_stderr_is_empty_on_success() {
         output.stderr.is_empty(),
         "agent-context success must not emit on stderr"
     );
+}
+
+#[test]
+fn agent_context_envelope_fits_with_maximal_version_escaping() -> Result<(), serde_json::Error> {
+    let output = run_cli(&[OsStr::new("agent-context")]);
+    assert!(output.status.success());
+    let mut envelope: Value = serde_json::from_slice(&output.stdout)?;
+    // The unit test checks that only version varies. Each NUL encodes as
+    // six JSON bytes, the maximum per input byte over the 64-byte domain.
+    envelope["version"] = Value::String("\0".repeat(64));
+    let line = format!("{envelope}\n");
+    assert!(
+        line.len() <= 8192,
+        "escaped envelope uses {} bytes",
+        line.len()
+    );
+    Ok(())
 }
