@@ -8,7 +8,8 @@ pub(crate) fn cmd_agent_context(deliver: Option<&str>) -> ExitCode {
     if let Some(raw_target) = deliver {
         return deliver_json_value(raw_target, &context);
     }
-    match write_json_pretty_stdout(&context) {
+    // Keep the versioned envelope and newline within the agent-context byte budget.
+    match write_stdout_line_checked(format_args!("{context}")) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => output_error_exit(&error),
     }

@@ -19,7 +19,9 @@ pub mod impl_;
 pub(crate) mod journal_ledger;
 pub mod lifecycle;
 pub(crate) mod queue_depth;
-pub(crate) mod resume_decision;
+mod resume_decision;
+#[cfg(kani)]
+pub(crate) use resume_decision::{ResumeDecision, resume_decision};
 pub(crate) mod run_failure;
 pub(crate) mod run_limits;
 pub(crate) mod run_table;
