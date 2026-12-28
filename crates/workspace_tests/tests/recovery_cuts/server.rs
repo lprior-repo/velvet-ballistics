@@ -10,7 +10,7 @@ use vb_core::action::{
     ActionFailure, ActionFailureCode, ActionOutputReady, ActionTicket, RetryPolicy,
 };
 use vb_core::manual_gate as gate;
-use vb_core::{ActionId, CapabilitySet, RuntimePolicy, SlotValue, Taint};
+use vb_core::{ActionId, CapabilitySet, RuntimePolicy, SlotIdx, SlotValue, StepIdx, Taint};
 use vb_runtime::journal::{RuntimeJournal, RuntimeJournalEvent, StorageRuntimeJournal};
 use vb_runtime::run_checkpoint::RunCheckpointV1;
 use vb_runtime::runtime::Runtime;
@@ -217,12 +217,14 @@ impl Server {
         if plan.submission.is_some() {
             server.runtime.activate_owned_submission(RUN, plan.source)?;
         } else {
+            let inputs = plan.workflow.input_slots().iter();
+            let inputs = inputs.map(|input| (input.slot, SlotValue::I64(19)));
             server
                 .runtime
                 .submit_direct_with_tenant_inputs_grants_and_contracts(
                     RUN,
                     plan.workflow.clone(),
-                    Box::from([]),
+                    inputs.collect(),
                     CapabilitySet::empty(),
                     plan.contracts.clone(),
                     vb_core::ids::TenantId::new(7),
@@ -275,8 +277,11 @@ impl Server {
     }
 
     pub(super) fn ticket(&self) -> Option<ActionTicket> {
-        self.runtime
-            .lookup_pending_action_ticket(RUN, u64::from(self.plan.mid.get()))
+        let ticket = |step: &StepIdx| {
+            self.runtime
+                .lookup_pending_action_ticket(RUN, u64::from(step.get()))
+        };
+        self.plan.mids.iter().find_map(|(step, _)| ticket(step))
     }
 
     /// What the model says about a run, read off the engine.
@@ -293,7 +298,8 @@ impl Server {
         let timer = self.runtime.capture_timer_entry(RUN).ok();
         let acts = !self.plan.contracts.is_empty();
         let ask = self.runtime.current_pending_ask_ticket(RUN);
-        let waits = state.frame.step_state(self.plan.mid) == Ok(vb_core::StepState::Waiting);
+        let waiting = |step| state.frame.step_state(step) == Ok(vb_core::StepState::Waiting);
+        let waits = self.plan.mids.iter().any(|(step, _)| waiting(*step));
         let phase = match (self.ticket(), timer.map(|timer| timer.kind), ask) {
             _ if self.runtime.occupancy().gates > 0 => "Gate".to_owned(),
             (Some(ticket), None, None) => format!("Ticket{}", ticket.attempt),
@@ -316,22 +322,17 @@ impl Server {
         {
             return Err(format!("{ticket:?} differs from its row").into());
         }
-        let node = self.plan.workflow.node(self.plan.mid).ok_or("mid")?;
-        let resume = node
-            .routing
-            .next
-            .step()
-            .and_then(|step| self.plan.workflow.node(step));
-        let slot = match resume.map(|node| &node.kind) {
-            Some(vb_core::CompiledNodeKind::AskResume { answer }) => Some(*answer),
-            _ => node.output.slot(),
+        // A value names the operation that made it, so the largest is the last.
+        let result = |(_, slot): &(StepIdx, Option<SlotIdx>)| match state.frame.read_slot((*slot)?)
+        {
+            Ok(SlotValue::I64(value)) if acts || ask_answered(&rows) => Some(*value),
+            _ => None,
         };
-        let out = match slot.map(|slot| state.frame.read_slot(slot)) {
-            Some(Ok(SlotValue::I64(value))) if acts || ask_answered(&rows) => *value,
-            _ => 0,
-        };
+        let out = self.plan.mids.iter().filter_map(result).max().unwrap_or(0);
+        let resumed = |row: &&E| matches!(row, E::RunResumed { .. });
+        let resumes = rows.iter().filter(resumed).count();
         Ok(format!(
-            "{phase}|{}|{}|{out}|{}|{}",
+            "{phase}|{}|{}|{out}|{}|{}|{resumes}",
             state.frame.executed(),
             fence.unwrap_or(0),
             state.frame.parallel_in_flight(),

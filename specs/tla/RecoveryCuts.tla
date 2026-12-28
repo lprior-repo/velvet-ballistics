@@ -11,17 +11,19 @@ CONSTANT Crashes
 
 \* A case is <<shape, kind, handled, pace>>. The plain steps in front of the first
 \* `mid`, between two of them, and behind the last one:
+\* The handler of a group stands behind the group. A failure gives up the rest of the
+\* group, six steps. `chain` is such a group with one more action behind it.
+Leaves(c) == c[1] \in {"lanes", "chain"}
+GivenUp(c, routed) == IF Leaves(c) THEN 6 * routed ELSE 0
 \* A handler stands right behind its step, and a question has a step that takes the answer.
-Lead(c) == CASE c[1] = "line" -> 2 [] c[1] = "lanes" -> 4 [] OTHER -> 3
-More(c) == (IF c[3] /\ c[1] # "lanes" THEN 1 ELSE 0) + (IF c[2] \in {"Ask", "Late"} THEN 1 ELSE 0)
-Turn(c) == (CASE c[1] = "loop" -> 3 [] OTHER -> 2) + More(c)
-Rest(c) == (CASE c[1] = "line" -> 1 [] c[1] = "loop" -> 4 [] c[1] = "lanes" -> 7 [] OTHER -> 3) + More(c)
+Lead(c) == CASE c[1] = "line" -> 2 [] c[1] \in {"lanes", "chain"} -> 4 [] OTHER -> 3
+More(c) == (IF c[3] /\ ~Leaves(c) THEN 1 ELSE 0) + (IF c[2] \in {"Ask", "Late"} THEN 1 ELSE 0)
+Turn(c) == (CASE c[1] = "loop" -> 3 [] c[1] = "chain" -> 7 [] OTHER -> 2) + More(c)
+Rest(c) == (CASE c[1] \in {"line", "chain"} -> 1 [] c[1] = "loop" -> 4 [] c[1] = "lanes" -> 7 [] OTHER -> 3) + More(c)
 \* A step that breaks by itself waits for nothing: it costs its unit and the handler is next.
 Breaks(c) == c[2] = "Break"
-Passes(c) == IF Breaks(c) THEN 0 ELSE IF c[1] \in {"loop", "pages"} THEN 2 ELSE 1
+Passes(c) == IF Breaks(c) THEN 0 ELSE IF c[1] \in {"loop", "pages", "chain"} THEN 2 ELSE 1
 Whole(c) == CASE c[1] = "loop" -> 14 [] c[1] = "pages" -> 12 [] c[1] = "lanes" -> 6 [] OTHER -> 5
-\* The handler of a group stands behind the group: the rest of it is given up.
-Leaves(c) == c[1] = "lanes"
 Tries(c) == IF c[2] \in {"Now", "Later"} THEN 2 ELSE 1
 Acts(c) == c[2] \in {"Act", "Now", "Later"}
 
@@ -36,7 +38,8 @@ Cases == {
     <<"lanes", "Ask", FALSE, "step">>, <<"lanes", "Wait", FALSE, "all">>, <<"lanes", "Later", FALSE, "all">>,
     <<"line", "Late", FALSE, "step">>, <<"pages", "Late", FALSE, "all">>,
     <<"line", "Break", TRUE, "step">>, <<"loop", "Break", TRUE, "step">>, <<"pages", "Break", TRUE, "all">>,
-    <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>}
+    <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>,
+    <<"chain", "Later", TRUE, "all">>}
 
 VARIABLES case, journal, run, up, stuck, log, reply
 vars == <<case, journal, run, up, stuck, log, reply>>
@@ -53,23 +56,23 @@ Units(n) == [i \in 1..n |-> Plain]
 Goal(c, settled, routed) ==
     IF Breaks(c) THEN Whole(c)
     ELSE IF settled = 0 THEN Lead(c)
-    ELSE IF settled < Passes(c) THEN Lead(c) + settled * Turn(c)
-    ELSE IF Leaves(c) /\ routed > 0 THEN Lead(c) + 1
-    ELSE Lead(c) + (settled - 1) * Turn(c) + Rest(c)
+    ELSE Lead(c) + (settled - 1) * Turn(c) + (IF settled < Passes(c) THEN Turn(c) ELSE Rest(c))
+         - GivenUp(c, routed)
 
 (* The live engine *)
-\* The lanes of a group open with its first step and close with its last but one, the join.
+\* The lanes of a group open with its first step and close with the join, its last one.
+Join(c) == Lead(c) + 6 + More(c)
 LanesAfter(c, s, units) ==
-    IF c[1] # "lanes" \/ units < 3 THEN 0
+    IF ~Leaves(c) \/ units < 3 THEN 0
     ELSE IF Breaks(c) THEN IF units > Lead(c) THEN 0 ELSE 2
-    ELSE IF s.routed > 0 \/ units >= Lead(c) + Rest(c) - 1 THEN 0 ELSE 2
+    ELSE IF s.routed > 0 \/ units >= Join(c) THEN 0 ELSE 2
 Walk(c, s, n) == [s EXCEPT !.units = @ + n, !.charge = @ + n, !.lanes = LanesAfter(c, s, s.units + n)]
 \* The tries of a step count for the whole run: a second pass goes on from the last one.
-Again(try) == IF try = 0 THEN 1 ELSE try
+Again(c, s) == IF s.try = 0 \/ (c[1] = "chain" /\ s.settled = 1 /\ s.attempt = 1) THEN 1 ELSE s.try
 Hold(c, s) ==
-    IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(@), !.fence = @ + 1]
+    IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(c, s), !.fence = @ + 1]
     ELSE [s EXCEPT !.hold = c[2], !.charge = @ + 1]
-HoldRows(c, s) == IF Acts(c) THEN <<Row("T", Again(s.try), s.fence + 1)>>
+HoldRows(c, s) == IF Acts(c) THEN <<Row("T", Again(c, s), s.fence + 1)>>
                   ELSE <<Row(CASE c[2] = "Wait" -> "W" [] c[2] = "Open" -> "B" [] OTHER -> "Q", 0, 0)>>
 Left(c, s) == Goal(c, s.settled, s.routed) - s.units
 \* What the next drive does: one step, or everything up to the next wait or the end.
@@ -113,7 +116,7 @@ Rebuild(c) ==
              charge |-> Of("U") + settled - Finals + (IF hold \in {"Wait", "Ask", "Late", "Open"} THEN 1 ELSE 0),
              hold |-> hold, try |-> LastTicket.try,
              fence |-> LastTicket.fence, out |-> LastResult,
-             lanes |-> IF c[1] = "lanes" /\ Of("U") \in 3..(IF Breaks(c) THEN Lead(c) ELSE Lead(c) + Rest(c) - 2) /\ Finals = 0 THEN 2 ELSE 0,
+             lanes |-> IF Leaves(c) /\ Of("U") \in 3..(IF Breaks(c) THEN Lead(c) ELSE Join(c) - 1) /\ Finals = 0 THEN 2 ELSE 0,
              gate |-> gates # <<>> /\ gates[Len(gates)].k = "G", attempt |-> 1 + Of("N"),
              end |-> CASE last = "F" -> "Finished" [] last = "N" -> "Failed" [] OTHER -> "No"]
 
@@ -128,6 +131,7 @@ Phase(s) == CASE s.end # "No" -> s.end [] s.gate -> "Gate"
 Said == Times({"crash"}) = 0 \/ log[Len(log)] = "crash"
 Show(s) == IF s.end # "No" THEN "" ELSE
            "|" \o ToString(s.charge) \o "|" \o ToString(s.fence) \o "|" \o ToString(s.out) \o "|" \o ToString(s.lanes) \o "|" \o ToString(s.attempt)
+           \o "|" \o ToString(Of("R")')
 Say(op) == /\ log' = Append(log, op) /\ UNCHANGED case
            /\ (Said /\ (Times({"crash"}) = 0 \/ op = "crash")) =>
               PrintT("VBROW:" \o Name(case) \o ":" \o Text(log') \o "|" \o reply' \o "|" \o Phase(run') \o Show(run'))
@@ -151,13 +155,14 @@ Done == /\ up /\ run.hold = "Ticket"
                   [Released(run) EXCEPT !.settled = @ + 1, !.charge = @ + 1, !.out = Value])
 Answer == /\ up /\ run.hold = "Ask"
           /\ Either("answer", <<Row("A", 0, Value)>>, [Released(run) EXCEPT !.settled = @ + 1, !.out = Value])
+Handled == case[3] /\ (case[1] = "chain" => run.settled = 0)
 Routed == LET s == [Released(run) EXCEPT !.settled = @ + 1, !.routed = @ + 1]
-          IN [s EXCEPT !.lanes = LanesAfter(case, s, s.units)]
+          IN [s EXCEPT !.lanes = IF Leaves(case) THEN 0 ELSE @]
 \* A run that fails keeps its place, and an operator may start it once more from there. The
 \* question that it repeats is taken back.
 Failed(s) == [Released(s) EXCEPT !.end = "Failed"]
 \* The last try fails, or a failure that no retry can help.
-Settles(op) == IF case[3] THEN Either(op, <<Row("X", run.try, 0)>>, Routed)
+Settles(op) == IF Handled THEN Either(op, <<Row("X", run.try, 0)>>, Routed)
                ELSE Commit(op, <<Row("X", run.try, 0), Row("N", 0, 0)>>, Failed(run))
 Fail == /\ up /\ run.hold = "Ticket" /\ Times({"crash"}) = 0
         /\ IF run.try = Tries(case) THEN Settles("fail")
@@ -165,7 +170,7 @@ Fail == /\ up /\ run.hold = "Ticket" /\ Times({"crash"}) = 0
            THEN Commit("fail", <<Row("X", run.try, 0), Row("T", run.try + 1, run.fence + 1)>>,
                        [run EXCEPT !.try = @ + 1, !.fence = @ + 1])
            ELSE Commit("fail", <<Row("X", run.try, 0), Row("D", run.try, 0)>>, [run EXCEPT !.hold = "Timer"])
-GiveUp == /\ up /\ run.hold = "Ticket" /\ run.try < Tries(case) /\ case[3] /\ Times({"crash", "give-up"}) = 0
+GiveUp == /\ up /\ run.hold = "Ticket" /\ run.try < Tries(case) /\ Handled /\ Times({"crash", "give-up"}) = 0
           /\ Settles("give-up")
 Expire == /\ up
           /\ \/ /\ run.hold = "Wait"

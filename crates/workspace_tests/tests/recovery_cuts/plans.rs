@@ -4,8 +4,8 @@ use super::{RUN, TestResult, open_wait};
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::{
-    ActionId, CompiledNodeKind as K, CompiledWorkflow, RuntimePolicy, SlotValue, StepIdx, Taint,
-    ValueStore, WorkflowDigest,
+    ActionId, CompiledNodeKind as K, CompiledWorkflow, RuntimePolicy, SlotIdx, SlotValue, StepIdx,
+    Taint, ValueStore, WorkflowDigest,
 };
 use vb_storage::{OwnedRunInputsRecordV1, RunHeaderRecord, RunSubmission, WorkflowSourceRecord};
 
@@ -16,8 +16,8 @@ pub(super) struct Plan {
     pub(super) source: WorkflowDigest,
     /// The inputs of a run that reads a list come with its submission.
     pub(super) submission: Option<RunSubmission>,
-    /// The step that waits for the outside.
-    pub(super) mid: StepIdx,
+    /// The steps that wait for the outside, and the slots of their results.
+    pub(super) mids: Vec<(StepIdx, Option<SlotIdx>)>,
     pub(super) steps_per_tick: u64,
     /// Nobody answers the question before its timer is due.
     pub(super) late: bool,
@@ -55,34 +55,42 @@ fn mid(shape: &str, kind: &str, handler: Option<&str>) -> TestResult<String> {
 
 fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
     let tail = "- id: tail\n  set: {output: tail, value: '3'}\n";
-    let inner = (handled && shape != "lanes").then_some("handler");
+    let grouped = matches!(shape, "lanes" | "chain");
+    let inner = (handled && !grouped).then_some("handler");
     let body = mid(shape, kind, inner)? + tail;
+    // The handler of the group stands behind the group.
+    let group = |body: &str| {
+        let route = if handled {
+            "  on_error: {handler: after}\n"
+        } else {
+            ""
+        };
+        format!(
+            "- id: group\n{route}  together:\n    branches:\n      - label: first\n        steps:\n{}      - label: second\n        steps:\n          - id: other\n            set: {{output: other, value: '4'}}\n- id: after\n  set: {{output: after, value: '5'}}\n",
+            indent(body, 10)
+        )
+    };
     let steps = match shape {
         "line" => body,
         "loop" => format!(
             "- id: outer\n  repeat:\n    max_attempts: 2\n    steps:\n{}",
             indent(&body, 6)
         ),
+        "lanes" => group(&body),
+        "chain" => {
+            let more = mid(shape, kind, None)? + tail;
+            group(&body) + &more.replace("mid", "next").replace("tail", "end")
+        }
         "pages" => format!(
             "- id: outer\n  collect:\n    variable: page_outer\n    source: $input.items\n    pages: 2\n    items: 1\n    steps:\n{}",
             indent(&body, 6)
         ),
-        // The handler of the group stands behind the group.
-        "lanes" => format!(
-            "- id: outer\n{}  together:\n    branches:\n      - label: first\n        steps:\n{}      - label: second\n        steps:\n          - id: other\n            set: {{output: other, value: '4'}}\n- id: after\n  set: {{output: after, value: '5'}}\n",
-            if handled {
-                "  on_error: {handler: after}\n"
-            } else {
-                ""
-            },
-            indent(&body, 10)
-        ),
         other => return Err(format!("unknown shape {other}").into()),
     };
-    let inputs = if shape == "pages" {
-        "inputs: {items: {is: list, of: number, max: 2, secret: true}}\n"
-    } else {
-        ""
+    let inputs = match shape {
+        "pages" => "inputs: {items: {is: list, of: number, max: 2, secret: true}}\n",
+        "line" => "inputs: {payload: {is: number, secret: true}}\n",
+        _ => "",
     };
     let vars = match kind {
         "Ask" => "prompt: 'Review', hour: 3600000",
@@ -126,9 +134,12 @@ fn submission(
     digest: WorkflowDigest,
     source: &str,
 ) -> TestResult<Option<RunSubmission>> {
-    let Some(input) = workflow.input_slots().first() else {
+    let [input] = workflow.input_slots() else {
         return Ok(None);
     };
+    if !source.contains("is: list") {
+        return Ok(None);
+    }
     let mut store = ValueStore::with_max_slots(workflow.resource_contract().max_slots);
     let items = store.insert_list_with_taint(
         Box::from([SlotValue::I64(10), SlotValue::I64(20)]),
@@ -174,17 +185,24 @@ impl Plan {
         }
         let waits = |kind: &K| matches!(kind, K::Do { .. } | K::Ask { .. } | K::WaitEvent { .. });
         let nodes = workflow.to_parts().nodes;
-        let handled = |node: &&vb_core::CompiledNode| node.routing.error.handler().is_some();
-        let mid = nodes
-            .iter()
-            .find(|node| waits(&node.kind))
-            .or_else(|| nodes.iter().find(handled))
-            .ok_or("no middle step")?;
+        let mids = nodes.iter().filter(|node| waits(&node.kind)).map(|node| {
+            let next = node
+                .routing
+                .next
+                .step()
+                .and_then(|next| workflow.node(next));
+            let answer = match next.map(|next| &next.kind) {
+                Some(K::AskResume { answer }) => Some(*answer),
+                _ => node.output.slot(),
+            };
+            (node.id, answer)
+        });
+        let mids = mids.collect();
         let contracts = contracts(&workflow)?;
         let digest = WorkflowDigest::from_bytes(blake3::hash(text.as_bytes()).into());
         Ok(Self {
             submission: submission(&workflow, &contracts, digest, &text)?,
-            mid: mid.id,
+            mids,
             source: digest,
             contracts,
             workflow,
