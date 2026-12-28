@@ -30,8 +30,7 @@ pub(crate) fn handler_route_for_failure(
 ) -> Option<HandlerRoute> {
     let (handler, error_slot) = find_error_handler_for_failure(workflow, failed)?;
     let handler_body = match workflow.node(handler)?.kind {
-        // A wrapper that is its own body leaves no work to anybody.
-        CompiledNodeKind::ErrorHandler { body, .. } if body != handler => Some(body),
+        CompiledNodeKind::ErrorHandler { body, .. } => Some(body),
         _ => None,
     };
     Some(HandlerRoute {
