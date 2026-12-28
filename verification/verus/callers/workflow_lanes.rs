@@ -43,7 +43,10 @@ fn validate_concurrent_entries(
     if entries.is_empty() {
         return Err(WorkflowError::EmptyBranchTable);
     }
-    if entries.len() > usize::from(parts.resource_contract.max_fanout) {
+    if !super::compile_limits::fits_count(
+        entries.len(),
+        usize::from(parts.resource_contract.max_fanout),
+    ) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Fanout,
         });

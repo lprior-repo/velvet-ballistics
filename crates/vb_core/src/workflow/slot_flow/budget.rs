@@ -117,7 +117,10 @@ fn edges(node: &CompiledNode) -> FlowResult<usize> {
         }
         _ => 0,
     };
-    if branches > usize::from(crate::limits::MAX_FANOUT) {
+    if !crate::workflow::compile_limits::fits_count(
+        branches,
+        usize::from(crate::limits::MAX_FANOUT),
+    ) {
         return Err(capacity());
     }
     let count = edge_count(node)?;

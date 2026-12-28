@@ -35,12 +35,15 @@ fn validate_foreach_input(
     validate_slot(input, parts.slot_count)?;
     validate_slot(item_slot, parts.slot_count)?;
     validate_reduce_limit(limit)?;
-    if at_once == 0 {
+    if !super::compile_limits::positive(u64::from(at_once)) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::BranchCount,
         });
     }
-    if u32::from(at_once) > u32::from(parts.resource_contract.max_fanout) {
+    if !super::compile_limits::fits_amount(
+        u64::from(at_once),
+        u64::from(parts.resource_contract.max_fanout),
+    ) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Fanout,
         });
@@ -90,7 +93,10 @@ fn validate_concurrent_entries(
     if entries.is_empty() {
         return Err(WorkflowError::EmptyBranchTable);
     }
-    if entries.len() > usize::from(parts.resource_contract.max_fanout) {
+    if !super::compile_limits::fits_count(
+        entries.len(),
+        usize::from(parts.resource_contract.max_fanout),
+    ) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::Fanout,
         });

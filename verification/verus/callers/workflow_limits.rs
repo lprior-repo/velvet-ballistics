@@ -270,6 +270,26 @@ impl Budget {
         Ok(())
     }
 }
+fn edges(node: &CompiledNode) -> FlowResult<usize> {
+    let branches = match &node.kind {
+        K::Choose { branches, .. } => branches.len(),
+        K::ChooseSlot { branches, .. } => branches.len(),
+        K::TogetherConcurrentStart { branches, .. } | K::FirstSuccessStart { branches, .. } => {
+            branches.len()
+        }
+        _ => 0,
+    };
+    if !crate::workflow::compile_limits::fits_count(
+        branches,
+        usize::from(crate::limits::MAX_FANOUT),
+    ) {
+        return Err(capacity());
+    }
+    let count = edge_count(node)?;
+    count
+        .checked_add(usize::from(node.routing.error.handler().is_some()))
+        .ok_or_else(capacity)
+}
 }
 
 #[path = "crates/vb_core/src/workflow/concurrent/group_frame_bound.rs"]
@@ -283,5 +303,168 @@ fn check_fanout(owner: StepIdx, count: u64, max: u16) -> Result<(), FrameBoundEr
         });
     }
     Ok(())
+}
+}
+
+#[path = "crates/vb_core/src/workflow/slot_flow/concurrent/mod.rs"]
+mod concurrent {
+pub(super) fn validate(parts: &crate::workflow::WorkflowParts) -> FlowResult<()> {
+    if !crate::workflow::compile_limits::fits_count(
+        parts.nodes.len(),
+        crate::limits::MAX_STEPS_PER_WORKFLOW,
+    ) {
+        return Err(capacity());
+    }
+    let regions = crate::workflow::concurrent_analyze::analyze_raw(parts)
+        .map_err(|e| model_error(e, parts.entry))?;
+    engine::validate(parts, &regions)
+}
+}
+
+#[path = "crates/vb_core/src/workflow/slot_flow/solve.rs"]
+mod solve {
+pub(super) fn validate(parts: &WorkflowParts) -> FlowResult<()> {
+    if !crate::workflow::compile_limits::fits_count(
+        parts.nodes.len(),
+        crate::limits::MAX_STEPS_PER_WORKFLOW,
+    ) {
+        return Err(capacity());
+    }
+    let mut budget = super::budget::Budget::new(parts)?;
+    facts::constant_writers(parts)?;
+    let mut incoming = Vec::new();
+    incoming
+        .try_reserve_exact(parts.nodes.len())
+        .map_err(|_| capacity())?;
+    incoming.resize_with(parts.nodes.len(), || None);
+    let entry = incoming
+        .get_mut(parts.entry.as_usize())
+        .ok_or_else(|| invalid(parts.entry))?;
+    budget.retain()?;
+    *entry = Some(facts::seed(parts)?);
+    if forward_only(parts)? {
+        return forward(parts, &mut incoming, &mut budget);
+    }
+    let mut queue = VecDeque::new();
+    queue
+        .try_reserve_exact(parts.nodes.len())
+        .map_err(|_| capacity())?;
+    queue.push_back(parts.entry);
+    let mut queued = Vec::new();
+    queued
+        .try_reserve_exact(parts.nodes.len())
+        .map_err(|_| capacity())?;
+    queued.resize(parts.nodes.len(), false);
+    *queued
+        .get_mut(parts.entry.as_usize())
+        .ok_or_else(|| invalid(parts.entry))? = true;
+
+    let height = usize::from(parts.slot_count)
+        .checked_mul(10)
+        .and_then(|n| n.checked_add(1))
+        .ok_or_else(capacity)?;
+    let bound = parts
+        .nodes
+        .len()
+        .checked_mul(height)
+        .and_then(|n| n.checked_add(1))
+        .ok_or_else(capacity)?;
+    for _ in 0..bound {
+        let Some(step) = queue.pop_front() else {
+            return check(parts, &incoming, &mut budget);
+        };
+        *queued
+            .get_mut(step.as_usize())
+            .ok_or_else(|| invalid(step))? = false;
+        let node = parts
+            .nodes
+            .get(step.as_usize())
+            .ok_or_else(|| invalid(step))?;
+        let state = incoming
+            .get(step.as_usize())
+            .and_then(Option::as_ref)
+            .ok_or_else(|| invalid(step))?;
+        budget.transfer(parts, node)?;
+        let transitions = evaluate(parts, node, state, false)?;
+        for (target, facts) in transitions {
+            let dest = incoming
+                .get_mut(target.as_usize())
+                .ok_or_else(|| invalid(target))?;
+            let changed = if let Some(prior) = dest {
+                facts::merge(prior, &facts)
+            } else {
+                budget.retain()?;
+                *dest = Some(facts);
+                true
+            };
+            let scheduled = queued
+                .get_mut(target.as_usize())
+                .ok_or_else(|| invalid(target))?;
+            if changed && !*scheduled {
+                queue.push_back(target);
+                *scheduled = true;
+            }
+        }
+    }
+    Err(capacity())
+}
+}
+
+#[path = "crates/vb_core/src/workflow/concurrent/start_entries.rs"]
+mod start_entries {
+fn validate_foreach_input(
+    parts: &WorkflowParts,
+    input: SlotIdx,
+    item_slot: SlotIdx,
+    limit: u32,
+    at_once: u16,
+) -> Result<(), WorkflowError> {
+    validate_slot(input, parts.slot_count)?;
+    validate_slot(item_slot, parts.slot_count)?;
+    validate_reduce_limit(limit)?;
+    if !super::compile_limits::positive(u64::from(at_once)) {
+        return Err(WorkflowError::ResourceContractExceeded {
+            resource: ContractResource::BranchCount,
+        });
+    }
+    if !super::compile_limits::fits_amount(
+        u64::from(at_once),
+        u64::from(parts.resource_contract.max_fanout),
+    ) {
+        return Err(WorkflowError::ResourceContractExceeded {
+            resource: ContractResource::Fanout,
+        });
+    }
+    Ok(())
+}
+fn validate_concurrent_entries(
+    parts: &WorkflowParts,
+    src: &CompiledNode,
+    entries: &[StepIdx],
+    join: StepIdx,
+) -> Result<(), WorkflowError> {
+    if entries.is_empty() {
+        return Err(WorkflowError::EmptyBranchTable);
+    }
+    if !super::compile_limits::fits_count(
+        entries.len(),
+        usize::from(parts.resource_contract.max_fanout),
+    ) {
+        return Err(WorkflowError::ResourceContractExceeded {
+            resource: ContractResource::Fanout,
+        });
+    }
+    let node_count = parts.nodes.len();
+    for entry in entries {
+        validate_step(*entry, node_count)?;
+        if !super::lane_order::interior(src.id.get(), entry.get(), join.get()) {
+            return Err(WorkflowError::LoopRegionCrossing {
+                control: src.id,
+                from: src.id,
+                to: *entry,
+            });
+        }
+    }
+    validate_concurrent_entry_uniqueness(src, entries)
 }
 }
