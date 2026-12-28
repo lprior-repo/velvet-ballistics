@@ -501,3 +501,65 @@ fn a_socket_gate_decision_that_lost_its_gate_is_dropped_and_the_shard_serves_on(
     }
     Ok(())
 }
+
+fn gate_answer(text: &str) -> Check<(u64, GateDecision)> {
+    let (id, decision) = text.split_once(':').ok_or("answer")?;
+    let decision = match decision {
+        "Approve" => GateDecision::Approve,
+        "Deny" => GateDecision::Deny,
+        "MoreEvidence" => GateDecision::RequestMoreEvidence,
+        other => return Err(format!("unknown decision {other}").into()),
+    };
+    Ok((id.parse()?, decision))
+}
+
+/// Gives one answer over the socket path and says what its sender was told.
+fn answer_gate(runtime: &mut Runtime, run: RunId, answer: &str) -> Check<&'static str> {
+    let (id, decision) = gate_answer(answer)?;
+    let input = gate_input_fixture(id, decision).map_err(text)?;
+    let told = match runtime.submit_bound_gate_decision_from_local_socket(run, input) {
+        Ok(_) => "Written",
+        Err(RuntimeError::GateNotOpen { .. }) if runtime.shards[0].run_state_contains(run) => {
+            "NotOpen"
+        }
+        Err(RuntimeError::GateNotOpen { .. } | RuntimeError::RunNotFound) => "RunGone",
+        Err(other) => return Err(other.into()),
+    };
+    // A failing tick stops the server for every run.
+    assert_eq!(runtime.tick_all(), Ok(true), "{answer}");
+    Ok(told)
+}
+
+/// Replays specs/tla/GatePair.tla: every history of answers to two open gates.
+#[test]
+fn two_open_gates_replay_every_tlc_history() -> Check {
+    let fixture = include_str!("../../tests/fixtures/gate_pair.txt");
+    let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(1_000);
+    let run = RunId::new(613);
+    for row in fixture.lines() {
+        let fields: Vec<&str> = row.split('|').collect();
+        let [answers, told, state, open, written] = fields.as_slice() else {
+            return Err(format!("malformed row: {row}").into());
+        };
+        let (mut runtime, journal) = run_with_gates(run, &[7, 8])?;
+        let ticket = runtime.shards[0].pending_action_get(run);
+        let mut last = "";
+        for answer in answers.split(',') {
+            last = answer_gate(&mut runtime, run, answer)?;
+        }
+        let shard = &runtime.shards[0];
+        let left = shard.open_gate_count(run);
+        let after = match (shard.run_state_contains(run), left) {
+            (false, _) => "Failed",
+            (true, 0) => "Acting",
+            (true, _) => "Gated",
+        };
+        assert_eq!((last, after), (*told, *state), "{row}");
+        assert_eq!(left, open.parse::<u64>()?, "{row}");
+        assert_eq!(journal.bound_decisions()?.len(), written.parse::<usize>()?, "{row}");
+        let wanted_ticket = if after == "Failed" { None } else { ticket };
+        assert_eq!(shard.pending_action_get(run), wanted_ticket, "{row}");
+    }
+    assert_eq!(fixture.lines().count(), 258);
+    Ok(())
+}

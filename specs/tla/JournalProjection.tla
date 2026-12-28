@@ -3,7 +3,7 @@ EXTENDS Naturals, Sequences, TLC
 
 LifecycleIgnored == {"PolicyDecisionEvent", "RunContinuation", "GateDecisionEvent", "CompatibilityDecisionEvent",
                      "GateOpenedEvent", "TenantAdmissionEvent", "GateOpenedBoundEvent", "GateDecisionBoundEvent",
-                     "SuspensionDeadlineEvent"}
+                     "SuspensionDeadlineEvent", "RetryCheckpoint"}
 TerminalVariants == {"RunFinished", "RunCancelled", "RunKilled", "RunFailedEvent"}
 DispatchStep == {"StepStarted"}
 DispatchAction == {"ActionScheduled", "ActionScheduledTicket", "ActionCompletedEvent", "ActionFailedEvent"}
@@ -69,5 +69,9 @@ PartialOutcome == {"StepFailed", "ActionFailedEvent", "ActionAbandoned", "RunAns
 RunOutcomeEndsTheRun ==
     phase = "Projected" /\ Lifecycle(event) \in {"Failed", "Cancelled", "Completed"} =>
         (terminal = "Yes" <=> event \notin PartialOutcome)
+(* The checkpoint of a failed run stands behind the row that ended the run. The run stays
+   what that row made it. *)
+ACheckpointKeepsTheEnding ==
+    phase = "Projected" /\ event = "RetryCheckpoint" => latest = "Previous" /\ terminal = "No"
 Progress == <>(phase = "Projected")
 ====

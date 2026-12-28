@@ -185,7 +185,7 @@ fn legacy_gate_failure_batch_is_atomic_and_survives_reopen() -> proptest::test_r
             seq: EventSeq::new(2),
             attempt: 1,
         };
-        journal.append_strict(&blocking)?;
+        journal.insert_event_unchecked(&blocking)?;
         let prior = journal.get_event_bytes(collided, EventSeq::new(2))?;
         let payload = vec![7_u8; 9];
         let payload_digest = *blake3::hash(&payload).as_bytes();
@@ -219,11 +219,11 @@ fn legacy_gate_failure_batch_is_atomic_and_survives_reopen() -> proptest::test_r
         proptest::prop_assert_eq!(journal.get_event_bytes(collided, EventSeq::new(2))?, prior);
 
         let workflow = WorkflowDigest::from_bytes([17; 32]);
-        adapter.append_gate_opened_strict(gate.clone(), 0, requester.clone(), EventSeq::new(1))?;
         adapter.append_sequenced(
             RuntimeJournalEvent::RunSubmitted { run, workflow },
             EventSeq::ZERO,
         )?;
+        adapter.append_gate_opened_strict(gate.clone(), 0, requester.clone(), EventSeq::new(1))?;
         adapter.append_gate_decision_failing_run_strict(
             record.clone(),
             EventSeq::new(2),

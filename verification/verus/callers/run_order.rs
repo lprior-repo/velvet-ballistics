@@ -12,6 +12,9 @@ impl Shard {
             .shift_remove_entry(&run)
             .ok_or(RuntimeError::RunNotFound)?;
         let _previous = self.runs.insert(run, state);
+        if self.end_run_without_history(run)? {
+            return Ok(());
+        }
         self.drive_run(run)
     }
 

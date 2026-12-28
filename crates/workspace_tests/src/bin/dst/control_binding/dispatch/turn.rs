@@ -44,6 +44,9 @@ fn expected() -> [(&'static str, Block); 6] {
                 let Some(timer) = self.due_timer() else {
                     return Ok(());
                 };
+                if self.end_run_without_history(timer.run)? {
+                    return Ok(());
+                }
                 self.handle_timer(timer.run, timer.generation, timer.deadline, timer.kind)
             }),
         ),
@@ -96,7 +99,9 @@ fn consume() -> Block {
             .map(|(reservation, run)| (run, reservation));
         let cmd = queued.command;
         let submit_run = submission_run(&cmd);
-        let result = self.dispatch_command(cmd);
+        let result = self
+            .make_history_room_for(&cmd)
+            .and_then(|()| self.dispatch_command(cmd));
         self.finish_queued_quota(submit_run, result)
     })
 }
@@ -133,7 +138,7 @@ fn bound(source: &syn::File) -> Result<(), String> {
 /// Every planted change of the shipped file must be refused by name.
 fn reject_planted_bugs(source: &syn::File) -> Result<(), String> {
     type Edit = fn(&mut Vec<syn::Stmt>);
-    let edits: [(&str, &str, Edit); 7] = [
+    let edits: [(&str, &str, Edit); 8] = [
         ("run lifetime not expired", "tick_inner", |body| {
             body.remove(2);
         }),
@@ -160,6 +165,9 @@ fn reject_planted_bugs(source: &syn::File) -> Result<(), String> {
         ("due timer dropped", "serve_due_timer", |body| {
             body.truncate(1);
             body.push(parse_quote!(return Ok(());));
+        }),
+        ("timer served without room for its rows", "serve_due_timer", |body| {
+            body.remove(1);
         }),
         ("quota left open", "serve_command", |body| {
             body.pop();

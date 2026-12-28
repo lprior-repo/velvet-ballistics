@@ -16,10 +16,10 @@ type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 type Rows = [Option<JournalEvent>; 2];
 type Counts = BTreeMap<(u8, u8, u8), usize>;
 
-// With n events per sequence, there are 1+2n+2n² insertion histories,
+// With n events per sequence, there are 1+n+n² insertion histories,
 // two modes and 2n candidates. Unique valid inputs fill the domain at
-// 656 cases for n=4 and 4640 for n=8.
-const CASES: u64 = 5_296;
+// 336 cases for n=4 and 2336 for n=8.
+const CASES: u64 = 2_672;
 const MAX_BYTES: usize = 131_072;
 
 fn projection(path: &Path) -> Result<String> {
@@ -84,22 +84,12 @@ fn read_row(db: &FjallJournal, run: RunId, seq: u64) -> Result<Option<JournalEve
     Ok(Some(row))
 }
 
-// Sequence 1 may be inserted before sequence 0. Full contiguous replay would
-// reject that prefix. Read the two physical keys and check each envelope.
+// Read the two physical keys and check each envelope against the replay.
 fn rows(db: &FjallJournal, run: RunId) -> Result<Rows> {
     let actual = [read_row(db, run, 0)?, read_row(db, run, 1)?];
-    match db.events_for_run_full(run) {
-        Err(JournalError::SequenceGap {
-            expected,
-            actual: found,
-        }) if matches!(actual, [None, Some(_)])
-            && expected == EventSeq::new(0)
-            && found == EventSeq::new(1) => {}
-        Ok(events)
-            if !matches!(actual, [None, Some(_)]) && events.iter().eq(actual.iter().flatten()) => {}
-        other => {
-            return Err(format!("unexpected contiguous replay for {actual:?}: {other:?}").into());
-        }
+    let replayed = db.events_for_run_full(run)?;
+    if !replayed.iter().eq(actual.iter().flatten()) || matches!(actual, [None, Some(_)]) {
+        return Err(format!("unexpected replay for {actual:?}: {replayed:?}").into());
     }
     Ok(actual)
 }
@@ -115,7 +105,7 @@ fn check_pending(queue: &JournalWriterQueue, event: &JournalEvent, pending: bool
     Ok(())
 }
 
-fn apply(db: &FjallJournal, candidate: &JournalEvent, queued: bool) -> Result<bool> {
+fn apply(db: &FjallJournal, candidate: &JournalEvent, queued: bool) -> Result<Reply> {
     if !queued {
         return classify(db.append_journaled(candidate), candidate);
     }
@@ -133,16 +123,29 @@ fn apply(db: &FjallJournal, candidate: &JournalEvent, queued: bool) -> Result<bo
     classify(flushed.map(|_| ()), candidate)
 }
 
+/// What production answered to one append.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reply {
+    Accepted,
+    Duplicate,
+    Gap,
+}
+
 fn classify(
     result: std::result::Result<(), JournalError>,
     candidate: &JournalEvent,
-) -> Result<bool> {
+) -> Result<Reply> {
     match result {
-        Ok(()) => Ok(true),
+        Ok(()) => Ok(Reply::Accepted),
         Err(JournalError::DuplicateEvent { run, seq })
             if run == candidate.run_id() && seq == candidate.seq() =>
         {
-            Ok(false)
+            Ok(Reply::Duplicate)
+        }
+        Err(JournalError::SequenceGap { expected, actual })
+            if actual == candidate.seq() && expected < actual =>
+        {
+            Ok(Reply::Gap)
         }
         Err(other) => Err(other.into()),
     }
@@ -182,9 +185,10 @@ fn transition(db: &FjallJournal, run: RunId, fields: [u8; 8]) -> Result {
         .ok_or("bad candidate key")?;
     let accepted = apply(db, &candidate, mode == 1)?;
     let observed = match (accepted, previous) {
-        (true, None) => 1,
-        (true, Some(row)) if mode == 1 && *row == candidate => 2,
-        (false, Some(_)) => 3,
+        (Reply::Accepted, None) => 1,
+        (Reply::Accepted, Some(row)) if mode == 1 && *row == candidate => 2,
+        (Reply::Duplicate, Some(_)) => 3,
+        (Reply::Gap, None) => 4,
         _ => return Err("unexpected duplicate or insert".into()),
     };
     if observed != result {
@@ -219,16 +223,20 @@ fn run_cases(db: &FjallJournal, input: &str) -> Result<Counts> {
 
 fn check_counts(counts: &Counts) -> Result {
     let expected = Counts::from([
-        ((1, 0, 1), 40),
-        ((1, 0, 3), 288),
-        ((1, 1, 1), 40),
-        ((1, 1, 2), 72),
-        ((1, 1, 3), 216),
-        ((2, 0, 1), 144),
-        ((2, 0, 3), 2176),
-        ((2, 1, 1), 144),
-        ((2, 1, 2), 272),
-        ((2, 1, 3), 1904),
+        ((1, 0, 1), 20),
+        ((1, 0, 3), 144),
+        ((1, 0, 4), 4),
+        ((1, 1, 1), 20),
+        ((1, 1, 2), 36),
+        ((1, 1, 3), 108),
+        ((1, 1, 4), 4),
+        ((2, 0, 1), 72),
+        ((2, 0, 3), 1088),
+        ((2, 0, 4), 8),
+        ((2, 1, 1), 72),
+        ((2, 1, 2), 136),
+        ((2, 1, 3), 952),
+        ((2, 1, 4), 8),
     ]);
     if counts != &expected {
         return Err(format!("unexpected RetryJournal outcome counts {counts:?}").into());

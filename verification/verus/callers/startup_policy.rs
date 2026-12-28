@@ -3,7 +3,7 @@ const CALLS: [&str; 1] = ["startup_policy::next"];
 #[path = "crates/velvet_ballistics/src/ipc_serve/startup.rs"]
 mod startup {
 impl Recovery<'_> {
-    fn recover_one(
+    pub(super) fn recover_one(
         &mut self,
         stored: StoredRun,
         report: &mut StartupReport,

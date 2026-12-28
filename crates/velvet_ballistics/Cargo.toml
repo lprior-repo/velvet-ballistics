@@ -39,6 +39,7 @@ proptest = { workspace = true }
 rustix = { workspace = true, features = ["net"] }
 serde = { workspace = true }
 tempfile.workspace = true
+vb_storage = { version = "0.1.0", path = "../vb_storage", features = ["test-util"] }
 
 [lints]
 workspace = true

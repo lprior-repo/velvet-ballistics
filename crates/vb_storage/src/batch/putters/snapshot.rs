@@ -31,6 +31,7 @@ impl<'j> JournalWriteBatch<'j> {
             }
         };
         self.inner.insert(&self.journal.run_snapshot, key, value);
+        self.staged_snapshots.insert((snapshot.run, snapshot.seq));
         Ok(())
     }
 }

@@ -15,6 +15,7 @@ mod fixed_timers;
 pub(crate) mod generation_floor;
 pub(crate) mod generation_range;
 pub mod helpers;
+pub(crate) mod history_room;
 pub mod impl_;
 mod issued;
 pub(crate) mod journal_ledger;

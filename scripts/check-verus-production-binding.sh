@@ -267,6 +267,10 @@ verify_kernel retry_tail vb_runtime/src/runtime/retry_recovery/validation.rs vb_
     tail_kernel::after tail_kernel::may_run tail_kernel::is_next read
 verify_kernel append_baseline vb_storage/src/journal/mod.rs vb_storage/src/journal/append_baseline.rs \
     append_baseline::baseline append_baseline::may_append append stays
+verify_kernel append_place vb_storage/src/journal/mod.rs vb_storage/src/journal/append_place.rs \
+    append_place::continues append_place::has_room append first_after trimmed_room
+verify_kernel history_room vb_runtime/src/shard/mod.rs vb_runtime/src/shard/history_room.rs \
+    history_room::may_serve serve
 verify_kernel replay_attempt vb_storage/src/recovery/replay/mod.rs vb_storage/src/recovery/replay/attempt_kernel.rs \
     attempt_kernel::or_first attempt_kernel::is_stale attempt_kernel::steps_back replay
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \

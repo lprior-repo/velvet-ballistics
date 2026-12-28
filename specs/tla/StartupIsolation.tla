@@ -98,6 +98,14 @@ HealthyRunsAreKept ==
 RefusedRunsAreNamed == state = "Serving" =>
     /\ {r \in Runs : first[r] \in {"Unfit", "Damaged"}} \subseteq aside \cup Waiting
     /\ aside \cap (active \cup done \cup Waiting \cup failedNow) = {}
+(* A run that is set aside stays in the journal exactly as it was found. *)
+SetAsideRunsAreUntouched == \A r \in aside : kind[r] = first[r]
+
+(* A run that outlived its budget ends as failed. It is not dropped without a word: until it
+   is failed it is still to be read, waits for a place, or is named. *)
+OverdueRunsAreFailed == \A r \in Runs : first[r] = "Overdue" /\ state # "Stopped" =>
+    /\ r \in todo \cup Waiting \cup failedNow \cup aside
+    /\ (r \in failedNow) = (kind[r] = "Over")
 ExpiryHappensOnce == starts = 2 => \A r \in failedNow : first[r] = "Overdue"
 
 Progress == <>(state \in {"Serving", "Stopped"})

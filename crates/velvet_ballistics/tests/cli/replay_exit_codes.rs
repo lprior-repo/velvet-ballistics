@@ -107,7 +107,7 @@ fn current_issued_sequence_gap_keeps_storage_exit_five() -> TestResult {
     let _guard = crate::journal_guard::acquire()?;
     let fixture = Fixture::new()?;
     let journal = FjallJournal::open(&fixture.path, None)?;
-    journal.append_strict(&fixture.started(5, 0))?;
+    journal.insert_event_unchecked(&fixture.started(5, 0))?;
     let error = recover_full_journal(
         &journal,
         fixture.run,

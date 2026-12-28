@@ -75,7 +75,7 @@ fn seed_contiguous_events(journal: &FjallJournal, run: RunId, n: u64) -> Result<
 
 fn seed_single_event(journal: &FjallJournal, run: RunId, seq: u64) -> Result<(), String> {
     let event = make_run_accepted(run, event_seq(seq));
-    journal.append_journaled(&event).map_err(err)?;
+    journal.insert_event_unchecked(&event).map_err(err)?;
     Ok(())
 }
 

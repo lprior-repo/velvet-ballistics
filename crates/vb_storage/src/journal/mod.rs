@@ -5,7 +5,9 @@ pub mod core;
 pub(crate) use self::admission::{verify_compiled_ir_record_digest, verify_content_digest};
 pub(crate) mod append;
 mod append_baseline;
+mod append_place;
 pub(crate) mod artifact_acceptance;
+pub(crate) mod artifact_index;
 pub(crate) mod batch;
 mod emergency_deny;
 pub use self::emergency_deny::EmergencyDenyState;
@@ -19,6 +21,8 @@ pub(crate) mod replay;
 pub(crate) mod source;
 pub mod startup_discovery;
 
+#[cfg(test)]
+mod append_place_tests;
 #[cfg(test)]
 mod emergency_deny_tests;
 #[cfg(test)]

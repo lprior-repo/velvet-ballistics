@@ -94,6 +94,9 @@ impl Shard {
         let asked = matches!(state.frame.step_state(step), Ok(StepState::Asking));
         let step_failed = fail_step(&mut state.frame, step)
             && !crate::shard::helpers::timer::wait_without_successor(state, step);
+        if !self.history_has_room(run) {
+            return Ok(Err(RetryWithheld::HistoryFull));
+        }
         let (digest, attempt) = match retry_authority(state, step_failed) {
             Ok(authority) => authority,
             Err(reason) => return Ok(Err(reason)),

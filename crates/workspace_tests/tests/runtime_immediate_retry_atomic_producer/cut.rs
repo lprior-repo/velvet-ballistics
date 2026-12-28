@@ -86,7 +86,7 @@ impl CutJournal {
                 operation: "retry_fixture_collision_slot_not_empty",
             },
         )?;
-        self.journal.append_strict(&collision)?;
+        self.journal.insert_event_unchecked(&collision)?;
         let value = self
             .journal
             .get_event_bytes(ticket.run, third_seq)?

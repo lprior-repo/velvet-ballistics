@@ -19,6 +19,9 @@ Ops(c) == CASE c = "partial" -> <<"PartialInput", "WouldBlock", "Complete">>
              [] c = "badmagic" -> <<"InvalidMagic">>
 PlanLength == Len(Ops(caseId))
 CurrentOp == Ops(caseId)[pc]
+Evictions == {"Expire", "EvictAtDeadline"}
+IdleLimit == 10
+Overdue == now - lastActivity >= IdleLimit
 Bit(value) == IF value THEN "1" ELSE "0"
 
 Init == /\ caseId \in Cases
@@ -145,13 +148,6 @@ Advance ==
        [] CurrentOp = "ClockAtDeadline" ->
          /\ now' = 10
          /\ UNCHANGED <<alive, buffered, readReady, writeReady, pending, lastActivity, writeOffset, effects, reply>>
-       [] CurrentOp = "Expire" ->
-         /\ alive' = FALSE
-         /\ buffered' = 0
-         /\ readReady' = FALSE
-         /\ writeReady' = FALSE
-         /\ pending' = FALSE
-         /\ UNCHANGED <<lastActivity, now, writeOffset, effects, reply>>
        [] CurrentOp = "DeadlineComplete" ->
          /\ buffered' = 0
          /\ readReady' = TRUE
@@ -161,12 +157,12 @@ Advance ==
          /\ effects' = effects \o "H41"
          /\ reply' = "Healthy"
          /\ UNCHANGED <<alive, now, writeOffset>>
-       [] CurrentOp = "EvictAtDeadline" ->
-         /\ alive' = IF now - lastActivity >= 10 THEN FALSE ELSE alive
-         /\ buffered' = IF now - lastActivity >= 10 THEN 0 ELSE buffered
-         /\ readReady' = IF now - lastActivity >= 10 THEN FALSE ELSE readReady
-         /\ writeReady' = IF now - lastActivity >= 10 THEN FALSE ELSE writeReady
-         /\ pending' = IF now - lastActivity >= 10 THEN FALSE ELSE pending
+       [] CurrentOp \in Evictions ->
+         /\ alive' = IF Overdue THEN FALSE ELSE alive
+         /\ buffered' = IF Overdue THEN 0 ELSE buffered
+         /\ readReady' = IF Overdue THEN FALSE ELSE readReady
+         /\ writeReady' = IF Overdue THEN FALSE ELSE writeReady
+         /\ pending' = IF Overdue THEN FALSE ELSE pending
          /\ UNCHANGED <<lastActivity, now, writeOffset, effects, reply>>
   /\ pc' = pc + 1
   /\ UNCHANGED caseId
@@ -218,6 +214,11 @@ ReactorSafety == /\ Cases = ReplayCases
                  /\ (caseId = "writeoffset" /\ pc = 11 => reply = "Written" /\ readReady /\ ~writeReady)
                  /\ (reply = "HealthyTwice" => caseId = "ordered" /\ pc = 3 /\ effects = "H41,H42")
                  /\ (caseId = "badmagic" /\ pc = 2 => ~alive)
+
+(* Behind a sweep only clients are left that were active within the limit. A client that
+   reaches the limit exactly is over it. *)
+SweepLeavesNoIdleClient ==
+    pc > 1 /\ Ops(caseId)[pc - 1] \in Evictions /\ alive => now < lastActivity + 10
 
 FiniteProgress == <> (pc = PlanLength + 1)
 ====

@@ -66,6 +66,11 @@ fn rejects_wrong_outcome_and_changed_neighbor() -> Result {
         transition(&db, RunId::new(6), [1, 1, 0, 0, 1, 2, 1, 0]),
         "production outcome 3, TLC expected 2",
     )?;
+    transition(&db, RunId::new(7), [1, 0, 0, 0, 9, 4, 0, 0])?;
+    mismatch(
+        transition(&db, RunId::new(8), [1, 0, 0, 1, 9, 1, 0, 9]),
+        "production outcome 4, TLC expected 1",
+    )?;
     drop(db);
     temp.close()?;
     Ok(())
@@ -88,7 +93,7 @@ fn rejects_truncated_noncanonical_or_duplicate_input() -> Result {
     std::fs::write(file.path(), line)?;
     mismatch(
         replay(file.path()),
-        "expected 5296 RetryJournal transitions",
+        "expected 2672 RetryJournal transitions",
     )?;
     std::fs::write(file.path(), line.repeat(usize::try_from(CASES)?))?;
     mismatch(replay(file.path()), "unordered or repeated input at row 2")

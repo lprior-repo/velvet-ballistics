@@ -9,6 +9,13 @@ use vb_storage::journal::startup_discovery::StartupRunState;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
+/// The policy that a start on this store would serve new submissions with.
+fn detect_admission_policy(
+    journal: &vb_storage::FjallJournal,
+) -> Result<RuntimePolicy, vb_storage::JournalError> {
+    Ok(startup::find_stored_runs(journal, STARTUP_HEADER_SCAN_LIMIT)?.policy)
+}
+
 fn startup_service(path: &std::path::Path) -> TestResult<IpcJournalService> {
     Ok(IpcJournalService {
         journal: Arc::new(vb_storage::FjallJournal::open(path, None)?),
@@ -229,7 +236,7 @@ fn startup_sets_each_run_over_the_row_limit_aside_without_journal_changes() -> T
     );
     check_assert_eq!(service.journal.events_for_run_full(RunId::new(1))?, before);
     check_assert_eq!(service.queue.pending_profile_counts()?.journaled, 0);
-    check_assert_eq!(STARTUP_HEADER_SCAN_LIMIT, 65_536);
+    check_assert_eq!(STARTUP_HEADER_SCAN_LIMIT, 65_532);
     Ok(())
 }
 
@@ -529,6 +536,18 @@ fn seed_expired_pending_run(service: &IpcJournalService, run: RunId) -> TestResu
     Ok(())
 }
 
+/// Accepts the workflow of the pending runs as the first one, as the stores do that a run
+/// is copied from. Its digest depends on that.
+fn accept_pending_workflow(service: &IpcJournalService) -> TestResult {
+    vb_storage::submit_artifact_with_contracts(
+        &service.journal,
+        &startup_workflow(true)?,
+        RuntimePolicy::Strict,
+        &[startup_contract()?],
+    )?;
+    Ok(())
+}
+
 #[test]
 fn startup_fails_an_expired_run_once_and_still_recovers_the_others() -> TestResult {
     let (expired, pending) = (RunId::new(45), RunId::new(46));
@@ -591,3 +610,7 @@ fn startup_sets_one_unrecoverable_run_aside_and_recovers_the_others() -> TestRes
 
 #[path = "ipc_startup_recovery_tests/isolation.rs"]
 mod isolation;
+#[path = "ipc_startup_recovery_tests/server_startup.rs"]
+mod server_startup;
+#[path = "ipc_startup_recovery_tests/settle_rows.rs"]
+mod settle_rows;

@@ -49,6 +49,7 @@ impl FjallJournal {
             });
         }
         self.check_append_baseline(event.run_id(), event.seq())?;
+        self.check_append_place(event.run_id(), event.seq(), false)?;
         let value = encode_record(
             MAGIC_JOURNAL_EVENT,
             event.record_kind(),
@@ -59,6 +60,27 @@ impl FjallJournal {
         let mut batch = self.database.batch();
         self.stage_recovery_index_ops(&mut batch, event)?;
         batch.insert(&self.events, key, value);
+        batch.commit()?;
+        Ok(())
+    }
+
+    /// Writes a row as an old or damaged database may hold it, without any check of its place.
+    #[cfg(any(test, feature = "test-util"))]
+    pub fn insert_event_unchecked(&self, event: &JournalEvent) -> Result<(), JournalError> {
+        let value = encode_record(
+            MAGIC_JOURNAL_EVENT,
+            event.record_kind(),
+            event.seq().get(),
+            event,
+            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        )?;
+        let mut batch = self.database.batch();
+        self.stage_recovery_index_ops(&mut batch, event)?;
+        batch.insert(
+            &self.events,
+            run_event_key(event.run_id(), event.seq())?,
+            value,
+        );
         batch.commit()?;
         Ok(())
     }

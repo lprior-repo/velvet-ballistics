@@ -29,6 +29,8 @@ pub enum RetryWithheld {
     StateRejected,
     /// The checkpoint cannot be encoded within the batch of the failure.
     Unencodable,
+    /// The history of the run has no room for another attempt.
+    HistoryFull,
 }
 
 /// Bytes of a batch set aside for its record headers.
@@ -208,6 +210,9 @@ impl Shard {
         let asked = matches!(state.frame.step_state(step), Ok(StepState::Asking));
         let step_failed = fail_step(&mut state.frame, step)
             && !crate::shard::helpers::timer::wait_without_successor(state, step);
+        if !self.history_has_room(run) {
+            return Ok(Err(RetryWithheld::HistoryFull));
+        }
         let (digest, attempt) = match retry_authority(state, step_failed) {
             Ok(authority) => authority,
             Err(reason) => return Ok(Err(reason)),

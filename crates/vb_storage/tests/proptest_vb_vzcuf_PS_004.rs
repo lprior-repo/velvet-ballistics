@@ -28,6 +28,10 @@ proptest! {
         let journal = shared_journal()?;
         let event = make_event(run, seq);
         let mut b1 = JournalWriteBatch::new(journal);
+        for earlier in 0..seq {
+            b1.append_event(&make_event(run, earlier))
+                .map_err(|error| TestCaseError::fail(format!("append failed: {error}")))?;
+        }
         b1.append_event(&event)
             .map_err(|error| TestCaseError::fail(format!("append failed: {error}")))?;
         b1.commit()
@@ -96,6 +100,10 @@ proptest! {
         let journal = shared_journal()?;
         let event = make_event(run, seq);
         let mut batch = JournalWriteBatch::new(journal);
+        for earlier in 0..seq {
+            batch.append_event(&make_event(run, earlier))
+                .map_err(|error| TestCaseError::fail(format!("append failed: {error}")))?;
+        }
         batch
             .append_event(&event)
             .map_err(|error| TestCaseError::fail(format!("append failed: {error}")))?;

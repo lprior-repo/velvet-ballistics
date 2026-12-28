@@ -112,6 +112,9 @@ fn transition(width: u8, [first, second]: [u8; 2], mode: u8, candidate: u8) -> R
             _ => right = stored,
         }
     }
+    if candidate > 8 && left == 0 && right == 0 {
+        return [width, first, second, mode, candidate, 4, left, right];
+    }
     let slot = if candidate <= 8 {
         &mut left
     } else {
@@ -128,17 +131,15 @@ fn transition(width: u8, [first, second]: [u8; 2], mode: u8, candidate: u8) -> R
     [width, first, second, mode, candidate, result, left, right]
 }
 
-// Generate insertion-only histories in both orders. Sequence 1 can be present
-// alone. A queued append may accept an existing row only on an exact match.
+// Generate insertion-only histories. Sequence 1 only goes in behind sequence 0.
+// A queued append may accept an existing row only on an exact match.
 fn expected(width: u8) -> Vec<Row> {
     let mut histories = vec![[0, 0]];
     let codes: Vec<u8> = (1..=16).filter(|c| width == 2 || c % 2 == 1).collect();
-    for &first in &codes {
+    for &first in codes.iter().filter(|code| **code <= 8) {
         histories.push([first, 0]);
-        for &second in &codes {
-            if (first <= 8) != (second <= 8) {
-                histories.push([first, second]);
-            }
+        for &second in codes.iter().filter(|code| **code > 8) {
+            histories.push([first, second]);
         }
     }
     let mut rows = Vec::new();
@@ -180,7 +181,7 @@ fn mutate(rows: &[Row], replacements: &[(Row, Row)]) -> Result<Vec<Row>> {
 fn controls(rows: &[Row], oracle: &[Row], w: u8) -> Result<()> {
     let exact = [w, 1, 0, 1, 1, 2, 1, 0];
     let conflict = [w, 1, 0, 1, 3, 3, 1, 0];
-    let probes: [(&str, &[(Row, Row)]); 3] = [
+    let probes: [(&str, &[(Row, Row)]); 4] = [
         (
             "swapped outcomes",
             &[
@@ -193,6 +194,10 @@ fn controls(rows: &[Row], oracle: &[Row], w: u8) -> Result<()> {
             "changed neighbor",
             &[([w, 1, 9, 1, 1, 2, 1, 9], [w, 1, 9, 1, 1, 2, 1, 11])],
         ),
+        (
+            "accepted gap",
+            &[([w, 0, 0, 0, 9, 4, 0, 0], [w, 0, 0, 0, 9, 1, 0, 9])],
+        ),
     ];
     for (label, replacements) in probes {
         let mutated = mutate(rows, replacements)?;
@@ -204,11 +209,11 @@ fn controls(rows: &[Row], oracle: &[Row], w: u8) -> Result<()> {
     Ok(())
 }
 
-fn validate(width: u8, rows: &[Row], totals: [usize; 3]) -> Result<()> {
+fn validate(width: u8, rows: &[Row], totals: [usize; 4]) -> Result<()> {
     let oracle = expected(width);
     check(rows, &oracle)?;
     controls(rows, &oracle, width)?;
-    let counts = [1, 2, 3].map(|kind| {
+    let counts = [1, 2, 3, 4].map(|kind| {
         rows.iter()
             .filter(|[_, _, _, _, _, result, _, _]| *result == kind)
             .count()
@@ -217,7 +222,7 @@ fn validate(width: u8, rows: &[Row], totals: [usize; 3]) -> Result<()> {
         return Err(format!("Width {width} unexpected outcome counts {counts:?}").into());
     }
     println!(
-        "Width {width} {} rows, [inserted, exact, rejected] = {counts:?}",
+        "Width {width} {} rows, [inserted, exact, rejected, gap] = {counts:?}",
         rows.len()
     );
     Ok(())
@@ -238,8 +243,8 @@ fn main() -> Result<()> {
     fs::create_dir(&root)?;
     let mut traces = String::new();
     for (width, cfg, generated, distinct, totals) in [
-        (1, "RetryJournal", 13713, 857, [80, 72, 504]),
-        (2, "RetryJournal_test", 173601, 5425, [288, 272, 4080]),
+        (1, "RetryJournal", 6929, 433, [40, 36, 252, 8]),
+        (2, "RetryJournal_test", 87073, 2721, [144, 136, 2040, 16]),
     ] {
         let rows = project(work, &jar, cfg, generated, distinct)?;
         validate(width, &rows, totals)?;

@@ -96,6 +96,8 @@ enum ClosePolicy {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum IpcResponse {
+    /// The command is queued for its run. It can still come too late: the shard then drops it,
+    /// records `CommandDropped` for the run, and the server prints the reason.
     AcceptedRun {
         run_id: u64,
     },

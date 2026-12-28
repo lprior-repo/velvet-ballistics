@@ -6,9 +6,9 @@ use vb_runtime::runtime::RuntimeOccupancy;
 pub(in crate::ipc_serve) const WAITING_RUN_LIMIT: usize = 65_536;
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct StoredRun {
-    pub(super) run: RunId,
-    pub(super) artifact: Option<WorkflowDigest>,
+pub(in crate::ipc_serve) struct StoredRun {
+    pub(in crate::ipc_serve) run: RunId,
+    pub(in crate::ipc_serve) artifact: Option<WorkflowDigest>,
 }
 
 /// Runs that found the engine full, oldest first. A run that finds it full again
@@ -30,7 +30,7 @@ impl WaitingRuns {
         self.runs.front().map(|stored| stored.run)
     }
 
-    pub(super) fn push(&mut self, stored: StoredRun) {
+    pub(in crate::ipc_serve) fn push(&mut self, stored: StoredRun) {
         self.runs.push_back(stored);
     }
 

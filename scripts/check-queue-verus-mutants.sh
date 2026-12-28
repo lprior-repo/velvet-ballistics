@@ -308,6 +308,10 @@ kernel_mutant retry_tail vb_runtime/src/runtime/retry_recovery/validation/tail_k
     'one timer schedules two attempts'
 kernel_mutant append_baseline vb_storage/src/journal/append_baseline.rs \
     'Some(first) if first < snapshot => first,' 'Some(_) => 0,' 'a removed row can be written again'
+kernel_mutant append_place vb_storage/src/journal/append_place.rs \
+    '(_, _) => false,' '(_, _) => true,' 'a row behind a hole is taken'
+kernel_mutant history_room vb_runtime/src/shard/history_room.rs \
+    'Some(usable) => serving <= usable,' 'Some(_) => true,' 'a run is served without room for its rows'
 kernel_mutant replay_attempt vb_storage/src/recovery/replay/attempt_kernel.rs \
     'or_first(attempt) < newest' 'or_first(attempt) <= newest' 'the rows of the running attempt are dropped'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \

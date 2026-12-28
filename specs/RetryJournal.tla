@@ -39,7 +39,7 @@ Attempts == AttemptId
 Actions == {0, 1}
 
 RunSeqKeys == Runs \X Seqs
-ResultKinds == {"None", "Inserted", "DuplicateExactAccepted", "DuplicateRejected"}
+ResultKinds == {"None", "Inserted", "DuplicateExactAccepted", "DuplicateRejected", "GapRejected"}
 
 NullEvent == [type |-> "Null",
               run |-> CHOOSE r \in Runs : TRUE,
@@ -57,6 +57,9 @@ EventDomain == ActionFailedEvents \cup {NullEvent}
 
 EventKey(e) == <<e.run, e.seq>>
 
+\* A row continues its run when it is the first one or follows one that is there.
+Continues(k) == k[2] = 0 \/ <<k[1], k[2] - 1>> \in eventKeys
+
 vars == <<events, eventKeys, lastResult, attemptedEvent,
           insertedCount, acceptedDuplicateCount, rejectedDuplicateCount, appendHistory>>
 
@@ -73,7 +76,11 @@ Init ==
 AppendUnpersisted(e) ==
     LET k == EventKey(e) IN
     /\ attemptedEvent' = e
-    /\ IF k \notin eventKeys THEN
+    /\ IF k \notin eventKeys /\ ~Continues(k) THEN
+        /\ lastResult' = "GapRejected"
+        /\ UNCHANGED <<events, eventKeys, insertedCount, acceptedDuplicateCount,
+                       rejectedDuplicateCount, appendHistory>>
+       ELSE IF k \notin eventKeys THEN
         /\ eventKeys' = eventKeys \cup {k}
         /\ events' = [events EXCEPT ![k] = e]
         /\ lastResult' = "Inserted"
@@ -90,7 +97,11 @@ AppendUnpersisted(e) ==
 AppendQueuedUnpersisted(e) ==
     LET k == EventKey(e) IN
     /\ attemptedEvent' = e
-    /\ IF k \notin eventKeys THEN
+    /\ IF k \notin eventKeys /\ ~Continues(k) THEN
+        /\ lastResult' = "GapRejected"
+        /\ UNCHANGED <<events, eventKeys, insertedCount, acceptedDuplicateCount,
+                       rejectedDuplicateCount, appendHistory>>
+       ELSE IF k \notin eventKeys THEN
         /\ eventKeys' = eventKeys \cup {k}
         /\ events' = [events EXCEPT ![k] = e]
         /\ lastResult' = "Inserted"
@@ -133,6 +144,9 @@ StoredEventsHaveTheirOwnKey ==
 AbsentKeysAreNull ==
     \A k \in RunSeqKeys \ eventKeys : events[k] = NullEvent
 
+RowsHaveNoHole ==
+    \A k \in eventKeys : \A below \in Seqs : below < k[2] => <<k[1], below>> \in eventKeys
+
 InsertedCountEqualsStoredKeyCount ==
     insertedCount = Cardinality(eventKeys)
 
@@ -169,6 +183,7 @@ StateConstraint ==
 THEOREM Spec => []TypeOK
 THEOREM Spec => []StoredEventsHaveTheirOwnKey
 THEOREM Spec => []AbsentKeysAreNull
+THEOREM Spec => []RowsHaveNoHole
 THEOREM Spec => []InsertedCountEqualsStoredKeyCount
 THEOREM Spec => []AcceptedQueuedDuplicateDoesNotInsert
 THEOREM Spec => []AcceptedDuplicateMatchesStoredEvent

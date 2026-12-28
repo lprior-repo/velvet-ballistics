@@ -10,6 +10,7 @@ use crate::{
     inputs::RunInputsRecord,
     journal::FjallJournal,
     keys::{run_event_key, run_header_key},
+    types::EventSeq,
 };
 
 use std::collections::{HashMap, HashSet};
@@ -38,12 +39,17 @@ pub(super) fn stage_queued_event(
         });
     }
     journal.check_append_baseline(event.run_id(), event.seq())?;
+    let previous_staged = match event.seq().get().checked_sub(1) {
+        Some(row) => staged_keys.contains(&run_event_key(event.run_id(), EventSeq::new(row))?),
+        None => false,
+    };
     if !staged_keys.insert(key) {
         return Err(JournalError::DuplicateStagedKey {
             run: event.run_id(),
             seq: event.seq(),
         });
     }
+    journal.check_append_place(event.run_id(), event.seq(), previous_staged)?;
     let value = encode_record(
         MAGIC_JOURNAL_EVENT,
         event.record_kind(),

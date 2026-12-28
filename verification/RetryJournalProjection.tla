@@ -14,10 +14,12 @@ ResultCode(r) ==
     CASE r = "Inserted" -> 1
       [] r = "DuplicateExactAccepted" -> 2
       [] r = "DuplicateRejected" -> 3
+      [] r = "GapRejected" -> 4
 
 Emit(e, mode) ==
     /\ Assert(attemptedEvent' = e, "wrong attempted event")
-    /\ IF acceptedDuplicateCount = 0 /\ rejectedDuplicateCount = 0
+    /\ IF /\ acceptedDuplicateCount = 0 /\ rejectedDuplicateCount = 0
+          /\ lastResult # "GapRejected"
        THEN PrintT(<<"retry-v1", Cardinality(Steps), Prior(1), Prior(2),
                    mode, EventCode(e), ResultCode(lastResult'),
                    EventCode(events'[<<1, 0>>]), EventCode(events'[<<1, 1>>])>>)

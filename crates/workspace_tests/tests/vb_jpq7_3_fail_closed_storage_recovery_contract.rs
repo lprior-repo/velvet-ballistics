@@ -131,7 +131,7 @@ fn given_first_tail_event_is_missing_when_replaying_run_then_sequence_gap_points
         .put_snapshot(&empty_snapshot(run, 2))
         .map_err(|err| err.to_string())?;
     journal
-        .append_journaled(&step_started(run, 4, 4))
+        .insert_event_unchecked(&step_started(run, 4, 4))
         .map_err(|err| err.to_string())?;
 
     let result = journal.events_for_run(run);

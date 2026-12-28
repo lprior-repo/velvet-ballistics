@@ -56,6 +56,7 @@ AttemptId = {0, 1}
 INVARIANT TypeOK
 INVARIANT StoredEventsHaveTheirOwnKey
 INVARIANT AbsentKeysAreNull
+INVARIANT RowsHaveNoHole
 INVARIANT InsertedCountEqualsStoredKeyCount
 INVARIANT AcceptedQueuedDuplicateDoesNotInsert
 INVARIANT AcceptedDuplicateMatchesStoredEvent
@@ -73,6 +74,7 @@ AttemptId = {0, 1}
 INVARIANT
 TypeOK
 StoredEventsHaveTheirOwnKey
+RowsHaveNoHole
 AcceptedQueuedDuplicateDoesNotInsert
 AcceptedDuplicateMatchesStoredEvent
 HistoryMatchesStoredKeys
@@ -107,8 +109,8 @@ check_model() {
     case "$cfg" in
         RetryFSM) generated=16132 distinct=2664 ;;
         RetryFSM_test) generated=540 distinct=134 ;;
-        RetryJournal) generated=13713 distinct=857 ;;
-        RetryJournal_test) generated=173601 distinct=5425 ;;
+        RetryJournal) generated=6929 distinct=433 ;;
+        RetryJournal_test) generated=87073 distinct=2721 ;;
         ResumeStateMachine) generated=36221 distinct=12552 ;;
         *) echo "Unknown TLC configuration $cfg" >&2; exit 1 ;;
     esac
@@ -137,7 +139,7 @@ check_model() {
     exit 1
 }
 
-mkdir "$work"/{baseline,accept-all,ignore-action,write-on-refusal}
+mkdir "$work"/{baseline,accept-all,ignore-action,accept-gap,write-on-refusal}
 cp "$specs"/{RetryFSM,RetryJournal,ResumeStateMachine}.tla "$work/baseline/"
 
 mkdir "$work"/{retry-exhausted,no-fairness,implicit-retry}
@@ -155,6 +157,7 @@ fi
 sed 's/ELSE IF events\[k\] = e THEN/ELSE IF TRUE THEN/' "$journal" >"$work/accept-all/RetryJournal.tla"
 sed 's/ELSE IF events\[k\] = e THEN/ELSE IF [events[k] EXCEPT !.action = e.action] = e THEN/' \
     "$journal" >"$work/ignore-action/RetryJournal.tla"
+sed 's/~Continues(k) THEN/FALSE THEN/' "$journal" >"$work/accept-gap/RetryJournal.tla"
 
 sed -f - "$work/baseline/ResumeStateMachine.tla" >"$work/write-on-refusal/ResumeStateMachine.tla" <<'SED'
 /^AppendResumedEventFail(r) ==/,/^ResumeDriveContinue(r) ==/ {
@@ -174,6 +177,9 @@ for variant in accept-all ignore-action; do
         check_model RetryJournal "$cfg" "$variant" AcceptedDuplicateMatchesStoredEvent
     done
 done
+for cfg in RetryJournal RetryJournal_test; do
+    check_model RetryJournal "$cfg" accept-gap RowsHaveNoHole
+done
 for cfg in RetryFSM RetryFSM_test; do
     check_model RetryFSM "$cfg" retry-exhausted NoDoubleRetryAfterExhaustion
 done
@@ -192,7 +198,7 @@ work=$(realpath "$work")
         -o "$work/retry-journal-project"
     TLA2TOOLS_JAR="$jar" "$work/retry-journal-project" "$work"
     cargo dst replay-retry "$work/projection/retry-journal-traces.txt" | tee "$work/replay.log"
-    grep -Fxq 'RetryJournal replay passed 5296 transitions' "$work/replay.log"
+    grep -Fxq 'RetryJournal replay passed 2672 transitions' "$work/replay.log"
 )
 if [[ ${1:-} == --update-fixture ]]; then
     cp "$work/rows" "$fixture"

@@ -612,19 +612,22 @@ fn events_for_run_returns_events_in_monotonic_sequence_order()
         (5, "finished"),
     ];
 
-    for (seq_val, _kind) in event_specs {
-        proptest::prop_assert_eq!(
-            adapter.append_sequenced(
-                super::RuntimeJournalEvent::StepStarted {
-                    run,
-                    step: step_idx_i(*seq_val)?,
-                    attempt: 1
-                },
-                vb_storage::EventSeq::new(*seq_val),
-            ),
-            Ok(())
+    // The journal takes a row only behind the one before it, so each round over the mixed
+    // order takes the rows whose turn has come and refuses the others.
+    let mut held = 0;
+    for (seq_val, _kind) in event_specs.iter().cycle().take(3 * event_specs.len()) {
+        let result = adapter.append_sequenced(
+            super::RuntimeJournalEvent::StepStarted {
+                run,
+                step: step_idx_i(*seq_val)?,
+                attempt: 1,
+            },
+            vb_storage::EventSeq::new(*seq_val),
         );
+        proptest::prop_assert_eq!(result.is_ok(), *seq_val == held, "row {}", seq_val);
+        held += u64::from(result.is_ok());
     }
+    proptest::prop_assert_eq!(held, 6);
 
     let events = journal
         .events_for_run(run)

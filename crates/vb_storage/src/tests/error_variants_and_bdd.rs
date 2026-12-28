@@ -159,7 +159,7 @@
             step: StepIdx::new(0),
             attempt: 1,
         };
-        journal.append_journaled(&event2)?;
+        journal.insert_event_unchecked(&event2)?;
 
         let result = journal.events_for_run(run);
         let Err(JournalError::SequenceGap { expected, actual }) = result else {
@@ -187,7 +187,7 @@
             seq: EventSeq::new(7),
             workflow: WorkflowDigest::from_bytes([3; 32]),
         };
-        journal.append_journaled(&event)?;
+        journal.insert_event_unchecked(&event)?;
 
         let result = journal.append_journaled(&event);
         let Err(JournalError::DuplicateEvent { run, seq }) = result else {
@@ -497,9 +497,9 @@
             taint: Vec::new(),
         };
 
-        append_journal_event(&journal, &event)?;
         journal.put_blob(&blob)?;
         write_snapshot(&journal, &snapshot)?;
+        append_journal_event(&journal, &event)?;
 
         let events = read_run_events(&journal, run);
         let events = events?;
@@ -575,14 +575,13 @@
             step: StepIdx::new(0),
             attempt: 1,
         };
-        journal.append_strict(&event2)?;
-
-        let result = journal.events_for_run(run);
+        let result = journal.append_strict(&event2);
         let Err(JournalError::SequenceGap { expected, actual }) = result else {
             return Err(format!("expected SequenceGap, got {:?}", result).into());
         };
         check_assert_eq!(expected, EventSeq::new(1));
         check_assert_eq!(actual, EventSeq::new(2));
+        check_assert_eq!(journal.events_for_run(run)?, vec![event0]);
         Ok(())
     }
 

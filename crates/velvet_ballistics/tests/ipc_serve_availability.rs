@@ -506,3 +506,33 @@ fn a_live_run_answers_every_inspection_and_control_command() -> TestResult {
     })?;
     server.require_running("every command")
 }
+
+/// Regression: a run that never stops by itself wrote more rows than a start reads, and
+/// from then on the database could not be served, or the run was set aside for good.
+#[test]
+fn a_run_that_fills_its_history_fails_and_the_database_stays_servable() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let endless = "version: velvet-ballistics/v1\nname: endless\nwhen:\n  manual: {}\nsteps:\n  \
+        - id: a\n    set: {output: x, value: \"1\"}\n  \
+        - id: r\n    repeat: {max_attempts: 65535, steps: [{id: b, set: {output: \"y1\", value: \"2\"}}]}\n  \
+        - id: done\n    finish: {result: x}\n";
+    submit(dir.path(), endless, "strict")?;
+    let mut ended = false;
+    for start in 0..20 {
+        let mut server = Server::start(dir.path(), "a")?;
+        std::thread::sleep(Duration::from_secs(5));
+        server.require_running(&format!("start {start}"))?;
+        drop(server);
+        match last_event(dir.path())? {
+            Some(JournalEvent::RunFailedEvent { seq, .. }) if seq.get() > 60_000 => ended = true,
+            Some(event) if !matches!(event, JournalEvent::RunFailedEvent { .. }) => {}
+            other => return Err(format!("the run ended with {other:?}").into()),
+        }
+        if ended {
+            break;
+        }
+    }
+    ended
+        .then_some(())
+        .ok_or_else(|| "the run did not end".into())
+}

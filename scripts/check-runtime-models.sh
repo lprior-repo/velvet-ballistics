@@ -204,6 +204,7 @@ CONSTANTS
     Cases = {"partial", "wouldblock", "complete", "drain", "peerclose", "expired", "deadline", "ordered", "writeoffset", "badmagic"}
 INVARIANT TypeOK
 INVARIANT ReactorSafety
+INVARIANT SweepLeavesNoIdleClient
 PROPERTY FiniteProgress
 CHECK_DEADLOCK FALSE
 CFG
@@ -372,7 +373,7 @@ CFG
 
 check_model JournalProjection 152 114 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK ProjectionPrefix RunOutcomeEndsTheRun
+INVARIANTS TypeOK ProjectionPrefix RunOutcomeEndsTheRun ACheckpointKeepsTheEnding
 PROPERTY Progress
 CFG
 
@@ -561,7 +562,7 @@ CFG
 check_model StartupIsolation 24938 13310 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS Runs = {r1, r2, r3} Places = 1 WaitLimit = 1 Rule = "new"
-INVARIANTS TypeOK StopNamesNoRun HealthyRunsAreKept RefusedRunsAreNamed ExpiryHappensOnce
+INVARIANTS TypeOK StopNamesNoRun HealthyRunsAreKept RefusedRunsAreNamed ExpiryHappensOnce SetAsideRunsAreUntouched OverdueRunsAreFailed
 PROPERTIES Progress WaitingRunsGetIn
 CFG
 
@@ -865,6 +866,37 @@ CFG
 
 # Planted bugs. Each line puts one known mistake into a copy of a model; the named
 # property has to report it. A property that stays green proves nothing.
+check_model JournalHistory 68 15 vb_storage/tests/fixtures/journal_history.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+  Limit = 6
+  Serving = 2
+  Ending = 2
+INVARIANTS TypeOK NoHole OneStartReadsAll AlwaysEndable
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model GatePair 259 259 vb_runtime/tests/fixtures/gate_pair.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+  Gates = {7, 8}
+  MaxAnswers = 3
+INVARIANTS TypeOK DurableDecisionsStopNothing ActsWhenAllApproved OnlyOneAnswerSettles
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model ServerStartup 988 774 velvet_ballistics/tests/fixtures/server_startup.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+  Count = 2
+  Places = 1
+  MaxStarts = 3
+INVARIANTS TypeOK SoundRunsAreKept NoRunIsStranded UnusableRunsAreNamed OneEnding
+PROPERTY EverySoundRunEnds
+CHECK_DEADLOCK FALSE
+CFG
+
 check_mutant() (
     local name=$1 property=$2 bug=$3 edit=$4 source=${5:-$specs} dir status=0
     dir=$(mktemp -d "$work/mutant-$name-XXXX")
@@ -1153,6 +1185,31 @@ check_mutant RecoveryCuts Ends 'a refused batch leaves the run without a drive' 
     's/^Default == Done \\\/ Answer \\\/ Expire \\\/ Go \\\/ Resume \\\/ Approve/Default == Done \\\/ Answer \\\/ Expire \\\/ Go \\\/ Approve/'
 check_mutant RecoveryCuts RecoveredIsLive 'the question that a retried run repeats is charged twice' \
     's/\[Failed(run) EXCEPT !.charge = @ - 1\]/Failed(run)/'
+
+check_mutant JournalHistory NoHole 'a row behind a hole is taken' \
+    's/\[\] seq \\notin rows \/\\ seq > 0 \/\\ seq - 1 \\notin rows -> "Gap"//; s/(seq = 0 \\\/ seq - 1 \\in rows)/TRUE/'
+check_mutant JournalHistory OneStartReadsAll 'a history grows beyond what a start reads' \
+    's/seq >= Limit -> "Full"/FALSE -> "Full"/'
+check_mutant JournalHistory AlwaysEndable 'a run is served until its history has no room for its ending' \
+    's/^MayServe == .*/MayServe == Held < Limit + 3/'
+check_mutant GatePair DurableDecisionsStopNothing 'one approval resumes a run that another gate holds' \
+    's/^Resume(left) == .*/Resume(left) == "Acting"/'
+check_mutant ServerStartup SoundRunsAreKept 'a run fills its history and is set aside by the next start' \
+    's/^AtTheLimit(r) == "O"/AtTheLimit(r) == "B"/'
+check_mutant ServerStartup SoundRunsAreKept 'a full engine sets a sound run aside' \
+    's/\[\] store\[next\] \\in {"L", "E"} \/\\ Cardinality(Active) >= Places -> "w"/[] store[next] \\in {"L", "E"} \/\\ Cardinality(Active) >= Places -> "s"/'
+check_mutant StartupDiscovery HealthyRunsAreServed 'a retried run counts as over' \
+    's/^Over(k) == .*/Over(k) == k \\in {"F", "G", "R", "X", "N"}/'
+check_mutant StartupDiscovery EveryRunIsNamed 'a failed run with a retry checkpoint counts as live' \
+    's/^Over(k) == .*/Over(k) == k \\in {"F", "G", "X"}/'
+check_mutant StartupIsolation OverdueRunsAreFailed 'an overdue run is skipped without a word' \
+    's/\[\] o = "Expired" -> "FailRun"/[] o = "Expired" -> "Next"/'
+check_mutant StartupIsolation SetAsideRunsAreUntouched 'a refusal that changed the run sets it aside' \
+    's/^    \/\\ kind'"'"' = IF step = "FailRun" THEN/    \/\\ kind'"'"' = IF step \\in {"FailRun", "SetAside"} THEN/'
+check_mutant ReactorLifecycle SweepLeavesNoIdleClient 'a client is kept at the exact deadline' \
+    's/^Overdue == .*/Overdue == now - lastActivity > IdleLimit/'
+check_mutant JournalProjection ACheckpointKeepsTheEnding 'a retry checkpoint makes a failed run active' \
+    's/"SuspensionDeadlineEvent", "RetryCheckpoint"}/"SuspensionDeadlineEvent"}/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

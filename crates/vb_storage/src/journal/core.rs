@@ -39,6 +39,7 @@ pub struct FjallJournal {
     pub(crate) index_action: fjall::Keyspace,
     pub(crate) emergency_deny: fjall::Keyspace,
     pub(crate) artifact_acceptance: fjall::Keyspace,
+    pub(crate) artifact_index: Mutex<super::artifact_index::ArtifactIndex>,
     #[cfg(test)]
     pub(crate) fail_next_persist: AtomicBool,
     #[cfg(test)]

@@ -2,6 +2,7 @@ use crate::app_impl::prelude::*;
 use vb_core::policy::RuntimePolicy;
 #[path = "ipc_serve/startup.rs"]
 mod startup;
+#[cfg(test)]
 use startup::recover_startup;
 
 pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> ExitCode {
@@ -37,15 +38,15 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         Some(count) => count,
         None => NonZeroUsize::MIN,
     };
-    let admission_policy = match detect_admission_policy(&journal) {
-        Ok(policy) => policy,
+    let stored = match startup::find_stored_runs(&journal, STARTUP_HEADER_SCAN_LIMIT) {
+        Ok(stored) => stored,
         Err(error) => {
-            errln!("error deriving runtime durability policy: {error}");
+            errln!("error reading the stored runs: {error}");
             return CliExitCode::IpcError.into();
         }
     };
     let config = vb_runtime::shard::ShardConfig {
-        policy: admission_policy,
+        policy: stored.policy,
         ..vb_runtime::shard::ShardConfig::default()
     };
     let mut runtime = match vb_runtime::runtime::Runtime::new(shard_count, config, runtime_journal)
@@ -58,8 +59,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
     };
 
     let persistence = IpcJournalService { journal, queue };
-    let mut recovered = match recover_startup(&persistence, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)
-    {
+    let mut recovered = match startup::recover_stored_runs(&persistence, &mut runtime, stored) {
         Ok(report) => report,
         Err(error) => {
             errln!("error recovering startup runs: {error}");
@@ -180,7 +180,15 @@ impl IpcJournalService {
         }
         let alive = runtime.tick_all().map_err(IpcServiceError::Runtime)?;
         self.flush_batch()?;
-        Ok(alive || server.has_pending_responses())
+        match after_turn(
+            alive,
+            server.has_pending_responses(),
+            server.shutdown_acknowledged(),
+        ) {
+            AfterTurn::GoOn => Ok(true),
+            AfterTurn::Stop => Ok(false),
+            AfterTurn::StopUnfinished => Err(IpcServiceError::ShutdownUnfinished),
+        }
     }
 
     fn flush_batch(&self) -> Result<(), IpcServiceError> {
@@ -191,11 +199,31 @@ impl IpcJournalService {
     }
 }
 
+/// What a turn means for the server once its replies are out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AfterTurn {
+    GoOn,
+    Stop,
+    /// The engine stopped in a drain that failed. Accepted commands may be lost.
+    StopUnfinished,
+}
+
+const fn after_turn(engine_runs: bool, replies_wait: bool, acknowledged: bool) -> AfterTurn {
+    if engine_runs || replies_wait {
+        AfterTurn::GoOn
+    } else if acknowledged {
+        AfterTurn::Stop
+    } else {
+        AfterTurn::StopUnfinished
+    }
+}
+
 #[derive(Debug)]
 enum IpcServiceError {
     Ipc(vb_ipc::server::IpcServerError),
     Runtime(vb_runtime::RuntimeError),
     Storage(vb_storage::JournalError),
+    ShutdownUnfinished,
 }
 
 impl std::fmt::Display for IpcServiceError {
@@ -204,6 +232,9 @@ impl std::fmt::Display for IpcServiceError {
             Self::Ipc(error) => write!(f, "IPC: {error}"),
             Self::Runtime(error) => write!(f, "runtime: {error}"),
             Self::Storage(error) => write!(f, "storage: {error}"),
+            Self::ShutdownUnfinished => {
+                f.write_str("the shutdown failed before every accepted command was finished")
+            }
         }
     }
 }
@@ -214,6 +245,7 @@ impl std::error::Error for IpcServiceError {
             Self::Ipc(error) => Some(error),
             Self::Runtime(error) => Some(error),
             Self::Storage(error) => Some(error),
+            Self::ShutdownUnfinished => None,
         }
     }
 }
@@ -295,9 +327,9 @@ fn decode_workflow_parts(
         .map_err(|_| vb_ipc::server::WorkflowResolutionError::InvalidArtifact)
 }
 
-/// The most rows that one stored run may have to be resumed, the same bound as the
-/// replay that loads them.
-const STARTUP_HEADER_SCAN_LIMIT: usize = 65_536;
+/// The most rows that one stored run may have to be resumed: the bound of the replay
+/// that loads them, less the rows that end a run.
+const STARTUP_HEADER_SCAN_LIMIT: usize = 65_532;
 
 impl IpcJournalService {
     fn serve_waiting(
@@ -335,43 +367,6 @@ impl IpcJournalService {
             });
         }
         Ok(())
-    }
-}
-
-/// The durability policy for new submissions over the socket: that of the runs
-/// which are still live, or else of the ones that are over, and strict when they
-/// differ. Stored runs do not depend on it, each keeps the policy it was admitted
-/// under.
-fn detect_admission_policy(
-    journal: &vb_storage::FjallJournal,
-) -> Result<RuntimePolicy, IpcServiceError> {
-    use vb_storage::journal::startup_discovery::{StartupDiscoveryError, StartupRunState};
-    let (mut live, mut over) = (None, None);
-    let scan =
-        journal.try_for_each_startup_run_bounded(NonZeroUsize::MAX, NonZeroUsize::MAX, |found| {
-            let seen = match found.state {
-                StartupRunState::Live => &mut live,
-                _ => &mut over,
-            };
-            if let Some(admission) = found.admission {
-                *seen = Some(seen.map_or(admission.policy, |policy| {
-                    shared_policy(policy, admission.policy)
-                }));
-            }
-            Ok::<(), std::convert::Infallible>(())
-        });
-    match scan {
-        Ok(()) => Ok(live.or(over).unwrap_or(RuntimePolicy::Strict)),
-        Err(StartupDiscoveryError::Storage(error)) => Err(IpcServiceError::Storage(error)),
-        Err(StartupDiscoveryError::Visitor(never)) => match never {},
-    }
-}
-
-fn shared_policy(one: RuntimePolicy, other: RuntimePolicy) -> RuntimePolicy {
-    if one == other {
-        one
-    } else {
-        RuntimePolicy::Strict
     }
 }
 

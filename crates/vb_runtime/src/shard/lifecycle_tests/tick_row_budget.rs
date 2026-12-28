@@ -245,3 +245,190 @@ fn full_queue_stalls_the_run_until_a_flush_then_it_finishes() -> Result<(), Stri
     }
     Err("run did not finish after the flush".into())
 }
+
+/// Moves a live run to the row `held` of its history, as if it had run that long.
+fn age_run(
+    shard: &mut Shard,
+    journal: &FjallJournal,
+    queue: &JournalWriterQueue,
+    run: RunId,
+    held: u64,
+) -> Result<(), String> {
+    queue.drain_all(journal).map_err(|error| error.to_string())?;
+    journal
+        .insert_event_unchecked(&vb_storage::JournalEvent::StepStarted {
+            run,
+            seq: vb_storage::EventSeq::new(held - 1),
+            step: StepIdx::ZERO,
+            attempt: 1,
+        })
+        .map_err(|error| error.to_string())?;
+    shard
+        .seed_journal_sequence(run, vb_storage::EventSeq::new(held))
+        .map_err(|error| error.to_string())
+}
+
+fn stored_row(journal: &FjallJournal, run: RunId, seq: u64) -> Result<bool, String> {
+    journal
+        .get_event_bytes(run, vb_storage::EventSeq::new(seq))
+        .map(|row| row.is_some())
+        .map_err(|error| error.to_string())
+}
+
+/// The rows of one queue of 64, the rows around a drive and those of the ending.
+const HISTORY_RESERVE: u64 = 64 + 16 + 4;
+
+/// Regression: a run went on until its history was longer than a start reads. The next
+/// start then set it aside for good, or was refused altogether.
+#[test]
+fn a_run_ends_before_its_history_is_longer_than_a_start_reads() -> Result<(), String> {
+    let last_served = vb_storage::MAX_RUN_EVENTS - HISTORY_RESERVE;
+    for (held, by_command, ends_at_once) in [
+        (last_served, false, false),
+        (last_served + 1, false, true),
+        (last_served + 1, true, true),
+        (vb_storage::MAX_RUN_EVENTS - 4, false, true),
+    ] {
+        let case = format!("{held} rows, command {by_command}");
+        let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+        let (mut shard, journal, queue) = journaled_shard(dir.path(), 64)?;
+        let (long, short) = (RunId::new(9105), RunId::new(9106));
+        submit_chain(&mut shard, &journal, long, 1100)?;
+        shard.tick().map_err(|error| error.to_string())?;
+        age_run(&mut shard, &journal, &queue, long, held)?;
+        if by_command {
+            shard
+                .enqueue(ShardCommand::Resume { run: long })
+                .map_err(|error| error.to_string())?;
+            // The command meets a run that is over, as after any other ending.
+            let _refused = shard.tick();
+        } else {
+            shard.tick().map_err(|error| format!("{case}: {error}"))?;
+        }
+        if shard.run_state_contains(long) == ends_at_once {
+            return Err(format!("{case}: over at once must be {ends_at_once}"));
+        }
+        submit_chain(&mut shard, &journal, short, 20)?;
+        for _ in 0..200 {
+            queue
+                .drain_all(&journal)
+                .map_err(|error| format!("{case}: {error}"))?;
+            shard.tick().map_err(|error| format!("{case}: {error}"))?;
+        }
+        if shard.run_state_contains(long) || shard.run_state_contains(short) {
+            return Err(format!("{case}: a run is still live"));
+        }
+        if ends_at_once != (stored_row(&journal, long, held)? && !stored_row(&journal, long, held + 1)?)
+        {
+            return Err(format!("{case}: the run must end with one row"));
+        }
+        let withheld = shard.retry_withheld(long);
+        if withheld != Some(crate::shard::RetryWithheld::HistoryFull) {
+            return Err(format!("{case}: a retry is offered: {withheld:?}"));
+        }
+        if stored_row(&journal, long, vb_storage::MAX_RUN_EVENTS)? {
+            return Err(format!("{case}: the history is too long to be read"));
+        }
+    }
+    Ok(())
+}
+
+/// The `Serve` rows of specs/tla/JournalHistory.tla through the production decision.
+#[test]
+fn history_room_replays_every_tlc_row() -> Result<(), String> {
+    let fixture = include_str!("../../../../vb_storage/tests/fixtures/journal_history.txt");
+    let mut seen = 0;
+    for row in fixture.lines().filter(|row| row.starts_with("Serve|")) {
+        let fields: Vec<&str> = row.split('|').collect();
+        let [_, held, served] = fields.as_slice() else {
+            return Err(format!("malformed row: {row}"));
+        };
+        let held = held.parse::<u64>().map_err(|error| error.to_string())?;
+        let decision = crate::shard::history_room::may_serve(held, 2, 2, 6);
+        if decision != (*served == "yes") {
+            return Err(format!("production says {decision}: {row}"));
+        }
+        seen += 1;
+    }
+    if seen == 5 { Ok(()) } else { Err(format!("{seen} rows")) }
+}
+
+/// A chain whose step before the last one waits, so that its tick writes trailer rows.
+fn waiting_chain(steps: u16) -> Option<CompiledWorkflow> {
+    let mut parts = chain_workflow(steps)?.to_parts();
+    parts.constants = Box::from([ConstValue::I64(1)]);
+    let last = parts.nodes.get_mut(usize::from(steps) - 1)?;
+    last.kind = CompiledNodeKind::WaitUntil {
+        deadline_slot: SlotIdx::ZERO,
+    };
+    last.output = None.into();
+    parts.digest = WorkflowDigest::from_bytes([0; 32]);
+    let canonical = postcard::to_allocvec(&parts).ok()?;
+    parts.digest = WorkflowDigest::from_bytes(*blake3::hash(&canonical).as_bytes());
+    CompiledWorkflow::try_from_parts(parts).ok()
+}
+
+/// The end of a run on a queue of `capacity`, which is written out before every tick.
+fn end_on_queue(capacity: usize, workflow: CompiledWorkflow) -> Result<RunEnd, String> {
+    let dir = tempfile::tempdir().map_err(|error| error.to_string())?;
+    let (mut shard, journal, queue) = journaled_shard(dir.path(), capacity)?;
+    let run = RunId::new(9107);
+    vb_storage::submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Journaled, &[])
+        .map_err(|error| error.to_string())?;
+    shard
+        .enqueue(ShardCommand::SubmitWithInputsAndContracts {
+            run,
+            workflow,
+            caps: CapabilitySet::empty(),
+            action_contracts: Box::from([]),
+            inputs: Box::from([]),
+        })
+        .map_err(|error| error.to_string())?;
+    for _ in 0..2_000 {
+        queue.drain_all(&journal).map_err(|error| error.to_string())?;
+        shard.tick().map_err(|error| format!("queue of {capacity}: {error}"))?;
+        if shard.command_queue.is_empty() && !shard.run_state_contains(run) {
+            break;
+        }
+        if shard.next_pending_run().is_none() {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+    queue.drain_all(&journal).map_err(|error| error.to_string())?;
+    let rows = journal.events_for_run_full(run).map_err(|error| error.to_string())?;
+    let ended = rows.iter().rev().find_map(|row| match row {
+        vb_storage::JournalEvent::RunFinished { .. } => Some(RunEnd::Finished),
+        vb_storage::JournalEvent::RunFailedEvent { .. } => Some(RunEnd::Failed),
+        _ => None,
+    });
+    ended.ok_or_else(|| format!("queue of {capacity}: the run did not end: {rows:?}"))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RunEnd {
+    Finished,
+    Failed,
+}
+
+/// One unit and its trailer rows is the smallest queue that serves a run. With one place
+/// less no step can ever fit, and that run fails while the shard goes on.
+#[test]
+fn a_queue_serves_a_run_from_one_unit_and_its_trailer_on() -> Result<(), String> {
+    use crate::engine::drive::loop_step::tick_rows::{ROWS_PER_UNIT, TRAILER_ROWS};
+    let smallest = ROWS_PER_UNIT + TRAILER_ROWS;
+    for (capacity, wanted) in [
+        (smallest - 1, RunEnd::Failed),
+        (smallest, RunEnd::Finished),
+        (smallest + 1, RunEnd::Finished),
+    ] {
+        for workflow in [chain_workflow(12), waiting_chain(12)] {
+            let workflow = workflow.ok_or("the chain must compile")?;
+            let name = workflow.node_count();
+            let end = end_on_queue(capacity, workflow)?;
+            if end != wanted {
+                return Err(format!("queue of {capacity}, {name} nodes: {end:?}"));
+            }
+        }
+    }
+    Ok(())
+}

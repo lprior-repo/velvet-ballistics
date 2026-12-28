@@ -382,6 +382,11 @@ mod tests {
         let run = RunId::new(10_001);
         let seq = EventSeq::new(55);
         let workflow = WorkflowDigest::from_bytes([0xEF; 32]);
+        journal.insert_event_unchecked(&JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(54),
+            workflow,
+        })?;
 
         let mut batch = JournalWriteBatch::new(&journal);
         batch.append_event(&JournalEvent::RunAccepted { run, seq, workflow })?;

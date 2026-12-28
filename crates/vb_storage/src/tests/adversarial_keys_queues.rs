@@ -97,7 +97,7 @@
         );
         check_condition!(
             journal
-                .append_journaled(&JournalEvent::RunFinished {
+                .insert_event_unchecked(&JournalEvent::RunFinished {
                     run,
                     seq: EventSeq::new(5),
                     result: vb_core::SlotIdx::new(0),

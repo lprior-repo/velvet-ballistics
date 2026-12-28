@@ -1,5 +1,5 @@
 use crate::{
-    codec::{decode_record, encode_record},
+    codec::encode_record,
     constants::{
         DIGEST_KEY_BYTES, MAGIC_COMPILED_ARTIFACT, MAGIC_WORKFLOW_SOURCE, MAX_COMPILED_IR_BYTES,
         MAX_WORKFLOW_SOURCE_BYTES, PREFIX_COMPILED_IR,
@@ -43,6 +43,7 @@ impl FjallJournal {
 
     pub fn put_compiled_ir(&self, record: &CompiledIrRecord) -> Result<(), JournalError> {
         verify_compiled_ir_record_digest(record)?;
+        self.announce_artifact(record.digest)?;
         let key = compiled_ir_key(record.digest.as_bytes())?;
         let value = encode_record(
             MAGIC_COMPILED_ARTIFACT,
@@ -63,6 +64,13 @@ impl FjallJournal {
         if self.consume_compiled_ir_readback_failure_for_test() {
             return Ok(None);
         }
+        self.stored_compiled_ir(digest)
+    }
+
+    pub(super) fn stored_compiled_ir(
+        &self,
+        digest: vb_core::WorkflowDigest,
+    ) -> Result<Option<CompiledIrRecord>, JournalError> {
         let key = compiled_ir_key(digest.as_bytes())?;
         self.decode_optional_with(
             &self.compiled_ir,
@@ -109,24 +117,17 @@ impl FjallJournal {
         })
     }
 
-    /// Reads the whole table: the keys are hashes, so any row can hold the artifact, and an
-    /// early stop would report an accepted workflow as unknown.
     fn newest_artifact(
         &self,
         source_digest: vb_core::WorkflowDigest,
         fit: impl Fn(&crate::admission::AcceptedArtifact) -> Fit,
     ) -> Result<Option<CompiledIrRecord>, JournalError> {
         let mut best: Option<((Fit, EventSeq), CompiledIrRecord)> = None;
-        for guard in self.compiled_ir.iter() {
-            let (key, value) = guard.into_inner()?;
-            let key_digest = compiled_ir_digest_from_key(key.as_ref())?;
-            let (_, record) = decode_record::<CompiledIrRecord>(
-                value.as_ref(),
-                MAGIC_COMPILED_ARTIFACT,
-                MAX_COMPILED_IR_BYTES,
-            )?;
-            validate_compiled_ir_read(key_digest, &record)?;
-            let Some(artifact) = bound_artifact(&record, source_digest)? else {
+        for digest in self.artifacts_of(source_digest)? {
+            let Some(record) = self.stored_compiled_ir(digest)? else {
+                continue;
+            };
+            let Some(artifact) = bound_artifact(&record)? else {
                 continue;
             };
             let rank = (fit(&artifact), artifact.accepted_at_seq);
@@ -157,18 +158,16 @@ fn accepted_under(
     }
 }
 
-/// The artifact in `record`, if it is one of the workflow `source_digest` and bound to its key.
-fn bound_artifact(
+/// The artifact in `record`, if there is one and it is bound to its key.
+pub(super) fn bound_artifact(
     record: &CompiledIrRecord,
-    source_digest: vb_core::WorkflowDigest,
 ) -> Result<Option<crate::admission::AcceptedArtifact>, JournalError> {
     let Ok((artifact, [])) =
         postcard::take_from_bytes::<crate::admission::AcceptedArtifact>(record.ir.as_slice())
     else {
         return Ok(None);
     };
-    let bound = artifact.source_digest == source_digest
-        && artifact.digest == record.digest
+    let bound = artifact.digest == record.digest
         && artifact.verification.digest == record.digest
         && crate::admission::accepted_artifact_digest(&artifact)? == record.digest;
     Ok(bound.then_some(artifact))
@@ -185,7 +184,7 @@ fn validate_workflow_source_read(
     verify_content_digest(record.source.as_slice(), &expected)
 }
 
-fn validate_compiled_ir_read(
+pub(super) fn validate_compiled_ir_read(
     requested_digest: vb_core::WorkflowDigest,
     record: &CompiledIrRecord,
 ) -> Result<(), JournalError> {
@@ -195,7 +194,9 @@ fn validate_compiled_ir_read(
     verify_compiled_ir_record_digest(record)
 }
 
-fn compiled_ir_digest_from_key(key: &[u8]) -> Result<vb_core::WorkflowDigest, JournalError> {
+pub(super) fn compiled_ir_digest_from_key(
+    key: &[u8],
+) -> Result<vb_core::WorkflowDigest, JournalError> {
     match decode_storage_key(key) {
         Ok(StorageKey::CompiledIr { digest }) => Ok(vb_core::WorkflowDigest::from_bytes(digest)),
         Ok(_) | Err(_) => Err(JournalError::MalformedKeyspaceRow {
@@ -389,6 +390,64 @@ mod tests {
         if found.digest != artifact.digest {
             return Err("another artifact".into());
         }
+        Ok(())
+    }
+
+    fn store(journal: &FjallJournal, artifact: &AcceptedArtifact, by: &str) -> Result<(), String> {
+        let ir = postcard::to_allocvec(artifact).map_err(|error| error.to_string())?;
+        let record = CompiledIrRecord {
+            digest: artifact.digest,
+            ir,
+        };
+        let mut batch = journal.batch();
+        match by {
+            "direct" => return journal.put_compiled_ir(&record).map_err(|e| e.to_string()),
+            "batch" => batch.put_compiled_ir(&record),
+            other => return Err(other.to_owned()),
+        }
+        .and_then(|()| batch.commit())
+        .map_err(|error| error.to_string())
+    }
+
+    /// Regression: each lookup decoded every stored artifact. Now one that is damaged after
+    /// the first lookup is not read again, and every new artifact is still found, also when
+    /// a lookup came between its staging and its commit.
+    #[test]
+    fn a_lookup_reads_the_table_once_and_finds_what_is_stored_later() -> Result<(), String> {
+        let (_dir, journal) = open_temp_journal()?;
+        let workflow = |byte| WorkflowDigest::from_bytes([byte; DIGEST_BYTES]);
+        let find = |byte| {
+            journal
+                .compiled_ir_for_source_digest(workflow(byte))
+                .map(|found| found.map(|record| record.digest))
+                .map_err(|error| error.to_string())
+        };
+        let other = make_bound_artifact(workflow(1))?;
+        store(&journal, &other, "direct")?;
+        assert_eq!(find(1)?, Some(other.digest));
+        let key =
+            crate::keys::compiled_ir_key(other.digest.as_bytes()).map_err(|e| e.to_string())?;
+        journal
+            .compiled_ir
+            .insert(key, [0u8; 4])
+            .map_err(|error| error.to_string())?;
+        for (byte, by) in [(2, "direct"), (3, "batch")] {
+            assert_eq!(find(byte)?, None);
+            let artifact = make_bound_artifact(workflow(byte))?;
+            store(&journal, &artifact, by)?;
+            assert_eq!(find(byte)?, Some(artifact.digest), "{by}");
+        }
+        let staged = make_bound_artifact(workflow(4))?;
+        let mut batch = journal.batch();
+        batch
+            .put_compiled_ir(&CompiledIrRecord {
+                digest: staged.digest,
+                ir: postcard::to_allocvec(&staged).map_err(|error| error.to_string())?,
+            })
+            .map_err(|error| error.to_string())?;
+        assert_eq!(find(4)?, None);
+        batch.commit().map_err(|error| error.to_string())?;
+        assert_eq!(find(4)?, Some(staged.digest));
         Ok(())
     }
 }

@@ -102,7 +102,7 @@ fn events_for_run_detects_missing_first_tail_event_after_snapshot()
         .put_snapshot(&snapshot)
         .map_err(|err| err.to_string())?;
     journal
-        .append_strict(&make_step_started(run, 4, 4))
+        .insert_event_unchecked(&make_step_started(run, 4, 4))
         .map_err(|err| err.to_string())?;
     drop(journal);
     let journal = FjallJournal::open(directory.path(), None)?;
@@ -131,7 +131,7 @@ fn events_for_run_without_snapshot_rejects_missing_initial_sequence()
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(10303);
     journal
-        .append_unfsynced(&make_step_started(run, 4, 4))
+        .insert_event_unchecked(&make_step_started(run, 4, 4))
         .map_err(|err| err.to_string())?;
 
     let result = journal.events_for_run(run);
@@ -241,7 +241,7 @@ fn events_for_run_rejects_latest_snapshot_postcard_decode_failure_before_tail_re
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(10307);
     journal
-        .append_unfsynced(&make_step_started(run, 3, 3))
+        .insert_event_unchecked(&make_step_started(run, 3, 3))
         .map_err(|err| err.to_string())?;
 
     let key =
