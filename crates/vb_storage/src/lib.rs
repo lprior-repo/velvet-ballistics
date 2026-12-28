@@ -30,6 +30,7 @@ pub use continuation_carrier::{
     ContinuationCarrierBudget, ContinuationCarrierHeader, OwnedContinuationCarrier,
     OwnedContinuationCarrierView, decode_owned_continuation, encode_owned_continuation,
 };
+mod admission_layout;
 mod digest_binding;
 pub mod error;
 mod event_parity;

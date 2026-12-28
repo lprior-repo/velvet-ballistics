@@ -1269,6 +1269,11 @@ verus_registry:
     verus: verification/verus/policy_owner.rs
     production: crates/vb_storage/src/policy_owner.rs
 
+  - id: PO-VERUS-292
+    description: "Repeated admission re-encoding preserves both input binding and policy pin presence"
+    verus: verification/verus/admission_layout.rs
+    production: crates/vb_storage/src/admission_layout.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs
