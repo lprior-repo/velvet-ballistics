@@ -148,7 +148,7 @@ vb_core	kani_step_budget::kani_add_dim_half_plus_half_no_overflow	0.119	no	defau
 vb_core	kani_step_budget::kani_add_dim_max_minus_one_plus_one	0.152	no	default
 vb_core	kani_step_budget::kani_add_dim_max_plus_max_overflow	0.088	no	default
 vb_core	kani_step_budget::kani_add_dim_max_plus_one_overflow	0.101	no	default
-vb_core	kani_step_budget::kani_checked_mul_boundaries	459.84	no	default
+vb_core	kani_step_budget::kani_checked_mul_boundaries	4.132	no	default
 vb_core	kani_step_budget::kani_sub_dim_max_minus_max	0.083	no	default
 vb_core	kani_step_budget::kani_sub_dim_max_minus_max_minus_one	0.083	no	default
 vb_core	kani_step_budget::kani_sub_dim_zero_minus_one_underflow	0.149	no	default
