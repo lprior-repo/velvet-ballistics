@@ -19,7 +19,7 @@ memory == <<home, quota, armed, reason, counter>>
 vars == <<config, journal, phase, durable, memory, crashes>>
 
 Paths == {"expiry", "drive", "action", "retry", "ask", "gate", "command", "wait"}
-Withheld == {"no_admission", "exhausted", "unencodable", "step"}
+Withheld == {"no_admission", "exhausted", "unencodable", "step", "state", "history"}
 
 (* The events a path journals before RunFailed. *)
 Prefix(p) == CASE p = "drive" -> "E" [] p \in {"action", "retry"} -> "A"
