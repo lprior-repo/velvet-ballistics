@@ -472,7 +472,7 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
             }
             "Restart" => {
                 drop(runtime);
-                drop(db);
+                crate::runtime::power::lose(dir.path(), db)?;
                 db = Arc::new(FjallJournal::open(dir.path(), None)?);
                 runtime = with_test_time(now, Some(ORIGIN), || {
                     owned_activation_runtime(db.clone(), run, Arc::clone(&commits))

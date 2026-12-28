@@ -588,7 +588,7 @@ INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
 CFG
 
-check_model ActionCalls 419 284 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
+check_model ActionCalls 997 550 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     Passes = 2
@@ -599,8 +599,9 @@ INVARIANT RetriesKeepTheirKey
 INVARIANT TicketsAreCalls
 INVARIANT CostIsDispatches
 INVARIANT WithinThePlan
-PROPERTY Ends
+PROPERTY CrashChangesNothing
 CHECK_DEADLOCK FALSE
+VIEW Seen
 CFG
 
 check_model LaneFrames 939 696 vb_core/tests/fixtures/lane_frames.txt <<'CFG'
@@ -719,21 +720,21 @@ CFG
 
 check_model AskLifecycle 1426 1410 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK OneOutcome AcknowledgedAnswerIsSettled OpenAskStaysAnswerable
+INVARIANTS TypeOK AnsweredIsSynced OneOutcome AcknowledgedAnswerIsSettled OpenAskStaysAnswerable
 PROPERTIES LateAnswerIsHarmless DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
 check_model DelayedRetry 1192 1189 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce ResultIsWrittenOnce
+INVARIANTS TypeOK AnsweredIsSynced OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce ResultIsWrittenOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
 CHECK_DEADLOCK FALSE
 CFG
 
 check_model HandlerSchedule 1048 1048 vb_runtime/tests/fixtures/handler_schedule.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK HeldByItsRow HandedOverOnce ScheduleIsLed FailsOnlyOutOfRoom
+INVARIANTS TypeOK AnsweredIsSynced HeldByItsRow HandedOverOnce ScheduleIsLed FailsOnlyOutOfRoom
 PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
@@ -793,9 +794,9 @@ INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable FreshIsHighest
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model DriveCommit 142 77 vb_runtime/tests/fixtures/drive_commit.txt <<'CFG'
+check_model DriveCommit 164 89 vb_runtime/tests/fixtures/drive_commit.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK SuspensionIsWritten EndsOnce BudgetHolds QuotaFollowsTheEnd ReadsWhatWasWritten
+INVARIANTS TypeOK SuspensionIsWritten AnsweredIsSynced EndsOnce BudgetHolds QuotaFollowsTheEnd ReadsWhatWasWritten
 PROPERTIES RefusalChangesNothing Settles
 CFG
 
@@ -832,9 +833,9 @@ CHECK_DEADLOCK FALSE
 VIEW Seen
 CFG
 
-check_model JournalCursor 1648 294 vb_runtime/tests/fixtures/journal_cursor.txt <<'CFG'
+check_model JournalCursor 4499 789 vb_runtime/tests/fixtures/journal_cursor.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK NothingTwice KnowsItsPlace AttemptsNeverFall
+INVARIANTS TypeOK StrictIsSynced NothingTwice KnowsItsPlace AttemptsNeverFall
 PROPERTIES RefusedChangesNothing ChargedIsWritten
 CHECK_DEADLOCK FALSE
 VIEW Seen
@@ -898,6 +899,8 @@ check_mutant IpcDispatch AcceptedNamesARun 'a cancel of an unknown run is accept
     's/scenario = "unknown" -> "RuntimeErrorRunNotFound"/scenario = "unknown" -> "AcceptedRun:41"/'
 check_mutant StepState OpenStepCanFinish 'a waiting step can never run again' \
     's/\[\] source = "Waiting"  -> {"Running"}/[] source = "Waiting"  -> {}/'
+check_mutant AskLifecycle AnsweredIsSynced 'a tick answers before the sync of its rows' \
+    "s/safe' = rows'/safe' = rows/"
 check_mutant AskLifecycle OneOutcome 'an answer queued before the timeout is applied after it' \
     '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF TRUE/'
 check_mutant AskLifecycle DueAskSettles 'a due ask is never served' \
@@ -930,6 +933,8 @@ check_mutant TimerGenerations RoomIsKept 'a third run gets a floor of its own' \
     's/IF full \/\\ \\A s \\in Runs \\ {r} : kept\[s\] > 0/IF FALSE/'
 check_mutant TimerGenerations OnlyLiveRunsHaveTimers 'a cancelled run keeps its timer' \
     "s/^Swap == .*/Swap == \/\\\\ reply' = \"Ok\" \/\\\\ UNCHANGED <<gen, own, shared>> \/\\\\ other' = 5 - other/"
+check_mutant HandlerSchedule AnsweredIsSynced 'a batch is answered before its sync' \
+    "s/safe' = rows'/safe' = rows/"
 check_mutant HandlerSchedule HandedOverOnce 'a second drive starts the handler again' \
     's/^Handed == \[rows EXCEPT !.started = 1/Handed == [rows EXCEPT !.started = @ + 1/'
 check_mutant HandlerSchedule HeldByItsRow 'a refused schedule leaves its ticket or timer' \
@@ -964,6 +969,8 @@ check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission
     's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
 check_mutant WriterLease NoWriterAfterDoubt 'giving a lease back clears the doubt about its run' \
     "s/seated' = (IF r \\\\in doubt THEN seated ELSE/seated' = (IF FALSE THEN seated ELSE/"
+check_mutant DelayedRetry AnsweredIsSynced 'a batch is answered before its sync' \
+    "s/safe' = rows'/safe' = rows/"
 check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch counts as an attempt' \
     "s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ attempt' = 2 \/\\\\ UNCHANGED <<phase, due, rows>> \/\\\\ Step(op)/"
 check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
@@ -975,7 +982,7 @@ check_mutant DelayedRetry OneTicketPerResolution 'a late report issues another t
 check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'the last attempt is never made' \
     's/CASE attempt = MaxAttempts ->/CASE attempt >= MaxAttempts - 1 ->/'
 check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'a restart after a resume does not find the step behind the action' \
-    "s/IF phase = \"Done\" THEN phase' = \"Finished\" \/\\\\ rows' = \[rows EXCEPT !.S = @ + 1\]/IF phase = \"Done\" THEN phase' = \"Failed\" \/\\\\ rows' = (IF Pokes > 0 \/\\\\ wait THEN [rows EXCEPT !.F = @ + 1] ELSE [rows EXCEPT !.S = @ + 1])/"
+    "s/IF phase = \"Done\" THEN phase' = \"Finished\" \/\\\\ rows' = \[safe EXCEPT !.S = @ + 1\]/IF phase = \"Done\" THEN phase' = \"Failed\" \/\\\\ rows' = (IF Pokes > 0 \/\\\\ wait THEN [safe EXCEPT !.F = @ + 1] ELSE [rows EXCEPT !.S = @ + 1])/"
 check_mutant DelayedRetry FailuresAreWritten 'a delayed retry is journaled without the failure before it' \
     's/!.X = @ + 1, !.T = @ + 1/!.T = @ + 1/'
 check_mutant DelayedRetry OneTicketPerResolution 'an immediate retry writes no ticket' \
@@ -993,7 +1000,13 @@ check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait l
 check_mutant ActionCalls OneKeyOneCall 'the key of a handler call leaves out its step' \
     's/^Key(form, s, q) == .*/Key(form, s, q) == <<"step", 0, q>>/'
 check_mutant ActionCalls CostIsDispatches 'a retry costs nothing' \
-    "s/cost' = cost + 1/cost' = IF attempt > 1 THEN cost ELSE cost + 1/"
+    "s/\/\\\\ cost' = cost + 1/\/\\\\ cost' = (IF SameCall(row, Last(journal)) THEN cost ELSE cost + 1)/"
+check_mutant ActionCalls TicketsAreCalls 'a retry counts as another ticket' \
+    "s/    \/\\\\ UNCHANGED <<seq, step, tickets>>/    \/\\\\ UNCHANGED <<seq, step>> \/\\\\ tickets' = tickets + 1/"
+check_mutant ActionCalls OneKeyOneCall 'a retry after an upgrade makes a key of its own' \
+    's/Out(\[Last(journal) EXCEPT !.attempt = @ + 1\])/Out(Row(step, seq, reached[step] + 1, "new", Key("new", step, seq)))/'
+check_mutant ActionCalls CrashChangesNothing 'a restart fires a retry that is not due' \
+    '/^Crash ==/,/^Older/s/UNCHANGED phase/phase'"'"' = "Acting"/'
 check_mutant LaneFrames LanesDoNotReachTheParent 'a lane may write the output of its group' \
     's/{before, output, after} = {}/{before, after} = {}/'
 check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop to one ticket' \
@@ -1002,7 +1015,11 @@ check_mutant LoopLimits ForeignRecordsBind 'any record is raised to the plan' \
     's/^Limit == .*/Limit == Plan/'
 
 check_mutant DriveCommit SuspensionIsWritten 'a refused schedule leaves its timer armed' \
-    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/timer' = Among(Batch(stop, budget), {\"L\"}) \/\\\\ UNCHANGED <<stop, budget, rows, up, place, question, quota, reader>>/"
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, safe, up, memory, reader>>/timer' = Among(Batch(stop, budget), {\"L\"}) \/\\\\ UNCHANGED <<stop, budget, rows, safe, up, place, question, ticket, quota, reader>>/"
+check_mutant DriveCommit AnsweredIsSynced 'the end of a run is answered before its sync' \
+    "s/safe' = rows'/safe' = (IF stop = \"finish\" THEN rows ELSE rows')/"
+check_mutant DriveCommit SuspensionIsWritten 'a ticket is handed out before the sync of its row' \
+    "s/safe' = rows'/safe' = (IF \"A\" \\\\in {rows'[i] : i \\\\in DOMAIN rows'} THEN rows ELSE rows')/"
 check_mutant DriveCommit EndsOnce 'a finish over the budget is written in front of the failure' \
     's/^Failure(s) == IF s = "finish" THEN <<"F">>/Failure(s) == IF s = "finish" THEN <<"R", "F">>/'
 check_mutant DriveCommit BudgetHolds 'the evidence of the tick stays in front of the failure' \
@@ -1012,7 +1029,7 @@ check_mutant DriveCommit QuotaFollowsTheEnd 'a finished run keeps its quota' \
 check_mutant DriveCommit ReadsWhatWasWritten 'the reader accepts a second end' \
     's/r\[i\] = "E"$/r[i] \\in {"E", "R"}/'
 check_mutant DriveCommit RefusalChangesNothing 'a refused drive takes the run out of the shard' \
-    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/place' = \"gone\" \/\\\\ UNCHANGED <<stop, budget, rows, up, timer, question, quota, reader>>/"
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, safe, up, memory, reader>>/place' = \"gone\" \/\\\\ UNCHANGED <<stop, budget, rows, safe, up, timer, question, ticket, quota, reader>>/"
 check_mutant HandlerEntry LanesMatchThePlace 'a handler behind the block keeps the lanes' \
     's/THEN lanes - Lanes ELSE lanes/THEN lanes ELSE lanes/'
 check_mutant HandlerEntry HandlerKnowsTheFailure 'the error slot names the handler' \
@@ -1051,13 +1068,15 @@ check_mutant WriteBatch FirstWriterWins 'a commit does not look for the event ag
     '/^Commit ==/,/^Refuse/s/ELSE IF Count("event") = 1 \/\\ disk.event THEN/ELSE IF FALSE THEN/'
 
 check_mutant JournalCursor NothingTwice 'a full journal keeps the row of the batch that fits' \
-    "s/Capacity THEN Keep(\"Full\")/Capacity THEN reply' = \"Full\" \/\\\\ rows' = Append(rows, attempt) \/\\\\ UNCHANGED <<cursor, attempt, charged, written>>/"
+    "s/Capacity THEN Keep(\"Full\")/Capacity THEN reply' = \"Full\" \/\\\\ rows' = Append(rows, attempt) \/\\\\ UNCHANGED <<flushed, safe, cursor, attempt, charged, written>>/"
+check_mutant JournalCursor StrictIsSynced 'a strict batch of several rows is not synced' \
+    "s/IF kind = \"strict\" THEN Len(rows') ELSE safe/IF kind = \"strict\" \/\\\\ count = 1 THEN Len(rows') ELSE safe/"
 check_mutant JournalCursor KnowsItsPlace 'a batch moves the cursor by one' \
     "s/cursor' = cursor + count/cursor' = cursor + 1/"
 check_mutant JournalCursor AttemptsNeverFall 'a new shard goes on in the first attempt' \
     "s/attempt' = rows\[Len(rows)\]/attempt' = 1/"
 check_mutant JournalCursor RefusedChangesNothing 'a command over the budget is charged' \
-    "s/(Keep(\"Over\") \/\\\\ Step/(reply' = \"Over\" \/\\\\ charged' = charged + 1 \/\\\\ UNCHANGED <<rows, cursor, attempt, written>> \/\\\\ Step/"
+    "s/(Keep(\"Over\") \/\\\\ Step/(reply' = \"Over\" \/\\\\ charged' = charged + 1 \/\\\\ UNCHANGED <<rows, flushed, safe, cursor, attempt, written>> \/\\\\ Step/"
 check_mutant JournalCursor ChargedIsWritten 'a command is charged for its first row only' \
     "s/charged' = charged + cost/charged' = charged + (IF cost = 0 THEN 0 ELSE 1)/"
 check_mutant JournalQueue StoppedIsDry 'a stop reports success with rows left in the queue' \

@@ -4,7 +4,10 @@ use super::power_loss::{Ends, Own};
 use super::submission_tests::submission;
 use super::*;
 use crate::journal::artifact_acceptance::LAST_ISSUED_KEY;
-use crate::{AcceptedArtifact, IndexStatusState, RunHeaderRecord, WorkflowSourceRecord};
+use crate::{
+    AcceptedArtifact, EventSeq, IndexStatusState, JournalEvent, RetainedRunInputs, RunHeaderRecord,
+    WorkflowSourceRecord,
+};
 use std::collections::BTreeSet;
 use vb_core::{RuntimePolicy, WorkflowId};
 
@@ -19,6 +22,8 @@ struct Store {
     journal: FjallJournal,
     ends: Ends,
     own: Own,
+    /// The policy of the run that was submitted last.
+    policy: RuntimePolicy,
 }
 
 fn source() -> WorkflowSourceRecord {
@@ -92,6 +97,98 @@ fn serve(journal: &FjallJournal, op: &str) -> Check<Result<(), JournalError>> {
     }
 }
 
+fn journal_has_no_run(journal: &FjallJournal) -> Check<bool> {
+    Ok(journal.run_header(RUN)?.is_none())
+}
+
+/// What recovery reads of the run, field by field: the header, the inputs and the
+/// four rows of its admission.
+fn assert_run(store: &Store) -> Check {
+    let Some(header) = store.journal.run_header(RUN)? else {
+        return Ok(());
+    };
+    let workflow = super::tests::workflow()?;
+    assert_eq!(
+        header,
+        RunHeaderRecord {
+            run: RUN,
+            workflow_id: WorkflowId::new(0),
+            compiled_digest: workflow.digest(),
+            status: 0,
+            accepted_at_ms: ORIGIN,
+        }
+    );
+    let rows = store.journal.events_for_run_full(RUN)?;
+    if store.policy == RuntimePolicy::Relaxed {
+        assert_eq!(rows, []);
+        return Ok(());
+    }
+    let [accepted, admission, compatibility, origin] = rows.as_slice() else {
+        return Err(format!("admission rows {rows:?}").into());
+    };
+    let at = EventSeq::new;
+    assert_eq!(
+        (accepted, origin),
+        (
+            &JournalEvent::RunAccepted {
+                run: RUN,
+                seq: at(0),
+                workflow: workflow.digest(),
+            },
+            &JournalEvent::RunBudgetOriginEvent {
+                run: RUN,
+                seq: at(3),
+                started_millis: ORIGIN,
+            }
+        )
+    );
+    let JournalEvent::RunAdmissionBudget {
+        run: RUN,
+        seq,
+        artifact_digest,
+        input_digest,
+        policy_pin,
+        granted_capabilities,
+        policy,
+        budget,
+    } = admission
+    else {
+        return Err(format!("admission {admission:?}").into());
+    };
+    let record = store
+        .journal
+        .compiled_ir(*artifact_digest)?
+        .ok_or("the admission names no stored artifact")?;
+    let artifact: AcceptedArtifact = postcard::from_bytes(&record.ir)?;
+    let stored =
+        store
+            .journal
+            .retained_run_inputs(RUN, *artifact_digest, source().digest, &workflow)?;
+    let slot = SlotIdx::new(0);
+    let inputs = match stored.ok_or("the inputs belong to another artifact")? {
+        RetainedRunInputs::Scalar(record) => {
+            assert_eq!(record.inputs(), &[(slot, SlotValue::I64(73))]);
+            record.input_digest()
+        }
+        RetainedRunInputs::Owned(record) => record.input_digest(),
+    };
+    assert_eq!((*seq, *policy), (at(1), store.policy));
+    let whole = vb_core::AggregateResourceBudget::from_workflow(&workflow)?;
+    assert_eq!(*budget, whole);
+    assert_eq!(*input_digest, crate::RunInputBinding::Digest(inputs));
+    assert_eq!(
+        *policy_pin,
+        crate::RunPolicyPin::Pinned(artifact.policy_digest)
+    );
+    assert_eq!(*granted_capabilities, vb_core::CapabilitySet::empty());
+    assert!(matches!(
+        compatibility,
+        JournalEvent::CompatibilityDecisionEvent { run: RUN, seq, decision }
+            if *seq == at(2) && decision.authorize_live_effect().is_ok()
+    ));
+    Ok(())
+}
+
 fn mark(seen: bool, code: char) -> char {
     if seen { code } else { '-' }
 }
@@ -150,9 +247,21 @@ fn seen(journal: &FjallJournal) -> Check<String> {
 fn step(mut store: Store, op: &str) -> Check<(Store, String)> {
     let reply = if op == "lose1" {
         let (own, journal, ends) = store.own.lose(&store.journal, &store.ends, 1)?;
-        store = Store { journal, ends, own };
+        store = Store {
+            journal,
+            ends,
+            own,
+            ..store
+        };
         "-"
     } else {
+        if journal_has_no_run(&store.journal)? {
+            store.policy = match op {
+                "run-relaxed" => RuntimePolicy::Relaxed,
+                "run-plain" => RuntimePolicy::Journaled,
+                _ => RuntimePolicy::Strict,
+            };
+        }
         match serve(&store.journal, op)? {
             Ok(()) => "Ok",
             Err(JournalError::RunAlreadyExists) => "Exists",
@@ -162,6 +271,7 @@ fn step(mut store: Store, op: &str) -> Check<(Store, String)> {
     };
     store.ends.note(&store.journal)?;
     let seen = seen(&store.journal)?;
+    assert_run(&store)?;
     let unsynced = store.ends.unsynced(&store.journal);
     Ok((store, format!("{reply}|{seen}|{unsynced}")))
 }
@@ -173,7 +283,13 @@ fn submission_commit_replays_every_tlc_path() -> Check {
         let journal = FjallJournal::open(dir.path(), None)?;
         let ends = Ends::new(&journal)?;
         let own = Own::new(dir);
-        Ok(Store { journal, ends, own })
+        let policy = RuntimePolicy::Strict;
+        Ok(Store {
+            journal,
+            ends,
+            own,
+            policy,
+        })
     };
     let paths = include_str!("../../tests/fixtures/submission_commit.txt");
     assert_eq!(replay(paths, start, step)?, 252);

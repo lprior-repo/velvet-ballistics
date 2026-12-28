@@ -10,24 +10,26 @@ EXTENDS Naturals, Sequences, TLC
 \* An answer comes over the socket ("answer") or from a caller in the process
 \* ("told"). When the question is closed by the time it is served, the first is
 \* dropped with a note and the second is an error for the caller. A path uses one door.
+\* `safe` holds the rows that a sync has covered: every tick answers behind the sync of
+\* its rows, and a crash takes all the others.
 Answers == 2
 Ticks == 2
 
 Doors == {"answer", "told"}
 
-VARIABLES door, run, queued, due, acked, rows, sent, ticks, expired, crashed, path, reply
+VARIABLES door, run, queued, due, acked, rows, safe, sent, ticks, expired, crashed, path, reply
 state == <<run, queued, due, acked, rows>>
 counters == <<sent, ticks, expired, crashed>>
-vars == <<door, state, counters, path, reply>>
+vars == <<door, state, safe, counters, path, reply>>
 
 Init == /\ door \in Doors /\ run = "Asking" /\ queued = 0 /\ due = FALSE /\ acked = 0
         /\ rows = [answered |-> 0, timedOut |-> 0, finished |-> 0, failed |-> 0]
         /\ sent = 0 /\ ticks = 0 /\ expired = FALSE /\ crashed = FALSE
-        /\ path = "" /\ reply = "-"
+        /\ safe = rows /\ path = "" /\ reply = "-"
 
 Open(where) == IF where = "Asking" THEN "open" ELSE "closed"
 Step(op) ==
-    /\ UNCHANGED door
+    /\ UNCHANGED door /\ safe' = rows'
     /\ path' = (IF path = "" THEN op ELSE path \o "," \o op)
     /\ PrintT("VBROW:" \o path' \o "|" \o reply' \o "|" \o Open(run') \o "|"
               \o ToString(rows'.answered) \o ToString(rows'.timedOut)
@@ -60,7 +62,7 @@ Tick == /\ ticks < Ticks /\ ticks' = ticks + 1
 Crash == /\ ~crashed /\ crashed' = TRUE
          /\ queued' = 0 /\ due' \in {due, FALSE}
          /\ reply' = (IF run = "Asking" THEN "Recovered" ELSE "Over")
-         /\ UNCHANGED <<run, acked, rows, sent, ticks, expired>> /\ Step("crash")
+         /\ rows' = safe /\ UNCHANGED <<run, acked, sent, ticks, expired>> /\ Step("crash")
 
 Next == Answer \/ Expire \/ Tick \/ Crash
 Spec == Init /\ [][Next]_vars /\ WF_vars(Tick)
@@ -69,6 +71,8 @@ TypeOK == /\ door \in Doors /\ run \in {"Asking", "Finished", "Failed"} /\ queue
           /\ due \in BOOLEAN /\ acked \in 0..sent /\ sent \in 0..Answers /\ ticks \in 0..Ticks
           /\ rows \in [{"answered", "timedOut", "finished", "failed"} -> 0..Answers]
 
+\* Nothing that anybody was told of can be lost.
+AnsweredIsSynced == safe = rows
 \* The journal holds one outcome for an ask, and the run ends the way it says.
 OneOutcome == /\ rows.answered + rows.timedOut <= 1
               /\ rows.finished = rows.answered /\ rows.failed = rows.timedOut

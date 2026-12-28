@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use vb_core::StepState;
-use vb_core::action::ActionContract;
+use vb_core::action::{ActionContract, ActionTicket};
 use vb_core::capability::CapabilitySet;
 use vb_core::workflow::CompiledNode;
 use vb_storage::recovery::complete_scalar::replay_complete_scalar;
@@ -15,7 +15,7 @@ use super::*;
 use crate::journal::RuntimeJournal;
 use crate::recovery::RuntimeRecoveryProduct;
 use crate::runtime::tlc_paths::Check;
-use crate::runtime::{Runtime, batch_port};
+use crate::runtime::{Runtime, batch_port, power};
 use crate::shard::helpers::timer::with_test_time;
 
 pub(super) const RUN: RunId = RunId::new(80_100);
@@ -53,6 +53,7 @@ fn offered_codes(events: &[RuntimeJournalEvent]) -> String {
         E::SuspensionDeadline { .. } => 'L',
         E::WaitScheduled { .. } => 'W',
         E::AskScheduled { .. } => 'Q',
+        E::ActionScheduledTicket { .. } => 'A',
         E::RunFinished { .. } => 'R',
         E::RunFailed { .. } => 'F',
         E::RetryCheckpoint { .. } => 'K',
@@ -74,6 +75,7 @@ fn stored_codes(rows: &[JournalEvent]) -> String {
         E::SuspensionDeadlineEvent { .. } => Some('L'),
         E::WaitScheduledEvent { .. } => Some('W'),
         E::AskScheduledEvent { .. } => Some('Q'),
+        E::ActionScheduledTicket { .. } => Some('A'),
         E::RunFinished { .. } => Some('R'),
         E::RunFailedEvent { .. } => Some('F'),
         E::RetryCheckpoint { .. } => Some('K'),
@@ -95,8 +97,9 @@ pub(super) fn step(
     )
 }
 
-/// Finishes without its action. The action makes the strict reader replay every row.
-fn finishing_plan() -> Check<CompiledWorkflow> {
+/// Finishes without its action, or stops at it. The action makes the strict reader
+/// replay every row.
+fn branching_plan(finishes: bool) -> Check<CompiledWorkflow> {
     let mut parts = timer_wait_workflow().ok_or("workflow")?.to_parts();
     let condition = vb_core::workflow::SlotBranch {
         condition: SlotIdx::ZERO,
@@ -138,7 +141,7 @@ fn finishing_plan() -> Check<CompiledWorkflow> {
             None,
         ),
     ]);
-    parts.constants = Box::from([ConstValue::Bool(true)]);
+    parts.constants = Box::from([ConstValue::Bool(finishes)]);
     parts.slot_count = 2;
     Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
@@ -163,7 +166,7 @@ fn plan(stop: &str) -> Check<CompiledWorkflow> {
             }
             CompiledWorkflow::try_from_parts(parts)?
         }
-        "finish" => finishing_plan()?,
+        "finish" | "action" => branching_plan(stop == "finish")?,
         other => return Err(format!("unknown stop {other}").into()),
     };
     Ok(honest_digest_workflow(plan)?)
@@ -270,9 +273,21 @@ fn limit(server: &mut Server, stop: &str, budget: &str) -> Check {
     Ok(())
 }
 
-/// `place|timer, question and quota` as the model prints them.
+/// The ticket that is out is the one in the journal.
+fn assert_ticket(server: &Server) -> Check<Option<ActionTicket>> {
+    let rows = server.db.events_for_run_full(RUN)?;
+    let stored = rows.iter().find_map(|row| match row {
+        JournalEvent::ActionScheduledTicket { ticket, .. } => Some(*ticket),
+        _ => None,
+    });
+    assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 2), stored);
+    Ok(stored)
+}
+
+/// `place|timer, question, ticket and quota` as the model prints them.
 fn held(runtime: &mut Runtime) -> Check<String> {
     let ask = runtime.current_pending_ask_ticket(RUN).is_some();
+    let ticket = runtime.lookup_pending_action_ticket(RUN, 2);
     let shard = runtime.shard_for_test(RUN)?;
     let timer = shard.pending_timer_get(RUN).is_some();
     let quota = shard.charged_quotas.contains_key(&RUN);
@@ -284,14 +299,16 @@ fn held(runtime: &mut Runtime) -> Check<String> {
         None => "gone",
         Some(state) => match state.frame.step_state(state.frame.pc())? {
             StepState::Waiting | StepState::Asking => "parked",
+            StepState::Running if ticket.is_some() => "parked",
             _ => "ready",
         },
     };
     let flag = |held: bool, code| if held { code } else { '-' };
     Ok(format!(
-        "{place}|{}{}{}",
+        "{place}|{}{}{}{}",
         flag(timer, 'T'),
         flag(ask, 'Q'),
+        flag(ticket.is_some(), 'A'),
         flag(quota, '$')
     ))
 }
@@ -305,6 +322,7 @@ fn drive(server: &mut Server, refuse: bool) -> Check<String> {
     let (finished, failed) = (shard.counters().snapshot(), shard.usage_snapshot());
     let result = shard.drive_run(RUN);
     let after = live(shard, RUN);
+    power::assert_synced(&server.db)?;
     let rows = server.db.events_for_run_full(RUN)?;
     let reply = match result {
         Ok(()) => "Ok",
@@ -346,7 +364,8 @@ pub(super) fn restart(server: Server, stop: &str) -> Check<Server> {
         runtime,
         port,
     } = server;
-    drop((runtime, db));
+    drop(runtime);
+    power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir, &port, stop)?;
     port.refuse.store(true, Ordering::SeqCst);
     match runtime.recover_product(RUN)? {
@@ -380,7 +399,9 @@ fn recover(stop: &str, budget: &str, rows: &str) -> Check<String> {
         limit(&mut server, stop, budget)?;
         drive(&mut server, false)?;
     }
+    let handed = assert_ticket(&server)?;
     let mut server = restart(server, stop)?;
+    assert_eq!(assert_ticket(&server)?, handed);
     let stored = stored_codes(&server.db.events_for_run_full(RUN)?);
     Ok(format!("{stored}|{}", held(&mut server.runtime)?))
 }
@@ -468,7 +489,7 @@ fn drive_commit_replays_every_tlc_row() -> Check {
                 other => wrong.push(format!("model {row}: engine {other:?}")),
             }
         }
-        assert_eq!(rows, 53);
+        assert_eq!(rows, 61);
         assert!(wrong.is_empty(), "{}", wrong.join("\n"));
         Ok(())
     })
