@@ -326,7 +326,7 @@ vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_as
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_journal_monotonicity	5.65	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
-vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	107.16	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	1.96	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_action_ticket_fields_non_overflow	278.7	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_all_attempt_combinations_handled	281.59	no	default
 vb_runtime	verification::kani::kani_attempt_fence_harnesses::proof_attempt_comparison_panic_free	273.21	no	default
