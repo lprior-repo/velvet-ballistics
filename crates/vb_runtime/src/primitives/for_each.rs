@@ -11,7 +11,7 @@ use super::helpers::{
     build_iterator_state, decode_iterator_state, empty_list, expect_list, jump_to, jump_to_next,
     preflight_slot_writes, require_next_step, require_output,
 };
-mod start;
+pub(crate) mod start;
 
 #[allow(clippy::too_many_arguments)]
 pub fn for_each_start(
@@ -38,56 +38,13 @@ pub fn for_each_start(
     )
 }
 
-pub(super) struct ForEachStartRequest {
-    input: SlotIdx,
-    item_slot: SlotIdx,
-    limit: FanoutLimit,
-    body: StepIdx,
-    done: StepIdx,
-    output: Option<SlotIdx>,
-}
-
-fn start_empty_iteration(
-    run: &mut RunFrame,
-    store: &mut ValueStore,
-    iter_output: SlotIdx,
-    input_taint: Taint,
-    done: StepIdx,
-) -> Result<vb_core::EngineSignal, EngineError> {
-    preflight_slot_writes(run, &[iter_output], done)?;
-    run.write_slot_with_taint(
-        iter_output,
-        SlotValue::List(store.insert_list(empty_list())?),
-        input_taint,
-    )?;
-    jump_to(run, done)
-}
-
-struct ForEachStartPlan {
-    list_id: ListId,
-    first: SlotValue,
-    item_taint: Taint,
-    input_taint: Taint,
-    item_slot: SlotIdx,
-    iter_output: SlotIdx,
-    body: StepIdx,
-}
-
-fn start_first_iteration(
-    run: &mut RunFrame,
-    store: &mut ValueStore,
-    plan: ForEachStartPlan,
-) -> Result<vb_core::EngineSignal, EngineError> {
-    preflight_slot_writes(run, &[plan.item_slot, plan.iter_output], plan.body)?;
-    let state = build_iterator_state(plan.list_id, 1)?;
-    let state_id = store.insert_list(state)?;
-    run.write_slot_with_taint(plan.item_slot, plan.first, plan.item_taint)?;
-    run.write_slot_with_taint(
-        plan.iter_output,
-        SlotValue::List(state_id),
-        plan.input_taint,
-    )?;
-    jump_to(run, plan.body)
+pub(crate) struct ForEachStartRequest {
+    pub(crate) input: SlotIdx,
+    pub(crate) item_slot: SlotIdx,
+    pub(crate) limit: FanoutLimit,
+    pub(crate) body: StepIdx,
+    pub(crate) done: StepIdx,
+    pub(crate) output: Option<SlotIdx>,
 }
 
 pub(crate) fn for_each_next_with_policy<P: super::body_entry::BodyEntryPolicy>(

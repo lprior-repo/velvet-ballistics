@@ -1,54 +1,82 @@
 use super::*;
+use crate::primitives::body_entry::DeferredOwned;
+use crate::primitives::iteration::{self, Cursor};
 
 pub(super) fn for_each_start_with_request(
     run: &mut RunFrame,
     store: &mut ValueStore,
     request: ForEachStartRequest,
 ) -> Result<vb_core::EngineSignal, EngineError> {
-    let list_id = expect_list(*run.read_slot(request.input)?)?;
-    let input_taint = run.read_taint(request.input)?;
-    let items = store.list(list_id)?;
-    validate_for_each_limit(items.len(), request.limit)?;
-    let iter_output = require_output(request.output, run.pc())?;
-    if items.is_empty() {
-        return start_empty_iteration(run, store, iter_output, input_taint, request.done);
-    }
-    let plan = first_iteration_plan(request, store, list_id, input_taint, iter_output, items)?;
-    start_first_iteration(run, store, plan)
-}
-
-fn validate_for_each_limit(item_count: usize, limit: FanoutLimit) -> Result<(), EngineError> {
-    if item_count > limit.as_usize() {
+    let source = expect_list(*run.read_slot(request.input)?)?;
+    let taint = run.read_taint(request.input)?;
+    let items = store.list(source)?;
+    if items.len() > request.limit.as_usize() {
         return Err(EngineError::IterationLimitExceeded {
             resource: "for_each_limit",
         });
     }
-    Ok(())
+    let slot = require_output(request.output, run.pc())?;
+    let first = first_item(source, slot, taint, items);
+    let (values, item_taint) = if first.item.is_some() {
+        let item_taint =
+            vb_core::value::join_taint(taint, store.list_item_with_taint(source, 0)?.1);
+        preflight_slot_writes(run, &[request.item_slot, slot], request.body)?;
+        (build_iterator_state(source, 1)?, item_taint)
+    } else {
+        preflight_slot_writes(run, &[slot], request.done)?;
+        (empty_list(), taint)
+    };
+    let state = store.insert_list(values)?;
+    publish(run, first, request, state, item_taint)
 }
 
-fn first_iteration_plan(
-    request: ForEachStartRequest,
-    store: &ValueStore,
-    list_id: ListId,
-    input_taint: Taint,
-    iter_output: SlotIdx,
+pub(crate) struct First {
+    cursor: Cursor,
+    item: Option<SlotValue>,
+}
+
+pub(crate) fn first_item(
+    source: ListId,
+    slot: SlotIdx,
+    taint: Taint,
     items: &[SlotValue],
-) -> Result<ForEachStartPlan, EngineError> {
-    let first = items
-        .first()
-        .copied()
-        .ok_or(EngineError::InternalInvariantViolation {
-            reason: "for_each item_count checked nonzero".into(),
-        })?;
-    let item_taint =
-        vb_core::value::join_taint(input_taint, store.list_item_with_taint(list_id, 0)?.1);
-    Ok(ForEachStartPlan {
-        list_id,
-        first,
-        item_taint,
-        input_taint,
-        item_slot: request.item_slot,
-        iter_output,
-        body: request.body,
-    })
+) -> First {
+    let cursor = Cursor {
+        slot,
+        taint,
+        source,
+        index: 0,
+        overflow: "for_each cursor overflow",
+    };
+    First {
+        cursor,
+        item: cursor.item(items),
+    }
+}
+
+// Publish only after the preflight and iterator allocation have succeeded.
+pub(crate) fn publish(
+    run: &mut RunFrame,
+    first: First,
+    request: ForEachStartRequest,
+    state: ListId,
+    item_taint: Taint,
+) -> Result<vb_core::EngineSignal, EngineError> {
+    if let Some(item) = first.item {
+        return iteration::publish::<DeferredOwned>(
+            run,
+            first.cursor,
+            request.item_slot,
+            request.body,
+            item,
+            item_taint,
+            state,
+        );
+    }
+    run.write_slot_with_taint(
+        first.cursor.slot,
+        SlotValue::List(state),
+        first.cursor.taint,
+    )?;
+    jump_to(run, request.done)
 }
