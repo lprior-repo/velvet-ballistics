@@ -62,6 +62,86 @@ fn decode_header_rejects_payload_exceeding_max() -> crate::test_assertions::Test
 }
 
 #[test]
+fn decode_record_header_preserves_error_precedence_before_invalid_later_fields()
+-> crate::test_assertions::TestResult {
+    // Each header also has an invalid header length, oversized payload, and stale CRC.
+    // The earlier schema/kind/family checks must remain the reported error.
+    let mut bad_version =
+        encode_record_header(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 0, &[], 1024)?;
+    bad_version
+        .get_mut(4..6)
+        .ok_or("version fixture index out of range")?
+        .copy_from_slice(&0_u16.to_le_bytes());
+    bad_version
+        .get_mut(6..8)
+        .ok_or("kind fixture index out of range")?
+        .copy_from_slice(&u16::MAX.to_le_bytes());
+    bad_version
+        .get_mut(8..12)
+        .ok_or("header length fixture index out of range")?
+        .copy_from_slice(&0_u32.to_le_bytes());
+    bad_version
+        .get_mut(12..16)
+        .ok_or("payload fixture index out of range")?
+        .copy_from_slice(&u32::MAX.to_le_bytes());
+    let result = decode_record_header(&bad_version, MAGIC_JOURNAL_EVENT, 1024);
+    check_condition!(
+        matches!(
+            result,
+            Err(JournalError::MigrationRequired {
+                from: 0,
+                to: CURRENT_SCHEMA_VERSION
+            })
+        ),
+        "bad schema must precede invalid kind and later fields, got {result:?}"
+    );
+
+    let mut unknown_kind =
+        encode_record_header(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 0, &[], 1024)?;
+    unknown_kind
+        .get_mut(6..8)
+        .ok_or("kind fixture index out of range")?
+        .copy_from_slice(&u16::MAX.to_le_bytes());
+    unknown_kind
+        .get_mut(8..12)
+        .ok_or("header length fixture index out of range")?
+        .copy_from_slice(&0_u32.to_le_bytes());
+    unknown_kind
+        .get_mut(12..16)
+        .ok_or("payload fixture index out of range")?
+        .copy_from_slice(&u32::MAX.to_le_bytes());
+    let result = decode_record_header(&unknown_kind, MAGIC_JOURNAL_EVENT, 1024);
+    check_condition!(
+        matches!(
+            result,
+            Err(JournalError::UnknownRecordKind { kind: u16::MAX })
+        ),
+        "unknown kind must precede invalid later fields, got {result:?}"
+    );
+
+    let mut wrong_family =
+        encode_record_header(MAGIC_SNAPSHOT, RecordKind::Snapshot, 0, &[], 1024)?;
+    wrong_family
+        .get_mut(0..4)
+        .ok_or("magic fixture index out of range")?
+        .copy_from_slice(&MAGIC_JOURNAL_EVENT.to_le_bytes());
+    wrong_family
+        .get_mut(8..12)
+        .ok_or("header length fixture index out of range")?
+        .copy_from_slice(&0_u32.to_le_bytes());
+    wrong_family
+        .get_mut(12..16)
+        .ok_or("payload fixture index out of range")?
+        .copy_from_slice(&u32::MAX.to_le_bytes());
+    let result = decode_record_header(&wrong_family, MAGIC_JOURNAL_EVENT, 1024);
+    check_condition!(
+        matches!(result, Err(JournalError::RecordKindFamilyMismatch { .. })),
+        "wrong family must precede invalid later fields, got {result:?}"
+    );
+    Ok(())
+}
+
+#[test]
 fn all_magic_constants_are_distinct() {
     let magics = [
         MAGIC_WORKFLOW_SOURCE,
