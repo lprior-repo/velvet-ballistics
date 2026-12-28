@@ -543,8 +543,8 @@ caller_mutant vb_core/src/value_store/transport/cursor.rs 'accepted(u64::from_le
     'accepted(u64::from_be_bytes(bytes))' value 'wrong endian float'
 caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, nodes.len())' \
     'eligible(idx, idx, nodes.len())' visit_together_node 'walk never visits a start'
-caller_mutant vb_runtime/src/primitives/collect/states.rs 'super::transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())' \
-    'super::transport_guard::clear(self.entries.is_empty(), true)' transport_tables_empty 'ignore retained lineage'
+caller_mutant vb_runtime/src/primitives/collect/states.rs 'transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())' \
+    'transport_guard::clear(self.entries.is_empty(), true)' transport_tables_empty 'ignore retained lineage'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
