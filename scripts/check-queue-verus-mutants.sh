@@ -146,6 +146,22 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant encoding_policy vb_http/src/transport/encoding_policy.rs 'token[7] == upper[7]' 'token[7] == upper[6]' 'bad final coding byte accepted'
+kernel_mutant projection_policy vb_http/src/projection_policy.rs '    value >= 0' '    value > 0' 'drop zero workflow count'
+kernel_mutant poll_policy vb_ipc/src/server/poll_policy.rs '    if ready {' '    if ready && !deferred {' 'retry delays ready work'
+kernel_mutant poll_policy vb_ipc/src/server/poll_policy.rs '    next < current' '    next > current' 'latest client deadline wins'
+kernel_mutant limit_policy vb_http/src/limit_policy.rs '    bytes <= cap' '    bytes < cap' 'full-size header rejected'
+kernel_mutant limit_policy vb_http/src/limit_policy.rs '    elapsed <= budget' '    elapsed < budget' 'reject deadline equality'
+kernel_mutant frame_size vb_ipc/src/frame_size.rs '    actual == declared' '    actual >= declared' 'trailing payload accepted'
+kernel_mutant submission_identity vb_ipc/src/server/handlers/submission_identity.rs 'while !left.is_empty()' 'while left.len() > 1' 'last digest byte ignored'
+kernel_mutant submit_policy vb_ipc/src/server/handlers/submit_policy.rs 'Kind::Named, None | Some(Kind::Named)' 'Kind::Named, None | Some(Kind::Inline)' 'cross-wired named submission'
+kernel_mutant answer_ticket vb_ipc/src/server/answer_ticket.rs 'ticket.saturating_sub(65_536)' 'ticket.saturating_sub(65_535)' 'slot offset shifted'
+kernel_mutant frame_size vb_ipc/src/frame_size.rs '    payload <= limit' '    payload < limit' 'exact command payload rejected'
+kernel_mutant projection_policy vb_http/src/projection_policy.rs 'if status != 200 {' 'if status >= 400 {' 'permit redirects'
+kernel_mutant limit_policy vb_http/src/limit_policy.rs 'value != 0 && value <= cap' 'value <= cap' 'zero-size configuration accepted'
+kernel_mutant origin_policy vb_http/src/transport/origin_policy.rs 'same_authority && same_scheme' 'same_authority || same_scheme' 'one matching component suffices'
+kernel_mutant flag_policy vb_ipc/src/flag_policy.rs \
+    'raw & reserved != 0 {' 'raw & reserved == 0 {' 'reserved bits bypass refusal'
 kernel_mutant queue_room vb_storage/src/queue/writer/pending_room.rs \
     'Some(bytes) => bytes.checked_add(row),' 'Some(bytes) => Some(bytes.saturating_add(row)),' 'a saturated charge hides overflow'
 kernel_mutant status_byte vb_storage/src/status_byte.rs \
@@ -511,6 +527,29 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_ipc/src/server/connection_io.rs 'Ok(ReadProgress::Incomplete) => Ok(false)' 'Ok(ReadProgress::Incomplete) => Ok(true)' handle_readable 'close partial frames'
+caller_mutant vb_ipc/src/server/dispatch.rs 'SubmitRun => handle_submit_run(header, payload, runtime, resolver)' 'SubmitRun => handle_submit_run(header, payload, runtime, None)' dispatch_command_with_resolver 'lose the named workflow resolver'
+caller_mutant vb_ipc/src/server/handlers/runs.rs 'if !super::submission_identity::matches_digest' 'if super::submission_identity::matches_digest' resolve_submission 'invert workflow identity'
+caller_mutant vb_http/src/transport/body.rs 'b"identity", b"IDENTITY"' 'b"identity", b"identity"' check_encoding 'reject uppercase encoding'
+caller_mutant vb_ipc/src/server/reactor.rs 'WouldBlock => AcceptOutcome::WouldBlock' 'WouldBlock => AcceptOutcome::Broken' accept_outcome 'idle listener misclassified as broken'
+caller_mutant vb_http/src/workflows.rs 'projection_policy::countable(value)' 'projection_policy::countable(0)' try_from 'accept a negative workflow count'
+caller_mutant vb_ipc/src/server/reactor.rs 'Some(Self::earliest(current, next))' 'Some(next)' effective_poll_timeout 'forget earlier clients'
+caller_mutant vb_ipc/src/server/reactor.rs 'poll_policy::mode(self.has_ready_work(), self.accept_deferred)' 'poll_policy::mode(false, self.accept_deferred)' poll_turn 'ready clients sleep'
+caller_mutant vb_http/src/observation.rs 'fits(text.len(), MAX_OBSERVED_HEADER_BYTES)' 'fits(0, MAX_OBSERVED_HEADER_BYTES)' copy_field 'ignore field size'
+caller_mutant vb_http/src/lib.rs 'started.elapsed().as_nanos()' '0' observe_workflow_count 'ignore elapsed observation time'
+caller_mutant vb_ipc/src/frame_types.rs 'complete(actual_len, expected_len)' 'complete(actual_len, actual_len)' new 'ignore declared length'
+caller_mutant vb_ipc/src/server/handlers/runs.rs '!submit_policy::accepts(submit_kind(command), None)' '!submit_policy::accepts(Kind::Inline, None)' submit_resolved_workflow 'all commands can submit'
+caller_mutant vb_ipc/src/server/handlers/runs.rs 'submit_kind(command), Some(kind)' 'submit_kind(command), None' decode_submit 'envelope ignored'
+caller_mutant vb_ipc/src/server/ticket.rs 'answer_ticket::decode(ticket)?' 'answer_ticket::decode(0)?' answer_target_from_ticket 'all answers routed to step zero'
+caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(answer.len(), MAX_ANSWER_ASK_BYTES)' 'admitted(0, MAX_ANSWER_ASK_BYTES)' handle_answer_ask 'oversized answer'
+caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(output.len(), MAX_ACTION_OUTPUT_LEN)' 'admitted(0, MAX_ACTION_OUTPUT_LEN)' handle_complete_action 'oversized action output'
+caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(error.len(), MAX_ACTION_ERROR_LEN)' 'admitted(0, MAX_ACTION_ERROR_LEN)' handle_fail_action 'oversized action error'
+caller_mutant vb_ipc/src/server/handlers/runs.rs 'admitted(submit.input.len(), MAX_SUBMIT_INPUT_LEN)' 'admitted(0, MAX_SUBMIT_INPUT_LEN)' submit_input_error 'oversized submission'
+caller_mutant vb_ipc/src/frame.rs 'admitted(payload_len, max_payload.get())' 'admitted(0, max_payload.get())' validate_frame_bounds 'unbounded frame'
+caller_mutant vb_http/src/actions.rs 'observed.status(), observed.has_json_media_type()' 'observed.status(), true' project_workflow_count 'ignore media type'
+caller_mutant vb_http/src/decode/limits.rs 'bounded(depth, MAX_DEPTH)' 'bounded(depth, MAX_INPUT_BYTES)' new 'use byte cap for nesting'
+caller_mutant vb_http/src/transport.rs 'uri.scheme() == self.uri.scheme(),' 'true,' resolve 'ignore scheme drift'
+caller_mutant vb_ipc/src/commands.rs 'classify(raw, reserved_mask,' 'classify(raw, 0,' validate 'ignore global mask'
 caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(records, input_bytes)' 'charge_batch(records, 0)' \
     checked_batch_bytes 'retained inputs are free'
 caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(total, record_bytes)' 'charge_batch(Some(0), record_bytes)' \

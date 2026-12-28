@@ -157,6 +157,15 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel encoding_policy vb_http/src/transport.rs vb_http/src/transport/encoding_policy.rs encoding_policy::identity headers
+verify_kernel poll_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/poll_policy.rs poll_policy::mode poll_policy::earlier poll_policy::replace earliest turn
+verify_kernel submission_identity vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submission_identity.rs submission_identity::matches_digest retries
+verify_kernel submit_policy vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submit_policy.rs submit_policy::accepts stages
+verify_kernel answer_ticket vb_ipc/src/server/mod.rs vb_ipc/src/server/answer_ticket.rs answer_ticket::valid answer_ticket::step answer_ticket::decode no_alias
+verify_kernel projection_policy vb_http/src/lib.rs vb_http/src/projection_policy.rs projection_policy::select first_json projection_policy::countable project
+verify_kernel limit_policy vb_http/src/lib.rs vb_http/src/limit_policy.rs limit_policy::bounded limit_policy::deadline configuration limit_policy::on_time expiry limit_policy::fits capture
+verify_kernel origin_policy vb_http/src/transport.rs vb_http/src/transport/origin_policy.rs origin_policy::permits retries
+verify_kernel flag_policy vb_ipc/src/lib.rs vb_ipc/src/flag_policy.rs flag_policy::classify accepted_prefix
 verify_kernel status_byte vb_storage/src/lib.rs vb_storage/src/status_byte.rs status_byte::header_status status_byte::index_status_allowed overlap
 verify_kernel key_guard vb_storage/src/keys/mod.rs vb_storage/src/keys/key_guard.rs key_guard::usable_run valid_batch
 verify_kernel retained_identity vb_storage/src/inputs/mod.rs vb_storage/src/inputs/retained_identity.rs retained_identity::retained compare
@@ -325,7 +334,7 @@ verify_kernel generation_floor vb_runtime/src/shard/mod.rs vb_runtime/src/shard/
 verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_capacity.rs \
     parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
 verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
-    frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
+    frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps permitted_commands frame_size::complete unique_cut
 verify_kernel timer_fire vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/timer_fire.rs \
     timer_fire::is_due timer_fire::may_act compare serve a_due_timer_is_not_sent_back

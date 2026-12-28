@@ -42,6 +42,17 @@ mod page_kernel;
 #[path = "../../crates/vb_runtime/src/shard/run_table.rs"]
 mod run_table;
 
+#[path = "../../crates/vb_http/src/limit_policy.rs"]
+mod limit_policy;
+
+#[path = "../../crates/vb_ipc/src/frame_size.rs"]
+mod frame_size;
+
+#[path = "../../crates/vb_ipc/src/server/answer_ticket.rs"]
+mod answer_ticket;
+
+#[path = "../../crates/vb_ipc/src/server/poll_policy.rs"]
+mod poll_policy;
 #[path = "../../crates/vb_storage/src/inputs/submission/submission_origin.rs"]
 mod submission_origin;
 

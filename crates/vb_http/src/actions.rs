@@ -141,15 +141,14 @@ pub(crate) fn project_workflow_count(
     observed: &HttpObservation,
     limits: DecodeLimits,
 ) -> Result<WorkflowCount, WorkflowObservationFailure> {
-    if observed.status() != 200 {
-        return Err(WorkflowObservationFailure::Status(
+    use crate::projection_policy::{self, Projection};
+    match projection_policy::select(observed.status(), observed.has_json_media_type()) {
+        Projection::Status => Err(WorkflowObservationFailure::Status(
             observed.response_status(),
-        ));
+        )),
+        Projection::Media => Err(WorkflowObservationFailure::MediaType),
+        Projection::Decode => Ok(decode_workflow_count_body(observed.body(), limits)?),
     }
-    if !observed.has_json_media_type() {
-        return Err(WorkflowObservationFailure::MediaType);
-    }
-    Ok(decode_workflow_count_body(observed.body(), limits)?)
 }
 
 #[cfg(test)]
