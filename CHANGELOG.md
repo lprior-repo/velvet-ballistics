@@ -9,9 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Run workflows with parallel `for_each` through the server. A restart between two loops goes on where the run stood.
+- Set a run aside at startup when it cannot be recovered, and name the reason, instead of refusing to start the server.
+
 ### Changed
 
+- Action tickets and cost units are counted for every pass of a loop, up to 100,000 for a run. **A tenant quota that was set for the old count can refuse a workflow with loops: check your quotas.** A run that really issues more than 100,000 attempts is stopped.
+- The idempotency key of an action holds its step. A key of an older release stays valid for the call that it was made for.
+- A secret joined with a random or time-dependent value stays secret.
+- Plans that were submitted as parts are refused when a lane writes a slot of its parent, reads the result of its own join, or counts on the counter of a loop around it. The compiler never makes such a plan.
+- **Do not go back to an older build once a run has passed a timed wait or a timed question on this one.** The older build refuses the history of such a run.
+
 ### Fixed
+
+- A run whose action failed for the last time goes on with its handler when the server dies before the handler starts, or dies again after it has started.
+- A run of a tenant with a retry timer or an operator retry is recovered.
+- A run goes on after the registered call that waited at a restart was reconciled. Its next registered call used to be refused for ever.
+- A workflow that needs more steps than the fixed step cap is not stopped after its effects are done.
+- A clock that is set back does not make a delayed retry wait longer.
+- An artifact is found by workflow, policy and contracts, newest first, also in a store with more than 65,536 artifacts.
 
 ## [0.1.0] - 2026-12-15
 
