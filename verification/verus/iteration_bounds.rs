@@ -18,7 +18,7 @@ fn suffix(count: usize, limit: usize, start: usize) -> (out: Option<Vec<usize>>)
     },
 {
     if !iteration_bounds::admits(count, limit) { return None; }
-    let mut indices = Vec::new();
+    let mut indices = Vec::<usize>::new();
     let mut cursor = start;
     while iteration_bounds::has_item(cursor, count)
         invariant
