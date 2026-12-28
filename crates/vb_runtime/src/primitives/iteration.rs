@@ -114,7 +114,7 @@ pub(crate) fn commit<P: BodyEntryPolicy>(
     preflight_slot_writes(run, &[output, cursor.slot], body)?;
     let next = cursor
         .next_index()
-        .ok_or_else(|| EngineError::InternalInvariantViolation {
+        .ok_or(EngineError::InternalInvariantViolation {
             reason: vb_core::InvariantKind::Unknown(cursor.overflow),
         })?;
     let state = allocate(cursor.source, next)?;
