@@ -1,18 +1,14 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-use crate::codec::decode_record_header;
+use crate::codec::header::{validate_header_lengths, validate_magic_and_schema};
+use crate::codec::validation::validate_known_kind;
 use crate::constants::{CURRENT_SCHEMA_VERSION, MAGIC_JOURNAL_EVENT, RECORD_HEADER_LEN};
 use crate::error::JournalError;
+use core::mem::ManuallyDrop;
 
-fn write_u16(bytes: &mut [u8; 60], offset: usize, value: u16) {
-    bytes[offset..offset + 2].copy_from_slice(&value.to_le_bytes());
-}
-
-fn write_u32(bytes: &mut [u8; 60], offset: usize, value: u32) {
-    bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-}
-
+// Prove the values carried by each production error, independently of CRC and
+// wire decoding. These gates return only scalar errors, never owned data.
 #[kani::proof]
 #[kani::unwind(2)]
 pub fn vb_u8gi_storage_numeric_fields_arbitrary() {
@@ -20,44 +16,37 @@ pub fn vb_u8gi_storage_numeric_fields_arbitrary() {
     let version: u16 = kani::any();
     let kind: u16 = kani::any();
     let max: u32 = kani::any();
-    let mut header = [0_u8; 60];
-
-    write_u32(&mut header, 0, found);
+    let magic = ManuallyDrop::new(validate_magic_and_schema(
+        found,
+        MAGIC_JOURNAL_EVENT,
+        version,
+    ));
     if found != MAGIC_JOURNAL_EVENT {
+        assert!(matches!(*magic, Err(JournalError::BadMagic { found: actual }) if actual == found));
+    } else if version > CURRENT_SCHEMA_VERSION {
         assert!(
-            matches!(decode_record_header(&header, MAGIC_JOURNAL_EVENT, max), Err(JournalError::BadMagic { found: observed }) if observed == found)
+            matches!(*magic, Err(JournalError::UnsupportedSchemaVersion { version: actual }) if actual == version)
         );
     }
 
-    write_u32(&mut header, 0, MAGIC_JOURNAL_EVENT);
-    write_u16(&mut header, 4, version);
-    if version > CURRENT_SCHEMA_VERSION {
-        assert!(
-            matches!(decode_record_header(&header, MAGIC_JOURNAL_EVENT, max), Err(JournalError::UnsupportedSchemaVersion { version: observed }) if observed == version)
-        );
-    }
-
-    write_u16(&mut header, 4, CURRENT_SCHEMA_VERSION);
-    write_u16(&mut header, 6, kind);
     if !matches!(kind, 1..=4 | 10..=51 | 54..=57) {
+        let tag = ManuallyDrop::new(validate_known_kind(kind));
         assert!(
-            matches!(decode_record_header(&header, MAGIC_JOURNAL_EVENT, max), Err(JournalError::UnknownRecordKind { kind: observed }) if observed == kind)
+            matches!(*tag, Err(JournalError::UnknownRecordKind { kind: actual }) if actual == kind)
         );
     }
 
-    write_u16(&mut header, 6, 10_u16);
-    write_u32(&mut header, 8, found);
+    let size: u32 = kani::any();
+    let lengths = ManuallyDrop::new(validate_header_lengths(found, size, max));
     if found != RECORD_HEADER_LEN {
         assert!(
-            matches!(decode_record_header(&header, MAGIC_JOURNAL_EVENT, max), Err(JournalError::HeaderLengthMismatch { found: observed }) if observed == found)
+            matches!(*lengths, Err(JournalError::HeaderLengthMismatch { found: actual }) if actual == found)
         );
-    }
-
-    write_u32(&mut header, 8, RECORD_HEADER_LEN);
-    write_u32(&mut header, 12, found);
-    if found > max {
+    } else if size > max {
         assert!(
-            matches!(decode_record_header(&header, MAGIC_JOURNAL_EVENT, max), Err(JournalError::PayloadTooLarge { len: observed_len, max: observed_max }) if observed_len == found && observed_max == max)
+            matches!(*lengths, Err(JournalError::PayloadTooLarge { len, max: limit }) if len == size && limit == max)
         );
+    } else {
+        assert!(lengths.is_ok());
     }
 }
