@@ -417,8 +417,8 @@ vb_storage	kani_postcard_envelope_wire::kani_harness_payload_len_bounds	4.578	no
 vb_storage	kani_record_kind::check_action_abandoned_kind_id	0.029	no	default
 vb_storage	kani_record_kind::check_all_existing_kinds_known	0.392	no	default
 vb_storage	kani_record_kind::check_ask_timed_out_kind_id	0.052	no	default
-vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_accepts_kind_29	140.53	no	default
-vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_rejects_kind_18	457.76	no	default
+vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_accepts_kind_29	1.861	no	default
+vb_storage	kani_record_kind::check_ask_timed_out_payload_kind_parity_rejects_kind_18	2.292	no	default
 vb_storage	kani_record_kind::check_journal_family_exhaustive	4.385	no	default
 vb_storage	kani_record_kind::check_kind_20_journal_family	1.138	no	default
 vb_storage	kani_record_kind::check_kind_20_known	0.045	no	default
