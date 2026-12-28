@@ -15,7 +15,6 @@ const fn step(ticket: u64) -> bool {
     ticket < 65_536
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(crate) enum Target {
     Step(u64),

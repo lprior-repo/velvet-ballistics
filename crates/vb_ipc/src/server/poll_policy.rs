@@ -3,7 +3,6 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 pub(crate) enum Mode {
     Immediate,
