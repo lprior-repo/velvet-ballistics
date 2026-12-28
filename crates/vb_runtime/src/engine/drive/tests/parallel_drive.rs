@@ -451,6 +451,8 @@ fn drive_case(case: &str, rows: &mut BTreeSet<&str>) -> TestResult<()> {
 
 #[test]
 fn parallel_drive_replays_tlc_edges() -> TestResult<()> {
+    uninterrupted("first")?;
+    uninterrupted("together")?;
     let mut rows: BTreeSet<_> = ROWS.lines().collect();
     if !rows.iter().copied().eq(ROWS.lines()) {
         return Err("noncanonical parallel fixture".into());
@@ -469,5 +471,75 @@ fn parallel_drive_replays_tlc_edges() -> TestResult<()> {
     if !rows.is_empty() {
         return Err(format!("unreplayed parallel steps {rows:?}").into());
     }
+    Ok(())
+}
+// A single grant spanning whole lanes must converge on the same Finish
+// projection as the one-step cuts. Begin/settle ordering is grant-specific.
+fn uninterrupted(case: &str) -> TestResult<()> {
+    let plan = fixed_group(case == "first", false, false)?;
+    let mut run = RunFrame::new(
+        RunId::new(1),
+        StepIdx::ZERO,
+        plan.node_count(),
+        plan.slot_count(),
+    )?;
+    let mut store = ValueStore::new();
+    let mut budget = StepBudget::new(16);
+    let signal = drive_deterministic_full(
+        &plan,
+        &mut run,
+        &mut budget,
+        &mut store,
+        &[],
+        RetryPolicy::NEVER,
+        &mut EvidenceCollector::new(),
+        &mut CollectStates::new(),
+        &CapabilitySet::empty(),
+        1,
+    )?;
+    let cursor = SlotIdx::new(2);
+    assert!(matches!(signal, RuntimeSignal::Finished(value) if value == *run.read_slot(cursor)?));
+    let prefix = format!("Finish|{case}|");
+    let finish = ROWS
+        .lines()
+        .find(|row| row.starts_with(&prefix))
+        .ok_or("missing Finish")?;
+    let projection = format!(
+        "{}|{}|{}|{}|{}|{}|{}|finished",
+        run.pc().get(),
+        run.executed(),
+        run.parallel_in_flight(),
+        state_code(&run),
+        slots_code(&run),
+        taints_code(&run),
+        aggregate(&run, &store, cursor)?
+    );
+    assert_eq!(
+        finish
+            .split('|')
+            .skip(4)
+            .take(8)
+            .collect::<Vec<_>>()
+            .join("|"),
+        projection
+    );
+    // The convenience driver owns its store, but must preserve the frame and grant.
+    let mut wrapped = RunFrame::new(
+        RunId::new(1),
+        StepIdx::ZERO,
+        plan.node_count(),
+        plan.slot_count(),
+    )?;
+    let mut grant = StepBudget::new(16);
+    let outcome = crate::engine::drive_with_actions(
+        &plan,
+        &mut wrapped,
+        &mut grant,
+        &[],
+        RetryPolicy::NEVER,
+    )?;
+    assert!(matches!(outcome, RuntimeSignal::Finished(value) if value == *run.read_slot(cursor)?));
+    assert_eq!(wrapped, run);
+    assert_eq!(grant.remaining(), budget.remaining());
     Ok(())
 }
