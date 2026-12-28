@@ -208,9 +208,9 @@ PROPERTY FiniteProgress
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model TerminalCommands 74 35 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
+check_model TerminalCommands 106 51 vb_runtime/tests/fixtures/terminal_commands.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANT OneWinner
+INVARIANT OneWinner StoppedStaysStopped
 PROPERTY Publication Drain
 CFG
 
@@ -1097,6 +1097,8 @@ check_mutant SubmissionCommit PromisesAreSynced 'a strict submission is answered
 
 check_mutant TerminalCommands Publication 'a stop is journaled before the run can be taken out' \
     's/(IF owner \\in Live THEN io/(IF owner \\in Live \\cup Crowded THEN io/'
+check_mutant TerminalCommands StoppedStaysStopped 'a restart takes a stopped run in again' \
+    "s/owner' = (IF history = <<>> THEN owner ELSE \"Missing\")/owner' = (IF history = <<>> THEN owner ELSE \"Timer\")/"
 check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
     's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 

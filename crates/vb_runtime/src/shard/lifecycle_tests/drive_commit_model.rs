@@ -146,7 +146,7 @@ fn branching_plan(finishes: bool) -> Check<CompiledWorkflow> {
     Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
 
-fn plan(stop: &str) -> Check<CompiledWorkflow> {
+pub(super) fn plan(stop: &str) -> Check<CompiledWorkflow> {
     let plan = match stop {
         "wait" | "continue" | "spent" => timer_wait_workflow().ok_or("workflow")?,
         "ask" | "openask" => {
@@ -172,7 +172,7 @@ fn plan(stop: &str) -> Check<CompiledWorkflow> {
     Ok(honest_digest_workflow(plan)?)
 }
 
-fn contracts(plan: &CompiledWorkflow) -> Box<[ActionContract]> {
+pub(super) fn contracts(plan: &CompiledWorkflow) -> Box<[ActionContract]> {
     let acts = plan
         .to_parts()
         .nodes

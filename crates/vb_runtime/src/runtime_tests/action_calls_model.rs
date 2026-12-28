@@ -164,22 +164,45 @@ fn older(ticket: ActionTicket) -> ActionTicket {
     }
 }
 
-fn older_row(mut row: J) -> J {
+fn older_row(mut row: J) -> Check<J> {
     match &mut row {
         J::ActionScheduledTicket { ticket, .. } | J::ActionCompletedEnvelope { ticket, .. } => {
             *ticket = older(*ticket);
         }
-        J::RetryTimerScheduled { timer, .. } => timer.failed_ticket = older(timer.failed_ticket),
+        J::RetryTimerScheduled { timer, .. } => {
+            timer.failed_ticket = older(timer.failed_ticket);
+            timer.checkpoint = older_checkpoint(&timer.checkpoint)?;
+            timer.checkpoint_digest = blake3::hash(&timer.checkpoint).into();
+        }
+        J::RunAdmissionBudget { budget, .. } => *budget = older_limits(*budget),
         _ => {}
     }
-    row
+    Ok(row)
 }
 
-/// The same history, written by an older release, on a disk of its own.
-fn upgrade(server: Server) -> Check<Server> {
+/// It counted each of the two action steps once, however often the loop runs them.
+fn older_limits(budget: vb_core::AggregateResourceBudget) -> vb_core::AggregateResourceBudget {
+    assert_eq!((budget.max_action_tickets, budget.max_cost_units), (4, 16));
+    vb_core::AggregateResourceBudget {
+        max_action_tickets: 2,
+        max_cost_units: 8,
+        ..budget
+    }
+}
+
+fn older_checkpoint(payload: &[u8]) -> Check<Vec<u8>> {
+    let mut checkpoint = crate::run_checkpoint::decode_checkpoint_payload(payload)?;
+    let admission = checkpoint.admission.take().ok_or("admission")?;
+    let budget = admission.budget().ok_or("budget")?;
+    checkpoint.admission = Some(admission.with_attached_budget(older_limits(budget)));
+    Ok(postcard::to_allocvec(&checkpoint)?)
+}
+
+/// The same history with other rows, on a disk of its own.
+fn rewritten(server: &Server, change: fn(J) -> Check<J>) -> Check<(tempfile::TempDir, FjallJournal)> {
     let rows = server.db.events_for_run_full(RUN)?;
     let inputs = server.db.run_inputs(RUN)?.ok_or("inputs")?;
-    let rows: Vec<J> = rows.into_iter().map(older_row).collect();
+    let rows: Vec<J> = rows.into_iter().map(change).collect::<Check<_>>()?;
     let (admission, rest) = rows.split_at(ADMISSION_ROWS);
     let dir = tempfile::tempdir()?;
     let db = FjallJournal::open(dir.path(), None)?;
@@ -187,6 +210,12 @@ fn upgrade(server: Server) -> Check<Server> {
     let strict = vb_storage::DurabilityProfile::Strict;
     db.append_runtime_admission_batch(admission, &inputs, strict)?;
     db.append_strict_batch(rest)?;
+    Ok((dir, db))
+}
+
+/// The history as an older release wrote it.
+fn upgrade(server: Server) -> Check<Server> {
+    let (dir, db) = rewritten(&server, older_row)?;
     let handed = server.handed.iter().copied().map(older).collect();
     restart(Server {
         dir,
@@ -321,5 +350,25 @@ fn action_calls_replay_every_tlc_path() -> Check {
         },
     )?;
     assert_eq!(walked, 447);
+    Ok(())
+}
+
+/// Limits that no release wrote for this plan are not raised: the run does not go on.
+#[test]
+fn a_foreign_record_does_not_go_on_after_a_restart() -> Check {
+    let server = first_call(0)?;
+    let (dir, db) = rewritten(&server, |mut row| {
+        if let J::RunAdmissionBudget { budget, .. } = &mut row {
+            (budget.max_action_tickets, budget.max_cost_units) = (3, 16);
+        }
+        Ok(row)
+    })?;
+    power::lose(dir.path(), Arc::new(db))?;
+    let (_db, runtime) = open(&dir)?;
+    assert!(matches!(
+        runtime.recover_and_resume(RUN),
+        Err(RuntimeError::RecoveryCannotResume { reason })
+            if reason == "admission_budget_insufficient"
+    ));
     Ok(())
 }

@@ -10,7 +10,8 @@ EXTENDS Naturals, Sequences, FiniteSets, TLC
 \* begins with the attempt that the step reached before, so a retry in one pass is one
 \* retry less in every later pass.
 \* The provider sees nothing but the key, and the budget of the run is charged by what the
-\* shard counts. TLC follows one shortest path into every state.
+\* shard counts. Such an older release also counted each action step once in the budget,
+\* and the run goes on through every pass and every retry all the same. TLC follows one shortest path into every state.
 CONSTANTS Passes, Attempts
 
 VARIABLES wait, phase, pass, seq, step, reached, journal, tickets, cost, crashed, path

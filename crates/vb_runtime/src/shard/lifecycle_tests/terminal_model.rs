@@ -147,7 +147,8 @@ fn terminal_model_replays_tlc_stop_outcomes() -> Check {
         assert!(keys.insert((row[0], row[1], row[2])));
         rows.push(row);
     }
-    assert_eq!(keys.len(), 22);
+    assert_eq!(keys.len(), 25);
+    rows.retain(|row| row[1] != "Restart");
     let run = RunId::new(50901);
     let mut pairs = 0;
     for first in &rows {
