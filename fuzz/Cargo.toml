@@ -737,3 +737,10 @@ path = "fuzz_targets/hvr_po_bi_003.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "recovery_image"
+path = "fuzz_targets/recovery_image.rs"
+test = false
+doc = false
+bench = false

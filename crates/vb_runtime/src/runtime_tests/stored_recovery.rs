@@ -349,3 +349,35 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
     assert_eq!((image::RULES_VERSION, source.as_str()), REVIEWED_RULES);
     Ok(())
 }
+
+/// A digest does not help against an image that was written wrong. Whatever its parts say,
+/// reading it and going on from it ends in a recovery or in a refusal.
+#[test]
+fn an_image_with_a_wrong_part_never_panics() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let mut read_wrong = 0;
+    for name in ["gates_in_wait", "retry_later", "collect"] {
+        let story = story(find(name)?)?;
+        let (rows, image) = last_image(&story)?;
+        let bytes = image.store()?;
+        let body = image::open(&bytes)?;
+        for at in 0..body.len() {
+            let mut wrong = body.to_vec();
+            wrong[at] = wrong[at].wrapping_add(1);
+            let Ok(image) = RunImage::load(&image::seal(&wrong)?) else {
+                continue;
+            };
+            let Ok(mut fold) = RecoveryFold::from_image(&story.known, image) else {
+                continue;
+            };
+            read_wrong += 1;
+            let _said = story.says(&fold);
+            for row in &story.rows[rows..] {
+                fold.push(row);
+                let _said = story.says(&fold);
+            }
+        }
+    }
+    assert!(read_wrong > 100, "only {read_wrong} wrong images were read");
+    Ok(())
+}

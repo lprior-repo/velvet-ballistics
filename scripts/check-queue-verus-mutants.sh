@@ -402,6 +402,11 @@ kernel_mutant handler_start vb_runtime/src/recovery/full/handler_start_kernel.rs
         (_, Move::ActionFailed(step)) => LastMoves::Failed(step),
         (LastMoves::Failed(failed), Move::Started(step)) => LastMoves::StartedBehind(failed, step),
         (_, Move::Started' 'the start of a server hides the failure'
+kernel_mutant replay_pause vb_storage/src/recovery/complete_scalar/driver/pause.rs \
+    'let bound = !loose.outcome_owed && !loose.ticket_chosen;' 'let bound = !loose.ticket_chosen;' \
+    'an image forgets that a failure must end the run'
+kernel_mutant image_envelope vb_runtime/src/recovery/image/envelope.rs \
+    'Some(whole) if whole == total => Ok(end),' 'Some(whole) if whole <= total => Ok(end),' 'bytes behind an image are ignored'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -577,6 +582,9 @@ caller_mutant vb_runtime/src/runtime/retry_recovery/timer_rows.rs 'JournalEvent:
     'JournalEvent::RetryCheckpoint { .. } => Row::Other,' tail_row 'an operator retry leaves the timer'
 caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'if step == started' 'if step != started' \
     is_routed_handler_start 'any start counts as the handler'
+caller_mutant vb_storage/src/recovery/complete_scalar/driver/image.rs 'outcome_owed: self.owed_outcome.is_some(),' \
+    'outcome_owed: false,' loose 'an owed outcome is not reported'
+caller_mutant vb_runtime/src/recovery/image.rs 'wide(MAX_IMAGE_BYTES),' 'u64::MAX,' body_end 'an image of any size is read'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

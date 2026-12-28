@@ -1174,6 +1174,16 @@ verus_registry:
     verus: verification/verus/handler_start.rs
     production: crates/vb_runtime/src/recovery/full/handler_start_kernel.rs
 
+  - id: PO-VERUS-118
+    description: "A replay is stored only where an image holds all of it, never right behind a row that leaves a step, a choice, a proof, an answer or an outcome open"
+    verus: verification/verus/replay_pause.rs
+    production: crates/vb_storage/src/recovery/complete_scalar/driver/pause.rs
+
+  - id: PO-VERUS-119
+    description: "An image is read only when its format and rules are ours, it is not too large, and its body and digest fill it exactly"
+    verus: verification/verus/image_envelope.rs
+    production: crates/vb_runtime/src/recovery/image/envelope.rs
+
   - id: PO-VERUS-076
     description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"
     verus: verification/verus/recovered_attempt.rs

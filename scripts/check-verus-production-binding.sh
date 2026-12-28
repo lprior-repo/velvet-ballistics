@@ -315,6 +315,10 @@ verify_kernel retry_timer_rows vb_runtime/src/runtime/retry_recovery.rs vb_runti
     timer_kernel::after behind
 verify_kernel handler_start vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/handler_start_kernel.rs \
     handler_start_kernel::after last_moves
+verify_kernel replay_pause vb_storage/src/recovery/complete_scalar/driver/image.rs vb_storage/src/recovery/complete_scalar/driver/pause.rs \
+    pause::may_store one_row stored_behind
+verify_kernel image_envelope vb_runtime/src/recovery/image.rs vb_runtime/src/recovery/image/envelope.rs \
+    envelope::body_end first_usable reads_what_it_wrote
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
