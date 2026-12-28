@@ -404,6 +404,7 @@ vb_runtime	verification::kani::kani_recovery_hydration::verify_action_replay_tra
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	115.19	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_rejects_any_mismatch	131.06	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	103.16	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_failed_runtime_state_insert_rejected	35.293	yes	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	0.09	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_before_drive	0.08	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	0.063	no	default
