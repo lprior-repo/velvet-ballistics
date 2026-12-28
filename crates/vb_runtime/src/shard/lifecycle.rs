@@ -105,6 +105,10 @@ pub(crate) mod tests {
         include!("lifecycle_tests/handler_entry_model.rs");
     }
     #[cfg(not(kani))]
+    mod ended_runs_model {
+        include!("lifecycle_tests/ended_runs_model.rs");
+    }
+    #[cfg(not(kani))]
     mod terminal_model {
         include!("lifecycle_tests/terminal_model.rs");
     }

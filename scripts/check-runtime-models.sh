@@ -734,6 +734,24 @@ INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable FreshIsHighest
 CHECK_DEADLOCK FALSE
 CFG
 
+check_model DriveCommit 142 77 vb_runtime/tests/fixtures/drive_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK SuspensionIsWritten EndsOnce BudgetHolds QuotaFollowsTheEnd ReadsWhatWasWritten
+PROPERTIES RefusalChangesNothing Settles
+CFG
+
+check_model HandlerEntry 40 26 vb_runtime/tests/fixtures/handler_entry.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK LanesMatchThePlace HandlerKnowsTheFailure RestartChangesNothing
+PROPERTY HandlerRuns
+CFG
+
+check_model EndedRuns 1526 1057 vb_runtime/tests/fixtures/ended_runs.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NewestEndingsAreKnown OverMeansOver
+CHECK_DEADLOCK FALSE
+CFG
+
 # Planted bugs. Each line puts one known mistake into a copy of a model; the named
 # property has to report it. A property that stays green proves nothing.
 check_mutant() (
@@ -819,6 +837,29 @@ check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
     's/ELSE Min(RowLeft + 1, full)/ELSE full/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
     's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..full/arm \\in 0..(full + 3)/'
+
+check_mutant DriveCommit SuspensionIsWritten 'a refused schedule leaves its timer armed' \
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/timer' = Among(Batch(stop, budget), {\"L\"}) \/\\\\ UNCHANGED <<stop, budget, rows, up, place, question, quota, reader>>/"
+check_mutant DriveCommit EndsOnce 'a finish over the budget is written in front of the failure' \
+    's/^Failure(s) == IF s = "finish" THEN <<"F">>/Failure(s) == IF s = "finish" THEN <<"R", "F">>/'
+check_mutant DriveCommit BudgetHolds 'the evidence of the tick stays in front of the failure' \
+    's/^Batch(s, b) == IF b = "over" THEN Failure(s)/Batch(s, b) == IF b = "over" THEN <<"E">> \\o Failure(s)/'
+check_mutant DriveCommit QuotaFollowsTheEnd 'a finished run keeps its quota' \
+    "s/quota' = (Placed(r) # \"gone\")/quota' = ~Among(r, {\"F\"})/"
+check_mutant DriveCommit ReadsWhatWasWritten 'the reader accepts a second end' \
+    's/r\[i\] = "E"$/r[i] \\in {"E", "R"}/'
+check_mutant DriveCommit RefusalChangesNothing 'a refused drive takes the run out of the shard' \
+    "/^Refuse ==/,/^Crash/s/UNCHANGED <<stop, budget, rows, up, memory, reader>>/place' = \"gone\" \/\\\\ UNCHANGED <<stop, budget, rows, up, timer, question, quota, reader>>/"
+check_mutant HandlerEntry LanesMatchThePlace 'a handler behind the block keeps the lanes' \
+    's/THEN lanes - Lanes ELSE lanes/THEN lanes ELSE lanes/'
+check_mutant HandlerEntry HandlerKnowsTheFailure 'the error slot names the handler' \
+    "/^Enter ==/,/^Crash/s/slot' = (IF named THEN ToString(failed)/slot' = (IF named THEN ToString(handler)/"
+check_mutant HandlerEntry RestartChangesNothing 'a restart charges the failed action a step' \
+    "/^Recover ==/,/^Next/s/lanes, charge, row, live>>/lanes, row, live>> \/\\\\ charge' = 1/"
+check_mutant EndedRuns NewestEndingsAreKnown 'a full table drops the newest run' \
+    's/THEN Tail(table) ELSE table/THEN <<Head(table)>> ELSE table/'
+check_mutant EndedRuns OverMeansOver 'a run that starts again stays in the table' \
+    "s/table' = SelectSeq(table, LAMBDA other : other # r)/UNCHANGED table/"
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

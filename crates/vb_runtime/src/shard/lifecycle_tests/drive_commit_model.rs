@@ -1,5 +1,5 @@
-//! `specs/tla/DriveCommit.tla` row by row: one drive of a real run in a strict runtime on
-//! Fjall, the restart behind it, and the strict reader on the finished history.
+// `specs/tla/DriveCommit.tla` row by row: one drive of a real run in a strict runtime on
+// Fjall, the restart behind it, and the strict reader on the finished history.
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -12,7 +12,7 @@ use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 
 use super::terminal_commit_model::live;
 use super::*;
-use crate::RuntimeResult;
+use crate::journal::RuntimeJournal;
 use crate::recovery::RuntimeRecoveryProduct;
 use crate::runtime::tlc_paths::Check;
 use crate::runtime::{Runtime, batch_port};
@@ -146,11 +146,18 @@ fn finishing_plan() -> Check<CompiledWorkflow> {
 fn plan(stop: &str) -> Check<CompiledWorkflow> {
     let plan = match stop {
         "wait" | "continue" | "spent" => timer_wait_workflow().ok_or("workflow")?,
-        "ask" => timer_ask_workflow().ok_or("workflow")?,
-        "openask" => {
+        "ask" | "openask" => {
             let mut parts = timer_ask_workflow().ok_or("workflow")?.to_parts();
+            // The fixture asks with a text that only a compiled source would bring along.
+            for text in &mut parts.constants {
+                if matches!(text, ConstValue::Symbol(_)) {
+                    *text = ConstValue::I64(5);
+                }
+            }
             for node in &mut parts.nodes {
-                if let CompiledNodeKind::Ask { timeout_slot, .. } = &mut node.kind {
+                if stop == "openask"
+                    && let CompiledNodeKind::Ask { timeout_slot, .. } = &mut node.kind
+                {
                     *timeout_slot = None.into();
                 }
             }

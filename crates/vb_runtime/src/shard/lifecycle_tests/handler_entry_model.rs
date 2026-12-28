@@ -1,5 +1,5 @@
-//! `specs/tla/HandlerEntry.tla` row by row: the frame of a run that production drove to the
-//! failing step, handed to the handler, and the same hand-over read back after a restart.
+// `specs/tla/HandlerEntry.tla` row by row: the frame of a run that production drove to the
+// failing step, handed to the handler, and the same hand-over read back after a restart.
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -66,18 +66,20 @@ fn plan(failed: u16, handler: u16, named: bool) -> Check<CompiledWorkflow> {
         step(index, K::Finish { result }, None, None)
     };
     let mut parts = suspended_workflow().ok_or("workflow")?.to_parts();
-    parts.nodes = Box::from([
+    let mut nodes = vec![
         work(0, 1),
         step(1, start, Some(4), None),
         branch(2),
         work(3, 4),
         branch(4),
         set(5, 6),
-        step(6, joined, Some(2), Some(7)),
+        step(6, joined, Some(1), Some(7)),
         finish(7),
-        set(8, 9),
-        finish(9),
-    ]);
+    ];
+    if handler == 8 {
+        nodes.extend([set(8, 9), finish(9)]);
+    }
+    parts.nodes = nodes.into_boxed_slice();
     parts.constants = Box::from([ConstValue::I64(7)]);
     parts.slot_count = 5;
     parts.input_slots = Box::from([vb_core::CompiledInputSlot {
