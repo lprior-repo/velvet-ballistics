@@ -157,6 +157,7 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel submit_policy vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submit_policy.rs submit_policy::accepts stages
 verify_kernel answer_ticket vb_ipc/src/server/mod.rs vb_ipc/src/server/answer_ticket.rs answer_ticket::valid answer_ticket::step answer_ticket::decode no_alias
 verify_kernel projection_policy vb_http/src/lib.rs vb_http/src/projection_policy.rs projection_policy::select first_json
 verify_kernel limit_policy vb_http/src/lib.rs vb_http/src/limit_policy.rs limit_policy::bounded limit_policy::deadline configuration

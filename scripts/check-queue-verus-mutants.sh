@@ -146,6 +146,7 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant submit_policy vb_ipc/src/server/handlers/submit_policy.rs 'Kind::Named, None | Some(Kind::Named)' 'Kind::Named, None | Some(Kind::Inline)' 'cross-wired named submission'
 kernel_mutant answer_ticket vb_ipc/src/server/answer_ticket.rs 'ticket.saturating_sub(65_536)' 'ticket.saturating_sub(65_535)' 'slot offset shifted'
 kernel_mutant frame_size vb_ipc/src/frame_size.rs '    payload <= limit' '    payload < limit' 'exact command payload rejected'
 kernel_mutant projection_policy vb_http/src/projection_policy.rs 'if status != 200 {' 'if status >= 400 {' 'permit redirects'
@@ -378,6 +379,8 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_ipc/src/server/handlers/runs.rs '!submit_policy::accepts(submit_kind(command), None)' '!submit_policy::accepts(Kind::Inline, None)' submit_resolved_workflow 'all commands can submit'
+caller_mutant vb_ipc/src/server/handlers/runs.rs 'submit_kind(command), Some(kind)' 'submit_kind(command), None' decode_submit 'envelope ignored'
 caller_mutant vb_ipc/src/server/ticket.rs 'answer_ticket::decode(ticket)?' 'answer_ticket::decode(0)?' answer_target_from_ticket 'all answers routed to step zero'
 caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(answer.len(), MAX_ANSWER_ASK_BYTES)' 'admitted(0, MAX_ANSWER_ASK_BYTES)' handle_answer_ask 'oversized answer'
 caller_mutant vb_ipc/src/server/handlers/command.rs 'admitted(output.len(), MAX_ACTION_OUTPUT_LEN)' 'admitted(0, MAX_ACTION_OUTPUT_LEN)' handle_complete_action 'oversized action output'

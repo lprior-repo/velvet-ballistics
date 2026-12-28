@@ -5,6 +5,7 @@ use vb_core::value::SlotValue;
 use vb_core::workflow::CompiledWorkflow;
 use vb_runtime::runtime::Runtime;
 
+use super::submit_policy::{self, Kind};
 use super::{MAX_SUBMIT_INPUT_LEN, decode_payload, ipc_error_response, sanitize_runtime_error};
 use crate::server::{IpcResponse, IpcServerError, WorkflowResolutionError, WorkflowResolver};
 use vb_runtime::RuntimeError;
@@ -43,11 +44,24 @@ pub(crate) fn handle_socket_submit(
     Ok(response)
 }
 
+fn submit_kind(command: IpcCommand) -> Kind {
+    match command {
+        IpcCommand::SubmitRun => Kind::Named,
+        IpcCommand::SubmitRunInline => Kind::Inline,
+        _ => Kind::Other,
+    }
+}
+
 fn decode_submit(command: IpcCommand, payload: &[u8]) -> Result<SubmitRunPayload, IpcResponse> {
-    match (command, decode_payload::<crate::IpcPayload>(payload)?) {
-        (IpcCommand::SubmitRun, crate::IpcPayload::SubmitRun(submit))
-        | (IpcCommand::SubmitRunInline, crate::IpcPayload::SubmitRunInline(submit)) => Ok(submit),
-        _ => Err(IpcResponse::CommandPayloadMismatch),
+    let (kind, submit) = match decode_payload::<crate::IpcPayload>(payload)? {
+        crate::IpcPayload::SubmitRun(submit) => (Kind::Named, submit),
+        crate::IpcPayload::SubmitRunInline(submit) => (Kind::Inline, submit),
+        _ => return Err(IpcResponse::CommandPayloadMismatch),
+    };
+    if submit_policy::accepts(submit_kind(command), Some(kind)) {
+        Ok(submit)
+    } else {
+        Err(IpcResponse::CommandPayloadMismatch)
     }
 }
 
@@ -66,7 +80,7 @@ pub fn submit_resolved_workflow(
     runtime: &mut Runtime,
     resolver: Option<&mut dyn WorkflowResolver>,
 ) -> IpcResponse {
-    if !matches!(command, IpcCommand::SubmitRun | IpcCommand::SubmitRunInline) {
+    if !submit_policy::accepts(submit_kind(command), None) {
         return IpcResponse::CommandPayloadMismatch;
     }
     admit_submission(submit, runtime, resolver).unwrap_or_else(|error| IpcResponse::RuntimeError {
