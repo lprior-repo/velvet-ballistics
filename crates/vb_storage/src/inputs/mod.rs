@@ -185,9 +185,9 @@ impl FjallJournal {
 }
 
 #[cfg(test)]
-mod atomic_admission_digest_tests;
-#[cfg(test)]
 mod admission_commit_model_tests;
+#[cfg(test)]
+mod atomic_admission_digest_tests;
 #[cfg(test)]
 mod atomic_admission_review_tests;
 #[cfg(test)]
