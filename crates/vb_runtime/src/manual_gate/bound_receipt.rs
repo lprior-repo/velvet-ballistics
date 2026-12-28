@@ -105,20 +105,15 @@ pub fn verify_bound_receipt(
     receipt: &BoundApprovalReceipt,
     gate: &BoundManualGate,
 ) -> Result<bool, GateError> {
-    if !gate.is_structurally_valid()
-        || receipt.receipt.gate != gate.gate.id
-        || receipt.receipt.run != gate.gate.run
-        || receipt.action != gate.gate.action
-        || !receipt.approver_role.is_valid()
-        || !receipt.requester.is_valid()
-        || !receipt.receipt.approver.is_valid()
-        || !receipt_respects_gate_policy(receipt, gate)
-        || receipt.risk != gate.gate.risk
-        || receipt.separation != gate.gate.separation_of_duties
-        || receipt.binding != gate.binding
-        || receipt.receipt.evidence_bundle_digest != gate.gate.evidence_bundle_digest
-        || receipt.receipt.prompt_digest != gate.gate.prompt_digest
-        || !verify_receipt(&receipt.receipt, &gate.gate)?
+    if !super::receipt_check::bound(
+        gate.is_structurally_valid(),
+        receipt.action == gate.gate.action,
+        receipt.approver_role.is_valid() && receipt.requester.is_valid(),
+        receipt_respects_gate_policy(receipt, gate),
+        receipt.risk == gate.gate.risk,
+        receipt.separation == gate.gate.separation_of_duties,
+        receipt.binding == gate.binding,
+    ) || !verify_receipt(&receipt.receipt, &gate.gate)?
     {
         return Ok(false);
     }

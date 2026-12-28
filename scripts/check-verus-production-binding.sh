@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel receipt_check vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/receipt_check.rs \
+    receipt_check::plain receipt_check::bound rebind wrong_run
 verify_kernel participants vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/participants.rs \
     participants::check participants::submitted open_then_decide
 verify_kernel gate_replay vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/gate_replay.rs \
