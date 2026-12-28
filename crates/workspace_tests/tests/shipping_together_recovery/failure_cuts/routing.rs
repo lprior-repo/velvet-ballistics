@@ -25,8 +25,11 @@ fn action_failed_before_handler_entry_reopens_the_exact_live_cut() -> TestResult
     try_assert_eq!(runtime.tick_all(), Err(RuntimeError::JournalPoisoned))?;
     let prefix = case.events(&journal)?;
     assert_failure_cut(&prefix, action, handler, false)?;
+    // The server that wrote the row alone is an older one. This one takes nothing of a batch
+    // that is refused, so its run still waits for the action.
     let state = runtime.inspect_run_state(RUN)?;
-    try_assert_eq!(state.frame.step_state(action)?, StepState::Failed)?;
+    try_assert_eq!(state.frame.step_state(action)?, StepState::Running)?;
+    try_assert_eq!(pending_action(&runtime, action)?, ticket)?;
     try_assert_eq!(state.frame.step_state(handler)?, StepState::Pending)?;
     try_assert_eq!(state.frame.parallel_in_flight(), 2)?;
     drop(runtime);

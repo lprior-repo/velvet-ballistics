@@ -38,6 +38,7 @@ fn mid(shape: &str, kind: &str, handler: Option<(&str, &str)>) -> TestResult<Str
     let body = match kind {
         "Act" => act.to_owned(),
         "Now" => format!("try_again: {{max_attempts: 2}}\n{act}"),
+        "Later3" => format!("try_again: {{max_attempts: 3, delay: '1ms'}}\n{act}"),
         "Later" => format!("try_again: {{max_attempts: 2, delay: '1ms'}}\n{act}"),
         // Half of the questions have no timer.
         "Ask" if matches!(shape, "loop" | "lanes") => "ask: {prompt: '$vars.prompt'}".to_owned(),

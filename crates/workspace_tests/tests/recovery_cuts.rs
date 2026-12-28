@@ -354,6 +354,64 @@ fn walk(
     walk.compare_histories()
 }
 
+/// The next server works before it dies: `first server, death, operations, death`. The last
+/// server must hold what the model says and what the one before it held.
+fn dies_at_work(model: &Model<'_>, path: &str) -> TestResult {
+    let (case, ops) = path.split_once(':').ok_or("path without a case")?;
+    let plan = Arc::new(Plan::new(case)?);
+    let mut server = if ops.starts_with("crash") {
+        Server::admits(&plan)?
+    } else {
+        Server::start(&plan)?
+    };
+    let mut done = format!("{case}:");
+    for (op, ordinal) in ops.split(',').zip(1..) {
+        done.push_str(op);
+        if matches!(op, "crash" | "older") {
+            let mut left = server.rows()?;
+            if op == "older" {
+                left.truncate(behind_last_failure(&left)?);
+            }
+            let (next, recovered) = server.leaves(&left)?;
+            recovered?;
+            model.check(&done, "Recovered", &next)?;
+            if op == "crash" && moves(&left) == moves(&next.rows()?) {
+                let bytes = left.len() == next.rows()?.len();
+                if server.whole(bytes)? != next.whole(bytes)? {
+                    return Err(format!("{done}: the run changed").into());
+                }
+            }
+            server = next;
+        } else {
+            let _served = server.apply(op, ordinal)?;
+        }
+        done.push(',');
+    }
+    Ok(())
+}
+
+#[test]
+fn a_server_that_worked_dies_too() -> TestResult {
+    let model = Model::read(include_str!("fixtures/recovery_cuts.txt"))?;
+    let dead = |op: &str| matches!(op, "crash" | "older");
+    let worked = |path: &&&str| {
+        let ops: Vec<&str> = path.split([':', ',']).skip(1).collect();
+        let first = ops.iter().position(|op| dead(op));
+        ops.last().is_some_and(|op| dead(op))
+            && first.is_some_and(|first| ops[first..].iter().any(|op| !dead(op)))
+    };
+    let paths: Vec<&str> = model.seen.keys().filter(worked).copied().collect();
+    assert_eq!(paths.len(), 390);
+    let mut wrong = Vec::new();
+    for path in paths {
+        if let Err(error) = dies_at_work(&model, path) {
+            wrong.push(format!("{path}: {error}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    Ok(())
+}
+
 #[test]
 fn recovery_cuts_replay_every_tlc_path() -> TestResult {
     let model = Model::read(include_str!("fixtures/recovery_cuts.txt"))?;
@@ -467,4 +525,30 @@ fn a_handler_that_waits_is_taken_over() -> TestResult {
 #[test]
 fn a_tenants_retry_timer_survives_a_crash() -> TestResult {
     survives("line-Later-handled-all", &["go", "fail"], false)
+}
+
+/// The checkpoint in a retry timer names the tenant of the run, and so does a row of the
+/// admission. A journal in which they differ is damaged.
+#[test]
+fn a_checkpoint_of_another_tenant_is_refused() -> TestResult {
+    let mut server = Server::start(&Arc::new(Plan::new("line-Later-handled-all")?))?;
+    for (op, ordinal) in ["go", "fail"].iter().zip(1..) {
+        let _served = server.apply(op, ordinal)?;
+    }
+    let mut rows = server.rows()?;
+    let named = rows.iter_mut().find_map(|row| match row {
+        E::TenantAdmissionEvent { tenant, .. } => Some(tenant),
+        _ => None,
+    });
+    let tenant = named.ok_or("no row names the tenant")?;
+    assert_eq!(*tenant, vb_core::ids::TenantId::new(7));
+    *tenant = vb_core::ids::TenantId::new(8);
+    let (next, recovered) = server.leaves(&rows)?;
+    let refusal = recovered.err().ok_or("the run was taken over")?.to_string();
+    assert!(
+        refusal.contains("checkpoint admission differs from durable admission"),
+        "{refusal}"
+    );
+    assert!(next.holds_nothing(Some(&rows))?);
+    Ok(())
 }

@@ -687,7 +687,7 @@ INVARIANTS
 PROPERTY Progress
 CFG
 
-check_model RecoveryCuts 10671 10671 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
+check_model RecoveryCuts 13691 13522 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
 INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside FailureIsFollowed RecoveredIsLive
@@ -1137,6 +1137,10 @@ check_mutant RecoveryCuts FencesGrow 'a restart counts its fences from the start
     's/LET s == RebuildOf(case, rows) IN/LET s == [RebuildOf(case, rows) EXCEPT !.fence = IF run.hold = "None" \/\\ run.settled \\in 1..(Passes(case) - 1) THEN 0 ELSE @] IN/'
 check_mutant RecoveryCuts EveryStepOnce 'a resume repeats the step before the refused batch' \
     's/^Resume == .*/Resume == \/\\ up \/\\ stuck \/\\ Free(run) \/\\ Commit("resume", <<Row("R", 0, 0)>> \\o Units(IF case[1] = "line" THEN 1 ELSE 0), run)/'
+check_mutant RecoveryCuts EveryStepOnce 'a plain step is left out of every run' \
+    's/^Turn(c) == (CASE c\[1\] = "loop" -> 3/Turn(c) == (CASE c[1] = "loop" -> 2/'
+check_mutant RecoveryCuts EveryStepOnce 'a group that was given up runs its steps' \
+    's/^GivenUp(c, routed) == .*/GivenUp(c, routed) == 0/'
 check_mutant RecoveryCuts GateHolds 'a restart forgets the open gate' \
     's/LET s == RebuildOf(case, rows) IN/LET s == [RebuildOf(case, rows) EXCEPT !.gate = FALSE] IN/'
 check_mutant RecoveryCuts RecoveredIsLive 'a restart loses the last result' \

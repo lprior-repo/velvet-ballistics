@@ -31,8 +31,9 @@ Rest(c) == CASE c[1] = "pair" -> IF c[2] \in {"Ask", "Late"} THEN 2 ELSE 1
 Breaks(c) == c[2] = "Break"
 Passes(c) == IF Breaks(c) THEN 0 ELSE IF c[1] \in {"loop", "pages", "chain", "pair"} THEN 2 ELSE 1
 Whole(c) == CASE c[1] = "loop" -> 14 [] c[1] = "pages" -> 12 [] c[1] = "lanes" -> 6 [] OTHER -> 5
-Tries(c) == IF c[2] \in {"Now", "Later"} THEN 2 ELSE 1
-Acts(c) == c[2] \in {"Act", "Now", "Later"}
+\* `Later3` has a try between the first and the last one.
+Tries(c) == CASE c[2] = "Later3" -> 3 [] c[2] \in {"Now", "Later"} -> 2 [] OTHER -> 1
+Acts(c) == c[2] \in {"Act", "Now", "Later", "Later3"}
 
 Cases == {
     <<"line", "Act", TRUE, "step">>, <<"line", "Now", TRUE, "all">>, <<"line", "Later", TRUE, "all">>,
@@ -49,7 +50,10 @@ Cases == {
     <<"chain", "Later", TRUE, "all">>,
     <<"pair", "Wait", FALSE, "all">>, <<"pair", "Ask", FALSE, "all">>, <<"pair", "Act", TRUE, "all">>,
     <<"pair", "Now", TRUE, "all">>, <<"pair", "Later", TRUE, "all">>, <<"pair", "Late", FALSE, "all">>,
-    <<"after", "Wait", FALSE, "step">>}
+    <<"after", "Wait", FALSE, "step">>, <<"pages", "Later3", TRUE, "all">>}
+\* In these the next server works, too, before it dies.
+Twice == {<<"line", "Act", TRUE, "step">>, <<"loop", "Now", TRUE, "all">>, <<"pages", "Later3", TRUE, "all">>,
+          <<"lanes", "Later", TRUE, "all">>, <<"pair", "Ask", FALSE, "all">>}
 
 VARIABLES case, journal, run, up, stuck, log, reply
 vars == <<case, journal, run, up, stuck, log, reply>>
@@ -148,12 +152,13 @@ Name(c) == c[1] \o "-" \o c[2] \o (IF c[3] THEN "-handled" ELSE "") \o "-" \o c[
 Phase(s) == CASE s.end # "No" -> s.end [] s.gate -> "Gate"
               [] s.hold \in {"Ticket", "Timer"} -> s.hold \o ToString(s.try) [] OTHER -> s.hold
 \* Behind a crash the replay lets both servers go on to the end by itself.
-Said == Times(Deaths) = 0 \/ log[Len(log)] \in Deaths
+MayFail == Times(Deaths) = 0 \/ (case \in Twice /\ Times(Deaths) < Crashes)
+Worked == Len(log) - (CHOOSE i \in DOMAIN log : log[i] \in Deaths)
 Show(s) == IF s.end # "No" THEN "" ELSE
            "|" \o ToString(s.charge) \o "|" \o ToString(s.fence) \o "|" \o ToString(s.out) \o "|" \o ToString(s.lanes) \o "|" \o ToString(s.attempt)
            \o "|" \o ToString(Of("R")')
 Say(op) == /\ log' = Append(log, op) /\ UNCHANGED case
-           /\ (Said /\ (Times(Deaths) = 0 \/ op \in Deaths)) =>
+           /\ (Times(Deaths) = 0 \/ op \in Deaths) =>
               PrintT("VBROW:" \o Name(case) \o ":" \o Text(log') \o "|" \o reply' \o "|" \o Phase(run') \o Show(run'))
 Commit(op, rows, s) ==
     /\ reply' = "Ok" /\ UNCHANGED up /\ stuck' = FALSE
@@ -185,13 +190,13 @@ Failed(s) == [Released(s) EXCEPT !.end = "Failed"]
 \* The failure and the start of the handler are one batch.
 Settles(op) == IF Handled THEN Commit(op, <<Row("X", run.try, 0)>>, Routed)
                ELSE Commit(op, <<Row("X", run.try, 0), Row("N", 0, 0)>>, Failed(run))
-Fail == /\ up /\ run.hold = "Ticket" /\ Times(Deaths) = 0
+Fail == /\ up /\ run.hold = "Ticket" /\ MayFail
         /\ IF run.try = Tries(case) THEN Settles("fail")
            ELSE IF case[2] = "Now"
            THEN Commit("fail", <<Row("X", run.try, 0), Row("T", run.try + 1, run.fence + 1)>>,
                        [run EXCEPT !.try = @ + 1, !.fence = @ + 1])
            ELSE Commit("fail", <<Row("X", run.try, 0), Row("D", run.try, 0)>>, [run EXCEPT !.hold = "Timer"])
-GiveUp == /\ up /\ run.hold = "Ticket" /\ run.try < Tries(case) /\ Handled /\ Times(Deaths \cup {"give-up"}) = 0
+GiveUp == /\ up /\ run.hold = "Ticket" /\ run.try < Tries(case) /\ Handled /\ MayFail /\ Times({"give-up"}) = 0
           /\ Settles("give-up")
 \* The journal refuses that batch. Nothing has happened, and the failure can be told again.
 Refused == /\ up /\ run.hold = "Ticket" /\ Handled /\ case[1] = "line" /\ Times(Deaths \cup {"give-up", "give-up!", "poke"}) = 0
@@ -228,8 +233,9 @@ TakeOver(op, rows) ==
        ELSE journal' = rows /\ run' = s
     /\ Say(op)
 Crash == /\ up /\ run.end = "No" /\ Times(Deaths) < Crashes
-         \* A second crash matters only if the server before it wrote something.
-         /\ (Times(Deaths) = 1 => log[Len(log)] \in Deaths /\ Free(run))
+         \* A second crash matters only if the server before it wrote something: by itself, or
+         \* in one or two operations.
+         /\ (Times(Deaths) = 1 => IF log[Len(log)] \in Deaths THEN Free(run) ELSE case \in Twice /\ Worked <= 2)
          /\ TakeOver("crash", journal)
 \* An older release wrote the failure first and what follows it later. It died in between.
 LastFailure == CHOOSE i \in DOMAIN journal : journal[i].k = "X" /\ \A m \in (i + 1)..Len(journal) : journal[m].k # "X"
@@ -252,9 +258,22 @@ TypeOK == /\ run.hold \in {"None", "Ticket", "Timer", "Wait", "Ask", "Late", "Op
           /\ run.end \in {"No", "Finished", "Failed", "Aside"} /\ up \in BOOLEAN /\ stuck \in BOOLEAN
 \* What a server that starts now would hold is what this one holds.
 RecoveredIsLive == run.end \in {"No", "Finished"} => Rebuild(case) = run
+\* The plain steps of a plan when nothing leaves it early, counted in the compiled plans. Each
+\* question adds the step that takes its answer, and the run goes through a handler that
+\* stands behind its step also when nothing failed.
+InThePlan(c) ==
+    LET waits == CASE c[1] \in {"loop", "pages", "chain", "pair"} -> 2 [] OTHER -> 1
+        steps == CASE c[1] = "line" -> 3 [] c[1] = "loop" -> 10 [] c[1] = "pages" -> 8 [] c[1] = "lanes" -> 11
+                   [] c[1] = "chain" -> 12 [] c[1] = "pair" -> 4 [] c[1] = "after" -> 6
+    IN steps + (IF c[2] \in {"Ask", "Late"} THEN waits ELSE 0)
+             + (IF ~c[3] \/ c[1] \in {"lanes", "chain"} THEN 0 ELSE IF c[1] = "pair" THEN 1 ELSE waits)
+\* A failure behind which the run leaves its group leaves the six steps out that were still open.
+LeftOut(c) == IF c[1] \in {"lanes", "chain"} /\ Finals > 0 THEN 6 ELSE 0
+\* The same count for the plans whose step breaks by itself.
+Broken(c) == CASE c[1] = "line" -> 5 [] c[1] = "loop" -> 14 [] c[1] = "pages" -> 12 [] c[1] = "lanes" -> 6
 \* Nothing is done twice and nothing left out, however often the server died.
 EveryStepOnce == run.end = "Finished" =>
-    /\ Of("U") = Goal(case, Passes(case), Finals)
+    /\ Of("U") = (IF case[2] = "Break" THEN Broken(case) ELSE InThePlan(case) - LeftOut(case))
     /\ Of("O") + Of("A") + Of("V") - Of("D") + Finals = Passes(case)
     /\ Of("F") = 1
 \* A try is dispatched once, and always with a larger fence than every one before it.

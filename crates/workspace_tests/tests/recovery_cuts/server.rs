@@ -328,7 +328,11 @@ impl Server {
         let phase = match (self.ticket(), timer.map(|timer| timer.kind), ask) {
             _ if self.runtime.occupancy().gates > 0 => "Gate".to_owned(),
             (Some(ticket), None, None) => format!("Ticket{}", ticket.attempt),
-            (None, Some(PendingTimerKind::Wait), None) if acts => "Timer1".to_owned(),
+            (None, Some(PendingTimerKind::Wait), None) if acts => {
+                // The step counts the try that the timer will start.
+                let next = state.action_attempts.get(state.frame.pc().as_usize());
+                format!("Timer{}", next.ok_or("tries")? - 1)
+            }
             (None, Some(PendingTimerKind::Wait), None) => "Wait".to_owned(),
             (None, Some(PendingTimerKind::Ask), Some(_)) => {
                 if self.plan.late { "Late" } else { "Ask" }.to_owned()
