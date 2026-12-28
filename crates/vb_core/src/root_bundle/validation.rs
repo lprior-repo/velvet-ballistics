@@ -27,14 +27,7 @@ fn phase1_cap_nonzero_equal(
     let checkpoint_cap = checkpoint.max_arena_entries;
     let workflow_max = u64::from(workflow.resource_contract().max_slots);
 
-    if checkpoint_cap == 0 || workflow_max == 0 {
-        return Err(OwnedRootBundleError::CapMismatch {
-            checkpoint_cap,
-            workflow_max_slots: workflow_max,
-        });
-    }
-
-    if checkpoint_cap != workflow_max {
+    if !super::bundle_limits::bound_to(checkpoint_cap, workflow_max) {
         return Err(OwnedRootBundleError::CapMismatch {
             checkpoint_cap,
             workflow_max_slots: workflow_max,
@@ -65,7 +58,7 @@ fn phase2_arena_count(
     let total = checked_arena_count(counts)?;
     let cap = u64::from(workflow.resource_contract().max_slots);
 
-    if total > cap {
+    if !super::bundle_limits::admits(total, cap) {
         return Err(OwnedRootBundleError::ArenaLimit {
             count: total,
             limit: cap,
@@ -101,17 +94,13 @@ fn compute_blob_limit(workflow_cap: u64) -> Result<u64, OwnedRootBundleError> {
             reason: "MAX_BLOB_BYTES_PER_VALUE exceeds u64".into(),
         })
     })?;
-    Ok(if workflow_cap < max {
-        workflow_cap
-    } else {
-        max
-    })
+    Ok(super::bundle_limits::blob_cap(workflow_cap, max))
 }
 
 fn validate_blob(blob: &[u8], index: usize, limit: u64) -> Result<(), OwnedRootBundleError> {
     let blob_id = convert_blob_index(index)?;
     let blob_len = convert_blob_len(blob.len())?;
-    if blob_len > limit {
+    if !super::bundle_limits::admits(blob_len, limit) {
         return Err(OwnedRootBundleError::BlobLimit {
             blob: blob_id,
             len: blob_len,

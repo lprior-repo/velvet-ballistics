@@ -48,3 +48,5 @@ mod progress;
 mod interval;
 #[path = "../../crates/vb_core/src/workflow/compile_limits.rs"]
 mod compile_limits;
+#[path = "../../crates/vb_core/src/root_bundle/bundle_limits.rs"]
+mod bundle_limits;
