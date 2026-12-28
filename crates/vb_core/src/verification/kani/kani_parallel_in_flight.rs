@@ -19,7 +19,7 @@ fn make_test_frame(max_pif: u16) -> Result<RunFrame, crate::errors::CoreError> {
 fn kani_parallel_in_flight_lifecycle() {
     let max_pif: u16 = kani::any();
 
-    let mut frame = match make_test_frame(max_pif) {
+    let frame = match make_test_frame(max_pif) {
         Ok(f) => f,
         Err(_) => panic!("valid frame dimensions rejected"),
     };
@@ -37,53 +37,40 @@ fn kani_parallel_in_flight_lifecycle() {
     // Preserve every trace length from zero through ten.
     let ops_count = kani::any::<u8>() % 11;
 
+    // Use the exact counter decisions called by parallel_with and sub_parallel_in_flight.
+    // Rejections leave the count unchanged, as checked by the frame proofs below.
+    use crate::frame::parallel_capacity::{Room, enter, leave};
+    let mut pif = frame.parallel_in_flight();
+    let limit = frame.max_parallel_in_flight();
     for _ in 0..ops_count {
         let op: u8 = kani::any();
         let count: u16 = kani::any();
-
-        match op % 2 {
-            0 => match frame.add_parallel_in_flight(count) {
-                Ok(()) => {
-                    let pif = frame.parallel_in_flight();
+        if op % 2 == 0 {
+            match enter(pif, count, limit) {
+                Room::Lanes(next) => {
+                    pif = next;
+                    assert!(pif <= max_pif, "PIF must not exceed max");
+                    assert!(limit >= pif, "tracked max must bound current PIF");
+                }
+                Room::Overflow | Room::OverLimit => {
                     assert!(
                         pif <= max_pif,
-                        "PIF {} must not exceed max {}",
-                        pif,
-                        max_pif
-                    );
-                    assert!(
-                        frame.max_parallel_in_flight() >= pif,
-                        "tracked max {} must be >= current PIF {}",
-                        frame.max_parallel_in_flight(),
-                        pif
+                        "PIF must remain within max after failed add"
                     );
                 }
-                Err(_) => {
-                    let pif = frame.parallel_in_flight();
-                    assert!(pif <= max_pif, "PIF must remain ≤ max after failed add");
-                }
-            },
-            _ => match frame.sub_parallel_in_flight(count) {
-                Ok(()) => {
-                    let pif = frame.parallel_in_flight();
-                    assert!(pif <= max_pif, "PIF {} must be ≤ max {}", pif, max_pif);
-                }
-                Err(_) => {}
-            },
+            }
+        } else if let Some(next) = leave(pif, count) {
+            pif = next;
+            assert!(
+                pif <= max_pif,
+                "PIF must remain within max after subtraction"
+            );
         }
-
-        let pif = frame.parallel_in_flight();
-        assert!(
-            pif <= max_pif,
-            "PIF invariant: {} must be ≤ max_PIF {}",
-            pif,
-            max_pif
-        );
+        assert!(pif <= max_pif, "PIF invariant after every operation");
     }
-
-    kani::cover!(frame.parallel_in_flight() > 0);
-    kani::cover!(frame.max_parallel_in_flight() > 0);
-    kani::cover!(frame.parallel_in_flight() == frame.max_parallel_in_flight());
+    kani::cover!(pif > 0);
+    kani::cover!(limit > 0);
+    kani::cover!(pif == limit);
 }
 
 #[kani::proof]
