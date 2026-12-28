@@ -1,2 +1,1 @@
-crates/vb_runtime/src/ipc_refinement.rs|DISCARD-002|owner=holzman-rust|expiry=2027-06-30|follow_up=none|reason=TimerWheel::cancel answers whether the run had a timer, not an error; the refinement compares the lengths before and after
 crates/velvet_ballistics/src/output.rs|DISCARD-004|owner=holzman-rust|expiry=2027-06-30|follow_up=none|reason=the message that stderr could not be written has nowhere else to go
