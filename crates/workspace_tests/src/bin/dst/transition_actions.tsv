@@ -39,6 +39,7 @@ RecoveryFrameHydration	ConsumeEvent
 RecoveryInventory	Classify
 RecoveryReplay	Write
 RegisteredDelivery	Service
+ReplayHistory	Advance
 ReplayOrder	Extend
 ResumeBoundary	ResumeDriveRefusal
 RetryAttemptRecovery	Recover
