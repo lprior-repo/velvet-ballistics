@@ -1,12 +1,12 @@
 #[test]
-fn drive_state_at_timer_entry_limit_suspends_on_wait_until() {
+fn drive_state_at_timer_entry_limit_suspends_on_wait_until() -> Result<(), String> {
     let Some(workflow) = timer_wait_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(721);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -18,17 +18,18 @@ fn drive_state_at_timer_entry_limit_suspends_on_wait_until() {
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_when_ask_timer_exceeds_admitted_limit() {
+fn drive_state_fails_when_ask_timer_exceeds_admitted_limit() -> Result<(), String> {
     let Some(workflow) = timer_ask_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(722);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -46,20 +47,22 @@ fn drive_state_fails_when_ask_timer_exceeds_admitted_limit() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_without_admitted_budget_ignores_timer_counts() {
+fn drive_state_without_admitted_budget_ignores_timer_counts() -> Result<(), String> {
     let Some(workflow) = timer_wait_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(723);
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    Ok(())
 }
 fn incident_budget(max_incident_emissions: u64) -> AggregateResourceBudget {
     AggregateResourceBudget {
@@ -120,9 +123,9 @@ fn incident_state(
 }
 
 #[test]
-fn drive_state_within_incident_limit_issues_action() {
+fn drive_state_within_incident_limit_issues_action() -> Result<(), String> {
     let Some(mut state) = incident_state(750, 10, 0) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -130,12 +133,13 @@ fn drive_state_within_incident_limit_issues_action() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_when_executed_steps_exceed_incident_limit() {
+fn drive_state_fails_when_executed_steps_exceed_incident_limit() -> Result<(), String> {
     let Some(mut state) = incident_state(751, 2, 3) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -146,12 +150,13 @@ fn drive_state_fails_when_executed_steps_exceed_incident_limit() {
             limit: 2,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_on_exceeded_incidents_without_new_steps() {
+fn drive_state_fails_on_exceeded_incidents_without_new_steps() -> Result<(), String> {
     let Some(mut state) = incident_state(752, 2, 3) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 0, 0, &mut evidence);
@@ -162,17 +167,18 @@ fn drive_state_fails_on_exceeded_incidents_without_new_steps() {
             limit: 2,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_ignores_incident_check_without_budget() {
+fn drive_state_ignores_incident_check_without_budget() -> Result<(), String> {
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(753);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let _ = state.frame.write_slot(SlotIdx::ZERO, SlotValue::I64(0));
     state.action_contracts =
@@ -192,6 +198,7 @@ fn drive_state_ignores_incident_check_without_budget() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 fn retry_budget(max_retries_per_action: u16) -> AggregateResourceBudget {
     AggregateResourceBudget {
@@ -252,9 +259,9 @@ fn retry_state(
 }
 
 #[test]
-fn drive_state_first_attempt_within_zero_retry_limit_issues_action() {
+fn drive_state_first_attempt_within_zero_retry_limit_issues_action() -> Result<(), String> {
     let Some(mut state) = retry_state(740, 0, 0) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -262,12 +269,13 @@ fn drive_state_first_attempt_within_zero_retry_limit_issues_action() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_retry_limit_issues_action() {
+fn drive_state_at_retry_limit_issues_action() -> Result<(), String> {
     let Some(mut state) = retry_state(741, 1, 2) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -275,12 +283,13 @@ fn drive_state_at_retry_limit_issues_action() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_when_recorded_retries_exceed_admitted_limit() {
+fn drive_state_fails_when_recorded_retries_exceed_admitted_limit() -> Result<(), String> {
     let Some(mut state) = retry_state(742, 1, 3) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -291,12 +300,13 @@ fn drive_state_fails_when_recorded_retries_exceed_admitted_limit() {
             limit: 1,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_on_recorded_retries_without_new_issue() {
+fn drive_state_fails_on_recorded_retries_without_new_issue() -> Result<(), String> {
     let Some(mut state) = retry_state(743, 0, 2) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 0, 0, &mut evidence);
@@ -307,17 +317,18 @@ fn drive_state_fails_on_recorded_retries_without_new_issue() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_ignores_retry_check_without_budget() {
+fn drive_state_ignores_retry_check_without_budget() -> Result<(), String> {
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(744);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let _ = state.frame.write_slot(SlotIdx::ZERO, SlotValue::I64(0));
     state.action_contracts =
@@ -337,6 +348,7 @@ fn drive_state_ignores_retry_check_without_budget() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 fn ticket_budget(max_action_tickets: u32) -> AggregateResourceBudget {
     AggregateResourceBudget {
@@ -397,9 +409,9 @@ fn ticket_state(
 }
 
 #[test]
-fn drive_state_fails_when_action_tickets_exceed_admitted_limit() {
+fn drive_state_fails_when_action_tickets_exceed_admitted_limit() -> Result<(), String> {
     let Some(mut state) = ticket_state(730, 0, 0) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -410,12 +422,13 @@ fn drive_state_fails_when_action_tickets_exceed_admitted_limit() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_action_ticket_limit_issues_action() {
+fn drive_state_at_action_ticket_limit_issues_action() -> Result<(), String> {
     let Some(mut state) = ticket_state(731, 1, 0) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -423,12 +436,13 @@ fn drive_state_at_action_ticket_limit_issues_action() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_retry_of_same_action_does_not_count_again() {
+fn drive_state_retry_of_same_action_does_not_count_again() -> Result<(), String> {
     let Some(mut state) = ticket_state(732, 1, 3) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -436,12 +450,13 @@ fn drive_state_retry_of_same_action_does_not_count_again() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_on_recorded_tickets_without_new_issue() {
+fn drive_state_fails_on_recorded_tickets_without_new_issue() -> Result<(), String> {
     let Some(mut state) = ticket_state(733, 0, 2) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 0, 0, &mut evidence);
@@ -452,17 +467,18 @@ fn drive_state_fails_on_recorded_tickets_without_new_issue() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_ignores_ticket_check_without_budget() {
+fn drive_state_ignores_ticket_check_without_budget() -> Result<(), String> {
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(734);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let _ = state.frame.write_slot(SlotIdx::ZERO, SlotValue::I64(0));
     state.action_contracts =
@@ -479,6 +495,7 @@ fn drive_state_ignores_ticket_check_without_budget() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 fn cost_budget(max_cost_units: u64) -> AggregateResourceBudget {
     AggregateResourceBudget {
@@ -539,9 +556,9 @@ fn cost_state(
 }
 
 #[test]
-fn drive_state_fails_when_cost_units_exceed_admitted_limit() {
+fn drive_state_fails_when_cost_units_exceed_admitted_limit() -> Result<(), String> {
     let Some(mut state) = cost_state(720, 0, 0) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -552,12 +569,13 @@ fn drive_state_fails_when_cost_units_exceed_admitted_limit() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_cost_unit_limit_issues_action() {
+fn drive_state_at_cost_unit_limit_issues_action() -> Result<(), String> {
     let Some(mut state) = cost_state(721, 1, 0) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -566,12 +584,13 @@ fn drive_state_at_cost_unit_limit_issues_action() {
         Ok(RuntimeSignal::AwaitingAction(ticket))
             if ticket.step == StepIdx::ZERO && ticket.attempt == 1
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_when_recorded_tickets_exceed_limit() {
+fn drive_state_fails_when_recorded_tickets_exceed_limit() -> Result<(), String> {
     let Some(mut state) = cost_state(722, 1, 2) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -582,12 +601,13 @@ fn drive_state_fails_when_recorded_tickets_exceed_limit() {
             limit: 1,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_cost_unit_limit_with_recorded_ticket_issues_action() {
+fn drive_state_at_cost_unit_limit_with_recorded_ticket_issues_action() -> Result<(), String> {
     let Some(mut state) = cost_state(723, 1, 1) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
@@ -596,17 +616,18 @@ fn drive_state_at_cost_unit_limit_with_recorded_ticket_issues_action() {
         Ok(RuntimeSignal::AwaitingAction(ticket))
             if ticket.step == StepIdx::ZERO && ticket.attempt == 1
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_ignores_cost_check_without_budget() {
+fn drive_state_ignores_cost_check_without_budget() -> Result<(), String> {
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(724);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let _ = state.frame.write_slot(SlotIdx::ZERO, SlotValue::I64(0));
     state.action_contracts =
@@ -623,6 +644,7 @@ fn drive_state_ignores_cost_check_without_budget() {
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
+    Ok(())
 }
 fn suspension_budget(
     max_open_gates: u32,
@@ -714,14 +736,14 @@ fn wait_event_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 }
 
 #[test]
-fn drive_state_fails_when_open_gates_exceed_admitted_limit() {
+fn drive_state_fails_when_open_gates_exceed_admitted_limit() -> Result<(), String> {
     let Some(workflow) = ask_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(710);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -739,17 +761,18 @@ fn drive_state_fails_when_open_gates_exceed_admitted_limit() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_open_gate_limit_suspends_on_ask() {
+fn drive_state_at_open_gate_limit_suspends_on_ask() -> Result<(), String> {
     let Some(workflow) = ask_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(711);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -761,17 +784,18 @@ fn drive_state_at_open_gate_limit_suspends_on_ask() {
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_when_manual_gate_pushes_open_gates_over_limit() {
+fn drive_state_fails_when_manual_gate_pushes_open_gates_over_limit() -> Result<(), String> {
     let Some(workflow) = ask_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(725);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -789,17 +813,18 @@ fn drive_state_fails_when_manual_gate_pushes_open_gates_over_limit() {
             limit: 1,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_combined_open_gate_limit_suspends_on_ask() {
+fn drive_state_at_combined_open_gate_limit_suspends_on_ask() -> Result<(), String> {
     let Some(workflow) = ask_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(726);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -811,17 +836,18 @@ fn drive_state_at_combined_open_gate_limit_suspends_on_ask() {
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 1, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_when_manual_gates_alone_exceed_limit() {
+fn drive_state_fails_when_manual_gates_alone_exceed_limit() -> Result<(), String> {
     let Some(workflow) = tiny_journal_finished_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(727);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -839,17 +865,18 @@ fn drive_state_fails_when_manual_gates_alone_exceed_limit() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_fails_when_signal_subscriptions_exceed_admitted_limit() {
+fn drive_state_fails_when_signal_subscriptions_exceed_admitted_limit() -> Result<(), String> {
     let Some(workflow) = wait_event_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(712);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -867,17 +894,18 @@ fn drive_state_fails_when_signal_subscriptions_exceed_admitted_limit() {
             limit: 0,
         }))
     ));
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_signal_subscription_limit_suspends_on_wait_event() {
+fn drive_state_at_signal_subscription_limit_suspends_on_wait_event() -> Result<(), String> {
     let Some(workflow) = wait_event_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(713);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -889,17 +917,18 @@ fn drive_state_at_signal_subscription_limit_suspends_on_wait_event() {
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    Ok(())
 }
 
 #[test]
-fn drive_state_timer_wait_is_not_a_signal_subscription() {
+fn drive_state_timer_wait_is_not_a_signal_subscription() -> Result<(), String> {
     let Some(workflow) = wait_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(714);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -911,20 +940,22 @@ fn drive_state_timer_wait_is_not_a_signal_subscription() {
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    Ok(())
 }
 
 #[test]
-fn drive_state_without_admitted_budget_ignores_suspension_counts() {
+fn drive_state_without_admitted_budget_ignores_suspension_counts() -> Result<(), String> {
     let Some(workflow) = ask_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(715);
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
+    Ok(())
 }
 fn value_store_budget(max_value_store_entries: u64) -> AggregateResourceBudget {
     AggregateResourceBudget {
@@ -1006,14 +1037,14 @@ fn value_store_budget_workflow() -> Option<vb_core::workflow::CompiledWorkflow> 
 }
 
 #[test]
-fn drive_state_fails_when_value_store_entries_exceed_admitted_limit() {
+fn drive_state_fails_when_value_store_entries_exceed_admitted_limit() -> Result<(), String> {
     let Some(workflow) = value_store_budget_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(702);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -1032,17 +1063,18 @@ fn drive_state_fails_when_value_store_entries_exceed_admitted_limit() {
         }))
     ));
     assert_eq!(state.store.total_arena_count(), 1);
+    Ok(())
 }
 
 #[test]
-fn drive_state_at_value_store_limit_drives_to_finish() {
+fn drive_state_at_value_store_limit_drives_to_finish() -> Result<(), String> {
     let Some(workflow) = value_store_budget_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(703);
     let digest = workflow.digest();
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     state.admission = Some(RunAdmission::with_budget(
         digest,
@@ -1055,21 +1087,23 @@ fn drive_state_at_value_store_limit_drives_to_finish() {
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::Finished(_))));
     assert_eq!(state.store.total_arena_count(), 1);
+    Ok(())
 }
 
 #[test]
-fn drive_state_without_admitted_budget_ignores_value_store_count() {
+fn drive_state_without_admitted_budget_ignores_value_store_count() -> Result<(), String> {
     let Some(workflow) = value_store_budget_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let run = RunId::new(704);
     let Some(mut state) = crate::shard::helpers::make_run_state(workflow, run) else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
     assert!(matches!(result, Ok(RuntimeSignal::Finished(_))));
     assert_eq!(state.store.total_arena_count(), 1);
+    Ok(())
 }
 fn gather_items_budget(max_gather_items: u32) -> AggregateResourceBudget {
     AggregateResourceBudget {

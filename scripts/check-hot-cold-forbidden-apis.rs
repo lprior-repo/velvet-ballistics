@@ -1,26 +1,21 @@
+mod check_hot_cold_driver;
+mod check_test_ownership;
+mod gate_fixture;
+mod production_graph;
+
+use check_test_ownership::{Token, lexer_tokens};
+use production_graph::Source;
 use std::collections::BTreeSet;
 use std::fs;
-use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const HOT_CRATES: &[&str] = &["vb_core", "vb_runtime", "vb_storage", "vb_ipc"];
-const COLD_MARKERS: &[&str] = &[
-    "diagnostic",
-    "diagnostics",
-    "fixture",
-    "fixtures",
-    "harness",
-    "kani",
-    "loom",
-    "proof",
-    "property",
-    "proptest",
-    "proptests",
-    "support",
-    "test_util",
-    "tests",
-    "verification",
-];
+const COLD_MARKERS: &[&str] = &["diagnostic", "diagnostics"];
+const MAPS: &[&str] = &["HashMap", "BTreeMap", "IndexMap"];
+const CHANNELS: &[&str] = &["channel", "unbounded_channel", "unbounded"];
+const CHANNEL_MODULES: &[&str] = &["mpsc", "crossbeam_channel", "flume", "async_channel"];
+/// A key behind one of these is compared like the string itself.
+const POINTERS: &[&str] = &["Arc", "Rc", "Box", "Cow"];
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct Finding {
@@ -30,98 +25,97 @@ struct Finding {
     text: String,
 }
 
-fn without_comment(line: &str) -> &str {
-    line.split_once("//").map_or(line, |(prefix, _comment)| prefix)
-}
-
-fn compact(line: &str) -> String {
-    line.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn remove_spaces(line: &str) -> String {
-    line.chars().filter(|ch| !ch.is_whitespace()).collect()
-}
-
 fn is_cold_path(path: &str) -> bool {
     path.split(['/', '.', '_', '-'])
-        .any(|token| COLD_MARKERS.iter().any(|marker| token == *marker))
+        .any(|token| COLD_MARKERS.contains(&token))
 }
 
-fn line_has_string_map(line: &str) -> bool {
-    let normalized = remove_spaces(line);
-    [
-        "HashMap<String",
-        "HashMap<&str",
-        "BTreeMap<String",
-        "BTreeMap<&str",
-        "IndexMap<String",
-        "IndexMap<&str",
-    ]
-    .iter()
-    .any(|needle| normalized.contains(needle))
-}
-
-fn classify_line(rel_path: &str, line_no: usize, raw_line: &str) -> Vec<Finding> {
-    let stripped = without_comment(raw_line).trim();
-    if stripped.is_empty() || stripped.starts_with('#') || stripped.starts_with("use ") {
-        return Vec::new();
+/// The class of the forbidden API whose use starts at this token.
+fn class_at(tokens: &[Token], index: usize) -> Option<&'static str> {
+    let word = |at: usize| tokens.get(at).map_or("", |token| token.text.as_str());
+    let next = |by: usize| word(index.saturating_add(by));
+    match word(index) {
+        "print" | "println" | "eprint" | "eprintln" if next(1) == "!" => Some("FORMAT-PRINT-001"),
+        "stdout" | "stderr" if next(1) == "(" => Some("FORMAT-PRINT-001"),
+        "dbg" if next(1) == "!" => Some("FORMAT-DBG-001"),
+        "serde_json" => Some("FORMAT-JSON-001"),
+        "serde_saphyr" | "saphyr" | "saphyr_parser" => Some("FORMAT-YAML-001"),
+        map if MAPS.contains(&map) && string_key(tokens, index) => Some("MAP-STRING-001"),
+        // Behind `use mpsc::*` or `use mpsc as pipe` the name of the module is not at the call.
+        name if CHANNEL_MODULES.contains(&name)
+            && (next(1) == "as" || (next(1), next(3)) == (":", "*")) =>
+        {
+            Some("CHANNEL-UNBOUNDED-001")
+        }
+        name if CHANNELS.contains(&name) && names_channel(tokens, index) => {
+            Some("CHANNEL-UNBOUNDED-001")
+        }
+        _ => None,
     }
-    let text = compact(stripped);
-    let checks = [
-        ("FORMAT-PRINT-001", stripped.contains("println!(") || stripped.contains("eprintln!(")),
-        ("FORMAT-DBG-001", stripped.contains("dbg!(")),
-        (
-            "FORMAT-JSON-001",
-            stripped.contains("serde_json") || stripped.contains("serde_json::Value"),
-        ),
-        (
-            "FORMAT-YAML-001",
-            stripped.contains("serde_saphyr") || stripped.contains("saphyr::") || stripped.contains(" saphyr"),
-        ),
-        ("MAP-STRING-001", line_has_string_map(stripped)),
-        (
-            "CHANNEL-UNBOUNDED-001",
-            stripped.contains("std::sync::mpsc::channel(")
-                || stripped.contains("mpsc::channel(")
-                || stripped.contains("unbounded_channel(")
-                || stripped.contains("crossbeam_channel::unbounded("),
-        ),
-    ];
+}
 
-    checks
-        .into_iter()
-        .filter_map(|(class_id, matched)| {
-            matched.then(|| Finding {
+/// `HashMap<String, _>`, `HashMap::<&'a str, _>` or `HashMap<std::sync::Arc<str>, _>`.
+fn string_key(tokens: &[Token], index: usize) -> bool {
+    let words = tokens.iter().map(|token| token.text.as_str());
+    let mut key = words
+        .skip(index.saturating_add(1))
+        .skip_while(|text| *text == ":");
+    if key.next() != Some("<") {
+        return false;
+    }
+    let mut kept = Vec::new();
+    for text in key.take_while(|text| *text != ",").take(32) {
+        match text {
+            ":" => drop(kept.pop()),
+            "&" | "<" | ">" | "'" => {}
+            text if POINTERS.contains(&text) => {}
+            text => kept.push(text),
+        }
+    }
+    matches!(kept.as_slice(), [.., "String" | "str"])
+        && kept
+            .iter()
+            .rev()
+            .skip(1)
+            .all(|text| text.len() == 1 || *text == "static")
+}
+
+/// The name belongs to a channel module, in a path or in the braces of an import.
+fn names_channel(tokens: &[Token], index: usize) -> bool {
+    let before = tokens.get(..index).unwrap_or_default();
+    let path = before.iter().rev().take_while(|token| {
+        !matches!(
+            token.text.as_str(),
+            ";" | "}" | "(" | ")" | "=" | "." | "fn"
+        )
+    });
+    path.map(|token| token.text.as_str())
+        .any(|text| CHANNEL_MODULES.contains(&text))
+}
+
+fn findings(rel_path: &str, source: &Source) -> Vec<Finding> {
+    let tokens = lexer_tokens(&source.text);
+    let mut seen = BTreeSet::new();
+    for (index, token) in tokens.iter().enumerate() {
+        if source.is_test(token.start) {
+            continue;
+        }
+        if let Some(class_id) = class_at(&tokens, index) {
+            let line_no = source.line(token.start);
+            let line = source
+                .text
+                .lines()
+                .nth(line_no.saturating_sub(1))
+                .unwrap_or_default();
+            seen.insert(Finding {
                 rel_path: rel_path.to_owned(),
                 line_no,
                 class_id,
-                text: text.clone(),
-            })
-        })
-        .collect()
-}
-
-fn rust_files(root: &Path) -> io::Result<Vec<PathBuf>> {
-    if !root.exists() {
-        return Ok(Vec::new());
-    }
-    fs::read_dir(root)?.try_fold(Vec::new(), |mut acc, entry| {
-        let path = entry?.path();
-        if path.is_dir() {
-            acc.extend(rust_files(&path)?);
-        } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
-            acc.push(path);
+                text: line.split_whitespace().collect::<Vec<_>>().join(" "),
+            });
         }
-        Ok(acc)
-    })
-}
-
-fn hot_sources(root: &Path) -> io::Result<Vec<PathBuf>> {
-    HOT_CRATES.iter().try_fold(Vec::new(), |mut acc, crate_name| {
-        let src = root.join("crates").join(crate_name).join("src");
-        acc.extend(rust_files(&src)?);
-        Ok(acc)
-    })
+    }
+    seen.into_iter().collect()
 }
 
 fn load_allow_file(root: &Path) -> Result<BTreeSet<(String, String)>, String> {
@@ -172,62 +166,46 @@ fn load_allow_file(root: &Path) -> Result<BTreeSet<(String, String)>, String> {
         })
 }
 
-fn scan(root: &Path) -> Result<(Vec<String>, Vec<Finding>, Vec<Finding>), String> {
-    let allowed = load_allow_file(root)?;
-    let sources = hot_sources(root).map_err(|error| format!("hot source scan failed: {error}"))?;
-    sources.into_iter().try_fold(
-        (Vec::new(), Vec::new(), Vec::new()),
-        |(mut classified, mut violations, mut justified), source| {
-            let rel_path = source
-                .strip_prefix(root)
-                .map_or_else(|_| source.display().to_string(), |path| path.display().to_string());
-            let cold = is_cold_path(&rel_path);
-            classified.push(format!("ClassifiedPath|{}|{}", if cold { "cold" } else { "hot" }, rel_path));
-            if cold {
-                return Ok((classified, violations, justified));
-            }
-            let text = fs::read_to_string(&source)
-                .map_err(|error| format!("{}: unreadable: {error}", source.display()))?;
-            let mut cfg_test_pending = false;
-            let mut test_depth = 0_i32;
-            text.lines().enumerate().for_each(|(index, line)| {
-                let trimmed = line.trim();
-                if test_depth > 0 {
-                    test_depth += line.matches('{').count() as i32;
-                    test_depth -= line.matches('}').count() as i32;
-                    return;
-                }
-                if trimmed.starts_with("#[cfg(test)]") {
-                    cfg_test_pending = true;
-                    return;
-                }
-                if cfg_test_pending && trimmed.contains("mod ") {
-                    test_depth = line.matches('{').count() as i32 - line.matches('}').count() as i32;
-                    if test_depth <= 0 {
-                        test_depth = 1;
-                    }
-                    cfg_test_pending = false;
-                    return;
-                }
-                if !trimmed.is_empty() && !trimmed.starts_with('#') {
-                    cfg_test_pending = false;
-                }
-                classify_line(&rel_path, index.saturating_add(1), line)
-                    .into_iter()
-                    .for_each(|finding| {
-                        if allowed.contains(&(finding.rel_path.clone(), finding.class_id.to_owned())) {
-                            justified.push(finding);
-                        } else {
-                            violations.push(finding);
-                        }
-                    });
-            });
-            Ok((classified, violations, justified))
-        },
-    )
+struct Scan {
+    classified: Vec<String>,
+    violations: Vec<Finding>,
+    justified: Vec<Finding>,
 }
 
-mod check_hot_cold_driver;
+fn scan(root: &Path) -> Result<Scan, String> {
+    let allowed = load_allow_file(root)?;
+    let graph = production_graph::load(root)?;
+    let mut out = Scan {
+        classified: Vec::new(),
+        violations: Vec::new(),
+        justified: Vec::new(),
+    };
+    for crate_name in HOT_CRATES {
+        let mut hot = 0usize;
+        for (path, source) in graph
+            .production
+            .iter()
+            .filter(|(_, source)| source.crates.contains(*crate_name))
+        {
+            if is_cold_path(path) {
+                out.classified.push(format!("ClassifiedPath|cold|{path}"));
+                continue;
+            }
+            hot = hot.saturating_add(1);
+            out.classified.push(format!("ClassifiedPath|hot|{path}"));
+            let (justified, violations): (Vec<_>, Vec<_>) =
+                findings(path, source).into_iter().partition(|found| {
+                    allowed.contains(&(found.rel_path.clone(), found.class_id.to_owned()))
+                });
+            out.justified.extend(justified);
+            out.violations.extend(violations);
+        }
+        if hot == 0 {
+            return Err(format!("hot crate {crate_name} has no production source"));
+        }
+    }
+    Ok(out)
+}
 
 fn main() {
     std::process::exit(check_hot_cold_driver::run());

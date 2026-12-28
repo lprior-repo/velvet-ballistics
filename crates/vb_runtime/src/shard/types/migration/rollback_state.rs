@@ -1,4 +1,5 @@
 use super::custody_stage::{Accept, MigrationCustody, TransferProgress};
+use super::index_plan::move_kernel;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RollbackPhase {
@@ -18,9 +19,7 @@ impl MigrationRollback {
         target: &MigrationCustody<T>,
         original_target_len: usize,
     ) -> Option<Self> {
-        if original_target_len > target.len() {
-            return None;
-        }
+        move_kernel::to_give_back(target.len(), original_target_len)?;
         Some(Self {
             phase: RollbackPhase::TargetPrefix,
             target_original_remaining: original_target_len,

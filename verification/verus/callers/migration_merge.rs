@@ -2,6 +2,7 @@ const CALLS: [&str; 2] = ["merge_kernel::merge", "merge_kernel::queues_fit"];
 
 #[path = "crates/vb_runtime/src/shard/types/migration/index_plan.rs"]
 mod index_plan {
+
 pub(crate) fn plan_migration_run_counts(
     run: RunId,
     target: MigrationRunCounts,
@@ -32,5 +33,4 @@ pub(crate) fn check_migration_queue_capacity(
         Err(RuntimeError::QueueFull)
     }
 }
-
 }

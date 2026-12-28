@@ -139,9 +139,9 @@ fn durable_checkpoint(
         return Err(checkpoint_mismatch());
     };
     let checkpoint = decode_durable_checkpoint(payload, payload_digest)?;
-    validate_retry_checkpoint_attempt(run, durable_run, *attempt, &checkpoint)?;
-    validate_checkpoint_prior_position(&checkpoint, seq)?;
-    validate_preceding_failure(events, run, &checkpoint)?;
+    let row = (*durable_run, *attempt, seq.get());
+    let (claim, record) = checkpoint_record(events, run, row, &checkpoint);
+    require_place(retry_recovery::checkpoint_place::belongs(claim, record))?;
     if checkpoint.retry_step != *step {
         return Err(checkpoint_mismatch());
     }

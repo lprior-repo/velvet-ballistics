@@ -172,7 +172,7 @@ fn dispatch_cut(attempt: u16, cut: &'static str) -> Case<Vec<String>> {
     if cut == "Orphan" {
         db.append_strict(&offer.batch[0])?;
     }
-    drop(db);
+    crate::runtime::power::lose(dir.path(), db)?;
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
     let mut runtime = open_runtime(StorageRuntimeJournal::shared_strict(db.clone()))?;
     rows.push(offer.observe(

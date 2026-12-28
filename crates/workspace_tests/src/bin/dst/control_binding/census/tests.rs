@@ -216,6 +216,8 @@ fn writes_through_a_shared_borrow_are_seen() {
         "fn delete_events(&self, run: RunId) { self.events.remove(run); }",
         "fn put(&self, key: Key) { self.headers.insert(key, 1)?; }",
         "fn commit(self) { self.batch.commit() }",
+        "fn commit_batch(journal: &Journal, batch: B) { journal.disk.commit_synced(batch)?; }",
+        "fn persist_strict(&self) { self.disk.sync(&self.database)?; }",
         "fn close(&self) { let mut state = self.state.lock()?; state.shutdown = true; }",
         "fn count(&self) { self.total.fetch_add(1, Relaxed); }",
         "fn stage(batch: WriteBatch) { helper(batch) }",

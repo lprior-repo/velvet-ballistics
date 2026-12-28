@@ -1,4 +1,3 @@
-
 #[test]
 fn resolve_contract_returns_unknown_action_for_empty_contracts() {
     let contracts: Vec<vb_core::action::ActionContract> = Vec::new();
@@ -13,9 +12,8 @@ fn resolve_contract_returns_unknown_action_for_empty_contracts() {
     );
 }
 
-
 #[test]
-fn drive_deterministic_budget_zero_returns_step_budget_exhausted() {
+fn drive_deterministic_budget_zero_returns_step_budget_exhausted() -> Result<(), String> {
     let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
     let parts = vb_core::workflow::WorkflowParts {
         semantic_source_identity: None,
@@ -35,11 +33,11 @@ fn drive_deterministic_budget_zero_returns_step_budget_exhausted() {
     };
     let workflow = match CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let mut run = match RunFrame::new(RunId::new(1), StepIdx::new(0), 4, 2) {
         Ok(f) => f,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(0);
@@ -58,5 +56,5 @@ fn drive_deterministic_budget_zero_returns_step_budget_exhausted() {
         1,
     );
     assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
+    Ok(())
 }
-

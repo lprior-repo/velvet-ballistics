@@ -920,7 +920,7 @@ verus_registry:
     production: crates/vb_storage/src/recovery/types/unsupported.rs
 
   - id: PO-VERUS-037
-    description: "The shipping five-tag join is the least upper bound, with Clean as identity and TimeDependent as top (VB-CORE-TAINT-001 through 005)."
+    description: "The shipping five-tag join is the least upper bound, with Clean as identity and Secret as top (VB-CORE-TAINT-001 through 005)."
     verus: verification/verus/taint_lattice.rs
     production: crates/vb_core/src/value/taint.rs
 
@@ -1125,7 +1125,7 @@ verus_registry:
     production: crates/vb_core/src/action/key_round.rs
 
   - id: PO-VERUS-099
-    description: "Every dispatch of an action is counted once: a pass of a loop is a ticket, a retry is a cost, and a restored ticket is neither"
+    description: "Every dispatch of an action is counted once, in any mixture of retries, passes of a loop and handlers: a call is a ticket, a retry is a cost, and a restored ticket is neither"
     verus: verification/verus/issued_actions.rs
     production: crates/vb_runtime/src/shard/issued.rs
 
@@ -1190,7 +1190,7 @@ verus_registry:
     production: crates/vb_runtime/src/recovery/full/step_charge.rs
 
   - id: PO-VERUS-087
-    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done"
+    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done, whatever the plan gives as the body of a wrapper. When the rows are a real beginning of the handler's history up to its open question, the answer is that step and not nothing."
     verus: verification/verus/handler_reach.rs
     production: crates/vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs
 
@@ -1363,6 +1363,101 @@ verus_registry:
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs
     production: crates/vb_ipc/src/frame_size.rs
+
+  - id: PO-VERUS-130
+    description: "Under any order of arming, waiting, deliveries and answers a timer acts at most once, not before its own deadline, and never for an arming that was replaced or removed"
+    verus: verification/verus/timer_fire.rs
+    production: crates/vb_runtime/src/shard/helpers/timer_fire.rs
+
+  - id: PO-VERUS-131
+    description: "An action that keeps failing runs as often as its limit allows at most, and then its failure goes to the handler of the step or ends the run, never both or neither"
+    verus: verification/verus/failure_route.rs
+    production: crates/vb_runtime/src/shard/helpers/failure_route.rs
+
+  - id: PO-VERUS-132
+    description: "The outputs of a run take no more bytes than the tightest limit for each, whatever the workers report about them"
+    verus: verification/verus/completion_fit.rs
+    production: crates/vb_runtime/src/shard/helpers/completion_fit.rs
+
+  - id: PO-VERUS-133
+    description: "Once a secret goes into an action, no chain of accepted results brings out a value that is called free of it"
+    verus: verification/verus/completion_taint.rs
+    production: crates/vb_core/src/value/taint.rs
+
+  - id: PO-VERUS-134
+    description: "A retry checkpoint starts one retry at most, and that retry is the attempt after the one that failed right before it"
+    verus: verification/verus/checkpoint_place.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs
+
+  - id: PO-VERUS-135
+    description: "A gate is settled once at most, by an answer of its own run, not from the future, of the person it was handed to last"
+    verus: verification/verus/gate_answer.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_answer.rs
+
+  - id: PO-VERUS-136
+    description: "A run never has a gate beside a wait or a question, and whatever gates the live rules open are opened again after a crash at any row"
+    verus: verification/verus/gate_pause.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_pause.rs
+
+  - id: PO-VERUS-137
+    description: "A run number is charged once for each life, never while an earlier life is still owned"
+    verus: verification/verus/run_place.rs
+    production: crates/vb_runtime/src/shard/helpers/run_place.rs
+
+  - id: PO-VERUS-138
+    description: "When waiting commands move to another shard, each is in exactly one queue wherever the move stops: all have moved, or both queues have what they had"
+    verus: verification/verus/move_kernel.rs
+    production: crates/vb_runtime/src/shard/types/migration/move_kernel.rs
+
+  - id: PO-VERUS-139
+    description: "A run is activated only from an acceptance, one admission and at most one row of each other kind, numbered from zero without a gap, with a time origin exactly when its budget needs one"
+    verus: verification/verus/prefix_order.rs
+    production: crates/vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs
+
+  - id: PO-VERUS-140
+    description: "An action that has a gate runs only on a grant of that gate, with its approval shown and in the journal exactly once"
+    verus: verification/verus/grant_route.rs
+    production: crates/vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs
+
+  - id: PO-VERUS-141
+    description: "A run that has work is driven after at most as many turns as runs stand before it, whatever the other runs do, and a run at rest is not driven"
+    verus: verification/verus/run_order.rs
+    production: crates/vb_runtime/src/shard/helpers/run_order.rs
+
+  - id: PO-VERUS-142
+    description: "Every retry has a limit that can be read and starts in exactly one way: with its failure, after its timer or through its retry check"
+    verus: verification/verus/retry_rule.rs
+    production: crates/vb_runtime/src/shard/helpers/retry_rule.rs
+
+  - id: PO-VERUS-143
+    description: "A shard is built only with limits that leave a place for a run and at least one step for each tick"
+    verus: verification/verus/capacity.rs
+    production: crates/vb_runtime/src/shard/helpers/capacity.rs
+
+  - id: PO-VERUS-144
+    description: "Every step of an admitted plan has the contract of its own action, and an action whose step has a retry rule of its own does no harm the second time"
+    verus: verification/verus/contract_table.rs
+    production: crates/vb_runtime/src/shard/contract_validation/contract_table.rs
+
+  - id: PO-VERUS-145
+    description: "An outside call that waited at the last restart is not made before it settles, nor are the tries that follow it without another restart, and every other call is let through"
+    verus: verification/verus/call_mode.rs
+    production: crates/vb_runtime/src/shard/helpers/call_mode.rs
+
+  - id: PO-VERUS-146
+    description: "A run that asks again and again takes one answer at most for each question, never one that was meant for an earlier question, and none that its plan has no room for"
+    verus: verification/verus/ask_reply.rs
+    production: crates/vb_runtime/src/shard/helpers/ask_reply.rs
+
+  - id: PO-VERUS-147
+    description: "A watcher never sees the result of a run when anything that went into it came from a secret"
+    verus: verification/verus/completion_view.rs
+    production: crates/vb_runtime/src/runtime/completion_observation/shown.rs
+
+  - id: PO-VERUS-148
+    description: "An approval that was given before a retry of the run never lets an action of the retry run"
+    verus: verification/verus/gate_binding.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_binding.rs
 
 evidence_schema:
   kind: ProofEvidence

@@ -8,5 +8,5 @@ if [[ ! -f "$ROOT/Cargo.toml" || ! -d "$ROOT/crates" ]]; then
 fi
 
 mkdir -p target/gate-tools
-rustc --edition=2024 scripts/check-workspace-assertions.rs -o target/gate-tools/check-workspace-assertions
+rustc --edition=2024 -Adead_code scripts/check-workspace-assertions.rs -o target/gate-tools/check-workspace-assertions
 target/gate-tools/check-workspace-assertions

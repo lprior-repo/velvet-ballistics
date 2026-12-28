@@ -163,7 +163,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         expected_error: Some("ValidationError gate variant"),
         durability_profile: "no persistent runtime state",
         related_bead: "vb-qi37.8",
-        executable_evidence_target: Some("crates/workspace_tests/tests/bdd_validation_tests.rs"),
+        executable_evidence_target: Some(super::VALIDATION_TESTS),
         deferred_follow_up_bead: None,
     },
     Scenario {

@@ -14,7 +14,10 @@ impl Shard {
         }
         let policy = crate::shard::helpers::retry_policy_after_action(state, ticket.step)?;
         Ok(ActionTicket {
-            capacity: ticket.capacity.max(policy.max_attempts),
+            capacity: crate::shard::helpers::retry_rule::raised(
+                ticket.capacity,
+                policy.max_attempts,
+            ),
             ..ticket
         })
     }

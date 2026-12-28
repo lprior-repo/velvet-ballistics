@@ -309,9 +309,9 @@ kernel_mutant queue_depth vb_runtime/src/shard/queue_depth.rs \
 kernel_mutant await_deadline vb_runtime/src/shard/await_deadline.rs \
     'left.saturating_add(1)' 'full_ms' 'a restart waits the full length again'
 kernel_mutant action_key vb_core/src/action/key_round.rs \
-    'pub(super) const STEP_MULTIPLIER: u128 = 0x7a13_9c5e_f04d_8b27;' 'pub(super) const STEP_MULTIPLIER: u128 = 0x7a13;' 'a step can take the place of an action in the key'
+    'wrapping_add(field)' 'wrapping_add(field & 0xff)' 'steps 256 apart share a key'
 kernel_mutant issued_actions vb_runtime/src/shard/issued.rs \
-    'call.step != before.last.step || call.seq != before.last.seq' 'call.step != before.last.step' 'the passes of a loop count as one ticket'
+    'if call.step != before.last.step || call.seq != before.last.seq {' 'if call.step != before.last.step {' 'the passes of a loop count as one ticket'
 kernel_mutant older_limits vb_core/src/budget/older_limits.rs \
     'if recorded == same_for_all && recorded < required' 'if recorded < required' 'a foreign step cap is raised'
 kernel_mutant older_limits vb_core/src/budget/older_limits.rs \
@@ -355,6 +355,13 @@ kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/
 kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
     '(Stage::WorkBegan, Row::Timed { step }) => (step == route.work, Stage::Timed)' \
     '(Stage::WorkBegan, Row::Timed { step }) => (step >= route.work, Stage::Timed)' 'the deadline of another step counts for the handler'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    'Stage::Failed | Stage::HandlerBegan => Some(route.handler),' \
+    'Stage::Failed => Some(route.handler), Stage::HandlerBegan => None,' 'a handler that began is given up'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    '    route.work != route.handler
+}' '    route.work >= route.handler
+}' 'a step that is its own body leaves the work to itself'
 kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.rs \
     '    failed == wrapper || failed == body
 }' '    failed >= wrapper || failed == body
@@ -416,6 +423,85 @@ expect_rejected_binding() {
     echo "Killed: $1"
 }
 
+# Slice 4, group B: the shard.
+kernel_mutant timer_fire vb_runtime/src/shard/helpers/timer_fire.rs \
+    '!matches!(deadline_to_now, Ordering::Greater)' '!matches!(deadline_to_now, Ordering::Less)' 'a timer fires early'
+kernel_mutant timer_fire vb_runtime/src/shard/helpers/timer_fire.rs \
+    'for_armed_timer && is_due(deadline_to_now)' 'for_armed_timer || is_due(deadline_to_now)' 'a delivery for a replaced timer acts'
+kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
+    'delays_retry && named == standing
+' 'delays_retry && named <= standing
+' 'the timer of another step resolves a retry'
+kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
+    'Awaited::Time => true' 'Awaited::Time => false' 'a wait rests without its timer'
+kernel_mutant open_boundary vb_runtime/src/shard/boundary_kernel.rs \
+    '(TimerUse::Wait, TimedStep::Wait { followed: false })' '(TimerUse::Wait, TimedStep::Wait { .. })' 'every wait ends its run'
+kernel_mutant failure_route vb_runtime/src/shard/helpers/failure_route.rs \
+    'None if handled => Route::Handler' 'None if handled => Route::RunFails' 'a handled failure ends the run'
+kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
+    '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
+kernel_mutant completion_taint vb_core/src/value/taint.rs \
+    'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant checkpoint_place vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
+    'if record.head != Some(record.at) {' 'if record.head.is_none() {' 'a spent checkpoint starts a second retry'
+kernel_mutant gate_answer vb_runtime/src/shard/helpers/gate_answer.rs \
+    'Some(owner) if owner != run => Found::OtherRun' 'Some(owner) if owner > run => Found::OtherRun' 'another run settles a gate'
+kernel_mutant gate_answer vb_runtime/src/shard/helpers/gate_answer.rs \
+    '!matches!(is_delegate, Some(false))' '!matches!(is_delegate, None)' 'anyone answers a gate that was handed over'
+kernel_mutant gate_pause vb_runtime/src/shard/helpers/gate_pause.rs \
+    'if waits_for_time || asks {' 'if waits_for_time && asks {' 'a gate opens beside an open question'
+kernel_mutant gate_pause vb_runtime/src/shard/helpers/gate_pause.rs \
+    '    guard.opened_at > guard.scheduled_at
+' '    guard.opened_at < guard.scheduled_at
+' 'a gate from before the action guards it'
+kernel_mutant run_place vb_runtime/src/shard/helpers/run_place.rs \
+    '    places.held || places.out || places.tracked
+}' '    places.held || places.tracked
+}' 'a run that is out for a step is started again'
+kernel_mutant move_kernel vb_runtime/src/shard/types/migration/move_kernel.rs \
+    'Some(total) if source.staged == 0 && target.waiting == total' 'Some(total) if source.staged == 0 && target.waiting <= total' 'a move that lost a command is kept'
+kernel_mutant move_kernel vb_runtime/src/shard/types/migration/move_kernel.rs \
+    '    } else if target < shards {' '    } else if target <= shards {' 'commands move to a shard that is not there'
+kernel_mutant prefix_order vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs \
+    'if !same_run || seq != seen.next ||' 'if !same_run || seq < seen.next ||' 'a gap in the first rows is passed over'
+kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
+    '(Authority::Gate, true) => Check::Approval' '(Authority::Gate, true) => Check::NoGate' 'the approval of a gate is not looked up'
+kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
+    'Effect::Settles => Some(false),
+        Effect::Nothing => Some(waits),
+    }
+}' 'Effect::Settles => Some(waits),
+        Effect::Nothing => Some(waits),
+    }
+}' 'a call that ended still waits'
+kernel_mutant run_order vb_runtime/src/shard/helpers/run_order.rs \
+    '!matches!(phase, Phase::AtRest)' 'matches!(phase, Phase::New)' 'a run with work left is never driven again'
+kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
+    '    } else if own_rule {' '    } else if !own_rule {' 'a retry with a check starts with its failure'
+kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
+    'if limit > capacity { limit } else { capacity }' 'limit' 'a rule lowers the attempts of a ticket'
+kernel_mutant capacity vb_runtime/src/shard/helpers/capacity.rs \
+    '    places > 0 && places <= most' '    places <= most' 'a shard without places is built'
+kernel_mutant contract_table vb_runtime/src/shard/contract_validation/contract_table.rs \
+    '!retried || (promise.allowed && promise.harmless)' '!retried || (promise.allowed || promise.harmless)' 'an action that does harm twice is retried'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    '    has_timer || (used < capacity && used < places)' '    has_timer || (used < capacity || used < places)' 'a full table takes one more timer'
+kernel_mutant call_mode vb_runtime/src/shard/helpers/call_mode.rs \
+    '-> CallMode {
+    if tried_again { mode } else { CallMode::Make }' '-> CallMode {
+    if tried_again { mode } else { mode }' 'a run stands still behind a call that was looked up'
+kernel_mutant call_mode vb_runtime/src/shard/helpers/call_mode.rs \
+    '    if a_call_waits {' '    if !a_call_waits {' 'a call is made on both sides of a restart'
+kernel_mutant ticket_authority vb_runtime/src/shard/ticket_kernel.rs \
+    'step_runs && action == ticket_action' 'step_runs || action == ticket_action' 'a step is closed twice'
+kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
+    '    same_question && slot == asked_slot' '    slot == asked_slot' 'an answer to an earlier question is taken'
+kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
+    'if reply.secret && !room.secrets {' 'if reply.secret && room.secrets {' 'a secret answer goes where no secret may'
+kernel_mutant completion_view vb_runtime/src/runtime/completion_observation/shown.rs \
+    'Some(false) => Shown::Restricted' 'Some(false) => Shown::Value' 'a watcher sees a secret result'
+kernel_mutant gate_binding vb_runtime/src/shard/helpers/gate_binding.rs \
+    '} else if compared.bound_attempt != compared.run_attempt {' '} else if compared.bound_attempt > compared.run_attempt {' 'an approval outlives a retry'
 caller_mutant() {
     local file="crates/$1"
     cp "$file" original.rs
@@ -714,6 +800,58 @@ caller_mutant vb_core/src/frame/parts/impl_002_accessors.rs 'parallel_capacity::
     'parallel_capacity::enter(0, count, limit)' parallel_with 'the lanes of the open blocks are forgotten'
 caller_mutant vb_ipc/src/frame_types.rs 'frame_size::admitted(payload_len_usize, max_payload.get())' \
     'frame_size::admitted(payload_len_usize, usize::MAX)' decode 'a header may name any payload length'
+caller_mutant vb_runtime/src/shard/lifecycle/timer_resolution.rs 'current_timer.matches_authority(generation, deadline, kind),' 'true,' \
+    validate_timer_authority 'a late delivery fires the timer of today'
+caller_mutant vb_runtime/src/shard/helpers/timer.rs 'followed: node.routing.next.step().is_some()' 'followed: true' \
+    timed_step 'a wait with nothing after it is fired without end'
+caller_mutant vb_runtime/src/shard/lifecycle/retry_delay.rs 'resolves_retry(armed, step.get(), timed_step(node))' \
+    'resolves_retry(None, step.get(), timed_step(node))' resolving_retry_timer 'the end of a retry wait is not journaled'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs \
+    'route(retry.as_ref().map(|plan| plan.next_attempt), handler.is_some())' 'route(retry.as_ref().map(|plan| plan.next_attempt), true)' \
+    preflight_action_failure 'a handler is claimed where there is none'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_001_preflight_completion.rs 'judge(output.encoded_len, actual, limits)' \
+    'judge(output.encoded_len, output.encoded_len, limits)' encoded_completion_len 'the worker reports the length that is checked'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_001_preflight_completion.rs 'covers_taint(required, supplied)' \
+    'covers_taint(supplied, supplied)' validate_completion_taint 'a result is taken under any label'
+caller_mutant vb_runtime/src/runtime/retry_validation.rs 'head: events.last().map(|event| event.seq().get())' 'head: Some(at)' \
+    checkpoint_record 'the journal head is not looked at'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_submission_bound/decision.rs 'self.open_gates.contains_key(&gate),' 'false,' \
+    open_bound_gate_for_decision 'a plain gate takes a bound answer'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_submission.rs 'self.pending_ask_authorities.contains_key(&run),' 'false,' \
+    require_gate_may_open 'an open question is not seen'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_recovery.rs 'attempt: open.gate.binding.attempt' 'attempt: ticket.run_attempt' \
+    all_guard 'a gate of an earlier attempt is opened again'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/run_admission.rs 'ended: self.terminal_runs_contains(run),' 'ended: false,' \
+    run_places 'the number of an ended run is taken again'
+caller_mutant vb_runtime/src/shard/types/migration/queue_commit.rs 'source.migration.fully_staged,' 'true,' \
+    check_migration_commit_start 'a half staged source is moved'
+caller_mutant vb_runtime/src/shard/lifecycle/owned_activation/prefix/events.rs 'event_run == run' 'true' \
+    read_row 'a row of another run is read as this one'
+caller_mutant vb_runtime/src/runtime/registered_executor/gate_authority.rs 'is_only(first.is_some(), rows.next().is_some())' 'is_only(first.is_some(), false)' \
+    only 'two approvals count as one'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_006.rs 'Some(RuntimeState::Running) => Phase::Unfinished,' '' \
+    run_phase 'a run that was cut short is left standing'
+caller_mutant vb_runtime/src/shard/helpers/retry.rs 'rule_of(node.retry.is_some(), followed_by_check)' 'rule_of(true, followed_by_check)' \
+    rule_of_step 'every failure may be tried again'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_003.rs 'is_usable(max_active_runs, usize::MAX)' 'is_usable(1, usize::MAX)' \
+    validate_runtime_capacities 'a shard without room for a run is built'
+caller_mutant vb_runtime/src/shard/contract_validation.rs 'may_bind(retry_required, contract_promise(contract))' 'may_bind(false, contract_promise(contract))' \
+    validate_action_binding 'a retry of a harmful action is bound'
+caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_some(), self.len, capacity, places)' 'may_set(false, self.len, capacity, places)' \
+    reserve 'a run that replaces its timer is refused by a full table'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/completion_helpers.rs \
+    'state.registered_execution = state.registered_execution.after_settled(false);' '' \
+    write_action_completion_frame 'the next call of a recovered run is refused'
+caller_mutant vb_runtime/src/shard/helpers/action.rs 'closes_step(step_runs, action, ticket.action.get())' 'closes_step(true, action, ticket.action.get())' \
+    validate_action_completion 'a step that is done is closed again'
+caller_mutant vb_runtime/src/shard/ask_authority.rs 'open == Some(answer.ticket),' 'open.is_some(),' \
+    owns_pending_ask_answer 'any open question takes the answer'
+caller_mutant vb_runtime/src/runtime/completion_observation.rs '.map(|taint| taint == Taint::Clean)' '.map(|_| true)' \
+    observe_result 'the label of a result is not looked at'
+caller_mutant vb_runtime/src/runtime/registered_executor/gate_approval.rs 'run_attempt: ticket.run_attempt,' 'run_attempt: approval.binding.attempt,' \
+    verify_live_binding 'the attempt that runs is not looked at'
+caller_mutant vb_runtime/src/runtime/registered_executor/gate_approval.rs '    verify_live_binding(events, approval, context, ticket)?;' '' \
+    verify_bound_dispatch 'what an approval was given for is not compared when it is used'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"
@@ -725,6 +863,10 @@ replace_once "$ipc/bounded.rs" 'limits::check(payload.len(), max.get())' 'limits
 expect_rejected_binding 'payload bypasses configured limit' 'payload limit wiring mismatch'
 mv original.rs "$ipc/bounded.rs"
 
+cp "$core/engine/step.rs" original.rs
+replace_once "$core/engine/step.rs" 'record_requested_mark(run, pc, &signal)?;' 'run.mark_succeeded(pc)?;'
+expect_rejected_binding 'signal mark call bypass' 'signal mark wiring mismatch'
+mv original.rs "$core/engine/step.rs"
 cp "$core/engine/step.rs" original.rs
 replace_once "$core/engine/step.rs" 'Some(state) => run.write_step_state(step, state),' 'Some(_) => run.mark_succeeded(step),'
 expect_rejected_binding 'signal mark bypass' 'signal mark wiring mismatch'

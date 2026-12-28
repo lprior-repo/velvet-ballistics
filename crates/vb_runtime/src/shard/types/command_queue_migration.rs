@@ -111,7 +111,7 @@ impl ShardCommandQueue {
     }
 
     fn finish_migration_restoration(&mut self) -> RuntimeResult<()> {
-        if self.migration.stage.len() != 0 || self.inner.len() != self.migration.original_len {
+        if !move_kernel::is_restored(self.migration_side()) {
             return Err(migration_invariant("migration_restore_length_mismatch"));
         }
         self.migration.fenced = false;

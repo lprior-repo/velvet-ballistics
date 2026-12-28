@@ -1,6 +1,7 @@
 use super::receipt::{self, ReceiptRecord};
 use super::{ExecutorError, RegisterGrant, RegisterReceipt};
-use fjall::{Database, Keyspace, KeyspaceCreateOptions, PersistMode};
+use crate::disk::Disk;
+use fjall::{Database, Keyspace, KeyspaceCreateOptions};
 use serde::{Deserialize, Serialize};
 use std::{path::Path, time::Instant};
 use vb_core::ActionTicket;
@@ -19,6 +20,7 @@ struct Metadata {
 
 pub struct FjallRegister {
     db: Database,
+    disk: Disk,
     targets: Keyspace,
     receipts: Keyspace,
     metadata: Keyspace,
@@ -36,6 +38,7 @@ impl FjallRegister {
         let metadata = db.keyspace("register_metadata_v1", KeyspaceCreateOptions::default)?;
         let store = Self {
             db,
+            disk: Disk::new(path),
             targets,
             receipts,
             metadata,
@@ -57,7 +60,7 @@ impl FjallRegister {
             Some(receipt) => receipt,
             None => self.commit_effect(grant, value)?,
         };
-        self.db.persist(PersistMode::SyncAll)?;
+        self.disk.sync(&self.db)?;
         if started.elapsed().as_millis() > u128::from(grant.timeout_ms) {
             return Err(ExecutorError::Timeout);
         }
@@ -74,7 +77,7 @@ impl FjallRegister {
         let receipt = self
             .lookup(grant, value)?
             .ok_or(ExecutorError::ReceiptMissing)?;
-        self.db.persist(PersistMode::SyncAll)?;
+        self.disk.sync(&self.db)?;
         Ok(receipt)
     }
 
@@ -162,6 +165,11 @@ impl FjallRegister {
             return Err(ExecutorError::ReceiptConflict);
         }
         Ok(Some(RegisterReceipt(record)))
+    }
+
+    #[cfg(test)]
+    pub(super) fn unsynced_bytes(&self) -> std::io::Result<u64> {
+        self.disk.unsynced_bytes(&self.db)
     }
 
     #[cfg(test)]

@@ -1,6 +1,5 @@
 #![forbid(unsafe_code)]
 
-use std::io::{self, Write};
 use std::process::ExitCode;
 
 use serde_json::Value;
@@ -9,6 +8,7 @@ use crate::args::OutputFormat;
 use crate::cli_envelope;
 use crate::exit_code::CliExitCode;
 use crate::file_io::check_journal_dir;
+use crate::output::write_stderr_line;
 
 use self::journal_events::{
     ai_action_contracts, ai_journal_events, run_status_from_events, trace_ring_snapshot,
@@ -238,31 +238,11 @@ pub(crate) fn suggested_ai_commands(
     }
 }
 
-fn write_stderr_line(args: std::fmt::Arguments<'_>) {
-    let stderr = io::stderr();
-    let mut handle = stderr.lock();
-    if let Err(error) = handle
-        .write_fmt(args)
-        .and_then(|()| handle.write_all(b"\n"))
-    {
-        write_stderr_best_effort(format_args!("stderr write failed: {error}"));
-    }
-}
-
-fn write_stderr_best_effort(args: std::fmt::Arguments<'_>) {
-    let stderr = io::stderr();
-    let mut handle = stderr.lock();
-    if let Err(_write_error) = handle
-        .write_fmt(args)
-        .and_then(|()| handle.write_all(b"\n"))
-    {}
-}
-
 fn json_error(value: &Value, format: OutputFormat) {
     match format {
         OutputFormat::Yaml | OutputFormat::Postcard => {
             if let Err(error) = crate::output::write_structured_stderr(value, format) {
-                write_stderr_best_effort(format_args!("stderr write failed: {error}"));
+                write_stderr_line(format_args!("stderr write failed: {error}"));
             }
         }
         OutputFormat::Text => write_stderr_line(format_args!("{value}")),

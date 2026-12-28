@@ -33,6 +33,7 @@ pub use continuation_carrier::{
 mod admission_layout;
 mod decode_path;
 mod digest_binding;
+mod disk;
 pub mod error;
 mod event_parity;
 mod event_route;
@@ -217,6 +218,9 @@ mod recover_tests;
 mod recovery_type_tests;
 
 #[cfg(test)]
+#[path = "disk_tests.rs"]
+mod disk_tests;
+#[cfg(test)]
 #[path = "replay_core_tests.rs"]
 mod replay_core_tests;
 
@@ -267,6 +271,9 @@ pub use journal::{EventReplayLimit, FjallJournal, ReadOnlyJournal};
 pub use batch::JournalWriteBatch;
 
 pub use queue::JournalWriterQueue;
+
+#[cfg(any(test, feature = "test-util"))]
+pub use disk::lose_power;
 
 pub use types::JournalWriterFlushReport;
 

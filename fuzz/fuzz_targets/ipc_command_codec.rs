@@ -1,4 +1,3 @@
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -9,34 +8,29 @@ fuzz_target!(|data: &[u8]| {
         vb_ipc::MaxPayloadBytes::DEFAULT,
     );
     match bounded {
-        Ok(bp) => {
-            match vb_ipc::codec::decode_payload(&bp) {
-                Ok(decoded) => {
-                    match vb_ipc::codec::encode_payload(&decoded, vb_ipc::MaxPayloadBytes::DEFAULT) {
-                        Ok(encoded) => {
-                            match vb_ipc::codec::decode_payload(&encoded) {
-                                Ok(re_decoded) => {
-                                    assert_eq!(
-                                        decoded,
-                                        re_decoded,
-                                        "re-decoded payload must match original decoded value"
-                                    );
-                                }
-                                Err(e) => {
-                                    assert!(fuzz_lib::assert_typed_ipc_error(e));
-                                }
-                            }
+        Ok(bp) => match vb_ipc::codec::decode_payload(&bp) {
+            Ok(decoded) => {
+                match vb_ipc::codec::encode_payload(&decoded, vb_ipc::MaxPayloadBytes::DEFAULT) {
+                    Ok(encoded) => match vb_ipc::codec::decode_payload(&encoded) {
+                        Ok(re_decoded) => {
+                            assert_eq!(
+                                decoded, re_decoded,
+                                "re-decoded payload must match original decoded value"
+                            );
                         }
                         Err(e) => {
                             assert!(fuzz_lib::assert_typed_ipc_error(e));
                         }
+                    },
+                    Err(e) => {
+                        assert!(fuzz_lib::assert_typed_ipc_error(e));
                     }
                 }
-                Err(e) => {
-                    assert!(fuzz_lib::assert_typed_ipc_error(e));
-                }
             }
-        }
+            Err(e) => {
+                assert!(fuzz_lib::assert_typed_ipc_error(e));
+            }
+        },
         Err(e) => {
             assert!(fuzz_lib::assert_typed_ipc_error(e));
         }
@@ -48,7 +42,11 @@ fuzz_target!(|data: &[u8]| {
             Ok(cmd) => {
                 let back = cmd.as_u16();
                 let cmd2 = vb_ipc::IpcCommand::from_u16(back);
-                assert!(cmd2.is_ok(), "to_u16/from_u16 round-trip failed for {:?}", cmd);
+                assert!(
+                    cmd2.is_ok(),
+                    "to_u16/from_u16 round-trip failed for {:?}",
+                    cmd
+                );
             }
             Err(e) => {
                 assert!(fuzz_lib::assert_typed_ipc_error(e));
@@ -93,7 +91,11 @@ fuzz_target!(|data: &[u8]| {
             bytes::Bytes::from(rest.to_vec())
         };
 
-        match vb_ipc::decode_frame(header_bytes, payload_bytes, vb_ipc::MaxPayloadBytes::DEFAULT) {
+        match vb_ipc::decode_frame(
+            header_bytes,
+            payload_bytes,
+            vb_ipc::MaxPayloadBytes::DEFAULT,
+        ) {
             Ok(frame) => {
                 if let Ok(expected_len) = usize::try_from(frame.header().payload_len) {
                     assert!(frame.payload().bytes().len() <= expected_len);

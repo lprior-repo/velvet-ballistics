@@ -1,6 +1,6 @@
 use super::check_test_integrity_binary::{git_cmd, resolve_real_binary};
 use super::check_test_integrity_diff::{resolve_base_blob, resolve_current_blob};
-use super::check_test_integrity_roots::resolve_base_hash;
+use super::check_test_integrity_roots::{merge_base, resolve_base_hash};
 use super::{Finding, Vcs, check, collect_findings};
 use std::fs;
 use std::io;
@@ -89,11 +89,23 @@ impl Fixture {
     }
 
     pub(crate) fn collect(&self) -> Result<Vec<Finding>, String> {
-        collect_findings(&self.root, "HEAD", Vcs::Git)
+        collect_findings(&self.root, "HEAD", Vcs::Git).map(|(_, findings)| findings)
     }
 
     pub(crate) fn check(&self) -> Result<i32, String> {
         check(&self.root, "HEAD", Vcs::Git)
+    }
+
+    /// Checks against the base the gate chooses by itself.
+    pub(crate) fn check_default(&self) -> Result<i32, String> {
+        let base = merge_base(&self.root)?;
+        check(&self.root, &base, Vcs::Git)
+    }
+
+    pub(crate) fn git(&self, arguments: &[&str]) -> Result<(), String> {
+        let git = resolve_real_binary("git")
+            .ok_or_else(|| "could not resolve a real git binary".to_owned())?;
+        git_cmd(&git, &self.root, arguments)
     }
 
     pub(crate) fn head_hash(&self) -> Result<String, String> {

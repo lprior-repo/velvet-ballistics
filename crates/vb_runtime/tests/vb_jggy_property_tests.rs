@@ -8,7 +8,9 @@
 
 use proptest::prop_assert;
 use proptest::prop_assert_eq;
+use proptest::prop_assume;
 use proptest::proptest;
+use proptest::test_runner::TestCaseError;
 use vb_core::action::ActionTicket;
 use vb_core::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx};
 
@@ -106,7 +108,7 @@ proptest! {
         let step = StepIdx::ZERO;
         let mut state = match make_run_state(step_count, &[initial_attempt]) {
             Ok(s) => s,
-            Err(_e) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         let ticket = make_ticket(step, ticket_attempt, 10);
 
@@ -129,7 +131,7 @@ proptest! {
         let step_count = 1u16;
         let mut state = match make_run_state(step_count, &[initial]) {
             Ok(s) => s,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
 
         let mut prev = initial;
@@ -147,43 +149,25 @@ proptest! {
     }
 
     #[test]
-    fn validate_ticket_attempt_monotonicity_gate(
+    fn a_completion_is_judged_by_its_attempt(
         current in 0u16..=10,
-        ticket_attempt in 1u16..=10,
+        ticket_attempt in 1u16..=12,
         capacity in 1u16..=10,
     ) {
-        if ticket_attempt < current {
-            return Ok(());
-        }
-
-        let step_count = 1u16;
-        let mut state = match make_run_state(step_count, &[current]) {
-            Ok(s) => s,
-            Err(_) => return Ok(()),
-        };
-        state.frame.mark_running(StepIdx::ZERO).ok();
-
+        let mut state = make_run_state(1, &[current]).map_err(TestCaseError::fail)?;
+        prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
         let ticket = make_ticket(StepIdx::ZERO, ticket_attempt, capacity);
+        let expected = if ticket_attempt > capacity {
+            Err(RuntimeError::AttemptBeyondMax { attempt: ticket_attempt, max: capacity })
+        } else if ticket_attempt < current {
+            Err(RuntimeError::StaleAttempt { incoming: ticket_attempt, current })
+        } else if ticket_attempt > current {
+            Err(RuntimeError::InvalidActionCompletion)
+        } else {
+            Ok(())
+        };
         let result = vb_runtime::shard::helpers::validate_action_completion(&state, ticket);
-
-        match result {
-            Ok(()) => {
-                prop_assert!(
-                    ticket_attempt >= current,
-                    "Ok(()) returned but ticket.attempt({}) < current({})",
-                    ticket_attempt, current
-                );
-            }
-            Err(RuntimeError::StaleAttempt { incoming, current: curr }) => {
-                prop_assert!(
-                    incoming < curr,
-                    "StaleAttempt error when incoming({}) >= current({})",
-                    incoming, curr
-                );
-            }
-            Err(_) => {
-            }
-        }
+        prop_assert_eq!(result, expected);
     }
 
     #[test]
@@ -191,14 +175,12 @@ proptest! {
         current in 1u16..=10,
         ticket_attempt in 1u16..10,
     ) {
-        if ticket_attempt >= current {
-            return Ok(());
-        }
+        prop_assume!(ticket_attempt < current);
 
         let step_count = 1u16;
         let mut state = match make_run_state(step_count, &[current]) {
             Ok(s) => s,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         state.frame.mark_running(StepIdx::ZERO).ok();
 
@@ -235,7 +217,7 @@ proptest! {
         let step_count = 1u16;
         let mut state = match make_run_state(step_count, &[current]) {
             Ok(s) => s,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         state.frame.mark_running(StepIdx::ZERO).ok();
 
@@ -268,7 +250,7 @@ proptest! {
         let step_count = 1u16;
         let state = match make_run_state(step_count, &[current]) {
             Ok(s) => s,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
         let ticket = make_ticket(StepIdx::ZERO, ticket_attempt, capacity);
 
@@ -303,7 +285,7 @@ proptest! {
         let step_count = 1u16;
         let mut state = match make_run_state(step_count, &[initial]) {
             Ok(s) => s,
-            Err(_) => return Ok(()),
+            Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
 
         let ticket = make_ticket(step, 1, 3);

@@ -26,7 +26,6 @@ mod types;
 #[path = "../../crates/boundary_inventory/src/validation.rs"]
 mod validation;
 
-pub mod bin_common;
 pub mod boundary_inventory;
 pub mod boundary_target;
 pub mod bounded_cmd;
@@ -34,6 +33,7 @@ pub mod byte_flip_mutation;
 pub mod expression_target;
 pub mod ipc_target;
 pub mod journal_target;
+pub mod reactor_target;
 mod storage_codec_assertions;
 mod storage_codec_errors;
 mod storage_codec_mutation;
@@ -90,5 +90,7 @@ pub use ipc_target::assert_typed_ipc_error;
 pub use ipc_target::fuzz_ipc_decode;
 pub use ipc_target::fuzz_ipc_frame;
 pub use ipc_target::fuzz_ipc_frame_boundary;
+
+pub use reactor_target::fuzz_ipc_reactor;
 
 pub use boundary_target::fuzz_external_input_adapter_boundary;

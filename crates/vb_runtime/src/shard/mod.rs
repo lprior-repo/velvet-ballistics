@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-#[cfg(test)]
-mod action_calls_model;
 mod ask_authority;
 mod await_deadline;
 pub(crate) mod boundary_kernel;

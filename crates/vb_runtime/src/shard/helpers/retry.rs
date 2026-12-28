@@ -5,6 +5,7 @@ use vb_core::ids::StepIdx;
 use vb_core::value::SlotValue;
 use vb_core::workflow::CompiledNodeKind;
 
+use super::retry_rule::{self, Rule};
 use crate::engine::RetryPolicy;
 use crate::{RuntimeError, RuntimeResult};
 
@@ -19,19 +20,23 @@ fn validate_retry_attempt(ticket: ActionTicket, policy: RetryPolicy) -> RuntimeR
 }
 
 pub fn retry_metadata_exists(state: &crate::shard::types::RunState, step: StepIdx) -> bool {
-    let Some(node) = state.workflow.node(step) else {
-        return false;
-    };
-    if node.retry.is_some() {
-        return true;
-    }
-    let Some(next) = node.routing.next.step() else {
-        return false;
-    };
-    matches!(
-        state.workflow.node(next).map(|next_node| &next_node.kind),
+    state
+        .workflow
+        .node(step)
+        .is_some_and(|node| retry_rule::allows_retry(rule_of_step(state, node)))
+}
+
+fn rule_of_step(
+    state: &crate::shard::types::RunState,
+    node: &vb_core::workflow::CompiledNode,
+) -> Rule {
+    let next = node.routing.next.step();
+    let followed_by_check = matches!(
+        next.and_then(|next| state.workflow.node(next))
+            .map(|node| &node.kind),
         Some(CompiledNodeKind::RetryCheck { .. })
-    )
+    );
+    retry_rule::rule_of(node.retry.is_some(), followed_by_check)
 }
 
 pub fn retry_policy_after_action(
@@ -41,23 +46,25 @@ pub fn retry_policy_after_action(
     let Some(node) = state.workflow.node(step) else {
         return Err(RuntimeError::InvalidActionCompletion);
     };
-    if let Some(policy) = node.retry {
-        return Ok(RetryPolicy {
+    match (
+        rule_of_step(state, node),
+        node.retry,
+        node.routing.next.step(),
+    ) {
+        (Rule::Own, Some(policy), _) => Ok(RetryPolicy {
             max_attempts: policy.max_attempts,
             base_delay_ms: policy.delay_ms,
             exponential_backoff: false,
-        });
-    }
-    let Some(next) = node.routing.next.step() else {
-        return Err(RuntimeError::UnsupportedOperation {
+        }),
+        (Rule::Check, _, Some(next)) => Ok(RetryPolicy {
+            max_attempts: retry_check_max_attempts(state, next)?,
+            base_delay_ms: 0,
+            exponential_backoff: false,
+        }),
+        _ => Err(RuntimeError::UnsupportedOperation {
             operation: "retry_metadata_missing",
-        });
-    };
-    Ok(RetryPolicy {
-        max_attempts: retry_check_max_attempts(state, next)?,
-        base_delay_ms: 0,
-        exponential_backoff: false,
-    })
+        }),
+    }
 }
 
 /// The ticket an action is scheduled with: its attempt and the limit its step allows.
@@ -143,4 +150,24 @@ pub fn record_retry_attempt(
     };
     *attempt = next;
     Ok(true)
+}
+
+#[cfg(all(test, not(kani)))]
+mod number_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn a_slot_names_a_limit_or_nothing(
+            near in -3_i64..70_000, any_number: i64,
+        ) {
+            for number in [near, any_number] {
+                let taken = retry_policy_attempts(&SlotValue::I64(number)).ok();
+                let expected = (0..=65_535).contains(&number).then_some(number);
+                prop_assert_eq!(taken.map(i64::from), expected);
+            }
+            prop_assert!(retry_policy_attempts(&SlotValue::Null).is_err());
+        }
+    }
 }

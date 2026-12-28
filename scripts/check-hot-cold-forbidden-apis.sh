@@ -8,6 +8,6 @@ if [[ ! -f "$ROOT/Cargo.toml" || ! -d "$ROOT/crates" ]]; then
 fi
 
 mkdir -p target/gate-tools
-rustc --edition=2024 scripts/check-hot-cold-forbidden-apis.rs -o target/gate-tools/check-hot-cold-forbidden-apis
+rustc --edition=2024 -Adead_code scripts/check-hot-cold-forbidden-apis.rs -o target/gate-tools/check-hot-cold-forbidden-apis
 target/gate-tools/check-hot-cold-forbidden-apis --self-test
 target/gate-tools/check-hot-cold-forbidden-apis

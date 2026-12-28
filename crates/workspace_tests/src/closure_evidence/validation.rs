@@ -27,6 +27,9 @@ pub(crate) fn validate_closed_children(
     let mut seen_followups: HashMap<(String, String), usize> = HashMap::new();
     failures.extend(validate_all_rows(root, manifest_rows, &mut seen_followups));
     failures.extend(check_all_closed_issues(&closed_issues, &by_bead));
+    if closed_issues.is_empty() {
+        failures.push("no closed child: nothing was checked".to_owned());
+    }
     ValidationOutcome {
         failures,
         closed_count: closed_issues.len(),

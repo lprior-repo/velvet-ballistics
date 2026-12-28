@@ -207,9 +207,8 @@ fn invalid_first_candidate_does_not_hide_later_pin() -> Result<(), io::Error> {
         ("skip-commented-candidate", "# version = \"1.2.3\""),
         ("skip-empty-candidate", "version = \"\""),
     ] {
-        let lock = format!(
-            "name = \"forge\"\n{first_version}\nname = \"forge\"\nversion = \"1.2.3\"\n"
-        );
+        let lock =
+            format!("name = \"forge\"\n{first_version}\nname = \"forge\"\nversion = \"1.2.3\"\n");
         let (root, cargo_home, source) = fixture(label, Some(&lock))?;
         assert_eq!(pin(&root, &cargo_home, &source), None, "{label}");
     }

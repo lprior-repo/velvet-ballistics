@@ -166,8 +166,8 @@ pub(super) fn invalid_ranges_are_counted_and_later_ranges_still_run() -> TestRes
     Ok(())
 }
 
-pub(super) fn ambiguous_suffix_uses_first_candidate_after_verus_lookup() -> TestResult {
-    cli_revision_c::traversal_first_suffix()
+pub(super) fn ambiguous_suffix_is_refused_after_verus_lookup() -> TestResult {
+    cli_revision_c::ambiguous_suffix_is_refused()
 }
 
 pub(super) fn duplicate_explicit_file_keeps_one_row_and_counts_both_scans() -> TestResult {

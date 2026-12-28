@@ -1,4 +1,5 @@
 use crate::journal::StorageRuntimeJournal;
+use crate::runtime::power;
 use crate::runtime::tlc_paths::{Check, replay};
 use crate::shard::AskTicket;
 use vb_storage::{FjallJournal, JournalEvent};
@@ -13,6 +14,10 @@ struct Server {
     runtime: Runtime,
     ticket: AskTicket,
     clock: (Instant, u64),
+    sent: i64,
+    /// The answers that wait in the shard, and the one that it wrote.
+    waiting: std::collections::VecDeque<SlotValue>,
+    written: Option<SlotValue>,
 }
 
 fn open(dir: &tempfile::TempDir) -> Check<(Arc<FjallJournal>, Runtime)> {
@@ -46,6 +51,9 @@ fn asking_server() -> Check<Server> {
         runtime,
         ticket,
         clock,
+        sent: 0,
+        waiting: std::collections::VecDeque::new(),
+        written: None,
     })
 }
 
@@ -56,9 +64,12 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
         runtime,
         ticket,
         clock,
+        sent,
+        waiting: _,
+        written,
     } = server;
     drop(runtime);
-    drop(db);
+    power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir)?;
     let reply = match runtime.recover_and_resume(RUN) {
         Ok(()) => {
@@ -74,12 +85,16 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
         runtime,
         ticket,
         clock,
+        sent,
+        waiting: std::collections::VecDeque::new(),
+        written,
     };
     Ok((server, reply))
 }
 
-fn answer(server: &Server, told: bool) -> Check<&'static str> {
-    let value = SlotValue::I64(42);
+fn answer(server: &mut Server, told: bool) -> Check<&'static str> {
+    server.sent += 1;
+    let value = SlotValue::I64(41 + server.sent);
     let answer = AskAnswer {
         ticket: server.ticket,
         answer_slot: server.ticket.answer_slot(),
@@ -93,19 +108,51 @@ fn answer(server: &Server, told: bool) -> Check<&'static str> {
         server.runtime.answer_ask_from_ipc(answer)
     };
     match reply {
-        Ok(()) => Ok("Accepted"),
+        Ok(()) => {
+            server.waiting.push_back(value);
+            Ok("Accepted")
+        }
         Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) => Ok("Refused"),
         Err(error) => Err(error.into()),
     }
 }
 
+/// The rows of an outcome say which answer it was, and the run ends with that answer.
+fn assert_outcome(server: &Server, rows: &[JournalEvent]) -> Check {
+    use JournalEvent as E;
+    let ask = server.ticket.ask_step;
+    let Some(at) = rows
+        .iter()
+        .position(|row| matches!(row, E::AskAnsweredEvent { .. }))
+    else {
+        assert_eq!(server.written, None, "an answer without its row");
+        return Ok(());
+    };
+    let value = postcard::to_allocvec(&server.written.ok_or("a row without an answer")?)?;
+    let [E::SlotWrittenEvent { slot, value: Some(stored), extra, .. }, E::AskAnsweredEvent { step, .. }, E::StepSucceeded { step: done, output, .. }] =
+        rows.get(at - 1..at + 2).ok_or("rows around the answer")?
+    else {
+        return Err(format!("rows around the answer {rows:?}").into());
+    };
+    assert_eq!((*slot, stored, *step, *done, *output), (server.ticket.answer_slot(), &value, ask, ask, *slot));
+    let taint = vb_storage::encode_slot_written_extra(Taint::Clean, None).map_err(|_| "taint")?;
+    assert_eq!(extra.as_ref(), Some(&taint));
+    assert!(rows.iter().all(|row| match row {
+        E::RunFinished { result, .. } => result == slot,
+        _ => true,
+    }));
+    Ok(())
+}
+
 fn observe(server: &Server, reply: &str) -> Check<String> {
+    power::assert_synced(&server.db)?;
     let ask = match server.runtime.current_pending_ask_ticket(RUN) {
         Some(ticket) if ticket == server.ticket => "open",
         Some(_) => "reissued",
         None => "closed",
     };
     let rows = server.db.events_for_run_full(RUN)?;
+    assert_outcome(server, &rows)?;
     let count = |wanted: fn(&JournalEvent) -> bool| rows.iter().filter(|row| wanted(row)).count();
     Ok(format!(
         "{reply}|{ask}|{}{}{}{}",
@@ -116,6 +163,10 @@ fn observe(server: &Server, reply: &str) -> Check<String> {
     ))
 }
 
+fn is_answer(row: &JournalEvent) -> bool {
+    matches!(row, JournalEvent::AskAnsweredEvent { .. })
+}
+
 fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
     if op == "expire" {
         server.clock.0 += TIMEOUT;
@@ -124,10 +175,18 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
     let (instant, wall) = server.clock;
     with_test_time(instant, Some(wall), || {
         let reply = match op {
-            "answer" | "told" => answer(&server, op == "told")?,
+            "answer" | "told" => answer(&mut server, op == "told")?,
             "expire" => "-",
             "tick" => {
+                let answered = server.db.events_for_run_full(RUN)?.iter().any(is_answer);
                 let result = server.runtime.tick_all();
+                let now = server.db.events_for_run_full(RUN)?.iter().any(is_answer);
+                if now && !answered {
+                    server.written = server.waiting.front().copied();
+                }
+                if now {
+                    let _served = server.waiting.pop_front();
+                }
                 if let Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) = result {
                     "Closed"
                 } else {

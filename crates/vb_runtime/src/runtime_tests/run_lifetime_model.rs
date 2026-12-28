@@ -153,7 +153,7 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
         wall,
     } = server;
     drop(runtime);
-    drop(db);
+    crate::runtime::power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir, &refuse)?;
     let failed = db
         .events_for_run_full(RUN)?

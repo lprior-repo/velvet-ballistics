@@ -212,3 +212,17 @@ fn selected_legacy_codes_are_stable() {
         0x040C
     );
 }
+
+#[test]
+fn an_unregistered_code_is_shown_under_a_registered_name() {
+    let fallback = SymbolicCode::MISSING_REQUIRED_FIELD;
+    assert_eq!(SymbolicCode::from_static(fallback.as_str()), Some(fallback));
+    let diag = diagnostic_from_parts(
+        DiagnosticCode::new(0xFFFF),
+        "text".to_owned(),
+        Severity::Error,
+        Span::ZERO,
+    );
+    assert_eq!(diag.code, fallback);
+    assert_eq!(&*diag.message, "[unregistered FFFF] text");
+}

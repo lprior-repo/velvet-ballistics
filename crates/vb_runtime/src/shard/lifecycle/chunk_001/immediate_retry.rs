@@ -30,12 +30,11 @@ impl Shard {
         preflight: &ActionFailurePreflight,
     ) -> RuntimeResult<bool> {
         let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
-        Ok(preflight.outcome == ActionFailureOutcome::RetryNow
-            && preflight.delay_ms == 0
-            && state
-                .workflow
-                .node(preflight.ticket.step)
-                .is_some_and(|node| node.retry.is_some()))
+        let own_rule = state
+            .workflow
+            .node(preflight.ticket.step)
+            .is_some_and(|node| node.retry.is_some());
+        Ok(retry_start(preflight, own_rule) == Start::Now)
     }
 
     fn prepare_immediate_retry(

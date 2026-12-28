@@ -83,3 +83,7 @@ mod pack_list;
 
 #[path = "../../crates/vb_storage/src/submission_policy.rs"]
 mod submission_policy;
+#[path = "../../crates/vb_runtime/src/shard/types/migration/move_kernel.rs"]
+mod move_kernel;
+#[path = "../../crates/vb_runtime/src/shard/helpers/capacity.rs"]
+mod places;

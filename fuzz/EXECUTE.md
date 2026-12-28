@@ -12,6 +12,6 @@ On failure, keep the input under `fuzz/artifacts/<target>/`, log, toolchain, see
 
 ## Wider campaigns
 
-Check `fuzz/Cargo.toml` for target names. `stdin_smoke` programs need `--features fuzz`; they are not libFuzzer targets. For instrumented dependency builds use cargo-fuzz with the supported sanitizer and toolchain. Confirm instrumentation, actual executions and reachable assertions before extending a run. Seed valid histories, empty and boundary inputs, and single-field corruptions. Compare typed errors, full state and ordered effects at each step.
+Check `fuzz/Cargo.toml` for target names. For instrumented dependency builds use cargo-fuzz with the supported sanitizer and toolchain. Confirm instrumentation, actual executions and reachable assertions before extending a run. Seed valid histories, empty and boundary inputs, and single-field corruptions. Compare typed errors, full state and ordered effects at each step.
 
 Before expanding the campaign, require all declared fuzz targets to build, run seeded 10-second plain and ASan smokes, and retain logs from the approved one-hour ASan runs. Track coverage-only targets and outstanding work in [the plan](RED_QUEEN_MASTER_PLAN.md). A passing retry lane does not qualify the rest of the suite.
