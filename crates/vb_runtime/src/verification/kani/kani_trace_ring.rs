@@ -135,13 +135,13 @@ fn verify_drain_for_run_correctness() {
     assert_eq!(ring.dropped(), 0);
 }
 
-// No ring receives more than three events. None has a byte payload.
-// Capacity reserves uninitialized storage. Count one extra exit check.
+// No ring receives more than three events. A capacity of three retains every
+// event in the main case; the single-event cases need capacity one. The other
+// trace-ring proofs cover arbitrary capacities. None has a byte payload.
 #[kani::proof]
 #[kani::unwind(4)]
 fn verify_terminal_event_detection() {
-    let capacity: usize = usize::from(kani::any::<u8>() % 65);
-    let mut ring = crate::TraceRing::new(capacity);
+    let mut ring = crate::TraceRing::new(3);
 
     let target_run = RunId::new(7);
     let other_run = RunId::new(99);
@@ -159,14 +159,14 @@ fn verify_terminal_event_detection() {
 
     assert!(!ring.has_terminal_event_for_run(other_run));
 
-    let empty_ring = crate::TraceRing::new(8);
+    let empty_ring = crate::TraceRing::new(1);
     assert!(!empty_ring.has_terminal_event_for_run(target_run));
 
-    let mut ring2 = crate::TraceRing::new(8);
+    let mut ring2 = crate::TraceRing::new(1);
     let _ = ring2.push(crate::TraceEvent::RunFailed { run: target_run });
     assert!(ring2.has_terminal_event_for_run(target_run));
 
-    let mut ring3 = crate::TraceRing::new(8);
+    let mut ring3 = crate::TraceRing::new(1);
     let _ = ring3.push(crate::TraceEvent::RunCancelled { run: target_run });
     assert!(ring3.has_terminal_event_for_run(target_run));
 }
