@@ -38,6 +38,11 @@ check_model() (
     fi
 )
 
+check_model CollectRestore 20 12 vb_runtime/tests/fixtures/collect_restore.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Retained CountOnce Refusal
+PROPERTY Progress
+CFG
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -883,6 +888,10 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant CollectRestore Retained 'finalization leaves the collector live' 's/(op\x27 # "Finish")/TRUE/'
+check_mutant CollectRestore CountOnce 'restore loses the page count' 's/pages\x27 = 1/pages\x27 = 0/'
+check_mutant CollectRestore Refusal 'accept a mismatched page' 's/{"Duplicate", "Finish"}/{"Duplicate", "Finish", "WrongPage"}/'
+check_mutant CollectRestore Progress 'restore cycles without reaching a successor' 's/op\x27 = "Restore"/op\x27 = "Seed"/;s/live\x27 = TRUE/live\x27 = FALSE/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
