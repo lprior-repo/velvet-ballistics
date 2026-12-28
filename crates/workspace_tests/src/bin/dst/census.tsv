@@ -32,7 +32,68 @@ vb_core/engine/signals	bound	DriveBudget	engine::signals::tests::drive_budget_re
 vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	10	8234ea5615aa485a
 vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	13	17c7c9408a8d0ecb
 vb_core/frame/parts/impl_004_state_machines.rs	uncovered	-	-	no replay of the marks: the StepState replay calls write_step_state; the marks themselves are proved in verification/verus/frame_marks.rs	8	37779d2e986a9905
-vb_core/replay/	uncovered	-	-	the replay that this row used to name, frame_hydration_model_replays_tlc_seeds, was measured and never enters these functions	62	8201162b415080ee
+vb_core/replay/choose/mod.rs::replay_choose_expr	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0e470db967a04ef5
+vb_core/replay/choose/mod.rs::replay_choose_slot	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	ae1a7866bf9e9d7e
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_frame_at_boundary_with_inputs	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b705f1fa9b7e4ab4
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_frame_up_to	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	af3d7f3ef70612a4
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_one	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	d70bb065bde50614
+vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_until	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	093a97226ff56cdf
+vb_core/replay/mod.rs::eval_expr_for_replay	excluded	-	-	Returns value and taint, no frame transition. ReplayHistory checks the caller writes in EvalExpr and Choose.	1	b4164d26600ad4a7
+vb_core/replay/step/collect.rs::replay_collect_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	e0b19328ebe717a8
+vb_core/replay/step/collect.rs::replay_collect_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	824ee1691393ddc1
+vb_core/replay/step/collect.rs::replay_collect_page	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	7c1e2617ae057ca9
+vb_core/replay/step/collect.rs::replay_collect_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6112ceae4ee3fd6f
+vb_core/replay/step/collect.rs::write_collect_page	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0fcce6468db94d1e
+vb_core/replay/step/collect.rs::write_empty_collect_page	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	bce5559731641998
+vb_core/replay/step/concurrent.rs::finish_results	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	bfa75fab74b1927f
+vb_core/replay/step/concurrent.rs::finish_value	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	219e6e2b924f05a2
+vb_core/replay/step/concurrent.rs::jump	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	5cf518e71d529b97
+vb_core/replay/step/concurrent.rs::replay_concurrent_group_join	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0fe80d186fd1908d
+vb_core/replay/step/concurrent.rs::replay_concurrent_lane_end	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	fd3777d38e43b3f7
+vb_core/replay/step/concurrent.rs::replay_fixed_concurrent_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b454c23910f6d6ae
+vb_core/replay/step/concurrent.rs::replay_for_each_concurrent_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	09bdbcdddd7b5d40
+vb_core/replay/step/concurrent.rs::run_lane	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	dfa2d201a8fc0c26
+vb_core/replay/step/concurrent_trace.rs::ForEachTrace::advance	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	f7f57b2b00d4b6c0
+vb_core/replay/step/concurrent_trace.rs::ForEachTrace::complete	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	bfbac691c234bee9
+vb_core/replay/step/concurrent_trace.rs::ForEachTrace::start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	8968fc31a0f363ce
+vb_core/replay/step/concurrent_trace.rs::append_result	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	cec54cfc3f86e832
+vb_core/replay/step/concurrent_trace.rs::prepare_concurrent_trace_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	3adf26b279e5854a
+vb_core/replay/step/concurrent_trace.rs::replay_concurrent_trace_step	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	4b28a443f3c1a7b1
+vb_core/replay/step/control.rs::replay_ask_resume	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6910a85e7a679958
+vb_core/replay/step/control.rs::replay_error_handler	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0aa14ee7015cb358
+vb_core/replay/step/control.rs::replay_retry_check	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0e813efc6980c6af
+vb_core/replay/step/dispatch.rs::replay_node	excluded	-	-	Dispatch only. ReplayHistory exercises production dispatch and checks each selected writer.	1	b6831009e9329a50
+vb_core/replay/step/dispatch.rs::replay_step	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0a94ceea8a4673b8
+vb_core/replay/step/for_each.rs::replay_for_each_join	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	870b675cffd1e641
+vb_core/replay/step/for_each.rs::replay_for_each_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	1349b1b4542933d4
+vb_core/replay/step/for_each.rs::replay_for_each_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	d1059502b358dfa9
+vb_core/replay/step/nodes.rs::advance_to_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	39e75617ee74d4af
+vb_core/replay/step/nodes.rs::apply_action_result	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	a7256a7b8444a743
+vb_core/replay/step/nodes.rs::increment_replay_executed	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	c6bb07bc0a605c88
+vb_core/replay/step/nodes.rs::replay_build_list	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	775b64a59992f687
+vb_core/replay/step/nodes.rs::replay_build_object	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6493149b4dc3bfe5
+vb_core/replay/step/nodes.rs::replay_copy	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6443a4392eb2c086
+vb_core/replay/step/nodes.rs::replay_eval_expr	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	ce7bfc34eadbed0a
+vb_core/replay/step/nodes.rs::replay_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	43d4b91fd26c657f
+vb_core/replay/step/nodes.rs::replay_jump	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	73ebad9e65190ee1
+vb_core/replay/step/nodes.rs::replay_nop	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	f8ca3b2ba48eac04
+vb_core/replay/step/nodes.rs::replay_set_const	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6b4f4afe8825f726
+vb_core/replay/step/reduce.rs::replay_reduce_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	103c6ae41e542795
+vb_core/replay/step/reduce.rs::replay_reduce_next	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	a1454d2db93db78a
+vb_core/replay/step/reduce.rs::replay_reduce_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	e3a5cdc6e94bb75c
+vb_core/replay/step/repeat.rs::replay_repeat_attempt	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	2ae0427a91d08598
+vb_core/replay/step/repeat.rs::replay_repeat_check	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	528654f2569d220d
+vb_core/replay/step/repeat.rs::replay_repeat_finish	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b5c8414de2c045ec
+vb_core/replay/step/repeat.rs::replay_repeat_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	68f8891514caef10
+vb_core/replay/step/together.rs::append_to_accumulator	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	4ba013d8b116dc53
+vb_core/replay/step/together.rs::replay_together_branch	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	8a4f60b422a92def
+vb_core/replay/step/together.rs::replay_together_join	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b52a262d952e009a
+vb_core/replay/step/together.rs::replay_together_start	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	337476ba231d78fd
+vb_core/replay/step/types.rs::ReplayCollectStates::remove	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b533b0b90f1cb7c4
+vb_core/replay/step/types.rs::ReplayCollectStates::upsert	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	646925a114953b76
+vb_core/replay/suspension.rs::apply	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	085ca78bb3944391
+vb_core/replay/suspension.rs::apply_failure	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	94fbce5f4c2b54a4
+vb_core/replay/suspension.rs::complete_suspension	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	875bcdb72ad65ec9
 vb_core/value_store/	uncovered	-	-	the replay that this row used to name, frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges, was measured and never enters these functions	19	9bc8198b5ad4021a
 vb_http/decode/	uncovered	-	-	no replay: the framing test reads no row of HttpBody	19	9474b50400b35f08
 vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	2	ac134f36e0283a26
