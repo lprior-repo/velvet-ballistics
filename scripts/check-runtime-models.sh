@@ -672,6 +672,7 @@ INVARIANT MemoryFits
 INVARIANT NoneLost
 INVARIANT NothingLeaks
 PROPERTY FailsAlone
+PROPERTY InsertAccounting
 PROPERTY Progress
 CFG
 
@@ -887,6 +888,9 @@ check_mutant() (
     fi
     echo "$name: $property reports: $bug"
 )
+
+check_mutant ValueLedger InsertAccounting 'a stored entry is charged one unit regardless of size' \
+    's/@ + size/@ + 1/'
 check_mutant SecretFrame PresenceFirst 'missing second name still initializes inputs' \
     's/start == availability = "Present"/start == TRUE/'
 check_mutant SecretFrame ExactBinding 'new second binding loses its secret taint' \
