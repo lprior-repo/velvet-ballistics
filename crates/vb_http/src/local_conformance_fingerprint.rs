@@ -36,6 +36,7 @@ pub(super) const SOURCE_FILES: &[(&str, &[u8])] = &[
     ("error.rs", include_bytes!("error.rs")),
     ("github.rs", include_bytes!("github.rs")),
     ("lib.rs", include_bytes!("lib.rs")),
+    ("limit_policy.rs", include_bytes!("limit_policy.rs")),
     ("limits.rs", include_bytes!("limits.rs")),
     ("observation.rs", include_bytes!("observation.rs")),
     ("request.rs", include_bytes!("request.rs")),

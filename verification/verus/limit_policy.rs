@@ -1,0 +1,30 @@
+#[path = "../../crates/vb_http/src/limit_policy.rs"]
+mod limit_policy;
+
+use vstd::prelude::*;
+verus! {
+
+/// An arbitrary configuration vector passes exactly when every dimension
+/// is nonempty and each fits its own cap, not merely their aggregate.
+fn configuration(settings: &[(usize, usize)], deadline: u128) -> (ok: bool)
+    ensures ok == (1 <= deadline <= 60000000000 && forall|j: int| 0 <= j < settings.len() ==>
+        1 <= #[trigger] settings@[j].0 <= settings@[j].1),
+{
+    if !limit_policy::deadline(deadline) { return false; }
+    let mut i = 0usize;
+    while i < settings.len()
+        invariant
+            i <= settings.len(),
+            forall|j: int| 0 <= j < i ==> 1 <= #[trigger] settings@[j].0 <= settings@[j].1,
+        decreases settings.len() - i,
+    {
+        let (value, cap) = settings[i];
+        if !limit_policy::bounded(value, cap) {
+            assert(!(1 <= settings@[i as int].0 <= settings@[i as int].1));
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+}

@@ -146,6 +146,7 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant limit_policy vb_http/src/limit_policy.rs 'value != 0 && value <= cap' 'value <= cap' 'zero-size configuration accepted'
 kernel_mutant origin_policy vb_http/src/transport/origin_policy.rs 'same_authority && same_scheme' 'same_authority || same_scheme' 'one matching component suffices'
 kernel_mutant flag_policy vb_ipc/src/flag_policy.rs \
     'raw & reserved != 0 {' 'raw & reserved == 0 {' 'reserved bits bypass refusal'
@@ -374,6 +375,7 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_http/src/decode/limits.rs 'bounded(depth, MAX_DEPTH)' 'bounded(depth, MAX_INPUT_BYTES)' new 'use byte cap for nesting'
 caller_mutant vb_http/src/transport.rs 'uri.scheme() == self.uri.scheme(),' 'true,' resolve 'ignore scheme drift'
 caller_mutant vb_ipc/src/commands.rs 'classify(raw, reserved_mask,' 'classify(raw, 0,' validate 'ignore global mask'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
