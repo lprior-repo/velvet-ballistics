@@ -261,18 +261,22 @@ impl Walk<'_> {
     }
 }
 
-fn walk(model: &Model<'_>, path: &str, died: &mut BTreeSet<String>) -> TestResult {
+fn walk(
+    model: &Model<'_>,
+    plan: &Arc<Plan>,
+    path: &str,
+    died: &mut BTreeSet<String>,
+) -> TestResult {
     let (case, ops) = path.split_once(':').ok_or("path without a case")?;
-    let plan = Arc::new(Plan::new(case)?);
     let mut walk = Walk {
         model,
-        live: Server::start(&plan)?,
+        live: Server::start(plan)?,
         heirs: Vec::new(),
     };
     let mut done = format!("{case}:");
     for (ordinal, op) in ops.split(',').enumerate() {
         if model.seen.contains_key(format!("{done}crash").as_str()) && died.insert(done.clone()) {
-            walk.crash(&plan, &done)?;
+            walk.crash(plan, &done)?;
         }
         done.push_str(op);
         walk.step(op, i64::try_from(ordinal)? + 1, &done)
@@ -280,7 +284,7 @@ fn walk(model: &Model<'_>, path: &str, died: &mut BTreeSet<String>) -> TestResul
         done.push(',');
     }
     if model.seen.contains_key(format!("{done}crash").as_str()) && died.insert(done.clone()) {
-        walk.crash(&plan, &done)?;
+        walk.crash(plan, &done)?;
     }
     walk.end()
 }
@@ -289,9 +293,15 @@ fn walk(model: &Model<'_>, path: &str, died: &mut BTreeSet<String>) -> TestResul
 fn recovery_cuts_replay_every_tlc_path() -> TestResult {
     let model = Model::read(include_str!("fixtures/recovery_cuts.txt"))?;
     let mut died = BTreeSet::new();
+    let mut plans = BTreeMap::new();
     let mut wrong = Vec::new();
     for path in &model.walks {
-        if let Err(error) = walk(&model, path, &mut died) {
+        let case = path.split_once(':').map_or(*path, |(case, _)| case);
+        if !plans.contains_key(case) {
+            plans.insert(case, Arc::new(Plan::new(case)?));
+        }
+        let plan = plans.get(case).ok_or("plan")?;
+        if let Err(error) = walk(&model, plan, path, &mut died) {
             wrong.push(format!("{path}\n  {error}"));
         }
     }
