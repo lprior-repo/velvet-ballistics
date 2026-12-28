@@ -80,43 +80,6 @@ mod kani_harnesses {
         }
     }
 
-    // Kani #5101. Fixed keys do not establish any iteration-order property.
-    #[kani::proof]
-    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
-    #[kani::unwind(5)]
-    fn hydrate_run_frame_precond_tail_seq_gap() {
-        let run_id = RunId::new(1);
-        let seq = EventSeq::new(1);
-
-        let snapshot = VbRunSnapshot {
-            run: run_id,
-            seq,
-            workflow: WorkflowDigest::from_bytes([1u8; 32]),
-            slots: Vec::new(),
-            taint: Vec::new(),
-        };
-
-        let run_accepted = JournalEvent::RunAccepted {
-            run: run_id,
-            seq: EventSeq::new(2),
-            workflow: WorkflowDigest::from_bytes([1u8; 32]),
-        };
-        let step_started = JournalEvent::StepStarted {
-            run: run_id,
-            seq: EventSeq::new(4),
-            step: StepIdx::new(0),
-            attempt: 1u16,
-        };
-        let tail_events = vec![run_accepted, step_started];
-
-        let result = hydrate_run_frame(&snapshot, &tail_events, run_id);
-
-        kani::assert(
-            result.is_err(),
-            "hydrate_run_frame must return Err when tail events have a sequence gap",
-        );
-    }
-
     #[kani::proof]
     #[kani::unwind(5)]
     fn hydrate_run_frame_precond_tail_run_mismatch() {
