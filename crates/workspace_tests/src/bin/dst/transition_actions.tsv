@@ -13,6 +13,7 @@ EmergencyDeny	Answer
 FailureRouting	Step
 FrameSlots	Step
 GateLifecycle	Advance
+HandlerSchedule	Drive
 HttpBody	Read
 IpcDispatch	Service
 JournalBeforeDispatch	Offer
@@ -48,5 +49,6 @@ TerminalCommit	Commit
 TickRowBudget	StartUnit
 TickTurns	Tick
 TimerCustody	Service
+TimerGenerations	Arm
 ValueLedger	Insert
 WriterLease	Take

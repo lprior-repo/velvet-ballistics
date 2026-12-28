@@ -126,11 +126,15 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
         let reply = match op {
             "answer" | "told" => answer(&server, op == "told")?,
             "expire" => "-",
-            "tick" => match server.runtime.tick_all() {
-                Ok(true) => "Ok",
-                Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) => "Closed",
-                other => return Err(format!("unexpected tick {other:?}").into()),
-            },
+            "tick" => {
+                let result = server.runtime.tick_all();
+                if let Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) = result {
+                    "Closed"
+                } else {
+                    assert_eq!(result, Ok(true));
+                    "Ok"
+                }
+            }
             "crash" => {
                 let (restarted, reply) = restart(server)?;
                 server = restarted;
