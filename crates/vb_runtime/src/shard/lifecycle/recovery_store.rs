@@ -18,7 +18,9 @@ pub(super) fn restore(
         }
         recovery_store_kernel::RestoreDecision::Restore => {}
     }
-    let checkpoint = checkpoint.expect("restore decision requires checkpoint");
+    let Some(checkpoint) = checkpoint else {
+        return Ok(None);
+    };
     vb_core::root_bundle::validate_runtime_store(frame, &checkpoint, workflow)
         .map_err(|_| RuntimeError::InvalidRecoveryHydration)?;
     ValueStore::from_checkpoint_v1(checkpoint)

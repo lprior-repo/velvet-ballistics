@@ -1,4 +1,4 @@
-const CALLS: [&str; 2] = ["awaiting_kernel::require_unfenced", "awaiting_kernel::prepare_awaiting_schedule"];
+const CALLS: [&str; 3] = ["awaiting_kernel::require_unfenced", "awaiting_kernel::prepare_awaiting_schedule", "awaiting_kernel::record_timer_ask_boundary"];
 
 #[path = "crates/vb_runtime/src/shard/types/command_queue_migration.rs"]
 mod command_queue_migration {
@@ -48,6 +48,25 @@ impl Shard {
         };
         Self::push_drive_journal_event(journal_events, awaiting_schedule_event(run, step, kind))?;
         Ok((timer, boundary_seq))
+    }
+}
+}
+
+#[path = "crates/vb_runtime/src/shard/lifecycle/chunk_005_helpers.rs"]
+mod chunk_005_helpers {
+impl Shard {
+    fn record_timer_ask_boundary(
+        &mut self,
+        run: RunId,
+        state: &RunState,
+        sequence: Option<vb_storage::EventSeq>,
+    ) {
+        if crate::shard::awaiting_kernel::record_timer_ask_boundary(
+            sequence.map(vb_storage::EventSeq::get),
+        ) {
+            let boundary_seq = sequence.expect("kernel accepted a boundary");
+            self.record_pending_ask_authority(run, state.frame.pc(), boundary_seq);
+        }
     }
 }
 }
