@@ -43,6 +43,7 @@ LoopDrive	Step
 OwnedActivation	Service
 ParallelDrive	Step
 PendingTicket	Scan
+PrepareRuntime	PrepareRuntime
 QueueCrash	Commit
 ReactorLifecycle	Advance
 RecoveryCuts	Crash
@@ -59,6 +60,7 @@ RunIsolation	Send
 RunLifetime	Tick
 RunSlots	CheckOut
 ScalarDrive	Transition
+ServeTurn	ServeTurn
 ShardOwnership	AssignShard
 ShardScheduler	NormalTick
 SharedQuota	Reserve

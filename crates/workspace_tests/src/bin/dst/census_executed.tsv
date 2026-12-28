@@ -1,4 +1,4 @@
-measured	9054472004fb0caadb968206f9febd95cf781ca9
+measured	1b58a4c2b09dccdd7bad7ac966609281d613cc26
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_digest
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u16
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u32
@@ -272,6 +272,8 @@ inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	
 inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	vb_storage/inputs/submission.rs::RunSubmission::commit
 inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	vb_storage/inputs/submission.rs::RunSubmission::stage
 inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	vb_storage/inputs/submission.rs::RunSubmission::stage_acceptance
+ipc_serve::tests::prepare_runtime::prepare_runtime_replays_tlc_names	velvet_ballistics/ipc_serve.rs::StorageWorkflowResolver::prepare_runtime
+ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries	velvet_ballistics/ipc_serve.rs::IpcJournalService::turn
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra_with_context
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_frame_extra

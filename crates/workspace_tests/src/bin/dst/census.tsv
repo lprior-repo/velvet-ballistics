@@ -147,7 +147,6 @@ vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_project
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
 vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	a4ea8ed91868cc75
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
-vb_storage/process_lock.rs	uncovered	-	-	no model: QueueCrash has no lock or lease	1	62e4292712959ebc
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
 vb_storage/public_api.rs	uncovered	-	-	no model of snapshot, blob or direct writes: the recovery replay only reads events	1	94389d8560e92de1
@@ -156,7 +155,6 @@ vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_repl
 vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	39	3e78c2e3cd7a19a3
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
-velvet_ballistics/ipc_serve.rs	uncovered	-	-	the replay that this row used to name, durable::ipc_durability_replays_tlc_acknowledgements, was measured and never enters these functions	3	499a62a3c1272f6e
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
 vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
@@ -830,3 +828,7 @@ vb_runtime/manual_gate/bound_recovery.rs::apply_bound_outcome	bound	GateLifecycl
 vb_runtime/manual_gate/replay.rs::apply_recovery_decision	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	6c7da73b42f5d8e7
 vb_runtime/manual_gate/replay.rs::insert_open_gate	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	1	d6de23b81804b1fd
 vb_runtime/runtime/registered_executor/gate_authority/pending_ticket.rs::advance_pending_ticket	bound	PendingTicket	runtime::registered_executor::gate_authority::pending_replay::pending_ticket_replays_tlc_scan	-	1	5bcc140c35cb7717
+vb_storage/process_lock.rs::write_best_effort_holder_pid	excluded	-	-	Diagnostic PID only after flock succeeds; the file lock owns exclusion even if writing fails.	1	62e4292712959ebc
+velvet_ballistics/ipc_serve.rs::StorageWorkflowResolver::resolve_workflow	excluded	-	-	Reads and decodes a stored workflow only; installation is covered by PrepareRuntime.	1	18423a8d865002e4
+velvet_ballistics/ipc_serve.rs::IpcJournalService::turn	bound	ServeTurn	ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries	-	1	4b46f54b9d5b7bca
+velvet_ballistics/ipc_serve.rs::StorageWorkflowResolver::prepare_runtime	bound	PrepareRuntime	ipc_serve::tests::prepare_runtime::prepare_runtime_replays_tlc_names	-	1	30e72d7a8347c959
