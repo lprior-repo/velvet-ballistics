@@ -76,7 +76,7 @@ fn validate_ready_outcome(
 }
 
 fn check_output_size_in_bounds(actual_bytes: u32, max_bytes: u32) -> Result<(), ActionError> {
-    if actual_bytes > max_bytes {
+    if !super::action_bounds::payload(actual_bytes, max_bytes) {
         return Err(ActionError::PayloadTooLarge {
             max_bytes,
             actual_bytes,
@@ -87,7 +87,7 @@ fn check_output_size_in_bounds(actual_bytes: u32, max_bytes: u32) -> Result<(), 
 
 fn check_output_slot_declared(slot: SlotIdx, max_slots: u16) -> Result<(), ActionError> {
     let slot_raw = slot.get();
-    if max_slots == 0 {
+    if !super::action_bounds::declared(max_slots) {
         return Err(ActionError::OutputSlotOutOfBounds {
             slot: slot_raw,
             max_slots,

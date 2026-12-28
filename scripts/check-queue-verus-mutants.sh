@@ -310,6 +310,8 @@ kernel_mutant loop_guards vb_runtime/src/engine/drive/loop_guards.rs \
     '    done && (latched || (optional && empty))' '    done && (latched || optional)' 'a touched skipped region passes'
 kernel_mutant evidence_route vb_runtime/src/engine/drive/evidence_route.rs \
     '    present && !duplicate' '    present || !duplicate' 'absent slot emitted'
+kernel_mutant action_bounds vb_core/src/action/action_bounds.rs \
+    '    size <= limit' '    size < limit' 'boundary violation in payload'
 kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
@@ -399,6 +401,8 @@ caller_mutant vb_runtime/src/engine/drive/transitions.rs 'backedge(run.pc().get(
     'backedge(body.get(), body.get(), step.pc.get())' owned_continuation_rearm 'foreign backedge resets the body'
 caller_mutant vb_runtime/src/engine/drive/reduce_evidence.rs 'emit(slot.is_some(), earlier_has)' \
     'emit(slot.is_some(), false)' emit_distinct 'duplicate slot recorded'
+caller_mutant vb_core/src/engine/step/action_lifecycle/validation.rs 'payload(actual_len, max_output_bytes)' \
+    'payload(actual_len, actual_len)' validate_payload_limit 'payload cap bypassed'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \

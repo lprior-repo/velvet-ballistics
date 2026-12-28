@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub(crate) mod action_bounds;
 mod contract;
 mod error;
 mod journal;

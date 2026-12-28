@@ -138,7 +138,7 @@ fn validate_contract_output_slot(
     ticket: ActionTicket,
     contract: &ActionContract,
 ) -> Result<(), EngineError> {
-    if contract.output_slot_count == 0 {
+    if !crate::action::action_bounds::declared(contract.output_slot_count) {
         return Err(resume_rejection(
             ticket,
             ActionResumeRejection::ContractOutputUndeclared,
@@ -160,7 +160,7 @@ fn resolve_completion_context(
             ActionResumeRejection::OutputMismatch,
         ));
     }
-    if output_slot.as_usize() >= usize::from(run.slot_count()) {
+    if !crate::action::action_bounds::addressable(output_slot.get(), run.slot_count()) {
         return Err(EngineError::SlotOutOfBounds { slot: output_slot });
     }
     let next = resolve_completion_next(plan, run, resume.step)?;
@@ -220,14 +220,14 @@ fn validate_next_step(
     run: &RunFrame,
     next: StepIdx,
 ) -> Result<(), EngineError> {
-    if next.as_usize() >= usize::from(run.step_count()) || plan.node(next).is_none() {
+    if !crate::action::action_bounds::addressable(next.get(), run.step_count()) || plan.node(next).is_none() {
         return Err(EngineError::InvalidProgramCounter { step: next });
     }
     Ok(())
 }
 
 fn validate_can_increment(run: &RunFrame) -> Result<(), EngineError> {
-    if run.executed() == u64::MAX {
+    if !crate::action::action_bounds::incrementable(run.executed(), u64::MAX) {
         return Err(EngineError::StepCounterOverflow);
     }
     Ok(())

@@ -277,6 +277,8 @@ verify_kernel loop_guards vb_runtime/src/engine/drive/mod.rs vb_runtime/src/engi
     loop_guards::ordered loop_guards::backedge loop_guards::contains loop_guards::completed loop_guards::may_enter loop_guards::consistent reset_range nested together
 verify_kernel evidence_route vb_runtime/src/engine/drive/mod.rs vb_runtime/src/engine/drive/evidence_route.rs \
     evidence_route::iteration evidence_route::emit evidence_route::local emissions body_prefix
+verify_kernel action_bounds vb_core/src/action.rs vb_core/src/action/action_bounds.rs \
+    action_bounds::payload action_bounds::declared action_bounds::addressable action_bounds::reported action_bounds::incrementable batch
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \

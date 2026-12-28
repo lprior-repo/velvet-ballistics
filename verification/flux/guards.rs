@@ -49,3 +49,5 @@ mod iteration_bounds;
 mod lane_limits;
 #[path = "../../crates/vb_runtime/src/engine/drive/loop_guards.rs"]
 mod loop_guards;
+#[path = "../../crates/vb_core/src/action/action_bounds.rs"]
+mod action_bounds;
