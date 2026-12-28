@@ -318,6 +318,8 @@ kernel_mutant value_bounds vb_core/src/value_store/value_bounds.rs \
     '    count <= limit' '    count < limit' 'boundary violation in within'
 kernel_mutant ticket_match vb_core/src/action/ticket_match.rs \
     '    attempt > 0 && attempt <= capacity' '    attempt > 0 && attempt < capacity' 'boundary violation in permitted'
+kernel_mutant name_rules vb_core/src/action/name_rules.rs \
+    '    bytes <= limit' '    bytes < limit' 'boundary violation in bounded'
 kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
@@ -501,6 +503,8 @@ caller_mutant vb_core/src/value_store/transport/cursor.rs 'within(count, limit)'
     'within(count, count)' length 'wire length bypass'
 caller_mutant vb_core/src/engine/step/action_lifecycle/validation.rs 'permitted(ticket.attempt, ticket.capacity)' \
     'permitted(ticket.attempt, ticket.attempt)' validate_ticket_shape 'ticket grants its own capacity'
+caller_mutant vb_core/src/action/name.rs 'bounded(self.0.len(), MAX_ACTION_NAME_LENGTH)' \
+    'bounded(self.0.trim().len(), MAX_ACTION_NAME_LENGTH)' validate_stored 'stored name length trimmed'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \

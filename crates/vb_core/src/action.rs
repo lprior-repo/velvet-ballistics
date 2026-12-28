@@ -6,6 +6,7 @@ mod error;
 mod journal;
 mod lifecycle_error;
 mod name;
+mod name_rules;
 mod payload;
 mod registry;
 pub mod retry;

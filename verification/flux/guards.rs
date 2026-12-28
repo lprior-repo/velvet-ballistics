@@ -62,3 +62,5 @@ mod move_kernel;
 mod places;
 #[path = "../../crates/vb_core/src/action/ticket_match.rs"]
 mod ticket_match;
+#[path = "../../crates/vb_core/src/action/name_rules.rs"]
+mod name_rules;
