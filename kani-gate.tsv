@@ -262,7 +262,7 @@ vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no	
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float	287.35	no	default
 vb_expr	expr_proofs::f64_div::kani_i64_div_by_zero_returns_division_by_zero	22.47	no	default
 vb_expr	expr_proofs::f64_ops::kani_f64_add_preserves_finiteness	11.14	no	default
-vb_expr	expr_proofs::f64_ops::kani_f64_mul_preserves_finiteness	290.41	no	default
+vb_expr	expr_proofs::f64_ops::kani_f64_mul_preserves_finiteness	18.00	no	default
 vb_expr	expr_proofs::f64_ops::kani_f64_neg_preserves_finiteness	9.45	no	default
 vb_expr	expr_proofs::f64_ops::kani_f64_sub_preserves_finiteness	12.08	no	default
 vb_expr	expr_proofs::scalar_ops::verify_div_remaining_operand_pairs	79.0	no	default
@@ -271,12 +271,12 @@ vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_and_never_panics	3.27	no	
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_cmp_never_panics	33.38	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_div_never_panics	227.78	no	z3
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_eq_never_panics	0.57	no	default
-vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_mul_never_panics	830.74	no	default
+vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_mul_never_panics	62.32	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_or_never_panics	3.22	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_binary_op_sub_never_panics	8.81	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_neg_never_panics	6.94	no	default
 vb_expr	expr_proofs::scalar_ops::verify_eval_unary_op_not_never_panics	2.20	no	default
-vb_expr	expr_proofs::scalar_ops::verify_mul_remaining_operand_pairs	71.03	no	default
+vb_expr	expr_proofs::scalar_ops::verify_mul_remaining_operand_pairs	7.77	no	default
 vb_ipc	bounded::capacity_contract	0.196	no	default
 vb_ipc	kani_flag_validation::differential_model_matches_production	215.6	no	default
 vb_ipc	kani_flag_validation::differential_zero_mask_consistency	0.650	no	default
