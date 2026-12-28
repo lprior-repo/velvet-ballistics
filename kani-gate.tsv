@@ -47,7 +47,7 @@ vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_terminal_blocks_all	0.162	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_no_panic	94.554	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::write_slot_with_taint_atomic	1073.28	no	default
-vb_core	frame::tests_and_verification::frame_kani_harnesses::write_taint_no_panic_initialized	259.46	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::write_taint_no_panic_initialized	20.111	no	default
 vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_exceeded_max_slots	285.49	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_all_constants	964.11	no	default
 vb_core	kani::kani_registry_bijection::harnesses::kani_registry_nonzero	428.82	no	default
