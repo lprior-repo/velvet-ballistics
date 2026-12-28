@@ -184,7 +184,7 @@ CFG
 
 check_model FrameAccounting 30 27 vb_core/tests/fixtures/frame_accounting.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS Bounds Atomic
+INVARIANTS Bounds Atomic LaneAccounting
 PROPERTY Progress
 CFG
 
@@ -896,6 +896,10 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant FrameAccounting LaneAccounting 'limit write lost' 's/!\.limit = n/!.limit = @/'
+check_mutant FrameAccounting LaneAccounting 'admission does not reserve lanes' 's/!\.active = @ + n/!.active = @/'
+check_mutant FrameAccounting LaneAccounting 'departure does not release lanes' 's/!\.active = @ - n/!.active = @/'
+check_mutant DriveBudget Accounting 'grant does not consume budget' 's/THEN remaining - 1 ELSE/THEN remaining ELSE/'
 check_mutant CollectRestore Retained 'finalization leaves the collector live' 's/(op\x27 # "Finish")/TRUE/'
 check_mutant CollectRestore CountOnce 'restore loses the page count' 's/pages\x27 = 1/pages\x27 = 0/'
 check_mutant CollectRestore Refusal 'accept a mismatched page' 's/{"Duplicate", "Finish"}/{"Duplicate", "Finish", "WrongPage"}/'
