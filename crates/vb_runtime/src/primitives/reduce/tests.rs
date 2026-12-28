@@ -826,3 +826,18 @@ fn reduce_finish_missing_next_does_not_mutate_output() -> proptest::test_runner:
     );
     Ok(())
 }
+
+proptest::proptest! {
+    #[test]
+    fn reduce_state_and_cursor_bounds(source: u32, position: u32, arbitrary: usize) {
+        let slot = SlotIdx::new(0);
+        let mut frame = fresh_frame()?;
+        let mut store = ValueStore::new();
+        list_in_slot(&mut frame, &mut store, slot, vec![SlotValue::I64(i64::from(source)), SlotValue::I64(i64::from(position))])?;
+        let seed = decode_reduce_advance_state(&frame, &store, slot)?;
+        proptest::prop_assert_eq!((seed.source_id.get(), seed.cursor, seed.iterator_slot), (source, usize::try_from(position)?, slot));
+        for index in [arbitrary, usize::MAX, 0] {
+            proptest::prop_assert_eq!(advance_cursor(index).ok(), usize::try_from(index as u128 + 1).ok());
+        }
+    }
+}
