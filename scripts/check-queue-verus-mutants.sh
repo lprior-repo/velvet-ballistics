@@ -146,6 +146,8 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant poll_policy vb_ipc/src/server/poll_policy.rs '    if ready {' '    if ready && !deferred {' 'retry delays ready work'
+kernel_mutant poll_policy vb_ipc/src/server/poll_policy.rs '    next < current' '    next > current' 'latest client deadline wins'
 kernel_mutant limit_policy vb_http/src/limit_policy.rs '    bytes <= cap' '    bytes < cap' 'full-size header rejected'
 kernel_mutant limit_policy vb_http/src/limit_policy.rs '    elapsed <= budget' '    elapsed < budget' 'reject deadline equality'
 kernel_mutant frame_size vb_ipc/src/frame_size.rs '    actual == declared' '    actual >= declared' 'trailing payload accepted'
@@ -382,6 +384,8 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_ipc/src/server/reactor.rs 'Some(Self::earliest(current, next))' 'Some(next)' effective_poll_timeout 'forget earlier clients'
+caller_mutant vb_ipc/src/server/reactor.rs 'poll_policy::mode(self.has_ready_work(), self.accept_deferred)' 'poll_policy::mode(false, self.accept_deferred)' poll_turn 'ready clients sleep'
 caller_mutant vb_http/src/observation.rs 'fits(text.len(), MAX_OBSERVED_HEADER_BYTES)' 'fits(0, MAX_OBSERVED_HEADER_BYTES)' copy_field 'ignore field size'
 caller_mutant vb_http/src/lib.rs 'started.elapsed().as_nanos()' '0' observe_workflow_count 'ignore elapsed observation time'
 caller_mutant vb_ipc/src/frame_types.rs 'complete(actual_len, expected_len)' 'complete(actual_len, actual_len)' new 'ignore declared length'

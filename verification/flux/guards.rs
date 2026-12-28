@@ -50,3 +50,6 @@ mod frame_size;
 
 #[path = "../../crates/vb_ipc/src/server/answer_ticket.rs"]
 mod answer_ticket;
+
+#[path = "../../crates/vb_ipc/src/server/poll_policy.rs"]
+mod poll_policy;
