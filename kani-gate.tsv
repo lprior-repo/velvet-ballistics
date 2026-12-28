@@ -551,3 +551,4 @@ vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_two	61.81	n
 vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_three	43.88	no	default
 vb_runtime	kani_trace_ring::verify_terminal_event_variants	48.07	no	default
 vb_core	kani_expr_bound::harness_all_binary_ops_valid	165.29	no	default
+vb_core	kani_expr_bound::harness_extra_results_are_rejected	249.22	no	default
