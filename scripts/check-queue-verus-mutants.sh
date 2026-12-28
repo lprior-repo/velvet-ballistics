@@ -322,6 +322,8 @@ kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
     '    moved.rotate_left(1);
     if let Some(slot)' '    moved.rotate_right(1);
     if let Some(slot)' 'the timers lose their order when one goes'
+kernel_mutant succession vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
+    '        && failed.attempt.checked_add(1) == Some(next.attempt)' '        && failed.attempt < next.attempt' 'a retry leaves attempts out'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -454,6 +456,11 @@ caller_mutant vb_core/src/engine/action_failure_route.rs 'answers_for(candidate.
     'answers_for(failed.get(), body.get(), failed.get())' wrapper_route 'any handler takes any failure'
 caller_mutant vb_runtime/src/shard/fixed_timers.rs 'timer_table::take(&mut self.entries, entry, self.len)' \
     'timer_table::take(&mut self.entries, step, self.len)' remove 'the timer of another run goes'
+caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry.rs 'run_attempt: ticket.run_attempt,
+        attempt: ticket.attempt,
+    }' 'run_attempt: 1,
+        attempt: ticket.attempt,
+    }' attempt_of 'a retry of another run attempt counts'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

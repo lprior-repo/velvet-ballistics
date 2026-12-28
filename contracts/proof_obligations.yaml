@@ -1249,6 +1249,11 @@ verus_registry:
     verus: verification/verus/timer_table.rs
     production: crates/vb_runtime/src/shard/timer_table.rs
 
+  - id: PO-VERUS-090
+    description: "The attempts of an action that retries without a delay count up one by one, for one step of one run attempt"
+    verus: verification/verus/succession.rs
+    production: crates/vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
