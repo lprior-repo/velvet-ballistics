@@ -428,11 +428,11 @@ vb_storage	kani_codec::kani_truncated_header_59_bytes	48.727	no	default
 vb_storage	kani_codec::kani_truncated_header_zero_bytes	48.355	no	default
 vb_storage	kani_codec::kani_wrong_magic_any_value	3.183	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_all_match	122.11	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_empty	142.09	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_empty	4.537	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_fail_fast	146.39	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_action_abi_mismatch_last	224.57	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_all_match	117.32	no	default
-vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_empty	551.02	no	default
+vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_empty	56.942	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_fail_fast	111.7	no	default
 vb_storage	kani_digest_checks_vb_2bzz::kani_check_policy_mismatch_last	182.42	no	default
 vb_storage	kani_hydrate_proofs::kani_dimensions_positive_accepts_positive	0.194	no	default
