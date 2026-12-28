@@ -19,6 +19,7 @@ vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_max_times
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_no_overflow_small_values	2.442	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_overflow_u64_max	0.244	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_total_plus_product_overflow	0.221	no	default
+vb_core	engine::expr_eval::kani_div_zero::kani_div_by_nonzero_succeeds	0.706	yes	z3
 vb_core	engine::expr_eval::kani_div_zero::kani_div_by_zero_returns_error	531.49	yes	default
 vb_core	engine::expr_eval::kani_div_zero::kani_div_i64_min_neg_one	31.131	yes	default
 vb_core	engine::expr_eval::kani_stack::harness_new_invalid_capacity	4.385	no	default
