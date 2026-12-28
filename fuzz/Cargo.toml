@@ -35,7 +35,8 @@ vb_storage = { path = "../crates/vb_storage" }
 vb_runtime = { path = "../crates/vb_runtime" }
 vb_validate = { path = "../crates/vb_validate" }
 vb_compile = { path = "../crates/vb_compile", features = ["test-util"] }
-vb_ipc = { path = "../crates/vb_ipc" }
+vb_ipc = { path = "../crates/vb_ipc", features = ["test-util"] }
+vb_http = { path = "../crates/vb_http" }
 
 crc32c = "0.6"
 serde_json = "1"
@@ -711,6 +712,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "http_workflow_count"
+path = "fuzz_targets/http_workflow_count.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "accepted_artifact_decode"
 path = "fuzz_targets/accepted_artifact_decode.rs"
 test = false
@@ -818,6 +826,20 @@ bench = false
 [[bin]]
 name = "byte_flip_storage_codec"
 path = "fuzz_targets/byte_flip_storage_codec.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "workflow_wire"
+path = "fuzz_targets/workflow_wire.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "checkpoint_value_cursor"
+path = "fuzz_targets/checkpoint_value_cursor.rs"
 test = false
 doc = false
 bench = false

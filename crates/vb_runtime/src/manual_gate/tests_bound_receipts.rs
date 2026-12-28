@@ -408,3 +408,40 @@ fn recovery_refuses_journaled_self_break_glass_on_low_risk_gate()
     );
     Ok(())
 }
+
+// The oracle assembles one byte string, rather than replaying the streaming hasher.
+fn framed(text: &str) -> Result<Vec<u8>, std::num::TryFromIntError> {
+    Ok([u64::try_from(text.len())?.to_le_bytes().as_slice(), text.as_bytes()].concat())
+}
+
+proptest::proptest! {
+    #[test]
+    fn slice_d_receipt_v1(name in "[a-zé界]{1,30}", time: u64, gate: u64, run: u64, emergency: bool, evidence: [u8; 32]) {
+        let decision = if emergency { GateDecision::BreakGlass } else { GateDecision::Approve };
+        let actual = compute_receipt_digest(gate, RunId::new(run), decision, &person(&name)?,
+            GateDigest::from_bytes(evidence), digest(9), time)?;
+        let wire = [b"vb-gate-receipt-v1".as_slice(), &gate.to_le_bytes(), &run.to_le_bytes(),
+            &[if emergency {4} else {0}], &framed(&name)?, &evidence, &[9;32], &time.to_le_bytes()].concat();
+        proptest::prop_assert_eq!(actual.as_bytes(), *blake3::hash(&wire).as_bytes());
+    }
+
+    #[test]
+    fn slice_d_receipt_v2(name in "[a-zé界]{1,30}", sequence in 1..=u64::MAX, attempt in 1..=u16::MAX,
+        time in 0..1000u64, local: bool, policy: [u8;32]) {
+        let mut gate = bound_gate()?;
+        gate.binding.attempt = attempt;
+        gate.binding.policy_digest = GateDigest::from_bytes(policy);
+        proptest::prop_assume!(policy != [0;32]);
+        let mut request = input(GateDecision::Approve)?;
+        request.approver = person(&name)?;
+        request.decided_at_ms = time;
+        let trust = if local {OperatorTrust::LocalSocketClaim} else {OperatorTrust::InProcessCaller};
+        let outcome = evaluate_bound_decision(&gate, 0, sequence, &person("bob")?, trust, &request)?;
+        let receipt = outcome.bound_receipt.ok_or_else(|| proptest::test_runner::TestCaseError::fail("no receipt"))?;
+        let wire = [b"vb-gate-receipt-v2".as_slice(), &7u64.to_le_bytes(), &3u64.to_le_bytes(),
+            &9u16.to_le_bytes(), &[0,2,1], &framed(&name)?, &framed("deploy-approver")?, &framed("bob")?,
+            &[1;32], &[2;32], &[4;32], &policy, &[6;32], &attempt.to_le_bytes(), &sequence.to_le_bytes(),
+            &[u8::from(!local)], &time.to_le_bytes()].concat();
+        proptest::prop_assert_eq!(compute_bound_receipt_digest(&receipt)?.as_bytes(), *blake3::hash(&wire).as_bytes());
+    }
+}

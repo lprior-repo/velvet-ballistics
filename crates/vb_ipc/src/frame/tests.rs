@@ -1175,3 +1175,21 @@ fn payload_len_u32_rejects_usize_max() {
 
 #[path = "tests/payload_reads.rs"]
 mod payload_reads;
+
+proptest::proptest! {
+    #[test]
+    fn wire_length_is_lossless_or_refused(
+        n in proptest::prop_oneof![0usize..=65536, proptest::prelude::any::<usize>(),
+            proptest::strategy::Just(usize::try_from(u32::MAX).unwrap_or(usize::MAX))]
+    ) {
+        match payload_len_u32(n) {
+            Ok(value) => proptest::prop_assert_eq!(u128::from(value), u128::try_from(n)?),
+            Err(IpcError::PayloadTooLarge { actual, limit }) => {
+                proptest::prop_assert_eq!(actual, n);
+                proptest::prop_assert_eq!(u128::try_from(limit)?, u128::from(u32::MAX));
+                proptest::prop_assert!(n > limit);
+            }
+            Err(other) => proptest::prop_assert!(false, "unexpected error: {other:?}"),
+        }
+    }
+}

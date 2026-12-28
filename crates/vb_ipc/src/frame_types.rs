@@ -127,7 +127,7 @@ impl IpcFrame {
     ) -> Result<Self, IpcError> {
         let actual_len = payload.len();
         let expected_len = crate::error::u32_to_usize(header.payload_len)?;
-        if actual_len != expected_len {
+        if !frame_size::complete(actual_len, expected_len) {
             return Err(IpcError::PayloadLengthMismatch {
                 header: expected_len,
                 actual: actual_len,

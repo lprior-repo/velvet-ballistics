@@ -132,3 +132,14 @@ pub(super) fn count(
         }
     }
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn slice_d_region(body: u16, done: u16, count in 0..=65536u64) {
+        let mut frame = Frame::new(StepIdx::new(body), StepIdx::new(done), 0);
+        frame.count = count;
+        let interior = i64::from(done) - i64::from(body) - 1;
+        proptest::prop_assert_eq!(frame.finish(), u64::try_from(interior.max(i64::try_from(count)?))?);
+    }
+}

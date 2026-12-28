@@ -3,7 +3,7 @@ use crate::workflow::{CompiledNodeKind, WorkflowError, WorkflowParts};
 
 pub fn validate_no_nested_together(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let together_starts = collect_together_starts(&parts.nodes);
-    if together_starts.len() < 2 {
+    if !super::nested_bounds::possible(together_starts.len()) {
         return Ok(());
     }
     let together_set = together_starts.iter().copied().collect();
@@ -57,7 +57,7 @@ fn find_nested_together_in_branch(
     outer: StepIdx,
 ) -> Option<StepIdx> {
     let entry_idx = branch_entry.as_usize();
-    if entry_idx >= nodes.len() || join.as_usize() >= nodes.len() {
+    if !super::nested_bounds::endpoints(entry_idx, join.as_usize(), nodes.len()) {
         return None;
     }
     if walk_contains_together_start(nodes, together_set, entry_idx, join.as_usize(), outer) {
@@ -159,14 +159,14 @@ fn visit_together_node(
     visited: &mut std::collections::BTreeSet<usize>,
     stack: &mut Vec<usize>,
 ) -> TogetherWalkVisit {
-    if idx >= nodes.len() || idx == stop_idx || !visited.insert(idx) {
+    if !super::nested_bounds::eligible(idx, stop_idx, nodes.len()) || !visited.insert(idx) {
         return TogetherWalkVisit::Continue;
     }
     let Ok(step_u16) = u16::try_from(idx) else {
         return TogetherWalkVisit::Overflow;
     };
     let step = StepIdx::new(step_u16);
-    if step != outer && together_set.contains(&step) {
+    if super::nested_bounds::inner(step.get(), outer.get(), together_set.contains(&step)) {
         return TogetherWalkVisit::Found(step);
     }
     let Some(node) = nodes.get(idx) else {

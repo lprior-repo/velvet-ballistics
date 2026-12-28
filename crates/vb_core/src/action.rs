@@ -1,14 +1,18 @@
 #![forbid(unsafe_code)]
 
+pub(crate) mod action_bounds;
+mod action_secrecy;
 mod contract;
 mod error;
 mod journal;
 mod lifecycle_error;
 mod name;
+mod name_rules;
 mod payload;
 mod registry;
 pub mod retry;
 mod ticket;
+pub(crate) mod ticket_match;
 mod validation;
 
 #[cfg(test)]

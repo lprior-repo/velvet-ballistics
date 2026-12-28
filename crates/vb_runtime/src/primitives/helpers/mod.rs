@@ -127,7 +127,7 @@ pub(crate) fn require_next_step(
     step: StepIdx,
 ) -> Result<StepIdx, EngineError> {
     let target = next.ok_or(EngineError::MissingNextStep { step })?;
-    if target.as_usize() >= usize::from(run.step_count()) {
+    if !super::branch_bounds::valid(target.get(), run.step_count()) {
         return Err(EngineError::InvalidProgramCounter { step: target });
     }
     Ok(target)

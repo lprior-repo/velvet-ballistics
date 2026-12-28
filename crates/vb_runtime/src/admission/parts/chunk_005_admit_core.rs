@@ -5,16 +5,10 @@ pub fn admit_run(
     run_id: RunId,
     caps: CapabilitySet,
 ) -> Result<RunAdmission, AdmissionError> {
-    let (admitted_digest, decision) = match policy {
-        RuntimePolicy::Strict | RuntimePolicy::Journaled => {
-            admit_run_artifact(store, policy, digest)?
-        }
-        RuntimePolicy::Relaxed => (digest, None),
-        _ => {
-            return Err(AdmissionError::ArtifactInvalidProofFlag {
-                flag: "runtime_policy",
-            });
-        }
+    let (admitted_digest, decision) = if requires_artifact(policy)? {
+        admit_run_artifact(store, policy, digest)?
+    } else {
+        (digest, None)
     };
     let mut admission = RunAdmission::new(admitted_digest, run_id, caps, policy);
     if let Some(decision) = decision {
@@ -38,7 +32,14 @@ fn admit_run_artifact(
         }
     })?;
     let decision = check_artifact_ir_version(&artifact)?;
-    if artifact.digest != digest && artifact.source_digest != digest {
+    if !matches!(
+        decision::digests(
+            artifact.digest == digest,
+            artifact.source_digest == digest,
+            artifact.verification.digest == artifact.digest
+        ),
+        decision::DigestVerdict::Match
+    ) {
         return Err(AdmissionError::ArtifactDigestMismatch {
             requested: digest,
             found: artifact.digest,
@@ -72,19 +73,17 @@ pub fn admit_artifact_run_with_certificate_floor(
     caps: CapabilitySet,
     required_at_least: EventSeq,
 ) -> Result<RunAdmission, AdmissionError> {
-    match policy {
-        RuntimePolicy::Strict | RuntimePolicy::Journaled => admit_strict_artifact_run(
+    if requires_artifact(policy)? {
+        admit_strict_artifact_run(
             store,
             run_id,
             artifact_digest,
             caps,
             policy,
             required_at_least,
-        ),
-        RuntimePolicy::Relaxed => Ok(RunAdmission::new(artifact_digest, run_id, caps, policy)),
-        _ => Err(AdmissionError::ArtifactInvalidProofFlag {
-            flag: "runtime_policy",
-        }),
+        )
+    } else {
+        Ok(RunAdmission::new(artifact_digest, run_id, caps, policy))
     }
 }
 

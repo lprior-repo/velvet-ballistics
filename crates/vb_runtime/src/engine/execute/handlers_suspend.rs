@@ -66,7 +66,7 @@ fn execute_context_action(
     node_id: StepIdx,
     seq: SeqNo,
 ) -> RuntimeEngineResult<RuntimeSignal> {
-    if ctx.contracts.is_empty() {
+    if !super::super::step_route::contracted(ctx.contracts.len()) {
         execute_without_contract(ctx, action, input, node_id, seq)
     } else {
         execute_with_contract(ctx, action, input, node_id, seq)

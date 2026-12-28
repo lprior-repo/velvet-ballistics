@@ -7,6 +7,7 @@ use self::arena::{Layout, invariant, node_of, reserve};
 mod arena;
 mod cursor;
 mod precheck;
+mod visit_policy;
 mod walk;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -66,7 +67,10 @@ impl Graph {
             None => Ok(Taint::Clean),
             Some(node) => {
                 let state = self.state(node)?;
-                if state.color != Color::Black {
+                if !matches!(
+                    visit_policy::classify(state.color == Color::Black, state.color == Color::Gray),
+                    visit_policy::Child::Reuse
+                ) {
                     return Err(invariant());
                 }
                 Ok(state.taint)

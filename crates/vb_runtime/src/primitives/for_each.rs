@@ -142,7 +142,7 @@ fn prepare_for_each_advance(
     body: StepIdx,
 ) -> Result<Option<ForEachAdvancePlan>, EngineError> {
     let source = store.list(seed.source_id)?;
-    if seed.cursor >= source.len() {
+    if !super::iteration_bounds::has_item(seed.cursor, source.len()) {
         return Ok(None);
     }
     let item_output = require_output(output, run.pc())?;

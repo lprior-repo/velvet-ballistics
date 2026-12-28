@@ -68,7 +68,7 @@ fn concurrent_loop(
         return Err(StepOutOfBounds { step: node.id });
     };
     let child = single(children, node)?;
-    let effective = u64::from(limit.get().min(u32::from(at_once.get())));
+    let effective = super::loop_width::width(u64::from(limit.get()), u64::from(at_once.get()));
     let mut run = scaled(child, u64::from(limit.get()), effective)?;
     let total = mul(effective, add(1, u64::from(child.parallel))?)?;
     run.parallel = u16::try_from(total)
@@ -89,7 +89,11 @@ fn legacy_iterations(kind: &K) -> Option<u64> {
 
 fn composed(node: &CompiledNode, children: &[Metrics]) -> Result<Metrics, BudgetTraversalError> {
     if let Some(iterations) = legacy_iterations(&node.kind) {
-        return scaled(single(children, node)?, iterations.max(1), 1);
+        return scaled(
+            single(children, node)?,
+            super::loop_width::passes(iterations),
+            1,
+        );
     }
     match node.kind {
         K::Choose { .. } | K::ChooseSlot { .. } => Ok(choice_group(children)),

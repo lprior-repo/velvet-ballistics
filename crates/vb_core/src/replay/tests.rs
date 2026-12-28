@@ -39,3 +39,6 @@ include!("tests/choose_expr.rs");
 include!("tests/choose_slot.rs");
 
 include!("tests/determinism_and_boundaries.rs");
+
+#[path = "tests/history.rs"]
+mod history;

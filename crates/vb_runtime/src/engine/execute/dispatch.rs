@@ -77,7 +77,10 @@ fn execute_node_with_policy<P: BodyEntryPolicy>(
 ) -> RuntimeEngineResult<RuntimeSignal> {
     let family = dispatch_family(&ctx.node.kind);
     let result = dispatch_kind::<P>(&mut ctx, family);
-    if family == DispatchFamily::ActionSignal && !routes_action_error(&ctx.node.kind) {
+    if !super::super::step_route::route_error(
+        family == DispatchFamily::ActionSignal,
+        routes_action_error(&ctx.node.kind),
+    ) {
         return result;
     }
     route_dispatch_error(&mut ctx, result)

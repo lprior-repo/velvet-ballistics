@@ -43,6 +43,7 @@ mod concurrent_group_frame_bound;
 mod concurrent_peaks;
 mod ir_profile;
 mod plan_successors;
+mod profile_policy;
 mod step_edge;
 pub(crate) use compiled::resolved_error_slot;
 pub use compiled::{
@@ -62,6 +63,7 @@ pub use slot_flow::{SlotFlowError, SlotFlowFailure, validate_slot_flow};
 pub mod source_metadata;
 pub use crate::input_schema::{CompiledInputField, InputDefaultValue};
 
+mod compile_limits;
 mod constraints;
 pub use constraints::{Bound, ExtraFields, Secretness};
 
@@ -72,6 +74,7 @@ mod expr_program;
 pub use expr_program::{ExprOp, ExprProgram, check_expr_stack_bound};
 
 mod forward_edges;
+mod input_bounds;
 mod input_constraint;
 pub use input_constraint::{CompiledInputConstraint, InputConstraintIssue};
 
@@ -80,7 +83,18 @@ pub use input_slot::{
     CompiledInputSlot, ExprBranch, InputSlotKind, Nullability, Presence, SlotBranch,
 };
 
+mod lane_order;
 mod lifecycle;
+mod lifecycle_policy;
+mod loop_policy;
+mod pair_policy;
+mod peak_policy;
+mod schema_policy;
+mod scope_policy;
+mod secret_policy;
+mod source_policy;
+mod stack_policy;
+mod target_policy;
 pub use lifecycle::{LifecycleCommand, LifecycleState, RunState, check_lifecycle_transition};
 
 pub(crate) mod loop_regions;

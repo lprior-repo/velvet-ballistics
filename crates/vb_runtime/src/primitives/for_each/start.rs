@@ -10,7 +10,7 @@ pub(super) fn for_each_start_with_request(
     let items = store.list(list_id)?;
     validate_for_each_limit(items.len(), request.limit)?;
     let iter_output = require_output(request.output, run.pc())?;
-    if items.is_empty() {
+    if !crate::primitives::iteration_bounds::has_item(0, items.len()) {
         return start_empty_iteration(run, store, iter_output, input_taint, request.done);
     }
     let plan = first_iteration_plan(request, store, list_id, input_taint, iter_output, items)?;
@@ -18,7 +18,7 @@ pub(super) fn for_each_start_with_request(
 }
 
 fn validate_for_each_limit(item_count: usize, limit: FanoutLimit) -> Result<(), EngineError> {
-    if item_count > limit.as_usize() {
+    if !crate::primitives::iteration_bounds::admits(item_count, limit.as_usize()) {
         return Err(EngineError::IterationLimitExceeded {
             resource: "for_each_limit",
         });

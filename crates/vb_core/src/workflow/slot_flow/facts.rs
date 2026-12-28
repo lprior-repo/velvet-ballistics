@@ -157,5 +157,5 @@ pub(super) fn invalid(step: StepIdx) -> super::SlotFlowError {
 }
 
 pub(super) fn constant_conflict(prior: Fact, next: Fact) -> bool {
-    prior.kinds != 0 && prior.kinds != next.kinds
+    super::fact_policy::conflicts(prior.kinds, next.kinds)
 }

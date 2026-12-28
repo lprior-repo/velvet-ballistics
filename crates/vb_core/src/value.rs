@@ -2,6 +2,7 @@
 
 mod display;
 mod finite;
+pub(crate) mod finite_bits;
 mod slot;
 mod taint;
 

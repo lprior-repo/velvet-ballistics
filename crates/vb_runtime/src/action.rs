@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub(crate) mod dispatch_guard;
 use std::collections::HashMap;
 
 use vb_core::action::{
@@ -95,7 +96,7 @@ impl ActionRegistry {
         self.slots
             .get(index)
             .and_then(ActionSlot::registered_contract)
-            .filter(|contract| contract.id == action)
+            .filter(|contract| dispatch_guard::identity(contract.id.get(), action.get()))
             .ok_or(ActionError::UnknownAction { action })
     }
 
@@ -115,7 +116,7 @@ impl ActionRegistry {
         contract: &ActionContract,
     ) -> ActionResult<ActionOutcome> {
         let resolved = self.resolve_compile_time(input.action)?;
-        if resolved.id != contract.id {
+        if !dispatch_guard::identity(resolved.id.get(), contract.id.get()) {
             return Err(ActionError::UnknownAction {
                 action: input.action,
             });
@@ -175,7 +176,7 @@ fn dispatch_generic(input: &ActionInput, contract: &ActionContract) -> ActionRes
 
 fn validate_input_bytes(input: &ActionInput, contract: &ActionContract) -> ActionResult<()> {
     let actual_bytes = input.encoded_len();
-    if actual_bytes > contract.max_input_bytes {
+    if !dispatch_guard::input_fits(actual_bytes, contract.max_input_bytes) {
         return Err(ActionError::PayloadTooLarge {
             max_bytes: contract.max_input_bytes,
             actual_bytes,
@@ -187,3 +188,20 @@ fn validate_input_bytes(input: &ActionInput, contract: &ActionContract) -> Actio
 #[cfg(test)]
 #[path = "action/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn registry_slot_growth(indices in proptest::collection::vec(0_usize..128, 1..32)) {
+        let mut registry = ActionRegistry::new();
+        let mut largest = 0;
+        for slot in indices {
+            largest = largest.max(slot);
+            registry.ensure_slot_capacity(slot)?;
+            proptest::prop_assert_eq!(registry.slots.len(), largest + 1);
+            proptest::prop_assert!(registry.slots.iter().all(|s| matches!(s, ActionSlot::Empty)));
+        }
+        proptest::prop_assert!(registry.ensure_slot_capacity(usize::MAX).is_err());
+        proptest::prop_assert_eq!(registry.slots.len(), largest + 1);
+    }
+}
