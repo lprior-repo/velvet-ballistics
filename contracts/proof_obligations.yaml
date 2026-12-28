@@ -1264,6 +1264,11 @@ verus_registry:
     verus: verification/verus/ticket_guard.rs
     production: crates/vb_storage/src/ticket_guard.rs
 
+  - id: PO-VERUS-291
+    description: "Chained policy and manual gate envelopes retain their initial run identity across serialization and decoding"
+    verus: verification/verus/policy_owner.rs
+    production: crates/vb_storage/src/policy_owner.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

@@ -46,6 +46,7 @@ pub mod journal;
 #[path = "verification/kani/kani_codec.rs"]
 pub mod kani_codec;
 mod payload_bound;
+mod policy_owner;
 mod receipt_guard;
 pub mod retry_timer;
 mod stage_limit;
