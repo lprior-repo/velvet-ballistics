@@ -879,8 +879,8 @@ check_mutant DelayedRetry FailuresAreWritten 'a delayed retry is journaled witho
     's/!.X = @ + 1, !.T = @ + 1/!.T = @ + 1/'
 check_mutant DelayedRetry OneTicketPerResolution 'an immediate retry writes no ticket' \
     's/!.X = @ + 1, !.A = @ + 1/!.X = @ + 1/'
-check_mutant DelayedRetry EndsOnce 'a completed action can complete again' \
-    "s/\/\\\\ phase' = \"Finished\"/\/\\\\ phase' = phase/"
+check_mutant DelayedRetry EndsOnce 'a run that ended is resumed to a second end' \
+    "s/^Resume == \/\\\\ phase = \"Done\" \/\\\\ reply' = \"Ok\" \/\\\\ phase' = \"Finished\"/Resume == \/\\\\ phase = \"Done\" \/\\\\ reply' = \"Ok\" \/\\\\ phase' = phase/"
 check_mutant DelayedRetry ResultIsWrittenOnce 'a resume completes the action again' \
     's/\[rows EXCEPT !.S = @ + 1\] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/[rows EXCEPT !.O = @ + 1, !.S = @ + 1] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/'
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
