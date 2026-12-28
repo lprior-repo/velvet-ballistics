@@ -6,16 +6,11 @@ use std::fmt::{Arguments, Display};
 use vb_core::workflow::{CompiledNodeKind, WorkflowParts};
 
 mod flow;
+mod start;
 mod values;
 
 pub fn validate_gate_10_node_kind_specific(parts: &WorkflowParts) -> ValidationResult<()> {
-    let limits = Limits {
-        slots: usize::from(parts.slot_count),
-        consts: parts.constants.len(),
-        exprs: parts.expressions.len(),
-        nodes: parts.nodes.len(),
-        symbols: parts.symbols_count,
-    };
+    let limits = Limits::from(parts);
 
     validate_expression_references(parts, limits.consts, parts.accessors.len())?;
 
@@ -26,13 +21,26 @@ pub fn validate_gate_10_node_kind_specific(parts: &WorkflowParts) -> ValidationR
 }
 
 #[derive(Clone, Copy)]
-struct Limits {
-    slots: usize,
-    consts: usize,
-    exprs: usize,
-    nodes: usize,
-    symbols: u32,
+pub(crate) struct Limits {
+    pub(crate) slots: usize,
+    pub(crate) consts: usize,
+    pub(crate) exprs: usize,
+    pub(crate) nodes: usize,
+    pub(crate) symbols: u32,
 }
+
+impl From<&WorkflowParts> for Limits {
+    fn from(parts: &WorkflowParts) -> Self {
+        Self {
+            slots: usize::from(parts.slot_count),
+            consts: parts.constants.len(),
+            exprs: parts.expressions.len(),
+            nodes: parts.nodes.len(),
+            symbols: parts.symbols_count,
+        }
+    }
+}
+pub(crate) use start::check as check_start;
 
 fn check_node(
     node_index: usize,
@@ -53,10 +61,15 @@ fn check_node(
                 }
             })
         }
-        CompiledNodeKind::Choose { .. }
-        | CompiledNodeKind::ChooseSlot { .. }
-        | CompiledNodeKind::ForEachStart { .. }
-        | CompiledNodeKind::TogetherStart { .. } => flow::check_flow(node_index, kind, limits),
+        CompiledNodeKind::Choose { .. } | CompiledNodeKind::ChooseSlot { .. } => {
+            flow::check_flow(node_index, kind, limits)
+        }
+        CompiledNodeKind::ForEachStart { .. }
+        | CompiledNodeKind::TogetherStart { .. }
+        | CompiledNodeKind::ReduceStart { .. }
+        | CompiledNodeKind::CollectStart { .. } => {
+            check_start(kind, limits).map_err(|error| error.diagnostic(node_index))
+        }
         _ => values::check_values(node_index, kind, limits),
     }
 }
