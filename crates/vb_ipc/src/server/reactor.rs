@@ -3,35 +3,25 @@ use super::connection_policy::{self, Room};
 use super::helpers::MagicValidationState;
 use super::impl_::{MAX_CLIENTS, SERVER_TOKEN};
 use super::listener_policy::{self, AcceptOutcome, AcceptStep};
-use super::{ClientConnection, ClosePolicy, IpcServer, IpcServerError, WorkflowResolver};
+use super::poll_policy::{self, Mode};
+use super::{IpcServer, IpcServerError, WorkflowResolver};
 use arrayvec::ArrayVec;
+use clients::{accept_stream, new_client};
 use mio::{Interest, Token};
 use std::time::{Duration, Instant};
 use vb_runtime::runtime::Runtime;
+
+mod clients;
+
+#[cfg(test)]
+#[path = "admission_replay.rs"]
+pub(super) mod admission_replay;
 
 #[cfg(test)]
 #[path = "deadline_dst.rs"]
 mod deadline_dst;
 
 impl IpcServer {
-    /// Connections closed to make room for a newcomer.
-    #[must_use]
-    pub const fn displaced_clients(&self) -> u64 {
-        self.displaced_clients
-    }
-
-    #[must_use]
-    pub const fn rejected_clients(&self) -> u64 {
-        self.rejected_clients
-    }
-
-    #[must_use]
-    pub fn has_pending_responses(&self) -> bool {
-        self.clients
-            .values()
-            .any(|client| !client.write_buffer.is_empty())
-    }
-
     pub fn take_client_error(&mut self) -> Option<IpcServerError> {
         self.last_client_error.take()
     }
@@ -42,10 +32,13 @@ impl IpcServer {
         timeout: Option<Duration>,
         mut resolver: Option<&mut dyn WorkflowResolver>,
     ) -> Result<(), IpcServerError> {
-        let timeout = if self.has_ready_work() {
-            Some(Duration::ZERO)
-        } else {
-            self.effective_poll_timeout(self.retry_timeout(timeout), super::now())
+        let timeout = match poll_policy::mode(self.has_ready_work(), self.accept_deferred) {
+            Mode::Immediate => Some(Duration::ZERO),
+            Mode::Retry => {
+                let retry = Self::earliest(timeout, Duration::from_millis(100));
+                self.effective_poll_timeout(Some(retry), super::now())
+            }
+            Mode::Wait => self.effective_poll_timeout(timeout, super::now()),
         };
         self.wait_for_events(timeout)?;
         self.record_events();
@@ -70,13 +63,11 @@ impl IpcServer {
         }
     }
 
-    /// No event announces a connection that could not be taken.
-    fn retry_timeout(&self, requested: Option<Duration>) -> Option<Duration> {
-        const ACCEPT_RETRY: Duration = Duration::from_millis(100);
-        if self.accept_deferred {
-            Some(requested.map_or(ACCEPT_RETRY, |limit| limit.min(ACCEPT_RETRY)))
+    fn earliest(current: Option<Duration>, next: Duration) -> Duration {
+        if poll_policy::replace(current.map(|d| d.as_nanos()), next.as_nanos()) {
+            next
         } else {
-            requested
+            current.unwrap_or(next)
         }
     }
 
@@ -85,20 +76,11 @@ impl IpcServer {
         requested: Option<Duration>,
         now: Instant,
     ) -> Option<Duration> {
-        let min_remaining = self
-            .clients
-            .values()
-            .map(|client| {
-                let elapsed = now.saturating_duration_since(client.last_activity);
-                self.idle_timeout.saturating_sub(elapsed)
-            })
-            .min();
-        match (requested, min_remaining) {
-            (Some(req), Some(rem)) => Some(req.min(rem)),
-            (Some(req), None) => Some(req),
-            (None, Some(rem)) => Some(rem),
-            (None, None) => None,
-        }
+        self.clients.values().fold(requested, |current, client| {
+            let elapsed = now.saturating_duration_since(client.last_activity);
+            let next = self.idle_timeout.saturating_sub(elapsed);
+            Some(Self::earliest(current, next))
+        })
     }
 
     fn evict_idle_clients(&mut self, now: Instant) {
@@ -113,16 +95,6 @@ impl IpcServer {
         for token in expired {
             self.remove_client(token);
         }
-    }
-
-    fn has_ready_work(&self) -> bool {
-        (!self.shutdown_requested && self.accept_ready)
-            || self.clients.values().any(|client| {
-                client.write_ready
-                    || (!self.shutdown_requested
-                        && client.read_ready
-                        && client.write_buffer.is_empty())
-            })
     }
 
     fn record_events(&mut self) {
@@ -240,16 +212,6 @@ impl IpcServer {
         Ok(())
     }
 
-    fn client_tokens(&self, first: usize) -> Result<ArrayVec<usize, MAX_CLIENTS>, IpcServerError> {
-        let mut tokens = ArrayVec::new();
-        for token in self.clients.keys().copied().filter(|token| *token >= first) {
-            tokens
-                .try_push(token)
-                .map_err(|_| IpcServerError::TooManyClients)?;
-        }
-        Ok(tokens)
-    }
-
     fn service_clients(
         &mut self,
         runtime: &mut Runtime,
@@ -318,14 +280,6 @@ impl IpcServer {
 
 /// The accept call of mio 1.2 decodes the address of the peer and panics when a
 /// path fills all 108 bytes of it. The standard library only stores the address.
-fn accept_stream(
-    listener: &std::os::unix::net::UnixListener,
-) -> std::io::Result<mio::net::UnixStream> {
-    let (stream, _) = listener.accept()?;
-    stream.set_nonblocking(true)?;
-    Ok(mio::net::UnixStream::from_std(stream))
-}
-
 fn accept_outcome<T>(accepted: &std::io::Result<T>) -> AcceptOutcome {
     use std::io::ErrorKind::{Interrupted, InvalidInput, WouldBlock};
     const BAD_DESCRIPTOR: i32 = 9;
@@ -338,18 +292,5 @@ fn accept_outcome<T>(accepted: &std::io::Result<T>) -> AcceptOutcome {
             _ if source.raw_os_error() == Some(BAD_DESCRIPTOR) => AcceptOutcome::Broken,
             _ => AcceptOutcome::Failed,
         },
-    }
-}
-
-fn new_client(stream: mio::net::UnixStream) -> ClientConnection {
-    ClientConnection {
-        stream,
-        read_buffer: Vec::new(),
-        write_buffer: Vec::new(),
-        magic_state: MagicValidationState::AwaitingMagic,
-        read_ready: true,
-        write_ready: false,
-        close_policy: ClosePolicy::KeepAlive,
-        last_activity: super::now(),
     }
 }

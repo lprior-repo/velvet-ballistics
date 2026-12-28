@@ -55,20 +55,20 @@ impl CommandFlags {
     }
 
     pub fn validate(command: IpcCommand, raw: u16) -> Result<Self, IpcError> {
-        if (raw & Self::reserved_global_mask()) != 0 {
-            return Err(IpcError::ReservedBitsSet {
+        use crate::flag_policy::Verdict;
+        let reserved_mask = Self::reserved_global_mask();
+        match crate::flag_policy::classify(raw, reserved_mask, Self::valid_mask(command)) {
+            Verdict::Reserved => Err(IpcError::ReservedBitsSet {
                 command,
                 actual: raw,
-                reserved_mask: Self::reserved_global_mask(),
-            });
-        }
-        if (raw & !Self::valid_mask(command)) != 0 {
-            return Err(IpcError::InvalidCommandFlags {
+                reserved_mask,
+            }),
+            Verdict::Invalid => Err(IpcError::InvalidCommandFlags {
                 command,
                 flags: raw,
-            });
+            }),
+            Verdict::Valid => Ok(Self { command, raw }),
         }
-        Ok(Self { command, raw })
     }
 
     #[must_use]

@@ -1,0 +1,6 @@
+0|Forged|Mismatch|0
+0|Put|Ok|1
+0|Trim|Missing|0
+1|Forged|Mismatch|1
+1|Put|Ok|1
+1|Trim|Ok|0

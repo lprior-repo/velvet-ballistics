@@ -78,7 +78,11 @@ impl FjallJournal {
 
 pub(crate) fn decode_snapshot_seq(key: &[u8], run: RunId) -> TrimResult<EventSeq> {
     match crate::keys::decode_storage_key(key) {
-        Ok(StorageKey::RunSnapshot { run: key_run, seq }) if key_run == run => Ok(seq),
+        Ok(StorageKey::RunSnapshot { run: key_run, seq })
+            if crate::keys::trim_scope::owns_key(key_run.get(), run.get()) =>
+        {
+            Ok(seq)
+        }
         _ => Err(TrimError::IncompleteTrim { deleted_count: 0 }),
     }
 }
@@ -89,24 +93,25 @@ fn validate_snapshot_read(
     seq: EventSeq,
     snapshot: &RunSnapshot,
 ) -> Result<(), JournalError> {
-    if snapshot.run != run {
-        return Err(JournalError::WrongRun {
+    use crate::codec::sequence::{self, RowOrder};
+    match sequence::judge(snapshot.run == run, seq.get(), snapshot.seq.get()) {
+        RowOrder::WrongRun => Err(JournalError::WrongRun {
             expected: run,
             actual: snapshot.run,
-        });
-    }
-    if snapshot.seq != seq {
-        return Err(JournalError::SequenceGap {
+        }),
+        RowOrder::Gap => Err(JournalError::SequenceGap {
             expected: seq,
             actual: snapshot.seq,
-        });
+        }),
+        RowOrder::InOrder
+            if !sequence::one_number(seq.get(), envelope.sequence, snapshot.seq.get()) =>
+        {
+            Err(JournalError::ReplayEnvelopeSequenceMismatch {
+                run,
+                envelope_seq: envelope.sequence,
+                payload_seq: seq.get(),
+            })
+        }
+        RowOrder::InOrder => Ok(()),
     }
-    if envelope.sequence != seq.get() {
-        return Err(JournalError::ReplayEnvelopeSequenceMismatch {
-            run,
-            envelope_seq: envelope.sequence,
-            payload_seq: seq.get(),
-        });
-    }
-    Ok(())
 }

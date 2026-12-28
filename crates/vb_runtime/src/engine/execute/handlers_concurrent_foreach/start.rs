@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::execute::lane_limits;
 
 #[derive(Clone, Copy)]
 struct ForEachStart {
@@ -21,12 +22,13 @@ pub(in crate::engine::execute) fn start(
 ) -> RuntimeEngineResult<RuntimeSignal> {
     let start = start_config(ctx.node)?;
     let source = checked_source(ctx, start)?;
-    let capacity = usize::from(start.at_once.get())
-        .min(source.count)
-        .min(start.limit.as_usize());
+    let capacity = lane_limits::smaller(
+        lane_limits::smaller(usize::from(start.at_once.get()), source.count),
+        start.limit.as_usize(),
+    );
     check_lane_bound(ctx.plan, ctx.node.id, capacity)?;
     let taint = initialize_output(ctx, start.input, start.join)?;
-    if source.count == 0 {
+    if !lane_limits::pending(0, source.count) {
         jump(ctx.run, start.join)?;
     } else {
         enter_first_item(ctx, start, source.list, taint)?;
@@ -74,7 +76,7 @@ fn checked_source(
         .list(list)
         .map_err(RuntimeEngineError::Core)?
         .len();
-    if count > start.limit.as_usize() {
+    if !lane_limits::fits(count, start.limit.as_usize()) {
         return Err(RuntimeEngineError::Core(
             EngineError::IterationLimitExceeded {
                 resource: "for_each_limit",

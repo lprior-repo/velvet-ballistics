@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+use crate::engine::execute::lane_limits;
+use crate::engine::lane_owner;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{ListId, SlotIdx, StepIdx};
 use vb_core::value::{SlotValue, Taint};
@@ -43,7 +45,10 @@ fn group_bounds(plan: &CompiledWorkflow, owner: StepIdx) -> RuntimeEngineResult<
             limit,
             join,
             ..
-        } => Ok((*join, usize::from(at_once.get()).min(limit.as_usize()))),
+        } => Ok((
+            *join,
+            lane_limits::smaller(usize::from(at_once.get()), limit.as_usize()),
+        )),
         vb_core::CompiledNodeKind::TogetherConcurrentStart { branches, join }
         | vb_core::CompiledNodeKind::FirstSuccessStart { branches, join } => {
             Ok((*join, branches.len()))
@@ -53,7 +58,7 @@ fn group_bounds(plan: &CompiledWorkflow, owner: StepIdx) -> RuntimeEngineResult<
 }
 
 fn check_capacity(capacity: usize, maximum: usize) -> RuntimeEngineResult<()> {
-    if capacity > maximum {
+    if !lane_limits::fits(capacity, maximum) {
         return Err(invariant("concurrent lane capacity exceeds owning group"));
     }
     Ok(())
@@ -79,7 +84,7 @@ fn check_frame_bound(plan: &CompiledWorkflow, capacity: usize) -> RuntimeEngineR
         .concurrent_requirements()
         .ok_or_else(|| invariant("concurrent plan missing checked requirements"))?;
     let frames = usize::from(requirements.frames());
-    if capacity.saturating_add(1) > frames {
+    if !lane_limits::fits(capacity.saturating_add(1), frames) {
         return Err(invariant(
             "concurrent lane capacity exceeds checked frame bound",
         ));
@@ -92,7 +97,7 @@ fn check_frame_bound(plan: &CompiledWorkflow, capacity: usize) -> RuntimeEngineR
 
 fn check_contract_fanout(plan: &CompiledWorkflow, capacity: usize) -> RuntimeEngineResult<()> {
     let fanout = usize::from(plan.resource_contract().max_fanout);
-    if capacity > fanout {
+    if !lane_limits::fits(capacity, fanout) {
         return Err(invariant(
             "concurrent lane capacity exceeds contract fanout",
         ));
@@ -133,10 +138,13 @@ pub(crate) fn ordinary_lane_failure(
     step: StepIdx,
     error: &RuntimeEngineError,
 ) -> bool {
-    matches!(
-        plan.node(step).map(|node| &node.kind),
-        Some(vb_core::CompiledNodeKind::EvalExpr { .. })
-    ) && matches!(error, RuntimeEngineError::Core(error) if vb_core::engine::is_ordinary_expression_failure(error))
+    lane_owner::ordinary(
+        matches!(
+            plan.node(step).map(|node| &node.kind),
+            Some(vb_core::CompiledNodeKind::EvalExpr { .. })
+        ),
+        matches!(error, RuntimeEngineError::Core(error) if vb_core::engine::is_ordinary_expression_failure(error)),
+    )
 }
 
 #[cfg(test)]

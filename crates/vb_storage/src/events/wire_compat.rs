@@ -12,16 +12,16 @@ pub fn classify_journal_envelope(
     envelope: &RecordEnvelope,
     event: &JournalEvent,
 ) -> CompatibilityClass {
-    if !is_schema_one_envelope(envelope) {
-        return CompatibilityClass::Rejected;
+    use crate::event_parity::Parity;
+    match crate::event_parity::parity(
+        is_schema_one_envelope(envelope),
+        envelope.record_kind == event.record_kind().id(),
+        is_schema_one_shared_envelope_compatible(envelope, event),
+    ) {
+        Parity::Exact => CompatibilityClass::Identical,
+        Parity::Shared => CompatibilityClass::BackwardCompatible,
+        Parity::Mismatch => CompatibilityClass::Rejected,
     }
-    if envelope.record_kind == event.record_kind().id() {
-        return CompatibilityClass::Identical;
-    }
-    if is_schema_one_shared_envelope_compatible(envelope, event) {
-        return CompatibilityClass::BackwardCompatible;
-    }
-    CompatibilityClass::Rejected
 }
 
 pub(crate) fn is_schema_one_shared_envelope_compatible(

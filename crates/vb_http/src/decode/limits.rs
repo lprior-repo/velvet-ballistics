@@ -18,14 +18,10 @@ impl DecodeLimits {
         nodes: usize,
         string_bytes: usize,
     ) -> Result<Self, DecodeError> {
-        if body_bytes == 0
-            || body_bytes > MAX_INPUT_BYTES
-            || depth == 0
-            || depth > MAX_DEPTH
-            || nodes == 0
-            || nodes > MAX_INPUT_BYTES
-            || string_bytes == 0
-            || string_bytes > MAX_INPUT_BYTES
+        if !crate::limit_policy::bounded(body_bytes, MAX_INPUT_BYTES)
+            || !crate::limit_policy::bounded(depth, MAX_DEPTH)
+            || !crate::limit_policy::bounded(nodes, MAX_INPUT_BYTES)
+            || !crate::limit_policy::bounded(string_bytes, MAX_INPUT_BYTES)
         {
             return Err(DecodeError::InvalidLimits);
         }

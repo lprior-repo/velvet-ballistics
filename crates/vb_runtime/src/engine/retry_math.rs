@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::action::dispatch_guard;
 use crate::engine::types::RetryPolicy;
 
 #[path = "retry_math/backoff.rs"]
@@ -40,7 +41,7 @@ impl RetryPolicy {
     }
 
     pub const fn initial_cursor(self) -> Result<RetryCursor, RetryPolicyMathError> {
-        if self.max_attempts == 0 {
+        if !dispatch_guard::another(0, self.max_attempts) {
             return Err(RetryPolicyMathError::ZeroMaxAttempts);
         }
         Ok(RetryCursor {
@@ -78,7 +79,7 @@ impl RetryPolicy {
         if attempt == 0 {
             return Err(RetryPolicyMathError::ZeroAttempt);
         }
-        if attempt > self.max_attempts {
+        if dispatch_guard::another(self.max_attempts, attempt) {
             return Err(RetryPolicyMathError::AttemptExceeded);
         }
         Ok(attempt)

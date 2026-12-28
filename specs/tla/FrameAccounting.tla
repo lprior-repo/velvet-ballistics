@@ -45,5 +45,21 @@ Spec == Init /\ [][Next]_vars /\ WF_vars(Step)
 Bounds == /\ frame.pc \in 0..1 /\ frame.room \in 0..prior.room
           /\ frame.active \in 0..frame.limit /\ frame.limit \in 0..65535
 Atomic == result # "Ok" => frame = prior
+\* Unlike Bounds, this detects a silently omitted admission, release or limit write.
+LaneAccounting ==
+    IF scenario # "Lanes" \/ turn = 0 THEN TRUE
+    ELSE LET op == Programs[scenario][turn][1]
+             n == Programs[scenario][turn][2]
+         IN /\ frame.pc = prior.pc /\ frame.room = prior.room
+            /\ CASE op = "set_max_parallel_in_flight" ->
+                       result = "Ok" /\ frame.limit = n /\ frame.active = prior.active
+                 [] op = "add_parallel_in_flight" ->
+                       /\ frame.limit = prior.limit
+                       /\ IF n > 65535 - prior.active THEN result = "Overflow"
+                          ELSE IF n > prior.limit - prior.active THEN result = "Limit"
+                          ELSE result = "Ok" /\ frame.active = prior.active + n
+                 [] OTHER -> /\ frame.limit = prior.limit
+                             /\ IF n > prior.active THEN result = "Underflow"
+                                ELSE result = "Ok" /\ frame.active + n = prior.active
 Progress == <>Done
 ====

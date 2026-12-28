@@ -30,6 +30,8 @@ struct GateLifecycleRow {
     next_refuse: bool,
 }
 
+#[path = "gate_lifecycle_model/history.rs"]
+mod history;
 #[path = "gate_lifecycle_model/journal.rs"]
 mod journal;
 use journal::GateLifecycleJournal;
@@ -799,6 +801,7 @@ fn gate_lifecycle_model_replays_tlc_decisions() -> proptest::test_runner::TestCa
             let _clock = crate::shard::helpers::timer::install_wall_clock_millis_guard(clock);
             assert_gate_row_state(&replay, row)
                 .map_err(proptest::test_runner::TestCaseError::fail)?;
+            let ledger = history::Ledger::snapshot(&replay)?;
             let result = execute_operation(&mut replay, row, clock)
                 .map_err(proptest::test_runner::TestCaseError::fail)?;
             proptest::prop_assert_eq!(
@@ -820,6 +823,7 @@ fn gate_lifecycle_model_replays_tlc_decisions() -> proptest::test_runner::TestCa
             next.callbacks.clone_from(&row.next_callbacks);
             next.limited = row.next_limited;
             next.refuse = row.next_refuse;
+            ledger.check(&replay, row)?;
             assert_gate_row_state(&replay, &next)
                 .map_err(proptest::test_runner::TestCaseError::fail)?;
         }

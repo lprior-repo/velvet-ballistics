@@ -6,7 +6,7 @@ pub(super) fn validate_reduce_limit(limit: u32) -> Result<(), WorkflowError> {
     let limit = usize::try_from(limit).map_err(|_| WorkflowError::ResourceContractExceeded {
         resource: ContractResource::ListItems,
     })?;
-    if limit > crate::limits::MAX_LIST_ITEMS_PER_VALUE {
+    if !super::compile_limits::fits_count(limit, crate::limits::MAX_LIST_ITEMS_PER_VALUE) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::ListItems,
         });
@@ -23,87 +23,111 @@ use crate::limits::{
 pub(crate) fn check_resource_contract_limits(
     contract: &ResourceContract,
 ) -> Result<(), WorkflowError> {
-    if usize::from(contract.max_steps) > MAX_STEPS_PER_WORKFLOW {
+    if !super::compile_limits::fits_count(usize::from(contract.max_steps), MAX_STEPS_PER_WORKFLOW) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Steps,
         });
     }
-    if usize::from(contract.max_slots) > MAX_SLOTS_PER_WORKFLOW {
+    if !super::compile_limits::fits_count(usize::from(contract.max_slots), MAX_SLOTS_PER_WORKFLOW) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Slots,
         });
     }
-    if usize::from(contract.max_constants) > MAX_CONSTANTS {
+    if !super::compile_limits::fits_count(usize::from(contract.max_constants), MAX_CONSTANTS) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Constants,
         });
     }
-    if usize::from(contract.max_accessors) > MAX_ACCESSORS {
+    if !super::compile_limits::fits_count(usize::from(contract.max_accessors), MAX_ACCESSORS) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Accessors,
         });
     }
-    if usize::from(contract.max_expressions) > MAX_EXPRESSIONS {
+    if !super::compile_limits::fits_count(usize::from(contract.max_expressions), MAX_EXPRESSIONS) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Expressions,
         });
     }
-    if contract.max_expr_stack > MAX_EXPRESSION_STACK {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_expr_stack),
+        u64::from(MAX_EXPRESSION_STACK),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::ExprStack,
         });
     }
-    if contract.max_step_budget_per_tick > MAX_STEP_BUDGET {
+    if !super::compile_limits::fits_amount(contract.max_step_budget_per_tick, MAX_STEP_BUDGET) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::StepBudgetPerTick,
         });
     }
-    if contract.max_transitions_per_tick > MAX_STEP_BUDGET {
+    if !super::compile_limits::fits_amount(contract.max_transitions_per_tick, MAX_STEP_BUDGET) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::TransitionsPerTick,
         });
     }
-    if contract.max_input_bytes > MAX_INPUT_BYTES {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_input_bytes),
+        u64::from(MAX_INPUT_BYTES),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::InputBytes,
         });
     }
-    if contract.max_output_bytes > MAX_OUTPUT_BYTES {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_output_bytes),
+        u64::from(MAX_OUTPUT_BYTES),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::OutputBytes,
         });
     }
-    if contract.max_blob_bytes > MAX_BLOB_BYTES {
+    if !super::compile_limits::fits_amount(contract.max_blob_bytes, MAX_BLOB_BYTES) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::BlobBytes,
         });
     }
-    if contract.max_ipc_payload_bytes > MAX_IPC_PAYLOAD_BYTES {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_ipc_payload_bytes),
+        u64::from(MAX_IPC_PAYLOAD_BYTES),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::IpcPayloadBytes,
         });
     }
-    if contract.max_retry_attempts > MAX_RETRY_ATTEMPTS {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_retry_attempts),
+        u64::from(MAX_RETRY_ATTEMPTS),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::RetryAttempts,
         });
     }
-    if contract.max_fanout > MAX_FANOUT {
+    if !super::compile_limits::fits_amount(u64::from(contract.max_fanout), u64::from(MAX_FANOUT)) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::Fanout,
         });
     }
-    if contract.max_collect_items > MAX_COLLECT_ITEMS {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_collect_items),
+        u64::from(MAX_COLLECT_ITEMS),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::CollectItems,
         });
     }
-    if contract.max_queue_depth > MAX_QUEUE_DEPTH {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_queue_depth),
+        u64::from(MAX_QUEUE_DEPTH),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::QueueDepth,
         });
     }
-    if contract.max_journal_batch_bytes > MAX_JOURNAL_BATCH_BYTES {
+    if !super::compile_limits::fits_amount(
+        u64::from(contract.max_journal_batch_bytes),
+        u64::from(MAX_JOURNAL_BATCH_BYTES),
+    ) {
         return Err(WorkflowError::ResourceContractTooLarge {
             resource: ContractResource::JournalBatchBytes,
         });
@@ -116,7 +140,7 @@ pub(super) fn validate_resource_contract(parts: &WorkflowParts) -> Result<(), Wo
     check_resource_contract_limits(&contract)?;
     validate_resource_usage(parts, contract)?;
     validate_expr_stack_usage(parts.expressions.as_ref(), contract.max_expr_stack)?;
-    if contract.max_step_budget_per_tick == 0 {
+    if !super::compile_limits::positive(contract.max_step_budget_per_tick) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::StepBudgetPerTick,
         });
@@ -125,7 +149,7 @@ pub(super) fn validate_resource_contract(parts: &WorkflowParts) -> Result<(), Wo
 }
 
 fn validate_transitions_nonzero(max_transitions_per_tick: u64) -> Result<(), WorkflowError> {
-    if max_transitions_per_tick == 0 {
+    if !super::compile_limits::positive(max_transitions_per_tick) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::TransitionsPerTick,
         });
@@ -164,12 +188,12 @@ fn validate_resource_usage(
     )
 }
 
-pub(super) fn check_actual_within_declared<T: PartialOrd>(
+pub(super) fn check_actual_within_declared(
     resource: ContractResource,
-    actual: T,
-    declared: T,
+    actual: usize,
+    declared: usize,
 ) -> Result<(), WorkflowError> {
-    if actual > declared {
+    if !super::compile_limits::fits_count(actual, declared) {
         Err(WorkflowError::ResourceContractExceeded { resource })
     } else {
         Ok(())
@@ -180,10 +204,12 @@ fn validate_expr_stack_usage(
     expressions: &[ExprProgram],
     max_expr_stack: u8,
 ) -> Result<(), WorkflowError> {
-    if expressions
-        .iter()
-        .any(|expression| expression.max_stack > max_expr_stack)
-    {
+    if expressions.iter().any(|expression| {
+        !super::compile_limits::fits_amount(
+            u64::from(expression.max_stack),
+            u64::from(max_expr_stack),
+        )
+    }) {
         Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::ExprStack,
         })

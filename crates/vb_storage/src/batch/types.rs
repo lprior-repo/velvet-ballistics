@@ -34,7 +34,7 @@ impl<'j> JournalWriteBatch<'j> {
 
     #[must_use]
     pub fn len(&self) -> usize {
-        if self.aborted { 0 } else { self.inner.len() }
+        crate::stage_limit::visible(self.aborted, self.inner.len())
     }
 
     #[must_use]

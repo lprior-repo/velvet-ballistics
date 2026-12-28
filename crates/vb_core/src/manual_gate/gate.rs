@@ -41,14 +41,16 @@ impl ManualGate {
 
     #[must_use]
     pub const fn evidence_display_required(&self) -> bool {
-        matches!(self.risk, RiskClass::High) && !self.compensatable
+        super::gate_identity::display(matches!(self.risk, RiskClass::High), self.compensatable)
     }
 
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        self.id.get() != 0
-            && self.run.get() != 0
-            && self.action.get() != 0
-            && self.required_role.is_valid()
+        super::gate_identity::identified(
+            self.id.get() != 0,
+            self.run.get() != 0,
+            self.action.get() != 0,
+            self.required_role.is_valid(),
+        )
     }
 }

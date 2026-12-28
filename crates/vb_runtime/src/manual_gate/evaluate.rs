@@ -33,25 +33,39 @@ pub fn evaluate_decision(
     validate_decision_record(record)
 }
 
+pub(super) fn check_participants(
+    gate: bool,
+    approver: bool,
+    requester: bool,
+) -> Result<(), GateError> {
+    use super::participants::Invalid;
+    match super::participants::check(gate, approver, requester) {
+        None => Ok(()),
+        Some(Invalid::Gate) => Err(GateError::InvalidGate),
+        Some(Invalid::Approver) => Err(GateError::InvalidApprover),
+        Some(Invalid::Requester) => Err(GateError::InvalidRequester),
+    }
+}
+
 fn validate_decision_identity(
     gate: &ManualGate,
     requester: &ApproverId,
     input: &GateDecisionInput,
 ) -> Result<(), GateError> {
-    if !gate.is_structurally_valid() {
-        return Err(GateError::InvalidGate);
-    }
-    if !input.approver.is_valid() {
-        return Err(GateError::InvalidApprover);
-    }
-    if !requester.is_valid() {
-        return Err(GateError::InvalidRequester);
-    }
-    if input.requester != *requester {
-        return Err(GateError::RequesterMismatch);
-    }
-    if !input.approver_role.is_valid() {
-        return Err(GateError::InvalidRole);
+    check_participants(
+        gate.is_structurally_valid(),
+        input.approver.is_valid(),
+        requester.is_valid(),
+    )?;
+    if !super::participants::submitted(
+        input.requester == *requester,
+        input.approver_role.is_valid(),
+    ) {
+        return Err(if input.requester != *requester {
+            GateError::RequesterMismatch
+        } else {
+            GateError::InvalidRole
+        });
     }
     if input.gate != gate.id {
         return Err(GateError::GateIdMismatch {
@@ -294,12 +308,7 @@ pub fn evaluate_timeout(
     opened_at_ms: u64,
     now_ms: u64,
 ) -> Result<GateOutcomeRecord, GateError> {
-    if !gate.is_structurally_valid() {
-        return Err(GateError::InvalidGate);
-    }
-    if !requester.is_valid() {
-        return Err(GateError::InvalidRequester);
-    }
+    check_participants(gate.is_structurally_valid(), true, requester.is_valid())?;
     check_escalation_window(gate, opened_at_ms, now_ms)?;
     Ok(timeout_record(GateRecordContext {
         gate,

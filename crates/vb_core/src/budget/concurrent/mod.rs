@@ -4,14 +4,17 @@ use crate::budget::{BudgetTraversalError, WholeWorkflowBudget};
 use crate::ids::StepIdx;
 use crate::workflow::{CompiledNode, CompiledNodeKind as K, ResourceContract};
 
+mod choice_peak;
 mod compose;
 mod engine;
+mod lane_bounds;
+mod loop_width;
 mod metrics;
 mod output;
 mod scope;
 
-pub(super) fn contains_new_nodes(nodes: &[CompiledNode]) -> bool {
-    nodes.iter().any(|node| {
+pub(super) fn contains_new_nodes<'a>(mut nodes: impl Iterator<Item = &'a CompiledNode>) -> bool {
+    nodes.any(|node| {
         matches!(
             node.kind,
             K::ForEachConcurrentStart { .. }
@@ -28,7 +31,10 @@ pub(super) fn has_composed_gather_limits(nodes: &[CompiledNode]) -> bool {
         .iter()
         .filter(|node| matches!(node.kind, K::CollectStart { .. }))
         .count();
-    gathers > 1 || (gathers > 0 && has_repeated_enclosure(nodes))
+    crate::budget::graph_domain::compose_gathers(
+        gathers,
+        gathers == 1 && has_repeated_enclosure(nodes),
+    )
 }
 
 /// Whether an action stands in a plan with a loop, so that one step may issue many tickets.

@@ -3,12 +3,14 @@ use std::io::Read;
 use ureq::http::HeaderMap;
 
 pub(super) fn check_encoding(headers: &HeaderMap) -> Result<(), AttemptFailure> {
-    if headers
-        .get_all("content-encoding")
-        .iter()
-        .any(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
-    {
-        return Err(AttemptFailure::Encoding);
+    for value in headers.get_all("content-encoding") {
+        let token = value
+            .as_bytes()
+            .try_into()
+            .map_err(|_| AttemptFailure::Encoding)?;
+        if !super::encoding_policy::identity(token, b"identity", b"IDENTITY") {
+            return Err(AttemptFailure::Encoding);
+        }
     }
     Ok(())
 }
@@ -160,5 +162,63 @@ fn map_io_error(error: std::io::Error) -> AttemptFailure {
     {
         Some(ureq::Error::Timeout(_)) => AttemptFailure::Timeout,
         _ => AttemptFailure::Transport,
+    }
+}
+
+#[cfg(test)]
+mod wire_properties {
+    use super::*;
+    use proptest::prelude::*;
+    use ureq::http::HeaderValue;
+
+    proptest! {
+        #[test]
+        fn probe_window(limit in prop_oneof![0usize..10000, Just(usize::MAX)], used in 0usize..8192) {
+            let mut body = Body::new(limit, None)?;
+            body.bytes.resize(used, 0);
+            let window = i128::try_from(limit)?.saturating_sub(i128::try_from(used)?).saturating_add(1);
+            let expected = match usize::try_from(window) {
+                Ok(n) if n > 0 => Ok(n.min(4096)),
+                _ => Err(AttemptFailure::BodyLimit),
+            };
+            prop_assert_eq!(body.request(), expected);
+        }
+
+        #[test]
+        fn length_headers(n in prop_oneof![0u128..2048, any::<u128>()], limit in 0usize..2048,
+                          copies in 0usize..3, transfer in any::<bool>(), junk in any::<bool>()) {
+            let mut headers = HeaderMap::new();
+            let suffix = if junk { "x" } else { "" };
+            let value = HeaderValue::from_str(&format!("00{n}{suffix}"))?;
+            for _ in 0..copies {
+                headers.append("content-length", value.clone());
+            }
+            if transfer {
+                headers.insert("transfer-encoding", HeaderValue::from_static("chunked"));
+            }
+            let expected = match copies {
+                0 => Ok(None),
+                1 if !transfer && !junk && n <= u128::try_from(limit)? => Ok(Some(usize::try_from(n)?)),
+                1 if !transfer && !junk => Err(AttemptFailure::BodyLimit),
+                _ => Err(AttemptFailure::Transport),
+            };
+            prop_assert_eq!(declared_length(&headers, limit), expected);
+        }
+    }
+}
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn coding_matches_standard_ascii(
+        spellings in proptest::collection::vec(proptest::prop_oneof![
+            "[iI][dD][eE][nN][tT][iI][tT][yY]", "[a-zA-Z]{0,12}"], 0..6)
+    ) {
+        let mut headers = HeaderMap::new();
+        for value in &spellings {
+            headers.append("content-encoding", ureq::http::HeaderValue::from_str(value)?);
+        }
+        let plain = spellings.iter().all(|s| s.eq_ignore_ascii_case("identity"));
+        proptest::prop_assert_eq!(check_encoding(&headers).is_ok(), plain);
     }
 }

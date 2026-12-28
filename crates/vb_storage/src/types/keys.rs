@@ -57,9 +57,11 @@ impl IndexStatusState {
 
     pub fn to_u8_checked(self) -> Result<u8, crate::error::JournalError> {
         let byte = self.to_u8();
-        if let Self::Other(_) = self
-            && byte < crate::constants::MIN_OTHER_STATUS_BYTE
-        {
+        if !crate::status_byte::index_status_allowed(
+            matches!(self, Self::Other(_)),
+            byte,
+            crate::constants::MIN_OTHER_STATUS_BYTE,
+        ) {
             return Err(crate::error::JournalError::IndexStatusStateCollision {
                 byte,
                 min: crate::constants::MIN_OTHER_STATUS_BYTE,

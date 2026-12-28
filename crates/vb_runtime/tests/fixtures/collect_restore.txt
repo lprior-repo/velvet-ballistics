@@ -1,0 +1,10 @@
+Extra|Duplicate|TRUE|2|1|Ok
+Extra|Empty|TRUE|2|1|Rejected
+Extra|Finish|FALSE|2|1|Ok
+Extra|Restore|TRUE|2|1|Ok
+Extra|WrongPage|TRUE|2|1|Rejected
+Journal|Duplicate|TRUE|2|1|Ok
+Journal|Empty|TRUE|2|1|Rejected
+Journal|Finish|FALSE|2|1|Ok
+Journal|Restore|TRUE|2|1|Ok
+Journal|WrongPage|TRUE|2|1|Rejected

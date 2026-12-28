@@ -54,7 +54,7 @@ fn validate_together_targets(
     output: Option<SlotIdx>,
 ) -> Result<(SlotIdx, StepIdx), EngineError> {
     let iter_output = require_output(output, run.pc())?;
-    if iter_output.get() >= run.slot_count() {
+    if !super::branch_bounds::valid(iter_output.get(), run.slot_count()) {
         return Err(EngineError::SlotOutOfBounds { slot: iter_output });
     }
     let first_branch =
@@ -64,7 +64,7 @@ fn validate_together_targets(
             .ok_or(EngineError::InternalInvariantViolation {
                 reason: "together branches checked nonzero".into(),
             })?;
-    if first_branch.get() >= run.step_count() {
+    if !super::branch_bounds::valid(first_branch.get(), run.step_count()) {
         return Err(EngineError::InvalidProgramCounter { step: first_branch });
     }
     if run.executed() == u64::MAX {
@@ -83,7 +83,7 @@ pub fn together_branch(
     output: Option<SlotIdx>,
 ) -> Result<vb_core::EngineSignal, EngineError> {
     let branch = branch.into();
-    if !branch.is_first() {
+    if super::branch_bounds::has_previous(branch.get()) {
         let branch_output = require_output(output, run.pc())?;
         let previous_result = *run.read_slot(branch_output)?;
         expect_list(*run.read_slot(accumulator)?)?;

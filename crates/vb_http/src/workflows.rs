@@ -14,7 +14,7 @@ impl WorkflowCount {
 impl TryFrom<i64> for WorkflowCount {
     type Error = DecodeError;
     fn try_from(value: i64) -> Result<Self, Self::Error> {
-        if value >= 0 {
+        if crate::projection_policy::countable(value) {
             Ok(Self(value))
         } else {
             Err(DecodeError::WorkflowCountOutOfRange)

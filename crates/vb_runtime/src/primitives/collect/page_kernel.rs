@@ -24,3 +24,21 @@ pub(super) const fn page_end(cursor: usize, size: usize, count: usize) -> Option
 pub(super) const fn within(count: usize, limit: usize) -> bool {
     count <= limit
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (size > 0)))]
+#[cfg_attr(flux, flux_rs::sig(fn(size: usize) -> bool[size > 0]))]
+pub(super) const fn progresses(size: usize) -> bool {
+    size != 0
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (actual == expected)))]
+#[cfg_attr(flux, flux_rs::sig(fn(actual: usize, expected: usize) -> bool[actual == expected]))]
+pub(super) const fn stable(actual: usize, expected: usize) -> bool {
+    actual == expected
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (elapsed <= limit)))]
+#[cfg_attr(flux, flux_rs::sig(fn(elapsed: u64, limit: u64) -> bool[elapsed <= limit]))]
+pub(super) const fn timely(elapsed: u64, limit: u64) -> bool {
+    elapsed <= limit
+}

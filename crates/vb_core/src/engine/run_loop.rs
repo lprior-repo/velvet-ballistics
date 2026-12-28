@@ -252,4 +252,70 @@ mod tests {
 
         ensure_equal(result, EngineSignal::AwaitingAction)
     }
+
+    #[test]
+    fn drive_steps_replays_tlc_grants() -> Result<(), String> {
+        // Compose Consume edges until the first refusal or the two-node Finish.
+        let workflow = two_step_workflow(ConstValue::I64(42))?;
+        let fixture = include_str!("../../tests/fixtures/drive_budget.txt");
+        let mut traces = 0;
+        for trace in fixture.lines().collect::<Vec<_>>().chunks_exact(4) {
+            let Some(first) = trace.first() else {
+                return Err("empty trace".into());
+            };
+            if !first.starts_with("Construct|") {
+                continue;
+            }
+            let field = |n| {
+                first
+                    .split('|')
+                    .nth(n)
+                    .ok_or("missing budget field")?
+                    .parse::<u64>()
+                    .map_err(|_| "bad grant")
+            };
+            let mut budget = StepBudget::new(field(1)?);
+            ensure_equal(budget.remaining(), field(3)?)?;
+            let mut wrapped = test_frame(&workflow)?;
+            let signal = run_until_blocked(
+                &workflow,
+                &mut wrapped,
+                budget.clone(),
+                &mut ValueStore::new(),
+            )
+            .map_err(|e| e.to_string())?;
+            let mut run = test_frame(&workflow)?;
+            let direct =
+                drive_deterministic(&workflow, &mut run, &mut budget, &mut ValueStore::new())
+                    .map_err(|e| e.to_string())?;
+            ensure_equal(&signal, &direct)?;
+            ensure_equal(&wrapped, &run)?;
+            let mut used = 0;
+            for row in trace.iter().take(2) {
+                let columns = row.split('|').collect::<Vec<_>>();
+                let &[_, _, _, _, grant, after] = columns.as_slice() else {
+                    return Err(row.to_string());
+                };
+                if grant == "Taken" {
+                    used += 1;
+                }
+                if grant == "Exhausted" || used == 2 {
+                    ensure_equal(budget.remaining().to_string(), after.to_owned())?;
+                    break;
+                }
+            }
+            ensure_equal(run.executed(), used)?;
+            ensure_equal(run.pc(), StepIdx::new(u16::from(used > 0)))?;
+            ensure_equal(
+                direct,
+                if used == 2 {
+                    EngineSignal::Finished(SlotValue::I64(42), Taint::Clean)
+                } else {
+                    EngineSignal::StepBudgetExhausted
+                },
+            )?;
+            traces += 1;
+        }
+        ensure_equal(traces, 6)
+    }
 }

@@ -167,3 +167,25 @@ pub(crate) fn prepare_artifact_with_sequence(
 ) -> Result<(u64, AcceptedArtifact), JournalError> {
     prepare_artifact(read_counter(journal)?, artifact)
 }
+
+#[test]
+fn counter_octets_and_width() -> Result<(), Box<dyn std::error::Error>> {
+    for lane in 0..8 {
+        for byte in 0..=u8::MAX {
+            let mut reference = [0u8; 8];
+            *reference.get_mut(lane).ok_or("counter lane")? = byte;
+            let value = reference.iter().fold(0u64, |n, b| n * 256 + u64::from(*b));
+            if encode_counter_value(value) != reference
+                || decode_counter_value(&reference)? != value
+            {
+                return Err("counter byte order".into());
+            }
+        }
+    }
+    for width in 0..=16 {
+        if decode_counter_value(&vec![0; width]).is_ok() != (width == 8) {
+            return Err("wrong counter width".into());
+        }
+    }
+    Ok(())
+}

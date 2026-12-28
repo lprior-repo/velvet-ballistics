@@ -13,7 +13,7 @@ use crate::workflow::{
 type RegionAnalysis = (Box<[ConcurrentGroupRegion]>, Option<(StepIdx, StepIdx)>);
 
 fn foreach_capacity(limit: u32, cap: u16) -> Result<u16, WorkflowError> {
-    let value = limit.min(u32::from(cap));
+    let value = super::peak_policy::effective(limit, u32::from(cap));
     u16::try_from(value).map_err(|_| WorkflowError::ResourceContractExceeded {
         resource: ContractResource::Fanout,
     })
@@ -192,4 +192,13 @@ pub(super) fn validate_after_common(
         regions,
         requirements,
     })
+}
+
+#[test]
+fn fixed_fanout_round_trips_exactly() -> Result<(), Box<dyn std::error::Error>> {
+    for count in (0..=65_536usize).chain([usize::MAX]) {
+        let expected = (count <= 65_535).then_some(count);
+        check_assert_eq!(fixed_capacity(count).ok().map(usize::from), expected);
+    }
+    Ok(())
 }

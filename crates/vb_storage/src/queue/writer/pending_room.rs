@@ -56,3 +56,18 @@ pub(super) const fn places(held: usize, wanted: usize, capacity: usize) -> Place
         Some(_) => Places::Free,
     }
 }
+
+/// Once the partial batch size overflows, later rows (including retained
+/// inputs) cannot turn the refusal back into a representable total.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == match prior {
+        None => None,
+        Some(bytes) => if bytes + row > u64::MAX { None } else { Some((bytes + row) as u64) },
+    },
+))]
+pub(super) const fn charge_batch(prior: Option<u64>, row: u64) -> Option<u64> {
+    match prior {
+        Some(bytes) => bytes.checked_add(row),
+        None => None,
+    }
+}

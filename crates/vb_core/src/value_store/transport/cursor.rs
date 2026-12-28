@@ -1,4 +1,5 @@
 use super::CheckpointTransportError as Error;
+use crate::value_store::value_bounds;
 
 pub struct CheckpointWireCursor<'a> {
     remaining: &'a [u8],
@@ -56,7 +57,7 @@ impl<'a> CheckpointWireCursor<'a> {
 
     pub fn length(&mut self, limit: usize, field: &'static str) -> Result<usize, Error> {
         let count = usize::try_from(self.unsigned(64)?).map_err(|_| Error::Overflow)?;
-        if count > limit {
+        if !value_bounds::within(count, limit) {
             return Err(Error::Bound(field));
         }
         Ok(count)
@@ -91,7 +92,7 @@ impl<'a> CheckpointWireCursor<'a> {
                     .take(8)?
                     .try_into()
                     .map_err(|_| Error::Malformed("f64"))?;
-                if !f64::from_le_bytes(bytes).is_finite() {
+                if !crate::value::finite_bits::accepted(u64::from_le_bytes(bytes)) {
                     return Err(Error::Malformed("f64"));
                 }
                 Ok(())
@@ -99,5 +100,44 @@ impl<'a> CheckpointWireCursor<'a> {
             4..=6 => self.unsigned(32).map(|_| ()),
             _ => Err(Error::Malformed("slot_value")),
         }
+    }
+}
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn checkpoint_tags_and_payload_consumption(tag: u8, n: i64, bits: u64) {
+        let encoded = postcard::to_allocvec(&u32::from(tag))?;
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&encoded).taint().is_ok(), tag < 5);
+        let mut integer = postcard::to_allocvec(&crate::SlotValue::I64(n))?;
+        integer.push(99);
+        let mut cursor = CheckpointWireCursor::new(&integer);
+        proptest::prop_assert!(cursor.value().is_ok());
+        proptest::prop_assert_eq!(cursor.remaining(), &[99]);
+        let mut float = vec![3];
+        float.extend(bits.to_le_bytes());
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&float).value().is_ok(), f64::from_bits(bits).is_finite());
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&[1, tag]).value().is_ok(), tag < 2);
+        proptest::prop_assert_eq!(CheckpointWireCursor::new(&encoded).value().is_ok(), tag == 0);
+    }
+}
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn authority_prefix_consumption(bytes in proptest::collection::vec(0u8..=255, 1..128), suffix: u8) {
+        let mut wire = bytes.clone();
+        wire.push(suffix);
+        let mut cursor = CheckpointWireCursor::new(&wire);
+        proptest::prop_assert!(cursor.matching(&bytes).is_ok());
+        proptest::prop_assert_eq!(cursor.remaining(), &[suffix]);
+        let mut different = bytes.clone();
+        if let Some(last) = different.last_mut() { *last ^= 1; }
+        let mut mismatch = CheckpointWireCursor::new(&wire);
+        proptest::prop_assert!(mismatch.matching(&different).is_err());
+        proptest::prop_assert_eq!(mismatch.remaining(), &[suffix]);
+        let mut short = CheckpointWireCursor::new(&bytes);
+        proptest::prop_assert!(short.matching(&wire).is_err());
+        proptest::prop_assert_eq!(short.remaining(), bytes.as_slice());
     }
 }

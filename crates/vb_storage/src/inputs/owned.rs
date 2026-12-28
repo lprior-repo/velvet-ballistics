@@ -49,3 +49,17 @@ impl fmt::Debug for OwnedRunInputsRecordV1 {
             .finish()
     }
 }
+
+fn require_retained_identity(
+    actual: vb_core::RunId,
+    expected: vb_core::RunId,
+    artifact: bool,
+    mode: super::retained_identity::Read,
+) -> Result<(), crate::JournalError> {
+    use super::retained_identity::{self, Verdict};
+    match retained_identity::retained(actual.get(), expected.get(), artifact, mode) {
+        Verdict::WrongRun => Err(crate::JournalError::WrongRun { expected, actual }),
+        Verdict::Mismatch => Err(OwnedInputError::IdentityMismatch.into()),
+        Verdict::Matched => Ok(()),
+    }
+}

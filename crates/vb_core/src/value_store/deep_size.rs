@@ -69,3 +69,14 @@ fn len_to_u64(len: usize) -> CoreResult<u64> {
         resource: "result_bytes",
     })
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn byte_totals_and_lengths(a: u64, b: u64, len: usize) {
+        let expected = u64::try_from(u128::from(a) + u128::from(b)).ok();
+        proptest::prop_assert_eq!(add_size(a, b).ok(), expected);
+        proptest::prop_assert_eq!(len_to_u64(len)? as u128, len as u128);
+        proptest::prop_assert_eq!(super::checked_len_to_u64(len) as u128, len as u128);
+    }
+}

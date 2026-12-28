@@ -98,25 +98,21 @@ impl JournalEvent {
             Self::RetryTimerScheduled { .. } => RecordKind::RetryTimerScheduled,
             Self::RunAccepted { .. } => RecordKind::RunAccepted,
             Self::RunAdmission {
-                input_digest: crate::RunInputBinding::LegacyUnbound,
-                policy_pin: crate::RunPolicyPin::Unverified,
+                input_digest,
+                policy_pin,
                 ..
-            } => RecordKind::RunAdmission,
-            Self::RunAdmission {
-                input_digest: crate::RunInputBinding::Digest(_),
-                policy_pin: crate::RunPolicyPin::Unverified,
-                ..
-            } => RecordKind::RunAdmissionBound,
-            Self::RunAdmission {
-                input_digest: crate::RunInputBinding::LegacyUnbound,
-                policy_pin: crate::RunPolicyPin::Pinned(_),
-                ..
-            } => RecordKind::RunAdmissionPinned,
-            Self::RunAdmission {
-                input_digest: crate::RunInputBinding::Digest(_),
-                policy_pin: crate::RunPolicyPin::Pinned(_),
-                ..
-            } => RecordKind::RunAdmissionBoundPinned,
+            } => {
+                use crate::admission_layout::Layout;
+                match crate::admission_layout::layout(
+                    matches!(input_digest, crate::RunInputBinding::Digest(_)),
+                    matches!(policy_pin, crate::RunPolicyPin::Pinned(_)),
+                ) {
+                    Layout::Legacy => RecordKind::RunAdmission,
+                    Layout::Bound => RecordKind::RunAdmissionBound,
+                    Layout::Pinned => RecordKind::RunAdmissionPinned,
+                    Layout::Both => RecordKind::RunAdmissionBoundPinned,
+                }
+            }
             Self::RetryCheckpoint { .. } => RecordKind::RetryCheckpoint,
             Self::StepStarted { .. } => RecordKind::StepStarted,
             Self::StepSucceeded { .. } => RecordKind::StepSucceeded,

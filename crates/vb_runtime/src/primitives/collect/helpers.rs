@@ -1,7 +1,7 @@
 fn check_time_limit(state: &CollectPaginationState) -> Result<(), EngineError> {
     if let Some(limit_ms) = state.time_limit_ms {
         let elapsed = millis_since_epoch()?.saturating_sub(state.start_millis);
-        if elapsed > limit_ms {
+        if !page_kernel::timely(elapsed, limit_ms) {
             return Err(EngineError::CollectTimeLimitExceeded);
         }
     }
@@ -56,12 +56,13 @@ fn validate_item_limit(count: usize, limit: u32) -> Result<(), EngineError> {
 }
 
 fn page_size_from(raw: u32) -> Result<usize, EngineError> {
-    if raw == 0 {
+    let size = usize::try_from(raw).map_err(|_| EngineError::CollectPageLimitExceeded)?;
+    if !page_kernel::progresses(size) {
         return Err(EngineError::InvalidCompiledWorkflow {
             reason: "collect page_size must be nonzero",
         });
     }
-    usize::try_from(raw).map_err(|_| EngineError::CollectPageLimitExceeded)
+    Ok(size)
 }
 
 fn validate_page_bound(page_size: usize, limit: u32) -> Result<(), EngineError> {
@@ -121,7 +122,7 @@ fn validate_collect_state(
     state: &CollectPaginationState,
     source_len: usize,
 ) -> Result<(), EngineError> {
-    if state.page_size == 0 {
+    if !page_kernel::progresses(state.page_size) {
         return Err(EngineError::InvalidCompiledWorkflow {
             reason: "collect page_size must be nonzero",
         });
@@ -132,7 +133,7 @@ fn validate_collect_state(
     if !page_kernel::within(state.item_count, state.limit) {
         return Err(EngineError::CollectItemLimitExceeded);
     }
-    if source_len != state.item_count {
+    if !page_kernel::stable(source_len, state.item_count) {
         return Err(EngineError::InvalidCompiledWorkflow {
             reason: "collect source length changed",
         });

@@ -1142,3 +1142,25 @@ include!("tests/schema_one.rs");
 include!("tests/payload_envelope.rs");
 
 include!("tests/compat_parity.rs");
+
+#[test]
+fn legacy_payload_preserves_suffix() -> Result<(), Box<dyn std::error::Error>> {
+    for case in schema_one_fixture_cases()? {
+        let envelope = crate::RecordEnvelope {
+            magic: MAGIC_JOURNAL_EVENT,
+            schema_version: 1,
+            record_kind: case.envelope_kind.id(),
+            sequence: case.expected.seq().get(),
+        };
+        for suffix in [0, 1, 127, 128, 255] {
+            let mut payload = schema_one_fixture_payload(&case.payload)?;
+            payload.extend([suffix, 0x55]);
+            let (event, rest) =
+                crate::events::decode_journal_event_payload_for_envelope(&envelope, &payload)?;
+            if event != case.expected || rest != [suffix, 0x55] {
+                return Err(format!("legacy boundary {:?}", case.envelope_kind).into());
+            }
+        }
+    }
+    Ok(())
+}

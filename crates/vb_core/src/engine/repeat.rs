@@ -126,3 +126,24 @@ fn invalid_repeat_state() -> EngineError {
         reason: "invalid_repeat_state".into(),
     }
 }
+
+#[cfg(test)]
+mod packed_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn repeat_wire_fields(limit: u16, attempt: u16, raw: i64) {
+            let base = 4_294_967_296_i64;
+            let packed = i64::from(limit) * base + i64::from(attempt);
+            let expected = (limit != 0 && attempt <= limit).then_some(packed);
+            prop_assert_eq!(encode_repeat_state(limit, attempt).ok(), expected);
+            for value in [packed, raw, packed | 65_536, base, 0] {
+                let fields = u16::try_from(value / base).ok().zip(u16::try_from(value % base).ok());
+                let valid = fields.filter(|&(max, used)| max >= 1 && used <= max);
+                prop_assert_eq!(decode_repeat_state(value).ok(), valid);
+            }
+        }
+    }
+}
