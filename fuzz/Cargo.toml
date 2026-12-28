@@ -737,3 +737,10 @@ path = "fuzz_targets/hvr_po_bi_003.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "accepted_artifact_decode"
+path = "fuzz_targets/accepted_artifact_decode.rs"
+test = false
+doc = false
+bench = false
