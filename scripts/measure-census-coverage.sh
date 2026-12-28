@@ -40,7 +40,10 @@ if [[ -z ${CENSUS_PACKAGES:-} ]]; then
         --test handled_failure_crash_matrix --test recovery_cuts \
         --test vb_7x0ol_probe_registered_executor >> "$work/build.json"
 fi
-grep -o '"executable":"[^"]*"' "$work/build.json" | cut -d'"' -f4 | LC_ALL=C sort -u > "$work/binaries"
+# Cargo also builds the production CLI for integration tests. Its target.test
+# is true, but only profile.test identifies a binary that accepts --list.
+grep -E '"profile":\{[^}]*"test":true[,}]' "$work/build.json" |
+    grep -o '"executable":"[^"]*"' | cut -d'"' -f4 | LC_ALL=C sort -u > "$work/binaries"
 
 : > "$work/hits"
 : > "$work/measured"
