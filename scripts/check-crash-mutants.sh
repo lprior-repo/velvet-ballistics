@@ -60,9 +60,9 @@ cp group.original "$group"
 
 if [[ ${1:-} == --wal-sync ]]; then
     scripts/check-wal-sync.sh
-    flush=crates/vb_storage/src/queue/writer/flush.rs
-    cp "$flush" flush.original
-    ./replace-once "$flush" "$flush" "Some(fjall::PersistMode::SyncAll)" "Some(fjall::PersistMode::Buffer)"
+    site=crates/vb_storage/src/disk.rs
+    cp "$site" site.original
+    ./replace-once "$site" "$site" "synced.then_some(PersistMode::SyncAll)" "synced.then_some(PersistMode::Buffer)"
     status=0
     scripts/check-wal-sync.sh >buffer.log 2>&1 || status=$?
     if [[ $status != 1 ]] || ! awk '
@@ -77,7 +77,7 @@ if [[ ${1:-} == --wal-sync ]]; then
         exit 1
     fi
     echo 'Killed: buffer_without_sync'
-    cp flush.original "$flush"
+    cp site.original "$site"
 fi
 
 # Exercise the production queue through the private DST binary. The only

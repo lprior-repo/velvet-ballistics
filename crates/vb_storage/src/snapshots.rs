@@ -31,8 +31,7 @@ impl FjallJournal {
             .map_err(|_| JournalError::WriteLockPoisoned)?;
         let mut batch = self.database.batch();
         batch.insert(&self.run_snapshot, key.to_vec(), value);
-        let batch = batch.durability(Some(fjall::PersistMode::SyncAll));
-        batch.commit()?;
+        self.disk.commit(batch, true)?;
         Ok(())
     }
 

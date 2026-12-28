@@ -744,9 +744,9 @@ INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow LatchHolds
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model JournalQueue 2398 1938 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
+check_model JournalQueue 7307 6057 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry ClosedStaysClosed
+INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StrictRowsAreSynced StoppedIsDry ClosedStaysClosed
 CHECK_DEADLOCK FALSE
 CFG
 
@@ -818,7 +818,7 @@ CFG
 
 check_model AdmissionCommit 1809 190 vb_storage/tests/fixtures/admission_commit.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK Together PromisesSurvive
+INVARIANTS TypeOK Together PromisesSurvive PromisesAreSynced
 PROPERTY InputsNeverChange
 CHECK_DEADLOCK FALSE
 VIEW Seen
@@ -842,7 +842,7 @@ CFG
 
 check_model SubmissionCommit 297 45 vb_storage/tests/fixtures/submission_commit.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK RunIsWhole EveryNumberHasItsArtifact OneSubmission PromisesSurvive
+INVARIANTS TypeOK RunIsWhole EveryNumberHasItsArtifact OneSubmission PromisesSurvive PromisesAreSynced
 CHECK_DEADLOCK FALSE
 VIEW Seen
 CFG
@@ -951,7 +951,9 @@ check_mutant ShutdownCustody AcceptedCancelRan 'closing a shard drops its queued
 check_mutant RunIsolation OthersDoNotMatter 'a cancel stops every run of the shard' \
     's/THEN \[state EXCEPT !\[command.run\] = Outcome(command.kind)\]/THEN [r \\in Runs |-> IF r = command.run \\\/ command.kind = "cancel" THEN Outcome(command.kind) ELSE state[r]]/'
 check_mutant JournalQueue NothingLostOrDoubled 'a refused commit drops the group it tried to write' \
-    "s/reply' = \"Failed\" \/\\\\ UNCHANGED <<pending, disk, closed>>/reply' = \"Failed\" \/\\\\ pending' = Tail(pending) \/\\\\ UNCHANGED <<disk, closed>>/"
+    "s/UNCHANGED <<pending, disk, safe, closed>>/pending' = Tail(pending) \/\\\\ UNCHANGED <<disk, safe, closed>>/"
+check_mutant JournalQueue StrictRowsAreSynced 'only the first row of a batch decides whether it is synced' \
+    's/durable \\\/ \\E i \\in DOMAIN batch : batch\[i\].strict/durable \\\/ batch[1].strict/'
 check_mutant JournalQueue ClosedStaysClosed 'the queue accepts rows after a stop' \
     's/IF closed THEN reply/IF FALSE THEN reply/'
 check_mutant RunEpoch EveryAttemptIsEarned 'a checkpoint opens the next attempt without a failure before it' \
@@ -1033,8 +1035,10 @@ check_mutant CompletionWatermark WaitersAreReleased 'a waiter stays after its co
 
 check_mutant AdmissionCommit Together 'the inputs go to the disk before the rows' \
     "s/^Write(batch, strict) == \/\\\\ file' = Append(file, batch)/Write(batch, strict) == \/\\\\ file' = file \\\\o <<SubSeq(batch, 1, 1), SubSeq(batch, 2, Len(batch))>>/"
-check_mutant AdmissionCommit PromisesSurvive 'a strict batch is answered before the sync' \
+check_mutant AdmissionCommit PromisesAreSynced 'a strict batch is answered before the sync' \
     "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
+check_mutant AdmissionCommit PromisesSurvive 'a power loss takes a batch that was synced' \
+    "/^Lose(n) ==/,/^Next/{s/ - synced//; s/UNCHANGED <<synced, promised>>/synced' = (IF synced > Len(file') THEN Len(file') ELSE synced) \/\\\\ UNCHANGED promised/}"
 check_mutant AdmissionCommit InputsNeverChange 'a flush writes over the inputs of the first writer' \
     's/IF Blocked THEN Keep("Mismatch")/IF FALSE THEN Keep("Mismatch")/'
 check_mutant WriteBatch OnlyACommitWrites 'a blob is written when it is staged' \
@@ -1057,7 +1061,7 @@ check_mutant JournalCursor RefusedChangesNothing 'a command over the budget is c
 check_mutant JournalCursor ChargedIsWritten 'a command is charged for its first row only' \
     "s/charged' = charged + cost/charged' = charged + (IF cost = 0 THEN 0 ELSE 1)/"
 check_mutant JournalQueue StoppedIsDry 'a stop reports success with rows left in the queue' \
-    "/^Stop(op) ==/,/^RefusedStop/s/pending' = <<>> \/\\\\ disk' = disk + Sum(pending)/UNCHANGED <<pending, disk>>/"
+    "/^Stop(op, durable) ==/,/^RefusedStop/s/pending' = <<>> \/\\\\ disk' = disk + Sum(pending)/UNCHANGED <<pending, disk>>/; s/safe' = Dry(pending, disk, safe, durable)/UNCHANGED safe/"
 
 check_mutant SubmissionCommit RunIsWhole 'the header of a run is written on its own' \
     's/ELSE Write(op, Run(policy), policy = "strict")/ELSE Write(op, {"H"}, policy = "strict")/'
@@ -1065,7 +1069,9 @@ check_mutant SubmissionCommit EveryNumberHasItsArtifact 'an artifact is stored w
     's/Write("artifact-plain", {"N", "C"}, FALSE)/Write("artifact-plain", {"C"}, FALSE)/'
 check_mutant SubmissionCommit OneSubmission 'a second submission of a run is stored too' \
     's/^Submit(op, policy) == IF Has(file, "H") > 0 THEN/Submit(op, policy) == IF FALSE THEN/'
-check_mutant SubmissionCommit PromisesSurvive 'a strict submission is answered before the sync' \
+check_mutant SubmissionCommit PromisesSurvive 'a power loss takes a batch that was synced' \
+    "/^Lose ==/,/^Next/{s/Len(file) > synced/file # <<>>/; s/UNCHANGED <<synced, promised>>/synced' = (IF synced > Len(file') THEN Len(file') ELSE synced) \/\\\\ UNCHANGED promised/}"
+check_mutant SubmissionCommit PromisesAreSynced 'a strict submission is answered before the sync' \
     "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
 
 check_mutant TerminalCommands Publication 'a stop is journaled before the run can be taken out' \

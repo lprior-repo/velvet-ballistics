@@ -5,7 +5,6 @@ use crate::error::JournalError;
 impl<'j> JournalWriteBatch<'j> {
     pub fn strict(mut self) -> Self {
         self.strict = true;
-        self.inner = self.inner.durability(Some(fjall::PersistMode::SyncAll));
         self
     }
 
@@ -50,10 +49,9 @@ impl<'j> JournalWriteBatch<'j> {
             )));
         }
         if self.strict && self.inner.is_empty() {
-            self.journal.persist_strict()?;
+            return self.journal.persist_strict();
         }
-        self.inner.commit()?;
-        Ok(())
+        Ok(self.journal.disk.commit(self.inner, self.strict)?)
     }
 }
 

@@ -1,6 +1,6 @@
 //! `specs/tla/SubmissionCommit.tla`, path by path. Every path has its own database.
 
-use super::power_loss::Own;
+use super::power_loss::{Ends, Own};
 use super::submission_tests::submission;
 use super::*;
 use crate::journal::artifact_acceptance::LAST_ISSUED_KEY;
@@ -17,6 +17,7 @@ const ORIGIN: u64 = 123;
 
 struct Store {
     journal: FjallJournal,
+    ends: Ends,
     own: Own,
 }
 
@@ -148,11 +149,8 @@ fn seen(journal: &FjallJournal) -> Check<String> {
 
 fn step(mut store: Store, op: &str) -> Check<(Store, String)> {
     let reply = if op == "lose1" {
-        let own = store.own.lose(1)?;
-        store = Store {
-            journal: FjallJournal::open(own.path(), None)?,
-            own,
-        };
+        let (own, journal, ends) = store.own.lose(&store.journal, &store.ends, 1)?;
+        store = Store { journal, ends, own };
         "-"
     } else {
         match serve(&store.journal, op)? {
@@ -162,9 +160,10 @@ fn step(mut store: Store, op: &str) -> Check<(Store, String)> {
             Err(error) => return Err(error.into()),
         }
     };
-    store.own.note(&store.journal)?;
+    store.ends.note(&store.journal)?;
     let seen = seen(&store.journal)?;
-    Ok((store, format!("{reply}|{seen}")))
+    let unsynced = store.ends.unsynced(&store.journal);
+    Ok((store, format!("{reply}|{seen}|{unsynced}")))
 }
 
 #[test]
@@ -172,8 +171,9 @@ fn submission_commit_replays_every_tlc_path() -> Check {
     let start = || {
         let dir = tempfile::tempdir()?;
         let journal = FjallJournal::open(dir.path(), None)?;
-        let own = Own::new(dir, &journal)?;
-        Ok(Store { journal, own })
+        let ends = Ends::new(&journal)?;
+        let own = Own::new(dir);
+        Ok(Store { journal, ends, own })
     };
     let paths = include_str!("../../tests/fixtures/submission_commit.txt");
     assert_eq!(replay(paths, start, step)?, 252);

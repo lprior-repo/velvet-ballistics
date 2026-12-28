@@ -112,25 +112,22 @@ fn build_batch(
 }
 
 fn commit_batch(
-    _journal: &FjallJournal,
-    mut batch: fjall::OwnedWriteBatch,
+    journal: &FjallJournal,
+    batch: fjall::OwnedWriteBatch,
     policy: RuntimePolicy,
 ) -> Result<(), JournalError> {
-    if policy == RuntimePolicy::Strict {
-        #[cfg(test)]
-        if _journal.consume_persist_failure_for_test() {
-            return Err(JournalError::StrictDurabilityFailed);
-        }
-        batch = batch.durability(Some(fjall::PersistMode::SyncAll));
+    let strict = policy == RuntimePolicy::Strict;
+    #[cfg(test)]
+    if strict && journal.consume_persist_failure_for_test() {
+        return Err(JournalError::StrictDurabilityFailed);
     }
     #[cfg(test)]
-    if _journal.consume_batch_commit_failure_for_test() {
+    if journal.consume_batch_commit_failure_for_test() {
         return Err(JournalError::Fjall(fjall::Error::Io(
             std::io::Error::other("injected batch commit failure (test hook)"),
         )));
     }
-    batch.commit()?;
-    Ok(())
+    Ok(journal.disk.commit(batch, strict)?)
 }
 
 fn issue_artifact(

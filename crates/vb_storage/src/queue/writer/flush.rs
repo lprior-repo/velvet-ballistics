@@ -101,19 +101,12 @@ fn prepare_batch(
 
 fn commit_prepared(prepared: PreparedBatch, journal: &FjallJournal) -> Result<(), JournalError> {
     let PreparedBatch { batch, has_strict } = prepared;
-    let mode = if has_strict {
-        Some(fjall::PersistMode::SyncAll)
-    } else {
-        None
-    };
-    let batch = batch.durability(mode);
     #[cfg(test)]
     inject_commit_failure(journal)?;
     if has_strict && batch.is_empty() {
-        journal.persist_strict()?;
+        return journal.persist_strict();
     }
-    batch.commit()?;
-    Ok(())
+    Ok(journal.disk.commit(batch, has_strict)?)
 }
 
 fn retire_committed(
