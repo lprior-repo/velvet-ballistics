@@ -465,6 +465,15 @@ INVARIANTS TypeOK Custody
 PROPERTY FiniteProgress
 CFG
 
+check_model TimerGenerations 7373 2088 vb_runtime/tests/fixtures/timer_generations.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Top = 3
+VIEW State
+INVARIANTS TypeOK OnlyLiveRunsHaveTimers RoomIsKept PickedNumbersStayLocal
+PROPERTIES NoNumberReturns RefusedChangesNoTimer
+CHECK_DEADLOCK FALSE
+CFG
+
 check_model admission_header_before_ack 19 15 vb_runtime/tests/fixtures/admission_ack.txt "$root/specs" <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK FailurePreventsAck AckRequiresPersistence LiveStateRequiresAdmission
@@ -809,6 +818,18 @@ check_mutant ActionBoundary TerminalConsistency 'a failed run has no retry check
     's/IF success THEN "C" ELSE "FK"/IF success THEN "C" ELSE "F"/'
 check_mutant ActionBoundary DispatchSafety 'a refused outcome drops the ticket' \
     "s/pending' = refuse \/\\\\ fence/pending' = FALSE \/\\\\ fence/"
+check_mutant TimerCustody Custody 'a command for a stale timer is queued' \
+    's/^Deliver(token) == IF token # Generation(2) THEN/Deliver(token) == IF FALSE THEN/'
+check_mutant TimerGenerations NoNumberReturns 'a dropped timer leaves no floor' \
+    's/^Gone(r) == LET after == Retired(own, r, gen\[r\])/Gone(r) == LET after == <<own, shared>>/'
+check_mutant TimerGenerations NoNumberReturns 'a shutdown forgets the numbers it dropped' \
+    "s/shared' = Max(shared, Highest)/UNCHANGED shared/"
+check_mutant TimerGenerations PickedNumbersStayLocal 'a picked number raises the floor of every run' \
+    's/raised == IF after\[1\]\[r\] > 0 \\\/ picked THEN/raised == IF after[1][r] > 0 THEN/'
+check_mutant TimerGenerations RoomIsKept 'a third run gets a floor of its own' \
+    's/IF full \/\\ \\A s \\in Runs \\ {r} : kept\[s\] > 0/IF FALSE/'
+check_mutant TimerGenerations OnlyLiveRunsHaveTimers 'a cancelled run keeps its timer' \
+    "s/^Swap == .*/Swap == \/\\\\ reply' = \"Ok\" \/\\\\ UNCHANGED <<gen, own, shared>> \/\\\\ other' = 5 - other/"
 check_mutant HandlerSchedule HandedOverOnce 'a second drive starts the handler again' \
     's/^Handed == \[rows EXCEPT !.started = 1/Handed == [rows EXCEPT !.started = @ + 1/'
 check_mutant HandlerSchedule HeldByItsRow 'a refused schedule leaves its ticket or timer' \

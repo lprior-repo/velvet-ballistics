@@ -112,6 +112,11 @@ pub(crate) mod tests {
     mod resume_model {
         include!("lifecycle_tests/resume_model.rs");
     }
+    #[cfg(not(kani))]
+    mod timer_generation_model {
+        use super::*;
+        include!("lifecycle_tests/timer_generation_model.rs");
+    }
     include!("lifecycle_tests/timer_due_regressions.rs");
     include!("lifecycle_tests/timer_retry_regressions.rs");
     include!("lifecycle_tests/timer_answer_regressions.rs");
