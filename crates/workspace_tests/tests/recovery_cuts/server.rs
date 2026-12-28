@@ -260,7 +260,12 @@ impl Server {
 
     /// The next server, and whether it took the run over.
     pub(super) fn dies(&self) -> TestResult<(Self, RuntimeResult<()>)> {
-        let mut next = self.successor(&self.rows()?)?;
+        self.leaves(&self.rows()?)
+    }
+
+    /// The next server on `rows`, which this one or an older one left.
+    pub(super) fn leaves(&self, rows: &[E]) -> TestResult<(Self, RuntimeResult<()>)> {
+        let mut next = self.successor(rows)?;
         let recovered = next.runtime.recover_stored_run(RUN);
         Ok((next, recovered))
     }
@@ -527,10 +532,41 @@ impl Server {
         Ok(())
     }
 
+    /// Serves an operation and dies behind the first batch that it writes.
+    pub(super) fn dies_behind_first_batch(
+        &mut self,
+        op: &str,
+        ordinal: i64,
+    ) -> TestResult<(Self, RuntimeResult<()>)> {
+        self.tell(op, ordinal)?;
+        self.room.store(1, Ordering::SeqCst);
+        match self.runtime.tick_all() {
+            Ok(_) | Err(RuntimeError::JournalFull { .. }) => self.dies(),
+            Err(other) => Err(other.into()),
+        }
+    }
+
     /// One operation of the model and the tick that serves it.
     pub(super) fn apply(&mut self, op: &str, ordinal: i64) -> TestResult<&'static str> {
-        let half = op.ends_with('/');
-        match op.trim_end_matches('/') {
+        let room = match op.chars().last() {
+            Some('!') => 0,
+            Some('/') => 1,
+            _ => usize::MAX,
+        };
+        self.tell(op.trim_end_matches(['/', '!']), ordinal)?;
+        self.room.store(room, Ordering::SeqCst);
+        let served = self.runtime.tick_all();
+        self.room.store(usize::MAX, Ordering::SeqCst);
+        match served {
+            Ok(_) if room == usize::MAX => Ok("Ok"),
+            Err(RuntimeError::JournalFull { .. }) if room == 0 => Ok("Kept"),
+            Err(RuntimeError::JournalFull { .. }) if room == 1 => Ok("Half"),
+            other => Err(format!("unexpected tick {other:?}").into()),
+        }
+    }
+
+    fn tell(&mut self, op: &str, ordinal: i64) -> TestResult {
+        match op {
             "done" | "answer" => self.settle(ordinal)?,
             "fail" => self.fail(false)?,
             "give-up" => self.fail(true)?,
@@ -542,15 +578,7 @@ impl Server {
             "go" => {}
             other => return Err(format!("unknown operation {other}").into()),
         }
-        self.room
-            .store(if half { 1 } else { usize::MAX }, Ordering::SeqCst);
-        let served = self.runtime.tick_all();
-        self.room.store(usize::MAX, Ordering::SeqCst);
-        match served {
-            Ok(_) if !half => Ok("Ok"),
-            Err(RuntimeError::JournalFull { .. }) if half => Ok("Half"),
-            other => Err(format!("unexpected tick {other:?}").into()),
-        }
+        Ok(())
     }
 }
 

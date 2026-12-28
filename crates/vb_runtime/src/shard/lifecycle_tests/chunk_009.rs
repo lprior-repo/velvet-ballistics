@@ -750,6 +750,11 @@ fn terminal_batch_refusal_preserves_retention_and_restores_owned_state()
                     "expected BeforeCommit refusal, got AfterCommit: {error:?}"
                 )));
             }
+            Err(super::DriveApplyFailure::FailureWithoutRoom) => {
+                return Err(proptest::test_runner::TestCaseError::fail(
+                    "the batch holds no failed action",
+                ));
+            }
         };
         let expected = RuntimeError::UnsupportedOperation {
             operation: "test_terminal_batch_refusal",

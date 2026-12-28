@@ -47,13 +47,8 @@ impl Shard {
         let rollback_state = state.clone();
         let mut evidence = EvidenceCollector::new();
         let result = self.drive_state(run, &mut state, self.step_budget_per_tick, &mut evidence);
-        match self.apply_drive_result(run, state, result, &mut evidence) {
-            Ok(()) => Ok(()),
-            Err(DriveApplyFailure::BeforeCommit(error)) => {
-                self.restore_run_state_after_drive_failure(run, rollback_state, error)
-            }
-            Err(DriveApplyFailure::AfterCommit(error)) => Err(error),
-        }
+        let applied = self.apply_drive_result(run, state, result, &mut evidence);
+        self.after_drive(run, rollback_state, applied)
     }
 
     pub(crate) fn handle_cancel(
@@ -122,12 +117,32 @@ impl Shard {
         let rollback_state = state.clone();
         let mut evidence = EvidenceCollector::new();
         let result = self.drive_state(run, &mut state, self.step_budget_per_tick, &mut evidence);
-        match self.apply_drive_result(run, state, result, &mut evidence) {
+        let applied = self.apply_drive_result(run, state, result, &mut evidence);
+        self.after_drive(run, rollback_state, applied)
+    }
+
+    /// Puts the run back when its drive changed nothing.
+    fn after_drive(
+        &mut self,
+        run: RunId,
+        before: RunState,
+        applied: Result<(), DriveApplyFailure>,
+    ) -> RuntimeResult<()> {
+        match applied {
             Ok(()) => Ok(()),
             Err(DriveApplyFailure::BeforeCommit(error)) => {
-                self.restore_run_state_after_drive_failure(run, rollback_state, error)
+                self.restore_run_state_after_drive_failure(run, before, error)
             }
             Err(DriveApplyFailure::AfterCommit(error)) => Err(error),
+            // Only the batch of a handled failure says so, and `commit_handled_failure` applies it.
+            Err(DriveApplyFailure::FailureWithoutRoom) => self
+                .restore_run_state_after_drive_failure(
+                    run,
+                    before,
+                    RuntimeError::UnsupportedOperation {
+                        operation: "failure_without_room",
+                    },
+                ),
         }
     }
 

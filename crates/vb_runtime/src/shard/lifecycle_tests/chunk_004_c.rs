@@ -453,7 +453,7 @@ fn retry_now_action_failure_queue_full_preserves_post_failure_state()
 }
 
 #[test]
-fn drive_handler_action_failure_queue_full_preserves_post_failure_state()
+fn drive_handler_action_failure_queue_full_keeps_the_action_open()
 -> proptest::test_runner::TestCaseResult {
     const QUEUE_CAPACITY: usize = 32;
     const QUEUE_BATCH_SIZE: usize = 32;
@@ -490,52 +490,45 @@ fn drive_handler_action_failure_queue_full_preserves_post_failure_state()
         }),
         Ok(())
     );
-    // The handler drive stops before a unit that might not fit, so the tick defers.
+    // The start of the handler might not fit behind the failure, so neither is written.
     let result = shard.tick();
-    proptest::prop_assert_eq!(result, Ok(true));
+    proptest::prop_assert_eq!(result, Err(vb_storage::JournalError::QueueFull.into()));
 
     let state_after = shard.run_state_get(run).ok_or_else(|| {
         proptest::test_runner::TestCaseError::fail(
             "run must remain active after rejected handler drive",
         )
     })?;
-    proptest::prop_assert_eq!(state_after.frame.pc(), StepIdx::new(2));
-    proptest::prop_assert_eq!(shard.pending_action_get(run), None);
+    proptest::prop_assert_eq!(state_after.frame.pc(), StepIdx::new(1));
+    proptest::prop_assert_eq!(
+        state_after.frame.step_state(StepIdx::new(1)),
+        Ok(vb_core::StepState::Running)
+    );
+    proptest::prop_assert_eq!(shard.pending_action_get(run), Some(ticket));
     proptest::prop_assert_eq!(shard.terminal_runs_contains(run), false);
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
     proptest::prop_assert_eq!(
         shard.journal_sequences.get(&run).copied(),
-        next_journal_seq(seq_before).map_err(proptest::test_runner::TestCaseError::fail)?
+        seq_before
     );
     let trace_after = shard
         .trace_ring()
         .snapshot_for_run(run, shard.trace_ring().capacity());
-    proptest::prop_assert_eq!(trace_after.len(), trace_before.len() + 1);
-    proptest::prop_assert!(
-        trace_after.iter().any(|event| {
-            matches!(event, TraceEvent::ActionFailed { run: event_run, step, .. }
-            if *event_run == run && *step == StepIdx::new(1))
-        }),
-        "assertion failed: {}",
-        stringify!(trace_after.iter().any(|event| {
-            matches!(event, TraceEvent::ActionFailed { run: event_run, step, .. }
-            if *event_run == run && *step == StepIdx::new(1))
-        }))
-    );
+    proptest::prop_assert_eq!(trace_after, trace_before);
     proptest::prop_assert_eq!(journal.events_for_run(run)?, durable_before);
 
     let rejected_flush = adapter
         .flush_batch()
         .map_err(|error| proptest::test_runner::TestCaseError::fail(format!("{error:?}")))?;
-    proptest::prop_assert_eq!(rejected_flush.drained, QUEUE_CAPACITY);
-    proptest::prop_assert_eq!(rejected_flush.written, QUEUE_CAPACITY);
+    proptest::prop_assert_eq!(rejected_flush.drained, QUEUE_CAPACITY - 1);
+    proptest::prop_assert_eq!(rejected_flush.written, QUEUE_CAPACITY - 1);
     let durable_after_rejected_flush = journal.events_for_run(run)?;
     proptest::prop_assert_eq!(
         durable_after_rejected_flush
             .iter()
             .filter(|event| matches!(event, vb_storage::JournalEvent::ActionFailedEvent { .. }))
             .count(),
-        1
+        0
     );
     proptest::prop_assert_eq!(
         durable_after_rejected_flush.iter().any(|event| {
@@ -554,7 +547,14 @@ fn drive_handler_action_failure_queue_full_preserves_post_failure_state()
         "failed handler drive must not append RunFinished"
     );
 
-    // The flush made room: the handler runs on the next tick, without an operator.
+    // The flush made room: the failure is told again, and the handler runs in the same tick.
+    proptest::prop_assert_eq!(
+        shard.enqueue(ShardCommand::ActionFailed {
+            ticket,
+            failure: non_retryable_failure(),
+        }),
+        Ok(())
+    );
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(shard.active_run_count(), 0);
     proptest::prop_assert_eq!(shard.terminal_runs_contains(run), true);

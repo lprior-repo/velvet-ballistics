@@ -485,3 +485,9 @@ vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a
 vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
 velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
 velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
+vb_runtime/recovery/full/action_failure_routing/handled.rs::mark_handled_failures	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	02245c4b7552cc75
+vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::commit_handled_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	928b3c68c5b2c189
+vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::drive_handler	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	698e065473967976
+vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::await_failed_action	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	734d301259e6b2bd
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::after_drive	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	dbc969d8e9fdf020
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::take_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	d3d033fb432c80e9

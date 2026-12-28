@@ -107,13 +107,17 @@ impl Shard {
         self.apply(run, RuntimeEvent::Fail)
     }
 
-    /// Fails a checked-out run. On `BeforeCommit` the caller restores its copy.
+    /// Fails a checked-out run. On `BeforeCommit` the caller restores its copy, and also when
+    /// the batch holds the failure of an action: that run ends where the action failed.
     fn fail_run_on_journal_budget(
         &mut self,
         run: RunId,
         state: RunState,
         trace_events: Vec<TraceEvent>,
     ) -> Result<(), DriveApplyFailure> {
+        if matches!(trace_events.first(), Some(TraceEvent::ActionFailed { .. })) {
+            return Err(DriveApplyFailure::FailureWithoutRoom);
+        }
         self.reserve_terminal_run_slot(run)
             .map_err(DriveApplyFailure::BeforeCommit)?;
         let failed = self

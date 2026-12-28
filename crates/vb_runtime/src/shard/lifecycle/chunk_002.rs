@@ -3,6 +3,8 @@ use crate::shard::helpers::ask_reply::{self, Judged, Reply, Room};
 enum DriveApplyFailure {
     BeforeCommit(RuntimeError),
     AfterCommit(RuntimeError),
+    /// The batch starts with the failure of an action, and the journal budget cannot hold it.
+    FailureWithoutRoom,
 }
 
 type DriveJournalEvents = Vec<RuntimeJournalEvent>;

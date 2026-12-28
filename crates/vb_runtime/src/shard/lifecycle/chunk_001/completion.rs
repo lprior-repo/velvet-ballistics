@@ -72,6 +72,9 @@ impl Shard {
         if preflight.outcome == ActionFailureOutcome::FailRun {
             return self.commit_terminal_action_failure(run, &preflight, code);
         }
+        if preflight.outcome == ActionFailureOutcome::DriveHandler {
+            return self.commit_handled_failure(run, &preflight, code);
+        }
         let retry_timer = self.prepare_retry_timer(run, &preflight)?;
         let budget_exceeded =
             self.append_retryable_action_failure(run, &preflight, retry_timer.as_ref())?;
@@ -137,4 +140,5 @@ impl Shard {
 }
 
 include!("completion_helpers.rs");
+include!("handled_failure.rs");
 include!("immediate_retry.rs");

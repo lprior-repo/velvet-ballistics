@@ -15,13 +15,16 @@ impl Shard {
             self.commit_immediate_retry_budget_failure(run, preflight, code)?;
             return Ok(true);
         }
-        self.commit_awaiting_action_plan(run, plan)
-            .map_err(|failure| match failure {
-                DriveApplyFailure::BeforeCommit(error) | DriveApplyFailure::AfterCommit(error) => {
-                    error
-                }
-            })?;
-        Ok(true)
+        match self.commit_awaiting_action_plan(run, plan) {
+            Ok(()) => Ok(true),
+            Err(DriveApplyFailure::FailureWithoutRoom) => {
+                self.commit_immediate_retry_budget_failure(run, preflight, code)?;
+                Ok(true)
+            }
+            Err(
+                DriveApplyFailure::BeforeCommit(error) | DriveApplyFailure::AfterCommit(error),
+            ) => Err(error),
+        }
     }
 
     fn explicit_immediate_retry(

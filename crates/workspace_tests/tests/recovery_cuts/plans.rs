@@ -9,6 +9,9 @@ use vb_core::{
 };
 use vb_storage::{OwnedRunInputsRecordV1, RunHeaderRecord, RunSubmission, WorkflowSourceRecord};
 
+/// What a handler does in the model: one plain step.
+const PLAIN_HANDLER: &str = "set: {output: fallback, value: '2'}";
+
 /// One case of the model: `shape-kind[-handled]-pace`.
 pub(super) struct Plan {
     pub(super) workflow: CompiledWorkflow,
@@ -30,7 +33,7 @@ fn indent(body: &str, spaces: usize) -> String {
     body.lines().map(|line| format!("{pad}{line}\n")).collect()
 }
 
-fn mid(shape: &str, kind: &str, handler: Option<&str>) -> TestResult<String> {
+fn mid(shape: &str, kind: &str, handler: Option<(&str, &str)>) -> TestResult<String> {
     let act = "do: {action: '0', input: '$vars.one'}";
     let body = match kind {
         "Act" => act.to_owned(),
@@ -46,19 +49,20 @@ fn mid(shape: &str, kind: &str, handler: Option<&str>) -> TestResult<String> {
         "Break" => "set: {output: broken, value: '1 / ($vars.one - 1)'}".to_owned(),
         other => return Err(format!("unknown kind {other}").into()),
     };
-    let Some(handler) = handler else {
+    let Some((handler, work)) = handler else {
         return Ok(format!("- id: mid\n{}", indent(&body, 2)));
     };
     Ok(format!(
-        "- id: mid\n  on_error: {{handler: {handler}}}\n{}- id: {handler}\n  set: {{output: fallback, value: '2'}}\n",
-        indent(&body, 2)
+        "- id: mid\n  on_error: {{handler: {handler}}}\n{}- id: {handler}\n{}",
+        indent(&body, 2),
+        indent(work, 2)
     ))
 }
 
-fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
+fn source(shape: &str, kind: &str, handled: bool, work: &str) -> TestResult<String> {
     let tail = "- id: tail\n  set: {output: tail, value: '3'}\n";
     let grouped = matches!(shape, "lanes" | "chain");
-    let inner = (handled && !grouped).then_some("handler");
+    let inner = (handled && !grouped).then_some(("handler", work));
     let body = mid(shape, kind, inner)? + tail;
     // The handler of the group stands behind the group.
     let group = |body: &str| {
@@ -68,8 +72,9 @@ fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
             ""
         };
         format!(
-            "- id: group\n{route}  together:\n    branches:\n      - label: first\n        steps:\n{}      - label: second\n        steps:\n          - id: other\n            set: {{output: other, value: '4'}}\n- id: after\n  set: {{output: after, value: '5'}}\n",
-            indent(body, 10)
+            "- id: group\n{route}  together:\n    branches:\n      - label: first\n        steps:\n{}      - label: second\n        steps:\n          - id: other\n            set: {{output: other, value: '4'}}\n- id: after\n{}",
+            indent(body, 10),
+            indent(if handled { work } else { PLAIN_HANDLER }, 2)
         )
     };
     let steps = match shape {
@@ -182,13 +187,18 @@ fn submission(
 
 impl Plan {
     pub(super) fn new(case: &str) -> TestResult<Self> {
+        Self::with_handler(case, PLAIN_HANDLER)
+    }
+
+    /// The case with other work in its handler.
+    pub(super) fn with_handler(case: &str, work: &str) -> TestResult<Self> {
         let parts: Vec<&str> = case.split('-').collect();
         let (shape, kind, handled, pace) = match *parts {
             [shape, kind, "handled", pace] => (shape, kind, true, pace),
             [shape, kind, pace] => (shape, kind, false, pace),
             _ => return Err(format!("unknown case {case}").into()),
         };
-        let text = source(shape, kind, handled)?;
+        let text = source(shape, kind, handled, work)?;
         let mut workflow = vb_compile::compile_workflow(text.as_bytes())
             .map_err(|error| format!("{case}: {error:?}"))?;
         if kind == "Open" {

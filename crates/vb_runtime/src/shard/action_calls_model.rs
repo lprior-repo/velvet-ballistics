@@ -574,3 +574,67 @@ fn only_a_later_call_may_start_again() -> Check {
     assert!(!takes(&retried, beyond)?);
     Ok(())
 }
+
+/// A journal budget that cannot hold the failure and the start of the handler ends the run
+/// where the action failed. Whatever still fits, no journal ends with the failure alone.
+#[test]
+fn a_failure_without_room_for_its_handler_ends_the_run() -> Check {
+    let mut ends = std::collections::BTreeSet::new();
+    for room in (0..500).step_by(20) {
+        let (mut server, _) = step(first_call(0, false)?, "fail")?;
+        let before = server.db.events_for_run_full(RUN)?.len();
+        let shard = &mut server.runtime.shards[0];
+        let state = shard.run_state_get_mut(RUN).ok_or("no run")?;
+        let admission = state.admission.take().ok_or("no admission")?;
+        let mut limits = admission.budget().ok_or("no budget")?;
+        limits.max_journal_bytes_total = state.journal_bytes_written + room;
+        state.admission = Some(admission.with_attached_budget(limits));
+        let ticket = pending(&server).ok_or("no ticket")?;
+        let (instant, wall) = server.clock;
+        with_test_time(instant, Some(wall), || -> Check {
+            let failure = ActionFailureCode::Timeout.into();
+            server.runtime.fail_action_from_ipc(ticket, failure)?;
+            server.runtime.tick_all()?;
+            Ok(())
+        })?;
+        let rows = server.db.events_for_run_full(RUN)?;
+        let kinds: Vec<&str> = rows[before..]
+            .iter()
+            .map(|row| match row {
+                J::ActionFailedEvent { .. } => "failure",
+                J::StepStarted { step, .. } if step.get() == FIRST + 1 => "handler",
+                J::ActionScheduledTicket { .. } => "ticket",
+                J::RunFailedEvent { .. } => "end",
+                J::RetryCheckpoint { .. } => "checkpoint",
+                _ => "other",
+            })
+            .collect();
+        let acting = kinds == ["failure", "handler", "ticket"];
+        assert_eq!(pending(&server).is_some(), acting);
+        assert_eq!(server.runtime.shards[0].run_state_contains(RUN), acting);
+        ends.insert(kinds.join(" "));
+        let Server {
+            dir, db, runtime, ..
+        } = server;
+        drop(runtime);
+        power::lose(dir.path(), db)?;
+        let (_db, runtime) = open(&dir)?;
+        let product = with_test_time(instant, Some(wall), || runtime.recover_product(RUN));
+        if kinds == ["end", "checkpoint"] {
+            // The run is over. Its reader does not take an end while an action is out.
+            assert!(matches!(product, Err(RuntimeError::Recovery { .. })));
+            continue;
+        }
+        let product = product?;
+        assert_eq!(product.is_resumable(), acting);
+        if !acting {
+            assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
+        }
+    }
+    let seen: Vec<&str> = ends.iter().map(String::as_str).collect();
+    assert_eq!(
+        seen,
+        ["end checkpoint", "failure end checkpoint", "failure handler ticket"]
+    );
+    Ok(())
+}

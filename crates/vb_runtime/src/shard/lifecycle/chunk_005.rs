@@ -180,9 +180,18 @@ impl Shard {
     ) -> Result<(), DriveApplyFailure> {
         self.reserve_terminal_run_slot(run)
             .map_err(DriveApplyFailure::BeforeCommit)?;
-        let (failed, _within_budget) = self
-            .commit_run_failure_within_budget(run, evidence, state.frame.pc(), &state)
+        let failed = self
+            .commit_run_failure(
+                run,
+                evidence,
+                state.frame.pc(),
+                &state,
+                crate::shard::run_failure::BudgetGate::Enforced,
+            )
             .map_err(DriveApplyFailure::BeforeCommit)?;
+        let Some(failed) = failed else {
+            return self.fail_run_on_journal_budget(run, state, trace_events);
+        };
         self.publish_failed_run(run, failed, trace_events)
     }
 

@@ -25,8 +25,9 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 const RUN: RunId = RunId::new(7_501);
 
-/// Where a walk ends for one server: it dies, or its disk is damaged.
-const ENDINGS: [&str; 3] = ["crash", "lose", "late"];
+/// Where a walk ends for one server: it dies, an older one died with the failure of an action
+/// as its last row, or its disk is damaged.
+const ENDINGS: [&str; 4] = ["crash", "older", "lose", "late"];
 
 fn now_ms() -> TestResult<u64> {
     Ok(u64::try_from(
@@ -95,6 +96,12 @@ fn renumber(text: &str, numbers: &BTreeMap<u64, u64>) -> String {
     out
 }
 
+/// An older release wrote the failure of an action in a batch of its own.
+fn behind_last_failure(rows: &[E]) -> TestResult<usize> {
+    let failure = |row: &E| matches!(row, E::ActionFailedEvent { .. });
+    Ok(rows.iter().rposition(failure).ok_or("no failure")? + 1)
+}
+
 fn moves(rows: &[E]) -> usize {
     rows.iter().filter(|row| !keeps_position(row)).count()
 }
@@ -154,12 +161,16 @@ struct Walk<'a> {
 
 impl Walk<'_> {
     /// The server dies here, and the next one, too, when it has written something.
-    fn crash(&mut self, plan: &Arc<Plan>, path: &str) -> TestResult {
-        let mut at = format!("{path}crash");
+    fn crash(&mut self, plan: &Arc<Plan>, path: &str, ending: &str) -> TestResult {
+        let mut at = format!("{path}{ending}");
+        let mut left = self.live.rows()?;
+        if ending == "older" {
+            left.truncate(behind_last_failure(&left)?);
+        }
         let (mut next, mut recovered) = if path.ends_with(':') {
             Server::admits(plan)?.dies()?
         } else {
-            self.live.dies()?
+            self.live.leaves(&left)?
         };
         loop {
             if self.model.seen.get(at.as_str()) == Some(&"Refused|Aside") {
@@ -168,7 +179,7 @@ impl Walk<'_> {
                     .ok_or("the run was not refused")?
                     .to_string();
                 let named = reason.contains("immediate_retry_decision_missing");
-                return (named && next.holds_nothing(Some(&self.live.rows()?))?)
+                return (named && next.holds_nothing(Some(&left))?)
                     .then_some(())
                     .ok_or_else(|| format!("{at}: refused with {reason}").into());
             }
@@ -252,8 +263,8 @@ impl Walk<'_> {
             if !self.model.seen.contains_key(at.as_str()) || !died.insert(at.clone()) {
                 continue;
             }
-            if ending == "crash" {
-                self.crash(plan, done)?;
+            if matches!(ending, "crash" | "older") {
+                self.crash(plan, done, ending)?;
             } else if !self.live.refuses_damage(ending)? {
                 return Err(format!("{at}: the damaged run was not refused").into());
             }
@@ -309,7 +320,8 @@ fn walk_shape(model: &Model<'_>, wanted: &str) -> Vec<String> {
     // The server of a second crash is taken along by the walk itself.
     let once = |path: &&&str| {
         let end = ENDINGS.iter().find_map(|ending| path.strip_suffix(ending));
-        shape(path) == wanted && end.is_some_and(|start| !start.contains("crash"))
+        shape(path) == wanted
+            && end.is_some_and(|start| !start.contains("crash") && !start.contains("older"))
     };
     let ends = model.seen.keys().filter(once).count();
     if ends != died.len() {
@@ -367,24 +379,92 @@ fn recovery_cuts_replay_every_tlc_path() -> TestResult {
     Ok(())
 }
 
-/// The shortest histories that a server once could not go on from.
-fn survives(case: &str, ops: &[&str]) -> TestResult {
+/// The shortest histories that a server once could not go on from. `older` cuts them behind the
+/// last failure.
+fn survives(case: &str, ops: &[&str], older: bool) -> TestResult {
     let mut server = Server::start(&Arc::new(Plan::new(case)?))?;
     for (op, ordinal) in ops.iter().zip(1..) {
         let _served = server.apply(op, ordinal)?;
     }
-    let (_next, recovered) = server.dies()?;
+    let mut rows = server.rows()?;
+    if older {
+        rows.truncate(behind_last_failure(&rows)?);
+    }
+    let (_next, recovered) = server.leaves(&rows)?;
     Ok(recovered?)
 }
 
 #[test]
 fn the_last_failure_before_a_handler_survives_a_crash() -> TestResult {
-    survives("line-Now-handled-all", &["go", "fail", "fail/"])?;
-    survives("loop-Now-handled-all", &["go", "fail", "fail/"])?;
-    survives("line-Later-handled-all", &["go", "fail", "expire", "fail/"])
+    survives("line-Now-handled-all", &["go", "fail", "fail"], true)?;
+    survives("loop-Now-handled-all", &["go", "fail", "fail"], true)?;
+    survives(
+        "line-Later-handled-all",
+        &["go", "fail", "expire", "fail"],
+        true,
+    )
+}
+
+/// A failure that no retry helps, although the action has a try left and retries at once.
+#[test]
+fn a_failure_given_up_early_survives_a_crash() -> TestResult {
+    for (case, ops) in [
+        ("line-Now-handled-all", &["go"][..]),
+        ("loop-Now-handled-all", &["go", "done"]),
+        ("lanes-Now-handled-all", &["go"]),
+    ] {
+        let mut server = Server::start(&Arc::new(Plan::new(case)?))?;
+        for (op, ordinal) in ops.iter().zip(1..) {
+            let _served = server.apply(op, ordinal)?;
+        }
+        let (next, recovered) = server.dies_behind_first_batch("give-up", 9)?;
+        let rows = next.rows()?;
+        // The line ends behind its handler, all in the one batch.
+        if !matches!(rows.last(), Some(E::RunFinished { .. })) {
+            recovered.map_err(|error| format!("{case}: {error}"))?;
+        }
+        // The next server stands behind the handler and not at the action that failed.
+        assert!(next.ticket().is_none_or(|ticket| ticket.attempt == 1));
+        let failure = behind_last_failure(&rows)?;
+        assert!(matches!(rows.get(failure), Some(E::StepStarted { .. })));
+    }
+    Ok(())
+}
+
+/// A handler that waits for the outside itself: the next server holds the same run, and the
+/// failed step has failed there, too.
+#[test]
+fn a_handler_that_waits_is_taken_over() -> TestResult {
+    let act = "do: {action: '0', input: '$vars.one'}";
+    let retried = format!("try_again: {{max_attempts: 2}}\n{act}");
+    let works = [
+        act,
+        &retried,
+        "wait: {event: '$vars.one', timeout: '$vars.one'}",
+    ];
+    let mut wrong = Vec::new();
+    for shape in ["line", "loop", "lanes", "pages"] {
+        for (kind, work) in ["Act", "Now", "Later"]
+            .iter()
+            .flat_map(|kind| works.map(|it| (kind, it)))
+        {
+            let plan = Plan::with_handler(&format!("{shape}-{kind}-handled-all"), work)?;
+            let mut server = Server::start(&Arc::new(plan))?;
+            for (op, ordinal) in ["go", "give-up"].iter().zip(1..) {
+                let _served = server.apply(op, ordinal)?;
+            }
+            let (next, recovered) = server.dies()?;
+            let same = recovered.is_ok() && next.whole(false)? == server.whole(false)?;
+            if !same {
+                wrong.push(format!("{shape} {kind} {work}: {recovered:?}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    Ok(())
 }
 
 #[test]
 fn a_tenants_retry_timer_survives_a_crash() -> TestResult {
-    survives("line-Later-handled-all", &["go", "fail"])
+    survives("line-Later-handled-all", &["go", "fail"], false)
 }
