@@ -47,3 +47,6 @@ mod limit_policy;
 
 #[path = "../../crates/vb_ipc/src/frame_size.rs"]
 mod frame_size;
+
+#[path = "../../crates/vb_ipc/src/server/answer_ticket.rs"]
+mod answer_ticket;

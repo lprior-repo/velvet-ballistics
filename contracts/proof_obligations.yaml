@@ -1129,6 +1129,11 @@ verus_registry:
     verus: verification/verus/projection_policy.rs
     production: crates/vb_http/src/projection_policy.rs
 
+  - id: PO-VERUS-235
+    description: "Distinct valid wire tickets never name the same step or slot and invalid tickets have no target"
+    verus: verification/verus/answer_ticket.rs
+    production: crates/vb_ipc/src/server/answer_ticket.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs
