@@ -368,7 +368,7 @@ vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_g
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no	default
 vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no	default
 vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	238.65	no	default
-vb_runtime	kani_vb_edvbj_propagation_strict_gate::kani_append_sequenced_propagation	127.19	no	default
+vb_runtime	kani_vb_edvbj_propagation_strict_gate::kani_append_sequenced_propagation	1.20	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_action_layer_no_fabricate	0.42	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_boundary_layer_no_fabricate	0.45	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_dispatch_no_fabricate	144.76	no	default
