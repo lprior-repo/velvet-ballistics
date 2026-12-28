@@ -37,7 +37,7 @@ vb_core	engine::signals::step_budget_transition	1.23	no	default
 vb_core	frame::checked_frame_write	248.6	no	default
 vb_core	frame::checked_pc_assignment	32.446	no	default
 vb_core	frame::execution_charge	11.346	no	default
-vb_core	frame::parallel_in_flight_kani::add_parallel_in_flight_no_panic	412.73	no	default
+vb_core	frame::parallel_in_flight_kani::add_parallel_in_flight_no_panic	8.502	no	default
 vb_core	frame::parallel_in_flight_kani::sub_parallel_in_flight_no_panic	301.68	no	default
 vb_core	frame::read_slot_no_panic	49.45	no	default
 vb_core	frame::rearm_bounds::handler_progress	0.19	no	default
@@ -268,7 +268,7 @@ vb_core	kani_workflow_budget_harnesses::kani_harness_step_budget_consume	1.694	n
 vb_core	kani_workflow_budget_harnesses::kani_harness_try_add_budget_no_overflow	8.568	no	default
 vb_core	replay::kani_harnesses::choose_cases::kani_choose_replay_slot_not_available	1271.92	no	default
 vb_core	value_store::kani_harnesses::value_store_cap_rejects_insert_with_budget_exceeded_max_slots	285.49	no	default
-vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_overflow_rejection	258.34	no	default
+vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_overflow_rejection	19.092	no	default
 vb_core	verification::kani::kani_parallel_in_flight::kani_parallel_in_flight_underflow_rejection	250.85	no	default
 vb_core	workflow::lifecycle::workflow_commands	0.051	no	default
 vb_expr	expr_proofs::bytecode::verify_check_expr_stack_bound_never_panics	36.20	no	default
