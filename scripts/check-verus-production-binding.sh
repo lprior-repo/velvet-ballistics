@@ -311,6 +311,9 @@ verify_kernel completion_fit vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel completion_taint vb_core/src/value.rs \
     vb_core/src/value/taint.rs \
     taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret covering_is_joining matches_label pass_on
+verify_kernel checkpoint_place vb_runtime/src/runtime/retry_recovery.rs \
+    vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
+    checkpoint_place::in_its_row checkpoint_place::after_failure checkpoint_place::belongs checkpoint_place::judge serve read a_started_retry_stays_readable
 verify_kernel retry_rule vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/retry_rule.rs \
     retry_rule::rule_of retry_rule::allows_retry retry_rule::start retry_rule::raised retry_rule::may_wait start_retries schedule a_retry_has_a_limit

@@ -391,6 +391,8 @@ kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
     '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
 kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant checkpoint_place vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
+    'if record.head != Some(record.at) {' 'if record.head.is_none() {' 'a spent checkpoint starts a second retry'
 kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
     '    } else if own_rule {' '    } else if !own_rule {' 'a retry with a check starts with its failure'
 kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
@@ -554,6 +556,8 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_001_prefligh
     'judge(output.encoded_len, output.encoded_len, limits)' encoded_completion_len 'the worker reports the length that is checked'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_001_preflight_completion.rs 'covers_taint(required, supplied)' \
     'covers_taint(supplied, supplied)' validate_completion_taint 'a result is taken under any label'
+caller_mutant vb_runtime/src/runtime/retry_validation.rs 'head: events.last().map(|event| event.seq().get())' 'head: Some(at)' \
+    checkpoint_record 'the journal head is not looked at'
 caller_mutant vb_runtime/src/shard/helpers/retry.rs 'rule_of(node.retry.is_some(), followed_by_check)' 'rule_of(true, followed_by_check)' \
     rule_of_step 'every failure may be tried again'
 caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_some(), self.len, capacity, places)' 'may_set(false, self.len, capacity, places)' \

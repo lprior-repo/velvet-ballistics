@@ -2,6 +2,8 @@ use super::*;
 use crate::recovery::{RecoveredRetryTimer, RecoveredRunBoundary, ResumableRecoveryParts};
 use crate::run_checkpoint::RunCheckpointV1;
 use vb_storage::{JournalEvent, retry_timer::RetryTimerV1};
+#[path = "retry_recovery/checkpoint_place.rs"]
+pub(super) mod checkpoint_place;
 #[path = "retry_recovery/validation.rs"]
 mod validation;
 use validation::{

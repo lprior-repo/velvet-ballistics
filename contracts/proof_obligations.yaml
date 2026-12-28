@@ -1259,6 +1259,11 @@ verus_registry:
     verus: verification/verus/completion_taint.rs
     production: crates/vb_core/src/value/taint.rs
 
+  - id: PO-VERUS-134
+    description: "A retry checkpoint starts one retry at most, and that retry is the attempt after the one that failed right before it"
+    verus: verification/verus/checkpoint_place.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs
+
   - id: PO-VERUS-142
     description: "Every retry has a limit that can be read and starts in exactly one way: with its failure, after its timer or through its retry check"
     verus: verification/verus/retry_rule.rs
