@@ -9,7 +9,10 @@ impl Shard {
         let ticket = self
             .prepare_fenced_action_ticket(run, ticket)
             .map_err(DriveApplyFailure::BeforeCommit)?;
-        self.commit_journaled_action(run, state, ticket, evidence)
+        let plan = self
+            .prepare_awaiting_action(run, state, ticket, evidence)
+            .map_err(DriveApplyFailure::BeforeCommit)?;
+        self.commit_awaiting_action_plan(run, plan)
     }
 
     fn prepare_fenced_action_ticket(
@@ -22,35 +25,6 @@ impl Shard {
             idempotency_key: self.fencing_tokens.retried_key(&ticket),
             ..ticket
         })
-    }
-
-    fn apply_unjournaled_action(
-        &mut self,
-        run: RunId,
-        state: RunState,
-        ticket: ActionTicket,
-    ) -> Result<(), DriveApplyFailure> {
-        let outcome = self
-            .await_action(run, state, ticket)
-            .map_err(DriveApplyFailure::AfterCommit)?;
-        if let TransitionOutcome::JournalBudgetExceeded(state) = outcome {
-            return self.fail_run_on_journal_budget(run, *state, Vec::new());
-        }
-        self.apply(run, RuntimeEvent::AwaitAction)
-            .map_err(DriveApplyFailure::AfterCommit)
-    }
-
-    fn commit_journaled_action(
-        &mut self,
-        run: RunId,
-        state: RunState,
-        ticket: ActionTicket,
-        evidence: &mut EvidenceCollector,
-    ) -> Result<(), DriveApplyFailure> {
-        let plan = self
-            .prepare_awaiting_action(run, state, ticket, evidence)
-            .map_err(DriveApplyFailure::BeforeCommit)?;
-        self.commit_awaiting_action_plan(run, plan)
     }
 
     fn commit_awaiting_action_plan(
@@ -114,32 +88,6 @@ impl Shard {
         kind: PendingTimerKind,
         evidence: &mut EvidenceCollector,
     ) -> Result<(), DriveApplyFailure> {
-        self.commit_journaled_timer(run, state, kind, evidence)
-    }
-
-    fn apply_unjournaled_timer(
-        &mut self,
-        run: RunId,
-        state: RunState,
-        kind: PendingTimerKind,
-    ) -> Result<(), DriveApplyFailure> {
-        let outcome = self
-            .await_timer(run, state, kind)
-            .map_err(DriveApplyFailure::AfterCommit)?;
-        if let TransitionOutcome::JournalBudgetExceeded(state) = outcome {
-            return self.fail_run_on_journal_budget(run, *state, Vec::new());
-        }
-        self.apply(run, RuntimeEvent::AwaitTimer)
-            .map_err(DriveApplyFailure::AfterCommit)
-    }
-
-    fn commit_journaled_timer(
-        &mut self,
-        run: RunId,
-        state: RunState,
-        kind: PendingTimerKind,
-        evidence: &mut EvidenceCollector,
-    ) -> Result<(), DriveApplyFailure> {
         if kind == PendingTimerKind::Ask {
             self.reserve_pending_ask_authority_slot(run)
                 .map_err(DriveApplyFailure::BeforeCommit)?;
@@ -147,6 +95,10 @@ impl Shard {
         let plan = self
             .prepare_awaiting_timer(run, state, kind, evidence)
             .map_err(DriveApplyFailure::BeforeCommit)?;
+        if let Some(timer) = plan.3 {
+            self.prepare_pending_timer(run, timer)
+                .map_err(DriveApplyFailure::BeforeCommit)?;
+        }
         self.commit_awaiting_timer_plan(run, plan)
     }
 

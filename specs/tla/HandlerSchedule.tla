@@ -75,6 +75,8 @@ HandedOverOnce == rows.started <= 1 /\ rows.scheduled <= 1 /\ rows.deadline <= r
 \* No schedule without its start, and none for a run that ended without it.
 ScheduleIsLed == /\ rows.scheduled > 0 => rows.started = 1
                  /\ rows.failed > 0 => rows.scheduled = 0
+\* Refusals, resumes and restarts never fail a run. Only a journal without room does.
+FailsOnlyOutOfRoom == rows.failed > 0 => Times("over") > 0
 \* The run ends once, whatever happened to its batches.
 Ends == <>(rows.finished + rows.failed = 1)
 ====

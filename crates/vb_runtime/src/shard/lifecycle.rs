@@ -161,3 +161,46 @@ pub(crate) mod tests {
         include!("lifecycle_tests/tick_row_budget.rs");
     }
 }
+
+/// A drive that ends at this step without evidence rows, and what its caller does
+/// when the journal refuses.
+#[cfg(all(test, not(kani)))]
+impl Shard {
+    pub(in crate::shard) fn await_timer(
+        &mut self,
+        run: RunId,
+        state: RunState,
+        kind: PendingTimerKind,
+    ) -> RuntimeResult<()> {
+        let before = state.clone();
+        let applied = self.commit_awaiting_timer(run, state, kind, &mut EvidenceCollector::new());
+        self.after_drive(run, before, applied)
+    }
+
+    pub(in crate::shard) fn await_action(
+        &mut self,
+        run: RunId,
+        state: RunState,
+        ticket: ActionTicket,
+    ) -> RuntimeResult<()> {
+        let before = state.clone();
+        let applied =
+            self.commit_awaiting_action(run, state, ticket, &mut EvidenceCollector::new());
+        self.after_drive(run, before, applied)
+    }
+
+    fn after_drive(
+        &mut self,
+        run: RunId,
+        before: RunState,
+        applied: Result<(), DriveApplyFailure>,
+    ) -> RuntimeResult<()> {
+        match applied {
+            Ok(()) => Ok(()),
+            Err(DriveApplyFailure::BeforeCommit(error)) => {
+                self.restore_run_state_after_drive_failure(run, before, error)
+            }
+            Err(DriveApplyFailure::AfterCommit(error)) => Err(error),
+        }
+    }
+}

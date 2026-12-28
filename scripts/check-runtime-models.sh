@@ -723,16 +723,16 @@ PROPERTIES LateAnswerIsHarmless DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model DelayedRetry 581 578 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+check_model DelayedRetry 1192 1189 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce ResultIsWrittenOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model HandlerSchedule 408 408 vb_runtime/tests/fixtures/handler_schedule.txt <<'CFG'
+check_model HandlerSchedule 1048 1048 vb_runtime/tests/fixtures/handler_schedule.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK HeldByItsRow HandedOverOnce ScheduleIsLed
+INVARIANTS TypeOK HeldByItsRow HandedOverOnce ScheduleIsLed FailsOnlyOutOfRoom
 PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
@@ -881,6 +881,8 @@ check_mutant HandlerSchedule HeldByItsRow 'a refused schedule leaves its ticket 
     "s/reply' = \"Refused\"\$/reply' = \"Refused\" \/\\\\ held' = TRUE/; s/UNCHANGED <<held, rows, ended>>/UNCHANGED <<rows, ended>>/"
 check_mutant HandlerSchedule ScheduleIsLed 'the schedule is written without the start of its step' \
     's/!.started = 1, !.deadline/!.deadline/'
+check_mutant HandlerSchedule FailsOnlyOutOfRoom 'a restart after a resume does not find the handler' \
+    "s/^Drive == \/\\\\ Owed .*/Drive == \/\\\\ Owed \/\\\\ up' = TRUE \/\\\\ reply' = \"Ok\" \/\\\\ IF ~up \/\\\\ Times(\"refuse\") = 2 THEN held' = FALSE \/\\\\ ended' = \"Failed\" \/\\\\ rows' = [rows EXCEPT !.failed = 1] ELSE held' = TRUE \/\\\\ rows' = Handed \/\\\\ ended' = ended/"
 check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
     's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
 check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
@@ -915,6 +917,8 @@ check_mutant DelayedRetry OneTicketPerResolution 'a late report issues another t
     "s/reply' = \"Late\" \/\\\\ UNCHANGED <<phase, attempt, due, rows>>/reply' = \"Late\" \/\\\\ rows' = [rows EXCEPT !.A = @ + 1] \/\\\\ UNCHANGED <<phase, attempt, due>>/"
 check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'the last attempt is never made' \
     's/CASE attempt = MaxAttempts ->/CASE attempt >= MaxAttempts - 1 ->/'
+check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'a restart after a resume does not find the step behind the action' \
+    "s/IF phase = \"Done\" THEN phase' = \"Finished\" \/\\\\ rows' = \[rows EXCEPT !.S = @ + 1\]/IF phase = \"Done\" THEN phase' = \"Failed\" \/\\\\ rows' = (IF Pokes > 0 \/\\\\ wait THEN [rows EXCEPT !.F = @ + 1] ELSE [rows EXCEPT !.S = @ + 1])/"
 check_mutant DelayedRetry FailuresAreWritten 'a delayed retry is journaled without the failure before it' \
     's/!.X = @ + 1, !.T = @ + 1/!.T = @ + 1/'
 check_mutant DelayedRetry OneTicketPerResolution 'an immediate retry writes no ticket' \
