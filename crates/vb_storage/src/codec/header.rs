@@ -102,3 +102,6 @@ pub(crate) fn digest_from_header(header: &[u8]) -> Result<[u8; DIGEST_BYTES], Jo
         .ok_or(JournalError::UnexpectedEof)?;
     <[u8; DIGEST_BYTES]>::try_from(digest).map_err(|_| JournalError::UnexpectedEof)
 }
+
+#[cfg(test)]
+mod properties;
