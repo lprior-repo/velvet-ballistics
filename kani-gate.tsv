@@ -416,7 +416,7 @@ vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	2.64	no
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_answer_ask_unknown_run_returns_not_found	2.66	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_bounded	0.19	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_determinism	0.19	no	default
-vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	238.65	no	default
+vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	14.257	no	default
 vb_storage	codec::payload::kani_harness_digest_before_postcard	1.344	no	default
 vb_storage	kani_admission::admit_compiled_artifact_kani	2.001	no	default
 vb_storage	kani_admission::submit_artifact_kani	0.262	no	default
