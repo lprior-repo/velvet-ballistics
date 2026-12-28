@@ -2,6 +2,7 @@ use super::*;
 
 #[derive(Debug, Default)]
 pub(super) struct GateLifecycleJournal {
+    pub(super) history: Mutex<Vec<vb_storage::JournalEvent>>,
     callback_calls: Mutex<Vec<&'static str>>,
     ordered_writes: Mutex<Vec<&'static str>>,
     bound_decisions: Mutex<Vec<BoundGateOutcomeRecord>>,
@@ -115,10 +116,33 @@ impl GateLifecycleJournal {
         Ok(())
     }
 
-    fn append_failure(&self, failure: &[RuntimeJournalEvent]) -> crate::RuntimeResult<()> {
+    fn capture_failure(
+        &self,
+        events: &[RuntimeJournalEvent],
+        seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<()> {
+        if let Some(RuntimeJournalEvent::RunFailed { run, attempt }) = events.first() {
+            Self::push(
+                &self.history,
+                vb_storage::JournalEvent::RunFailedEvent {
+                    run: *run,
+                    seq,
+                    attempt: *attempt,
+                },
+            )?;
+        }
+        Ok(())
+    }
+
+    fn append_failure(
+        &self,
+        decision: vb_storage::EventSeq,
+        failure: &[RuntimeJournalEvent],
+    ) -> crate::RuntimeResult<()> {
         if !is_failure_with_checkpoint(failure) {
             return Err(RuntimeError::InvalidGateDecisionRecord);
         }
+        self.capture_failure(failure, vb_storage::EventSeq::new(decision.get() + 1))?;
         for event in failure {
             self.append(event.clone())?;
         }
@@ -170,6 +194,7 @@ impl RuntimeJournal for GateLifecycleJournal {
                 return Err(RuntimeError::JournalFull { capacity: 0 });
             }
         }
+        self.capture_failure(events, start_seq)?;
         for event in events {
             self.append(event.clone())?;
         }
@@ -179,17 +204,21 @@ impl RuntimeJournal for GateLifecycleJournal {
     fn append_gate_decision_strict(
         &self,
         record: GateOutcomeRecord,
-        _seq: vb_storage::EventSeq,
+        seq: vb_storage::EventSeq,
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "D")?;
         Self::push(&self.ordered_writes, "D")?;
+        Self::push(
+            &self.history,
+            crate::manual_gate::gate_decision_event(record.run, seq, record.clone()),
+        )?;
         Self::push(&self.legacy_decisions, record)
     }
 
     fn append_gate_decision_failing_run_strict(
         &self,
         record: GateOutcomeRecord,
-        _seq: vb_storage::EventSeq,
+        seq: vb_storage::EventSeq,
         failure: &[RuntimeJournalEvent],
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "P")?;
@@ -200,18 +229,26 @@ impl RuntimeJournal for GateLifecycleJournal {
             return Err(RuntimeError::JournalFull { capacity: 0 });
         }
         Self::push(&self.ordered_writes, "D")?;
+        Self::push(
+            &self.history,
+            crate::manual_gate::gate_decision_event(record.run, seq, record.clone()),
+        )?;
         Self::push(&self.legacy_decisions, record)?;
-        self.append_failure(failure)
+        self.append_failure(seq, failure)
     }
 
     fn append_gate_opened_strict(
         &self,
-        _gate: ManualGate,
-        _opened_at_ms: u64,
-        _requester: ApproverId,
-        _seq: vb_storage::EventSeq,
+        gate: ManualGate,
+        opened_at_ms: u64,
+        requester: ApproverId,
+        seq: vb_storage::EventSeq,
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "O")?;
+        Self::push(
+            &self.history,
+            crate::manual_gate::gate_opened_event(gate, opened_at_ms, requester, seq),
+        )?;
         Self::push(&self.opened, "O")?;
         Self::push(&self.ordered_writes, "O")
     }
@@ -219,17 +256,21 @@ impl RuntimeJournal for GateLifecycleJournal {
     fn append_gate_decision_bound_strict(
         &self,
         record: BoundGateOutcomeRecord,
-        _seq: vb_storage::EventSeq,
+        seq: vb_storage::EventSeq,
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "D")?;
         Self::push(&self.ordered_writes, "D")?;
+        Self::push(
+            &self.history,
+            crate::manual_gate::bound_gate_decision_event(record.record.run, seq, record.clone()),
+        )?;
         Self::push(&self.bound_decisions, record)
     }
 
     fn append_gate_decision_bound_failing_run_strict(
         &self,
         record: BoundGateOutcomeRecord,
-        _seq: vb_storage::EventSeq,
+        seq: vb_storage::EventSeq,
         failure: &[RuntimeJournalEvent],
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "P")?;
@@ -240,18 +281,26 @@ impl RuntimeJournal for GateLifecycleJournal {
             return Err(RuntimeError::JournalFull { capacity: 0 });
         }
         Self::push(&self.ordered_writes, "D")?;
+        Self::push(
+            &self.history,
+            crate::manual_gate::bound_gate_decision_event(record.record.run, seq, record.clone()),
+        )?;
         Self::push(&self.bound_decisions, record)?;
-        self.append_failure(failure)
+        self.append_failure(seq, failure)
     }
 
     fn append_gate_opened_bound_strict(
         &self,
-        _gate: BoundManualGate,
-        _opened_at_ms: u64,
-        _requester: ApproverId,
-        _seq: vb_storage::EventSeq,
+        gate: BoundManualGate,
+        opened_at_ms: u64,
+        requester: ApproverId,
+        seq: vb_storage::EventSeq,
     ) -> crate::RuntimeResult<()> {
         Self::push(&self.callback_calls, "B")?;
+        Self::push(
+            &self.history,
+            crate::manual_gate::bound_gate_opened_event(gate, opened_at_ms, requester, seq),
+        )?;
         Self::push(&self.opened, "B")?;
         Self::push(&self.ordered_writes, "B")
     }
