@@ -45,3 +45,5 @@ mod run_table;
 mod page_identity;
 #[path = "../../crates/vb_runtime/src/primitives/iteration_bounds.rs"]
 mod iteration_bounds;
+#[path = "../../crates/vb_runtime/src/engine/execute/lane_limits.rs"]
+mod lane_limits;

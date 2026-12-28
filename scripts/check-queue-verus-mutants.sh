@@ -304,6 +304,8 @@ kernel_mutant replay_attempt vb_storage/src/recovery/replay/attempt_kernel.rs \
     'or_first(attempt) < newest' 'or_first(attempt) <= newest' 'the rows of the running attempt are dropped'
 kernel_mutant iteration_bounds vb_runtime/src/primitives/iteration_bounds.rs \
     '    cursor < count' '    cursor <= count' 'past-end item'
+kernel_mutant lane_limits vb_runtime/src/engine/execute/lane_limits.rs \
+    '    done < total' '    done <= total' 'terminal cursor accepted'
 kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
@@ -387,6 +389,8 @@ caller_mutant() {
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_runtime/src/primitives/reduce.rs 'has_item(seed.cursor, source.len())' \
     'has_item(0, source.len())' prepare_reduce_advance 'reduce restarts at zero'
+caller_mutant vb_runtime/src/engine/execute/handlers_concurrent/fixed.rs 'fits(completed, branch_count)' \
+    'fits(completed, completed)' group_progress 'unchecked group cursor'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
