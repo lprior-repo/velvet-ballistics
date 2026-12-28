@@ -157,58 +157,99 @@ pub(crate) fn check_next_step_in_range(
     Ok(())
 }
 
-pub(crate) fn check_loop_span(
-    start_index: usize,
-    body: StepIdx,
-    done: StepIdx,
-    node_count: usize,
-) -> ValidationResult<()> {
-    let body_usize = body.as_usize();
-    let done_usize = done.as_usize();
-    if body_usize <= start_index {
-        return Err(ValidationError::LoopBodyStepOutOfRange {
-            step: body_usize,
-            node_count,
-            source_node: start_index,
-            label: "loop body must be after loop start".to_owned(),
-        });
-    }
-    if done_usize <= body_usize {
-        return Err(ValidationError::LoopBodyStepOutOfRange {
-            step: done_usize,
-            node_count,
-            source_node: start_index,
-            label: "loop done must be after loop body".to_owned(),
-        });
-    }
-    Ok(())
+enum SpanLabel {
+    Fixed(&'static str),
+    Branch(usize),
+    BeforeStart(usize),
+    BeforeJoin(usize),
 }
 
-pub(crate) fn check_together_span(
-    start_index: usize,
-    branches: &[StepIdx],
-    join: StepIdx,
+pub(crate) struct SpanError {
+    step: usize,
+    label: SpanLabel,
+}
+
+impl SpanError {
+    pub(super) fn diagnostic(self, source_node: usize, node_count: usize) -> ValidationError {
+        let label = match self.label {
+            SpanLabel::Fixed(text) => text.to_owned(),
+            SpanLabel::Branch(i) => format!("together branch {i}"),
+            SpanLabel::BeforeStart(i) => format!("together branch {i} must be after start"),
+            SpanLabel::BeforeJoin(i) => format!("together join must be after branch {i}"),
+        };
+        ValidationError::LoopBodyStepOutOfRange {
+            step: self.step,
+            node_count,
+            source_node,
+            label,
+        }
+    }
+}
+
+pub(crate) fn check_start_span(
+    index: usize,
+    kind: &CompiledNodeKind,
     node_count: usize,
-) -> ValidationResult<()> {
-    let join_usize = join.as_usize();
-    for (branch_index, branch) in branches.iter().enumerate() {
-        let branch_usize = branch.as_usize();
-        if branch_usize <= start_index {
-            return Err(ValidationError::LoopBodyStepOutOfRange {
-                step: branch_usize,
-                node_count,
-                source_node: start_index,
-                label: format!("together branch {branch_index} must be after start"),
-            });
+) -> Result<(), SpanError> {
+    use SpanLabel::Fixed;
+    let range = |step: StepIdx, label| {
+        let step = step.as_usize();
+        if step >= node_count {
+            Err(SpanError { step, label })
+        } else {
+            Ok(step)
         }
-        if join_usize <= branch_usize {
-            return Err(ValidationError::LoopBodyStepOutOfRange {
-                step: join_usize,
-                node_count,
-                source_node: start_index,
-                label: format!("together join must be after branch {branch_index}"),
-            });
+    };
+    let (body, done, body_label, done_label) = match kind {
+        CompiledNodeKind::ForEachStart { body, done, .. } => {
+            (body, done, "for_each body", "for_each done")
         }
+        CompiledNodeKind::CollectStart { body, done, .. } => {
+            (body, done, "collect body", "collect done")
+        }
+        CompiledNodeKind::RepeatStart { body, done, .. } => {
+            (body, done, "repeat body", "repeat done")
+        }
+        CompiledNodeKind::ReduceStart { body, done, .. } => {
+            (body, done, "reduce body", "reduce done")
+        }
+        CompiledNodeKind::TogetherStart { branches, join } => {
+            for (i, branch) in branches.iter().enumerate() {
+                range(*branch, SpanLabel::Branch(i))?;
+            }
+            let join = range(*join, Fixed("together join"))?;
+            for (i, branch) in branches.iter().enumerate() {
+                let step = branch.as_usize();
+                if step <= index {
+                    return Err(SpanError {
+                        step,
+                        label: SpanLabel::BeforeStart(i),
+                    });
+                }
+                if join <= step {
+                    return Err(SpanError {
+                        step: join,
+                        label: SpanLabel::BeforeJoin(i),
+                    });
+                }
+            }
+            return Ok(());
+        }
+        _ => return Ok(()),
+    };
+    let body = range(*body, Fixed(body_label))?;
+    let done = range(*done, Fixed(done_label))?;
+    if body <= index {
+        return Err(SpanError {
+            step: body,
+            label: Fixed("loop body must be after loop start"),
+        });
+    }
+    if done <= body {
+        return Err(SpanError {
+            step: done,
+            label: Fixed("loop done must be after loop body"),
+        });
     }
     Ok(())
 }

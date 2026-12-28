@@ -14,7 +14,7 @@ pub(crate) mod gate_09;
 mod gate_10;
 mod gate_10_refs;
 mod gate_11;
-mod gate_11_spans;
+pub(crate) mod gate_11_spans;
 mod gate_12;
 mod gate_13;
 mod gate_14;
