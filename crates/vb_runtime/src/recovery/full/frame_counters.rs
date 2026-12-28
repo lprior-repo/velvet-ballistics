@@ -221,10 +221,8 @@ impl Ledger {
     fn observe_lanes(&mut self, event: &E, plan: &CompiledWorkflow) -> Option<()> {
         match event {
             E::StepSucceeded { step, .. } => self.observe_group(*step, plan)?,
-            E::StepFailed { step, .. } => {
-                if self.at.stage == Stage::Routed {
-                    self.abandon_groups(*step, StepIdx::new(self.at.step))?;
-                }
+            E::StepFailed { step, .. } if self.at.stage == Stage::Routed => {
+                self.abandon_groups(*step, StepIdx::new(self.at.step))?;
             }
             E::StepStarted { step, .. } => {
                 if let Some(failed) = self.failed_action.take()
