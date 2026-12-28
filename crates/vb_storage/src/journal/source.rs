@@ -81,7 +81,8 @@ impl FjallJournal {
     ) -> Result<Option<CompiledIrRecord>, JournalError> {
         let mut scanned = 0usize;
         for guard in self.compiled_ir.iter() {
-            if scanned >= MAX_COMPILED_IR_SOURCE_DIGEST_SCAN_RECORDS {
+            if !crate::digest_binding::may_scan(scanned, MAX_COMPILED_IR_SOURCE_DIGEST_SCAN_RECORDS)
+            {
                 return Ok(None);
             }
             scanned = scanned.saturating_add(1);
@@ -101,13 +102,12 @@ impl FjallJournal {
                 Ok(decoded) => decoded,
                 Err(_) => continue,
             };
-            if !trailing.is_empty() {
-                continue;
-            }
-            if artifact.source_digest == source_digest
-                && artifact.digest == record.digest
-                && artifact.verification.digest == record.digest
-                && crate::admission::accepted_artifact_digest(&artifact)? == record.digest
+            if crate::digest_binding::candidate(
+                trailing.is_empty(),
+                artifact.source_digest == source_digest,
+                artifact.digest == record.digest,
+                artifact.verification.digest == record.digest,
+            ) && crate::admission::accepted_artifact_digest(&artifact)? == record.digest
             {
                 return Ok(Some(record));
             }

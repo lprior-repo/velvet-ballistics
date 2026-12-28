@@ -1254,6 +1254,11 @@ verus_registry:
     verus: verification/verus/index_identity.rs
     production: crates/vb_storage/src/index_identity.rs
 
+  - id: PO-VERUS-207
+    description: "A bounded source lookup returns the first complete matching artifact and requires the same digest binding as direct artifact verification"
+    verus: verification/verus/digest_binding.rs
+    production: crates/vb_storage/src/digest_binding.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs

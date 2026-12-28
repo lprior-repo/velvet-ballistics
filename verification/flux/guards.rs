@@ -50,3 +50,6 @@ mod batch_shape;
 
 #[path = "../../crates/vb_storage/src/keys/trim_scope.rs"]
 mod trim_scope;
+
+#[path = "../../crates/vb_storage/src/digest_binding.rs"]
+mod digest_binding;

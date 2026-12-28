@@ -146,6 +146,12 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant digest_binding vb_storage/src/digest_binding.rs \
+    '    computed && declared && evidence' '    computed && declared' 'unverified artifact digest'
+kernel_mutant digest_binding vb_storage/src/digest_binding.rs \
+    '    complete && source && declared' '    complete && declared' 'unrelated source matches'
+kernel_mutant digest_binding vb_storage/src/digest_binding.rs \
+    '    scanned < limit' '    scanned <= limit' 'scan an extra record'
 kernel_mutant index_identity vb_storage/src/index_identity.rs \
     '    owner == run' '    owner >= run' 'accept later owners'
 kernel_mutant index_identity vb_storage/src/index_identity.rs \
@@ -397,6 +403,9 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_storage/src/journal/admission.rs 'artifact.verification.digest == record.digest,' 'true,' verify_compiled_ir_record_digest 'ignore verification digest'
+caller_mutant vb_storage/src/journal/source.rs 'artifact.source_digest == source_digest,' 'true,' compiled_ir_for_source_digest 'look up any source'
+caller_mutant vb_storage/src/journal/source.rs 'may_scan(scanned,' 'may_scan(0,' compiled_ir_for_source_digest 'never exhaust scan allowance'
 caller_mutant vb_storage/src/index_records.rs 'u64::from(record.state)' '0' read_status 'forget the stored status'
 caller_mutant vb_storage/src/index_records.rs 'u64::from(record.workflow_id.get())' '0' read_workflow 'forget the stored workflow'
 caller_mutant vb_storage/src/index_records.rs 'u64::from(record.action_id.get())' '0' read_action 'forget the stored action'
