@@ -44,3 +44,5 @@ mod run_table;
 
 #[path = "../../crates/vb_core/src/workflow/forward_edges/progress.rs"]
 mod progress;
+#[path = "../../crates/vb_core/src/workflow/loop_regions/interval.rs"]
+mod interval;
