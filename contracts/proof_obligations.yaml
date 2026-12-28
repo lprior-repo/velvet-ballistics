@@ -1190,7 +1190,7 @@ verus_registry:
     production: crates/vb_core/src/action/action_bounds.rs
 
   - id: PO-VERUS-256
-    description: "A chain of contract dispatches preserves taint, checks the requested ID and input size, and exhausts its attempt budget"
+    description: "Dispatch stops at the first ID, size or taint violation or attempt limit. A dirty intermediate result cannot become clean"
     verus: verification/verus/dispatch_guard.rs
     production: crates/vb_runtime/src/action/dispatch_guard.rs
 
