@@ -344,7 +344,7 @@ vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_rejects_digest_mism
 vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_rejects_dummy_proof	0.527	yes	default
 vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_rejects_raw_ir	2.675	yes	default
 vb_runtime	kani_engine_yaml_admission::engine_yaml_admission_requires_capability_gate	1.30	no	default
-vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no	default
+vb_runtime	kani_shard_command_queue::command_queue_bounds	0.040	no	default
 vb_runtime	kani_trace_ring::verify_drain_for_run_correctness	0.11	no	default
 vb_runtime	kani_trace_ring::verify_terminal_event_detection	13.02	no	default
 vb_runtime	kani_trace_ring::verify_terminal_event_detection_capacity_three	6.56	no	default
@@ -374,7 +374,7 @@ vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_as
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	1.96	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	112.29	no	default
 vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	4.11	no	default
-vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no	default
+vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	0.053	no	default
 vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	80.42	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	0.084	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	0.154	no	default
