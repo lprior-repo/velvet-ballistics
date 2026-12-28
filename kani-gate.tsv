@@ -54,9 +54,9 @@ vb_core	kani::kani_registry_bijection::harnesses::kani_registry_nonzero	428.82	n
 vb_core	kani::kani_registry_category::harnesses::kani_diagnostic_code_category_match	1642.91	no	default
 vb_core	kani::kani_registry_category::harnesses::kani_registry_category_match	926.28	no	default
 vb_core	kani::kani_registry_category::harnesses::kani_registry_schema_low_byte_nonzero	794.71	no	default
-vb_core	kani::kani_span_try_new::harnesses::kani_span_new_unchanged	497.68	no	default
-vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_error_carries_operands	195.76	no	default
-vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_is_empty_consistent	160.24	no	default
+vb_core	kani::kani_span_try_new::harnesses::kani_span_new_unchanged	0.034	no	default
+vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_error_carries_operands	0.044	no	default
+vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_is_empty_consistent	0.066	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_returns_ok_or_err	172.57	no	default
 vb_core	engine::expr_eval::kani_div_zero::kani_div_by_zero_returns_error	531.49	yes	default
 vb_core	engine::expr_eval::kani_div_zero::kani_div_i64_min_neg_one	594.48	yes	default
