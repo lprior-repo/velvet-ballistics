@@ -78,7 +78,7 @@ fn pass(runtime: &mut Runtime) -> TestResult {
 }
 
 fn work_output(runtime: &Runtime) -> TestResult<SlotIdx> {
-    let workflow = runtime.inspect_run_state(RUN)?.workflow;
+    let workflow = &runtime.inspect_run_state(RUN)?.workflow;
     let node = workflow
         .node(vb_core::StepIdx::new(2))
         .ok_or("no work step")?;
@@ -137,7 +137,7 @@ fn a_stored_workflow_with_a_long_loop_takes_new_runs() -> TestResult {
     let workflow = {
         let (_journal, mut runtime) = open(directory.path())?;
         runtime.recover_stored_run(RUN)?;
-        runtime.inspect_run_state(RUN)?.workflow
+        runtime.inspect_run_state(RUN)?.workflow.clone()
     };
     let (_journal, mut runtime) = open(directory.path())?;
     let run = vb_core::RunId::new(32);

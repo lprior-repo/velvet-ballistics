@@ -134,7 +134,7 @@ fn issued_after(
                 step: u16::MAX,
                 ..crate::shard::issued::Call::default()
             },
-            tickets: spent,
+            tickets: spent / 4,
             cost: spent,
         },
     );
