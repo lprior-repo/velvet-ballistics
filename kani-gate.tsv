@@ -292,7 +292,7 @@ vb_ipc	kani_flag_validation::reserved_bits_all_commands	0.486	no	default
 vb_ipc	kani_flag_validation::decode_integration::decode_rejects_invalid_flags	6.829	no	default
 vb_ipc	kani_flag_validation::decode_integration::decode_roundtrip_valid_flags	6.277	no	default
 vb_ipc	kani_flag_validation::decode_integration::model_flag_validation_no_panic	0.506	no	default
-vb_ipc	kani_flag_validation::decode_integration::model_invariant_disjoint_masks	126.4	no	default
+vb_ipc	kani_flag_validation::decode_integration::model_invariant_disjoint_masks	0.158	no	default
 vb_ipc	kani_flag_validation::decode_integration::model_zero_flags_always_valid	0.441	no	default
 vb_ipc	kani_flag_validation::decode_integration::production_impl_no_panic	0.462	no	default
 vb_ipc	kani_ipc_decode_order::kani_harness_ipc_decode_order	4.447	no	default
