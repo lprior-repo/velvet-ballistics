@@ -372,7 +372,7 @@ vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_as
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	111.94	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	1.96	no	default
-vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	112.29	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	6.050	no	default
 vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	4.11	no	default
 vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	0.053	no	default
 vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	0.047	no	default
