@@ -211,6 +211,36 @@ verify_kernel workflow_schema vb_core/src/workflow/mod.rs vb_core/src/workflow/s
 verify_kernel workflow_secrets vb_core/src/workflow/mod.rs vb_core/src/workflow/secret_policy.rs secret_policy::untouched secret_policy::root_valid root_phases protected_writes secret_policy::changes secret_policy::moves round_trip
 verify_kernel workflow_pair vb_core/src/workflow/mod.rs vb_core/src/workflow/pair_policy.rs pair_policy::plain pair_policy::linked before_join
 verify_kernel workflow_stack vb_core/src/workflow/mod.rs vb_core/src/workflow/stack_policy.rs stack_policy::observe stack_policy::exact exact_peak
+verify_kernel choice_peak vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/choice_peak.rs \
+    choice_peak::peak choice_peak::shape arbitrary_choice shape_reordered
+verify_kernel record_binding vb_core/src/manual_gate.rs vb_core/src/manual_gate/record_binding.rs \
+    record_binding::same_gate record_binding::paired record_binding::extend compare no_repair
+verify_kernel evidence_check vb_storage/src/admission/verification.rs vb_storage/src/admission/verification/evidence_check.rs \
+    evidence_check::supported evidence_check::checksum evidence_check::bindings reconstruct_then_compare recheck_strict
+verify_kernel submission_tag vb_storage/src/admission.rs vb_storage/src/admission/submission_tag.rs \
+    submission_tag::current submission_tag::publish classify_then_submit
+verify_kernel policy_layer vb_runtime/src/policy.rs vb_runtime/src/policy/policy_layer.rs \
+    policy_layer::select reconfigure
+verify_kernel admission_route vb_runtime/src/admission.rs vb_runtime/src/admission/admission_route.rs \
+    admission_route::required budget_then_artifact
+verify_kernel receipt_check vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/receipt_check.rs \
+    receipt_check::plain receipt_check::bound rebind wrong_run
+verify_kernel participants vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/participants.rs \
+    participants::check participants::submitted open_then_decide
+verify_kernel gate_replay vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/gate_replay.rs \
+    gate_replay::opening gate_replay::separated gate_replay::delegated gate_replay::distinct gate_replay::terminal delegate_then_approve timeout_after_delegation
+verify_kernel receipt_shape vb_core/src/manual_gate.rs vb_core/src/manual_gate/receipt_shape.rs \
+    receipt_shape::issuable receipt_shape::field receipt_shape::bound issue_and_bind replay_shape
+verify_kernel gate_identity vb_core/src/manual_gate.rs vb_core/src/manual_gate/gate_identity.rs \
+    gate_identity::text gate_identity::display gate_identity::identified gate_identity::binding bound_request raise_risk
+verify_kernel loop_width vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/loop_width.rs \
+    loop_width::width loop_width::passes loop_width::active nested legacy_child
+verify_kernel lane_bounds vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/lane_bounds.rs \
+    lane_bounds::forward lane_bounds::inside lane_bounds::nonempty lane_bounds::stops lane_bounds::end lane_bounds::ordinary lane_path finish_lane
+verify_kernel graph_domain vb_core/src/budget.rs vb_core/src/budget/graph_domain.rs \
+    graph_domain::in_range graph_domain::compose_gathers append_node
+verify_kernel budget_bounds vb_core/src/budget.rs vb_core/src/budget/budget_bounds.rs \
+    budget_bounds::within budget_bounds::positive tighten two_ceilings
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \

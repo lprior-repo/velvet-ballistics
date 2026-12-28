@@ -206,3 +206,16 @@ impl SmallLinearMetrics {
 #[cfg(test)]
 #[path = "small_linear_route_tests.rs"]
 mod route_tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn slice_d_linear(steps: u64, extra: u64, a: [u32; 4], b: [u32; 4]) {
+        let metrics = |steps, [actions, timers, gates, signals]: [u32; 4]| SmallLinearMetrics { steps, actions, timers, gates, signals };
+        let got = metrics(steps, a).add(metrics(extra, b));
+        let capped = a.into_iter().zip(b).map(|(x,y)| (u64::from(x)+u64::from(y)).min(u64::from(u32::MAX))).collect::<Vec<_>>();
+        proptest::prop_assert_eq!(u128::from(got.steps), (u128::from(steps)+u128::from(extra)).min(u128::from(u64::MAX)));
+        let dimensions = [got.actions, got.timers, got.gates, got.signals].map(u64::from);
+        proptest::prop_assert_eq!(dimensions.as_slice(), capped.as_slice());
+    }
+}

@@ -1174,6 +1174,81 @@ verus_registry:
     verus: verification/verus/queue_depth.rs
     production: crates/vb_runtime/src/shard/queue_depth.rs
 
+  - id: PO-VERUS-270
+    description: "Tightening a positive budget cannot resurrect a refusal. Both per-tick requests must fit."
+    verus: verification/verus/budget_bounds.rs
+    production: crates/vb_core/src/budget/budget_bounds.rs
+
+  - id: PO-VERUS-271
+    description: "Appending nodes preserves valid entries and adding gathers preserves composition at fixed enclosure."
+    verus: verification/verus/graph_domain.rs
+    production: crates/vb_core/src/budget/graph_domain.rs
+
+  - id: PO-VERUS-272
+    description: "Strictly interior branches do not stop at the join. Only an owned lane end may finish a new lane."
+    verus: verification/verus/lane_bounds.rs
+    production: crates/vb_core/src/budget/concurrent/lane_bounds.rs
+
+  - id: PO-VERUS-273
+    description: "Nested dependency activation agrees with successive width caps. Legacy loops have at least one pass."
+    verus: verification/verus/loop_width.rs
+    production: crates/vb_core/src/budget/concurrent/loop_width.rs
+
+  - id: PO-VERUS-274
+    description: "A valid bound request requires bounded identity text, three nonzero digests and a nonzero attempt."
+    verus: verification/verus/gate_identity.rs
+    production: crates/vb_core/src/manual_gate/gate_identity.rs
+
+  - id: PO-VERUS-275
+    description: "Issued approvals require valid identity and digest. Plain and bound receipts agree and escalation carries neither receipt nor trust."
+    verus: verification/verus/receipt_shape.rs
+    production: crates/vb_core/src/manual_gate/receipt_shape.rs
+
+  - id: PO-VERUS-276
+    description: "Delegation leaves a pending gate. Only the delegate can approve that opening subject to separation, but timeout still closes it."
+    verus: verification/verus/gate_replay.rs
+    production: crates/vb_runtime/src/manual_gate/gate_replay.rs
+
+  - id: PO-VERUS-277
+    description: "Decision participant checks imply opening checks and preserve the first refusal."
+    verus: verification/verus/participants.rs
+    production: crates/vb_runtime/src/manual_gate/participants.rs
+
+  - id: PO-VERUS-278
+    description: "Bound approval requires both policy and base receipt validation. Changing run cannot be masked by matching gate or action."
+    verus: verification/verus/receipt_check.rs
+    production: crates/vb_runtime/src/manual_gate/receipt_check.rs
+
+  - id: PO-VERUS-279
+    description: "Budget and artifact entry points reject unknown policy and agree that durable admission requires a verified artifact."
+    verus: verification/verus/admission_route.rs
+    production: crates/vb_runtime/src/admission/admission_route.rs
+
+  - id: PO-VERUS-280
+    description: "Rule reconfiguration can change policy selection only outside emergency and secret denial."
+    verus: verification/verus/policy_layer.rs
+    production: crates/vb_runtime/src/policy/policy_layer.rs
+
+  - id: PO-VERUS-281
+    description: "Strict submission requires the exact current version. Relaxed submission preserves legacy compatibility."
+    verus: verification/verus/submission_tag.rs
+    production: crates/vb_storage/src/admission/submission_tag.rs
+
+  - id: PO-VERUS-282
+    description: "Reconstruction requires both checksum comparisons and all five bindings, including historical proof compatibility."
+    verus: verification/verus/evidence_check.rs
+    production: crates/vb_storage/src/admission/verification/evidence_check.rs
+
+  - id: PO-VERUS-283
+    description: "A bound gate adds constraints. Even perfect binding, risk and separation cannot repair a mismatched base record."
+    verus: verification/verus/record_binding.rs
+    production: crates/vb_core/src/manual_gate/record_binding.rs
+
+  - id: PO-VERUS-284
+    description: "A choice peak bounds every branch and is attained for nonempty choices. Regrouping shape maxima preserves the result."
+    verus: verification/verus/choice_peak.rs
+    production: crates/vb_core/src/budget/concurrent/choice_peak.rs
+
   - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs

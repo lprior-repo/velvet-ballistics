@@ -238,8 +238,38 @@ kernel_mutant workflow_scope vb_core/src/workflow/scope_policy.rs 'target <= ori
 kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs 'destination && !identity' 'destination || !identity' 'identity_copy'
 kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs '!identity && (destination || source)' '!identity && destination' 'lost_source'
 kernel_mutant workflow_loops vb_core/src/workflow/loop_policy.rs 'body == target && lo <= body && end <= hi' 'body == target && lo <= body' 'escaping_backedge'
+kernel_mutant budget_bounds vb_core/src/budget/budget_bounds.rs \
+    'used != 0 && within(used, cap)' 'within(used, cap)' 'allows zero'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
+kernel_mutant graph_domain vb_core/src/budget/graph_domain.rs \
+    '    entry < count' '    entry <= count' 'accept end index'
+kernel_mutant lane_bounds vb_core/src/budget/concurrent/lane_bounds.rs \
+    '!(lane && (empty || hits_join))' '!(lane && empty)' 'ordinary jump skips lane end'
+kernel_mutant loop_width vb_core/src/budget/concurrent/loop_width.rs \
+    'if count < slots' 'if count > slots' 'oversubscribe children'
+kernel_mutant gate_identity vb_core/src/manual_gate/gate_identity.rs \
+    'attempt && !(artifact_zero || policy_zero || input_zero)' 'attempt && !(artifact_zero || policy_zero)' 'ignore input digest'
+kernel_mutant receipt_shape vb_core/src/manual_gate/receipt_shape.rs \
+    'required == present && (!present || valid)' 'required == present' 'invalid field accepted'
+kernel_mutant gate_replay vb_runtime/src/manual_gate/gate_replay.rs \
+    '    matches || escalation' '    matches && escalation' 'timeout needs a delegate'
+kernel_mutant participants vb_runtime/src/manual_gate/participants.rs \
+    '    } else if !approver {' '    } else if approver {' 'deny valid actor'
+kernel_mutant receipt_check vb_runtime/src/manual_gate/receipt_check.rs \
+    '    gate && run && approval' '    gate && approval' 'ignore run'
+kernel_mutant admission_route vb_runtime/src/admission/admission_route.rs \
+    '    if durable {' '    if !durable {' 'durability inverted'
+kernel_mutant policy_layer vb_runtime/src/policy/policy_layer.rs \
+    '    if emergency {' '    if emergency && !matching {' 'rule bypasses emergency'
+kernel_mutant submission_tag vb_storage/src/admission/submission_tag.rs \
+    '    !strict || accepted' '    !strict && accepted' 'refuse strict current version'
+kernel_mutant evidence_check vb_storage/src/admission/verification/evidence_check.rs \
+    '    source && policy && ir && proof && capabilities' '    source && policy && ir && capabilities' 'skip proof'
+kernel_mutant record_binding vb_core/src/manual_gate/record_binding.rs \
+    '    paired(record, binding) && risk' '    paired(record, binding) || risk' 'policy overrides wrong binding'
+kernel_mutant choice_peak vb_core/src/budget/concurrent/choice_peak.rs \
+    'if first >= next' 'if first < next' 'take smaller branch'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
     'AcceptOutcome::Failed => AcceptStep::Later' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
 kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
@@ -768,6 +798,36 @@ caller_mutant vb_storage/src/inputs/mod.rs 'same_owner(record.run.get(), run.get
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"
 caller_mutant vb_core/src/workflow/loop_regions.rs "self.control.get(), step.get()" "self.done.get(), step.get()" contains "include done in loop"
+caller_mutant vb_core/src/budget.rs \
+    '        budget.max_step_budget_per_tick,' '        1,' validate_step_ceilings 'ignores step count'
+caller_mutant vb_core/src/budget/compute.rs \
+    'graph_domain::in_range(entry.as_usize(), node_count)' 'graph_domain::in_range(0, node_count)' compute_budget_local 'skip entry check'
+caller_mutant vb_core/src/budget/concurrent/header.rs \
+    'lane_bounds::nonempty(branches.len())' 'lane_bounds::nonempty(1)' validate_new_start 'empty group admitted'
+caller_mutant vb_core/src/budget/concurrent/compose.rs \
+    'loop_width::passes(iterations)' 'loop_width::passes(1)' composed 'forget repeated body'
+caller_mutant vb_core/src/manual_gate/binding.rs \
+    'self.is_zero_digest(self.policy_digest)' 'false' is_valid 'skip policy digest'
+caller_mutant vb_core/src/manual_gate/bound.rs \
+    'self.operator_trust.is_some(),' 'true,' is_structurally_valid 'missing trust accepted'
+caller_mutant vb_runtime/src/manual_gate/bound_open.rs \
+    'record.opening_seq.get() == opening_seq' 'true' decision_matches_opening 'wrong opening accepted'
+caller_mutant vb_runtime/src/manual_gate/evaluate.rs \
+    'participants::check(gate, approver, requester)' 'participants::check(gate, approver, true)' check_participants 'ignore requester'
+caller_mutant vb_runtime/src/manual_gate/receipt.rs \
+    'receipt.run == gate.run' 'true' verify_receipt 'do not compare run'
+caller_mutant vb_runtime/src/admission.rs \
+    'requires_artifact(policy)? && !store.compiled_ir_exists(digest)' 'requires_artifact(policy)? && false' admit_run_with_budget_policy 'missing artifact admitted'
+caller_mutant vb_runtime/src/policy.rs \
+    'self.emergency_deny_active,' 'false,' evaluate_layer 'disable emergency'
+caller_mutant vb_storage/src/admission/payload_tag.rs \
+    'held.patch == CURRENT_IR_VERSION.patch' 'true' classify_accepted_artifact 'ignore patch'
+caller_mutant vb_storage/src/admission/verification.rs \
+    'actual.ir == expected.ir' 'true' verify_expected_bindings 'ignore compiled bytes'
+caller_mutant vb_core/src/manual_gate/record.rs \
+    'self.escalation_policy_digest == gate.escalation_policy_digest' 'true' matches_gate 'wrong escalation policy accepted'
+caller_mutant vb_core/src/budget/concurrent/metrics.rs \
+    'choice_peak::peak(self.steps, other.steps)' 'choice_peak::peak(self.steps, 0)' maximum 'ignore later branch'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'

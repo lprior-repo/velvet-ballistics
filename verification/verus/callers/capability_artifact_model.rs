@@ -2,6 +2,37 @@ const CALLS: [&str; 3] = ["decision::digests", "decision::certificate_is_current
 
 #[path = "crates/vb_runtime/src/admission/parts/chunk_005_admit_core.rs"]
 mod chunk_005_admit_core {
+fn admit_run_artifact(
+    store: &dyn AcceptedArtifactStore,
+    policy: RuntimePolicy,
+    digest: WorkflowDigest,
+) -> Result<(WorkflowDigest, Option<vb_storage::compat::CompatDecision>), AdmissionError> {
+    let artifact = store
+        .load_artifact_for_admission(digest, policy)
+        .map_err(map_artifact_envelope_error)?;
+    validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;
+    verify_stored_artifact(store, &artifact, Some(policy)).map_err(|_| {
+        AdmissionError::ArtifactInvalidProofFlag {
+            flag: "admission_policy",
+        }
+    })?;
+    let decision = check_artifact_ir_version(&artifact)?;
+    if !matches!(
+        decision::digests(
+            artifact.digest == digest,
+            artifact.source_digest == digest,
+            artifact.verification.digest == artifact.digest
+        ),
+        decision::DigestVerdict::Match
+    ) {
+        return Err(AdmissionError::ArtifactDigestMismatch {
+            requested: digest,
+            found: artifact.digest,
+        });
+    }
+    Ok((artifact.digest, Some(decision)))
+}
+
 fn admit_strict_artifact_run(
     store: &dyn AcceptedArtifactStore,
     run_id: RunId,

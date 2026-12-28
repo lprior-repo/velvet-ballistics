@@ -312,3 +312,30 @@ fn missing_admission_distinguishable_from_artifact() -> proptest::test_runner::T
     proptest::prop_assert!(matches!(r2.admission, PinnedAdmissionPolicy::Artifact(_)));
     Ok(())
 }
+
+proptest::proptest! {
+    #[test]
+    fn slice_d_policy_wire(payload in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..256),
+        run: u64, step: u16, seq: u64, action: u16, epoch: u16, attempt: u16, key: u128, capacity: u16,
+        byte in 0..5u8) {
+        let taint = match byte {
+            0 => Taint::Clean,
+            1 => Taint::DerivedFromSecret,
+            2 => Taint::Secret,
+            3 => Taint::Random,
+            _ => Taint::TimeDependent,
+        };
+        let ticket = ActionTicket {
+            run: RunId::new(run), step: StepIdx::new(step), seq: SeqNo::new(seq),
+            run_attempt: epoch, attempt, idempotency_key: key, capacity, ..test_ticket(action)
+        };
+        let wire = [b"velvet-ballistics:policy:input:".as_slice(), &payload,
+            b"velvet-ballistics:policy:taint:", &[byte], b"velvet-ballistics:policy:ticket:run:",
+            &run.to_be_bytes(), b"step:", &step.to_be_bytes(), b"seq:", &seq.to_be_bytes(),
+            b"action:", &action.to_be_bytes(), b"run_attempt:", &epoch.to_be_bytes(),
+            b"attempt:", &attempt.to_be_bytes(), b"key:", &key.to_be_bytes(),
+            b"capacity:", &capacity.to_be_bytes()].concat();
+        let digest = compute_input_digest(&payload, taint, ticket)?;
+        proptest::prop_assert_eq!(digest.as_bytes(), *blake3::hash(&wire).as_bytes());
+    }
+}

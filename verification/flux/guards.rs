@@ -123,3 +123,21 @@ mod target_policy;
 mod scope_policy;
 #[path = "../../crates/vb_core/src/workflow/stack_policy.rs"]
 mod stack_policy;
+
+#[path = "../../crates/vb_core/src/budget/budget_bounds.rs"]
+mod budget_bounds;
+
+#[path = "../../crates/vb_core/src/budget/graph_domain.rs"]
+mod graph_domain;
+
+#[path = "../../crates/vb_core/src/budget/concurrent/lane_bounds.rs"]
+mod lane_bounds;
+
+#[path = "../../crates/vb_core/src/budget/concurrent/loop_width.rs"]
+mod loop_width;
+
+#[path = "../../crates/vb_core/src/manual_gate/gate_identity.rs"]
+mod gate_identity;
+
+#[path = "../../crates/vb_core/src/budget/concurrent/choice_peak.rs"]
+mod choice_peak;
