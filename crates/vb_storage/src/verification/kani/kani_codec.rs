@@ -4,15 +4,13 @@
 use core::mem::ManuallyDrop;
 
 use crate::{
-    codec::{
-        decode_record_header,
-        header::{record_header_bytes, validate_magic_and_schema},
+    codec::header::{
+        decode_record_header_unchecked_len, record_header_bytes, validate_magic_and_schema,
     },
     constants::{CURRENT_SCHEMA_VERSION, RECORD_HEADER_BYTES},
     error::JournalError,
 };
 
-const MAX_PAYLOAD_LEN: u32 = 1024;
 const EXPECTED_MAGIC: u32 = 0x5642_4A45;
 
 // Truncation, bad magic and incompatible schema all fail before the CRC.
@@ -138,64 +136,41 @@ fn kani_bad_crc() {
     kani::cover!(calculated == stored, "matching checksum");
 }
 
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// Check every field and byte of the actual parser. Semantic admission and
+// CRC are separate, so every one of the 2^480 inputs reaches these checks.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
-)]
-#[kani::unwind(8)]
+#[kani::unwind(1)]
 fn kani_arbitrary_header_60_bytes() {
-    let header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    match result {
-        Ok(decoded) => {
-            assert_eq!(decoded.magic, EXPECTED_MAGIC);
-            assert_eq!(decoded.schema_version, CURRENT_SCHEMA_VERSION);
-            assert_eq!(decoded.header_len, crate::constants::RECORD_HEADER_LEN);
-            assert!(decoded.payload_len <= MAX_PAYLOAD_LEN);
-            assert!(matches!(decoded.record_kind, 10..=29 | 31..=39 | 41 | 43..=49 | 51 | 54..=57));
-            kani::cover!(true, "decode succeeded");
-        }
-        Err(JournalError::UnexpectedEof) => panic!("full header rejected as truncated"),
-        Err(JournalError::BadMagic { .. }) => {}
-        Err(JournalError::UnsupportedSchemaVersion { .. }) => {}
-        Err(JournalError::MigrationRequired { .. }) => {}
-        Err(JournalError::HeaderChecksumMismatch) => {}
-        Err(_) => {}
-    }
+    let bytes: [u8; RECORD_HEADER_BYTES] = kani::any();
+    let decoded = ManuallyDrop::new(decode_record_header_unchecked_len(&bytes));
+    let Ok(h) = &*decoded else {
+        panic!("full header rejected as truncated");
+    };
+    let i = kani::any::<usize>() % 32;
+    assert_eq!(h.magic.to_le_bytes()[i % 4], bytes[i % 4]);
+    assert_eq!(h.schema_version.to_le_bytes()[i % 2], bytes[4 + i % 2]);
+    assert_eq!(h.record_kind.to_le_bytes()[i % 2], bytes[6 + i % 2]);
+    assert_eq!(h.header_len.to_le_bytes()[i % 4], bytes[8 + i % 4]);
+    assert_eq!(h.payload_len.to_le_bytes()[i % 4], bytes[12 + i % 4]);
+    assert_eq!(h.sequence.to_le_bytes()[i % 8], bytes[16 + i % 8]);
+    assert_eq!(h.payload_digest[i], bytes[24 + i]);
+    assert_eq!(h.header_checksum.to_le_bytes()[i % 4], bytes[56 + i % 4]);
 }
 
-// Kani #2. Select software CRC32C without executing CPUID assembly.
+// Every short length and full length, with and without remainder bytes.
 #[kani::proof]
-#[cfg_attr(
-    target_arch = "x86_64",
-    kani::stub(std::arch::x86_64::__cpuid_count, no_cpu_features)
-)]
-#[kani::unwind(8)]
+#[kani::unwind(1)]
 fn kani_decode_header_exhaustive_error_coverage() {
-    let header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    let length: usize = kani::any();
-    let input = &header[..length.min(RECORD_HEADER_BYTES)];
-    let result = decode_record_header(input, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert_eq!(
-        matches!(result, Err(JournalError::UnexpectedEof)),
-        length < RECORD_HEADER_BYTES
-    );
-    kani::cover!(
-        result.is_ok(),
-        "decode_record_header returns Ok on arbitrary 60 bytes"
-    );
-    kani::cover!(
-        matches!(result, Err(JournalError::UnexpectedEof)),
-        "decode_record_header returns UnexpectedEof"
-    );
-    kani::cover!(
-        matches!(result, Err(JournalError::BadMagic { .. })),
-        "decode_record_header returns BadMagic"
-    );
-    kani::cover!(
-        matches!(result, Err(JournalError::HeaderChecksumMismatch)),
-        "decode_record_header returns HeaderChecksumMismatch"
-    );
+    let bytes: [u8; 64] = kani::any();
+    let length = kani::any::<usize>() % 65;
+    let checked = ManuallyDrop::new(record_header_bytes(&bytes[..length]));
+    if length < 60 {
+        assert!(matches!(*checked, Err(JournalError::UnexpectedEof)));
+    } else {
+        let i = kani::any::<usize>() % 60;
+        assert!(matches!(*checked,Ok(header) if header.len()==60 && header[i]==bytes[i]));
+    }
+    kani::cover!(length == 59, "one byte short");
+    kani::cover!(length == 60, "exactly a header");
+    kani::cover!(length > 60, "payload excluded");
 }

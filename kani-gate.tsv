@@ -428,8 +428,10 @@ vb_storage	kani_admission::submit_artifact_with_contracts_kani	0.024	no	default
 vb_storage	kani_admission::verification_proof_all_claim_flags_unconditional	0.342	no	default
 vb_storage	kani_admission::verification_proof_digest_binding	0.203	no	default
 vb_storage	kani_admission::verification_proof_digest_binding_relaxed	0.238	no	default
+vb_storage	kani_codec::kani_arbitrary_header_60_bytes	175.88	no	default
 vb_storage	kani_codec::kani_bad_crc	2.093	no	default
 vb_storage	kani_codec::kani_bad_magic_bytes	2.35	no	default
+vb_storage	kani_codec::kani_decode_header_exhaustive_error_coverage	51.381	no	default
 vb_storage	kani_codec::kani_future_schema_version	3.73	no	default
 vb_storage	kani_codec::kani_past_schema_version	3.891	no	default
 vb_storage	kani_codec::kani_truncated_header_30_bytes	48.817	no	default
