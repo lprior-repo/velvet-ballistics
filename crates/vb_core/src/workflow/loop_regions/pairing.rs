@@ -83,7 +83,7 @@ pub(crate) fn validate_region_relations(
     }
     Ok(())
 }
-fn disjoint_or_nested(first: CompiledLoopRegion, second: CompiledLoopRegion) -> bool {
+pub(crate) fn disjoint_or_nested(first: CompiledLoopRegion, second: CompiledLoopRegion) -> bool {
     first.control < second.body
         || second.control < first.body
         || (first.body < second.body && second.control < first.control)

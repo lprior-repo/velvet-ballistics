@@ -3,7 +3,7 @@
 use crate::frame::RunFrame;
 use crate::ids::{RunId, SlotIdx, StepIdx, SymbolId};
 use crate::value::{FiniteF64, SlotCell, SlotValue, Taint};
-use crate::workflow::loop_regions::pairing::{ordered_region, validate_region_relations};
+use crate::workflow::loop_regions::pairing::{disjoint_or_nested, ordered_region};
 use crate::workflow::validate_node_kind::validate_step_pair;
 use crate::workflow::{CompiledNodeKind, CompiledWorkflow};
 
@@ -240,9 +240,8 @@ fn loop_regions_disjoint_or_nested() {
     ) else {
         return;
     };
-    let pair = [Some(first_region), Some(second_region)];
     if first_region.control() >= second_region.control()
-        || validate_region_relations(&pair).is_err()
+        || !disjoint_or_nested(first_region, second_region)
     {
         return;
     }
@@ -272,7 +271,18 @@ fn reduce_repeat_kinds_observe_bounds() {
     let count = usize::from(node_count);
     // Node lookup depends only on table length and step. Project every
     // element to the fields observed by this proof, not a whole compiled plan.
-    let nodes: [(bool, u16, u16); 8] = kani::any();
+    // Eight independent arbitrary records, explicitly initialized to avoid
+    // a ninth array-generator loop exit at this harness's existing unwind.
+    let nodes: [(bool, u16, u16); 8] = [
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+        kani::any(),
+    ];
     let Some(&(reduce, body, done)) = CompiledWorkflow::node_at(&nodes[..count], step) else {
         kani::assert(false, "node lookup within bounded table succeeds");
         return;
