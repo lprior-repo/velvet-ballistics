@@ -728,13 +728,31 @@ pub const CODE_REGISTRY: &[CodeEntry] = &[
 ];
 
 #[must_use]
-pub fn symbolic_to_numeric(symbolic: &str) -> Option<u16> {
-    for entry in CODE_REGISTRY {
-        if entry.symbolic == symbolic {
+pub const fn symbolic_to_numeric(symbolic: &str) -> Option<u16> {
+    let mut entries = CODE_REGISTRY;
+    while let [entry, rest @ ..] = entries {
+        if same_name(entry.symbolic, symbolic) {
             return Some(entry.numeric);
         }
+        entries = rest;
     }
     None
+}
+
+const fn same_name(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut left = a.as_bytes();
+    let mut right = b.as_bytes();
+    while let ([x, xs @ ..], [y, ys @ ..]) = (left, right) {
+        if *x != *y {
+            return false;
+        }
+        left = xs;
+        right = ys;
+    }
+    true
 }
 
 #[must_use]
@@ -765,7 +783,7 @@ pub const fn numeric_to_symbolic_code(numeric: u16) -> Option<SymbolicCode> {
 }
 
 #[must_use]
-pub fn is_registered_symbolic(name: &str) -> bool {
+pub const fn is_registered_symbolic(name: &str) -> bool {
     symbolic_to_numeric(name).is_some()
 }
 
@@ -782,7 +800,7 @@ impl SymbolicCode {
     pub const INTERNAL_INVARIANT: Self = Self("INTERNAL_INVARIANT_VIOLATION");
 
     #[must_use]
-    pub fn from_static(s: &'static str) -> Option<Self> {
+    pub const fn from_static(s: &'static str) -> Option<Self> {
         if is_registered_symbolic(s) {
             Some(Self(s))
         } else {
@@ -796,13 +814,16 @@ impl SymbolicCode {
     }
 
     #[must_use]
-    pub fn numeric_code(self) -> Option<u16> {
+    pub const fn numeric_code(self) -> Option<u16> {
         symbolic_to_numeric(self.0)
     }
 
     #[must_use]
-    pub fn as_diagnostic_code(self) -> Option<DiagnosticCode> {
-        self.numeric_code().map(DiagnosticCode::new)
+    pub const fn as_diagnostic_code(self) -> Option<DiagnosticCode> {
+        match self.numeric_code() {
+            Some(raw) => Some(DiagnosticCode::new(raw)),
+            None => None,
+        }
     }
 
     #[must_use]
