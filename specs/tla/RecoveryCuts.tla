@@ -38,7 +38,7 @@ Cases == {
     <<"lanes", "Ask", FALSE, "step">>, <<"lanes", "Wait", FALSE, "all">>, <<"lanes", "Later", FALSE, "all">>,
     <<"line", "Late", FALSE, "step">>, <<"pages", "Late", FALSE, "all">>,
     <<"line", "Break", TRUE, "step">>, <<"loop", "Break", TRUE, "step">>, <<"pages", "Break", TRUE, "all">>,
-    <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>,
+    <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>, <<"pages", "Open", FALSE, "all">>,
     <<"chain", "Later", TRUE, "all">>}
 
 VARIABLES case, journal, run, up, stuck, log, reply
@@ -202,10 +202,15 @@ Crash == /\ up /\ run.end = "No" /\ Times({"crash"}) < Crashes
                ELSE UNCHANGED journal /\ run' = s
          /\ Say("crash")
 
+\* A damaged disk, not a crash: a row in the middle is gone, or a row of the admission stands
+\* behind the steps. That run is refused as a whole.
+Damage(op) == /\ up /\ run.hold # "None" /\ log # <<>> /\ \A i \in DOMAIN log : log[i] = "go"
+              /\ reply' = "Refused" /\ up' = FALSE /\ run' = Aside /\ UNCHANGED <<journal, stuck>> /\ Say(op)
+
 Init == /\ case \in Cases /\ up = TRUE /\ stuck = FALSE /\ log = <<>> /\ reply = "-"
         /\ journal = <<>> /\ run = Fresh
 Default == Done \/ Answer \/ Expire \/ Go \/ Resume \/ Approve
-Next == Default \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash
+Next == Default \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash \/ Damage("lose") \/ Damage("late")
 Spec == Init /\ [][Next]_vars /\ WF_vars(Default)
 
 TypeOK == /\ run.hold \in {"None", "Ticket", "Timer", "Wait", "Ask", "Late", "Open"} /\ run.lanes \in {0, 2}
@@ -224,9 +229,9 @@ FencesGrow == \A i \in DOMAIN Tickets : Tickets[i].fence = i
 \* No plain step and no dispatch between the opening of a gate and its decision.
 GateHolds == \A i, j \in DOMAIN journal :
     i < j /\ journal[i].k = "G" /\ journal[j].k \in {"U", "T", "F"} => \E m \in i..j : journal[m].k = "H"
-\* Only one journal is set aside, and nothing is written to it: the one that ends with a
-\* failure whose retry may still be owed.
-SetAside == run.end = "Aside" =>
+\* Beside a damaged journal only one is set aside, and nothing is written to it: the one that
+\* ends with a failure whose retry may still be owed.
+SetAside == run.end = "Aside" => log[Len(log)] \in {"lose", "late"} \/
     /\ case[2] = "Now" /\ journal[Len(journal)].k = "X" /\ journal[Len(journal)].try < Tries(case)
 \* Only a wait of an old plan that no event and no timer ends goes on.
 Ends == <>(run.end # "No" \/ run.hold = "Open")

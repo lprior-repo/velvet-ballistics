@@ -238,8 +238,7 @@ impl Server {
     }
 
     /// A new server on a disk that holds what this one had committed. It read nothing yet.
-    fn successor(&self) -> TestResult<Self> {
-        let rows = self.rows()?;
+    fn successor(&self, rows: &[E]) -> TestResult<Self> {
         let (dir, db) = Self::store(&self.plan)?;
         let kept = db.events_for_run_full(RUN)?.len();
         let left = rows.get(kept..).ok_or("the submission wrote more rows")?;
@@ -261,19 +260,40 @@ impl Server {
 
     /// The next server, and whether it took the run over.
     pub(super) fn dies(&self) -> TestResult<(Self, RuntimeResult<()>)> {
-        let mut next = self.successor()?;
+        let mut next = self.successor(&self.rows()?)?;
         let recovered = next.runtime.recover_stored_run(RUN);
         Ok((next, recovered))
     }
 
+    /// Whether a server refuses the whole run when a row of the first drive is gone, or when a
+    /// row of the admission stands behind the steps.
+    pub(super) fn refuses_damage(&self, damage: &str) -> TestResult<bool> {
+        let mut rows = self.rows()?;
+        if damage == "lose" {
+            let first = rows.iter().position(is_drive_row).ok_or("no step")?;
+            let _gone = rows.remove(first + 1);
+        } else {
+            let last = rows.last().ok_or("no rows")?.seq().get();
+            rows.push(E::TenantAdmissionEvent {
+                run: RUN,
+                seq: EventSeq::new(last + 1),
+                tenant: vb_core::ids::TenantId::new(7),
+                cost_units: 1,
+            });
+        }
+        let mut next = self.successor(&rows)?;
+        let refused = next.runtime.recover_stored_run(RUN).is_err();
+        Ok(refused && next.holds_nothing(None)?)
+    }
+
     /// A refused run is not half in the engine and its journal is as it was.
-    pub(super) fn holds_nothing(&self, before: &[E]) -> TestResult<bool> {
+    pub(super) fn holds_nothing(&self, before: Option<&[E]>) -> TestResult<bool> {
         let usage = self.runtime.usage_snapshot();
         Ok(self.runtime.inspect_run_state(RUN).is_err()
             && self.runtime.occupancy() == Default::default()
             && usage == Default::default()
             && self.runtime.capture_timer_entry(RUN).is_err()
-            && self.rows()? == before)
+            && before.is_none_or(|before| self.rows().is_ok_and(|rows| rows == before)))
     }
 
     pub(super) fn ticket(&self) -> Option<ActionTicket> {
@@ -495,7 +515,7 @@ impl Server {
 
     /// An operator starts the failed run again, on a new server.
     fn start_again(&mut self) -> TestResult {
-        let next = self.successor()?;
+        let next = self.successor(&self.rows()?)?;
         let rows = next.rows()?;
         let Some(E::RetryCheckpoint { payload, seq, .. }) = rows.last() else {
             return Err("the failed run left no checkpoint".into());

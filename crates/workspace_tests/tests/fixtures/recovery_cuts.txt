@@ -180,6 +180,8 @@ chain-Later-handled-all:go,give-up/,resume,fail|Ok|Timer1|5|2|0|0|1|1
 chain-Later-handled-all:go,give-up/,resume|Ok|Ticket1|5|2|0|0|1|1
 chain-Later-handled-all:go,give-up/|Half|None|4|1|0|0|1|0
 chain-Later-handled-all:go,give-up|Ok|Ticket1|5|2|0|0|1|0
+chain-Later-handled-all:go,late|Refused|Aside
+chain-Later-handled-all:go,lose|Refused|Aside
 chain-Later-handled-all:go,poke,crash|Recovered|Ticket1|4|1|0|2|1|1
 chain-Later-handled-all:go,poke,done,crash|Recovered|Ticket1|12|2|3|0|1|1
 chain-Later-handled-all:go,poke,done,done|Ok|Finished
@@ -696,6 +698,8 @@ lanes-Act-handled-step:go,go,go,go,go,fail/,resume,go|Ok|Finished
 lanes-Act-handled-step:go,go,go,go,go,fail/,resume|Ok|None|5|1|0|0|1|1
 lanes-Act-handled-step:go,go,go,go,go,fail/|Half|None|4|1|0|0|1|0
 lanes-Act-handled-step:go,go,go,go,go,fail|Ok|None|5|1|0|0|1|0
+lanes-Act-handled-step:go,go,go,go,go,late|Refused|Aside
+lanes-Act-handled-step:go,go,go,go,go,lose|Refused|Aside
 lanes-Act-handled-step:go,go,go,go,go,poke,crash|Recovered|Ticket1|4|1|0|2|1|1
 lanes-Act-handled-step:go,go,go,go,go,poke,done,crash,crash|Recovered|None|8|1|7|2|1|1
 lanes-Act-handled-step:go,go,go,go,go,poke,done,crash|Recovered|None|7|1|7|2|1|1
@@ -1117,6 +1121,8 @@ lanes-Ask-step:go,go,go,go,go,answer/,resume|Ok|None|6|0|6|2|1|1
 lanes-Ask-step:go,go,go,go,go,answer/|Half|None|5|0|6|2|1|0
 lanes-Ask-step:go,go,go,go,go,answer|Ok|None|6|0|6|2|1|0
 lanes-Ask-step:go,go,go,go,go,crash|Recovered|Ask|5|0|0|2|1|0
+lanes-Ask-step:go,go,go,go,go,late|Refused|Aside
+lanes-Ask-step:go,go,go,go,go,lose|Refused|Aside
 lanes-Ask-step:go,go,go,go,go|Ok|Ask|5|0|0|2|1|0
 lanes-Ask-step:go,go,go,go|Ok|None|4|0|0|2|1|0
 lanes-Ask-step:go,go,go|Ok|None|3|0|0|2|1|0
@@ -1234,6 +1240,8 @@ lanes-Later-all:go,fail,expire,poke,fail|Ok|Failed
 lanes-Later-all:go,fail,expire,poke|Ok|Ticket2|4|2|0|2|1|1
 lanes-Later-all:go,fail,expire|Ok|Ticket2|4|2|0|2|1|0
 lanes-Later-all:go,fail|Ok|Timer1|4|1|0|2|1|0
+lanes-Later-all:go,late|Refused|Aside
+lanes-Later-all:go,lose|Refused|Aside
 lanes-Later-all:go,poke,crash|Recovered|Ticket1|4|1|0|2|1|1
 lanes-Later-all:go,poke,done|Ok|Finished
 lanes-Later-all:go,poke,fail,crash|Recovered|Timer1|4|1|0|2|1|1
@@ -1274,6 +1282,8 @@ lanes-Later-handled-all:go,give-up/,crash|Recovered|Finished
 lanes-Later-handled-all:go,give-up/,resume|Ok|Finished
 lanes-Later-handled-all:go,give-up/|Half|None|4|1|0|0|1|0
 lanes-Later-handled-all:go,give-up|Ok|Finished
+lanes-Later-handled-all:go,late|Refused|Aside
+lanes-Later-handled-all:go,lose|Refused|Aside
 lanes-Later-handled-all:go,poke,crash|Recovered|Ticket1|4|1|0|2|1|1
 lanes-Later-handled-all:go,poke,done|Ok|Finished
 lanes-Later-handled-all:go,poke,fail,crash|Recovered|Timer1|4|1|0|2|1|1
@@ -1309,6 +1319,8 @@ lanes-Now-handled-all:go,give-up/,crash|Refused|Aside
 lanes-Now-handled-all:go,give-up/,resume|Ok|Finished
 lanes-Now-handled-all:go,give-up/|Half|None|4|1|0|0|1|0
 lanes-Now-handled-all:go,give-up|Ok|Finished
+lanes-Now-handled-all:go,late|Refused|Aside
+lanes-Now-handled-all:go,lose|Refused|Aside
 lanes-Now-handled-all:go,poke,crash|Recovered|Ticket1|4|1|0|2|1|1
 lanes-Now-handled-all:go,poke,done|Ok|Finished
 lanes-Now-handled-all:go,poke,fail,crash|Recovered|Ticket2|4|2|0|2|1|1
@@ -1324,6 +1336,8 @@ lanes-Wait-all:go,expire/,crash|Recovered|Finished
 lanes-Wait-all:go,expire/,resume|Ok|Finished
 lanes-Wait-all:go,expire/|Half|None|5|0|0|2|1|0
 lanes-Wait-all:go,expire|Ok|Finished
+lanes-Wait-all:go,late|Refused|Aside
+lanes-Wait-all:go,lose|Refused|Aside
 lanes-Wait-all:go|Ok|Wait|5|0|0|2|1|0
 line-Act-handled-step:crash,crash|Recovered|None|2|0|0|0|1|0
 line-Act-handled-step:crash|Recovered|None|1|0|0|0|1|0
@@ -1455,6 +1469,8 @@ line-Act-handled-step:go,go,go,fail/,resume,go|Ok|None|4|1|0|0|1|1
 line-Act-handled-step:go,go,go,fail/,resume|Ok|None|3|1|0|0|1|1
 line-Act-handled-step:go,go,go,fail/|Half|None|2|1|0|0|1|0
 line-Act-handled-step:go,go,go,fail|Ok|None|3|1|0|0|1|0
+line-Act-handled-step:go,go,go,late|Refused|Aside
+line-Act-handled-step:go,go,go,lose|Refused|Aside
 line-Act-handled-step:go,go,go,poke,crash|Recovered|Ticket1|2|1|0|0|1|1
 line-Act-handled-step:go,go,go,poke,done,crash,crash|Recovered|Finished
 line-Act-handled-step:go,go,go,poke,done,crash|Recovered|None|5|1|5|0|1|1
@@ -1531,6 +1547,8 @@ line-Ask-step:go,go,go,answer/,resume|Ok|None|4|0|4|0|1|1
 line-Ask-step:go,go,go,answer/|Half|None|3|0|4|0|1|0
 line-Ask-step:go,go,go,answer|Ok|None|4|0|4|0|1|0
 line-Ask-step:go,go,go,crash|Recovered|Ask|3|0|0|0|1|0
+line-Ask-step:go,go,go,late|Refused|Aside
+line-Ask-step:go,go,go,lose|Refused|Aside
 line-Ask-step:go,go,go|Ok|Ask|3|0|0|0|1|0
 line-Ask-step:go,go|Ok|None|2|0|0|0|1|0
 line-Ask-step:go|Ok|None|1|0|0|0|1|0
@@ -1620,6 +1638,8 @@ line-Late-step:go,go,go,expire,retry,crash|Recovered|Late|3|0|0|0|2|0
 line-Late-step:go,go,go,expire,retry,expire|Ok|Failed
 line-Late-step:go,go,go,expire,retry|Ok|Late|3|0|0|0|2|0
 line-Late-step:go,go,go,expire|Ok|Failed
+line-Late-step:go,go,go,late|Refused|Aside
+line-Late-step:go,go,go,lose|Refused|Aside
 line-Late-step:go,go,go|Ok|Late|3|0|0|0|1|0
 line-Late-step:go,go|Ok|None|2|0|0|0|1|0
 line-Late-step:go|Ok|None|1|0|0|0|1|0
@@ -1649,6 +1669,8 @@ line-Later-handled-all:go,give-up/,crash|Recovered|Finished
 line-Later-handled-all:go,give-up/,resume|Ok|Finished
 line-Later-handled-all:go,give-up/|Half|None|2|1|0|0|1|0
 line-Later-handled-all:go,give-up|Ok|Finished
+line-Later-handled-all:go,late|Refused|Aside
+line-Later-handled-all:go,lose|Refused|Aside
 line-Later-handled-all:go,poke,crash|Recovered|Ticket1|2|1|0|0|1|1
 line-Later-handled-all:go,poke,done|Ok|Finished
 line-Later-handled-all:go,poke,fail,crash|Recovered|Timer1|2|1|0|0|1|1
@@ -1684,6 +1706,8 @@ line-Now-handled-all:go,give-up/,crash|Refused|Aside
 line-Now-handled-all:go,give-up/,resume|Ok|Finished
 line-Now-handled-all:go,give-up/|Half|None|2|1|0|0|1|0
 line-Now-handled-all:go,give-up|Ok|Finished
+line-Now-handled-all:go,late|Refused|Aside
+line-Now-handled-all:go,lose|Refused|Aside
 line-Now-handled-all:go,poke,crash|Recovered|Ticket1|2|1|0|0|1|1
 line-Now-handled-all:go,poke,done|Ok|Finished
 line-Now-handled-all:go,poke,fail,crash|Recovered|Ticket2|2|2|0|0|1|1
@@ -1709,6 +1733,8 @@ line-Open-step:go,go,gate,approve|Ok|Open|3|0|0|0|1|1
 line-Open-step:go,go,gate,crash|Recovered|Gate|2|0|0|0|1|0
 line-Open-step:go,go,gate|Ok|Gate|2|0|0|0|1|0
 line-Open-step:go,go,go,crash|Recovered|Open|3|0|0|0|1|0
+line-Open-step:go,go,go,late|Refused|Aside
+line-Open-step:go,go,go,lose|Refused|Aside
 line-Open-step:go,go,go|Ok|Open|3|0|0|0|1|0
 line-Open-step:go,go|Ok|None|2|0|0|0|1|0
 line-Open-step:go|Ok|None|1|0|0|0|1|0
@@ -1749,6 +1775,8 @@ line-Wait-step:go,go,go,expire/,resume,go|Ok|Finished
 line-Wait-step:go,go,go,expire/,resume|Ok|None|4|0|0|0|1|1
 line-Wait-step:go,go,go,expire/|Half|None|3|0|0|0|1|0
 line-Wait-step:go,go,go,expire|Ok|None|4|0|0|0|1|0
+line-Wait-step:go,go,go,late|Refused|Aside
+line-Wait-step:go,go,go,lose|Refused|Aside
 line-Wait-step:go,go,go|Ok|Wait|3|0|0|0|1|0
 line-Wait-step:go,go|Ok|None|2|0|0|0|1|0
 line-Wait-step:go|Ok|None|1|0|0|0|1|0
@@ -1786,6 +1814,8 @@ loop-Act-handled-all:go,fail/,resume,fail|Ok|Finished
 loop-Act-handled-all:go,fail/,resume|Ok|Ticket1|7|2|0|0|1|1
 loop-Act-handled-all:go,fail/|Half|None|3|1|0|0|1|0
 loop-Act-handled-all:go,fail|Ok|Ticket1|7|2|0|0|1|0
+loop-Act-handled-all:go,late|Refused|Aside
+loop-Act-handled-all:go,lose|Refused|Aside
 loop-Act-handled-all:go,poke,crash|Recovered|Ticket1|3|1|0|0|1|1
 loop-Act-handled-all:go,poke,done,crash|Recovered|Ticket1|8|2|3|0|1|1
 loop-Act-handled-all:go,poke,done,done|Ok|Finished
@@ -1810,6 +1840,8 @@ loop-Ask-all:go,answer/,resume|Ok|Ask|9|0|2|0|1|1
 loop-Ask-all:go,answer/|Half|None|4|0|2|0|1|0
 loop-Ask-all:go,answer|Ok|Ask|9|0|2|0|1|0
 loop-Ask-all:go,crash|Recovered|Ask|4|0|0|0|1|0
+loop-Ask-all:go,late|Refused|Aside
+loop-Ask-all:go,lose|Refused|Aside
 loop-Ask-all:go|Ok|Ask|4|0|0|0|1|0
 loop-Break-handled-step:crash,crash|Recovered|None|2|0|0|0|1|0
 loop-Break-handled-step:crash|Recovered|None|1|0|0|0|1|0
@@ -2266,6 +2298,8 @@ loop-Later-all:go,fail,expire,poke,fail|Ok|Failed
 loop-Later-all:go,fail,expire,poke|Ok|Ticket2|3|2|0|0|1|1
 loop-Later-all:go,fail,expire|Ok|Ticket2|3|2|0|0|1|0
 loop-Later-all:go,fail|Ok|Timer1|3|1|0|0|1|0
+loop-Later-all:go,late|Refused|Aside
+loop-Later-all:go,lose|Refused|Aside
 loop-Later-all:go,poke,crash|Recovered|Ticket1|3|1|0|0|1|1
 loop-Later-all:go,poke,done,crash|Recovered|Ticket1|7|2|3|0|1|1
 loop-Later-all:go,poke,done,done|Ok|Finished
@@ -2404,6 +2438,8 @@ loop-Now-handled-all:go,give-up/,resume,give-up|Ok|Finished
 loop-Now-handled-all:go,give-up/,resume|Ok|Ticket1|7|2|0|0|1|1
 loop-Now-handled-all:go,give-up/|Half|None|3|1|0|0|1|0
 loop-Now-handled-all:go,give-up|Ok|Ticket1|7|2|0|0|1|0
+loop-Now-handled-all:go,late|Refused|Aside
+loop-Now-handled-all:go,lose|Refused|Aside
 loop-Now-handled-all:go,poke,crash|Recovered|Ticket1|3|1|0|0|1|1
 loop-Now-handled-all:go,poke,done,crash|Recovered|Ticket1|8|2|3|0|1|1
 loop-Now-handled-all:go,poke,done,done|Ok|Finished
@@ -2778,6 +2814,8 @@ loop-Wait-step:go,go,go,go,expire/,resume,go|Ok|None|6|0|0|0|1|1
 loop-Wait-step:go,go,go,go,expire/,resume|Ok|None|5|0|0|0|1|1
 loop-Wait-step:go,go,go,go,expire/|Half|None|4|0|0|0|1|0
 loop-Wait-step:go,go,go,go,expire|Ok|None|5|0|0|0|1|0
+loop-Wait-step:go,go,go,go,late|Refused|Aside
+loop-Wait-step:go,go,go,go,lose|Refused|Aside
 loop-Wait-step:go,go,go,go|Ok|Wait|4|0|0|0|1|0
 loop-Wait-step:go,go,go|Ok|None|3|0|0|0|1|0
 loop-Wait-step:go,go|Ok|None|2|0|0|0|1|0
@@ -3645,6 +3683,8 @@ pages-Act-step:go,go,go,go,fail,retry,poke,fail|Ok|Failed
 pages-Act-step:go,go,go,go,fail,retry,poke|Ok|Ticket1|3|2|0|0|2|1
 pages-Act-step:go,go,go,go,fail,retry|Ok|Ticket1|3|2|0|0|2|0
 pages-Act-step:go,go,go,go,fail|Ok|Failed
+pages-Act-step:go,go,go,go,late|Refused|Aside
+pages-Act-step:go,go,go,go,lose|Refused|Aside
 pages-Act-step:go,go,go,go,poke,crash|Recovered|Ticket1|3|1|0|0|1|1
 pages-Act-step:go,go,go,go,poke,done,crash,crash|Recovered|Ticket1|6|2|6|0|1|1
 pages-Act-step:go,go,go,go,poke,done,crash|Recovered|None|6|1|6|0|1|1
@@ -3714,6 +3754,8 @@ pages-Ask-all:go,answer/,resume|Ok|Ask|8|0|2|0|1|1
 pages-Ask-all:go,answer/|Half|None|4|0|2|0|1|0
 pages-Ask-all:go,answer|Ok|Ask|8|0|2|0|1|0
 pages-Ask-all:go,crash|Recovered|Ask|4|0|0|0|1|0
+pages-Ask-all:go,late|Refused|Aside
+pages-Ask-all:go,lose|Refused|Aside
 pages-Ask-all:go|Ok|Ask|4|0|0|0|1|0
 pages-Break-handled-all:crash|Recovered|Finished
 pages-Break-handled-all:go|Ok|Finished
@@ -3723,6 +3765,8 @@ pages-Late-all:go,expire,retry,crash|Recovered|Late|4|0|0|0|2|0
 pages-Late-all:go,expire,retry,expire|Ok|Failed
 pages-Late-all:go,expire,retry|Ok|Late|4|0|0|0|2|0
 pages-Late-all:go,expire|Ok|Failed
+pages-Late-all:go,late|Refused|Aside
+pages-Late-all:go,lose|Refused|Aside
 pages-Late-all:go|Ok|Late|4|0|0|0|1|0
 pages-Later-handled-all:crash|Recovered|Ticket1|3|1|0|0|1|0
 pages-Later-handled-all:go,crash|Recovered|Ticket1|3|1|0|0|1|0
@@ -3836,6 +3880,8 @@ pages-Later-handled-all:go,give-up/,resume,give-up|Ok|Finished
 pages-Later-handled-all:go,give-up/,resume|Ok|Ticket1|6|2|0|0|1|1
 pages-Later-handled-all:go,give-up/|Half|None|3|1|0|0|1|0
 pages-Later-handled-all:go,give-up|Ok|Ticket1|6|2|0|0|1|0
+pages-Later-handled-all:go,late|Refused|Aside
+pages-Later-handled-all:go,lose|Refused|Aside
 pages-Later-handled-all:go,poke,crash|Recovered|Ticket1|3|1|0|0|1|1
 pages-Later-handled-all:go,poke,done,crash|Recovered|Ticket1|7|2|3|0|1|1
 pages-Later-handled-all:go,poke,done,done|Ok|Finished
@@ -3972,6 +4018,8 @@ pages-Now-handled-all:go,give-up/,resume,give-up|Ok|Finished
 pages-Now-handled-all:go,give-up/,resume|Ok|Ticket1|6|2|0|0|1|1
 pages-Now-handled-all:go,give-up/|Half|None|3|1|0|0|1|0
 pages-Now-handled-all:go,give-up|Ok|Ticket1|6|2|0|0|1|0
+pages-Now-handled-all:go,late|Refused|Aside
+pages-Now-handled-all:go,lose|Refused|Aside
 pages-Now-handled-all:go,poke,crash|Recovered|Ticket1|3|1|0|0|1|1
 pages-Now-handled-all:go,poke,done,crash|Recovered|Ticket1|7|2|3|0|1|1
 pages-Now-handled-all:go,poke,done,done|Ok|Finished
@@ -4000,6 +4048,11 @@ pages-Now-handled-all:go,poke,give-up,fail|Ok|Ticket2|6|3|0|0|1|1
 pages-Now-handled-all:go,poke,give-up|Ok|Ticket1|6|2|0|0|1|1
 pages-Now-handled-all:go,poke|Ok|Ticket1|3|1|0|0|1|1
 pages-Now-handled-all:go|Ok|Ticket1|3|1|0|0|1|0
+pages-Open-all:crash|Recovered|Open|4|0|0|0|1|0
+pages-Open-all:go,crash|Recovered|Open|4|0|0|0|1|0
+pages-Open-all:go,late|Refused|Aside
+pages-Open-all:go,lose|Refused|Aside
+pages-Open-all:go|Ok|Open|4|0|0|0|1|0
 pages-Wait-all:crash|Recovered|Wait|4|0|0|0|1|0
 pages-Wait-all:go,crash|Recovered|Wait|4|0|0|0|1|0
 pages-Wait-all:go,expire,crash|Recovered|Wait|7|0|0|0|1|0
@@ -4013,4 +4066,6 @@ pages-Wait-all:go,expire/,resume,expire|Ok|Finished
 pages-Wait-all:go,expire/,resume|Ok|Wait|7|0|0|0|1|1
 pages-Wait-all:go,expire/|Half|None|4|0|0|0|1|0
 pages-Wait-all:go,expire|Ok|Wait|7|0|0|0|1|0
+pages-Wait-all:go,late|Refused|Aside
+pages-Wait-all:go,lose|Refused|Aside
 pages-Wait-all:go|Ok|Wait|4|0|0|0|1|0

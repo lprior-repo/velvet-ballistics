@@ -25,6 +25,9 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 const RUN: RunId = RunId::new(7_501);
 
+/// Where a walk ends for one server: it dies, or its disk is damaged.
+const ENDINGS: [&str; 3] = ["crash", "lose", "late"];
+
 fn now_ms() -> TestResult<u64> {
     Ok(u64::try_from(
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
@@ -111,7 +114,9 @@ impl<'a> Model<'a> {
                 return Err(format!("{path} is said twice").into());
             }
         }
-        let live = seen.keys().filter(|path| !path.contains("crash"));
+        let live = seen
+            .keys()
+            .filter(|path| !ENDINGS.iter().any(|ending| path.ends_with(ending)));
         let inner: BTreeSet<&str> = live
             .clone()
             .filter_map(|path| Some(path.rsplit_once(',')?.0))
@@ -163,7 +168,7 @@ impl Walk<'_> {
                     .ok_or("the run was not refused")?
                     .to_string();
                 let named = reason.contains("immediate_retry_decision_missing");
-                return (named && next.holds_nothing(&self.live.rows()?)?)
+                return (named && next.holds_nothing(Some(&self.live.rows()?))?)
                     .then_some(())
                     .ok_or_else(|| format!("{at}: refused with {reason}").into());
             }
@@ -310,6 +315,12 @@ fn walk(
     };
     let mut done = format!("{case}:");
     for (ordinal, op) in ops.split(',').enumerate() {
+        for damage in ["lose", "late"] {
+            let said = model.seen.contains_key(format!("{done}{damage}").as_str());
+            if said && !walk.live.refuses_damage(damage)? {
+                return Err(format!("{done}{damage}: the damaged run was not refused").into());
+            }
+        }
         if model.seen.contains_key(format!("{done}crash").as_str()) && died.insert(done.clone()) {
             walk.crash(plan, &done)?;
         }
