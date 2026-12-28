@@ -65,6 +65,7 @@ tasks:
     toolchains:
       - rust
     inputs:
+      - '@globs(configs)'
       - '@globs(sources)'
       - 'scripts/check-panic-surface.sh'
       - 'scripts/check_panic_surface.rs'
@@ -80,6 +81,7 @@ tasks:
     toolchains:
       - rust
     inputs:
+      - '@globs(configs)'
       - '@globs(sources)'
       - 'scripts/check-ignored-fallible-results.sh'
       - 'scripts/ignored-fallible-results.allow'
@@ -226,6 +228,7 @@ tasks:
   workspace-assertions:
     command: 'bash scripts/check-workspace-assertions.sh'
     inputs:
+      - '@globs(configs)'
       - 'Cargo.toml'
       - 'scripts/check-workspace-assertions.rs'
       - 'scripts/check_workspace_assertions_driver.rs'
@@ -300,6 +303,7 @@ tasks:
   hot-cold-forbidden-apis:
     command: 'bash scripts/check-hot-cold-forbidden-apis.sh'
     inputs:
+      - '@globs(configs)'
       - 'scripts/check-hot-cold-forbidden-apis.rs'
       - 'scripts/check_hot_cold_driver.rs'
       - 'scripts/check-hot-cold-forbidden-apis.sh'
@@ -1061,6 +1065,7 @@ tasks:
       target/gate-tools/audit-spec-citations-cli-tests --test-threads=1
       target/gate-tools/audit-spec-citations .
     inputs:
+      - '@globs(configs)'
       - 'verification/verus/**/*.rs'
       - 'crates/**/*.rs'
       - 'contracts/**/*.rs'
