@@ -32,7 +32,8 @@ fn rule_of_step(
 ) -> Rule {
     let next = node.routing.next.step();
     let followed_by_check = matches!(
-        next.and_then(|next| state.workflow.node(next)).map(|node| &node.kind),
+        next.and_then(|next| state.workflow.node(next))
+            .map(|node| &node.kind),
         Some(CompiledNodeKind::RetryCheck { .. })
     );
     retry_rule::rule_of(node.retry.is_some(), followed_by_check)

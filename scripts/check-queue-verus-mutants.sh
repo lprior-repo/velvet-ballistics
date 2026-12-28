@@ -435,6 +435,12 @@ kernel_mutant contract_table vb_runtime/src/shard/contract_validation/contract_t
     '!retried || (promise.allowed && promise.harmless)' '!retried || (promise.allowed || promise.harmless)' 'an action that does harm twice is retried'
 kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
     '    has_timer || (used < capacity && used < places)' '    has_timer || (used < capacity || used < places)' 'a full table takes one more timer'
+kernel_mutant call_mode vb_runtime/src/shard/helpers/call_mode.rs \
+    '-> CallMode {
+    if tried_again { mode } else { CallMode::Make }' '-> CallMode {
+    if tried_again { mode } else { mode }' 'a run stands still behind a call that was looked up'
+kernel_mutant call_mode vb_runtime/src/shard/helpers/call_mode.rs \
+    '    if a_call_waits {' '    if !a_call_waits {' 'a call is made on both sides of a restart'
 caller_mutant() {
     local file="crates/$1"
     cp "$file" original.rs
@@ -618,6 +624,9 @@ caller_mutant vb_runtime/src/shard/contract_validation.rs 'may_bind(retry_requir
     validate_action_binding 'a retry of a harmful action is bound'
 caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_some(), self.len, capacity, places)' 'may_set(false, self.len, capacity, places)' \
     reserve 'a run that replaces its timer is refused by a full table'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/completion_helpers.rs \
+    'state.registered_execution = state.registered_execution.after_settled(false);' '' \
+    write_action_completion_frame 'the next call of a recovered run is refused'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

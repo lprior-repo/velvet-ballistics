@@ -344,6 +344,9 @@ verify_kernel capacity vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel contract_table vb_runtime/src/shard/contract_validation.rs \
     vb_runtime/src/shard/contract_validation/contract_table.rs \
     contract_table::is_in_place contract_table::may_bind check_table bind
+verify_kernel call_mode vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/call_mode.rs \
+    call_mode::after_restart call_mode::after_settled call_mode::may_make serve
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

@@ -112,6 +112,8 @@ pub(crate) fn apply_action_failure_preflight(
     state: &mut RunState,
     preflight: &ActionFailurePreflight,
 ) -> RuntimeResult<()> {
+    let tried_again = preflight.outcome == ActionFailureOutcome::RetryNow;
+    state.registered_execution = state.registered_execution.after_settled(tried_again);
     match preflight.outcome {
         ActionFailureOutcome::RetryNow => apply_retry_failure(state, preflight),
         ActionFailureOutcome::DriveHandler => apply_handler_failure(state, preflight),

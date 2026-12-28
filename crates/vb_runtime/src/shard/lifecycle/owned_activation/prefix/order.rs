@@ -91,10 +91,26 @@ pub(super) const fn read(seen: Seen, row: Row, same_run: bool, seq: u64) -> Step
         return Step::Overflow;
     };
     Step::Goes(match row {
-        Row::Admitted { budgeted } => Seen { next, budgeted, ..seen },
-        Row::Compatibility => Seen { next, compatibility: true, ..seen },
-        Row::Tenant => Seen { next, tenant: true, ..seen },
-        Row::Origin => Seen { next, origin: true, ..seen },
+        Row::Admitted { budgeted } => Seen {
+            next,
+            budgeted,
+            ..seen
+        },
+        Row::Compatibility => Seen {
+            next,
+            compatibility: true,
+            ..seen
+        },
+        Row::Tenant => Seen {
+            next,
+            tenant: true,
+            ..seen
+        },
+        Row::Origin => Seen {
+            next,
+            origin: true,
+            ..seen
+        },
         Row::Accepted | Row::Other => Seen { next, ..seen },
     })
 }

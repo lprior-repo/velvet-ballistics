@@ -31,7 +31,7 @@ impl Runtime {
     ) -> Result<RegisterReceipt, RegisteredExecutionError> {
         let (ticket, context) = self.registered_context(run, wire_step, grant)?;
         self.verify_scoped_execute(presented, &context, ticket, grant)?;
-        if context.mode != crate::shard::types::RegisteredExecutionMode::Live {
+        if !context.mode.may_execute() {
             return Err(ExecutorError::Unauthorized.into());
         }
         let eval_ctx = AdmissionEvalContext {

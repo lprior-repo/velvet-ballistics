@@ -44,7 +44,11 @@ fn effect_of(
         }
         _ => false,
     };
-    let effect = if settles { Effect::Settles } else { Effect::Nothing };
+    let effect = if settles {
+        Effect::Settles
+    } else {
+        Effect::Nothing
+    };
     (effect, None)
 }
 

@@ -103,7 +103,10 @@ pub(crate) const fn timer_may_fire(
     out == (used is Wait && step == TimedStep::Wait { followed: false }),
 ))]
 pub(crate) const fn timer_ends_run(used: TimerUse, step: TimedStep) -> bool {
-    matches!((used, step), (TimerUse::Wait, TimedStep::Wait { followed: false }))
+    matches!(
+        (used, step),
+        (TimerUse::Wait, TimedStep::Wait { followed: false })
+    )
 }
 
 /// Whether a run stands on a delayed retry that its own timer resolves.
