@@ -116,3 +116,7 @@ mutant crates/vb_core/src/workflow/source_policy.rs '    previous < alias' '    
 mutant crates/vb_core/src/workflow/target_policy.rs '    index < count' '    index <= count' one_past_target
 mutant crates/vb_core/src/workflow/target_policy.rs '    branches != 0 || fallback' '    branches != 0 && fallback' reject_fallback
 mutant crates/vb_core/src/workflow/target_policy.rs '    body != done' '    body == done' alias_targets
+mutant crates/vb_core/src/workflow/scope_policy.rs '    owner == expected_owner && entry == expected_entry' '    owner == expected_owner' miss_entry
+mutant crates/vb_core/src/workflow/scope_policy.rs '    expected == owner' '    expected != owner' wrong_owner
+mutant crates/vb_core/src/workflow/scope_policy.rs '    right_join && root && seen' '    right_join && root' missing_root
+mutant crates/vb_core/src/workflow/scope_policy.rs '    !(first_success && !observed)' '    !first_success' ignore_success

@@ -88,7 +88,14 @@ fn map_owner(
         .get(entry.as_usize())
         .and_then(|v| *v)
         .ok_or_else(|| invalid(entry))?;
-    if layout.scopes.get(frame).and_then(|s| *s) != Some((owner, entry)) {
+    if !layout
+        .scopes
+        .get(frame)
+        .and_then(|s| *s)
+        .is_some_and(|(o, e)| {
+            crate::workflow::scope_policy::same_lane(o.get(), e.get(), owner.get(), entry.get())
+        })
+    {
         return Err(invalid(entry));
     }
     Ok(frame)

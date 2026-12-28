@@ -26,7 +26,12 @@ pub(super) fn same_context(
                 .ok_or(WorkflowError::StepOutOfBounds { step: writer })?;
             match (a, b) {
                 (None, None) => Ok(true),
-                (Some(x), Some(y)) => Ok(x == y),
+                (Some(x), Some(y)) => Ok(super::scope_policy::same_lane(
+                    x.0.get(),
+                    x.1.get(),
+                    y.0.get(),
+                    y.1.get(),
+                )),
                 _ => Ok(false),
             }
         }

@@ -67,3 +67,5 @@ mod loop_policy;
 mod source_policy;
 #[path = "../../crates/vb_core/src/workflow/target_policy.rs"]
 mod target_policy;
+#[path = "../../crates/vb_core/src/workflow/scope_policy.rs"]
+mod scope_policy;

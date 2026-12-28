@@ -181,6 +181,10 @@ kernel_mutant workflow_targets vb_core/src/workflow/target_policy.rs '    index 
 kernel_mutant workflow_targets vb_core/src/workflow/target_policy.rs '    branches != 0 || fallback' '    branches != 0 && fallback' 'reject_fallback'
 kernel_mutant workflow_targets vb_core/src/workflow/target_policy.rs '    body != done' '    body == done' 'alias_targets'
 kernel_mutant workflow_visit vb_core/src/root_bundle/graph/visit_policy.rs '    } else if active {' '    } else if !active {' 'descend into active child'
+kernel_mutant workflow_scope vb_core/src/workflow/scope_policy.rs '    owner == expected_owner && entry == expected_entry' '    owner == expected_owner' 'miss_entry'
+kernel_mutant workflow_scope vb_core/src/workflow/scope_policy.rs '    expected == owner' '    expected != owner' 'wrong_owner'
+kernel_mutant workflow_scope vb_core/src/workflow/scope_policy.rs '    right_join && root && seen' '    right_join && root' 'missing_root'
+kernel_mutant workflow_scope vb_core/src/workflow/scope_policy.rs '    !(first_success && !observed)' '    !first_success' 'ignore_success'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -513,6 +517,7 @@ caller_mutant vb_core/src/workflow/ir_profile.rs 'super::concurrent_ownership::i
 caller_mutant vb_core/src/workflow/source_metadata.rs 'consistent(declared, self.symbols_count)' 'consistent(declared, declared)' validate_symbols_count 'trust declared count'
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'available(join.as_usize(), next.as_usize())' 'available(next.as_usize(), join.as_usize())' check_continuation 'reverse continuation'
 caller_mutant vb_core/src/root_bundle/graph/walk.rs 'child_state.color == Color::Gray' 'child_state.color == Color::White' process_child 'miss gray cycle'
+caller_mutant vb_core/src/workflow/slot_flow/concurrent/fork.rs 'belongs(owner_id.get(), node.id.get())' 'belongs(owner_id.get(), owner_id.get())' seed 'foreign seed'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"

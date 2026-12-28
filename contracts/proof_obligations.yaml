@@ -1189,6 +1189,11 @@ verus_registry:
     verus: verification/verus/workflow_visit.rs
     production: crates/vb_core/src/root_bundle/graph/visit_policy.rs
 
+  - id: PO-VERUS-225
+    description: "A child seeded and finished through the same mapping belongs to one owner and first-success joins wait for observation"
+    verus: verification/verus/workflow_scope.rs
+    production: crates/vb_core/src/workflow/scope_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs

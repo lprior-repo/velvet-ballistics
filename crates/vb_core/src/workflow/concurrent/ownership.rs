@@ -13,7 +13,9 @@ fn assign(
     let cell = map
         .get_mut(step.as_usize())
         .ok_or(WorkflowError::StepOutOfBounds { step })?;
-    if cell.is_some_and(|prior| prior != (owner, entry)) {
+    if cell.is_some_and(|prior| {
+        !super::scope_policy::same_lane(prior.0.get(), prior.1.get(), owner.get(), entry.get())
+    }) {
         return Err(WorkflowError::LoopRegionCrossing {
             control: owner,
             from: entry,
@@ -157,9 +159,11 @@ fn covered_join(
     super::concurrent_pair::validate_concurrent_pair(parts, group_step)?;
     let src = super::concurrent_pair::at(parts, group_step)?;
     let (_, join) = super::concurrent_lane_walk::entries(src)?;
-    Ok(join == node.id
-        && map.get(group_step.as_usize()) == Some(&None)
-        && seen.get(group_step.as_usize()).copied() == Some(true))
+    Ok(super::scope_policy::covered(
+        join == node.id,
+        map.get(group_step.as_usize()) == Some(&None),
+        seen.get(group_step.as_usize()).copied() == Some(true),
+    ))
 }
 
 fn coverage(parts: &WorkflowParts, map: &[LaneOwner], seen: &[bool]) -> Result<(), WorkflowError> {
