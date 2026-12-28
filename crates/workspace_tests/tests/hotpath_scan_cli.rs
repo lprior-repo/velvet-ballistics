@@ -275,7 +275,8 @@ fn allowances_match_the_full_path_and_only_the_named_token()
     )?;
     let expected = format!(
         "ClassifiedPath|hot|{rel}\nJustifiedException|IndexMap|{rel}|line=1\nViolationFound|HashMap|{rel}|line=1|HashMap IndexMap\n"
-    ) + &summary(1, 1, 1);
+    ) + "UnusedAllowance|HashMap|crates/vb_runtime/src/types.rs\n"
+        + &summary(1, 2, 1);
     assert_output(fixture.run()?, 2, &expected, "")?;
 
     Ok(())
@@ -332,7 +333,12 @@ fn exception_policy_preserves_prefix_only_metadata_and_outer_whitespace()
         "scripts/hotpath-scan.allow",
         b"  crates/a.rs|HashMap|owner=|reviewed_by=|test=|reason=  \n",
     )?;
-    assert_output(fixture.run()?, 0, &summary(0, 0, 0), "")?;
+    assert_output(
+        fixture.run()?,
+        2,
+        "UnusedAllowance|HashMap|crates/a.rs\nScanSummary|hot_roots=vb_core,vb_runtime,vb_storage,vb_ipc|classified=0|violations=1|justified=0\n",
+        "",
+    )?;
 
     Ok(())
 }
@@ -464,5 +470,33 @@ fn legacy_control_whitespace_is_trimmed_tokenized_and_collapsed()
     ) + &summary(2, 1, 1);
     assert_output(fixture.run()?, 2, &expected, "")?;
 
+    Ok(())
+}
+
+#[test]
+fn missing_src_root_fails_when_crate_directory_exists()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new("missing-root")?;
+    fs::create_dir(fixture.0.join("crates/vb_runtime"))?;
+    let output = fixture.run()?;
+    try_assert_eq!(output.status.code(), Some(1))?;
+    ensure!(String::from_utf8_lossy(&output.stderr).contains("HotpathScanInvalidPath:"))?;
+    Ok(())
+}
+
+#[test]
+fn unused_allowance_is_reported_and_fails()
+-> std::result::Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new("unused-allow")?;
+    let rel = "crates/vb_core/src/types.rs";
+    fixture.file(rel, b"HashMap")?;
+    fixture.file(
+        "scripts/hotpath-scan.allow",
+        format!("{rel}|IndexMap|owner=|reviewed_by=|test=|reason=\n").as_bytes(),
+    )?;
+    let expected = format!(
+        "ClassifiedPath|hot|{rel}\nViolationFound|HashMap|{rel}|line=1|HashMap\nUnusedAllowance|IndexMap|{rel}\n"
+    ) + &summary(1, 2, 0);
+    assert_output(fixture.run()?, 2, &expected, "")?;
     Ok(())
 }

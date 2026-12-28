@@ -45,12 +45,13 @@ impl<'a, W: Write> Scanner<'a, W> {
         ROOTS
             .iter()
             .map(|dir| root.join(dir))
-            .filter(|dir| dir.exists())
+            .filter(|dir| dir.is_dir())
             .try_for_each(|dir| {
                 walk::sources(&dir)?
                     .iter()
                     .try_for_each(|file| self.scan_file(root, file))
             })?;
+        ensure_roots_present(root)?;
         self.finish()
     }
 
@@ -97,6 +98,7 @@ impl<'a, W: Write> Scanner<'a, W> {
     ) -> Result<(), Failure> {
         let name = token.text();
         if self.allowed.contains(rel, token) {
+            self.allowed.mark_used(rel, token);
             increment(&mut self.justified)?;
             writeln!(self.out, "JustifiedException|{name}|{rel}|line={number}")?;
         } else {
@@ -115,16 +117,37 @@ impl<'a, W: Write> Scanner<'a, W> {
         self.violations
             .iter()
             .try_for_each(|line| writeln!(self.out, "{line}"))?;
+        let unused = self.allowed.unused();
+        unused.iter().try_for_each(|(path, token)| {
+            writeln!(self.out, "UnusedAllowance|{}|{path}", token.text())
+        })?;
+        let failures = self.violations.len().saturating_add(unused.len());
         writeln!(
             self.out,
             "ScanSummary|hot_roots=vb_core,vb_runtime,vb_storage,vb_ipc|classified={}|violations={}|justified={}",
             self.classified,
-            self.violations.len(),
+            failures,
             self.justified
         )?;
         self.out.flush()?;
-        Ok(if self.violations.is_empty() { 0 } else { 2 })
+        Ok(if failures == 0 { 0 } else { 2 })
     }
+}
+
+fn ensure_roots_present(root: &Path) -> Result<(), Failure> {
+    ROOTS.iter().try_for_each(|dir| {
+        let source_root = root.join(dir);
+        if source_root.is_dir() {
+            return Ok(());
+        }
+        let crate_dir = source_root
+            .parent()
+            .map_or_else(|| source_root.clone(), Path::to_path_buf);
+        if crate_dir.is_dir() {
+            return Err(Failure::InvalidPath(source_root));
+        }
+        Ok(())
+    })
 }
 
 fn is_cold(rel: &str) -> bool {

@@ -5,13 +5,35 @@ use std::path::Path;
 use super::{ALLOW_PATH, Failure, Rejection, Token, legacy_whitespace, normalized_lines};
 
 #[derive(Default)]
-pub(super) struct Allowances(BTreeSet<(String, Token)>);
+pub(super) struct Allowances(BTreeSet<(String, Token, bool)>);
 
 impl Allowances {
     pub(super) fn contains(&self, path: &str, token: Token) -> bool {
         self.0
             .iter()
-            .any(|(allowed, item)| allowed == path && *item == token)
+            .any(|(allowed, item, _)| allowed == path && *item == token)
+    }
+
+    pub(super) fn mark_used(&mut self, path: &str, token: Token) {
+        self.0 = self
+            .0
+            .iter()
+            .map(|(allowed, item, used)| {
+                if allowed == path && *item == token {
+                    (allowed.clone(), *item, true)
+                } else {
+                    (allowed.clone(), *item, *used)
+                }
+            })
+            .collect();
+    }
+
+    pub(super) fn unused(&self) -> Vec<(String, Token)> {
+        self.0
+            .iter()
+            .filter(|(_, _, used)| !*used)
+            .map(|(allowed, item, _)| (allowed.clone(), *item))
+            .collect()
     }
 }
 
@@ -40,7 +62,7 @@ fn parse(text: &str) -> Result<Allowances, Failure> {
         })
 }
 
-fn parse_fields(parts: &[&str], line: usize) -> Result<(String, Token), Failure> {
+fn parse_fields(parts: &[&str], line: usize) -> Result<(String, Token, bool), Failure> {
     let [path, token, owner, reviewed, test, reason] = parts else {
         return Err(Failure::Allow {
             line,
@@ -58,7 +80,7 @@ fn parse_fields(parts: &[&str], line: usize) -> Result<(String, Token), Failure>
         kind: Rejection::Token,
     })?;
     validate_metadata([owner, reviewed, test, reason], line)?;
-    Ok(((*path).to_owned(), token))
+    Ok(((*path).to_owned(), token, false))
 }
 
 fn validate_metadata(values: [&str; 4], line: usize) -> Result<(), Failure> {
