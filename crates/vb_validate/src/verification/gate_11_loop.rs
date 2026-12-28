@@ -1,29 +1,15 @@
 #![forbid(unsafe_code)]
-use super::kani_gate_08_accessor::workflow_parts_with_accessors;
-use crate::gates::validate_gate_11_loop_body_graph;
+
+use crate::gates::gate_11_spans::check_start_span;
 use vb_core::ids::{SlotIdx, StepIdx};
-use vb_core::workflow::{CompiledNodeKind as Kind, node};
+use vb_core::workflow::CompiledNodeKind as Kind;
 
 // Four nodes give two valid interior targets as well as the boundary.
 // Symbolic IDs include backward, equal, forward and out-of-range edges.
 fn check(kind: Kind, body: StepIdx, done: StepIdx) {
-    let mut parts = workflow_parts_with_accessors(Box::new([]), 2, 0);
-    parts.nodes = Box::new([
-        node(StepIdx::ZERO, kind, None, None),
-        node(StepIdx::new(1), Kind::Nop, None, None),
-        node(StepIdx::new(2), Kind::Nop, None, None),
-        node(
-            StepIdx::new(3),
-            Kind::Finish {
-                result: SlotIdx::ZERO,
-            },
-            None,
-            None,
-        ),
-    ]);
     let valid = body.get() > 0 && body.get() < done.get() && done.get() < 4;
-    assert_eq!(validate_gate_11_loop_body_graph(&parts).is_ok(), valid);
-    std::mem::forget(parts);
+    assert_eq!(check_start_span(0, &kind, 4).is_ok(), valid);
+    std::mem::forget(kind);
 }
 #[kani::proof]
 fn kani_gate_11_foreach_body_well_formed() {
