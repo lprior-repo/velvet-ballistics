@@ -2,6 +2,19 @@ use serde_json::{Map, Value};
 
 pub(super) fn commands() -> Value {
     Value::Object(Map::from_iter([
+        command("ai-context", run_id_db_command("AI context")),
+        command(
+            "status",
+            serde_json::json!({"summary": "Runtime status", "flags": output_flags()}),
+        ),
+        command(
+            "system",
+            serde_json::json!({"summary": "System status", "flags": output_flags()}),
+        ),
+        command(
+            "action",
+            serde_json::json!({"summary": "Action registry", "flags": output_flags()}),
+        ),
         command(
             "agent-context",
             serde_json::json!({
@@ -158,6 +171,14 @@ pub(super) fn commands() -> Value {
             }),
         ),
         command("incident", run_id_db_command("Failure")),
+        command(
+            "cancel",
+            serde_json::json!({
+                "summary": "Cancel run",
+                "positionals": ["run_id"],
+                "flags": {"--db": {"type": "path", "required": true}, "--reason": {"type": "string"}, "--emit": output_emit_flag()}
+            }),
+        ),
         command(
             "submit",
             serde_json::json!({
