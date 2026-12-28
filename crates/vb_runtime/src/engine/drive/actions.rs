@@ -52,7 +52,7 @@ pub(crate) fn emit_slot_evidence(
 }
 
 fn skips_slot_evidence(node: &CompiledNode) -> bool {
-    !super::evidence_route::local(
+    !crate::engine::drive::evidence_route::local(
         matches!(node.kind, CompiledNodeKind::Do { .. }),
         matches!(node.kind, CompiledNodeKind::Ask { .. }),
     )
