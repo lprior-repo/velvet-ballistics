@@ -563,6 +563,9 @@ vb_validate	gates::gate_08_projection::kani_gate_08_arbitrary_parts_valid_access
 vb_validate	gates::gate_08_projection::kani_gate_08_valid_zero_accessors_pass	0.293	no	default
 vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	7.324	no	default
 vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	15.476	no	default
+vb_validate	verification::gate_09_slots::kani_gate_09_error_slot_bounds	1.227	no	default
+vb_validate	verification::gate_09_slots::kani_gate_09_no_ub	29.276	no	default
+vb_validate	verification::gate_09_slots::kani_gate_09_output_bounds	1.153	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	3.116	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_do_to_contract	16.684	no	default
 vb_validate	verification::kani_capability::capability_name_length_boundary_is_ordered	0.457	no	default
