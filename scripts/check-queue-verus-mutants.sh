@@ -501,6 +501,12 @@ caller_mutant vb_storage/src/recovery/types/cannot_resume.rs 'Some(class) => pri
     'Some(_) => "resumable"' unsupported_reason 'a refused run is called resumable'
 caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'artifact.verification.digest == artifact.digest,' \
     'true,' verify_admission_digest 'the stored proof is not compared'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'validate_envelope_digest(&artifact).map_err(map_artifact_envelope_error)?;' \
+    'let _ = validate_envelope_digest(&artifact);' route_admission 'a mismatching envelope reaches admission'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'verify_stored_artifact(store, artifact, Some(policy))' \
+    'verify_stored_artifact(store, artifact, None)' verify_admission_artifact 'stored proof ignores runtime policy'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'verify_certificate_floor(&artifact, artifact_digest, required_at_least)?;' \
+    'let _ = verify_certificate_floor(&artifact, artifact_digest, required_at_least);' admit_artifact_run_with_certificate_floor 'a stale certificate is admitted'
 caller_mutant vb_storage/src/recovery/retry_authority.rs 'same_ticket: *ticket == previous,' 'same_ticket: true,' \
     row 'any completion ends the invocation'
 caller_mutant vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
