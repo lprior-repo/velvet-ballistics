@@ -5,10 +5,13 @@ use vstd::prelude::*;
 
 verus! {
 
-pub fn unfenced_accepts(fenced: bool) -> (out: bool)
-    ensures out == !fenced,
+pub fn prepare_schedule_decision(register_timer: bool, ask: bool) -> (out: awaiting_kernel::AwaitingScheduleDecision)
+    ensures
+        out.deadline == register_timer,
+        out.boundary == ask,
+        out.timer == register_timer,
 {
-    awaiting_kernel::require_unfenced(fenced)
+    awaiting_kernel::prepare_awaiting_schedule(register_timer, ask)
 }
 
 } // verus!

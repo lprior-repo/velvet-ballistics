@@ -68,18 +68,23 @@ impl Shard {
         register_timer: bool,
         journal_events: &mut Vec<RuntimeJournalEvent>,
     ) -> RuntimeResult<(Option<PendingTimer>, Option<vb_storage::EventSeq>)> {
-        if !register_timer && kind != PendingTimerKind::Ask {
+        let ask = kind == PendingTimerKind::Ask;
+        if !register_timer && !ask {
             return Ok((None, None));
         }
-        if register_timer && let Some(deadline) = self.awaiting_deadline_event(run, state, step) {
+        let decision = crate::shard::awaiting_kernel::prepare_awaiting_schedule(
+            register_timer,
+            ask,
+        );
+        if decision.deadline && let Some(deadline) = self.awaiting_deadline_event(run, state, step) {
             Self::push_drive_journal_event(journal_events, deadline)?;
         }
-        let boundary_seq = if kind == PendingTimerKind::Ask {
+        let boundary_seq = if decision.boundary {
             Some(self.ask_boundary_sequence(run, journal_events.len())?)
         } else {
             None
         };
-        let timer = if register_timer {
+        let timer = if decision.timer {
             let generation = self.scheduled_timer_generation(run, journal_events.len())?;
             Some(self.pending_timer_for_awaiting(state, step, kind, generation))
         } else {
