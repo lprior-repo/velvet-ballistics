@@ -92,6 +92,8 @@ vb_core	kani::kani_registry_category::harnesses::kani_registry_category_match	92
 vb_core	kani::kani_registry_category::harnesses::kani_registry_schema_low_byte_nonzero	0.649	no	default
 vb_core	kani::kani_reverse_lookup::harnesses::kani_reverse_lookup	0.727	no	default
 vb_core	kani::kani_reverse_lookup::harnesses::kani_reverse_lookup_returns_none_outside	0.026	no	default
+vb_core	kani::kani_serde_roundtrip::harnesses::kani_serde_rejects_unknown	0.017	no	default
+vb_core	kani::kani_serde_roundtrip::harnesses::kani_serde_roundtrip	0.021	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_new_unchanged	0.034	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_error_carries_operands	0.044	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_is_empty_consistent	0.066	no	default

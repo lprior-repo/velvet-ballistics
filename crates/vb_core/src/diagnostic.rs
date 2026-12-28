@@ -854,9 +854,24 @@ impl FromStr for SymbolicCode {
     }
 }
 
+impl SymbolicCode {
+    // Resolve borrowed wire input to its canonical static spelling. The
+    // serializer and visitor must agree even when the input is not static.
+    pub(crate) const fn from_wire_name(value: &str) -> Option<Self> {
+        let mut entries = CODE_REGISTRY;
+        while let [entry, tail @ ..] = entries {
+            if same_name(entry.symbolic, value) {
+                return Some(Self(entry.symbolic));
+            }
+            entries = tail;
+        }
+        None
+    }
+}
+
 impl Serialize for SymbolicCode {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(serializer)
+        self.as_str().serialize(serializer)
     }
 }
 
@@ -872,12 +887,8 @@ impl<'de> Deserialize<'de> for SymbolicCode {
             }
 
             fn visit_str<E: de::Error>(self, value: &str) -> Result<SymbolicCode, E> {
-                for entry in CODE_REGISTRY {
-                    if entry.symbolic == value {
-                        return Ok(SymbolicCode(entry.symbolic));
-                    }
-                }
-                Err(E::invalid_value(serde::de::Unexpected::Str(value), &self))
+                SymbolicCode::from_wire_name(value)
+                    .ok_or_else(|| E::invalid_value(serde::de::Unexpected::Str(value), &self))
             }
         }
 

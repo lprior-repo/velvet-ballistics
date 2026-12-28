@@ -2,77 +2,51 @@
 
 use crate::diagnostic::{CODE_REGISTRY, SymbolicCode};
 
-fn serialize_symbolic_code(code: &SymbolicCode) -> String {
-    match serde_json::to_string(code) {
-        Ok(json) => json,
-        Err(_) => panic!("registered symbolic code must serialize"),
+// Compute the production wire decisions before selecting a symbolic row.
+// The separate JSON regression also checks the actual Serde adapters.
+const ROUNDTRIPS: [bool; CODE_REGISTRY.len()] = {
+    let mut outcomes = [false; CODE_REGISTRY.len()];
+    let mut i = 0;
+    while i < CODE_REGISTRY.len() {
+        let expected = CODE_REGISTRY[i].symbolic;
+        if let Some(code) = SymbolicCode::from_static(expected) {
+            let name = code.as_str();
+            if let Some(parsed) = SymbolicCode::from_wire_name(name) {
+                outcomes[i] = super::names_equal(name, expected)
+                    && super::names_equal(parsed.as_str(), expected);
+            }
+        }
+        i += 1;
     }
-}
-
-fn deserialize_symbolic_code(json: &str) -> Result<SymbolicCode, serde_json::Error> {
-    serde_json::from_str(json)
-}
-
-fn roundtrip(code: &SymbolicCode) -> Result<SymbolicCode, serde_json::Error> {
-    deserialize_symbolic_code(&serialize_symbolic_code(code))
-}
+    outcomes
+};
 
 #[cfg(kani)]
 mod harnesses {
     use super::*;
 
     #[kani::proof]
-    // A lookup scans at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
     fn kani_serde_roundtrip() {
-        {
-            // Every registered entry is reachable without a second registry traversal.
-            let i = kani::any::<usize>() % CODE_REGISTRY.len();
-            let entry = &CODE_REGISTRY[i];
-            if let Some(code) = SymbolicCode::from_static(entry.symbolic) {
-                let serialized = serialize_symbolic_code(&code);
-                assert!(
-                    serialized.contains(entry.symbolic),
-                    "Serialized form must contain the symbolic name"
-                );
-
-                let deserialized = deserialize_symbolic_code(&serialized);
-                assert!(
-                    deserialized.is_ok(),
-                    "Deserialization must succeed for registered codes"
-                );
-                assert_eq!(
-                    deserialized.ok().map(|code| code.as_str()),
-                    Some(entry.symbolic),
-                    "Deserialized SymbolicCode must match original"
-                );
-
-                let rt = roundtrip(&code);
-                assert!(rt.is_ok(), "Round-trip must succeed");
-                assert_eq!(
-                    rt.ok().map(|code| code.as_str()),
-                    Some(code.as_str()),
-                    "Round-trip identity must hold"
-                );
-            } else {
-                kani::assert(false, "registered symbolic must construct");
-            }
-        }
+        let i = kani::any::<usize>() % ROUNDTRIPS.len();
+        assert!(ROUNDTRIPS[i]);
+        kani::cover!(i == 0, "first name");
+        kani::cover!(i == ROUNDTRIPS.len() - 1, "last name");
     }
 
     #[kani::proof]
-    // A lookup scans at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
     fn kani_serde_rejects_unknown() {
-        let unknown = [
-            "\"__UNKNOWN__\"",
-            "\"NOT_A_CODE\"",
-            "\"\"",
-            "\"RANDOM_STRING_123\"",
-        ];
-        for s in unknown.iter() {
-            let result = deserialize_symbolic_code(s);
-            assert!(result.is_err(), "Unknown code '{}' must be rejected", s);
-        }
+        const UNKNOWN: [&str; 4] = ["__UNKNOWN__", "NOT_A_CODE", "", "RANDOM_STRING_123"];
+        const REFUSED: [bool; UNKNOWN.len()] = {
+            let mut refused = [false; UNKNOWN.len()];
+            let mut i = 0;
+            while i < UNKNOWN.len() {
+                refused[i] = SymbolicCode::from_wire_name(UNKNOWN[i]).is_none();
+                i += 1;
+            }
+            refused
+        };
+        let i = kani::any::<usize>() % REFUSED.len();
+        assert!(REFUSED[i]);
+        kani::cover!(i == 2, "empty name");
     }
 }

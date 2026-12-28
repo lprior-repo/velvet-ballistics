@@ -518,3 +518,19 @@ mod tests {
         );
     }
 }
+
+#[test]
+fn symbolic_names_serde_wire_contract() -> Result<(), serde_json::Error> {
+    use crate::diagnostic::{CODE_REGISTRY, SymbolicCode};
+    for entry in CODE_REGISTRY {
+        let encoded = serde_json::to_string(entry.symbolic)?;
+        let code: SymbolicCode = serde_json::from_str(&encoded)?;
+        assert_eq!(code.as_str(), entry.symbolic);
+        assert_eq!(Some(code), SymbolicCode::from_static(entry.symbolic));
+        assert_eq!(serde_json::to_string(&code)?, encoded);
+    }
+    for unknown in ["__UNKNOWN__", "NOT_A_CODE", "", "RANDOM_STRING_123"] {
+        assert!(serde_json::from_str::<SymbolicCode>(&serde_json::to_string(unknown)?).is_err());
+    }
+    Ok(())
+}
