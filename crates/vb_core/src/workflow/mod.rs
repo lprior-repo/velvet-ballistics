@@ -43,6 +43,7 @@ mod concurrent_group_frame_bound;
 mod concurrent_peaks;
 mod ir_profile;
 mod plan_successors;
+mod profile_policy;
 mod step_edge;
 pub(crate) use compiled::resolved_error_slot;
 pub use compiled::{
@@ -83,10 +84,10 @@ pub use input_slot::{
 };
 
 mod lane_order;
-mod peak_policy;
-mod loop_policy;
 mod lifecycle;
 mod lifecycle_policy;
+mod loop_policy;
+mod peak_policy;
 pub use lifecycle::{LifecycleCommand, LifecycleState, RunState, check_lifecycle_transition};
 
 pub(crate) mod loop_regions;

@@ -49,7 +49,7 @@ pub fn validate_slot_flow(parts: &WorkflowParts) -> FlowResult<()> {
     if parts
         .nodes
         .iter()
-        .any(|node| matches!(node.kind, super::concurrent_bootstrap::kinds!()))
+        .any(|node| super::ir_profile::is_concurrent(&node.kind))
     {
         return concurrent::validate(parts);
     }
