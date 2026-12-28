@@ -563,6 +563,11 @@ SPECIFICATION Spec
 INVARIANTS TypeOK FlushBoundary TickBetweenFlushes
 CFG
 
+check_model PrepareRuntime 9 4 velvet_ballistics/tests/fixtures/prepare_runtime.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK KeepAvailable OnlyRequestedAndPresent
+CFG
+
 check_model StartupIsolation 24938 13310 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS Runs = {r1, r2, r3} Places = 1 WaitLimit = 1 Rule = "new"
@@ -890,6 +895,8 @@ check_mutant() (
 
 check_mutant ServeTurn FlushBoundary 'skip final batch' 's/OTHER -> 65/OTHER -> 64/'
 check_mutant ServeTurn TickBetweenFlushes 'tick despite first refusal' 's/THEN 1 ELSE 0/THEN 0 ELSE 0/'
+check_mutant PrepareRuntime KeepAvailable 'forget earlier workflow names' 's/installed \\cup ({name}/({name}/'
+check_mutant PrepareRuntime OnlyRequestedAndPresent 'install absent requirements' 's/({name} \\cap {"present"})/{name}/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
