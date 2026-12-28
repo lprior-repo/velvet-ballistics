@@ -84,16 +84,16 @@ pub use input_slot::{
 };
 
 mod lane_order;
-mod schema_policy;
-mod secret_policy;
-mod pair_policy;
-mod stack_policy;
 mod lifecycle;
 mod lifecycle_policy;
 mod loop_policy;
+mod pair_policy;
 mod peak_policy;
+mod schema_policy;
 mod scope_policy;
+mod secret_policy;
 mod source_policy;
+mod stack_policy;
 mod target_policy;
 pub use lifecycle::{LifecycleCommand, LifecycleState, RunState, check_lifecycle_transition};
 
