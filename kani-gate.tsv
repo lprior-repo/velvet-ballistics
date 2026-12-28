@@ -266,7 +266,7 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_nop	24.651	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_wait_event	24.669	yes	default
 vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::cases::two_wait_until::kani_harness_whole_workflow_budget_compute_two_wait_until_wait_until	25.98	yes	default
-vb_core	kani_workflow_budget_harnesses::kani_harness_boundedness_policy_validate	200.13	no	default
+vb_core	kani_workflow_budget_harnesses::kani_harness_boundedness_policy_validate	3.805	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_fits_within_exact	4.786	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_step_budget_consume	1.694	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_try_add_budget_no_overflow	8.568	no	default
