@@ -199,7 +199,7 @@ fn refused_trim_preserves_run_header_and_snapshot() -> crate::test_assertions::T
 }
 
 #[test]
-fn trim_all_eligible_runs_skips_runs_without_snapshots() -> crate::test_assertions::TestResult {
+fn trim_diagnostic_blocks_runs_without_snapshots() -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run_a = RunId::new(500);
     let run_b = RunId::new(600);
@@ -222,16 +222,21 @@ fn trim_all_eligible_runs_skips_runs_without_snapshots() -> crate::test_assertio
     };
     journal.put_snapshot(&snapshot_a)?;
 
-    let results = journal.trim_all_eligible_runs(TrimPolicy::default())?;
+    let diagnostic = journal.trim_eligibility_diagnostic(TrimPolicy::default())?;
 
     check_assert_eq!(
-        results,
-        vec![TrimmedRunResult {
-            run: run_a,
-            deleted_count: 0,
-            cutoff_seq: EventSeq::ZERO,
-            status: TrimStatus::NoOp,
-        }]
+        diagnostic.runs,
+        vec![
+            TrimEligibility::Eligible {
+                run: run_a,
+                safe_point: EventSeq::ZERO,
+                events_trimmable: 0,
+            },
+            TrimEligibility::Blocked {
+                run: run_b,
+                blocker: TrimBlocker::NoDurableSnapshot,
+            },
+        ]
     );
     check_assert_eq!(journal.events_for_run_full(run_a)?, events_a);
     check_assert_eq!(journal.events_for_run_full(run_b)?, events_b);

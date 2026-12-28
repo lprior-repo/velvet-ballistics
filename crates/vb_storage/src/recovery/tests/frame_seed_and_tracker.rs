@@ -247,6 +247,7 @@ fn summarize_events(events: &[JournalEvent]) -> ReplaySummary {
                 JournalEvent::RunFailedEvent { .. } => {
                     summary.terminal = Some(TerminalSummary::Failed);
                 }
+                JournalEvent::SuspensionDeadlineEvent { .. } => {}
                 JournalEvent::RunAdmission { .. }
                 | JournalEvent::RunAdmissionBudget { .. }
                 | JournalEvent::RetryCheckpoint { .. }

@@ -285,6 +285,7 @@ fn attempt_is_not_the_run_attempt(event: &E) -> bool {
         event,
         E::ActionFailedEvent { .. }
             | E::WaitScheduledEvent { .. }
+            | E::SuspensionDeadlineEvent { .. }
             | E::WaitResolvedEvent { .. }
             | E::AskScheduledEvent { .. }
             | E::AskAnsweredEvent { .. }
@@ -367,6 +368,7 @@ fn accounting_neutral(event: &E) -> bool {
             | E::GateDecisionEvent { .. }
             | E::GateDecisionBoundEvent { .. }
             | E::RunResumed { .. }
+            | E::SuspensionDeadlineEvent { .. }
             | E::SlotWrittenEvent { .. }
     )
 }

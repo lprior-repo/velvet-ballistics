@@ -3,7 +3,7 @@ EXTENDS Naturals, Sequences
 
 \* Mapping onto StrictTimerRecovery on the shared subset (its journal length
 \* -> this module's durable phase / live frame (pc, charged)):
-\*   9 -> W1 (1,2); 10 -> R1 (2,2); 12 -> W2 (2,3); 13 -> R2 (3,3); 16 -> Done (3,4)
+\*   10 -> W1 (1,2); 11 -> R1 (2,2); 14 -> W2 (2,3); 15 -> R2 (3,3); 18 -> Done (3,4)
 \* Strict `charged` = `executed`; Strict `Cold(h)` = Rec(journal) here. The
 \* inclusion of Strict's reachable states is argued, not mechanically checked.
 \*
@@ -14,6 +14,8 @@ EXTENDS Naturals, Sequences
 \* fires, cancellation, clocks, migration. The token of a wait is its schedule's
 \* generation, re-derived by recovery, so "first" and "second" are stable names.
 \* (A7) the harness pins all deadlines to "now".
+\* (A8) "S1" and "S2" stand for a schedule and the deadline row before it, one batch.
+\* Real clocks and restarts of a pending deadline are checked in tla/WaitDeadline.
 
 CONSTANTS MaxReopen, MaxArm, QueueBound, MaxSubmit
 

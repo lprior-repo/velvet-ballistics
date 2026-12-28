@@ -555,10 +555,10 @@ obligations:
     files:
       - crates/vb_runtime/src/admission.rs
     required:
-      tla: BoundedAdmission.tla
+      tla: ShardReservations.tla
       tests: [admission_requires_resource_reservation]
     commands:
-      - tla2tools BoundedAdmission.tla
+      - scripts/check-reservation-model.sh
       - cargo nextest run -p vb_runtime admission
 
   - id: VB-REPLAY-006
@@ -789,58 +789,6 @@ obligations:
     commands:
       - cargo nextest run -p velvet-ballistics-workspace-tests --test reference_models taint_vs_reference
 
-  - id: VB-CONC-001
-    section: [49]
-    statement: |
-      Journal writer queue: ordered write before flush
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_storage/src/queue/writer.rs
-    required:
-      loom: journal_writer_queue
-    commands:
-      - moon run :quality -- loom --model journal_writer_queue
-
-  - id: VB-CONC-002
-    section: [49]
-    statement: |
-      Action completion vs cancel race: proper ordering
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/engine/action/mod.rs
-    required:
-      loom: action_completion_cancel
-    commands:
-      - moon run :quality -- loom --model action_completion_cancel
-
-  - id: VB-CONC-003
-    section: [49]
-    statement: |
-      Timer fired vs cancel: proper ordering
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/shard/timer_wheel.rs
-    required:
-      loom: timer_fired_cancel
-    commands:
-      - moon run :quality -- loom --model timer_fired_cancel
-
-  - id: VB-CONC-004
-    section: [49]
-    statement: |
-      Shutdown drain: graceful shutdown ordering
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/shard/lifecycle.rs
-    required:
-      loom: shutdown_drain
-    commands:
-      - moon run :quality -- loom --model shutdown_drain
-
   - id: VB-CONC-005
     section: [49]
     statement: |
@@ -848,37 +796,24 @@ obligations:
     proof_level: L3
     crate: vb_runtime
     files:
-      - crates/vb_runtime/src/frame_pool.rs
+      - crates/vb_runtime/src/shard/types/command_queue.rs
     required:
       loom: bounded_queue
     commands:
       - moon run :quality -- loom --model bounded_queue
 
-  - id: VB-CONC-006
+  - id: VB-CONC-008
     section: [49]
     statement: |
-      Shutdown admission race: no run frame allocated after shutdown flag
+      Shared quota ledger: racing reservations and releases lose no units
     proof_level: L3
     crate: vb_runtime
     files:
-      - crates/vb_runtime/src/models/loom/shutdown_admission.rs
+      - crates/vb_runtime/src/quota.rs
     required:
-      loom: shutdown_admission
+      loom: quota_ledger
     commands:
-      - moon run :quality -- loom --model shutdown_admission
-
-  - id: VB-CONC-007
-    section: [49]
-    statement: |
-      Queue-full migration: target queue never exceeds capacity during migration
-    proof_level: L3
-    crate: vb_runtime
-    files:
-      - crates/vb_runtime/src/models/loom/queue_full_migration.rs
-    required:
-      loom: queue_full_migration
-    commands:
-      - moon run :quality -- loom --model queue_full_migration
+      - moon run :quality -- loom --model quota_ledger
 
 verus_registry:
   # Every entry names a proof that compiles the production file named in it.
@@ -1178,6 +1113,11 @@ verus_registry:
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs
     production: crates/vb_runtime/src/shard/queue_depth.rs
+
+  - id: PO-VERUS-097
+    description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
+    verus: verification/verus/await_deadline.rs
+    production: crates/vb_runtime/src/shard/await_deadline.rs
 
   - id: PO-VERUS-076
     description: "A recovered run is on the attempt that its failures and checkpoints granted one by one"

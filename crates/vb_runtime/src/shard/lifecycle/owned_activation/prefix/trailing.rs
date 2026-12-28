@@ -5,6 +5,7 @@ pub(super) struct TrailingPrefix {
     pub(super) origin: Option<u64>,
     pub(super) tenant: Option<vb_core::ids::TenantId>,
     compatibility_seen: bool,
+    budgeted: bool,
 }
 
 pub(super) fn parse(
@@ -17,6 +18,7 @@ pub(super) fn parse(
         origin: None,
         tenant: None,
         compatibility_seen: false,
+        budgeted,
     };
     for event in events {
         prefix.apply(run, event)?;
@@ -60,7 +62,7 @@ impl TrailingPrefix {
         seq: EventSeq,
     ) -> RuntimeResult<()> {
         self.validate_identity(run, event_run, seq)?;
-        if self.compatibility_seen {
+        if self.origin.is_some() || self.compatibility_seen {
             return Err(identity::mismatch());
         }
         self.compatibility_seen = true;
@@ -75,7 +77,7 @@ impl TrailingPrefix {
         tenant: vb_core::ids::TenantId,
     ) -> RuntimeResult<()> {
         self.validate_identity(run, event_run, seq)?;
-        if self.tenant.replace(tenant).is_some() {
+        if self.origin.is_some() || self.tenant.replace(tenant).is_some() {
             return Err(identity::mismatch());
         }
         Ok(())
@@ -89,7 +91,7 @@ impl TrailingPrefix {
         origin: u64,
     ) -> RuntimeResult<()> {
         self.validate_identity(run, event_run, seq)?;
-        if self.origin.replace(origin).is_some() {
+        if !self.budgeted || self.origin.replace(origin).is_some() {
             return Err(identity::mismatch());
         }
         Ok(())

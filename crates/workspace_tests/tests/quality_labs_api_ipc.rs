@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use vb_core::{CompiledWorkflow, RunId, RuntimePolicy, SlotValue, WorkflowDigest};
-use vb_ipc::server::dispatch::{dispatch_command_with_resolver, serve_ipc_with_resolver};
+use vb_ipc::server::dispatch::dispatch_command_with_resolver;
 use vb_ipc::server::trace::trace_event_kind;
 use vb_ipc::server::{IpcResponse, IpcServer, WorkflowResolutionError, WorkflowResolver};
 use vb_ipc::{IpcCommand, IpcFrameHeader, IpcPayload, IpcTraceEvent, SubmitRunPayload};
@@ -140,8 +140,7 @@ fn over_socket(
         .checked_add(1 << 20)
         .ok_or("response bound overflow")?;
     for _ in 0..256 {
-        ensure!(serve_ipc_with_resolver(
-            &mut server,
+        ensure!(server.poll_once_with_resolver(
             runtime,
             Some(Duration::from_millis(1)),
             Some(&mut *resolver),

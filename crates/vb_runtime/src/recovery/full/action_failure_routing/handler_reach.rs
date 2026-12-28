@@ -22,6 +22,8 @@ pub(super) enum Stage {
     HandlerBegan,
     WrapperDone,
     WorkBegan,
+    /// The deadline of a timed ask goes in front of its question.
+    Timed,
     /// The question of the step that does the work is open.
     Asking,
 }
@@ -38,6 +40,9 @@ pub(super) enum Row {
     Succeeded {
         step: u16,
         fits: bool,
+    },
+    Timed {
+        step: u16,
     },
     /// `fits`: the plan makes the step an ask, and this is its first question.
     Asked {
@@ -59,7 +64,11 @@ pub(super) enum Row {
             if route.wrapped && step == route.handler { Some(Stage::WrapperDone) } else { None },
         (Stage::HandlerBegan, Row::Asked { step, fits: true }) =>
             if !route.wrapped && step == route.work { Some(Stage::Asking) } else { None },
-        (Stage::WorkBegan, Row::Asked { step, fits: true }) =>
+        (Stage::HandlerBegan, Row::Timed { step }) =>
+            if !route.wrapped && step == route.work { Some(Stage::Timed) } else { None },
+        (Stage::WorkBegan, Row::Timed { step }) =>
+            if step == route.work { Some(Stage::Timed) } else { None },
+        (Stage::WorkBegan | Stage::Timed, Row::Asked { step, fits: true }) =>
             if step == route.work { Some(Stage::Asking) } else { None },
         _ => None,
     },
@@ -78,7 +87,13 @@ pub(super) const fn next_stage(route: Route, stage: Stage, row: Row) -> Option<S
         (Stage::HandlerBegan, Row::Asked { step, fits: true }) => {
             (!route.wrapped && step == route.work, Stage::Asking)
         }
-        (Stage::WorkBegan, Row::Asked { step, fits: true }) => (step == route.work, Stage::Asking),
+        (Stage::HandlerBegan, Row::Timed { step }) => {
+            (!route.wrapped && step == route.work, Stage::Timed)
+        }
+        (Stage::WorkBegan, Row::Timed { step }) => (step == route.work, Stage::Timed),
+        (Stage::WorkBegan | Stage::Timed, Row::Asked { step, fits: true }) => {
+            (step == route.work, Stage::Asking)
+        }
         _ => return None,
     };
     if expected { Some(next) } else { None }
@@ -108,6 +123,6 @@ pub(super) const fn goes_on_with(route: Route, stage: Stage, stands_there: bool)
     match stage {
         Stage::Failed if !stands_there => None,
         Stage::Failed | Stage::HandlerBegan => Some(route.handler),
-        Stage::WrapperDone | Stage::WorkBegan | Stage::Asking => Some(route.work),
+        Stage::WrapperDone | Stage::WorkBegan | Stage::Timed | Stage::Asking => Some(route.work),
     }
 }

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::{env, fs};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-const ROWS: [&str; 16] = [
+const ROWS: [&str; 18] = [
     "Accepted",
     "Admission",
     "Compatibility",
@@ -16,9 +16,11 @@ const ROWS: [&str; 16] = [
     "Slot0",
     "Success0",
     "Start1",
+    "Deadline1",
     "Schedule1",
     "Resolved1",
     "Start2",
+    "Deadline2",
     "Schedule2",
     "Resolved2",
     "Start3",
@@ -95,14 +97,14 @@ fn parse_state(text: &str) -> Result<State> {
         .and_then(|s| s.strip_suffix("\\\""))
         .ok_or("bad label")?;
     let (length, pc, charged, token) = match label {
-        "Init" | "R1" => (9, 1, 2, 9),
-        "XG" => (10, 2, 2, 0),
-        "R2" | "F2" | "S2" => (12, 2, 3, 12),
-        "XH" => (13, 3, 3, 0),
-        "R0" | "F0" | "S0" => (16, 3, 4, 0),
+        "Init" | "R1" => (10, 1, 2, 10),
+        "XG" => (11, 2, 2, 0),
+        "R2" | "F2" | "S2" => (14, 2, 3, 14),
+        "XH" => (15, 3, 3, 0),
+        "R0" | "F0" | "S0" => (18, 3, 4, 0),
         _ => return Err("unknown transition".into()),
     };
-    let done = if length == 16 { "TRUE" } else { "FALSE" };
+    let done = if length == 18 { "TRUE" } else { "FALSE" };
     let live = format!("[pc |-> {pc}, charged |-> {charged}, token |-> {token}, done |-> {done}]");
     if take("live")? != live
         || take("paused")?

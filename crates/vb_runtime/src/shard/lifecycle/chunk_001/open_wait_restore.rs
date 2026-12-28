@@ -95,7 +95,7 @@ impl Shard {
         let Some(timer) = boundary.waiting_timer() else {
             return Ok(false);
         };
-        self.restore_recovered_timer_boundary(run, timer, PendingTimerKind::Wait)?;
+        self.restore_recovered_timer(run, timer, PendingTimerKind::Wait)?;
         self.apply(run, RuntimeEvent::AwaitTimer)?;
         Ok(true)
     }
@@ -108,7 +108,7 @@ impl Shard {
         let Some(ask) = boundary.timed_ask() else {
             return Ok(false);
         };
-        self.restore_recovered_timer_boundary(run, ask, PendingTimerKind::Ask)?;
+        self.restore_recovered_timer(run, ask, PendingTimerKind::Ask)?;
         self.record_pending_ask_authority(run, ask.step(), ask.boundary_seq());
         self.apply(run, RuntimeEvent::AwaitTimer)?;
         Ok(true)

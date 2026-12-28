@@ -91,9 +91,8 @@ proptest! {
     ) {
         let hash_byte = event.as_bytes().first().copied().unwrap_or(0)
             .wrapping_add(timeout.as_bytes().first().copied().unwrap_or(0));
-        let (event, timeout) = match hash_byte.checked_rem(3).unwrap_or(0) {
+        let (event, timeout) = match hash_byte.checked_rem(2).unwrap_or(0) {
             0 => (None, Some(timeout)),
-            1 => (Some(event), None),
             _ => (Some(event), Some(timeout)),
         };
 
@@ -142,28 +141,15 @@ fn wait_slot_strategy() -> impl Strategy<Value = String> {
 }
 
 fn wait_field_strategy() -> impl Strategy<Value = (Option<String>, Option<String>)> {
-    (
-        wait_slot_strategy(),
-        wait_slot_strategy(),
-        any::<u8>(),
-        any::<u8>(),
-    )
-        .prop_map(|(e, t, eb, tb)| {
-            let event = if eb.checked_rem(3).unwrap_or(0) == 0 {
-                None
-            } else {
-                Some(e)
-            };
-            let timeout = if tb.checked_rem(3).unwrap_or(0) == 0 {
-                None
-            } else {
-                Some(t)
-            };
-            (event, timeout)
-        })
-        .prop_filter("at least one wait field must be Some", |(e, t)| {
-            e.is_some() || t.is_some()
-        })
+    (wait_slot_strategy(), wait_slot_strategy(), any::<u8>()).prop_map(|(e, t, eb)| {
+        let event = if eb.checked_rem(3).unwrap_or(0) == 0 {
+            None
+        } else {
+            Some(e)
+        };
+        // An event without a timeout does not compile.
+        (event, Some(t))
+    })
 }
 
 fn make_legal_wait_shape(event: &str, timeout: &str) -> (Option<String>, Option<String>) {
@@ -173,9 +159,8 @@ fn make_legal_wait_shape(event: &str, timeout: &str) -> (Option<String>, Option<
         .copied()
         .unwrap_or(0)
         .wrapping_add(timeout.as_bytes().first().copied().unwrap_or(0));
-    match hash_byte.checked_rem(3).unwrap_or(0) {
+    match hash_byte.checked_rem(2).unwrap_or(0) {
         0 => (None, Some(timeout.to_string())),
-        1 => (Some(event.to_string()), None),
         _ => (Some(event.to_string()), Some(timeout.to_string())),
     }
 }
@@ -352,7 +337,7 @@ fn wait_until_timeout_change_produces_distinct_digest_through_compile_source_whe
 }
 
 #[test]
-fn wait_until_vs_wait_event_produce_distinct_digests_through_compile_source_when_shapes_differ()
+fn wait_until_vs_wait_event_produce_distinct_source_digests_when_shapes_differ()
 -> Result<(), String> {
     let steps_until = "  - id: wait_a\n    wait:\n      timeout: \"5\"\n  - id: done\n    finish:\n      result: 0\n";
     let steps_event = "  - id: wait_a\n    wait:\n      event: \"5\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -360,12 +345,10 @@ fn wait_until_vs_wait_event_produce_distinct_digests_through_compile_source_when
     let source_until = parse_source(&workflow_yaml(steps_until))?;
     let source_event = parse_source(&workflow_yaml(steps_event))?;
 
-    let digest_until = compile_source(&source_until)
-        .map_err(|errors| format!("compile until failed: {}", format_compile_errors(&errors)))?
-        .digest();
-    let digest_event = compile_source(&source_event)
-        .map_err(|errors| format!("compile event failed: {}", format_compile_errors(&errors)))?
-        .digest();
+    let digest_until = vb_compile::canonical_digest(&source_until)
+        .map_err(|error| format!("digest until failed: {error:?}"))?;
+    let digest_event = vb_compile::canonical_digest(&source_event)
+        .map_err(|error| format!("digest event failed: {error:?}"))?;
 
     check_assert_ne!(
         digest_until,
@@ -378,7 +361,7 @@ fn wait_until_vs_wait_event_produce_distinct_digests_through_compile_source_when
 }
 
 #[test]
-fn wait_event_no_timeout_vs_with_timeout_produce_distinct_digests_through_compile_source_when_timeout_absent()
+fn wait_event_no_timeout_vs_with_timeout_produce_distinct_source_digests_when_timeout_absent()
 -> Result<(), String> {
     let steps_no_timeout = "  - id: wait_a\n    wait:\n      event: \"0\"\n  - id: done\n    finish:\n      result: 0\n";
     let steps_with_timeout = "  - id: wait_a\n    wait:\n      event: \"0\"\n      timeout: \"5\"\n  - id: done\n    finish:\n      result: 0\n";
@@ -386,22 +369,10 @@ fn wait_event_no_timeout_vs_with_timeout_produce_distinct_digests_through_compil
     let source_no_timeout = parse_source(&workflow_yaml(steps_no_timeout))?;
     let source_with_timeout = parse_source(&workflow_yaml(steps_with_timeout))?;
 
-    let digest_no_timeout = compile_source(&source_no_timeout)
-        .map_err(|errors| {
-            format!(
-                "compile no-timeout failed: {}",
-                format_compile_errors(&errors)
-            )
-        })?
-        .digest();
-    let digest_with_timeout = compile_source(&source_with_timeout)
-        .map_err(|errors| {
-            format!(
-                "compile with-timeout failed: {}",
-                format_compile_errors(&errors)
-            )
-        })?
-        .digest();
+    let digest_no_timeout = vb_compile::canonical_digest(&source_no_timeout)
+        .map_err(|error| format!("digest no-timeout failed: {error:?}"))?;
+    let digest_with_timeout = vb_compile::canonical_digest(&source_with_timeout)
+        .map_err(|error| format!("digest with-timeout failed: {error:?}"))?;
 
     check_assert_ne!(
         digest_no_timeout,

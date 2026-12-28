@@ -38,31 +38,3 @@ macro_rules! check_message {
     () => { "" };
     ($($msg:tt)+) => { format_args!($($msg)+) };
 }
-
-// The lane API uses small typed errors that do not implement std::error::Error.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum LaneTestError {
-    #[error("{0:?}")]
-    Group(crate::execution_lanes::GroupError),
-    #[error("{0:?}")]
-    Lane(crate::execution_lanes::LaneError),
-    #[error("{0}")]
-    Assertion(String),
-}
-
-impl From<crate::execution_lanes::LaneError> for LaneTestError {
-    fn from(error: crate::execution_lanes::LaneError) -> Self {
-        Self::Lane(error)
-    }
-}
-impl From<crate::execution_lanes::GroupError> for LaneTestError {
-    fn from(error: crate::execution_lanes::GroupError) -> Self {
-        Self::Group(error)
-    }
-}
-impl From<String> for LaneTestError {
-    fn from(message: String) -> Self {
-        Self::Assertion(message)
-    }
-}
-pub(crate) type LaneTestResult<T = ()> = Result<T, LaneTestError>;

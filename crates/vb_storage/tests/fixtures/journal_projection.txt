@@ -32,6 +32,7 @@ SlotWrittenEvent|Active|Current|No|Some|Durable|Unchanged|Ignore
 StepFailed|Failed|Current|No|Some|Durable|Unchanged|Ignore
 StepStarted|Active|Current|No|Some|Durable|StepRegression|Step
 StepSucceeded|Active|Current|No|None|Durable|Unchanged|Ignore
+SuspensionDeadlineEvent|Active|Previous|No|Some|Durable|Unchanged|Ignore
 TenantAdmissionEvent|Active|Previous|No|None|Durable|Unchanged|Ignore
 WaitResolvedEvent|Active|Current|No|Some|Durable|Unchanged|Ignore
 WaitScheduledEvent|WaitingAnswer|Current|No|Some|Durable|Unchanged|Ignore

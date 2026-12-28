@@ -8,13 +8,9 @@ use crate::value_store::ValueStore;
 use crate::workflow::{CompiledNode, CompiledWorkflow};
 
 pub mod choose;
-pub mod expr_stack;
-pub mod helpers;
-pub mod ops;
 pub mod step;
 mod suspension;
 
-pub use expr_stack::ReplayExprStack;
 pub use step::{ReplayAction, SuspensionKind};
 pub use suspension::ReplaySuspensionOutcome;
 
@@ -98,16 +94,7 @@ impl<'a> ReplayEngine<'a> {
     /// target itself, stop before it; the caller can merge the target's writes.
     /// To pass an earlier suspension, the caller must supply its verified
     /// journal outcome. Replay never dispatches actions or starts timers.
-    pub fn replay_frame_at_boundary(
-        &self,
-        target_step: StepIdx,
-        store: &mut ValueStore,
-        outcome: impl FnMut(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
-    ) -> Result<RunFrame, ReplayError> {
-        self.replay_frame_at_boundary_with_inputs(target_step, store, &[], outcome)
-    }
-
-    /// As in `replay_frame_at_boundary`, with caller-verified initial slots.
+    /// The caller verifies the initial slots.
     /// The store must resolve any handles used by the compiled plan or inputs.
     ///
     /// # Errors
@@ -268,8 +255,6 @@ pub(crate) fn eval_expr_for_replay(
     })
 }
 
-pub use ops::pop_i64_pair;
-pub use ops::pop_pair;
 pub use step::replay_step;
 
 #[cfg(test)]

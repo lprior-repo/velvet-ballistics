@@ -279,7 +279,7 @@ fn fault_census(shape: Shape) -> TestCaseResult {
     let rows = &reference.rows;
     match shape {
         Shape::AskDeadline => {
-            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 12, 15]);
+            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 13, 16]);
             prop_assert!(
                 matches!(rows.as_slice(), [..,
                 JournalEvent::AskScheduledEvent { step, attempt: 1, .. },

@@ -44,10 +44,6 @@ fn core_scalar_helpers_retain_actual_item_read_taints() -> TestResult {
     scalar_reads(0)
 }
 #[test]
-fn standalone_scalar_helpers_retain_actual_item_read_taints() -> TestResult {
-    scalar_reads(1)
-}
-#[test]
 fn public_replay_scalar_helpers_retain_actual_item_read_taints() -> TestResult {
     scalar_reads(2)
 }
@@ -64,7 +60,7 @@ fn unique_joins_duplicate_provenance_without_changing_values() -> TestResult {
     ];
     for duplicate_taint in variants {
         for other_taint in variants {
-            for backend in 0..3 {
+            for backend in [0, 2] {
                 let mut store = ValueStore::new();
                 let source = store.insert_list_with_taint(
                     Box::from([SlotValue::I64(3), SlotValue::I64(3), SlotValue::I64(7)]),

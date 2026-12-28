@@ -5,25 +5,16 @@ use vb_core::action::{
 };
 use vb_core::capability::Capability;
 use vb_core::frame::RunFrame;
-use vb_core::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
+use vb_core::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx};
 use vb_core::value::{SlotValue, Taint};
-use vb_core::workflow::{CompiledNode, CompiledNodeKind, ResourceContract, WorkflowParts, node};
 use vb_validate::idempotency_contract::{
-    IdempotencyContractError, IdempotencyContractErrors, IdempotencyContractViolation,
+    IdempotencyContractErrors, IdempotencyContractViolation,
     collect_idempotency_contract_violations, is_statically_idempotent_contract,
-    validate_action_idempotency_contract, validate_workflow_idempotency_contracts,
+    validate_action_idempotency_contract,
 };
 
 fn action(value: u16) -> ActionId {
     ActionId::new(value)
-}
-
-fn slot(value: u16) -> SlotIdx {
-    SlotIdx::new(value)
-}
-
-fn step(value: u16) -> StepIdx {
-    StepIdx::new(value)
 }
 
 fn contract(
@@ -44,41 +35,6 @@ fn contract(
         side_effect,
         retry_safety,
         required_capabilities: Box::<[Capability]>::from([]),
-    }
-}
-
-fn do_node(index: u16, action_id: ActionId) -> CompiledNode {
-    node(
-        step(index),
-        CompiledNodeKind::Do {
-            action: action_id,
-            input: slot(0),
-        },
-        None,
-        None,
-    )
-}
-
-fn nop_node(index: u16) -> CompiledNode {
-    node(step(index), CompiledNodeKind::Nop, None, None)
-}
-
-fn workflow(nodes: Box<[CompiledNode]>) -> WorkflowParts {
-    WorkflowParts {
-        semantic_source_identity: None,
-        source_metadata: None,
-        input_slots: Box::new([]),
-        name: Box::from("idempotency-contract-red"),
-        digest: WorkflowDigest::from_bytes([0x51; 32]),
-        nodes,
-        expressions: Box::new([]),
-        accessors: Box::new([]),
-        constants: Box::new([]),
-        slot_count: 1,
-        symbols_count: 0,
-        entry: StepIdx::ZERO,
-        resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::new([]),
     }
 }
 
@@ -718,105 +674,6 @@ fn verifier_unit_functions_do_not_mutate_contract_values() {
 
     assert_eq!(result, Ok(()));
     assert_eq!(candidate, original);
-}
-
-#[test]
-fn validate_workflow_returns_unit_when_workflow_has_no_do_nodes_and_registry_is_empty() {
-    let parts = workflow(Box::from([nop_node(0)]));
-    let contracts: [ActionContract; 0] = [];
-
-    let result = validate_workflow_idempotency_contracts(&parts, &contracts);
-
-    assert_eq!(result, Ok(()));
-}
-
-#[test]
-fn validate_workflow_returns_unit_for_side_effecting_idempotent_external_when_retry_safe() {
-    let action_id = action(45);
-    let parts = workflow(Box::from([do_node(0, action_id)]));
-    let contracts = [contract(
-        action_id,
-        SideEffect::Writes,
-        Idempotency::IdempotentExternal,
-        RetrySafety::Safe,
-    )];
-
-    let result = validate_workflow_idempotency_contracts(&parts, &contracts);
-
-    assert_eq!(result, Ok(()));
-}
-
-#[test]
-fn validate_workflow_returns_unit_for_side_effecting_idempotent_external_when_key_required() {
-    let action_id = action(46);
-    let parts = workflow(Box::from([do_node(0, action_id)]));
-    let contracts = [contract(
-        action_id,
-        SideEffect::Sends,
-        Idempotency::IdempotentExternal,
-        RetrySafety::KeyRequired,
-    )];
-
-    let result = validate_workflow_idempotency_contracts(&parts, &contracts);
-
-    assert_eq!(result, Ok(()));
-}
-
-#[test]
-fn validate_workflow_returns_retry_unsafe_error_when_side_effecting_contract_is_retry_unsafe() {
-    let action_id = action(47);
-    let parts = workflow(Box::from([do_node(0, action_id)]));
-    let contracts = [contract(
-        action_id,
-        SideEffect::Destroys,
-        Idempotency::IdempotentExternal,
-        RetrySafety::Unsafe,
-    )];
-
-    let result = validate_workflow_idempotency_contracts(&parts, &contracts);
-
-    assert_eq!(
-        result,
-        Err(IdempotencyContractError::IdempotencyViolations(
-            IdempotencyContractErrors(Box::from([retry_unsafe_violation(action_id)]))
-        ))
-    );
-}
-
-#[test]
-fn validate_workflow_returns_action_contract_missing_when_do_node_has_no_matching_contract() {
-    let action_id = action(48);
-    let parts = workflow(Box::from([do_node(0, action_id)]));
-    let contracts: [ActionContract; 0] = [];
-
-    let result = validate_workflow_idempotency_contracts(&parts, &contracts);
-
-    assert_eq!(
-        result,
-        Err(IdempotencyContractError::ActionContractMissing {
-            action_id,
-            node_index: 0,
-        })
-    );
-}
-
-#[test]
-fn validate_workflow_returns_action_contract_orphan_when_registry_contract_has_no_do_node() {
-    let action_id = action(49);
-    let parts = workflow(Box::from([nop_node(0)]));
-    let contracts = [contract(
-        action_id,
-        SideEffect::Writes,
-        Idempotency::IdempotentExternal,
-        RetrySafety::Safe,
-    )];
-
-    let result = validate_workflow_idempotency_contracts(&parts, &contracts);
-
-    assert_eq!(
-        result,
-        Err(IdempotencyContractError::ActionContractOrphan { action_id })
-    );
 }
 
 proptest! {

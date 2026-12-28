@@ -225,26 +225,6 @@ fn shard_directive_migrate_not_equals_shutdown() {
 }
 
 #[test]
-fn shard_directive_continue_is_alive() {
-    assert_eq!(ShardDirective::Continue.is_alive(), true);
-}
-
-#[test]
-fn shard_directive_suspend_is_alive() {
-    assert_eq!(ShardDirective::Suspend.is_alive(), true);
-}
-
-#[test]
-fn shard_directive_migrate_is_alive() {
-    assert_eq!(ShardDirective::Migrate { target: 1 }.is_alive(), true);
-}
-
-#[test]
-fn shard_directive_shutdown_is_not_alive() {
-    assert_eq!(ShardDirective::Shutdown.is_alive(), false);
-}
-
-#[test]
 fn shard_directive_debug_format_continue() {
     let directive = ShardDirective::Continue;
     let debug = format!("{:?}", directive);

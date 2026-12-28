@@ -176,6 +176,17 @@ fn event_to_json(event: &vb_storage::JournalEvent) -> Value {
         vb_storage::JournalEvent::SlotWrittenEvent { seq, slot, .. } => {
             serde_json::json!({"seq": seq.get(), "type": "SlotWritten", "slot": slot.get()})
         }
+        vb_storage::JournalEvent::SuspensionDeadlineEvent {
+            seq,
+            step,
+            deadline_unix_ms,
+            ..
+        } => serde_json::json!({
+            "seq": seq.get(),
+            "type": "SuspensionDeadline",
+            "step": step.get(),
+            "deadline_unix_ms": deadline_unix_ms
+        }),
         vb_storage::JournalEvent::WaitScheduledEvent { seq, step, .. } => {
             serde_json::json!({"seq": seq.get(), "type": "WaitScheduled", "step": step.get()})
         }

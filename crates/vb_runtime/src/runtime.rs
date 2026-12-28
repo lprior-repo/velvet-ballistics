@@ -247,6 +247,9 @@ mod registered_executor;
 #[cfg(test)]
 #[path = "runtime_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "runtime_tests/tlc_paths.rs"]
+pub(crate) mod tlc_paths;
 pub use registered_executor::RegisteredExecutionError;
 
 #[cfg(test)]

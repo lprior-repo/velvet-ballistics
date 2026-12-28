@@ -118,7 +118,9 @@ fn mqa01_scenario1_rp018_len_counts_registered_not_sparse_slots() {
 
 #[test]
 fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
-    let (queue_with_bp, rx) = BoundedActionCompletionQueue::with_backpressure_infallible(7);
+    let Ok((queue_with_bp, rx)) = BoundedActionCompletionQueue::with_backpressure(7) else {
+        panic!("capacity 7 is valid");
+    };
     assert_eq!(queue_with_bp.capacity(), 7);
 
     let mut warnings: Vec<BackpressureWarning> = Vec::new();
@@ -146,7 +148,9 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
     );
     assert_eq!(first_capacity, Some(7));
 
-    let (queue_at_floor, rx_floor) = BoundedActionCompletionQueue::with_backpressure_infallible(7);
+    let Ok((queue_at_floor, rx_floor)) = BoundedActionCompletionQueue::with_backpressure(7) else {
+        panic!("capacity 7 is valid");
+    };
     let mut warnings_floor: Vec<BackpressureWarning> = Vec::new();
     for i in 0..5u32 {
         let enqueue_result = queue_at_floor.enqueue(make_ticket(i));
@@ -166,7 +170,9 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
         warnings_floor
     );
 
-    let (queue_full, rx_full) = BoundedActionCompletionQueue::with_backpressure_infallible(7);
+    let Ok((queue_full, rx_full)) = BoundedActionCompletionQueue::with_backpressure(7) else {
+        panic!("capacity 7 is valid");
+    };
     let mut warnings_full: Vec<BackpressureWarning> = Vec::new();
     for i in 0..7u32 {
         let enqueue_result = queue_full.enqueue(make_ticket(i));

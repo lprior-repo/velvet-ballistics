@@ -1,6 +1,6 @@
 mod dequeue_count_replacement_tests {
     use super::*;
-    use std::sync::Mutex;
+    use crate::sync::Mutex;
 
     struct Fixture {
         pending: Mutex<IndexMap<RunId, u32>>,

@@ -22,20 +22,6 @@ impl<'a> StepReferenceResolver<'a> {
         }
     }
 
-    pub(super) fn from_maps(
-        outputs: &'a HashMap<String, SlotIdx>,
-        step_outputs: &'a HashMap<String, SlotIdx>,
-    ) -> Self {
-        static TYPES: std::sync::OnceLock<HashMap<SlotIdx, vb_expr::expr_typecheck::ExprType>> =
-            std::sync::OnceLock::new();
-        Self::new(CanonicalScope {
-            outputs,
-            step_outputs,
-            slot_types: TYPES.get_or_init(HashMap::new),
-            parent: None,
-        })
-    }
-
     pub(super) fn with_local_binding(mut self, name: &'a str, slot: SlotIdx) -> Self {
         self.local_binding = Some((name, slot));
         self

@@ -9,7 +9,7 @@ use vb_runtime::journal::RuntimeJournalEvent as E;
 fn dynamic_signal_operand_errors_reach_authored_handlers_without_suspension() -> TestResult {
     for primitive in [
         "wait: {timeout: '$input.dynamic'}",
-        "wait: {event: '$input.dynamic'}",
+        "wait: {event: '$input.dynamic', timeout: '$seed'}",
         "ask: {prompt: '$input.dynamic'}",
         "ask: {prompt: '$seed', timeout: '$input.dynamic'}",
     ] {

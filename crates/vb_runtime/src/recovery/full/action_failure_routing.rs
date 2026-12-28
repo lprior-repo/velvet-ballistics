@@ -61,7 +61,8 @@ pub(crate) fn restore_routed_action_failure(
 }
 
 fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
-    let Some((JournalEvent::AskScheduledEvent { step, .. }, preceding)) = tail.split_last() else {
+    let Some((JournalEvent::AskScheduledEvent { step, seq, .. }, preceding)) = tail.split_last()
+    else {
         return false;
     };
     (*step == route.handler || Some(*step) == route.handler_body)
@@ -72,6 +73,11 @@ fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
             JournalEvent::StepSucceeded { step, .. } => {
                 route.handler_body.is_some() && *step == route.handler
             }
+            JournalEvent::SuspensionDeadlineEvent {
+                step: timed,
+                schedule_seq,
+                ..
+            } => timed == step && *schedule_seq == *seq,
             _ => false,
         })
 }
@@ -138,6 +144,7 @@ fn handler_row(workflow: &CompiledWorkflow, event: &JournalEvent, attempt: Optio
             step: step.get(),
             fits: *attempt == 1 && is_ask(workflow, *step),
         },
+        JournalEvent::SuspensionDeadlineEvent { step, .. } => Row::Timed { step: step.get() },
         _ => Row::Other,
     }
 }

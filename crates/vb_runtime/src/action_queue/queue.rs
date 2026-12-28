@@ -10,32 +10,6 @@ impl BoundedActionCompletionQueue {
         })
     }
 
-    pub fn new_infallible(capacity: usize) -> Self {
-        let capacity = ActionQueueCapacity::new_unchecked(capacity);
-        Self {
-            inner: std::sync::Mutex::new(Inner {
-                items: VecDeque::with_capacity(capacity.get()),
-            }),
-            capacity,
-            backpressure_tx: None,
-        }
-    }
-
-    pub fn with_backpressure_infallible(capacity: usize) -> (Self, Receiver<BackpressureWarning>) {
-        let capacity = ActionQueueCapacity::new_unchecked(capacity);
-        let (tx, rx) = std::sync::mpsc::sync_channel(capacity.get());
-        (
-            Self {
-                inner: std::sync::Mutex::new(Inner {
-                    items: VecDeque::with_capacity(capacity.get()),
-                }),
-                capacity,
-                backpressure_tx: Some(tx),
-            },
-            rx,
-        )
-    }
-
     pub fn with_backpressure(
         capacity: usize,
     ) -> Result<(Self, Receiver<BackpressureWarning>), ActionQueueError> {

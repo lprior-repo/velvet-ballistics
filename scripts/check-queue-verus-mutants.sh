@@ -280,6 +280,8 @@ kernel_mutant run_lifetime vb_core/src/budget/lifetime_kernel.rs \
 ' 'a run ends a moment too early'
 kernel_mutant queue_depth vb_runtime/src/shard/queue_depth.rs \
     'Some(limit) if waiting >= limit => None,' 'Some(limit) if waiting > limit => None,' 'a run gets one waiting command too many'
+kernel_mutant await_deadline vb_runtime/src/shard/await_deadline.rs \
+    'left.saturating_add(1)' 'full_ms' 'a restart waits the full length again'
 kernel_mutant recovered_attempt vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
     'if at.just_failed && attempt == next' 'if attempt == next' 'an attempt is granted without a failure'
 kernel_mutant generation_range vb_runtime/src/shard/generation_range.rs \
@@ -313,7 +315,10 @@ kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.r
 kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
     '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::Keep)),' '| (Stage::Waiting, Row::WaitResolved(_)) => Some((Stage::Ready, Charge::One)),' 'a wait counts again where it ends'
 kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
-    'Stage::WrapperDone | Stage::WorkBegan | Stage::Asking => Some(route.work),' 'Stage::WrapperDone | Stage::WorkBegan | Stage::Asking => Some(route.handler),' 'a wrapper that is done runs again'
+    'Stage::Timed | Stage::Asking => Some(route.work),' 'Stage::Timed | Stage::Asking => Some(route.handler),' 'a wrapper that is done runs again'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    '(Stage::WorkBegan, Row::Timed { step }) => (step == route.work, Stage::Timed)' \
+    '(Stage::WorkBegan, Row::Timed { step }) => (step >= route.work, Stage::Timed)' 'the deadline of another step counts for the handler'
 kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.rs \
     '    failed == wrapper || failed == body
 }' '    failed >= wrapper || failed == body
