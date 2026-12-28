@@ -24,14 +24,12 @@ impl Disk {
         }
     }
 
-    /// Writes the batch. A synced one covers everything written before it too.
-    pub(crate) fn commit(&self, batch: OwnedWriteBatch, synced: bool) -> fjall::Result<()> {
-        let mode = synced.then_some(PersistMode::SyncAll);
-        batch.durability(mode).commit()?;
+    /// Writes the batch and answers after the sync, which covers all that was written
+    /// before the batch too.
+    pub(crate) fn commit_synced(&self, batch: OwnedWriteBatch) -> fjall::Result<()> {
+        batch.durability(Some(PersistMode::SyncAll)).commit()?;
         #[cfg(any(test, feature = "test-util"))]
-        if mode.is_some() {
-            self.synced.cover();
-        }
+        self.synced.cover();
         Ok(())
     }
 

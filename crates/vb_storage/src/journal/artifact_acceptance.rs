@@ -127,7 +127,12 @@ fn commit_batch(
             std::io::Error::other("injected batch commit failure (test hook)"),
         )));
     }
-    Ok(journal.disk.commit(batch, strict)?)
+    if strict {
+        journal.disk.commit_synced(batch)?;
+    } else {
+        batch.commit()?;
+    }
+    Ok(())
 }
 
 fn issue_artifact(

@@ -62,21 +62,23 @@ if [[ ${1:-} == --wal-sync ]]; then
     scripts/check-wal-sync.sh
     site=crates/vb_storage/src/disk.rs
     cp "$site" site.original
-    ./replace-once "$site" "$site" "synced.then_some(PersistMode::SyncAll)" "synced.then_some(PersistMode::Buffer)"
-    status=0
-    scripts/check-wal-sync.sh >buffer.log 2>&1 || status=$?
-    if [[ $status != 1 ]] || ! awk '
-        /^Expected successful fsync at byte [1-9][0-9]* before the buffered batch, observed [1-9][0-9]*\/[1-9][0-9]* WAL bytes, synced=False$/ {
-            split($12, bytes, "/")
-            if (bytes[1] == bytes[2] && $6 < bytes[1]) matched++
-        }
-        END {exit matched != 1}
-    ' buffer.log; then
-        cat buffer.log >&2
-        echo 'Expected a missing fsync with all bytes written' >&2
-        exit 1
-    fi
-    echo 'Killed: buffer_without_sync'
+    for call in 'durability(Some(PersistMode::' 'persist(PersistMode::'; do
+        ./replace-once site.original "$site" "${call}SyncAll" "${call}Buffer"
+        status=0
+        scripts/check-wal-sync.sh >buffer.log 2>&1 || status=$?
+        if [[ $status != 1 ]] || ! awk '
+            /^Expected successful fsync at byte [1-9][0-9]* before the buffered batch, observed [1-9][0-9]*\/[1-9][0-9]* WAL bytes, synced=False$/ {
+                split($12, bytes, "/")
+                if (bytes[1] == bytes[2] && $6 < bytes[1]) matched++
+            }
+            END {exit matched != 1}
+        ' buffer.log; then
+            cat buffer.log >&2
+            echo 'Expected a missing fsync with all bytes written' >&2
+            exit 1
+        fi
+        echo "Killed: buffer_without_sync ${call%%(*}"
+    done
     cp site.original "$site"
 fi
 

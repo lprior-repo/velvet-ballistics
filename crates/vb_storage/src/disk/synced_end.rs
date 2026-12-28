@@ -1,7 +1,5 @@
 //! For tests: how far the journal file is synced, and a power loss that takes the rest.
-//! The end is read from the file right behind the sync and not from what the caller asked
-//! for: fjall keeps a batch without a sync in its own buffer, so a commit that only says
-//! that it syncs does not move the end.
+//! That the two calls in `disk.rs` reach the kernel is seen by `scripts/check-wal-sync.sh`.
 
 use super::Disk;
 use crate::FjallJournal;
