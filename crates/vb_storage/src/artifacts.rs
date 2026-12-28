@@ -3,7 +3,6 @@
 use crate::{
     constants::{DIGEST_BYTES, PREFIX_COMPILED_IR},
     error::JournalError,
-    keys::compiled_ir_key,
 };
 
 use crate::journal::FjallJournal;
@@ -20,20 +19,5 @@ impl FjallJournal {
             digests.push(vb_core::WorkflowDigest::from_bytes(digest_array));
         }
         Ok(digests)
-    }
-
-    pub fn remove_artifact(&self, digest: vb_core::WorkflowDigest) -> Result<(), JournalError> {
-        let key = compiled_ir_key(digest.as_bytes())?;
-        let exists = self.compiled_ir.contains_key(key.as_slice())?;
-        if !exists {
-            return Err(JournalError::ArtifactNotFound { digest });
-        }
-        self.compiled_ir.remove(key.as_slice())?;
-        Ok(())
-    }
-
-    pub fn artifact_exists(&self, digest: vb_core::WorkflowDigest) -> Result<bool, JournalError> {
-        let key = compiled_ir_key(digest.as_bytes())?;
-        Ok(self.compiled_ir.contains_key(key.as_slice())?)
     }
 }

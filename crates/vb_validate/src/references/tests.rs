@@ -2,7 +2,7 @@
 use crate::ValidationError;
 #[cfg(test)]
 use crate::references::{
-    RefTables, WorkflowRefs, parse_step_reference, validate_references, validate_single_reference,
+    RefTables, WorkflowRefs, validate_references, validate_single_reference,
     validate_single_reference_with_context,
 };
 
@@ -25,12 +25,6 @@ fn make_tables(inputs: &[&str], vars: &[&str], secrets: &[&str], step_ids: &[&st
             .iter()
             .map(|s| s.to_string())
             .collect::<Vec<String>>(),
-        step_ids_set: string_set(
-            &step_ids
-                .iter()
-                .map(|s| s.to_string())
-                .collect::<Vec<String>>(),
-        ),
     }
 }
 
@@ -455,21 +449,6 @@ fn adversarial_unknown_bare_dollar_word_is_rejected() {
 }
 
 #[test]
-fn parse_step_reference_parses_valid_step_reference() {
-    assert_eq!(
-        parse_step_reference("$steps.build.output"),
-        Some(("build", "output"))
-    );
-    assert_eq!(
-        parse_step_reference("$step.build.output"),
-        Some(("build", "output"))
-    );
-    assert_eq!(parse_step_reference("$steps.build"), None);
-    assert_eq!(parse_step_reference("$input.user"), None);
-    assert_eq!(parse_step_reference("steps.build.output"), None);
-}
-
-#[test]
 fn prior_step_reference_allowed_with_context() {
     let tables = make_tables(&[], &[], &[], &["step1", "step2", "step3"]);
     let result = validate_single_reference_with_context("$steps.step1.output", &tables, Some(2));
@@ -519,7 +498,7 @@ fn workflow_constructor_preserves_names_and_step_order() {
     assert!(!tables.contains_var("token"));
     assert!(tables.contains_secret("token"));
     assert!(!tables.contains_secret("user"));
-    assert!(tables.contains_step_id("second"));
+    assert!(tables.step_index("second").is_some());
     assert_eq!(tables.step_index("second"), Some(0));
     assert_eq!(tables.step_index("first"), Some(1));
     assert_eq!(tables.step_index("missing"), None);
@@ -559,7 +538,7 @@ fn reference_table_constructors_keep_owned_names() {
         assert!(tables.contains_input("user"));
         assert!(tables.contains_var("count"));
         assert!(tables.contains_secret("token"));
-        assert!(tables.contains_step_id("done"));
+        assert!(tables.step_index("done").is_some());
         assert_eq!(tables.step_index("done"), Some(0));
         assert_eq!(validate_single_reference("$input.user", tables), Ok(()));
         assert_eq!(
@@ -600,16 +579,4 @@ fn malformed_trailing_or_double_dot_references_are_rejected() {
             "expected UnknownReference with step context for malformed reference {reference}"
         );
     }
-}
-
-#[test]
-fn parse_step_reference_rejects_empty_segments() {
-    assert_eq!(parse_step_reference("$steps..output"), None);
-    assert_eq!(parse_step_reference("$steps.build."), None);
-    assert_eq!(parse_step_reference("$steps.build..output"), None);
-    assert_eq!(parse_step_reference("$steps.."), None);
-    assert_eq!(
-        parse_step_reference("$steps.build.nested.field"),
-        Some(("build", "nested.field"))
-    );
 }

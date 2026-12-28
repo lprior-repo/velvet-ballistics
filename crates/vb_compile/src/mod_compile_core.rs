@@ -8,8 +8,7 @@ use crate::mod_compile_validation::{
 use crate::{ast, control_flow, references, schema, strict_yaml, type_taint};
 use saphyr::{LoadableYamlNode, Yaml};
 use vb_core::{
-    AccessorProgram, ActionContract, CompiledWorkflow, ConstValue, Idempotency, RetrySafety,
-    SideEffect, WorkflowDigest, WorkflowParts,
+    ActionContract, CompiledWorkflow, Idempotency, RetrySafety, SideEffect, WorkflowDigest,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -87,17 +86,6 @@ pub fn compile_workflow_with_contracts(
     Ok(workflow)
 }
 
-pub fn build_slot_layout(parts: &WorkflowParts) -> u16 {
-    parts.slot_count
-}
-
-pub fn build_accessor_table(parts: &WorkflowParts) -> &[AccessorProgram] {
-    &parts.accessors
-}
-
-pub fn build_constant_pool(parts: &WorkflowParts) -> &[ConstValue] {
-    &parts.constants
-}
 pub fn compute_compiled_digest(source: &[u8]) -> WorkflowDigest {
     WorkflowDigest::from_bytes(blake3::hash(source).into())
 }

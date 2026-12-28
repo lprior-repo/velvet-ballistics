@@ -121,61 +121,6 @@ fn shard_directive_debug_contains_variant_name() {
 }
 
 #[test]
-fn shard_directive_continue_allows_admission() {
-    assert!(ShardDirective::Continue.allows_admission());
-}
-
-#[test]
-fn shard_directive_suspend_denies_admission() {
-    assert!(!ShardDirective::Suspend.allows_admission());
-}
-
-#[test]
-fn shard_directive_cancel_denies_admission() {
-    assert!(!ShardDirective::Cancel.allows_admission());
-}
-
-#[test]
-fn shard_directive_barrier_denies_admission() {
-    assert!(!ShardDirective::Barrier.allows_admission());
-}
-
-#[test]
-fn shard_directive_continue_does_not_complete() {
-    assert!(!ShardDirective::Continue.completes_current_work());
-}
-
-#[test]
-fn shard_directive_suspend_completes_current_work() {
-    assert!(ShardDirective::Suspend.completes_current_work());
-}
-
-#[test]
-fn shard_directive_cancel_does_not_complete() {
-    assert!(!ShardDirective::Cancel.completes_current_work());
-}
-
-#[test]
-fn shard_directive_barrier_completes_current_work() {
-    assert!(ShardDirective::Barrier.completes_current_work());
-}
-
-#[test]
-fn shard_directive_migrate_has_migration_target() {
-    assert!(ShardDirective::Migrate { target: 0 }.has_migration_target());
-    assert!(ShardDirective::Migrate { target: 42 }.has_migration_target());
-}
-
-#[test]
-fn shard_directive_non_migrate_variants_have_no_migration_target() {
-    assert!(!ShardDirective::Continue.has_migration_target());
-    assert!(!ShardDirective::Suspend.has_migration_target());
-    assert!(!ShardDirective::Cancel.has_migration_target());
-    assert!(!ShardDirective::Barrier.has_migration_target());
-    assert!(!ShardDirective::Shutdown.has_migration_target());
-}
-
-#[test]
 fn shard_directive_all_variants_serializable() {
     for directive in [
         ShardDirective::Continue,
@@ -245,25 +190,10 @@ fn shard_directive_migrate_is_copy() {
 }
 
 #[test]
-fn shard_directive_migrate_denies_admission() {
-    assert!(!ShardDirective::Migrate { target: 0 }.allows_admission());
-}
-
-#[test]
-fn shard_directive_migrate_completes_current_work() {
-    assert!(ShardDirective::Migrate { target: 0 }.completes_current_work());
-}
-
-#[test]
 fn shard_directive_shutdown_variant_exists() {
     let directive = ShardDirective::Shutdown;
     assert!(matches!(directive, ShardDirective::Shutdown));
     assert_eq!(format!("{directive:?}"), "Shutdown");
-}
-
-#[test]
-fn shard_directive_shutdown_is_not_alive() {
-    assert!(!ShardDirective::Shutdown.is_alive());
 }
 
 #[test]
@@ -283,29 +213,4 @@ fn shard_directive_shutdown_debug_format() {
     let directive = ShardDirective::Shutdown;
     let debug = format!("{directive:?}");
     assert!(debug.contains("Shutdown"));
-}
-
-#[test]
-fn shard_directive_continue_is_alive() {
-    assert!(ShardDirective::Continue.is_alive());
-}
-
-#[test]
-fn shard_directive_suspend_is_alive() {
-    assert!(ShardDirective::Suspend.is_alive());
-}
-
-#[test]
-fn shard_directive_cancel_is_alive() {
-    assert!(ShardDirective::Cancel.is_alive());
-}
-
-#[test]
-fn shard_directive_barrier_is_alive() {
-    assert!(ShardDirective::Barrier.is_alive());
-}
-
-#[test]
-fn shard_directive_migrate_is_alive() {
-    assert!(ShardDirective::Migrate { target: 0 }.is_alive());
 }

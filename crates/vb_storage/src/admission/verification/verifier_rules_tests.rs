@@ -12,7 +12,7 @@ const RELEASED_RULES: &str = "ce809c2c9b4fbb97ea064e3147501c2b964f738e6f9df56d1a
 
 /// Update this after an edit that leaves every verification rule as it was. If a rule
 /// changed, give `VERIFIER_RULES` a new value too and list the old one as historical.
-const REVIEWED_SOURCE: &str = "ae44a10e11ceb05ae609298b430cc8771074dfe160969b3b299a8616b924462c";
+const REVIEWED_SOURCE: &str = "1a22a9346316d05c5783dc5c0069fc2da4de2ac0cbea69d0e7f3fd718deb4c55";
 
 fn sources(directory: &Path, found: &mut Vec<PathBuf>) -> TestResult {
     for entry in std::fs::read_dir(directory)? {

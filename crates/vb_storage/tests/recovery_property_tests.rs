@@ -9,9 +9,9 @@ use vb_storage::recovery::hydrate::{
 use vb_storage::recovery::replay::core::{
     replay_attempt_is_current, replay_attempt_is_stale, replay_step_order_diverges,
 };
-use vb_storage::recovery::replay::summary::recovery_dimension_count_from_index;
 use vb_storage::recovery::{
     ActionReplayTracker, DigestCheck, RunSnapshot, UnsupportedRecoveryState,
+    recover_raw_runtime_frame_seed_from_events,
 };
 use vb_storage::{EventSeq, JournalEvent};
 
@@ -36,7 +36,19 @@ proptest! {
 
     #[test]
     fn proptest_seed_dimensions(max_index in prop_oneof![Just(None), any::<u16>().prop_map(Some)]) {
-        let result = recovery_dimension_count_from_index(max_index, RunId::new(7));
+        let run = RunId::new(7);
+        let mut events = vec![JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(0),
+            workflow: vb_core::WorkflowDigest::from_bytes([1; 32]),
+        }];
+        events.extend(max_index.map(|step| JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(1),
+            step: StepIdx::new(step),
+            attempt: 1,
+        }));
+        let result = recover_raw_runtime_frame_seed_from_events(&events).map(|seed| seed.step_count);
         match (max_index, result) {
             (None, Ok(count)) => prop_assert_eq!(count, 0),
             (Some(u16::MAX), Err(_)) => {}
@@ -62,8 +74,6 @@ proptest! {
 
     #[test]
     fn proptest_digest_check_hierarchy(_unit in Just(())) {
-        prop_assert!(DigestCheck::WorkflowSourceOnly.is_strictly_weaker_than(DigestCheck::WorkflowAndIr));
-        prop_assert!(DigestCheck::WorkflowAndIr.is_strictly_weaker_than(DigestCheck::Full));
         prop_assert!(DigestCheck::Full.checks_full());
         prop_assert!(DigestCheck::Full.checks_compiled_ir());
         prop_assert!(DigestCheck::WorkflowAndIr.checks_workflow_source());

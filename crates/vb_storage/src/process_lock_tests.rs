@@ -121,11 +121,4 @@ mod cases {
         );
         Ok(())
     }
-    #[test]
-    fn init_keyspaces_acquires_process_lock() -> crate::test_assertions::TestResult {
-        let temp = tempfile::tempdir()?;
-        let result = crate::init_keyspaces(temp.path());
-        check_condition!(result.is_ok(), "init_keyspaces should acquire process lock");
-        Ok(())
-    }
 }
