@@ -320,8 +320,8 @@ vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_con
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_path_coverage	0.47	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_before_insert	68.23	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	4.20	no	default
-vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	210.53	no	default
-vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidence	432.99	no	default
+vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	0.47	no	default
+vb_runtime	kani_admission_store::presence_only_store_carries_no_verified_evidence	0.92	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_append_before_insert	76.25	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_journal_monotonicity	5.65	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
