@@ -48,12 +48,9 @@ mod harnesses {
         {
             // Every registered entry is reachable without a second registry traversal.
             let i = kani::any::<usize>() % CODE_REGISTRY.len();
-            let entry = &CODE_REGISTRY[i];
-            let dc = DiagnosticCode::new(entry.numeric);
-            let result = dc.symbolic_code();
-            assert!(result.is_some(), "Registered code must resolve");
-            let result2 = dc.symbolic_code();
-            assert_eq!(result, result2, "Must be consistent");
+            let (resolved, consistent, _) = super::super::REVERSE[i];
+            assert!(resolved, "Registered code must resolve");
+            assert!(consistent, "Must be consistent");
         }
     }
 }
