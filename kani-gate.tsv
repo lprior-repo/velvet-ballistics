@@ -584,3 +584,4 @@ vb_validate	verification::kani_capability::duplicate_indexes_are_ordered_when_se
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_answer_ask_unknown_run_returns_not_found	2.66	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_attempt_reentry	50.43	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_check_reentry	60.82	no	default
+vb_runtime	kani_trace_ring::verify_trace_ring_bounds	3.79	no	default

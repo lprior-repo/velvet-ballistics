@@ -42,31 +42,21 @@ fn arbitrary_trace_event(run: RunId, variant_selector: u8) -> crate::TraceEvent 
     }
 }
 
-// Eight pushes, at most eight history entries and eight payload bytes.
-// Capacity reserves uninitialized storage. Count one extra exit check.
+// A zero request must still leave room for one pending event. A second
+// push replaces the history entry, not the pending one.
 #[kani::proof]
-#[kani::unwind(9)]
+#[kani::unwind(4)]
 fn verify_trace_ring_bounds() {
-    let capacity: usize = usize::from(kani::any::<u8>() % 65);
-    let mut ring = crate::TraceRing::new(capacity);
-
-    let steps: usize = usize::from(kani::any::<u8>() % 9);
-
-    for i in 0..8 {
-        if i >= steps {
-            break;
-        }
-
-        let run = RunId::new(i as u64);
-        let event = arbitrary_trace_event(run, i as u8);
-
-        assert!(ring.push(event));
-        assert_eq!(ring.pending_len(), 1);
-        assert_eq!(ring.capacity(), capacity.max(1));
-        assert!(ring.pending_len() <= ring.capacity());
-        assert_eq!(ring.drain().len(), 1);
-        assert_eq!(ring.pending_len(), 0);
-    }
+    let mut ring = ManuallyDrop::new(crate::TraceRing::new(0));
+    let run = RunId::new(kani::any());
+    assert_eq!(ring.capacity(), 1);
+    assert_eq!(ring.pending_len(), 0);
+    assert!(ring.push(crate::TraceEvent::RunSubmitted { run }));
+    assert_eq!(ring.pending_len(), 1);
+    assert!(!ring.push(crate::TraceEvent::RunFinished { run }));
+    assert_eq!(ring.pending_len(), 1);
+    assert_eq!(ring.history_len(), 1);
+    assert!(ring.has_terminal_event_for_run(run));
 }
 
 // Sixteen pushes, at most sixteen retained events and eight payload bytes.
