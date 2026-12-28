@@ -100,6 +100,7 @@ pub(crate) const fn place_for(source: usize, target: usize, shards: usize) -> Ta
 
 /// Whether the commands of a run that will wait in the target respect a depth.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (waiting <= depth)))]
+#[cfg_attr(flux, flux_rs::sig(fn(waiting: u32, depth: u32) -> bool[waiting <= depth]))]
 pub(crate) const fn holds_depth(waiting: u32, depth: u32) -> bool {
     waiting <= depth
 }
