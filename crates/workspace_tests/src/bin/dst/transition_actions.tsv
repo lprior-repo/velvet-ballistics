@@ -19,6 +19,7 @@ DriveBudget	Consume
 DriveCommit	Drive
 EmergencyDeny	Answer
 EmptyPage	Advance
+EmptyTerminal	Commit
 EndedRuns	End
 FailureRouting	Step
 FinishBudget	Finish
@@ -55,6 +56,7 @@ RetryAttemptRecovery	Recover
 RetryGrant	AuthorizeRetry
 RunIsolation	Send
 RunLifetime	Tick
+RunSlots	CheckOut
 ScalarDrive	Transition
 ShardOwnership	AssignShard
 ShardScheduler	NormalTick

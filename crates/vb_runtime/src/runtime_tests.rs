@@ -147,6 +147,16 @@ pub(crate) mod scenarios {
         include!("runtime_tests/run_isolation_model.rs");
     }
 
+    mod empty_terminal {
+        use super::*;
+        include!("runtime_tests/empty_terminal.rs");
+    }
+
+    mod run_slots {
+        use super::*;
+        include!("runtime_tests/run_slots.rs");
+    }
+
     mod run_lifetime_model {
         use super::*;
         include!("runtime_tests/run_lifetime_model.rs");

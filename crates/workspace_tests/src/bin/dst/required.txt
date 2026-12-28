@@ -261,3 +261,5 @@ primitives::collect::tests::collect_restore_replays_tlc_edges
 runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges
 runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths
 shard::lifecycle::tests::finish_budget_replays_tlc_edges
+runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge
+runtime::tests::scenarios::empty_terminal::empty_terminal_replays_tlc_commits

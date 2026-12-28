@@ -28,6 +28,44 @@ fn apply(runtime: &mut Runtime, op: &str) -> Check {
     Ok(())
 }
 
+fn abort_staged(runtime: &mut Runtime, before: &str, op: &str) -> Check {
+    let [cut, digit @ b'0'..=b'1'] = *op.as_bytes() else {
+        return Err(op.into());
+    };
+    let source = usize::from(digit - b'0');
+    let charge = runtime.global_cost_usage();
+    let shard = runtime.shards.get_mut(source).ok_or(op.to_owned())?;
+    if cut == b'B' {
+        shard.command_queue.stage_migration_source()?;
+        assert!(shard.command_queue.is_migration_fenced());
+        shard.command_queue.restore_migration_source()?;
+    } else {
+        let head = before
+            .split(':')
+            .nth(source)
+            .and_then(|q| q.chars().next())
+            .and_then(|c| c.to_digit(10))
+            .ok_or(before.to_owned())?;
+        let run = RunId::new(u64::from(head));
+        shard.checked_out_run_insert(run)?;
+        let id = u32::try_from(source)?;
+        assert_eq!(
+            runtime.tick_shard(id, ShardDirective::Migrate { target: 1 - id }),
+            Err(RuntimeError::UnsupportedOperation {
+                operation: "migrate_source_run_owned"
+            })
+        );
+        let shard = runtime.shards.get_mut(source).ok_or(op.to_owned())?;
+        assert!(shard.checked_out_run_contains(run));
+        shard.checked_out_run_remove(run);
+    }
+    for shard in &runtime.shards {
+        assert!(!shard.command_queue.is_migration_fenced());
+    }
+    assert_eq!(runtime.global_cost_usage(), charge);
+    Ok(())
+}
+
 fn consume(runtime: &Runtime) -> Check<String> {
     let mut state = String::new();
     for shard in &runtime.shards {
@@ -94,7 +132,12 @@ fn ownership_model_replays_tlc_transfers() -> Check {
             for &prefix in &path {
                 apply(&mut runtime, prefix)?;
             }
-            apply(&mut runtime, op)?;
+            if op.starts_with(['B', 'P']) {
+                assert_eq!(before, after);
+                abort_staged(&mut runtime, before, op)?;
+            } else {
+                apply(&mut runtime, op)?;
+            }
             assert_eq!(consume(&runtime)?, after, "{path:?} {before} {op}");
             kinds.insert(op.as_bytes()[0]);
             if seen.insert(after) {
@@ -105,6 +148,6 @@ fn ownership_model_replays_tlc_transfers() -> Check {
         }
     }
     assert!(edges.is_empty());
-    assert_eq!(kinds, BTreeSet::from(*b"AMRX"));
+    assert_eq!(kinds, BTreeSet::from(*b"ABMPRX"));
     Ok(())
 }
