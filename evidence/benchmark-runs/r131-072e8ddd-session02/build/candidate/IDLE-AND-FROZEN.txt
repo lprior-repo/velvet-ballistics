@@ -1,3 +1,0 @@
-pin=072e8ddd2733f971c55393ad9a477d9dac91e0a4
-cpu=14
-ci_kani_and_other_builds=stopped

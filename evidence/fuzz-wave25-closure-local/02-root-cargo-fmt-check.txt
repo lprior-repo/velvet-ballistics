@@ -1,3 +1,0 @@
-+zsh:1> cargo fmt --all -- --check
-
-exit_status=0

@@ -1,3 +1,0 @@
-# command: cargo fmt --all -- --check
-# workdir: /home/lewis/src/isoloated/velvet-ballistics-w25-runtime-a3
-# exit_status=0
