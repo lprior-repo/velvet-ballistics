@@ -195,3 +195,6 @@ fn at(offset: usize, id: u32, count: u32) -> Result<usize, OwnedRootBundleError>
 fn relative(index: usize, offset: usize) -> Result<usize, OwnedRootBundleError> {
     index.checked_sub(offset).ok_or_else(invariant)
 }
+
+#[cfg(test)]
+mod coordinate_tests;

@@ -141,3 +141,11 @@ pub fn checked_arena_count(counts: [u64; 4]) -> Result<u64, OwnedRootBundleError
     }
     Ok(total)
 }
+
+#[test]
+fn arena_length_preserves_magnitude() -> Result<(), Box<dyn std::error::Error>> {
+    for len in (0..=1024).chain([usize::MAX.saturating_sub(1), usize::MAX]) {
+        check_assert_eq!(u128::from(convert_arena_len(len)?), u128::try_from(len)?);
+    }
+    Ok(())
+}
