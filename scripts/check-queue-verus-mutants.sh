@@ -491,6 +491,8 @@ caller_mutant vb_storage/src/journal/startup_discovery.rs 'self.damage.is_some()
     describe 'damaged rows are not reported to the verdict'
 caller_mutant vb_core/src/workflow/plan_successors.rs 'next.get(), successor_found)' 'next.get(), true)' \
     plan_step_transition_allowed 'replay accepts any jump'
+caller_mutant vb_runtime/src/primitives/together.rs 'run.sub_parallel_in_flight(count)?;' \
+    'run.sub_parallel_in_flight(0)?;' join_with_result 'completed lanes never release capacity'
 caller_mutant vb_core/src/value_store/insert.rs 'self.symbols.push(value);' \
     'self.symbols.push(Box::from("x"));' insert_symbol 'the arena stores the wrong symbol'
 caller_mutant vb_core/src/value_store.rs 'arena_cap::has_room(self.total_arena_count(), self.max_arena_entries)' \
