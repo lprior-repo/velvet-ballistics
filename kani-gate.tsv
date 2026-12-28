@@ -146,6 +146,7 @@ vb_core	kani_index_access::kani_step_idx_valid	0.02	no	default
 vb_core	kani_index_access::kani_write_slot_in_bounds	63.739	no	default
 vb_core	kani_index_access::kani_write_slot_out_of_bounds	6.582	no	default
 vb_core	kani_index_access::value_store_handles::invalid_blob_handle_never_panics	2.979	no	default
+vb_core	kani_reduce_repeat_invariants::frame_out_of_bounds_is_error	13.872	no	default
 vb_core	kani_reduce_repeat_invariants::frame_slot_taint_roundtrip	34.786	no	default
 vb_core	kani_reduce_repeat_invariants::loop_region_ordering	5.420	yes	default
 vb_core	kani_reduce_repeat_invariants::slotcell_discriminator_coherence	0.35	no	default
