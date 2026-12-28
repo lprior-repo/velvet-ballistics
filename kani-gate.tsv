@@ -30,7 +30,7 @@ vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_reso
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_never_panics_default	239.19	no	default
 vb_core	frame::rearm_bounds::handler_progress	0.19	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::validate_transition_exhaustive_64	115.2	no	default
-vb_core	frame::tests_and_verification::frame_kani_harnesses::add_parallel_in_flight_increases	266.72	no	default
+vb_core	frame::tests_and_verification::frame_kani_harnesses::add_parallel_in_flight_increases	12.664	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::executed_starts_at_zero	5.162	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_advances	5.356	no	default
 vb_core	frame::tests_and_verification::frame_kani_harnesses::increment_executed_no_panic	286.29	no	default
