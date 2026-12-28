@@ -57,7 +57,8 @@ vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attem
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
 vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
-vb_runtime/primitives/for_each	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	8	8202bb5c72f04923
+vb_runtime/primitives/for_each	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	8	8202bb5c72f04923
+vb_runtime/primitives/iteration.rs	unmeasured	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	0	0000000000000000
 vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	10	81c5afe78bddc54b
 vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	6	4aca54ad387c1862
 vb_runtime/primitives/body_entry.rs	uncovered	-	-	the replay that this row used to name, engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges, was measured and never enters these functions	2	36560e4fc036cff1
