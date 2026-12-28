@@ -10,7 +10,9 @@ use vb_expr::expr_typecheck::ExprType;
 pub(in crate::mod_compile_lowering) struct CollectLowering<'a> {
     pub(in crate::mod_compile_lowering) source: &'a str,
     pub(in crate::mod_compile_lowering) variable: &'a str,
+    /// Maximum number of pages fetched. The omitted value means one page.
     pub(in crate::mod_compile_lowering) pages: Option<u32>,
+    /// Maximum items in each page. The omitted value means one item per page.
     pub(in crate::mod_compile_lowering) items: Option<u32>,
     pub(in crate::mod_compile_lowering) body: &'a [crate::StepAst],
     pub(in crate::mod_compile_lowering) next: Option<StepIdx>,
