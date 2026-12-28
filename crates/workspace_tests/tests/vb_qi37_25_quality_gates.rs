@@ -9,6 +9,7 @@ use std::process::{Command, Output};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const MEMBERS: &[(&str, &str)] = &[
+    ("crates/kani_support", "kani_support"),
     ("crates/vb_core", "vb_core"),
     ("crates/vb_http", "vb_http"),
     ("crates/vb_yaml", "vb_yaml"),

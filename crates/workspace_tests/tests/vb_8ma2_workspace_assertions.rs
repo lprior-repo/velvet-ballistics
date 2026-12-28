@@ -9,6 +9,7 @@ use std::process::{Command, Output};
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 const EXTRA_MEMBER_MANIFESTS: &[(&str, &str)] = &[
+    ("crates/kani_support", "kani_support"),
     ("crates/vb_http", "vb_http"),
     ("crates/vb_validate", "vb_validate"),
     ("crates/vb_compile", "vb_compile"),
@@ -59,6 +60,7 @@ fn write_manifest(root: &Path, extra_member: Option<&str>) -> Result<(), std::io
     let extra = extra_member.map_or(String::new(), |member| format!("    \"{member}\",\n"));
     let content = format!(
         "[workspace]\nmembers = [\n\
+         \"crates/kani_support\",\n\
          \"crates/vb_core\",\n\
          \"crates/vb_http\",\n\
          \"crates/vb_yaml\",\n\
