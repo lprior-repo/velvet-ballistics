@@ -284,6 +284,8 @@ verify_kernel emergency_deny vb_storage/src/journal/emergency_deny.rs vb_storage
     marker::read stays off
 verify_kernel artifact_numbers vb_storage/src/journal/artifact_acceptance.rs vb_storage/src/journal/artifact_acceptance/numbering.rs \
     numbering::last_issued numbering::next_number accept
+verify_kernel generation_floor vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_floor.rs \
+    generation_floor::raise generation_floor::of_run generation_floor::retire generation_floor::still_counts insert step serve late_fire
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

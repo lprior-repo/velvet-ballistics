@@ -1269,6 +1269,11 @@ verus_registry:
     verus: verification/verus/artifact_numbers.rs
     production: crates/vb_storage/src/journal/artifact_acceptance/numbering.rs
 
+  - id: PO-VERUS-094
+    description: "The retired generation of a run never falls, so a timer that went cannot fire for a later one of the run"
+    verus: verification/verus/generation_floor.rs
+    production: crates/vb_runtime/src/shard/generation_floor.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

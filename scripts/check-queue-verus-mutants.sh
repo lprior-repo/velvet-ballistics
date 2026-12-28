@@ -336,6 +336,8 @@ kernel_mutant emergency_deny vb_storage/src/journal/emergency_deny/marker.rs \
     '        _ => Marker::Malformed,' '        _ => Marker::Missing,' 'a damaged marker turns the deny off'
 kernel_mutant artifact_numbers vb_storage/src/journal/artifact_acceptance/numbering.rs \
     '    last.checked_add(1)' '    Some(last.saturating_add(1))' 'the last number is given twice'
+kernel_mutant generation_floor vb_runtime/src/shard/generation_floor.rs \
+    '        None => (None, raise(shared, generation)),' '        None => (None, generation),' 'the retired generation falls'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -485,6 +487,8 @@ caller_mutant vb_storage/src/journal/emergency_deny.rs 'Marker::Malformed => Err
     'Marker::Malformed => Ok(EmergencyDenyState::Inactive),' emergency_deny_state 'a damaged marker is reported as off'
 caller_mutant vb_storage/src/journal/artifact_acceptance.rs '    prepare_artifact(read_counter(journal)?, artifact)' \
     '    prepare_artifact(read_counter(journal).unwrap_or(0), artifact)' prepare_artifact_with_sequence 'a damaged counter starts again'
+caller_mutant vb_runtime/src/shard/types/timer_generations.rs '        self.retired_generation = shared;' \
+    '        let _ = shared;' retire_generation 'a removed timer leaves no trace'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

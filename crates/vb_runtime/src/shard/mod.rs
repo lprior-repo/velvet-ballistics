@@ -11,6 +11,7 @@ mod failure_kernel;
 mod fencing;
 mod fencing_kernel;
 mod fixed_timers;
+pub(crate) mod generation_floor;
 pub(crate) mod generation_range;
 pub mod helpers;
 pub mod impl_;
