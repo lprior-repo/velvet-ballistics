@@ -176,3 +176,37 @@ impl Metrics {
         Ok(self)
     }
 }
+
+#[cfg(test)]
+mod arithmetic_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn narrow(exact: u128) -> Result<u64, BudgetTraversalError> {
+        u64::try_from(exact)
+            .map_err(|_| BudgetTraversalError::StepCountOverflow { actual: u64::MAX })
+    }
+
+    proptest! {
+        #[test]
+        fn slice_d_sum(a: u64, b: u64) {
+            prop_assert_eq!(add(a,b), narrow(u128::from(a) + u128::from(b)));
+        }
+
+        #[test]
+        fn slice_d_product(a: u64, b in prop_oneof![0..=3u64, any::<u64>()]) {
+            prop_assert_eq!(mul(a,b), narrow(u128::from(a) * u128::from(b)));
+        }
+
+        #[test]
+        fn slice_d_branches(n in prop_oneof![0..=65538usize, Just(65535), Just(65536), any::<usize>()]) {
+            let expected = if n > 65535 {
+                Err(BudgetTraversalError::StepCountOverflow { actual: u64::try_from(n)? })
+            } else {
+                Ok(u16::try_from(n)?)
+            };
+            prop_assert_eq!(branch_count(n), expected);
+            prop_assert_eq!(crate::budget::successors::branch_count_to_u16(n), expected);
+        }
+    }
+}
