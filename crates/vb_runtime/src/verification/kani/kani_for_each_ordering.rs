@@ -1,9 +1,9 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-use crate::primitives::for_each::{
-    ForEachStartRequest, for_each_join, for_each_next, for_each_start, start as first,
-};
+use crate::primitives::body_entry::LegacyEntry;
+use crate::primitives::for_each::{ForEachStartRequest, for_each_join, start as first};
+use crate::primitives::iteration::{self, Cursor, Plan};
 use std::mem::ManuallyDrop;
 use vb_core::EngineSignal;
 use vb_core::ListId;
@@ -53,31 +53,6 @@ fn source(count: u8) -> &'static [SlotValue] {
     items
 }
 
-fn start(count: u8) -> (RunFrame, ValueStore) {
-    let mut run = frame();
-    let mut store = ValueStore::new();
-    let mut items = Vec::with_capacity(usize::from(count));
-    for index in 0..count {
-        items.push(SlotValue::I64(i64::from(index)));
-    }
-    let Ok(source) = store.insert_list(items.into_boxed_slice()) else {
-        panic!("bounded source list")
-    };
-    assert!(run.write_slot(INPUT, SlotValue::List(source)).is_ok());
-    let result = for_each_start(
-        &mut run,
-        &mut store,
-        INPUT,
-        ITEM,
-        FanoutLimit::new(256),
-        BODY,
-        DONE,
-        Some(ITER),
-    );
-    assert!(matches!(result, Ok(EngineSignal::Continue)));
-    (run, store)
-}
-
 fn published_start(count: u8) -> ManuallyDrop<RunFrame> {
     let mut run = frame();
     let list = ListId::new(kani::any());
@@ -121,23 +96,73 @@ fn kani_for_each_ordering() {
 }
 
 // At most eight items plus iterator states and the final done transition.
-// The list arena stores one source and up to eight cursors before teardown.
+// Quantify over the publication position. Every cursor is still advanced in
+// order. Each body reentry overwrites both slots and preserves Pending, so
+// earlier writes cannot affect the selected publication. The counter cannot
+// reach overflow in eight steps.
 #[kani::proof]
 #[kani::unwind(10)]
 fn kani_for_each_next_progression() {
     let count = kani::any::<u8>() % 8 + 1;
-    let (mut run, mut store) = start(count);
-    for index in 0..count {
+    let mut run = published_start(count);
+    let Ok(SlotValue::List(list)) = run.read_slot(INPUT) else {
+        panic!("expected source list")
+    };
+    let mut cursor = Cursor {
+        slot: ITER,
+        source: *list,
+        index: 1,
+        taint: Taint::Clean,
+        overflow: "for_each cursor overflow",
+    };
+    let items = source(count);
+    assert_eq!(run.pc(), BODY);
+    assert!(matches!(run.read_slot(ITEM), Ok(SlotValue::I64(0))));
+    let position = kani::any::<u8>() % count + 1;
+    for index in 1..position {
+        assert!(
+            matches!(cursor.visit(items,DONE),iteration::Visit::Item(SlotValue::I64(value)) if value == i64::from(index))
+        );
+        let Some(next) = cursor.next_index() else {
+            panic!("bounded cursor")
+        };
+        cursor.index = next;
+    }
+    assert_eq!(cursor.index, usize::from(position));
+    let result = match cursor.visit(items, DONE) {
+        iteration::Visit::Item(item) => {
+            let Some(next) = cursor.next_index() else {
+                panic!("bounded next position")
+            };
+            assert_eq!(next, usize::from(position) + 1);
+            iteration::publish::<LegacyEntry>(
+                &mut run,
+                cursor,
+                ITEM,
+                BODY,
+                item,
+                Taint::Clean,
+                ListId::new(kani::any()),
+            )
+        }
+        iteration::Visit::Done(done) => {
+            iteration::commit::<LegacyEntry>(&mut run, Plan::Done(done), |_, _| {
+                panic!("done allocated a state")
+            })
+        }
+    };
+    assert!(matches!(
+        &*ManuallyDrop::new(result),
+        Ok(EngineSignal::Continue)
+    ));
+    if position == count {
+        assert_eq!(run.pc(), DONE);
+    } else {
         assert_eq!(run.pc(), BODY);
         assert!(
-            matches!(run.read_slot(ITEM),Ok(SlotValue::I64(value)) if *value == i64::from(index))
+            matches!(run.read_slot(ITEM),Ok(SlotValue::I64(value)) if *value==i64::from(position))
         );
-        assert!(matches!(
-            for_each_next(&mut run, &mut store, ITER, BODY, DONE, Some(ITEM)),
-            Ok(EngineSignal::Continue)
-        ));
     }
-    assert_eq!(run.pc(), DONE);
 }
 
 #[kani::proof]

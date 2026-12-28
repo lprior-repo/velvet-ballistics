@@ -17,7 +17,23 @@ pub(crate) struct Cursor {
     pub(crate) overflow: &'static str,
 }
 
+pub(crate) enum Visit {
+    Done(StepIdx),
+    Item(SlotValue),
+}
+
 impl Cursor {
+    pub(crate) fn visit(self, source: &[SlotValue], done: StepIdx) -> Visit {
+        match self.item(source) {
+            Some(item) => Visit::Item(item),
+            None => Visit::Done(done),
+        }
+    }
+
+    pub(crate) fn next_index(self) -> Option<usize> {
+        self.index.checked_add(1)
+    }
+
     pub(crate) fn item(self, source: &[SlotValue]) -> Option<SlotValue> {
         source.get(self.index).copied()
     }
@@ -62,8 +78,9 @@ pub(crate) fn select(
     source: &[SlotValue],
     item_taint: impl FnOnce(u32) -> Result<Taint, EngineError>,
 ) -> Result<Plan, EngineError> {
-    let Some(item) = cursor.item(source) else {
-        return Ok(Plan::Done(targets.done));
+    let item = match cursor.visit(source, targets.done) {
+        Visit::Item(item) => item,
+        Visit::Done(done) => return Ok(Plan::Done(done)),
     };
     let output = require_output(targets.output, run.pc())?;
     let index = u32::try_from(cursor.index).map_err(|_| EngineError::AllocationFailed)?;
@@ -95,13 +112,11 @@ pub(crate) fn commit<P: BodyEntryPolicy>(
         } => (cursor, output, body, item, taint),
     };
     preflight_slot_writes(run, &[output, cursor.slot], body)?;
-    let next =
-        cursor
-            .index
-            .checked_add(1)
-            .ok_or_else(|| EngineError::InternalInvariantViolation {
-                reason: vb_core::InvariantKind::Unknown(cursor.overflow),
-            })?;
+    let next = cursor
+        .next_index()
+        .ok_or_else(|| EngineError::InternalInvariantViolation {
+            reason: vb_core::InvariantKind::Unknown(cursor.overflow),
+        })?;
     let state = allocate(cursor.source, next)?;
     publish::<P>(run, cursor, output, body, item, taint, state)
 }
