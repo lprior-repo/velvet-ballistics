@@ -369,12 +369,12 @@ vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_c
 vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no	default
 vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	238.65	no	default
 vb_runtime	kani_vb_edvbj_propagation_strict_gate::kani_append_sequenced_propagation	127.19	no	default
-vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_action_layer_no_fabricate	89.83	no	default
-vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_boundary_layer_no_fabricate	70.39	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_action_layer_no_fabricate	0.42	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_boundary_layer_no_fabricate	0.45	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_dispatch_no_fabricate	144.76	no	default
 vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_event_kind_enumeration	90.3	no	default
-vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_layer_consistency	117.02	no	default
-vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	71.7	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_layer_consistency	1.22	no	default
+vb_runtime	kani_vb_edvbj_storage_event_no_fabricate::kani_run_layer_no_fabricate	0.39	no	default
 vb_runtime	kani_vt2f_runtime_facade::vt2f_runtime_facade_semantics	68.53	no	default
 vb_runtime	kani_vt2f_shard_lower_semantics::vt2f_shard_lower_semantics	997.4	no	default
 vb_storage	codec::payload::kani_harness_digest_before_postcard	158.12	no	default
