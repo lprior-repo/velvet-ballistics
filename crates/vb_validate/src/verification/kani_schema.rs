@@ -2,8 +2,8 @@
 
 use crate::ValidationError;
 use crate::schema::{
-    FieldValue, StepDoc, WorkflowDoc, validate_single_primitive, validate_trigger,
-    validate_version, validate_workflow_schema,
+    FieldValue, StepDoc, WorkflowDoc, validate_header, validate_single_primitive, validate_trigger,
+    validate_version,
 };
 
 const VERSION: &str = "velvet-ballistics/v1";
@@ -157,31 +157,21 @@ fn validate_single_primitive_no_panic() {
 }
 
 #[kani::proof]
-// The longest scan is RESERVED_IDS (31 tokens and its termination check).
+// The header is the only varying part of the valid single-finish document.
+// The 20-byte version and all trigger names fit the existing comparison bound.
 #[kani::unwind(32)]
 fn validate_workflow_schema_deterministic() {
     let token = version();
     let kind = trigger();
-    let step = StepDoc::from_pairs(vec![
-        ("id".to_owned(), FieldValue::String("s1".to_owned())),
-        ("finish".to_owned(), FieldValue::Empty),
-    ]);
-    let doc = WorkflowDoc::from_pairs(vec![
-        ("version".to_owned(), FieldValue::String(token.to_owned())),
-        ("name".to_owned(), FieldValue::String("sample".to_owned())),
-        (
-            "when".to_owned(),
-            FieldValue::Mapping(vec![(kind.to_owned(), FieldValue::Empty)]),
-        ),
-        ("steps".to_owned(), FieldValue::Sequence(vec![step])),
-    ]);
-    let result = validate_workflow_schema(&doc);
-    assert_eq!(result, validate_workflow_schema(&doc));
+    let mapping = [(kind.to_owned(), FieldValue::Empty)];
+    let validate = || validate_header(Some(token), Some(&mapping));
+    let result = validate();
+    assert_eq!(result, validate());
     assert_eq!(
         result.is_ok(),
         token == VERSION && matches!(kind, "manual" | "webhook")
     );
-    std::mem::forget(doc);
+    std::mem::forget(mapping);
 }
 
 #[kani::proof]

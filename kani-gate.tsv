@@ -615,6 +615,7 @@ vb_validate	verification::kani_schema::validate_trigger_no_panic	11.993	no	defau
 vb_validate	verification::kani_schema::validate_version_deterministic	32.242	no	default
 vb_validate	verification::kani_schema::validate_version_handles_empty_doc	0.807	no	default
 vb_validate	verification::kani_schema::validate_version_no_panic	7.735	no	default
+vb_validate	verification::kani_schema::validate_workflow_schema_deterministic	62.833	no	default
 vb_validate	verification::kani_schema::workflow_doc_from_pairs_preserves_count	2.035	no	default
 vb_validate	verification::kani_schema::workflow_doc_has_field_consistent	1.164	no	default
 vb_validate	verification::kani_step_primitives::step_primitives_contains_reduce_harness	0.968	no	default
