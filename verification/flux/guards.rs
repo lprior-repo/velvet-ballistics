@@ -65,3 +65,6 @@ mod status_byte;
 
 #[path = "../../crates/vb_storage/src/payload_bound.rs"]
 mod payload_bound;
+
+#[path = "../../crates/vb_storage/src/receipt_guard.rs"]
+mod receipt_guard;

@@ -1244,6 +1244,11 @@ verus_registry:
     verus: verification/verus/event_parity.rs
     production: crates/vb_storage/src/event_parity.rs
 
+  - id: PO-VERUS-287
+    description: "Receipt prefixes respect register capacity and replay requires bounded intact matching records"
+    verus: verification/verus/receipt_guard.rs
+    production: crates/vb_storage/src/receipt_guard.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

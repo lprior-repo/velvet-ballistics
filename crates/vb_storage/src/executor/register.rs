@@ -149,7 +149,7 @@ impl FjallRegister {
         let Some(bytes) = self.receipts.get(receipt::receipt_key(grant.ticket)?)? else {
             return Ok(None);
         };
-        if bytes.len() > MAX_RECEIPT_BYTES {
+        if !crate::receipt_guard::bounded(bytes.len(), MAX_RECEIPT_BYTES) {
             return Err(ExecutorError::Corrupt);
         }
         let (record, rest): (ReceiptRecord, _) = postcard::take_from_bytes(&bytes)?;
@@ -158,7 +158,7 @@ impl FjallRegister {
         }
         receipt::validate_record(&record)?;
         let expected = receipt::record(grant, value, record.body.effect_ordinal)?;
-        if record != expected {
+        if !crate::receipt_guard::reusable(rest.is_empty(), record == expected) {
             return Err(ExecutorError::ReceiptConflict);
         }
         Ok(Some(RegisterReceipt(record)))
@@ -179,14 +179,14 @@ impl FjallRegister {
         value: i64,
     ) -> Result<RegisterReceipt, ExecutorError> {
         let meta = self.load_metadata()?;
-        if meta.count >= self.capacity {
+        if !crate::receipt_guard::room(meta.count, self.capacity) {
             return Err(ExecutorError::Capacity);
         }
         let count = meta.count.checked_add(1).ok_or(ExecutorError::Capacity)?;
         let effects = meta.effects.checked_add(1).ok_or(ExecutorError::Capacity)?;
         let record = receipt::record(grant, value, effects)?;
         let encoded = postcard::to_allocvec(&record)?;
-        if encoded.len() > MAX_RECEIPT_BYTES {
+        if !crate::receipt_guard::bounded(encoded.len(), MAX_RECEIPT_BYTES) {
             return Err(ExecutorError::Capacity);
         }
         let mut batch = self.db.batch();

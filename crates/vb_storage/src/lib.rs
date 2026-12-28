@@ -45,6 +45,7 @@ pub mod journal;
 #[path = "verification/kani/kani_codec.rs"]
 pub mod kani_codec;
 mod payload_bound;
+mod receipt_guard;
 pub mod retry_timer;
 
 #[cfg(all(kani, feature = "legacy-kani"))]

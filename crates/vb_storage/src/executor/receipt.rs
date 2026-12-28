@@ -88,10 +88,11 @@ pub(super) fn record(
 }
 
 pub(super) fn validate_record(record: &ReceiptRecord) -> Result<(), ExecutorError> {
-    if record.body.input != input_digest(record.body.value)
-        || record.digest != ReceiptDigest::from_digest(hash(&postcard::to_allocvec(&record.body)?))
-        || record.body.effect_ordinal == 0
-    {
+    let input = record.body.input == input_digest(record.body.value);
+    // Preserve error precedence: never serialize a body with a mismatched input.
+    let digest = input
+        && record.digest == ReceiptDigest::from_digest(hash(&postcard::to_allocvec(&record.body)?));
+    if !crate::receipt_guard::intact(input, digest, record.body.effect_ordinal) {
         return Err(ExecutorError::Corrupt);
     }
     Ok(())
