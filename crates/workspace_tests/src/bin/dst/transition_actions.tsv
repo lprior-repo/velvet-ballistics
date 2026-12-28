@@ -32,6 +32,7 @@ ListenerAccept	Accept
 LoopDrive	Step
 OwnedActivation	Service
 ParallelDrive	Step
+PendingTicket	Scan
 QueueCrash	Commit
 ReactorLifecycle	Advance
 RecoveryCuts	Crash
