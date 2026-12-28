@@ -72,28 +72,26 @@ vb_runtime/runtime/construction.rs	uncovered	-	-	no model describes this: Emerge
 vb_runtime/runtime/quota_api.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	2	5e2dfdf43efb56be
 vb_runtime/runtime/registered_executor	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts, was measured and never enters these functions	1	5bcc140c35cb7717
 vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	a8eb1e9a65a35d0b
-vb_runtime/runtime/shutdown	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes, was measured and never enters these functions	2	dd3b49e0df59e3ed
 vb_runtime/runtime/submission.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands, was measured and never enters these functions	1	f99ea14d06ac02c2
-vb_runtime/runtime/tick.rs	uncovered	-	-	the replay that this row used to name, runtime::scheduler_model::scheduler_model_replays_tlc_queues, was measured and never enters these functions	11	ddbf57ef88c08372
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
 vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
 vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	2988cd19a8dee9a8
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	4	7d457c9d08cb0f5d
-vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	61	df21ec910a74b37f
+vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	59	a9045a6d4e461db1
 vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	5e5614b6cd1e3d5e
 vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	326a5e33857d223e
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
-vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
+vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	686baae94c400221
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
-vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	6ef08bec642b50a4
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	67	13ac6a605162ac4f
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	26854e1d0569db9c
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	61	1d25029f4a61fc27
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
-vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	6	fea8cbce90d64da2
-vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	15	2baad91ac1b33c30
-vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	16ff6795e6467203
-vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	17	ed863035899ffb3d
+vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	3	0d2febfb59631e18
+vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	9	0e3b5afc93bd373e
+vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	2	9e62530fd5cd305a
+vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	12	354ae3a5e4dda183
 vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	b6e34e74abb8cdaf
 vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	4	c86915af257aaae3
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
@@ -485,3 +483,42 @@ vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a
 vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
 velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
 velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
+vb_runtime/runtime/shutdown_shard.rs::Runtime::shard_for_mut	excluded	-	-	routing lookup borrows the owner only; ShardOwnership checks ownership	1	449174e4928ae03f
+vb_runtime/runtime/tick.rs::Runtime::migrate_shard	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	178bdd5cec6a9677
+vb_runtime/runtime/tick.rs::Runtime::migration_shard_pair	excluded	-	-	disjoint mutable borrows only; ShardOwnership exercises both transfer directions	1	812097a1ceac2365
+vb_runtime/runtime/tick.rs::Runtime::tick_all	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	e4c828f5970a9da7
+vb_runtime/runtime/tick.rs::Runtime::tick_shard	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	b53bfafa3c7945f9
+vb_runtime/runtime/tick.rs::apply_shard_directive	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	6e2b37d1fd6a37d7
+vb_runtime/runtime/tick.rs::tick_shard_continue	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	b5eda1aeca84f459
+vb_runtime/runtime/tick.rs::tick_validated_shard	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	0f12b2c1cd2e15f2
+vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs::Shard::restore_failed_command_transfer	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	8db5db497f6dfa04
+vb_runtime/shard/impl_parts/chunk_001/run_state.rs::Shard::runtime_state_remove	bound	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	7be345ee2c366146
+vb_runtime/shard/lifecycle/chunk_001/resume.rs::Shard::handle_resume	bound	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	1	6007a6bf574f599d
+vb_runtime/shard/lifecycle/chunk_001/resume.rs::Shard::resume_and_drive	bound	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	1	a638c51b0fd665ec
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_kill	bound	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	9a1687676e12d250
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::restore_run_state_after_drive_failure	bound	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	1	0ed458089036730a
+vb_runtime/shard/lifecycle/chunk_005_drive_apply.rs::Shard::apply_drive_continue	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	7926e4736da53243
+vb_runtime/shard/lifecycle/chunk_006.rs::Shard::drive_one_pending_run	bound	TickTurns	runtime::tests::scenarios::tick_turns::tick_turns_replay_every_tlc_tick_on_a_real_shard	-	1	12158c27c6066769
+vb_runtime/shard/transitions.rs::Shard::keep_run	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	c2516ce166291ed8
+vb_runtime/shard/types/migration/queue_rollback.rs::ShardCommandQueue::finish_migration_pair_restoration	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	c0b130ff421f3a2e
+vb_runtime/shard/types/migration/queue_rollback.rs::ShardCommandQueue::prepare_migration_rollback	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	ade65ec4efa63201
+vb_runtime/shard/types/migration/queue_rollback.rs::ShardCommandQueue::rollback_migration_pair	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	2c152502a82008dc
+vb_runtime/shard/types/migration/rollback_state.rs::MigrationRollback::restore_target_prefix	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	22f017c9ca41ab15
+vb_runtime/shard/types/migration/rollback_state.rs::MigrationRollback::step	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	bdf9d79070bb5734
+vb_runtime/shard/types/run_aggregate.rs::RunAggregate::checked_out_insert	bound	RunSlots	runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge	-	1	42743bdb582f5275
+vb_runtime/shard/types/run_aggregate.rs::RunAggregate::checked_out_remove	bound	RunSlots	runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge	-	1	53ceb881e79e7915
+vb_runtime/shard/types/run_aggregate.rs::RunAggregate::reserve_checked_out_slot	bound	RunSlots	runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge	-	1	ff2ae2cde32779c0
+vb_runtime/shard/types/run_aggregate.rs::RunAggregate::reserve_runtime_state_slot	bound	RunSlots	runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge	-	1	5b311c27406c2823
+vb_runtime/shard/types/run_aggregate.rs::RunAggregate::runtime_state_insert	bound	RunSlots	runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge	-	1	fb743f16fb0367df
+vb_runtime/shard/types/run_aggregate.rs::RunAggregate::runtime_state_remove	bound	RunSlots	runtime::tests::scenarios::run_slots::run_slots_replay_every_tlc_edge	-	1	b2c16eed2baf6d18
+vb_runtime/runtime/shutdown_shard.rs::Runtime::shard_for_run_mut	excluded	-	-	returns a mutable owner reference without writing; ShardOwnership checks custody	1	467b7182b7423fef
+vb_runtime/runtime/tick.rs::Runtime::preflight_observed_slots	excluded	-	-	validates length and emptiness without writing; ShardScheduler checks the subsequent round	1	9c652fde32217191
+vb_runtime/runtime/tick.rs::Runtime::tick_all_observed	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	53b4550ac1870b8d
+vb_runtime/runtime/tick.rs::Runtime::tick_observed_shards	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	4057dd67389432e8
+vb_runtime/runtime/tick.rs::tick_shard_shutdown	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	26c3682d7a5f6cd6
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::tick_observed	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	a2611f9bd6613d56
+vb_runtime/shard/impl_parts/chunk_002.rs::Shard::drain_pending_and_shutdown	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	76859f11201ed76c
+vb_runtime/shard/transitions.rs::Shard::fail_run_state	bound	EmptyTerminal	runtime::tests::scenarios::empty_terminal::empty_terminal_replays_tlc_commits	-	1	b1bc20d47e9e950d
+vb_runtime/shard/transitions.rs::Shard::finish_run	bound	EmptyTerminal	runtime::tests::scenarios::empty_terminal::empty_terminal_replays_tlc_commits	-	1	d74b9c9c9974bb71
+vb_runtime/shard/types/command_queue_migration.rs::ShardCommandQueue::finish_migration_restoration	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	cab248ae756ed0f9
+vb_runtime/shard/types/command_queue_migration.rs::ShardCommandQueue::restore_migration_source	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	1	914addb59315b682
