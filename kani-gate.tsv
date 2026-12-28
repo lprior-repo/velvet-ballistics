@@ -576,3 +576,5 @@ vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	42.93	n
 vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_all_combos	42.32	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_bounded	0.19	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_determinism	0.19	no	default
+vb_core	kani_taint_propagation::kani_read_taint_no_panic	1.159	no	default
+vb_core	kani_taint_propagation::kani_write_taint_no_panic	0.296	no	default

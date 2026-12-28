@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
-use crate::frame::RunFrame;
-use crate::ids::{RunId, SlotIdx, StepIdx};
-use crate::value::{SlotValue, Taint, join_taint};
+use crate::frame::{read_taint_cell, write_taint_cell};
+use crate::ids::SlotIdx;
+use crate::value::{SlotCell, SlotValue, Taint, join_taint};
 
 fn taint_from_u8(v: u8) -> Taint {
     match v % 5 {
@@ -74,46 +74,29 @@ fn kani_join_taint_commutative() {
     );
 }
 
+// Exercise the same cell decisions as RunFrame without allocating a symbolic
+// frame. A valid slot can hold any value and any of the five taints.
 #[kani::proof]
-#[kani::unwind(4)]
+#[kani::unwind(2)]
 fn kani_read_taint_no_panic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
-
-    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, slot_count);
-    kani::assume(frame.is_ok());
-    let mut frame = frame.unwrap();
-
-    let init_result = frame.write_slot(slot, SlotValue::Null);
-    kani::assume(init_result.is_ok());
-
-    let result = frame.read_taint(slot);
-    kani::assert(result.is_ok(), "read_taint with valid idx returns Ok");
+    let slot = SlotIdx::new(kani::any());
+    let expected = taint_from_u8(kani::any());
+    let cell = SlotCell::value(kani::any::<SlotValue>(), expected);
+    let result = read_taint_cell(slot, Some(cell.is_initialized()), cell.taint());
+    assert!(matches!(result, Ok(actual) if actual == expected));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_write_taint_no_panic() {
-    let slot_count: u16 = kani::any();
-    kani::assume(slot_count > 0);
-    let slot_raw: u16 = kani::any();
-    kani::assume(slot_raw < slot_count);
-    let slot = SlotIdx::new(slot_raw);
-    let taint_raw = kani::any::<u8>();
-    let taint = taint_from_u8(taint_raw);
-
-    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, slot_count);
-    kani::assume(frame.is_ok());
-    let mut frame = frame.unwrap();
-
-    let init_result = frame.write_slot(slot, SlotValue::Null);
-    kani::assume(init_result.is_ok());
-
-    let result = frame.write_taint(slot, taint);
-    kani::assert(result.is_ok(), "write_taint with valid idx returns Ok");
+    let slot = SlotIdx::new(kani::any());
+    let first = taint_from_u8(kani::any());
+    let second = taint_from_u8(kani::any());
+    let mut marker = Taint::Clean;
+    // A rewrite must replace the old marker, not join it with the new one.
+    assert!(write_taint_cell(slot, Some(true), Some(&mut marker), first).is_ok());
+    assert_eq!(marker, first);
+    assert!(write_taint_cell(slot, Some(true), Some(&mut marker), second).is_ok());
+    assert_eq!(marker, second);
 }
 
 #[kani::proof]
