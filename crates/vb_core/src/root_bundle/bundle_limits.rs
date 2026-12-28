@@ -26,3 +26,11 @@ pub(super) const fn blob_cap(workflow: u64, hard: u64) -> u64 {
 pub(super) const fn admits(used: u64, ceiling: u64) -> bool {
     used <= ceiling
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (position + 1 <= boundary),
+))]
+#[cfg_attr(flux, flux_rs::sig(fn(position: usize, boundary: usize) -> bool[position < boundary]))]
+pub(super) const fn before(position: usize, boundary: usize) -> bool {
+    position < boundary
+}

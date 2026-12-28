@@ -1,4 +1,4 @@
-const CALLS: [&str; 3] = ["bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits"];
+const CALLS: [&str; 4] = ["bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "bundle_limits::before"];
 
 #[path = "crates/vb_core/src/root_bundle/validation.rs"]
 mod validation {
@@ -54,5 +54,24 @@ fn validate_blob(blob: &[u8], index: usize, limit: u64) -> Result<(), OwnedRootB
         });
     }
     Ok(())
+}
+}
+
+#[path = "crates/vb_core/src/root_bundle/graph/arena.rs"]
+mod arena {
+fn node_from_index(layout: &Layout, index: usize) -> Result<ArenaNode, OwnedRootBundleError> {
+    if !super::super::bundle_limits::before(index, layout.total) {
+        return Err(invariant());
+    }
+    if super::super::bundle_limits::before(index, layout.list_offset) {
+        return node_symbol(index);
+    }
+    if super::super::bundle_limits::before(index, layout.object_offset) {
+        return node_list(relative(index, layout.list_offset)?);
+    }
+    if super::super::bundle_limits::before(index, layout.blob_offset) {
+        return node_object(relative(index, layout.object_offset)?);
+    }
+    node_blob(relative(index, layout.blob_offset)?)
 }
 }

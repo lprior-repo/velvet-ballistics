@@ -122,3 +122,4 @@ mutant crates/vb_core/src/workflow/scope_policy.rs '    right_join && root && se
 mutant crates/vb_core/src/workflow/scope_policy.rs '    !(first_success && !observed)' '    !first_success' ignore_success
 mutant crates/vb_core/src/workflow/stack_policy.rs 'if high < depth' 'if high > depth' lose_stack_peak
 mutant crates/vb_core/src/workflow/stack_policy.rs '    required == declared' '    required <= declared' padded_stack
+mutant crates/vb_core/src/root_bundle/bundle_limits.rs '    position < boundary' '    position <= boundary' past_arena

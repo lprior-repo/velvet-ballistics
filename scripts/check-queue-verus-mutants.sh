@@ -194,6 +194,7 @@ kernel_mutant workflow_pair vb_core/src/workflow/pair_policy.rs '    !output && 
 kernel_mutant workflow_pair vb_core/src/workflow/pair_policy.rs '    right_owner && right_join' '    right_owner' 'ignore join id'
 kernel_mutant workflow_stack vb_core/src/workflow/stack_policy.rs 'if high < depth' 'if high > depth' 'lose_stack_peak'
 kernel_mutant workflow_stack vb_core/src/workflow/stack_policy.rs '    required == declared' '    required <= declared' 'padded_stack'
+kernel_mutant workflow_bundle vb_core/src/root_bundle/bundle_limits.rs '    position < boundary' '    position <= boundary' 'past_arena'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
