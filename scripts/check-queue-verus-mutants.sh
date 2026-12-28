@@ -318,6 +318,10 @@ kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.
     '    failed == wrapper || failed == body
 }' '    failed >= wrapper || failed == body
 }' 'a handler answers for every later step'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    '    moved.rotate_left(1);
+    if let Some(slot)' '    moved.rotate_right(1);
+    if let Some(slot)' 'the timers lose their order when one goes'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -448,6 +452,8 @@ caller_mutant vb_runtime/src/recovery/full/action_failure_routing.rs 'fits: atte
     'fits: true,' handler_row 'a handler of another run attempt counts as begun'
 caller_mutant vb_core/src/engine/action_failure_route.rs 'answers_for(candidate.get(), body.get(), failed.get())' \
     'answers_for(failed.get(), body.get(), failed.get())' wrapper_route 'any handler takes any failure'
+caller_mutant vb_runtime/src/shard/fixed_timers.rs 'timer_table::take(&mut self.entries, entry, self.len)' \
+    'timer_table::take(&mut self.entries, step, self.len)' remove 'the timer of another run goes'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

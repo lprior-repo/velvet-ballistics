@@ -27,6 +27,7 @@ pub mod snapshot;
 pub(crate) mod tests;
 pub(crate) mod ticket_kernel;
 mod timer_authority;
+mod timer_table;
 pub mod timer_wheel;
 pub mod transitions;
 pub mod transitions_cleanup;

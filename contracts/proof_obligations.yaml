@@ -1244,6 +1244,11 @@ verus_registry:
     verus: verification/verus/wrapped_step.rs
     production: crates/vb_core/src/engine/action_failure_route/wrapped_step.rs
 
+  - id: PO-VERUS-089
+    description: "The timers of a shard stay in the order of deadline and run, one for each run, none is lost, and the first is the earliest"
+    verus: verification/verus/timer_table.rs
+    production: crates/vb_runtime/src/shard/timer_table.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

@@ -274,6 +274,8 @@ verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.
     handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover
 verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
     wrapped_step::answers_for find
+verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \
+    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
