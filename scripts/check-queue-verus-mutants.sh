@@ -666,7 +666,7 @@ caller_mutant vb_runtime/src/recovery/readers/ending.rs 'E::AskTimedOutEvent { a
     'E::AskTimedOutEvent { attempt, .. } => Row::Carries(Some(*attempt)),' ending_row 'an expired question does not end a run'
 caller_mutant vb_runtime/src/recovery/readers/admission.rs 'admission_kernel::is_sole(self.admissions)' \
     'admission_kernel::is_sole(admission_kernel::one_more(Default::default()))' current 'any number of admissions passes'
-caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry.rs 'return Row::Bystander;' \
+caller_mutant vb_runtime/src/runtime/recovery_product/immediate_retry/failed_action.rs 'return Row::Bystander;' \
     'return Row::Other;' row 'a resume row hides the retry'
 caller_mutant vb_runtime/src/recovery/full/pending/rows.rs 'same: before == Some(&Entry::Out(*ticket)),' 'same: true,' \
     reading 'every ticket is the one that is out'

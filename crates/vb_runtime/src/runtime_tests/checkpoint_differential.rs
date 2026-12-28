@@ -77,11 +77,11 @@ const GAPS: &[&str] = &[
 
 /// How many pauses of each kind were compared.
 const PAUSES: [(&str, usize); 5] = [
-    ("action", 14),
+    ("action", 15),
     ("nothing", 49),
     ("question", 2),
     ("timed question", 1),
-    ("timer", 4),
+    ("timer", 5),
 ];
 
 type Clock = (Instant, u64);

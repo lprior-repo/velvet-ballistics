@@ -175,10 +175,13 @@ fn row(
 
 }
 
-#[path = "crates/vb_storage/src/recovery/complete_scalar/action_retry.rs"]
-mod action_retry {
+#[path = "crates/vb_storage/src/recovery/complete_scalar/action_retry/authority.rs"]
+mod authority {
 impl Driver<'_> {
-    pub(super) fn validate_retry_schedule(&mut self, ticket: ActionTicket) -> RecoveryResult<()> {
+    pub(in crate::recovery::complete_scalar) fn validate_retry_schedule(
+        &mut self,
+        ticket: ActionTicket,
+    ) -> RecoveryResult<()> {
         let index = ticket.step.as_usize();
         let accepted = match self.retry_ticket.take() {
             Some(expected) => expected == ticket,
@@ -213,5 +216,8 @@ impl Driver<'_> {
         let new_call = sequence > *call && sequence == self.frame.executed();
         ActionReplayTracker::attempt_follows(*attempt, ticket.attempt, new_call)
     }
+
 }
+
 }
+

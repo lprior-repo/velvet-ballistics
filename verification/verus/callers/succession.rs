@@ -35,8 +35,22 @@ impl ImmediateRetryRows {
 
 }
 
+fn attempt_of(ticket: &ActionTicket) -> Attempt {
+    Attempt {
+        run: ticket.run.get(),
+        step: ticket.step.get(),
+        action: ticket.action.get(),
+        run_attempt: ticket.run_attempt,
+        attempt: ticket.attempt,
+    }
+}
+
+}
+
+#[path = "crates/vb_runtime/src/runtime/recovery_product/immediate_retry/failed_action.rs"]
+mod failed_action {
 impl FailedAction {
-    fn row(&self, row: &JournalEvent, workflow: &CompiledWorkflow) -> Row {
+    pub(super) fn row(&self, row: &JournalEvent, workflow: &CompiledWorkflow) -> Row {
         if vb_storage::recovery::complete_scalar::keeps_position(row) {
             return Row::Bystander;
         }
@@ -73,16 +87,6 @@ impl FailedAction {
         }
     }
 
-}
-
-fn attempt_of(ticket: &ActionTicket) -> Attempt {
-    Attempt {
-        run: ticket.run.get(),
-        step: ticket.step.get(),
-        action: ticket.action.get(),
-        run_attempt: ticket.run_attempt,
-        attempt: ticket.attempt,
-    }
 }
 
 }

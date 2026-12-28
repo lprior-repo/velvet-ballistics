@@ -6,9 +6,11 @@ use vb_storage::JournalEvent;
 
 #[path = "immediate_retry/decision_kernel.rs"]
 mod decision_kernel;
+#[path = "immediate_retry/failed_action.rs"]
+mod failed_action;
 #[path = "immediate_retry/succession.rs"]
 mod succession;
-use decision_kernel::{Decision, Row};
+use decision_kernel::Decision;
 use succession::Attempt;
 
 /// Whether the latest action failure that allows a retry at once was decided.
@@ -72,47 +74,6 @@ impl ImmediateRetryRows {
             reason: String::from("immediate_retry_decision_missing"),
         })
     }
-}
-
-impl FailedAction {
-    /// A row behind the failure, as far as it is about the ticket that failed.
-    fn row(&self, row: &JournalEvent, workflow: &CompiledWorkflow) -> Row {
-        if vb_storage::recovery::complete_scalar::keeps_position(row) {
-            return Row::Bystander;
-        }
-        let Some(ticket) = self.ticket else {
-            return Row::Other;
-        };
-        let same = |run, attempt| run == self.run && attempt == ticket.run_attempt;
-        match row {
-            JournalEvent::RunFailedEvent { run, attempt, .. } if same(*run, *attempt) => {
-                Row::RunFailed
-            }
-            JournalEvent::StepStarted {
-                run, step, attempt, ..
-            } if same(*run, *attempt) => self.started(*step, workflow),
-            JournalEvent::ActionScheduledTicket {
-                run, ticket: next, ..
-            } if *run == self.run
-                && succession::follows(attempt_of(&ticket), attempt_of(next)) =>
-            {
-                Row::NextAttempt
-            }
-            _ => Row::Other,
-        }
-    }
-
-    fn started(&self, step: StepIdx, workflow: &CompiledWorkflow) -> Row {
-        let handler = crate::recovery::handler_route_for_failure(workflow, self.step);
-        if handler.is_some_and(|route| route.handler == step) {
-            Row::HandlerStarted
-        } else if step == self.step {
-            Row::StepRestarted
-        } else {
-            Row::Other
-        }
-    }
-
 }
 
 fn remaining_immediate_retry(

@@ -86,9 +86,7 @@ fn same<T: PartialEq + std::fmt::Debug>(left: &T, right: &T, place: &str) {
 /// a step, and only a summary goes on from there. No image is taken at such a place.
 type Gaps = BTreeSet<String>;
 
-fn stores_and_goes_on(case: Case) -> Check<Gaps> {
-    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
-    let story = story(case)?;
+fn stores_and_goes_on(story: &Story) -> Check<Gaps> {
     let rows = &story.rows;
     let mut fold = RecoveryFold::new(&story.known);
     let mut said = vec![story.says(&fold)];
@@ -146,7 +144,12 @@ fn a_stored_recovery_goes_on_as_if_it_had_never_stopped() -> Check {
     let mut gaps = Gaps::new();
     std::thread::scope(|scope| -> Check {
         let cases = CASES.map(|case| {
-            let goes_on = move || stores_and_goes_on(case).map_err(|error| error.to_string());
+            let goes_on = move || {
+                install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+                story(case)
+                    .and_then(|story| stores_and_goes_on(&story))
+                    .map_err(|error| error.to_string())
+            };
             (case.name, scope.spawn(goes_on))
         });
         for (name, case) in cases {
@@ -156,6 +159,35 @@ fn a_stored_recovery_goes_on_as_if_it_had_never_stopped() -> Check {
         Ok(())
     })?;
     assert_eq!(Vec::from_iter(gaps.iter().map(String::as_str)), LESS);
+    Ok(())
+}
+
+/// What the release before wrote: a second pass went on at the attempt that the first one
+/// had reached.
+const OLDER: [(&str, &str); 2] = [
+    (
+        "gates_in_loop",
+        include_str!("../../tests/fixtures/checkpoint/older_gates_in_loop.txt"),
+    ),
+    (
+        "serial_loop",
+        include_str!("../../tests/fixtures/checkpoint/older_serial_loop.txt"),
+    ),
+];
+
+#[test]
+fn a_run_of_the_older_release_is_stored_and_goes_on_the_same() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    for (name, rows) in OLDER {
+        let mut story = story(find(name)?)?;
+        let rows = rows.lines().map(row_of).collect::<Check<Vec<_>>>()?;
+        assert_ne!(rows, story.rows, "{name} is written as before");
+        story.pauses = story.pauses.iter().copied().filter(|at| rows.get(..*at) == story.rows.get(..*at)).collect();
+        let older = rows.iter().zip(&story.rows).position(|(older, new)| older != new);
+        story.rows = rows;
+        assert!(Some(last_image(&story)?.0) > older, "{name}: no image holds an older row");
+        stores_and_goes_on(&story)?;
+    }
     Ok(())
 }
 
@@ -299,8 +331,8 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
 /// now lead to another state, raise `RULES_VERSION` too: images of older code are then
 /// ignored.
 const REVIEWED_RULES: (u32, &str) = (
-    1,
-    "63404c6a9aa520eb51fd393d2c34488c75d2103f5ada01cc40130814f2246681",
+    2,
+    "669001406eb5b1e8f684edfcecc695287b37b8eb83e4e56c2c739d9786ad009b",
 );
 
 fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {
