@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod gate_identity;
 mod approver;
 mod authorization;
 mod binding;

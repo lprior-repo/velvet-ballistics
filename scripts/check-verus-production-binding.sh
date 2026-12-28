@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel gate_identity vb_core/src/manual_gate.rs vb_core/src/manual_gate/gate_identity.rs \
+    gate_identity::text gate_identity::display gate_identity::identified gate_identity::binding bound_request raise_risk
 verify_kernel loop_width vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/loop_width.rs \
     loop_width::width loop_width::passes loop_width::active nested legacy_child
 verify_kernel lane_bounds vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/lane_bounds.rs \

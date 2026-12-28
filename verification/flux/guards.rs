@@ -53,3 +53,6 @@ mod lane_bounds;
 
 #[path = "../../crates/vb_core/src/budget/concurrent/loop_width.rs"]
 mod loop_width;
+
+#[path = "../../crates/vb_core/src/manual_gate/gate_identity.rs"]
+mod gate_identity;

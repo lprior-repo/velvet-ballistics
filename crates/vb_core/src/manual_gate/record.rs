@@ -31,11 +31,12 @@ pub struct GateOutcomeRecord {
 impl GateOutcomeRecord {
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        if self.gate.get() == 0
-            || self.run.get() == 0
-            || self.action.get() == 0
-            || !self.requester.is_valid()
-        {
+        if !super::gate_identity::identified(
+            self.gate.get() != 0,
+            self.run.get() != 0,
+            self.action.get() != 0,
+            self.requester.is_valid(),
+        ) {
             return false;
         }
         let decision_matches = match (self.decision, self.outcome) {
