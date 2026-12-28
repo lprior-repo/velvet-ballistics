@@ -69,3 +69,5 @@ mod source_policy;
 mod target_policy;
 #[path = "../../crates/vb_core/src/workflow/scope_policy.rs"]
 mod scope_policy;
+#[path = "../../crates/vb_core/src/workflow/stack_policy.rs"]
+mod stack_policy;

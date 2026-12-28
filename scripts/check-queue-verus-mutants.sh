@@ -192,6 +192,8 @@ kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs '        ex
 kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs '    !output && !error' '    !output' 'ignore error writes'
 kernel_mutant workflow_pair vb_core/src/workflow/pair_policy.rs '    !output && !retry && !direct_next' '    !output && !direct_next' 'permit retry'
 kernel_mutant workflow_pair vb_core/src/workflow/pair_policy.rs '    right_owner && right_join' '    right_owner' 'ignore join id'
+kernel_mutant workflow_stack vb_core/src/workflow/stack_policy.rs 'if high < depth' 'if high > depth' 'lose_stack_peak'
+kernel_mutant workflow_stack vb_core/src/workflow/stack_policy.rs '    required == declared' '    required <= declared' 'padded_stack'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -528,6 +530,7 @@ caller_mutant vb_core/src/workflow/slot_flow/concurrent/fork.rs 'belongs(owner_i
 caller_mutant vb_core/src/workflow/input_constraint.rs 'self.presence.is_required(),' 'false,' requires_value 'all optional'
 caller_mutant vb_core/src/workflow/source_metadata/secrets.rs '            runtime,' '            false,' check_roots 'allow missing runtime secret'
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'src.retry.is_some(),' 'false,' validate_concurrent_pair 'discard start retry'
+caller_mutant vb_core/src/workflow/expr_program.rs 'observe(required, depth)' 'observe(0, depth)' check_expr_stack_bound 'forget earlier peak'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"

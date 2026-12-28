@@ -87,6 +87,7 @@ mod lane_order;
 mod schema_policy;
 mod secret_policy;
 mod pair_policy;
+mod stack_policy;
 mod lifecycle;
 mod lifecycle_policy;
 mod loop_policy;

@@ -120,3 +120,5 @@ mutant crates/vb_core/src/workflow/scope_policy.rs '    owner == expected_owner 
 mutant crates/vb_core/src/workflow/scope_policy.rs '    expected == owner' '    expected != owner' wrong_owner
 mutant crates/vb_core/src/workflow/scope_policy.rs '    right_join && root && seen' '    right_join && root' missing_root
 mutant crates/vb_core/src/workflow/scope_policy.rs '    !(first_success && !observed)' '    !first_success' ignore_success
+mutant crates/vb_core/src/workflow/stack_policy.rs 'if high < depth' 'if high > depth' lose_stack_peak
+mutant crates/vb_core/src/workflow/stack_policy.rs '    required == declared' '    required <= declared' padded_stack
