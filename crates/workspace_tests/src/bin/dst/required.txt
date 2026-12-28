@@ -258,3 +258,6 @@ engine::step::tests_actions::core_resume_replays_tlc_edges
 engine::run_loop::tests::drive_steps_replays_tlc_grants
 engine::drive::tests::collect_drive::empty_page_replays_tlc_edges
 primitives::collect::tests::collect_restore_replays_tlc_edges
+runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges
+runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths
+shard::lifecycle::tests::finish_budget_replays_tlc_edges

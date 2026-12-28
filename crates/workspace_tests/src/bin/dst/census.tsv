@@ -11,7 +11,6 @@ vb_expr/expr_parser/	excluded	-	-	compile-time analysis over immutable inputs wi
 vb_expr/expr_stack_ops.rs	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	3	5935ba96af516b9d
 vb_expr/expr_typecheck/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	1	5bcbcdf2ba0cb315
 vb_core/workflow/	excluded	-	-	analysis over immutable inputs that runs at compile time, admission and recovery and changes no run state	67	64c1e747104d2680
-vb_core/budget/	uncovered	-	-	no model of tenant quota and live usage: these functions change reservations while runs are live	34	ba1502c8650f3547
 vb_core/input_schema/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	11	f8657b1db43fec1a
 vb_core/input_validation	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	4	0de3443735d7492c
 vb_core/root_bundle	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	21	317feabaae2fbd70
@@ -108,7 +107,6 @@ vb_runtime/engine/drive/	bound	ScalarDrive	engine::drive::tests::scalar_drive::s
 vb_runtime/engine/execute/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	3	dc19647a65ccebb8
 vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	1	96eff646118ce2d6
 vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	6	8b1ad2ccf24c3462
-vb_runtime/frame_pool.rs	uncovered	-	-	the replay that this row used to name, frame::reuse_model::frame_reuse_replays_tlc_edges, was measured and never enters these functions	4	56f04276e7097031
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
@@ -122,30 +120,26 @@ vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory:
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
 vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	3	70df3ec225f6eb09
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
-vb_runtime/runtime/construction.rs	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	1	6fc70486d4dcae67
-vb_runtime/runtime/quota_api.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	2	5e2dfdf43efb56be
 vb_runtime/runtime/registered_executor	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts, was measured and never enters these functions	1	5bcc140c35cb7717
 vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	a8eb1e9a65a35d0b
 vb_runtime/runtime/shutdown	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes, was measured and never enters these functions	2	dd3b49e0df59e3ed
-vb_runtime/runtime/submission.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands, was measured and never enters these functions	1	f99ea14d06ac02c2
 vb_runtime/runtime/tick.rs	uncovered	-	-	the replay that this row used to name, runtime::scheduler_model::scheduler_model_replays_tlc_queues, was measured and never enters these functions	11	ddbf57ef88c08372
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
 vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
 vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	2988cd19a8dee9a8
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	4	7d457c9d08cb0f5d
-vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	61	df21ec910a74b37f
+vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	58	b2b5a9b161c6fc4d
 vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	5e5614b6cd1e3d5e
 vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	326a5e33857d223e
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
-vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	6ef08bec642b50a4
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	67	13ac6a605162ac4f
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	55	408aaa2271a97f0f
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
-vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	6	fea8cbce90d64da2
-vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	15	2baad91ac1b33c30
+vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	5	45477d73109aa529
+vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	14	b95e87e3905d7e08
 vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	16ff6795e6467203
 vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	17	ed863035899ffb3d
 vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	b6e34e74abb8cdaf
@@ -162,8 +156,6 @@ vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests
 vb_storage/public_api.rs	uncovered	-	-	no model of snapshot, blob or direct writes: the recovery replay only reads events	1	94389d8560e92de1
 vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	10	943a15e80fc0afc3
 vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	5	5e8018a83c7a6a2c
-vb_storage/admission/	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	2	c5c298aa0037707a
-vb_storage/inputs/	uncovered	-	-	no model of the submission commit: the journal projection never builds one	5	1fd1517a968ee233
 vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	39	3e78c2e3cd7a19a3
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
@@ -171,7 +163,7 @@ velvet_ballistics/ipc_serve.rs	uncovered	-	-	the replay that this row used to na
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
 vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
-vb_runtime/quota.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	7	5134c03ef7d838ea
+vb_runtime/quota.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	6	a4f1d81d59182334
 vb_storage/blobs.rs	uncovered	-	-	no model: a direct write of one keyspace	2	d124a5f6b68c957e
 vb_storage/headers.rs	uncovered	-	-	no model: a direct write of one keyspace	1	9a65d424a87a4236
 vb_storage/indexes.rs	uncovered	-	-	no model: a direct write of one keyspace	2	1699190fb661308b
@@ -688,3 +680,78 @@ vb_runtime/primitives/for_each.rs::for_each_next	bound	LoopDrive	engine::drive::
 vb_runtime/primitives/reduce.rs::reduce_next	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	aced776e919a5623
 vb_runtime/primitives/repeat.rs::repeat_check	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	1	cb4863e6e797b49c
 velvet_ballistics/step_helpers.rs::write_step_inputs	excluded	-	-	Writes CLI input values into the frame that build_step_frame creates for one call; that frame is local and not shared run state.	1	b31ba391b4e3552d
+vb_core/budget/aggregate.rs::ShardUsageSnapshot::record_tenant_cost	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	f0925ebbebddcaf8
+vb_core/budget/aggregate/release.rs::ShardUsageSnapshot::release_tenant_cost	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	abd784ce66bae7bb
+vb_core/budget/concurrent/engine.rs::push_targets	excluded	-	-	Pushes jump targets onto the local budget-walk stack of concurrent/engine.rs:53; no run state.	1	f59540d8b0a00a36
+vb_core/budget/concurrent/engine.rs::run_step	excluded	-	-	Static budget walk over compiled nodes, called from engine.rs:107; writes only the local traversal frame.	1	8fe32c830db224d6
+vb_core/budget/concurrent/engine.rs::schedule	excluded	-	-	Pushes local traversal frames in the budget walk (engine.rs:108).	1	aa643e3082c92ecd
+vb_core/budget/concurrent/metrics.rs::Metrics::resource_metrics	excluded	-	-	Fills static metric fields of a caller-owned Metrics value from a node kind (metrics.rs:113).	1	bfc910ddd2029f1e
+vb_core/budget/concurrent/metrics.rs::Metrics::shape_metrics	excluded	-	-	Fills static shape metrics of a caller-owned Metrics value (metrics.rs:114).	1	65d59e5109a25d0c
+vb_core/budget/concurrent/output.rs::apply_contract	excluded	-	-	Copies contract limits into the static budget record built at output.rs:96; no run state.	1	a66b208d1d3f26d6
+vb_core/budget/concurrent/output.rs::apply_derived	excluded	-	-	Copies derived dimensions into the static budget record (output.rs:97); no run state.	1	4ac9cc1171ac2d08
+vb_core/budget/concurrent/output.rs::apply_metrics	excluded	-	-	Copies metric maxima into the static budget record (output.rs:95); no run state.	1	8d5fff924b630319
+vb_core/budget/conditional_counter.rs::Frame::visit	excluded	-	-	Budget walk state of the conditional counter, called from the same file at line 115; no run state.	1	2525f5a33ac99afe
+vb_core/budget/depth.rs::compute_child_depth	excluded	-	-	Depth arithmetic for the static budget walk (depth.rs:22); no run state.	1	a000660adad69140
+vb_core/budget/loop_body.rs::count_and_push_loop_body	excluded	-	-	Adds loop-body step counts to a local static total during the walk (loop_body.rs:51 and callers).	1	243ab7670b24204b
+vb_core/budget/loop_body.rs::push_done_continuation	excluded	-	-	Pushes static walk successors onto a local stack (loop_body.rs:246).	1	d077ec94a2726880
+vb_core/budget/loop_body.rs::visit_node_for_total_steps	excluded	-	-	Walk-local step count used by conditional_counter.rs:73; no run state.	1	c5c1b15d50fac2f0
+vb_core/budget/loop_region.rs::push_body_error_exits	excluded	-	-	Pushes error-handler exits onto a local walk stack (loop_region.rs:147, loop_body.rs:247).	1	5b43892e7163ed19
+vb_core/budget/loop_region.rs::visit_body_region_node	excluded	-	-	Walk-local region count used by region_counter.rs:67; no run state.	1	60e4285e87294f57
+vb_core/budget/reachable.rs::compute_reachable_metrics	excluded	-	-	Computes static reachability metrics for compute.rs:96; writes caller-owned metric values only.	1	4e2704b078145b39
+vb_core/budget/reachable.rs::update_fanout	excluded	-	-	Raises a static fanout maximum (reachable.rs:71); no run state.	1	bc6d2e7f8b600df8
+vb_core/budget/reachable.rs::update_workflow_metrics	excluded	-	-	Raises static workflow metric maxima (reachable.rs:72); the timer count is a budget bound, not a live timer.	1	290907b7dc9be432
+vb_core/budget/region_counter.rs::Frame::visit	excluded	-	-	Region counter visit used by region_counter.rs:124; walk-local state only.	1	4bc9bca3a601bcd4
+vb_core/budget/small_linear.rs::push_small_target	excluded	-	-	Fills a local successor buffer (small_linear.rs:127-128); no run state.	1	7417c27d156a94bb
+vb_core/budget/successors.rs::insert_tracked_jump_edge	excluded	-	-	Records a jump edge for the budget walk cycle check (loop_body.rs:119).	1	32ce65b6a88bb9b0
+vb_core/budget/successors.rs::insert_tracked_step	excluded	-	-	Tracks the current path for cycle detection in the budget walk (loop_body.rs:125, reachable.rs:53).	1	68c803320b8800fa
+vb_core/budget/successors.rs::push_error_handler_successors	excluded	-	-	Pushes error-handler successors onto a local walk stack (successors.rs:48).	1	1194acc20ed9d8c3
+vb_core/budget/successors.rs::push_expr_choose_successors	excluded	-	-	Pushes expression-choose successors onto a local walk stack (successors.rs:20).	1	a73c4874fee8a84a
+vb_core/budget/successors.rs::push_loop_successors	excluded	-	-	Pushes loop successors onto a local walk stack (successors.rs:34 and 37).	1	0acbd87c0a600c4e
+vb_core/budget/successors.rs::push_repeat_check_successors	excluded	-	-	Pushes the repeat-check successor onto a local walk stack (successors.rs:35).	1	b9dec2a8848c0d8c
+vb_core/budget/successors.rs::push_slot_choose_successors	excluded	-	-	Pushes slot-choose successors onto a local walk stack (successors.rs:16).	1	966a35468bd87fae
+vb_core/budget/successors.rs::push_successor_targets	excluded	-	-	Dispatches successor targets into a local walk stack (loop_body.rs:141, reachable.rs:86).	1	7bfbee389006364e
+vb_core/budget/successors.rs::push_together_branch_successors	excluded	-	-	Pushes together-branch successors onto a local walk stack (successors.rs:45).	1	7c9ac18ebf3ad7ac
+vb_core/budget/successors.rs::push_together_start_successors	excluded	-	-	Pushes together-start successors onto a local walk stack (successors.rs:42).	1	428cd9a00953b232
+vb_core/budget/successors.rs::remove_tracked_step	excluded	-	-	Removes a step from the local path list (reachable.rs:58 and 103, conditional_counter.rs:6).	1	5101707c3aab8405
+vb_runtime/frame_pool.rs::FramePool::fresh_or_idle	bound	AdmissionStock	runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges	-	1	c248ab6b0a3dd03d
+vb_runtime/frame_pool.rs::FramePool::give_back	bound	AdmissionStock	runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges	-	1	9c0bf7a1982a5907
+vb_runtime/frame_pool.rs::FramePool::release	bound	AdmissionStock	runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges	-	1	fdc2201182f7cc48
+vb_runtime/frame_pool.rs::FramePool::take	bound	AdmissionStock	runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges	-	1	ec268937f9f15eed
+vb_runtime/quota.rs::SharedQuotaLedger::global_usage	excluded	-	-	Read-only locked global cost snapshot, checked by AdmissionCleanup after each admission cut.	1	ebd1d071d5d05c42
+vb_runtime/runtime/submission.rs::Runtime::admit_compiled_submission	bound	admission_header_before_ack	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	1	f99ea14d06ac02c2
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::release_admission_quota	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	ee5e364836dc3aba
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::release_all_admission_quotas	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	475c5322a80afe02
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::release_state_quota	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	e5fdb04e3e6c9bf2
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::reserve_admission_quota	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	70383814e5138b6c
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::reserve_aggregate_budget	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	a83c9f398b4f6660
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::reserve_run_budget	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	ff801d49457ed36f
+vb_runtime/shard/impl_parts/chunk_001/run_admission.rs::Shard::checked_out_run_remove	bound	AdmissionStock	runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges	-	1	4c42c5a58ce2cc40
+vb_runtime/shard/impl_parts/chunk_001/tick_quota.rs::Shard::release_queued_quota_reservation	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	bc0949ee865a5969
+vb_runtime/shard/impl_parts/chunk_001/tick_quota.rs::Shard::rollback_queued_quota	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	78a05f55cf18b618
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	ad915b24914ff3e6
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_pre_persisted	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	d7fddb8eda1cf465
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_tenant_scoped	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	16afe0453263f4d2
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_tenant_with_inputs_contracts	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	4b731a7841632752
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_with_contracts	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	6491ad29b152a21f
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_with_inputs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	381bc543a1f97bac
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_with_lifetime_cap	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	c7239e7fce0e2cd1
+vb_runtime/shard/lifecycle/chunk_001/admission.rs::Shard::append_admission_header_journal_event	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	a4147eef97fa029c
+vb_runtime/shard/lifecycle/chunk_001/submit_persistence.rs::Header::append_individual	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	418205320f500631
+vb_runtime/shard/lifecycle/chunk_001/submit_phases.rs::Shard::admit_compiled_submission	bound	admission_header_before_ack	runtime::tests::scenarios::admission_ack::admission_ack_replays_tlc_outcomes	-	1	637ab2dbe4c1b46a
+vb_runtime/shard/lifecycle/chunk_001/submit_phases.rs::release_unowned_submission_after_drive_failure	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	2536804f1e73b226
+vb_runtime/shard/types/command_queue_quota.rs::PendingQueueIndexes < '_ >::remove_submission	bound	AdmissionStock	runtime::tests::scenarios::submission_model::admission_stock::admission_stock_replays_tlc_edges	-	1	e1479c279dd001c4
+vb_storage/admission/digest.rs::bind_artifact_digest	excluded	-	-	Computes and stores a digest on an artifact record before it is journaled; writes no journal row or run state itself.	1	a2045e1baaa9d410
+vb_storage/inputs/owned/submission.rs::SubmissionInputs::stage	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	05e059c6b83952a5
+vb_storage/inputs/submission.rs::FjallJournal::commit_run_submission_validated	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	d6bd4547069cdc8c
+vb_storage/inputs/submission.rs::RunSubmission::commit	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	0b26a751be2f4e8c
+vb_storage/inputs/submission.rs::RunSubmission::stage	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	04a03d22a297bd87
+vb_storage/inputs/submission.rs::RunSubmission::stage_acceptance	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	60d8f568bf999869
+vb_core/budget/loop_region.rs::count_nested_for_region	excluded	-	-	Adds cached nested-region step counts to a local walk total (loop_region.rs:56 and callers).	1	a30e906146466c39
+vb_runtime/runtime/construction.rs::Runtime::set_available_secret_names	excluded	-	-	Sets which secret names exist (configuration); no run, journal, timer, ticket, quota or queue state (velvet_ballistics secret_presence.rs:29).	1	6fc70486d4dcae67
+vb_runtime/runtime/quota_api.rs::Runtime::set_resource_quotas	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	d904659db6f2947f
+vb_runtime/runtime/quota_api.rs::Runtime::set_shard_aggregate_capacity	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	bcf116a077b60204
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::set_aggregate_capacity	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	0844200861ec559a
+vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs::crate :: shard :: Shard::set_resource_quotas	bound	AdmissionCleanup	runtime::tests::scenarios::admission_cleanup::admission_cleanup_replays_tlc_paths	-	1	63dfa05ae86c690c
+vb_runtime/shard/transitions.rs::Shard::append_event_within_budget	bound	FinishBudget	shard::lifecycle::tests::finish_budget_replays_tlc_edges	-	1	df1ccd9f0f35b1dd
+vb_storage/admission/verification/historical_schema3.rs::base_mut	excluded	-	-	Borrow helper choosing the evidence base in a historical schema rebuild (historical_schema3.rs:31); no run state.	1	c897cfbc69c70c20
+vb_runtime/shard/lifecycle/chunk_001.rs::Shard::handle_submit_with_inputs_and_contracts	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	1	01c262d4d8eb476a

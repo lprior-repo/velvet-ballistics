@@ -81,9 +81,17 @@ pub(crate) mod scenarios {
         include!("runtime_tests/owned_activation_model.rs");
     }
 
+    #[cfg(not(kani))]
+    mod admission_cleanup {
+        include!("runtime_tests/admission_cleanup.rs");
+    }
+
     mod submission_model {
         use super::*;
         include!("runtime_tests/submission_model.rs");
+        mod admission_stock {
+            include!("runtime_tests/admission_stock.rs");
+        }
     }
 
     use crate::runtime::batch_port;

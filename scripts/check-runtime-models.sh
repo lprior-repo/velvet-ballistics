@@ -51,6 +51,21 @@ SPECIFICATION Spec
 INVARIANTS TypeOK Retained CountOnce Refusal
 PROPERTY Progress
 CFG
+check_model FinishBudget 9 6 vb_runtime/tests/fixtures/finish_budget.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK ExactFit Published
+CFG
+
+check_model AdmissionCleanup 24 20 vb_runtime/tests/fixtures/admission_cleanup.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK Capacity OneCharge Returned CursorCustody
+CFG
+
+check_model AdmissionStock 72 48 vb_runtime/tests/fixtures/admission_stock.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK Stock Ownership Counts
+CFG
+
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -923,6 +938,16 @@ check_mutant CollectRestore Progress 'restore cycles without reaching a successo
 check_mutant CoreResume Publication 'completion skips the output' "s/value' = 99/value' = 0/"
 check_mutant CoreResume Journal 'failure returns a completion' "s/event' = \"Failed\"/event' = \"Completed\"/"
 check_mutant EmptyPage Retire 'accept an early empty page' '/IF seed = "Early" THEN.*result/s/IF seed = "Early"/IF FALSE/'
+check_mutant FinishBudget ExactFit 'refuse an exact fit' 's/1 + 1 <= limit/1 + 1 < limit/'
+check_mutant FinishBudget Published 'publish without a row' "s/ended' = (rows' = 1)/ended' = TRUE/"
+check_mutant AdmissionCleanup Capacity 'shrink with unreserved owner' "s/IF owned THEN cap ELSE 1/1/"
+check_mutant AdmissionCleanup OneCharge 'refused charge leaks' "/^Refuse/s/cost' = cost/cost' = 2/"
+check_mutant AdmissionCleanup Returned 'orphan keeps charge' "s/IF owned THEN cost ELSE 0/cost/"
+check_mutant AdmissionCleanup CursorCustody 'drive loses owned cursor' "/cursor' = IF/s/ ~owned/ TRUE/"
+check_mutant AdmissionStock Stock 'take does not consume capacity' "/idle' = IF/s/n - 1/n/"
+check_mutant AdmissionStock Stock 'return loses idle frame' "s/idle' = cache + 1/idle' = cache/"
+check_mutant AdmissionStock Ownership 'check-in keeps ownership' "s/left' = 0/left' = n/"
+check_mutant AdmissionStock Counts 'dequeue drops duplicates' "/^Dequeue/s/n - 1/0/"
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
