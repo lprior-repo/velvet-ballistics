@@ -369,7 +369,7 @@ vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_attempt_reentry
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::repeat_check_reentry	60.82	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_append_before_insert	0.054	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_journal_monotonicity	5.65	no	default
-vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	128.73	no	default
+vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_pending_timer_guard	0.128	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_before_ask_answered	2.750	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::ask_answer_checks::kani_ask_answer_slot_written_failure_skip_ask_answered	1.96	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	6.050	no	default
