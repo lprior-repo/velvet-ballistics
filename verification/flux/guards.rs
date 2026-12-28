@@ -71,3 +71,6 @@ mod receipt_guard;
 
 #[path = "../../crates/vb_storage/src/stage_limit.rs"]
 mod stage_limit;
+
+#[path = "../../crates/vb_storage/src/ticket_guard.rs"]
+mod ticket_guard;

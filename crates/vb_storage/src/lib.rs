@@ -49,6 +49,7 @@ mod payload_bound;
 mod receipt_guard;
 pub mod retry_timer;
 mod stage_limit;
+mod ticket_guard;
 
 #[cfg(all(kani, feature = "legacy-kani"))]
 #[path = "verification/kani/kani_record_magic.rs"]
