@@ -256,7 +256,7 @@ fn a_turn_waits_for_the_next_work_of_the_engine_at_most() -> TestResult {
     Ok(())
 }
 
-#[path = "ipc_serve_tests/serve_turn.rs"]
-mod serve_turn;
 #[path = "ipc_serve_tests/prepare_runtime.rs"]
 mod prepare_runtime;
+#[path = "ipc_serve_tests/serve_turn.rs"]
+mod serve_turn;
