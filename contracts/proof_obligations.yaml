@@ -1114,6 +1114,11 @@ verus_registry:
     verus: verification/verus/flag_policy.rs
     production: crates/vb_ipc/src/flag_policy.rs
 
+  - id: PO-VERUS-231
+    description: "No sequence of permitted HTTP resolutions drifts from the pinned scheme or authority"
+    verus: verification/verus/origin_policy.rs
+    production: crates/vb_http/src/transport/origin_policy.rs
+
   - id: PO-VERUS-075
     description: "The waiting commands of a run equal those accepted and not taken, never above the recorded limit"
     verus: verification/verus/queue_depth.rs

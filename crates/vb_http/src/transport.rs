@@ -2,6 +2,7 @@ use crate::{AttemptFailure, HttpLimits, HttpObservation, PinnedGet, ResponseStat
 use ureq::http::Uri;
 
 mod body;
+mod origin_policy;
 use body::{check_encoding, declared_length, json_media, read_body};
 use ureq::unversioned::resolver::{ResolvedSocketAddrs, Resolver};
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
@@ -19,7 +20,10 @@ impl Resolver for PinnedResolver {
         _config: &ureq::config::Config,
         _timeout: NextTimeout,
     ) -> Result<ResolvedSocketAddrs, ureq::Error> {
-        if uri.authority() != self.uri.authority() || uri.scheme() != self.uri.scheme() {
+        if !origin_policy::permits(
+            uri.authority() == self.uri.authority(),
+            uri.scheme() == self.uri.scheme(),
+        ) {
             return Err(ureq::Error::HostNotFound);
         }
         let mut addresses = self.empty();

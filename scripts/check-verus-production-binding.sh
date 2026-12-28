@@ -157,6 +157,7 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel origin_policy vb_http/src/transport.rs vb_http/src/transport/origin_policy.rs origin_policy::permits retries
 verify_kernel flag_policy vb_ipc/src/lib.rs vb_ipc/src/flag_policy.rs flag_policy::classify accepted_prefix
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
