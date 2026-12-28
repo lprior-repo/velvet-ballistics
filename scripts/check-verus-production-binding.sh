@@ -286,6 +286,8 @@ verify_kernel artifact_numbers vb_storage/src/journal/artifact_acceptance.rs vb_
     numbering::last_issued numbering::next_number accept
 verify_kernel generation_floor vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_floor.rs \
     generation_floor::raise generation_floor::of_run generation_floor::retire generation_floor::still_counts insert step serve late_fire
+verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_capacity.rs \
+    parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

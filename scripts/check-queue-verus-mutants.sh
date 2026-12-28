@@ -340,6 +340,8 @@ kernel_mutant generation_floor vb_runtime/src/shard/generation_floor.rs \
     '        None => (None, raise(shared, generation)),' '        None => (None, generation),' 'the retired generation falls'
 kernel_mutant journal_ledger vb_runtime/src/shard/journal_ledger.rs \
     '    held.checked_add(by)' '    Some(held.saturating_add(by))' 'a counter stops at its largest value'
+kernel_mutant parallel_capacity vb_core/src/frame/parallel_capacity.rs \
+    'if within_limit(lanes, limit) {' 'if within_limit(in_flight, limit) {' 'a block starts more lanes than the limit'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -493,6 +495,8 @@ caller_mutant vb_runtime/src/shard/types/timer_generations.rs '        self.reti
     '        let _ = shared;' retire_generation 'a removed timer leaves no trace'
 caller_mutant vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs 'journal_ledger::advance(scheduled, delay_ms)' \
     'journal_ledger::advance(scheduled, 0)' retry_timer_times 'a retry with a delay is due at once'
+caller_mutant vb_core/src/frame/parts/impl_002_accessors.rs 'parallel_capacity::enter(self.parallel_in_flight, count, limit)' \
+    'parallel_capacity::enter(0, count, limit)' parallel_with 'the lanes of the open blocks are forgotten'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

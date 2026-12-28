@@ -1274,6 +1274,11 @@ verus_registry:
     verus: verification/verus/generation_floor.rs
     production: crates/vb_runtime/src/shard/generation_floor.rs
 
+  - id: PO-VERUS-095
+    description: "The lanes in flight are those of the open Together blocks and never more than the limit of the frame"
+    verus: verification/verus/parallel_capacity.rs
+    production: crates/vb_core/src/frame/parallel_capacity.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
