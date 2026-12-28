@@ -11,7 +11,7 @@ use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::ShardConfig;
 
 use super::error::IpcServerError;
-use super::{IpcResponse, IpcServer, serve_ipc};
+use super::{IpcResponse, IpcServer};
 use crate::IPC_HEADER_LEN;
 use crate::IPC_MAGIC;
 use crate::IPC_VERSION;

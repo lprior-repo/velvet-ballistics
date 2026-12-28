@@ -1,17 +1,10 @@
-use crate::authorization_policy::{
-    DeclarationRejection, HttpDeclarationV1, HttpRequestPolicy, ValidatedHttpDeclaration,
-};
 use crate::{
-    DecodeError, DecodeLimits, HttpLimits, JsonMediaType, PinnedGet, RepositoryRef,
-    RequestRejection, WorkflowCountAction, decode_workflow_count_body,
+    DecodeError, DecodeLimits, JsonMediaType, PinnedGet, RepositoryRef, RequestRejection,
+    decode_workflow_count_body,
 };
 use proptest::prelude::*;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::num::NonZeroU64;
-use std::time::Duration;
-use vb_core::capability_grant::{GrantId, GrantTimeMs, RevocationEpoch};
-use vb_core::manual_gate::ApproverId;
-use vb_core::{ActionId, WorkflowDigest};
+
 fn arb_non_public_ipv4() -> impl Strategy<Value = Ipv4Addr> {
     prop_oneof![
         (any::<u8>(), any::<u8>(), any::<u8>()).prop_map(|(b, c, d)| Ipv4Addr::new(0, b, c, d)),
@@ -158,132 +151,6 @@ proptest! {
         prop_assert_eq!(
             decode_workflow_count_body(neg_json.as_bytes(), limits),
             Err(DecodeError::WorkflowCountOutOfRange)
-        );
-    }
-
-    #[test]
-    fn http_authorization_policy_rejects_any_tampered_field(
-        bad_version in any::<u16>().prop_filter("version != 1", |v| *v != 1),
-        issued_at in 1_u64..=10_000_u64,
-        lifetime in 1_u64..=5_000_u64,
-        grant_id_raw in 1_u64..=1_000_000_u64,
-        min_epoch_raw in 1_u64..=10_000_u64,
-    ) {
-        let repo = match RepositoryRef::new("owner", "repo") {
-            Ok(r) => r,
-            Err(err) => {
-                prop_assert!(false, "valid RepositoryRef failed: {err:?}");
-                return Ok(());
-            }
-        };
-        let http_limits = match HttpLimits::new(1024, 1024, Duration::from_secs(1)) {
-            Ok(l) => l,
-            Err(err) => {
-                prop_assert!(false, "valid HttpLimits failed: {err:?}");
-                return Ok(());
-            }
-        };
-        let decode_limits = match DecodeLimits::new(1024, 8, 128, 128) {
-            Ok(l) => l,
-            Err(err) => {
-                prop_assert!(false, "valid DecodeLimits failed: {err:?}");
-                return Ok(());
-            }
-        };
-        let action = match WorkflowCountAction::new(
-            &repo,
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::new(1, 1, 1, 1)), 443),
-            http_limits,
-            decode_limits,
-        ) {
-            Ok(a) => a,
-            Err(err) => {
-                prop_assert!(false, "valid WorkflowCountAction failed: {err:?}");
-                return Ok(());
-            }
-        };
-        let request_digest = match action.request_digest() {
-            Ok(d) => d,
-            Err(err) => {
-                prop_assert!(false, "request_digest failed: {err:?}");
-                return Ok(());
-            }
-        };
-        let issuer = match ApproverId::new(String::from("issuer-a")) {
-            Some(id) => id,
-            None => {
-                prop_assert!(false, "valid issuer rejected");
-                return Ok(());
-            }
-        };
-        let subject = match ApproverId::new(String::from("subject-a")) {
-            Some(id) => id,
-            None => {
-                prop_assert!(false, "valid subject rejected");
-                return Ok(());
-            }
-        };
-        let expires_at = issued_at.saturating_add(lifetime);
-        let max_lifetime_ms = match NonZeroU64::new(lifetime) {
-            Some(nz) => nz,
-            None => {
-                prop_assert!(false, "lifetime was zero");
-                return Ok(());
-            }
-        };
-
-        let base_decl = HttpDeclarationV1 {
-            version: 1,
-            id: GrantId::new(grant_id_raw),
-            artifact: WorkflowDigest::from_bytes([1_u8; 32]),
-            action: ActionId::new(7),
-            request: request_digest,
-            issuer,
-            subject,
-            issued_at: GrantTimeMs::new(issued_at),
-            expires_at: GrantTimeMs::new(expires_at),
-            revocation_epoch: RevocationEpoch::new(min_epoch_raw),
-        };
-        let base_policy = HttpRequestPolicy {
-            artifact: base_decl.artifact,
-            action: base_decl.action,
-            request: base_decl.request,
-            expected_issuer: base_decl.issuer.clone(),
-            expected_subject: base_decl.subject.clone(),
-            now: GrantTimeMs::new(issued_at),
-            min_epoch: RevocationEpoch::new(min_epoch_raw),
-            max_lifetime_ms,
-        };
-
-        prop_assert!(
-            ValidatedHttpDeclaration::check(base_decl.clone(), &base_policy, &action, &[]).is_ok()
-        );
-
-        let mut wrong_ver = base_decl.clone();
-        wrong_ver.version = bad_version;
-        prop_assert_eq!(
-            ValidatedHttpDeclaration::check(wrong_ver, &base_policy, &action, &[]).err(),
-            Some(DeclarationRejection::Version)
-        );
-
-        let mut expired_policy = base_policy.clone();
-        expired_policy.now = GrantTimeMs::new(expires_at);
-        prop_assert_eq!(
-            ValidatedHttpDeclaration::check(base_decl.clone(), &expired_policy, &action, &[]).err(),
-            Some(DeclarationRejection::Time)
-        );
-
-        let mut stale_decl = base_decl.clone();
-        stale_decl.revocation_epoch = RevocationEpoch::new(min_epoch_raw.saturating_sub(1));
-        prop_assert_eq!(
-            ValidatedHttpDeclaration::check(stale_decl, &base_policy, &action, &[]).err(),
-            Some(DeclarationRejection::Epoch)
-        );
-
-        let revoked = [base_decl.id];
-        prop_assert_eq!(
-            ValidatedHttpDeclaration::check(base_decl, &base_policy, &action, &revoked).err(),
-            Some(DeclarationRejection::Revoked)
         );
     }
 }

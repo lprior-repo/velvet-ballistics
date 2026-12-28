@@ -67,17 +67,6 @@ fn eval_accessor_empty_path_returns_root_slot() -> Result<(), String> {
 }
 
 #[test]
-fn eval_accessor_without_store_empty_path_returns_root() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([]))?;
-    let mut run = test_frame()?;
-    run.write_slot(SlotIdx::new(0), SlotValue::Bool(true))
-        .map_err(|e| e.to_string())?;
-
-    let value = eval_accessor(&workflow, &run, AccessorIdx::new(0)).map_err(|e| e.to_string())?;
-    ensure_equal(value, SlotValue::Bool(true))
-}
-
-#[test]
 fn eval_accessor_object_field_traversal() -> Result<(), String> {
     let workflow =
         accessor_workflow(vec![PathSegment::Field(SymbolId::new(3))].into_boxed_slice())?;
@@ -314,40 +303,6 @@ fn eval_accessor_invalid_list_handle_returns_error() -> Result<(), String> {
     let result = eval_accessor_with_store(&workflow, &run, &mut store, AccessorIdx::new(0));
     match result {
         Err(EngineError::ListOutOfBounds { list }) if list == ListId::new(88) => Ok(()),
-        other => Err(format!("unexpected result: {other:?}")),
-    }
-}
-
-#[test]
-fn eval_accessor_out_of_bounds_accessor_index_returns_error() -> Result<(), String> {
-    let workflow = accessor_workflow(Box::new([]))?;
-    let run = test_frame()?;
-
-    let result = eval_accessor(&workflow, &run, AccessorIdx::new(1));
-    match result {
-        Err(EngineError::InvalidCompiledWorkflow { reason })
-            if reason.contains("accessor index out of bounds") =>
-        {
-            Ok(())
-        }
-        other => Err(format!("unexpected result: {other:?}")),
-    }
-}
-
-#[test]
-fn eval_accessor_without_store_non_empty_path_returns_traversal_error() -> Result<(), String> {
-    let workflow =
-        accessor_workflow(vec![PathSegment::Field(SymbolId::new(0))].into_boxed_slice())?;
-    let mut run = test_frame()?;
-    run.write_slot(SlotIdx::new(0), SlotValue::I64(42))
-        .map_err(|e| e.to_string())?;
-
-    let result = eval_accessor(&workflow, &run, AccessorIdx::new(0));
-    match result {
-        Err(EngineError::UnsupportedAccessorTraversal {
-            segment: "field",
-            found: "number",
-        }) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
     }
 }

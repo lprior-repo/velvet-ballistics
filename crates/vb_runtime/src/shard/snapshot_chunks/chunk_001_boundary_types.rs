@@ -94,11 +94,6 @@ impl PendingAskBoundarySnapshot {
     }
 
     #[must_use]
-    pub fn generation(&self) -> Option<u64> {
-        self.timeout.map(|timeout| timeout.generation())
-    }
-
-    #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
         self.timeout.map(|timeout| timeout.deadline())
     }

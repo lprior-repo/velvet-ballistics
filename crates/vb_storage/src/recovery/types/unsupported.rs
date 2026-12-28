@@ -134,12 +134,4 @@ impl UnsupportedRecoveryState {
     pub const fn is_fully_supported(self) -> bool {
         !self.slot_values && !self.slot_taint && !self.action_payloads && !self.pending_actions
     }
-
-    #[must_use]
-    pub const fn union_matches_flags(self, other: Self, union: Self) -> bool {
-        union.slot_values == (self.slot_values || other.slot_values)
-            && union.slot_taint == (self.slot_taint || other.slot_taint)
-            && union.action_payloads == (self.action_payloads || other.action_payloads)
-            && union.pending_actions == (self.pending_actions || other.pending_actions)
-    }
 }

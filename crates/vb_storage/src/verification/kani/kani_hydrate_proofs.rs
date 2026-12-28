@@ -7,8 +7,7 @@ use crate::EventSeq;
 use crate::JournalEvent;
 use crate::recovery::hydrate::{
     hydrate_dimensions_positive, hydrate_events_preconditions, hydrate_snapshot_tail_has_evidence,
-    hydrate_snapshot_tail_preconditions, hydrate_snapshot_tail_run_matches,
-    hydrate_snapshot_tail_seq_after_snapshot,
+    hydrate_snapshot_tail_run_matches, hydrate_snapshot_tail_seq_after_snapshot,
 };
 use crate::recovery::types::RunSnapshot;
 
@@ -244,39 +243,4 @@ fn kani_seq_after_false_equal() {
 
     let result = hydrate_snapshot_tail_seq_after_snapshot(&snapshot, events);
     kani::assert(!result, "seq equal to snapshot must return false");
-}
-
-#[kani::proof]
-fn kani_preconditions_all_met() {
-    let run: RunId = kani::any();
-    let step_idx = StepIdx::new(0);
-    let snapshot_seq = EventSeq::new(5);
-
-    let event1 = step_started(run, EventSeq::new(6), step_idx, 1);
-    let event2 = step_started(run, EventSeq::new(7), step_idx, 1);
-
-    let snapshot = snapshot_with_slots(run, snapshot_seq);
-    let events = &[event1, event2];
-
-    let result = hydrate_snapshot_tail_preconditions(&snapshot, events, run);
-    kani::assert(result, "all conditions met must return true");
-}
-
-#[kani::proof]
-fn kani_preconditions_false_run_mismatch() {
-    let run_a: RunId = kani::any();
-    let run_b: RunId = kani::any();
-    if run_a == run_b {
-        return;
-    }
-    let step_idx = StepIdx::new(0);
-    let snapshot_seq = EventSeq::new(5);
-
-    let event1 = step_started(run_a, EventSeq::new(6), step_idx, 1);
-
-    let snapshot = snapshot_with_slots(run_a, snapshot_seq);
-    let events = &[event1];
-
-    let result = hydrate_snapshot_tail_preconditions(&snapshot, events, run_b);
-    kani::assert(!result, "run mismatch must cause preconditions false");
 }

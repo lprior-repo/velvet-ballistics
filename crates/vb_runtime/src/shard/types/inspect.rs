@@ -31,48 +31,5 @@ pub struct InspectSnapshot {
 #[non_exhaustive]
 pub enum InspectResponse {
     Found(InspectSnapshot),
-    NotFound {
-        run: RunId,
-        correlation: u64,
-    },
-}
-
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UnregisterOutcome {
-    Unregistered,
-    Missing,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RegisterOverlapOutcome {
-    Conflict,
-    Replaced {
-        old_epoch: u64,
-        new_epoch: u64,
-    },
-}
-
-#[derive(Debug)]
-pub struct InspectHandle {
-    run: RunId,
-    epoch: u64,
-    registry: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<RunId, u64>>>,
-}
-
-impl InspectHandle {
-    #[must_use]
-    pub fn epoch(&self) -> u64 {
-        self.epoch
-    }
-}
-
-impl Drop for InspectHandle {
-    fn drop(&mut self) {
-        if let Ok(mut guard) = self.registry.lock()
-            && guard.get(&self.run) == Some(&self.epoch)
-        {
-            guard.remove(&self.run);
-        }
-    }
+    NotFound { run: RunId, correlation: u64 },
 }

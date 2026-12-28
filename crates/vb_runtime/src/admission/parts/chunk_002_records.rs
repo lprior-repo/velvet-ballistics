@@ -153,11 +153,6 @@ impl RunAdmission {
     }
 
     #[must_use]
-    pub fn remaining_budget(&self) -> Option<RemainingBudget> {
-        self.budget.as_ref().map(RemainingBudget::from_budget)
-    }
-
-    #[must_use]
     pub fn idempotency_attested(&self) -> &[ActionId] {
         &self.idempotency_attested
     }

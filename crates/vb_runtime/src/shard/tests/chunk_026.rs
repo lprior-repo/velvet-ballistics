@@ -155,7 +155,7 @@ fn vb1u88_bdd_cancel_run_removes_from_runs_emits_events() -> proptest::test_runn
 }
 
 #[test]
-fn test_drain_for_shutdown_removes_all_pending_timers_and_returns_them()
+fn test_drain_pending_and_shutdown_removes_all_pending_timers_and_returns_them()
 -> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
@@ -178,7 +178,7 @@ fn test_drain_for_shutdown_removes_all_pending_timers_and_returns_them()
     proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
 
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
 
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);
@@ -186,59 +186,16 @@ fn test_drain_for_shutdown_removes_all_pending_timers_and_returns_them()
 }
 
 #[test]
-fn test_shutdown_is_processed_successfully_even_when_timer_queue_is_full()
--> proptest::test_runner::TestCaseResult {
-    let config = small_config();
-    let mut shard = Shard::new(config)?;
-    let Some(workflow) = timed_wait_then_finish_workflow() else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "test fixture unavailable",
-        ));
-    };
-    let run = super::RunId::new(9002);
-    proptest::prop_assert_eq!(
-        shard.enqueue(ShardCommand::SubmitWithContracts {
-            run,
-            workflow,
-            caps: test_fixtures::contract_capability_for(ActionId::new(0)),
-            action_contracts: test_fixtures::contracts_through(ActionId::new(0)),
-        }),
-        Ok(())
-    );
-    proptest::prop_assert_eq!(shard.tick(), Ok(true));
-    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
-
-    for i in 0..config.command_queue_capacity {
-        proptest::prop_assert_eq!(
-            shard.enqueue(ShardCommand::Inspect {
-                run: super::RunId::new(9999),
-                correlation: i as u64,
-            }),
-            Ok(())
-        );
-    }
-
-    proptest::prop_assert_eq!(
-        shard.drain_for_shutdown(),
-        Err(RuntimeError::ShutdownInProgress)
-    );
-
-    proptest::prop_assert_eq!(shard.pending_timer_count(), 1);
-    proptest::prop_assert_eq!(shard.is_shutting_down(), false);
-    Ok(())
-}
-
-#[test]
-fn test_calling_drain_for_shutdown_repeatedly_is_idempotent()
+fn test_calling_drain_pending_and_shutdown_repeatedly_is_idempotent()
 -> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
 
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
 
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);
@@ -246,13 +203,14 @@ fn test_calling_drain_for_shutdown_repeatedly_is_idempotent()
 }
 
 #[test]
-fn test_drain_for_shutdown_handles_empty_timer_state() -> proptest::test_runner::TestCaseResult {
+fn test_drain_pending_and_shutdown_handles_empty_timer_state()
+-> proptest::test_runner::TestCaseResult {
     let config = small_config();
     let mut shard = Shard::new(config)?;
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
 
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
 
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);
@@ -280,7 +238,7 @@ fn test_pending_timer_rejects_missing_run_before_shutdown_drain()
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
 
     proptest::prop_assert_eq!(shard.enqueue(ShardCommand::Shutdown), Ok(()));
-    proptest::prop_assert_eq!(shard.drain_for_shutdown(), Ok(()));
+    proptest::prop_assert_eq!(shard.drain_pending_and_shutdown(), Ok(()));
 
     proptest::prop_assert_eq!(shard.pending_timer_count(), 0);
     proptest::prop_assert_eq!(shard.is_shutting_down(), true);

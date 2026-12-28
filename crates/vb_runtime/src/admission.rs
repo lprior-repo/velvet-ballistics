@@ -4,8 +4,8 @@ use std::sync::Arc;
 use thiserror::Error;
 use vb_core::budget::{
     AggregateBudgetError, AggregateResourceBudget, AggregateResourceCapacity,
-    AggregateResourceUsage, BoundednessPolicy, RemainingBudget, ShardUsageSnapshot,
-    check_global_quota, check_tenant_quota, validate_aggregate_budget,
+    AggregateResourceUsage, BoundednessPolicy, ShardUsageSnapshot, check_global_quota,
+    check_tenant_quota, validate_aggregate_budget,
 };
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, RunId, TenantId, WorkflowDigest};

@@ -141,8 +141,9 @@ fn replay_linear_setconst_finish() -> Result<(), CoreError> {
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let result = engine
-        .replay_up_to(StepIdx::new(1), &mut store)
-        .map_err(replay_err_to_core)?;
+        .replay_frame_up_to(StepIdx::new(1), &mut store)
+        .map_err(replay_err_to_core)?
+        .pc();
     if result != StepIdx::new(1) {
         return Err(CoreError::InternalInvariantViolation {
             reason: "expected step 1".into(),
@@ -187,7 +188,7 @@ fn replay_stops_at_action() -> Result<(), CoreError> {
 
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
-    match engine.replay_up_to(StepIdx::new(2), &mut store) {
+    match engine.replay_frame_up_to(StepIdx::new(2), &mut store) {
         Err(ReplayError::NonDeterministicStep { step, kind }) => {
             if step != StepIdx::new(1) || kind != SuspensionKind::ActionPending {
                 return Err(CoreError::InternalInvariantViolation {
@@ -239,7 +240,7 @@ fn replay_stops_at_ask() -> Result<(), CoreError> {
 
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
-    match engine.replay_up_to(StepIdx::new(2), &mut store) {
+    match engine.replay_frame_up_to(StepIdx::new(2), &mut store) {
         Err(ReplayError::NonDeterministicStep { step, kind }) => {
             if step != StepIdx::new(1) || kind != SuspensionKind::AskPending {
                 return Err(CoreError::InternalInvariantViolation {
@@ -306,7 +307,7 @@ fn replay_engine_reports_exact_typed_suspension_variants() -> Result<(), Box<dyn
                 vec![],
             )?;
             let mut store = ValueStore::new();
-            match ReplayEngine::new(&plan).replay_up_to(StepIdx::new(1), &mut store) {
+            match ReplayEngine::new(&plan).replay_frame_up_to(StepIdx::new(1), &mut store) {
                 Err(ReplayError::NonDeterministicStep { step, kind }) => {
                     check_assert_eq!(step, StepIdx::new(0));
                     check_assert_eq!(kind, expected);
@@ -504,7 +505,7 @@ fn replay_step_not_found() -> Result<(), CoreError> {
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
 
-    match engine.replay_up_to(StepIdx::new(99), &mut store) {
+    match engine.replay_frame_up_to(StepIdx::new(99), &mut store) {
         Err(ReplayError::StepNotFound { step }) => {
             if step != StepIdx::new(99) {
                 return Err(CoreError::InternalInvariantViolation {
@@ -539,7 +540,7 @@ fn replay_copy_missing_source_maps_to_slot_not_available() -> Result<(), Box<dyn
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
 
-    match engine.replay_frame_through(StepIdx::new(0), &mut store) {
+    match engine.replay_frame_at_boundary_with_inputs(StepIdx::new(0), &mut store, &[], |_| None) {
         Err(ReplayError::SlotNotAvailable { slot }) => {
             check_assert_eq!(slot, SlotIdx::new(7));
             Ok(())
@@ -551,8 +552,6 @@ fn replay_copy_missing_source_maps_to_slot_not_available() -> Result<(), Box<dyn
         .into()),
     }
 }
-
-
 
 #[test]
 fn blackhat_replay_jump_cycle_exhausts_budget() -> Result<(), Box<dyn std::error::Error>> {
@@ -583,8 +582,9 @@ fn blackhat_replay_jump_cycle_exhausts_budget() -> Result<(), Box<dyn std::error
     let engine = ReplayEngine::new(&plan);
 
     let result = engine
-        .replay_up_to(StepIdx::new(1), &mut store)
-        .map_err(replay_err_to_core)?;
+        .replay_frame_up_to(StepIdx::new(1), &mut store)
+        .map_err(replay_err_to_core)?
+        .pc();
     check_assert_eq!(
         result,
         StepIdx::new(1),
@@ -629,8 +629,9 @@ fn blackhat_replay_linear_workflow_within_budget() -> Result<(), Box<dyn std::er
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let result = engine
-        .replay_up_to(StepIdx::new(2), &mut store)
-        .map_err(replay_err_to_core)?;
+        .replay_frame_up_to(StepIdx::new(2), &mut store)
+        .map_err(replay_err_to_core)?
+        .pc();
     check_assert_eq!(
         result,
         StepIdx::new(2),
@@ -761,7 +762,7 @@ fn blackhat_replay_detects_do_node_as_non_deterministic() -> Result<(), Box<dyn 
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
 
-    match engine.replay_up_to(StepIdx::new(2), &mut store) {
+    match engine.replay_frame_up_to(StepIdx::new(2), &mut store) {
         Err(ReplayError::NonDeterministicStep { step, kind }) => {
             check_assert_eq!(
                 step,
@@ -819,8 +820,9 @@ fn blackhat_replay_forward_jump_completes() -> Result<(), Box<dyn std::error::Er
     let mut store = ValueStore::new();
     let engine = ReplayEngine::new(&plan);
     let result = engine
-        .replay_up_to(StepIdx::new(2), &mut store)
-        .map_err(replay_err_to_core)?;
+        .replay_frame_up_to(StepIdx::new(2), &mut store)
+        .map_err(replay_err_to_core)?
+        .pc();
     check_assert_eq!(
         result,
         StepIdx::new(2),

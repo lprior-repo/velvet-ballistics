@@ -11,10 +11,10 @@ use vb_core::{
 use vb_runtime::recovery::{RecoveryResumeStatus, RuntimeRecoveryBoundary};
 use vb_storage::recovery::{
     ActionReplayTracker, DigestVerificationRequest, RecoveredStepEntry, RecoveredStepState,
-    RecoveryCannotResumeState, RecoveryError, RecoveryFrameSeed, RecoveryHydration,
-    RecoveryRuntimeSummary, RecoveryTerminalState, RunSnapshot, hydrate_run_frame,
-    hydrate_run_frame_from_events, recover_full_journal, recover_runtime_frame_seed,
-    recover_runtime_summary, recover_runtime_summary_with_expected, verify_digests,
+    RecoveryCannotResumeState, RecoveryError, RecoveryFrameSeed, RecoveryRuntimeSummary,
+    RecoveryTerminalState, RunSnapshot, hydrate_run_frame, hydrate_run_frame_from_events,
+    recover_full_journal, recover_runtime_frame_seed, recover_runtime_summary,
+    recover_runtime_summary_with_expected, verify_digests,
 };
 use vb_storage::{EventSeq, FjallConfig, FjallJournal, JournalEvent};
 
@@ -1672,8 +1672,7 @@ fn runtime_boundary_exposes_unsupported_state() {
         unsupported,
     };
 
-    let hydration = RecoveryHydration::from_frame_seed(seed);
-    let boundary = vb_runtime::recovery::recovery_boundary_from_hydration(hydration);
+    let boundary = vb_runtime::recovery::DurableFrameRecoveryBoundary::from_seed(seed);
 
     assert_eq!(boundary.summary(), summary);
     assert_eq!(

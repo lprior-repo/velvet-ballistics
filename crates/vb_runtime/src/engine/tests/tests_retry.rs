@@ -1,4 +1,3 @@
-
 #[test]
 fn retry_policy_never_has_max_attempts_one() {
     assert_eq!(RetryPolicy::NEVER.max_attempts, 1);
@@ -33,7 +32,6 @@ fn retry_policy_clone_preserves_values() {
     assert_eq!(cloned.base_delay_ms, 200);
     assert_eq!(cloned.exponential_backoff, true);
 }
-
 
 #[test]
 fn retry_check_routes_to_body_when_attempts_remain() {
@@ -88,70 +86,3 @@ fn retry_check_returns_done_when_attempts_equal_max() {
     let target = execute_retry_check(3, policy, StepIdx::new(1), StepIdx::new(10));
     assert_eq!(target, StepIdx::new(10));
 }
-
-
-#[test]
-fn error_handler_routes_to_handler_on_retryable_failure() {
-    let failure = ActionFailure {
-        code: ActionFailureCode::Timeout,
-        retry_policy: VbRetryPolicy::Retryable,
-        taint: Taint::Clean,
-        detail: None,
-        encoded_len: 0,
-    };
-    let target = execute_error_handler(&failure, StepIdx::new(5), StepIdx::new(3));
-    assert_eq!(target, StepIdx::new(5));
-}
-
-#[test]
-fn error_handler_routes_to_body_on_non_retryable_unknown() {
-    let failure = ActionFailure {
-        code: ActionFailureCode::Unknown,
-        retry_policy: VbRetryPolicy::NonRetryable,
-        taint: Taint::Clean,
-        detail: None,
-        encoded_len: 0,
-    };
-    let target = execute_error_handler(&failure, StepIdx::new(5), StepIdx::new(3));
-    assert_eq!(target, StepIdx::new(3));
-}
-
-#[test]
-fn error_handler_routes_to_body_when_failure_is_unknown_and_non_retryable() {
-    let failure = ActionFailure {
-        code: ActionFailureCode::Unknown,
-        retry_policy: VbRetryPolicy::NonRetryable,
-        taint: Taint::Clean,
-        detail: None,
-        encoded_len: 0,
-    };
-    let target = execute_error_handler(&failure, StepIdx::new(8), StepIdx::new(3));
-    assert_eq!(target, StepIdx::new(3));
-}
-
-#[test]
-fn error_handler_routes_to_handler_on_unknown_retryable() {
-    let failure = ActionFailure {
-        code: ActionFailureCode::Unknown,
-        retry_policy: VbRetryPolicy::Retryable,
-        taint: Taint::Clean,
-        detail: None,
-        encoded_len: 0,
-    };
-    let target = execute_error_handler(&failure, StepIdx::new(8), StepIdx::new(3));
-    assert_eq!(target, StepIdx::new(8));
-}
-
-#[test]
-fn error_handler_routes_to_handler_on_non_unknown_non_retryable() {
-    let failure = ActionFailure {
-        code: ActionFailureCode::Timeout,
-        retry_policy: VbRetryPolicy::NonRetryable,
-        taint: Taint::Clean,
-        detail: None,
-        encoded_len: 0,
-    };
-    let target = execute_error_handler(&failure, StepIdx::new(8), StepIdx::new(3));
-    assert_eq!(target, StepIdx::new(8));
-}
-

@@ -1,14 +1,11 @@
 #![forbid(unsafe_code)]
 
-use std::time::Instant;
-
 use vb_core::ids::{RunId, WorkflowDigest};
 use vb_core::policy::RuntimePolicy;
 
 use crate::admission::RunAdmission;
 
 use crate::shard::ShardStatus;
-use crate::shard::timer_wheel::TimerWheel;
 use crate::shard::types::{
     MAX_COMMAND_QUEUE_CAPACITY, RuntimeEvent, RuntimeState, ShardCommandQueue,
 };
@@ -50,28 +47,6 @@ impl QueueCapacityRefinement {
 pub struct TerminalTransitionRefinement {
     pub event_is_terminal: bool,
     pub state_is_resumable: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TimerRefinement {
-    pub before_len: usize,
-    pub after_len: usize,
-    pub fired_count: usize,
-    pub run_still_pending: bool,
-}
-
-impl TimerRefinement {
-    #[must_use]
-    pub const fn fire_is_refined(self) -> bool {
-        self.after_len <= self.before_len
-            && self.fired_count <= self.before_len
-            && self.before_len.saturating_sub(self.after_len) == self.fired_count
-    }
-
-    #[must_use]
-    pub const fn cancel_is_refined(self) -> bool {
-        self.after_len <= self.before_len && !self.run_still_pending
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,30 +98,6 @@ pub fn terminal_transition_refinement(
     }
 }
 
-pub fn timer_fire_refinement(wheel: &mut TimerWheel, now: Instant, run: RunId) -> TimerRefinement {
-    let before_len = wheel.len();
-    let fired_count = wheel.fire_expired(now).len();
-    let after_len = wheel.len();
-    TimerRefinement {
-        before_len,
-        after_len,
-        fired_count,
-        run_still_pending: wheel.get_kind(run).is_some(),
-    }
-}
-
-pub fn timer_cancel_refinement(wheel: &mut TimerWheel, run: RunId) -> TimerRefinement {
-    let before_len = wheel.len();
-    let _cancelled = wheel.cancel(run);
-    let after_len = wheel.len();
-    TimerRefinement {
-        before_len,
-        after_len,
-        fired_count: 0,
-        run_still_pending: wheel.get_kind(run).is_some(),
-    }
-}
-
 #[must_use]
 pub const fn shutdown_refinement(status: ShardStatus) -> ShutdownRefinement {
     ShutdownRefinement {
@@ -159,12 +110,8 @@ pub const fn shutdown_refinement(status: ShardStatus) -> ShutdownRefinement {
 mod tests {
     use super::*;
     use std::num::NonZeroUsize;
-    use std::time::Duration;
 
     use vb_core::capability::CapabilitySet;
-
-    use crate::shard::timer_wheel::TimerWheel;
-    use crate::shard::types::PendingTimerKind;
 
     #[test]
     fn strict_admission_refinement_binds_production_accessors() {
@@ -204,37 +151,6 @@ mod tests {
 
         assert!(refined.event_is_terminal, "DriveFinished is terminal");
         assert!(refined.state_is_resumable, "Resumable state is resumable");
-    }
-
-    #[test]
-    fn timer_refinement_binds_fire_and_cancel_operations() {
-        let mut wheel = TimerWheel::new();
-        let run = RunId::new(1);
-        let now = Instant::now();
-        assert_eq!(wheel.insert(run, now, PendingTimerKind::Wait), Ok(()));
-
-        let fired = timer_fire_refinement(&mut wheel, now + Duration::from_millis(1), run);
-
-        assert!(
-            fired.fire_is_refined(),
-            "fire must account for pending decrease"
-        );
-        assert_eq!(fired.before_len, 1);
-        assert_eq!(fired.after_len, 0);
-        assert_eq!(fired.fired_count, 1);
-
-        assert_eq!(
-            wheel.insert(run, now + Duration::from_secs(1), PendingTimerKind::Ask),
-            Ok(())
-        );
-        let cancelled = timer_cancel_refinement(&mut wheel, run);
-
-        assert!(
-            cancelled.cancel_is_refined(),
-            "cancel must remove run timer"
-        );
-        assert_eq!(cancelled.before_len, 1);
-        assert_eq!(cancelled.after_len, 0);
     }
 
     #[test]

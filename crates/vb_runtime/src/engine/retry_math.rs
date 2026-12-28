@@ -1,21 +1,10 @@
 #![forbid(unsafe_code)]
 
-use crate::engine::jitter::jitter_delay;
 use crate::engine::types::RetryPolicy;
 
 #[path = "retry_math/backoff.rs"]
 mod backoff;
 use backoff::Tries;
-#[path = "retry_math/cursor_iter.rs"]
-mod cursor_iter;
-pub use cursor_iter::RetryCursorIter;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RetryPolicyLimits {
-    pub max_attempts: u16,
-    pub max_interval_ms: u64,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RetryCursor {
     pub attempt: u16,
@@ -28,10 +17,6 @@ pub struct RetryCursor {
 pub enum RetryPolicyMathError {
     #[error("retry max_attempts must be nonzero")]
     ZeroMaxAttempts,
-    #[error("retry max_attempts exceeded resource limit")]
-    MaxAttemptsExceeded,
-    #[error("retry base_delay_ms exceeded max interval")]
-    BaseDelayExceeded,
     #[error("retry attempt must be one-based")]
     ZeroAttempt,
     #[error("retry attempt exceeded max_attempts")]
@@ -45,22 +30,6 @@ pub enum RetryPolicyMathError {
 }
 
 impl RetryPolicy {
-    pub const fn validate_against(
-        self,
-        limits: RetryPolicyLimits,
-    ) -> Result<Self, RetryPolicyMathError> {
-        if self.max_attempts == 0 {
-            return Err(RetryPolicyMathError::ZeroMaxAttempts);
-        }
-        if self.max_attempts > limits.max_attempts {
-            return Err(RetryPolicyMathError::MaxAttemptsExceeded);
-        }
-        if self.base_delay_ms > limits.max_interval_ms {
-            return Err(RetryPolicyMathError::BaseDelayExceeded);
-        }
-        Ok(self)
-    }
-
     pub fn delay_for_attempt(
         self,
         max_interval_ms: u64,
@@ -68,40 +37,6 @@ impl RetryPolicy {
     ) -> Result<u64, RetryPolicyMathError> {
         self.validate_attempt(attempt)?;
         Ok(self.delay_after_valid_attempt(max_interval_ms, attempt))
-    }
-
-    pub fn jittered_delay_for_attempt(
-        self,
-        max_interval_ms: u64,
-        attempt: u16,
-        rng: &mut impl rand::Rng,
-    ) -> Result<u64, RetryPolicyMathError> {
-        let delay = self.delay_for_attempt(max_interval_ms, attempt)?;
-        Ok(jitter_delay(0, delay, rng))
-    }
-
-    pub fn jittered_next_cursor(
-        self,
-        max_interval_ms: u64,
-        cursor: RetryCursor,
-        rng: &mut impl rand::Rng,
-    ) -> Result<RetryCursor, RetryPolicyMathError> {
-        let next = self.next_cursor(max_interval_ms, cursor)?;
-        if next.exhausted {
-            return Ok(next);
-        }
-        Ok(RetryCursor {
-            delay_ms: jitter_delay(0, next.delay_ms, rng),
-            ..next
-        })
-    }
-
-    pub fn cursors(self, max_interval_ms: u64) -> Result<RetryCursorIter, RetryPolicyMathError> {
-        Ok(RetryCursorIter {
-            policy: self,
-            max_interval_ms,
-            cursor: Some(self.initial_cursor()?),
-        })
     }
 
     pub const fn initial_cursor(self) -> Result<RetryCursor, RetryPolicyMathError> {
@@ -136,22 +71,6 @@ impl RetryPolicy {
             remaining,
             delay_ms: self.delay_after_valid_attempt(max_interval_ms, cursor.attempt),
             exhausted: false,
-        })
-    }
-
-    pub fn fast_forward_cursor(
-        self,
-        max_interval_ms: u64,
-        cursor: RetryCursor,
-        count: u16,
-    ) -> Result<RetryCursor, RetryPolicyMathError> {
-        self.validate_cursor(max_interval_ms, cursor)?;
-        (0..count).try_fold(cursor, |current, _| {
-            if current.exhausted {
-                Ok(current)
-            } else {
-                self.next_cursor(max_interval_ms, current)
-            }
         })
     }
 

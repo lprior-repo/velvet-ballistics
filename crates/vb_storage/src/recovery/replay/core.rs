@@ -3,7 +3,7 @@
 use super::attempt::run_attempt;
 pub use super::attempt::{
     replay_attempt_is_current, replay_attempt_is_stale, replay_attempt_or_default,
-    replay_event_has_state_effect, replay_event_is_stale_state_effect, replay_step_order_diverges,
+    replay_step_order_diverges,
 };
 use crate::admission::{AcceptedArtifact, accepted_artifact_digest};
 use crate::codec::sequence::{self, RowOrder};

@@ -13,9 +13,7 @@ pub mod warnings;
 pub use self::artifact::{ArtifactEnvelopeError, ArtifactInvalidSource};
 pub use self::fault::JournalFault;
 pub use self::key_decode::KeyDecodeError;
-pub use self::warnings::{
-    AdmissionWarnings, VERIFICATION_WARNING_SCHEMA_MISMATCH_CODE, VerificationWarning,
-};
+pub use self::warnings::{VERIFICATION_WARNING_SCHEMA_MISMATCH_CODE, VerificationWarning};
 
 #[derive(Debug, thiserror::Error)]
 pub enum JournalError {

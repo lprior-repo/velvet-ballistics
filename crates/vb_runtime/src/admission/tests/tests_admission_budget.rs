@@ -538,7 +538,7 @@ fn admit_run_with_budget_and_tenant_quota_rejects_over_quota() {
 }
 
 #[test]
-fn admit_run_with_budget_and_tenant_quota_admits_at_quota_and_exposes_remaining()
+fn admit_run_with_budget_and_tenant_quota_admits_at_quota_and_records_budget()
 -> proptest::test_runner::TestCaseResult {
     struct AlwaysPresentStore;
     impl ArtifactStore for AlwaysPresentStore {
@@ -560,13 +560,7 @@ fn admit_run_with_budget_and_tenant_quota_admits_at_quota_and_exposes_remaining(
         0,
         10,
     )?;
-    let mut remaining = admission.remaining_budget().ok_or_else(|| {
-        proptest::test_runner::TestCaseError::fail("budget admission carries remaining counters")
-    })?;
-    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 2);
-    proptest::prop_assert_eq!(remaining.try_open_gate(), Ok(()));
-    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 1);
-    proptest::prop_assert_eq!(remaining.remaining_cost_units(), 10);
+    proptest::prop_assert_eq!(admission.budget(), Some(requested_budget_77_18(10, 2)));
 
     Ok(())
 }
@@ -717,7 +711,7 @@ fn admit_run_with_budget_and_global_quota_rejects_summed_over_quota() {
 }
 
 #[test]
-fn admit_run_with_budget_and_global_quota_admits_at_quota_and_exposes_remaining()
+fn admit_run_with_budget_and_global_quota_admits_at_quota_and_records_budget()
 -> proptest::test_runner::TestCaseResult {
     struct AlwaysPresentStore;
     impl ArtifactStore for AlwaysPresentStore {
@@ -739,13 +733,7 @@ fn admit_run_with_budget_and_global_quota_admits_at_quota_and_exposes_remaining(
         0,
         10,
     )?;
-    let mut remaining = admission.remaining_budget().ok_or_else(|| {
-        proptest::test_runner::TestCaseError::fail("budget admission carries remaining counters")
-    })?;
-    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 2);
-    proptest::prop_assert_eq!(remaining.try_open_gate(), Ok(()));
-    proptest::prop_assert_eq!(remaining.remaining_open_gates(), 1);
-    proptest::prop_assert_eq!(remaining.remaining_cost_units(), 10);
+    proptest::prop_assert_eq!(admission.budget(), Some(requested_budget_77_18(10, 2)));
 
     Ok(())
 }

@@ -115,7 +115,7 @@ fn replay_choose_expr_takes_true_branch() -> Result<(), Box<dyn std::error::Erro
     )?;
     let mut store = ValueStore::new();
     let frame = ReplayEngine::new(&plan)
-        .replay_frame_through(StepIdx::new(0), &mut store)
+        .replay_frame_at_boundary_with_inputs(StepIdx::new(0), &mut store, &[], |_| None)
         .map_err(replay_err_to_core)?;
 
     check_assert_eq!(frame.pc(), StepIdx::new(1));
