@@ -200,12 +200,12 @@ vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_monotonic	0.064	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_random_secret	0.062	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_join_taint_time_top	0.04	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_max_equals_constant	146.43	no	default
-vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_above_max	135.98	no	default
-vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_idempotent	169.93	no	default
-vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_pass_through	140.4	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_above_max	0.046	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_clamp_idempotent	0.022	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_new_pass_through	0.047	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_positive_decrements	2.983	no	default
-vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_remaining_bounded	116.34	no	default
-vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_try_take_no_panic	132.3	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_remaining_bounded	0.092	no	default
+vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_try_take_no_panic	2.405	no	default
 vb_core	kani_vbjpq733_proofs::vbjpq733_step_budget_zero_returns_false	0.507	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_boundedness_policy_validate	200.13	no	default
 vb_core	kani_workflow_budget_harnesses::kani_harness_fits_within_exact	214.55	no	default
