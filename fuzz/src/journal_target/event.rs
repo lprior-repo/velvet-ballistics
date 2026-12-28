@@ -48,27 +48,14 @@ pub fn fuzz_replay_events(data: &[u8]) {
                 replayed.len(),
                 events.len()
             );
-            // Attempts count from 1; the tracker keeps nothing for a row with attempt 0.
             for event in &replayed {
-                if let vb_storage::JournalEvent::ActionCompletedEvent {
-                    action,
-                    step,
-                    attempt: 1..,
-                    ..
-                } = event
-                {
+                if let vb_storage::JournalEvent::ActionCompletedEvent { action, step, .. } = event {
                     assert!(
                         tracker.has_completed(*action, *step),
                         "ActionCompletedEvent must be tracked as completed"
                     );
                 }
-                if let vb_storage::JournalEvent::ActionFailedEvent {
-                    action,
-                    step,
-                    attempt: 1..,
-                    ..
-                } = event
-                {
+                if let vb_storage::JournalEvent::ActionFailedEvent { action, step, .. } = event {
                     assert!(
                         tracker.has_failed(*action, *step),
                         "ActionFailedEvent must be tracked as failed"

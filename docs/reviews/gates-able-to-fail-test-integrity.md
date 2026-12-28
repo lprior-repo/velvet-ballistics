@@ -31,7 +31,7 @@ Cargo never built these files, so no check that ran has been lost. `check-orphan
 
 | File | Tests | Reason |
 |---|---|---|
-| vb_storage `tests/vb_core_atomic_admission_red.rs` | 26 | written against a contract that was never built: 21 fail when enabled. Admission is checked by `executor/atomic_issuance_tests.rs` and `inputs/atomic_admission_digest_tests.rs` |
+| vb_storage `tests/vb_core_atomic_admission_red.rs` | 26 | written against a contract that was never built: 21 fail when enabled. RV4 found that it does not compile at the base and that 14 of the failures came from a stale fixture; with the fixture repaired 19 still fail, on the contract. Admission is checked by `executor/atomic_issuance_tests.rs` and `inputs/atomic_admission_digest_tests.rs` |
 | workspace_tests `tests/phase0_scaffold_test.rs` | 77 | checks a repository layout that is gone, and starts a nested cargo |
 | velvet_ballistics `agent_context/tests/kani_harnesses.rs` | 0 | Kani harnesses that no Kani run selected |
 
@@ -42,7 +42,7 @@ Cargo never built these files, so no check that ran has been lost. `check-orphan
 | `fuzz/stdin_smoke/*` | programs that read standard input once. Each is a target in `fuzz/fuzz_targets/` now, or was deleted because a registered target calls the same body |
 | `fuzz/fuzz_targets.rs`, `fuzz/src/bin_common.rs` | only served those programs |
 | `fuzz/fuzz_targets/fuzz_retry_postcard_codec_flux.rs` | compared models written in the same file; it called no product code beyond the types |
-| `fuzz/src/journal_target/{admission,event,persisted}.rs` | these assertions had never run and were wrong: `accepted_at_seq` and `gate_count` may be 0, node count was compared with its own type's maximum. `RunKilled` is terminal and is listed now |
+| `fuzz/src/journal_target/{admission,event,persisted}.rs` | these assertions had never run and were wrong: `accepted_at_seq` and `gate_count` may be 0, node count was compared with its own type's maximum. `RunKilled` is terminal and is listed now. `required_capabilities.len() <= 256` is gone as well: production has no such limit. The tracker checks of `event.rs` ask for every attempt again, 0 included |
 | `verification/all-targets.rs` | the example file moved; the test uses a file that exists |
 
 ## Changed assertions in tests that run
