@@ -175,5 +175,8 @@ fn rearm_after_success(
 }
 
 pub(super) const fn signal_is_success(signal: &RuntimeSignal) -> bool {
-    matches!(signal, RuntimeSignal::Continue | RuntimeSignal::Finished(_))
+    super::super::step_route::success(
+        matches!(signal, RuntimeSignal::Continue),
+        matches!(signal, RuntimeSignal::Finished(_)),
+    )
 }

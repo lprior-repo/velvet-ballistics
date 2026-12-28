@@ -295,6 +295,8 @@ verify_kernel operand_policy vb_core/src/engine.rs vb_core/src/engine/operand_po
     operand_policy::remaining operand_policy::numeric operand_policy::prompt operand_policy::selected choose suspend
 verify_kernel lane_owner vb_runtime/src/engine/mod.rs vb_runtime/src/engine/lane_owner.rs \
     lane_owner::prefer lane_owner::owns lane_owner::active lane_owner::ordinary select
+verify_kernel step_route vb_runtime/src/engine/mod.rs vb_runtime/src/engine/step_route.rs \
+    step_route::contracted step_route::route_error step_route::success step_route::retry stop
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \

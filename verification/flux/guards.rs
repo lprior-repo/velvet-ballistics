@@ -72,3 +72,5 @@ mod operand_bounds;
 mod operand_policy;
 #[path = "../../crates/vb_runtime/src/engine/lane_owner.rs"]
 mod lane_owner;
+#[path = "../../crates/vb_runtime/src/engine/step_route.rs"]
+mod step_route;

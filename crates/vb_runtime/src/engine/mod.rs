@@ -12,6 +12,7 @@ pub mod property_tests;
 mod lane_owner;
 pub mod retry_math;
 pub mod signal;
+pub(crate) mod step_route;
 #[cfg(test)]
 pub mod tests;
 pub mod types;
