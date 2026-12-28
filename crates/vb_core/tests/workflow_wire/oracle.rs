@@ -5,7 +5,7 @@ use vb_core::workflow::{
 
 // Compare against primitive wire types, including the unconsumed suffix. A
 // slot without a handler is accepted but dropped by the legacy decoder.
-pub fn check(bytes: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
+pub(crate) fn check(bytes: &[u8]) -> Result<(), Box<dyn std::error::Error>> {
     macro_rules! flag {
         ($ty:ident, $off:ident, $on:ident) => {
             check_assert_eq!(
