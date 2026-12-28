@@ -558,6 +558,22 @@ INVARIANTS TypeOK HealthyRunsAreServed StopNamesNoRun EveryRunIsNamed
 PROPERTY Progress
 CFG
 
+check_model ReplayHistory 129 110 vb_core/tests/fixtures/replay_history.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT ScalarHistory
+INVARIANT RetryBound
+INVARIANT LoopPath
+INVARIANT PagesOwned
+INVARIANT CursorOrder
+INVARIANT AttemptBound
+INVARIANT JoinBalance
+INVARIANT LaneResults
+INVARIANT TraceOrder
+INVARIANT RearmAuthority
+INVARIANT PrefixReceipts
+INVARIANT HandlerAuthority
+CFG
+
 check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Agree
@@ -927,6 +943,18 @@ check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
 check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is restored as Clean' \
     's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
+check_mutant ReplayHistory ScalarHistory "copy loses secret" 's/Put(2,2,s\[1\])/Put(2,2,"cT")/'
+check_mutant ReplayHistory RetryBound "retry once too often" 's/THEN 1 ELSE 2,1,/THEN 1 ELSE 1,1,/'
+check_mutant ReplayHistory LoopPath "skip collect body" 's/p = 1 -> Go(2)/p = 1 -> Go(3)/'
+check_mutant ReplayHistory PagesOwned "keep exhausted cursor" 's/!.page = 0/!.page = 2/'
+check_mutant ReplayHistory CursorOrder "repeat first item" 's/Item(i)\]/Item(1)]/'
+check_mutant ReplayHistory AttemptBound "drop final increment" 's/Put(3,1,"c8589934594")/Put(3,1,"c8589934593")/'
+check_mutant ReplayHistory JoinBalance "release only one branch" 's/!.flight = @ - 2/!.flight = @ - 1/'
+check_mutant ReplayHistory LaneResults "ignore first success" 's/IF program = "First"/IF FALSE/'
+check_mutant ReplayHistory TraceOrder "repeat first lane" '/s\[3\] = "s\[\]" ->/s/Item(2)/Item(1)/'
+check_mutant ReplayHistory RearmAuthority "rearm without owner" 's/"PS" -> Refuse/"PS" -> [x EXCEPT !.marks = "PP"]/'
+check_mutant ReplayHistory PrefixReceipts "charge the unresolved wait" 's/tick = 3 -> x/tick = 3 -> Go(3)/'
+check_mutant ReplayHistory HandlerAuthority "leak abandoned reservation" 's/!.flight = @-1/!.flight = @/'
 check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
     's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
 check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \

@@ -58,7 +58,7 @@ impl CompiledWorkflow {
         parts: &WorkflowParts,
         profile: WorkflowIrProfile,
     ) -> Result<Option<ConcurrentRequirements>, WorkflowError> {
-        if profile == WorkflowIrProfile::LegacyV2 {
+        if !super::super::profile_policy::needs_analysis(profile) {
             return Ok(None);
         }
         let super::super::concurrent_analyze::ConcurrentValidation {

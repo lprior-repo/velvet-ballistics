@@ -39,6 +39,15 @@ pub fn fuzz_admission_flow(data: &[u8]) {
     let Ok(workflow) = vb_core::CompiledWorkflow::try_from_parts(correct_parts) else {
         return;
     };
+    let digest = vb_core::WorkflowDigest::from_bytes(*computed.as_bytes());
+    let run = vb_core::RunId::new(1);
+    if let Ok(record) =
+        vb_storage::OwnedRunInputsRecordV1::decode(data, run, digest, digest, &workflow)
+    {
+        assert_eq!(record.run(), run);
+        assert_eq!(record.artifact_digest(), digest);
+        assert_eq!(record.source_digest(), digest);
+    }
     let Ok(temp_dir) = tempfile::tempdir() else {
         return;
     };

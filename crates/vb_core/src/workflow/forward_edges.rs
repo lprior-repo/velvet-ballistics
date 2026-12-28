@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod progress;
 use super::repeat_check_validate;
 use super::{
     BranchContinuation, CompiledNodeKind, ContractResource, ExprBranch, SlotBranch, WorkflowError,
@@ -174,7 +175,7 @@ fn validate_together_branch_edges(
 }
 
 fn validate_forward_target(target: StepIdx, ci: usize, cid: StepIdx) -> Result<(), WorkflowError> {
-    if target.as_usize() > ci {
+    if progress::advances(ci, target.as_usize()) {
         Ok(())
     } else {
         Err(WorkflowError::BackwardEdge {

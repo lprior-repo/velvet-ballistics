@@ -12,6 +12,7 @@ pub mod codec;
 pub mod commands;
 pub mod constants;
 pub mod error;
+mod flag_policy;
 pub mod frame;
 mod frame_size;
 pub mod frame_types;

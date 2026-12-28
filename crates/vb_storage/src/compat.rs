@@ -8,6 +8,7 @@ use crate::{
     journal::FjallJournal,
 };
 use vb_core::RunId;
+mod schema_transition;
 
 include!("compat/version.rs");
 

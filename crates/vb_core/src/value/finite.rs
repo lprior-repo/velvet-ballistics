@@ -18,7 +18,7 @@ impl fmt::Display for FiniteF64 {
 
 impl FiniteF64 {
     pub fn new(value: f64) -> CoreResult<Self> {
-        if value.is_finite() {
+        if super::finite_bits::accepted(value.to_bits()) {
             Ok(Self(value))
         } else {
             Err(CoreError::NonFiniteNumber)
@@ -63,5 +63,24 @@ impl<'de> Deserialize<'de> for FiniteF64 {
         f64::deserialize(deserializer).and_then(|value| {
             Self::new(value).map_err(|err| serde::de::Error::custom(err.to_string()))
         })
+    }
+}
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn finite_wire_preserves_bits(bits: u64) {
+        for raw in [bits, 0, 1_u64 << 63, f64::INFINITY.to_bits(), f64::NAN.to_bits()] {
+            let finite = f64::from_bits(raw).is_finite();
+            let bytes = raw.to_le_bytes();
+            let decoded = postcard::from_bytes::<FiniteF64>(&bytes);
+            proptest::prop_assert_eq!(decoded.is_ok(), finite);
+            let result = FiniteF64::new(f64::from_bits(raw));
+            proptest::prop_assert_eq!(result.is_ok(), finite);
+            if finite {
+                proptest::prop_assert_eq!(decoded?.get().to_bits(), raw);
+                proptest::prop_assert_eq!(postcard::to_allocvec(&result?)?, bytes);
+            }
+        }
     }
 }

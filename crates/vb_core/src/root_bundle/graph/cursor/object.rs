@@ -71,3 +71,12 @@ pub(in crate::root_bundle) fn object_edge(
         Ok(Some(object_value_edge(field)))
     }
 }
+
+#[test]
+fn object_cursor_matches_bit_coordinates() -> Result<(), Box<dyn std::error::Error>> {
+    for cursor in (0..=1024).chain([usize::MAX.saturating_sub(1), usize::MAX]) {
+        check_assert_eq!(object_field_index(cursor)?, cursor >> 1);
+        check_assert_eq!(is_object_key_edge(cursor)?, cursor & 1 == 0);
+    }
+    Ok(())
+}

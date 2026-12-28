@@ -93,7 +93,7 @@ fn validate_capture(headers: &HeaderMap) -> Result<(), AttemptFailure> {
             .checked_add(name.as_str().len())
             .and_then(|size| size.checked_add(value.as_bytes().len()))
             .ok_or(AttemptFailure::HeaderLimit)?;
-        if total > MAX_OBSERVED_HEADER_BYTES {
+        if !crate::limit_policy::fits(total, MAX_OBSERVED_HEADER_BYTES) {
             return Err(AttemptFailure::HeaderLimit);
         }
         if !value
@@ -108,7 +108,7 @@ fn validate_capture(headers: &HeaderMap) -> Result<(), AttemptFailure> {
 }
 
 fn copy_field(text: &str) -> Result<String, AttemptFailure> {
-    if text.len() > MAX_OBSERVED_HEADER_BYTES {
+    if !crate::limit_policy::fits(text.len(), MAX_OBSERVED_HEADER_BYTES) {
         return Err(AttemptFailure::HeaderLimit);
     }
     let mut owned = String::new();

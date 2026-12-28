@@ -101,3 +101,25 @@ fn flush_result(stream: &mut UnixStream) -> std::io::Result<()> {
     }
     stream.flush()
 }
+
+#[cfg(test)]
+mod header_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn wire_layout(command in any::<u16>(), flags in any::<u16>(), correlation in any::<u64>(), length in any::<u32>()) {
+            let kind = crate::IpcCommand::UnknownCommand(command);
+            let header = IpcFrameHeader::new(kind, flags, correlation, length);
+            let mut expected = crate::IPC_MAGIC.to_le_bytes().to_vec();
+            expected.extend(crate::IPC_VERSION.to_le_bytes());
+            expected.extend(command.to_le_bytes());
+            expected.extend(flags.to_le_bytes());
+            expected.extend([0, 0]);
+            expected.extend(correlation.to_le_bytes());
+            expected.extend(length.to_le_bytes());
+            prop_assert_eq!(encode_header(&header)?.to_vec(), expected);
+        }
+    }
+}

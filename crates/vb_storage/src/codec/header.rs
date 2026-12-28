@@ -45,7 +45,7 @@ pub fn decode_record_header(
             found: decoded.header_len,
         });
     }
-    if decoded.payload_len > max_payload_len {
+    if !crate::payload_bound::fits_payload(decoded.payload_len, max_payload_len) {
         return Err(JournalError::PayloadTooLarge {
             len: decoded.payload_len,
             max: max_payload_len,
@@ -102,3 +102,6 @@ pub(crate) fn digest_from_header(header: &[u8]) -> Result<[u8; DIGEST_BYTES], Jo
         .ok_or(JournalError::UnexpectedEof)?;
     <[u8; DIGEST_BYTES]>::try_from(digest).map_err(|_| JournalError::UnexpectedEof)
 }
+
+#[cfg(test)]
+mod properties;

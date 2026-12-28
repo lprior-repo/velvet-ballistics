@@ -30,19 +30,36 @@ pub use continuation_carrier::{
     ContinuationCarrierBudget, ContinuationCarrierHeader, OwnedContinuationCarrier,
     OwnedContinuationCarrierView, decode_owned_continuation, encode_owned_continuation,
 };
+mod admission_layout;
+mod decode_path;
+mod digest_binding;
 mod disk;
 pub mod error;
+mod event_parity;
+mod event_route;
 pub mod events;
 pub mod executor;
 pub mod headers;
+mod index_identity;
 mod index_records;
 pub mod indexes;
+mod input_projection;
 pub mod inputs;
 pub mod journal;
 #[cfg(all(kani, feature = "legacy-kani"))]
 #[path = "verification/kani/kani_codec.rs"]
 pub mod kani_codec;
+mod magic_owner;
+mod pack_list;
+mod payload_bound;
+mod policy_owner;
+mod receipt_guard;
+mod register_policy;
 pub mod retry_timer;
+mod row_binding;
+mod stage_limit;
+mod submission_policy;
+mod ticket_guard;
 
 #[cfg(all(kani, feature = "legacy-kani"))]
 #[path = "verification/kani/kani_record_magic.rs"]
@@ -219,6 +236,7 @@ pub mod recovery;
 mod security_tests;
 pub mod slot_extra;
 pub mod snapshots;
+mod status_byte;
 #[cfg(test)]
 mod test_checks;
 #[cfg(test)]

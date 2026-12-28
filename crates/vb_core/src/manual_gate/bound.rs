@@ -30,7 +30,7 @@ pub struct BoundManualGate {
 impl BoundManualGate {
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        self.gate.is_structurally_valid() && self.binding.is_valid()
+        super::record_binding::paired(self.gate.is_structurally_valid(), self.binding.is_valid())
     }
 }
 
@@ -67,7 +67,10 @@ pub struct BoundGateOutcomeRecord {
 impl BoundGateOutcomeRecord {
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        if !self.binding.is_valid() || !self.record.is_structurally_valid() {
+        if !super::record_binding::paired(
+            self.record.is_structurally_valid(),
+            self.binding.is_valid(),
+        ) {
             return false;
         }
         let approval = matches!(
@@ -75,18 +78,15 @@ impl BoundGateOutcomeRecord {
             super::GateOutcome::Approved | super::GateOutcome::BreakGlassApproved
         );
         let escalated = self.record.outcome == super::GateOutcome::Escalated;
-        if escalated {
-            if self.operator_trust.is_some() || self.bound_receipt.is_some() {
-                return false;
-            }
-        } else if self.operator_trust.is_none() {
-            return false;
-        }
-        match (&self.bound_receipt, approval) {
-            (Some(bound), true) => self.bound_receipt_matches(bound),
-            (None, false) => true,
-            _ => false,
-        }
+        super::receipt_shape::bound(
+            escalated,
+            approval,
+            self.operator_trust.is_some(),
+            self.bound_receipt.is_some(),
+        ) && self
+            .bound_receipt
+            .as_ref()
+            .is_none_or(|bound| self.bound_receipt_matches(bound))
     }
 
     fn bound_receipt_matches(&self, bound: &BoundApprovalReceipt) -> bool {
@@ -109,10 +109,15 @@ impl BoundGateOutcomeRecord {
 
     #[must_use]
     pub fn matches_bound_gate(&self, gate: &BoundManualGate) -> bool {
-        self.record.matches_gate(&gate.gate)
-            && self.binding == gate.binding
-            && self.bound_receipt.as_ref().is_none_or(|bound| {
-                bound.risk == gate.gate.risk && bound.separation == gate.gate.separation_of_duties
-            })
+        super::record_binding::extend(
+            self.record.matches_gate(&gate.gate),
+            self.binding == gate.binding,
+            self.bound_receipt
+                .as_ref()
+                .is_none_or(|bound| bound.risk == gate.gate.risk),
+            self.bound_receipt
+                .as_ref()
+                .is_none_or(|bound| bound.separation == gate.gate.separation_of_duties),
+        )
     }
 }

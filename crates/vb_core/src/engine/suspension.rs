@@ -14,12 +14,16 @@ pub fn validate_ask_inputs(
 }
 
 pub fn validate_numeric(value: SlotValue, expected: &'static str) -> CoreResult<()> {
-    match value {
-        SlotValue::I64(_) | SlotValue::F64(_) => Ok(()),
-        other => Err(EngineError::TypeMismatch {
+    if super::operand_policy::numeric(
+        matches!(value, SlotValue::I64(_)),
+        matches!(value, SlotValue::F64(_)),
+    ) {
+        Ok(())
+    } else {
+        Err(EngineError::TypeMismatch {
             expected,
-            found: other.type_name(),
-        }),
+            found: value.type_name(),
+        })
     }
 }
 
@@ -51,12 +55,13 @@ pub fn validate_suspension_inputs(frame: &RunFrame, kind: &CompiledNodeKind) -> 
 }
 
 fn validate_prompt(value: SlotValue) -> CoreResult<()> {
-    match value {
-        SlotValue::Bool(_) => Err(EngineError::TypeMismatch {
+    if super::operand_policy::prompt(matches!(value, SlotValue::Bool(_))) {
+        Ok(())
+    } else {
+        Err(EngineError::TypeMismatch {
             expected: "prompt",
             found: value.type_name(),
-        }),
-        _ => Ok(()),
+        })
     }
 }
 

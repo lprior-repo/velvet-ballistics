@@ -203,3 +203,15 @@ fn next_list_item_index(index: usize) -> Result<usize, EngineError> {
 #[cfg(test)]
 #[path = "object_list/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn object_and_list_successors(index: usize) {
+        for i in [index, 0, usize::MAX] {
+            let next = usize::try_from(i as u128 + 1).ok();
+            proptest::prop_assert_eq!(next_object_field_index(i).ok(), next);
+            proptest::prop_assert_eq!(next_list_item_index(i).ok(), next);
+        }
+    }
+}
