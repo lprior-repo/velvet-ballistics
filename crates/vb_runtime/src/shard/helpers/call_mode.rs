@@ -14,7 +14,8 @@ pub(crate) enum CallMode {
 }
 
 /// The mode after a restart. The call that waits then may have been made
-/// before, so it is never made again.
+/// before, so it is only looked up until it settles. A failure that a worker
+/// reports settles it: a try that starts behind a later restart is made.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out is LookUp <==> a_call_waits,
 ))]

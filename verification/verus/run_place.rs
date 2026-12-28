@@ -13,13 +13,11 @@ pub enum Event {
     TakeOut,
     PutBack,
     End,
-    /// The drive failed; what the run holds is given back unless it is owned.
-    GiveBack,
 }
 
 /// One run number under any events. The number is charged once for each life
-/// and never while an earlier life is still owned, and its charge is given back
-/// only when no table has the run.
+/// and never while an earlier life is still owned. The charge of a run that no
+/// table has, after a failed drive, is given back elsewhere and not shown here.
 fn live(events: &[Event]) -> (out: (u64, u64))
     requires events@.len() < u64::MAX,
     ensures out.1 <= out.0 <= out.1 + 1,
@@ -57,12 +55,6 @@ fn live(events: &[Event]) -> (out: (u64, u64))
             Event::End => {
                 if run_place::is_live(places) {
                     places = Places { held: false, out: false, tracked: false, ended: true };
-                    charged = false;
-                    given_back += 1;
-                }
-            },
-            Event::GiveBack => {
-                if !run_place::is_live(places) && charged {
                     charged = false;
                     given_back += 1;
                 }

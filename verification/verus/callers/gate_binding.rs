@@ -75,4 +75,18 @@ fn verify_live_binding(
     }
     Ok(())
 }
+
+fn verify_bound_dispatch(
+    events: &[JournalEvent],
+    approval: &BoundApprovalReceipt,
+    receipt_digest: GateDigest,
+    scoped: &ScopedGrant,
+    context: &RegisteredActionContext,
+    ticket: ActionTicket,
+) -> Result<(), RegisteredExecutionError> {
+    verify_receipt_fields(approval, receipt_digest, scoped, ticket)?;
+    verify_live_binding(events, approval, context, ticket)?;
+    super::gate_authority::verify_durable_pair(events, approval, ticket)?;
+    Ok(())
+}
 }
