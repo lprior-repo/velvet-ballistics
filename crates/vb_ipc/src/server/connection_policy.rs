@@ -74,6 +74,7 @@ mod tests {
         }
         assert_eq!(rows, 8);
         assert_eq!(asks, 2);
+        super::super::reactor::admission_replay::replay()?;
         Ok(())
     }
 

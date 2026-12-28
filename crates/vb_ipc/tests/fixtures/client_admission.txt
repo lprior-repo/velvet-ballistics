@@ -1,0 +1,7 @@
+Displace|Ok|1|1|0|None|1
+Displace|Overflow|0|1|1|Limit|0
+Displace|Poll|0|1|1|Poll|1
+Free|Ok|1|0|0|None|1
+Free|Overflow|0|0|1|Limit|0
+Free|Poll|0|0|1|Poll|1
+Wait|Ok|0|0|1|Limit|0

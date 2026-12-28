@@ -10,6 +10,10 @@ use std::time::{Duration, Instant};
 use vb_runtime::runtime::Runtime;
 
 #[cfg(test)]
+#[path = "admission_replay.rs"]
+pub(super) mod admission_replay;
+
+#[cfg(test)]
 #[path = "deadline_dst.rs"]
 mod deadline_dst;
 
