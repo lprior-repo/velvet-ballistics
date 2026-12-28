@@ -494,8 +494,8 @@ vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_supported_identity	9
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_run_id_mismatch	111.14	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_snapshot_digest_mismatch	971.29	no	default
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_tail_run_mismatch	139.42	no	default
-vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	143.92	no	default
-vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	155.91	no	default
+vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	8.656	no	default
+vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	17.481	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	59.24	no	default
 vb_validate	verification::gate_12_14_15::kani_gate_12_do_to_contract	195.87	no	default
 vb_validate	verification::kani_capability::capability_name_length_boundary_is_ordered	0.457	no	default
