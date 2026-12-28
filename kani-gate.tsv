@@ -358,13 +358,13 @@ vb_runtime	verification::kani::kani_recovery_hydration::verify_action_replay_tra
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_accepts_exact_match	115.19	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_check_compiled_ir_digest_rejects_any_mismatch	131.06	no	default
 vb_runtime	verification::kani::kani_recovery_hydration::verify_summary_recovery_deterministic_on_same_input	103.16	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	146.52	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_before_drive	165.8	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_already_running	0.09	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_before_drive	0.08	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_append_failure_rollback	63.16	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_apply_state_transitions	93.24	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_drive_failure_preserves_journal	48.33	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	59.61	no	default
-vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	68.34	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_initial_guard	0.08	no	default
+vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_resuming_guard	0.04	no	default
 vb_runtime	verification::kani::kani_resume_state_machine::kani_resume_rollback_consistency	95.5	no	default
 vb_runtime	kani_shard_command_queue::command_queue_bounds	97.97	no	default
 vb_runtime	verification::kani::together_checks::kani_together_branch_first_branch	238.65	no	default
