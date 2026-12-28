@@ -342,6 +342,8 @@ kernel_mutant journal_ledger vb_runtime/src/shard/journal_ledger.rs \
     '    held.checked_add(by)' '    Some(held.saturating_add(by))' 'a counter stops at its largest value'
 kernel_mutant parallel_capacity vb_core/src/frame/parallel_capacity.rs \
     'if within_limit(lanes, limit) {' 'if within_limit(in_flight, limit) {' 'a block starts more lanes than the limit'
+kernel_mutant frame_size vb_ipc/src/frame_size.rs \
+    '    header.checked_add(payload)' '    Some(header.wrapping_add(payload))' 'the length of a frame wraps'
 
 expect_rejected_binding() {
     if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
@@ -497,6 +499,8 @@ caller_mutant vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs 'journal_
     'journal_ledger::advance(scheduled, 0)' retry_timer_times 'a retry with a delay is due at once'
 caller_mutant vb_core/src/frame/parts/impl_002_accessors.rs 'parallel_capacity::enter(self.parallel_in_flight, count, limit)' \
     'parallel_capacity::enter(0, count, limit)' parallel_with 'the lanes of the open blocks are forgotten'
+caller_mutant vb_ipc/src/frame_types.rs 'frame_size::admitted(payload_len_usize, max_payload.get())' \
+    'frame_size::admitted(payload_len_usize, usize::MAX)' decode 'a header may name any payload length'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"

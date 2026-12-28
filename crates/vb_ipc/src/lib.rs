@@ -13,6 +13,7 @@ pub mod commands;
 pub mod constants;
 pub mod error;
 pub mod frame;
+mod frame_size;
 pub mod frame_types;
 pub mod ingress;
 pub mod metrics;

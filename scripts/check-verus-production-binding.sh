@@ -288,6 +288,8 @@ verify_kernel generation_floor vb_runtime/src/shard/mod.rs vb_runtime/src/shard/
     generation_floor::raise generation_floor::of_run generation_floor::retire generation_floor::still_counts insert step serve late_fire
 verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_capacity.rs \
     parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
+verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
+    frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
