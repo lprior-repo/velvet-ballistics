@@ -126,3 +126,32 @@ pub(crate) fn read_action(
         Identity::Exact => Ok(record),
     }
 }
+
+#[test]
+fn index_wire_limits_and_identity() -> Result<(), Box<dyn std::error::Error>> {
+    let cap = usize::try_from(MAX_INDEX_RECORD_BYTES)?;
+    for n in [0, 1, 126, 127, 128, cap.saturating_sub(2), cap, cap + 1] {
+        let payload = vec![42u8; n];
+        let reference = postcard::to_allocvec(&payload)?;
+        let result = encode(RunId::new(257), &payload);
+        if reference.len() > cap {
+            if !matches!(result, Err(JournalError::PayloadTooLarge { .. })) {
+                return Err("index cap".into());
+            }
+        } else {
+            let bytes = result?;
+            let head = crate::codec::decode_record_header(
+                &bytes,
+                MAGIC_INDEX_RECORD,
+                MAX_INDEX_RECORD_BYTES,
+            )?;
+            if head.sequence != 257
+                || head.record_kind != 50
+                || bytes.get(crate::constants::RECORD_HEADER_BYTES..) != Some(reference.as_slice())
+            {
+                return Err("index bytes".into());
+            }
+        }
+    }
+    Ok(())
+}

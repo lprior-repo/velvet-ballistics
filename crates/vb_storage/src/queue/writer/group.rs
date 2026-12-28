@@ -255,3 +255,42 @@ fn queued_event_span(item: &QueuedJournalEvent) -> Result<usize, JournalError> {
         QueuedJournalGroup::AtomicBatchMember => Err(JournalError::WriteLockPoisoned),
     }
 }
+
+#[test]
+fn batch_charge_matches_stored_bytes() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::constants::{MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_BYTES};
+    use vb_core::{RunId, WorkflowDigest};
+    let digest = WorkflowDigest::from_bytes([4; 32]);
+    let mut events = Vec::new();
+    let mut expected = 0u64;
+    for index in 1..=256 {
+        let run = RunId::new(index);
+        let event = JournalEvent::RunAccepted {
+            run,
+            seq: crate::EventSeq::new(index),
+            workflow: digest,
+        };
+        let len = postcard::to_allocvec(&event)?.len();
+        if total_batch_record_bytes(std::slice::from_ref(&event), u32::try_from(len - 1)?).is_ok() {
+            return Err("event cap".into());
+        }
+        expected += u64::try_from(RECORD_HEADER_BYTES + len)?;
+        events.push(event);
+        if total_batch_record_bytes(&events, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)? != Some(expected) {
+            return Err("batch charge".into());
+        }
+        let slots = vec![(
+            vb_core::SlotIdx::new(0),
+            vb_core::SlotValue::I64(i64::try_from(index)?),
+        )];
+        let input = crate::inputs::compute_input_digest(&slots)?;
+        let bytes = postcard::to_allocvec(&(run, digest, digest, digest, input, slots))?;
+        let record: crate::inputs::RunInputsRecord = postcard::from_bytes(&bytes)?;
+        if retained_input_record_bytes(&record)?
+            != u64::try_from(RECORD_HEADER_BYTES + bytes.len())?
+        {
+            return Err("retained input charge".into());
+        }
+    }
+    Ok(())
+}

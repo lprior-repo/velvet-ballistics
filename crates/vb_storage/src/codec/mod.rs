@@ -188,3 +188,18 @@ mod proptest_roundtrip;
 
 #[cfg(flux)]
 pub mod flux_validation;
+
+#[test]
+fn sequence_successor_wide_reference() -> Result<(), Box<dyn std::error::Error>> {
+    for shift in 0..64 {
+        for n in [1u64 << shift, u64::MAX >> shift, u64::MAX - (1u64 << shift)] {
+            let expected = u64::try_from(u128::from(n) + 1).ok();
+            match (next_seq(EventSeq::new(n)), expected) {
+                (Ok(seq), Some(want)) if seq.get() == want => {}
+                (Err(JournalError::SequenceOverflow), None) => {}
+                _ => return Err("successor mismatch".into()),
+            }
+        }
+    }
+    Ok(())
+}
