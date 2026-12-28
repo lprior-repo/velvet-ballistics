@@ -38,6 +38,11 @@ check_model() (
     fi
 )
 
+check_model BlobCustody 22 7 vb_storage/tests/fixtures/blob_custody.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANTS Stored DigestGuard Removed MissingRefused
+CFG
 check_model HeaderCommit 31 10 vb_storage/tests/fixtures/header_commit.txt <<'CFG'
 INIT Init
 NEXT Next
@@ -888,6 +893,14 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant BlobCustody Stored 'drop successful insertion' \
+    's/THEN 1 ELSE present/THEN 0 ELSE present/'
+check_mutant BlobCustody DigestGuard 'accept a forged digest' \
+    's/THEN "Mismatch"/THEN "Ok"/'
+check_mutant BlobCustody Removed 'report removal without deleting' \
+    "s/present' = 0$/present' = present/"
+check_mutant BlobCustody MissingRefused 'acknowledge missing digest' \
+    's/THEN "Missing"/THEN "Ok"/'
 check_mutant HeaderCommit Published 'acknowledge without publishing the new header' \
     's/THEN request. ELSE row/THEN row ELSE row/'
 check_mutant HeaderCommit RefusalAtomic 'clear the previous header on invalid run' \
