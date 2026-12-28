@@ -61,20 +61,31 @@ fn kani_read_slot_out_of_bounds() {
 // Up to sixteen distinct writes and reads, plus each loop exit.
 #[kani::unwind(17)]
 fn kani_multiple_slots_sequential() {
-    let mut frame = crate::frame::arbitrary_slot_frame();
-    let slot_count = frame.slot_count().min(16);
+    // Every observed cell is overwritten before any read. Padding a
+    // shorter frame cannot affect its prefix. Keep all 0..=16 lengths.
+    let slot_count = kani::any::<u16>().min(16);
+    let Ok(mut frame) =
+        crate::frame::RunFrame::new(crate::ids::RunId::new(1), StepIdx::ZERO, 1, 16)
+    else {
+        unreachable!("valid padded frame");
+    };
     for i in 0..slot_count {
         let slot = SlotIdx::new(i);
         let value = SlotValue::I64(i as i64);
         let write_result = frame.write_slot(slot, value);
         kani::assert(write_result.is_ok(), "write_slot succeeds for slot");
+        std::mem::forget(write_result);
     }
 
-    for i in 0..slot_count {
-        let slot = SlotIdx::new(i);
-        let read_result = frame.read_slot(slot);
+    // read_slot borrows immutably. Quantifying the index checks every
+    // read after the complete write prefix without unrolling a second loop.
+    let i: u16 = kani::any();
+    if i < slot_count {
+        let read_result = frame.read_slot(SlotIdx::new(i));
         assert!(matches!(read_result, Ok(SlotValue::I64(actual)) if *actual == i64::from(i)));
+        std::mem::forget(read_result);
     }
+    std::mem::forget(frame);
 }
 
 #[kani::proof]

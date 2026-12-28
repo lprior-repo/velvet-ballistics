@@ -155,6 +155,7 @@ vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempot
 vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	7.386	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	7.445	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	5.059	no	default
+vb_core	kani_index_access::kani_multiple_slots_sequential	45.325	no	default
 vb_core	kani_index_access::kani_read_slot_in_bounds	82.665	no	default
 vb_core	kani_index_access::kani_read_slot_out_of_bounds	10.241	no	default
 vb_core	kani_index_access::kani_slot_idx_valid	0.02	no	default
