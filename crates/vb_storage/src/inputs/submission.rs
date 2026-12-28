@@ -112,7 +112,7 @@ impl RunSubmission {
 
     fn validate_policy(&self, policy: RuntimePolicy) -> Result<(), JournalError> {
         self.validate_policy_requirements(policy)?;
-        if !self.artifact.required_capabilities.is_empty() {
+        if !crate::submission_policy::exact_grants(self.artifact.required_capabilities.len(), 0) {
             return Err(JournalError::CapabilityDenied);
         }
         crate::admission::verify_accepted_artifact_for_policy(&self.artifact, policy)?;
@@ -120,20 +120,23 @@ impl RunSubmission {
     }
 
     fn validate_policy_requirements(&self, policy: RuntimePolicy) -> Result<(), JournalError> {
-        if !matches!(
+        use crate::submission_policy::Requirement;
+        let known = matches!(
             policy,
             RuntimePolicy::Relaxed | RuntimePolicy::Journaled | RuntimePolicy::Strict
-        ) {
-            return Err(JournalError::AdmissionRequired);
-        }
-        if policy != RuntimePolicy::Relaxed {
-            let decision = self.ir_compat_decision();
-            if decision.authorize_live_effect().is_err() {
-                return Err(JournalError::ArtifactVersionIncompatible {
-                    held: self.artifact.artifact_version,
-                    required: crate::compat::CURRENT_IR_VERSION,
-                    class: decision.class,
-                });
+        );
+        match crate::submission_policy::requirement(known, policy == RuntimePolicy::Relaxed) {
+            Requirement::Refuse => return Err(JournalError::AdmissionRequired),
+            Requirement::Relaxed => return Ok(()),
+            Requirement::CheckLive => {
+                let decision = self.ir_compat_decision();
+                if decision.authorize_live_effect().is_err() {
+                    return Err(JournalError::ArtifactVersionIncompatible {
+                        held: self.artifact.artifact_version,
+                        required: crate::compat::CURRENT_IR_VERSION,
+                        class: decision.class,
+                    });
+                }
             }
         }
         Ok(())

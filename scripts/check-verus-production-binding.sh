@@ -172,6 +172,7 @@ verify_kernel event_route vb_storage/src/lib.rs vb_storage/src/event_route.rs ev
 verify_kernel decode_path vb_storage/src/lib.rs vb_storage/src/decode_path.rs decode_path::ordinary decode_path::stable decode_path::legacy prefix
 verify_kernel register_policy vb_storage/src/lib.rs vb_storage/src/register_policy.rs register_policy::shape register_policy::contract register_policy::identity register_policy::evidence register_policy::recovery register_policy::scoped grants
 verify_kernel pack_list vb_storage/src/lib.rs vb_storage/src/pack_list.rs pack_list::populated pack_list::ordered pack_list::complete pack_list::envelope unique
+verify_kernel submission_policy vb_storage/src/lib.rs vb_storage/src/submission_policy.rs submission_policy::exact_grants submission_policy::requirement authorize_prefix
 verify_kernel digest_binding vb_storage/src/lib.rs vb_storage/src/digest_binding.rs digest_binding::newer digest_binding::candidate digest_binding::bound_artifact newest
 verify_kernel index_identity vb_storage/src/lib.rs vb_storage/src/index_identity.rs index_identity::same_owner index_identity::same_field index_identity::identify consistent_prefix
 verify_kernel trim_scope vb_storage/src/keys/mod.rs vb_storage/src/keys/trim_scope.rs trim_scope::owns_key trim_scope::before_snapshot trim_scope::count_event scan

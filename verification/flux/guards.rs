@@ -80,3 +80,6 @@ mod register_policy;
 
 #[path = "../../crates/vb_storage/src/pack_list.rs"]
 mod pack_list;
+
+#[path = "../../crates/vb_storage/src/submission_policy.rs"]
+mod submission_policy;

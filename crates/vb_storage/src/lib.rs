@@ -55,6 +55,7 @@ mod receipt_guard;
 mod register_policy;
 pub mod retry_timer;
 mod stage_limit;
+mod submission_policy;
 mod ticket_guard;
 
 #[cfg(all(kani, feature = "legacy-kani"))]
