@@ -11,13 +11,18 @@ use crate::ids::StepIdx;
 /// concurrent lane end, because a lane re-arms its owner's body.
 #[must_use]
 pub fn control_successors(workflow: &CompiledWorkflow, step: StepIdx) -> Vec<StepIdx> {
+    control_successors_parts(&workflow.to_parts(), step)
+}
+
+#[must_use]
+pub fn control_successors_parts(parts: &super::WorkflowParts, step: StepIdx) -> Vec<StepIdx> {
     let mut targets = Vec::new();
-    let Some(node) = workflow.node(step) else {
+    let Some(node) = parts.nodes.get(step.as_usize()) else {
         return targets;
     };
     push_node_successors(node, &mut targets);
     if let CompiledNodeKind::ConcurrentLaneEnd { owner, .. } = &node.kind
-        && let Some(owner_node) = workflow.node(*owner)
+        && let Some(owner_node) = parts.nodes.get(owner.as_usize())
     {
         push_node_successors(owner_node, &mut targets);
     }

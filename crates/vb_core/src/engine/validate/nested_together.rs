@@ -1,5 +1,5 @@
 use crate::ids::StepIdx;
-use crate::workflow::{CompiledNodeKind, WorkflowError, WorkflowParts};
+use crate::workflow::{CompiledNodeKind, WorkflowError, WorkflowParts, control_successors_parts};
 
 pub fn validate_no_nested_together(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     let together_starts = collect_together_starts(&parts.nodes);
@@ -8,7 +8,7 @@ pub fn validate_no_nested_together(parts: &WorkflowParts) -> Result<(), Workflow
     }
     let together_set = together_starts.iter().copied().collect();
     for node in &parts.nodes {
-        if let Some(inner) = find_nested_together_in_node(&parts.nodes, &together_set, node) {
+        if let Some(inner) = find_nested_together_in_node(parts, &together_set, node) {
             return Err(WorkflowError::NestedTogether {
                 outer: node.id,
                 inner,
@@ -30,7 +30,7 @@ fn collect_together_starts(nodes: &[crate::workflow::CompiledNode]) -> Vec<StepI
 }
 
 fn find_nested_together_in_node(
-    nodes: &[crate::workflow::CompiledNode],
+    parts: &WorkflowParts,
     together_set: &std::collections::BTreeSet<StepIdx>,
     node: &crate::workflow::CompiledNode,
 ) -> Option<StepIdx> {
@@ -41,7 +41,7 @@ fn find_nested_together_in_node(
     };
     for branch_entry in branches {
         if let Some(inner) =
-            find_nested_together_in_branch(nodes, together_set, branch_entry, join, node.id)
+            find_nested_together_in_branch(parts, together_set, branch_entry, join, node.id)
         {
             return Some(inner);
         }
@@ -50,19 +50,19 @@ fn find_nested_together_in_node(
 }
 
 fn find_nested_together_in_branch(
-    nodes: &[crate::workflow::CompiledNode],
+    parts: &WorkflowParts,
     together_set: &std::collections::BTreeSet<StepIdx>,
     branch_entry: &StepIdx,
     join: StepIdx,
     outer: StepIdx,
 ) -> Option<StepIdx> {
     let entry_idx = branch_entry.as_usize();
-    if !super::nested_bounds::endpoints(entry_idx, join.as_usize(), nodes.len()) {
+    if !super::nested_bounds::endpoints(entry_idx, join.as_usize(), parts.nodes.len()) {
         return None;
     }
-    if walk_contains_together_start(nodes, together_set, entry_idx, join.as_usize(), outer) {
+    if walk_contains_together_start(parts, together_set, entry_idx, join.as_usize(), outer) {
         return Some(find_inner_together_start(
-            nodes,
+            parts,
             together_set,
             entry_idx,
             join.as_usize(),
@@ -72,25 +72,6 @@ fn find_nested_together_in_branch(
     None
 }
 
-fn push_nested_group_entries(node: &crate::workflow::CompiledNode, stack: &mut Vec<usize>) {
-    match &node.kind {
-        CompiledNodeKind::ForEachConcurrentStart { body, .. }
-        | CompiledNodeKind::ForEachStart { body, .. }
-        | CompiledNodeKind::CollectStart { body, .. }
-        | CompiledNodeKind::ReduceStart { body, .. }
-        | CompiledNodeKind::RepeatStart { body, .. } => stack.push(body.as_usize()),
-        CompiledNodeKind::TogetherStart { branches, .. }
-        | CompiledNodeKind::TogetherConcurrentStart { branches, .. }
-        | CompiledNodeKind::FirstSuccessStart { branches, .. } => {
-            stack.extend(branches.iter().map(|step| step.as_usize()));
-        }
-        _ => {}
-    }
-    if let Some(next) = node.routing.next.step() {
-        stack.push(next.as_usize());
-    }
-}
-
 enum TogetherWalkVisit {
     Continue,
     Found(StepIdx),
@@ -98,7 +79,7 @@ enum TogetherWalkVisit {
 }
 
 fn walk_contains_together_start(
-    nodes: &[crate::workflow::CompiledNode],
+    parts: &WorkflowParts,
     together_set: &std::collections::BTreeSet<StepIdx>,
     start_idx: usize,
     stop_idx: usize,
@@ -108,7 +89,7 @@ fn walk_contains_together_start(
     let mut stack: Vec<usize> = vec![start_idx];
     while let Some(idx) = stack.pop() {
         match visit_together_node(
-            nodes,
+            parts,
             together_set,
             idx,
             stop_idx,
@@ -124,7 +105,7 @@ fn walk_contains_together_start(
 }
 
 fn find_inner_together_start(
-    nodes: &[crate::workflow::CompiledNode],
+    parts: &WorkflowParts,
     together_set: &std::collections::BTreeSet<StepIdx>,
     start_idx: usize,
     stop_idx: usize,
@@ -134,7 +115,7 @@ fn find_inner_together_start(
     let mut stack: Vec<usize> = vec![start_idx];
     while let Some(idx) = stack.pop() {
         match visit_together_node(
-            nodes,
+            parts,
             together_set,
             idx,
             stop_idx,
@@ -151,7 +132,7 @@ fn find_inner_together_start(
 }
 
 fn visit_together_node(
-    nodes: &[crate::workflow::CompiledNode],
+    parts: &WorkflowParts,
     together_set: &std::collections::BTreeSet<StepIdx>,
     idx: usize,
     stop_idx: usize,
@@ -159,7 +140,7 @@ fn visit_together_node(
     visited: &mut std::collections::BTreeSet<usize>,
     stack: &mut Vec<usize>,
 ) -> TogetherWalkVisit {
-    if !super::nested_bounds::eligible(idx, stop_idx, nodes.len()) || !visited.insert(idx) {
+    if !super::nested_bounds::eligible(idx, stop_idx, parts.nodes.len()) || !visited.insert(idx) {
         return TogetherWalkVisit::Continue;
     }
     let Ok(step_u16) = u16::try_from(idx) else {
@@ -169,9 +150,13 @@ fn visit_together_node(
     if super::nested_bounds::inner(step.get(), outer.get(), together_set.contains(&step)) {
         return TogetherWalkVisit::Found(step);
     }
-    let Some(node) = nodes.get(idx) else {
+    if parts.nodes.get(idx).is_none() {
         return TogetherWalkVisit::Continue;
-    };
-    push_nested_group_entries(node, stack);
+    }
+    stack.extend(
+        control_successors_parts(parts, step)
+            .into_iter()
+            .map(|target| target.as_usize()),
+    );
     TogetherWalkVisit::Continue
 }
