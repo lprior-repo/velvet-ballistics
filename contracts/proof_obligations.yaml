@@ -1329,6 +1329,11 @@ verus_registry:
     verus: verification/verus/completion_view.rs
     production: crates/vb_runtime/src/runtime/completion_observation/shown.rs
 
+  - id: PO-VERUS-148
+    description: "An approval that was given before a retry of the run never lets an action of the retry run"
+    verus: verification/verus/gate_binding.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_binding.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

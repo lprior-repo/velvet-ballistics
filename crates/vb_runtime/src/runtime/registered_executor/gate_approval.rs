@@ -2,6 +2,7 @@ use super::super::Runtime;
 use super::RegisteredExecutionError;
 use super::gate_authority::grant_route::{Authority, Check, check_for};
 use super::gate_authority::only;
+use crate::shard::helpers::gate_binding::{Compared, first_difference};
 use crate::shard::lifecycle::RegisteredActionContext;
 use vb_core::manual_gate::{BoundApprovalReceipt, GateBinding, GateDigest};
 use vb_core::{ActionTicket, ScopedDispatch, ScopedGrant, ScopedGrantAuthority};
@@ -187,7 +188,14 @@ fn verify_live_binding(
         input_digest: input,
         attempt: ticket.run_attempt,
     };
-    if !expected.is_valid() || expected != approval.binding || policy != expected_policy {
+    let difference = first_difference(Compared {
+        same_artifact: approval.binding.artifact_digest == expected.artifact_digest,
+        bound_attempt: approval.binding.attempt,
+        run_attempt: ticket.run_attempt,
+        same_policy: approval.binding.policy_digest == expected_policy && policy == expected_policy,
+        same_input: approval.binding.input_digest == input,
+    });
+    if !expected.is_valid() || difference.is_some() {
         return Err(ExecutorError::Unauthorized.into());
     }
     Ok(())

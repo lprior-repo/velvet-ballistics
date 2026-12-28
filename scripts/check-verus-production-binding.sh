@@ -353,6 +353,9 @@ verify_kernel ask_reply vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel completion_view vb_runtime/src/runtime/completion_observation.rs \
     vb_runtime/src/runtime/completion_observation/shown.rs \
     shown::of watch taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret
+verify_kernel gate_binding vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/gate_binding.rs \
+    gate_binding::first_difference serve
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

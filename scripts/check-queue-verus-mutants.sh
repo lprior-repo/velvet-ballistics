@@ -449,6 +449,8 @@ kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
     'if reply.secret && !room.secrets {' 'if reply.secret && room.secrets {' 'a secret answer goes where no secret may'
 kernel_mutant completion_view vb_runtime/src/runtime/completion_observation/shown.rs \
     'Some(false) => Shown::Restricted' 'Some(false) => Shown::Value' 'a watcher sees a secret result'
+kernel_mutant gate_binding vb_runtime/src/shard/helpers/gate_binding.rs \
+    '} else if compared.bound_attempt != compared.run_attempt {' '} else if compared.bound_attempt > compared.run_attempt {' 'an approval outlives a retry'
 caller_mutant() {
     local file="crates/$1"
     cp "$file" original.rs
@@ -641,6 +643,8 @@ caller_mutant vb_runtime/src/shard/ask_authority.rs 'open == Some(answer.ticket)
     owns_pending_ask_answer 'any open question takes the answer'
 caller_mutant vb_runtime/src/runtime/completion_observation.rs '.map(|taint| taint == Taint::Clean)' '.map(|_| true)' \
     observe_result 'the label of a result is not looked at'
+caller_mutant vb_runtime/src/runtime/registered_executor/gate_approval.rs 'run_attempt: ticket.run_attempt,' 'run_attempt: approval.binding.attempt,' \
+    verify_live_binding 'the attempt that runs is not looked at'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs
 printf 'fn shortcut() -> bool { resume_decision(false, true, false, false) == ResumeDecision::Drive }\n' > "$stray"
 expect_rejected_binding 'a second caller of a proved decision' "$stray calls a proved kernel outside its pins"
