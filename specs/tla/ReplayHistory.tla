@@ -5,7 +5,7 @@
 EXTENDS Naturals, Sequences, TLC
 VARIABLES program, tick, x
 vars == <<program,tick,x>>
-Programs == {"True","False","Missing","Retry","Pages","Empty","Each","Reduce","Repeat"}
+Programs == {"True","False","Missing","Retry","Pages","Empty","Each","Reduce","Repeat","Together","First","All","Fan","Trace","Lane","Denied"}
 Frame(input) == [pc |-> 0, charged |-> 0, slots |-> <<input,"-","-","-","-","-">>,
                  flight |-> 0, page |-> 0, marks |-> "-", result |-> "go"]
 Seed == CASE program = "True" -> Frame("sT")
@@ -13,6 +13,9 @@ Seed == CASE program = "True" -> Frame("sT")
           [] program = "Empty" -> Frame("s[]")
           [] program \in {"Pages","Each","Reduce"} -> Frame("s[c3s5]")
           [] program = "Repeat" -> Frame("s9")
+          [] program \in {"Together","First","All"} -> Frame("s9")
+          [] program \in {"Fan","Trace"} -> Frame("s[c3s5]")
+          [] program \in {"Lane","Denied"} -> [Frame("s[c3s5]") EXCEPT !.pc = 1, !.marks = IF program = "Denied" THEN "PS" ELSE "-"]
           [] OTHER -> Frame("-")
 p == x.pc
 s == x.slots
@@ -61,7 +64,40 @@ Repeat == CASE p = 0 -> Put(1,1,"c8589934592")
                         ELSE Put(3,1,"c8589934594")
             [] p = 3 -> Put(4,2,s[1])
             [] p = 4 -> Stop
+\* Together reserves both branches until join. The output doubles as the
+\* current result. Concurrent groups instead charge only their lane bodies.
+Together == CASE p = 0 -> [Put(1,1,"c[]") EXCEPT !.flight = @ + 2]
+              [] p = 1 -> Put(2,2,s[1])
+              [] p = 2 -> Put(3,1,"s[" \o s[3] \o "]")
+              [] p = 3 -> Put(4,2,"c7")
+              [] p = 4 -> LET a == "s[" \o s[1] \o s[3] \o "]" IN
+                          [Put(5,2,a) EXCEPT !.slots[2] = a, !.flight = @ - 2]
+              [] p = 5 -> Stop
+Jump(q) == [x EXCEPT !.pc = q]
+Fixed == CASE p = 0 -> IF program = "First"
+                         THEN [Put(5,1,s[1]) EXCEPT !.slots[4] = s[1]]
+                         ELSE [Put(5,1,s[1]) EXCEPT !.charged = @ + 1, !.slots[3] = "c7",
+                               !.slots[4] = "s[" \o s[1] \o "c7]"]
+           [] p = 5 -> Jump(6)
+           [] p = 6 -> Stop
+\* A one-node lane returns its item. Receipt authority is represented as
+\* owner/body marks; pending rearm is a distinct observable transition.
+Fan == CASE p = 0 -> [Jump(2) EXCEPT !.slots[2] = Item(2), !.slots[3] = "s[" \o Item(1) \o Item(2) \o "]"]
+         [] p = 1 -> Jump(2)
+         [] p = 2 -> Jump(3)
+         [] p = 3 -> Stop
+Trace == CASE p = 0 -> [Jump(1) EXCEPT !.slots[2] = Item(1), !.slots[3] = "s[]", !.marks = "SP"]
+           [] p = 1 -> CASE x.marks = "SS" -> [x EXCEPT !.marks = "SP"]
+                         [] x.marks = "PS" -> Refuse
+                         [] s[3] = "s[]" -> [x EXCEPT !.marks = "SS", !.slots[2] = Item(2), !.slots[3] = "s[" \o s[2] \o "]"]
+                         [] OTHER -> [Jump(2) EXCEPT !.marks = "SS", !.slots[3] = "s[s3" \o s[2] \o "]"]
+           [] p = 2 -> Jump(3)
+           [] p = 3 -> Stop
 Step == CASE program = "Retry" -> Retry
+          [] program = "Together" -> Together
+          [] program \in {"All","First"} -> Fixed
+          [] program \in {"Fan","Lane"} -> Fan
+          [] program \in {"Trace","Denied"} -> Trace
           [] program \in Paged -> Collect
           [] program \in {"Each","Reduce"} -> Iterate
           [] program = "Repeat" -> Repeat
@@ -106,4 +142,19 @@ CursorOrder == program \in {"Each","Reduce"} /\ tick > 0 =>
 AttemptBound == program = "Repeat" =>
     /\ p = 3 => s[2] = "c8589934594"
     /\ p = 4 => s[3] = "s9"
+JoinBalance == program = "Together" =>
+    /\ x.flight = IF p \in 1..4 THEN 2 ELSE 0
+    /\ p = 3 => s[2] = "s[s9]"
+    /\ p = 5 => s[2] = "s[s9c7]" /\ s[3] = s[2]
+LaneResults == program \in {"First","All","Fan","Lane"} /\ tick > 0 =>
+    /\ program = "First" => s[4] = "s9" /\ s[3] = "-" /\ x.charged <= 2
+    /\ program = "All" => s[4] = "s[s9c7]" /\ x.charged >= 2
+    /\ program = "Fan" => s[3] = "s[s3s5]" /\ s[2] = "s5"
+    /\ program \in {"Fan","Lane"} => p = <<2,3,3>>[tick]
+TraceOrder == program = "Trace" =>
+    /\ tick = 1 => s[3] = "s[]" /\ s[2] = "s3"
+    /\ tick \in {2,3} => s[3] = "s[s3]" /\ s[2] = "s5"
+    /\ tick >= 4 => s[3] = "s[s3s5]" /\ p >= 2
+RearmAuthority == /\ program = "Trace" => x.marks = <<"-","SP","SS","SP","SS","SS","SS">>[tick+1]
+                  /\ program = "Denied" /\ tick > 0 => x.marks = "PS" /\ x.result = "refused"
 ====

@@ -87,6 +87,9 @@ fn plan(case: &str) -> Fallible<CompiledWorkflow> {
         "Pages" | "Empty" => pages(),
         "Each" | "Reduce" => iterations(case == "Each"),
         "Repeat" => repeat(),
+        "Together" => together(),
+        "First" | "All" => fixed(case == "First"),
+        "Fan" | "Trace" | "Lane" | "Denied" => return fan(),
         "Retry" => vec![
             n(
                 0,
@@ -158,12 +161,13 @@ impl Walk {
         }
         let page = self.pages.snapshot(s(1)).map_or(0, |it| it.cursor);
         Ok(format!(
-            "{}|{}|{}|{}|{}|-|{result}",
+            "{}|{}|{}|{}|{}|{}|{result}",
             run.pc().get(),
             run.executed(),
             slots.join(","),
             run.parallel_in_flight(),
-            page
+            page,
+            marks(run)?
         ))
     }
     fn advance(
@@ -173,7 +177,22 @@ impl Walk {
         run: &mut RunFrame,
     ) -> Fallible<&'static str> {
         let node = plan.node(run.pc()).ok_or("no current node")?;
-        let action = if case == "Retry" {
+        let action = if matches!(case, "Trace" | "Denied") {
+            if node.id == p(1) && run.step_state(node.id)? == crate::StepState::Succeeded {
+                return match step::prepare_concurrent_trace_start(plan, run, node.id) {
+                    Ok(()) => Ok("go"),
+                    Err(ReplayError::Internal {
+                        reason: "concurrent body lacks owner authority",
+                    }) => Ok("refused"),
+                    Err(e) => Err(format!("rearm {e:?}").into()),
+                };
+            }
+            let a = step::replay_trace_step(node, run, &mut self.store, plan, &mut self.pages);
+            if a.is_ok() && node.id <= p(1) {
+                run.mark_succeeded(node.id)?;
+            }
+            a
+        } else if case == "Retry" {
             step::replay_step(node, run, &mut self.store, plan)
         } else {
             step::replay_step_with_collect(node, run, &mut self.store, plan, &mut self.pages)
@@ -195,6 +214,7 @@ fn history_replays_tlc_edges() -> Fallible<()> {
     let mut remaining: BTreeSet<_> = fixture.lines().collect();
     for case in [
         "True", "False", "Missing", "Retry", "Pages", "Empty", "Each", "Reduce", "Repeat",
+        "Together", "First", "All", "Fan", "Lane", "Trace", "Denied",
     ] {
         let plan = plan(case)?;
         let mut walk = Walk::default();
@@ -207,7 +227,10 @@ fn history_replays_tlc_edges() -> Fallible<()> {
         if matches!(case, "True" | "False") {
             run.write_slot_with_taint(s(0), SlotValue::Bool(case == "True"), Taint::Secret)?;
         }
-        if matches!(case, "Pages" | "Empty" | "Each" | "Reduce") {
+        if matches!(
+            case,
+            "Pages" | "Empty" | "Each" | "Reduce" | "Trace" | "Fan" | "Lane" | "Denied"
+        ) {
             let id = if case == "Empty" {
                 walk.store.insert_list(Box::from([]))?
             } else {
@@ -218,7 +241,13 @@ fn history_replays_tlc_edges() -> Fallible<()> {
             };
             run.write_slot_with_taint(s(0), SlotValue::List(id), Taint::Secret)?;
         }
-        if case == "Repeat" {
+        if matches!(case, "Lane" | "Denied") {
+            run.set_pc(p(1))?;
+            if case == "Denied" {
+                run.mark_succeeded(p(1))?;
+            }
+        }
+        if matches!(case, "Repeat" | "First" | "All" | "Together") {
             run.write_slot_with_taint(s(0), SlotValue::I64(9), Taint::Secret)?;
         }
         for tick in 1..=16 {
@@ -349,4 +378,141 @@ fn repeat() -> Vec<CompiledNode> {
         n(3, K::RepeatFinish { result: s(0) }, Some(2), Some(4)),
         finish(4, 2),
     ]
+}
+
+fn together() -> Vec<CompiledNode> {
+    let (join, accumulator) = (p(4), s(1));
+    vec![
+        n(
+            0,
+            K::TogetherStart {
+                branches: Box::new([p(1), p(2)]),
+                join,
+            },
+            Some(1),
+            None,
+        ),
+        n(1, K::Copy { source: s(0) }, Some(2), Some(2)),
+        n(
+            2,
+            K::TogetherBranch {
+                branch: 1.into(),
+                entry: p(3),
+                join,
+                accumulator,
+            },
+            Some(2),
+            None,
+        ),
+        n(
+            3,
+            K::SetConst {
+                value: ConstIdx::new(0),
+            },
+            Some(2),
+            Some(4),
+        ),
+        n(
+            4,
+            K::TogetherJoin {
+                branch_count: 2.into(),
+                accumulator,
+            },
+            Some(2),
+            Some(5),
+        ),
+        finish(5, 2),
+    ]
+}
+fn fixed(first: bool) -> Vec<CompiledNode> {
+    let (owner, join) = (p(0), p(5));
+    let branches = vec![p(1), p(3)].into_boxed_slice();
+    let start = if first {
+        K::FirstSuccessStart { branches, join }
+    } else {
+        K::TogetherConcurrentStart { branches, join }
+    };
+    vec![
+        n(0, start, None, None),
+        n(1, K::Copy { source: s(0) }, Some(1), Some(2)),
+        n(
+            2,
+            K::ConcurrentLaneEnd {
+                owner,
+                result: Some(s(1)),
+            },
+            None,
+            Some(5),
+        ),
+        n(
+            3,
+            K::SetConst {
+                value: ConstIdx::new(0),
+            },
+            Some(2),
+            Some(4),
+        ),
+        n(
+            4,
+            K::ConcurrentLaneEnd {
+                owner,
+                result: Some(s(2)),
+            },
+            None,
+            Some(5),
+        ),
+        n(5, K::ConcurrentGroupJoin { owner }, Some(3), Some(6)),
+        finish(6, 3),
+    ]
+}
+fn fan() -> Fallible<CompiledWorkflow> {
+    let owner = p(0);
+    let nodes = vec![
+        n(
+            0,
+            K::ForEachConcurrentStart {
+                input: s(0),
+                item_slot: s(1),
+                limit: 2.into(),
+                at_once: 2.into(),
+                body: p(1),
+                join: p(2),
+            },
+            None,
+            None,
+        ),
+        n(
+            1,
+            K::ConcurrentLaneEnd {
+                owner,
+                result: Some(s(1)),
+            },
+            None,
+            Some(2),
+        ),
+        n(2, K::ConcurrentGroupJoin { owner }, Some(2), Some(3)),
+        finish(3, 0),
+    ];
+    let mut parts = make_parts(nodes, vec![], vec![]);
+    parts.input_slots = Box::new([CompiledInputSlot {
+        slot: s(0),
+        kind: InputSlotKind::List,
+        constraint: CompiledInputConstraint::required(),
+    }]);
+    Ok(CompiledWorkflow::try_from_concurrent_parts(parts)?)
+}
+fn marks(run: &RunFrame) -> Fallible<String> {
+    let mut result = String::new();
+    for raw in 0..run.step_count() {
+        match run.step_state(p(raw))? {
+            crate::StepState::Succeeded => result.push('S'),
+            crate::StepState::Pending => result.push('P'),
+            crate::StepState::Failed => result.push('F'),
+            other => return Err(format!("unexpected mark: {other:?}").into()),
+        }
+    }
+    if result.chars().all(|c| c == 'P') {
+        return Ok("-".into());
+    }
+    Ok(result.chars().take(2).collect())
 }
