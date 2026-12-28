@@ -9,6 +9,8 @@ use vb_ipc::{client::IpcClient, server::IpcServer};
 use vb_storage::{RunInputBinding, RunPolicyPin, admission::AcceptedArtifact, compat};
 
 const ROWS: &str = include_str!("../fixtures/ipc_durability.txt");
+const EXPECTED_ROWS: usize = 688;
+const EXPECTED_GROUPS: usize = 98;
 
 /// Rows another run queues after the drive (`OtherRows` in IpcDurability.tla).
 const OTHER_ROWS: u64 = 8;
@@ -431,8 +433,21 @@ fn ipc_durability_replays_tlc_acknowledgements() -> TestResult {
     let previous = std::env::var_os("VB_DST_IPC_REPLAY")
         .map(Archive::load)
         .transpose()?;
+    let expected_rows = ROWS.lines().count();
+    let expected_groups = ROWS
+        .lines()
+        .chunk_by(|a, b| a.split('|').take(5).eq(b.split('|').take(5)))
+        .count();
+    try_assert_eq!(expected_rows, EXPECTED_ROWS)?;
+    try_assert_eq!(expected_groups, EXPECTED_GROUPS)?;
+    let mut processed_rows = 0;
+    let mut processed_groups = 0;
     let mut network_cases = 0;
     for group in rows.chunk_by_mut(|a, b| a.split('|').take(5).eq(b.split('|').take(5))) {
+        processed_groups += 1;
+        processed_rows = processed_rows
+            .checked_add(group.len())
+            .ok_or("durability row count overflow")?;
         group.sort_unstable_by_key(|row| {
             row.split('|')
                 .nth(5)
@@ -490,5 +505,7 @@ fn ipc_durability_replays_tlc_acknowledgements() -> TestResult {
         return Err("unknown IPC durability trace".into());
     }
     try_assert_eq!(network_cases, 28)?;
+    try_assert_eq!(processed_rows, expected_rows)?;
+    try_assert_eq!(processed_groups, expected_groups)?;
     Ok(())
 }

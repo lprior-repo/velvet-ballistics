@@ -104,8 +104,11 @@ fn consume(runtime: &Runtime) -> Check<String> {
 
 #[test]
 fn ownership_model_replays_tlc_transfers() -> Check {
+    let fixture = include_str!("../../tests/fixtures/shard_ownership.txt");
+    let expected_rows = fixture.lines().count();
+    let mut processed_rows = 0;
     let mut edges = BTreeMap::new();
-    for row in include_str!("../../tests/fixtures/shard_ownership.txt").lines() {
+    for row in fixture.lines() {
         let (before, rest) = row.split_once('|').ok_or(row)?;
         let (op, after) = rest.split_once('|').ok_or(row)?;
         assert!(
@@ -139,6 +142,7 @@ fn ownership_model_replays_tlc_transfers() -> Check {
                 apply(&mut runtime, op)?;
             }
             assert_eq!(consume(&runtime)?, after, "{path:?} {before} {op}");
+            processed_rows += 1;
             kinds.insert(op.as_bytes()[0]);
             if seen.insert(after) {
                 let mut next = path.clone();
@@ -148,6 +152,7 @@ fn ownership_model_replays_tlc_transfers() -> Check {
         }
     }
     assert!(edges.is_empty());
+    assert_eq!(processed_rows, expected_rows, "ownership fixture row loss");
     assert_eq!(kinds, BTreeSet::from(*b"ABMPRX"));
     Ok(())
 }
