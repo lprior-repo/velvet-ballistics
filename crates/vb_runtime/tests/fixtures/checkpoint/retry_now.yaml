@@ -1,0 +1,11 @@
+version: velvet-ballistics/v1
+name: checkpoint_retry_now
+when: {manual: {}}
+steps:
+  - id: seed
+    set: {output: seed, value: '1'}
+  - id: act
+    try_again: {max_attempts: 3}
+    do: {action: '0', input: '$step.seed'}
+  - id: done
+    finish: {result: '$step.act'}

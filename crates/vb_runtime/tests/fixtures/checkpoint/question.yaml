@@ -1,0 +1,9 @@
+version: velvet-ballistics/v1
+name: checkpoint_question
+when: {manual: {}}
+vars: {prompt: 'go on?'}
+steps:
+  - id: question
+    ask: {prompt: '$vars.prompt'}
+  - id: done
+    finish: {result: '$step.question'}

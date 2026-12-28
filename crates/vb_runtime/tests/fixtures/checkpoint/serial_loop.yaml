@@ -1,0 +1,16 @@
+version: velvet-ballistics/v1
+name: checkpoint_serial_loop
+when: {manual: {}}
+vars: {items: [1, 2]}
+steps:
+  - id: outer
+    for_each:
+      variable: entry
+      input: '$vars.items'
+      at_once: 1
+      steps:
+        - id: act
+          try_again: {max_attempts: 2, delay: '50ms'}
+          do: {action: '0', input: '$entry'}
+  - id: done
+    finish: {result: '$step.outer'}

@@ -1,0 +1,21 @@
+version: velvet-ballistics/v1
+name: checkpoint_lanes
+when: {manual: {}}
+vars: {items: [1, 2, 3]}
+steps:
+  - id: seed
+    set: {output: seed, value: '42'}
+  - id: lanes
+    for_each:
+      variable: entry
+      input: '$vars.items'
+      at_once: 2
+      steps:
+        - id: copy
+          set: {output: copy, value: '$entry'}
+        - id: more
+          set: {output: more, value: '$step.copy + 1'}
+  - id: act
+    do: {action: '0', input: '$step.seed'}
+  - id: done
+    finish: {result: '$step.lanes'}

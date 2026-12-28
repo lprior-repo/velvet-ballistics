@@ -1,0 +1,12 @@
+version: velvet-ballistics/v1
+name: checkpoint_wait
+when: {manual: {}}
+steps:
+  - id: seed
+    set: {output: seed, value: '42'}
+  - id: delay
+    set: {output: delay, value: '100'}
+  - id: hold
+    wait: {timeout: '$step.delay'}
+  - id: done
+    finish: {result: '$step.seed'}

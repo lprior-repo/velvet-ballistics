@@ -1,0 +1,18 @@
+version: velvet-ballistics/v1
+name: checkpoint_collect
+when: {manual: {}}
+vars: {items: [1, 2, 3]}
+steps:
+  - id: seed
+    set: {output: seed, value: '42'}
+  - id: gather
+    collect:
+      variable: batch
+      source: '$vars.items'
+      pages: 4
+      items: 1
+      steps:
+        - id: act
+          do: {action: '0', input: '$step.seed'}
+  - id: done
+    finish: {result: '$step.gather'}
