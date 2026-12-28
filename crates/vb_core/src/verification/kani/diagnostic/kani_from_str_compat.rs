@@ -1,16 +1,21 @@
 #![forbid(unsafe_code)]
 
-use core::str::FromStr as _;
-
 use crate::diagnostic::{
     CODE_REGISTRY, DiagnosticCode, DiagnosticCodeParseError, is_registered_numeric,
 };
 
-fn format_e_code(code: u16) -> String {
-    use std::fmt::Write;
-    let mut s = String::with_capacity(5);
-    let _ = write!(s, "E{:04X}", code);
-    s
+// Generate exactly E followed by four uppercase hexadecimal digits, without
+// pulling the formatting and allocation machinery into the parser proof.
+fn format_e_code(code: u16) -> [u8; 5] {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let [hi, lo] = code.to_be_bytes();
+    [
+        b'E',
+        HEX[usize::from(hi >> 4)],
+        HEX[usize::from(hi & 15)],
+        HEX[usize::from(lo >> 4)],
+        HEX[usize::from(lo & 15)],
+    ]
 }
 
 #[cfg(kani)]
@@ -26,7 +31,7 @@ mod harnesses {
             let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let code = CODE_REGISTRY[i].numeric;
             let e_str = format_e_code(code);
-            let result = DiagnosticCode::from_str(&e_str);
+            let result = DiagnosticCode::parse_bytes(&e_str);
             match result {
                 Ok(parsed) => {
                     assert_eq!(
@@ -36,7 +41,7 @@ mod harnesses {
                     );
                 }
                 Err(_) => {
-                    if is_registered_numeric(code) {
+                    if super::super::registered(code) {
                         kani::assert(false, "registered code rejected by production from_str");
                     }
                 }
@@ -50,8 +55,8 @@ mod harnesses {
     fn kani_from_str_agrees_with_registry() {
         let raw: u16 = kani::any();
         let e_str = format_e_code(raw);
-        let result = DiagnosticCode::from_str(&e_str);
-        if is_registered_numeric(raw) {
+        let result = DiagnosticCode::parse_bytes(&e_str);
+        if super::super::registered(raw) {
             match result {
                 Ok(parsed) => {
                     assert_eq!(parsed.code(), raw, "Registered code must parse to itself");
@@ -79,14 +84,17 @@ mod harnesses {
             0x0604, 0x0900, 0x0F00, 0x1000, 0x1007, 0x1010, 0x1016, 0x1100, 0x1106, 0x1200, 0x1204,
             0x1300, 0x130F, 0x1310, 0x1400, 0x2000, 0x3000, 0x301C, 0x4000, 0xFFFF,
         ];
-        for code in unsupported.iter() {
+        // Universal choice covers every anchor without multiplying the
+        // production traversal by the size of the anchor list.
+        {
+            let code = &unsupported[kani::any::<usize>() % unsupported.len()];
             assert!(
                 !is_registered_numeric(*code),
                 "Anchor {:04X} became registered; refresh the anchor list",
                 code
             );
             let e_str = format_e_code(*code);
-            let result = DiagnosticCode::from_str(&e_str);
+            let result = DiagnosticCode::parse_bytes(&e_str);
             assert_eq!(
                 result,
                 Err(DiagnosticCodeParseError::UnsupportedCode),

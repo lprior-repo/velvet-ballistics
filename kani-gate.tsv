@@ -91,6 +91,9 @@ vb_core	kani::kani_determinism::harnesses::kani_symbolic_code_consistency	0.463	
 vb_core	kani::kani_determinism::harnesses::kani_symbolic_code_determinism	16.334	no	default
 vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_constructor_consistency	1.144	no	default
 vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_no_mismatch	0.749	no	default
+vb_core	kani::kani_from_str_compat::harnesses::kani_from_str_agrees_with_registry	7.812	no	default
+vb_core	kani::kani_from_str_compat::harnesses::kani_from_str_backward_compat	7.836	no	default
+vb_core	kani::kani_from_str_compat::harnesses::kani_from_str_rejects_unsupported	11.991	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_all_constants	964.11	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_boundary_anchors	0.087	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_matches_registry	12.402	no	default
