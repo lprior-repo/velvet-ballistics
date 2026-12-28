@@ -164,6 +164,7 @@ kernel_mutant workflow_input_bounds vb_core/src/workflow/input_bounds.rs '    le
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    !(checking && absent)' '    !checking' 'reject_present'
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    !checking || kinds & !allowed & !dynamic == 0' '    !checking || kinds & !allowed == 0' 'reject_dynamic'
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    prior != 0 && prior != next' '    prior != next' 'reject_first_write'
+kernel_mutant workflow_lifecycle vb_core/src/workflow/lifecycle_policy.rs '(LifecycleState::Failed, LifecycleCommand::Retry)' '(LifecycleState::Completed, LifecycleCommand::Retry)' 'retry after completion'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -403,6 +404,7 @@ caller_mutant vb_core/src/root_bundle/validation.rs 'admits(blob_len, limit)' 'a
 caller_mutant vb_core/src/workflow/concurrent/lane_walk.rs 'tighten(entry.get(), bound, step.get())' 'tighten(entry.get(), bound, entry.get())' boundary 'ignore sibling'
 caller_mutant vb_core/src/workflow/constraints.rs 'accepts(lower, upper, value)' 'accepts(lower, upper, lower)' contains 'ignore input'
 caller_mutant vb_core/src/workflow/slot_flow/mod.rs 'readable(self.checking, fact.absent)' 'readable(false, fact.absent)' read 'skip absent check'
+caller_mutant vb_core/src/workflow/lifecycle.rs 'permits(state, cmd)' 'permits(state, LifecycleCommand::Cancel)' check_lifecycle_transition 'treat every command as cancel'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"

@@ -1154,6 +1154,11 @@ verus_registry:
     verus: verification/verus/workflow_facts.rs
     production: crates/vb_core/src/workflow/slot_flow/fact_policy.rs
 
+  - id: PO-VERUS-218
+    description: "No sequence of commands can be accepted against a fixed completed or cancelled lifecycle state"
+    verus: verification/verus/workflow_lifecycle.rs
+    production: crates/vb_core/src/workflow/lifecycle_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs

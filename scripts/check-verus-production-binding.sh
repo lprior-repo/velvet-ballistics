@@ -164,6 +164,7 @@ verify_kernel workflow_bundle vb_core/src/root_bundle.rs vb_core/src/root_bundle
 verify_kernel workflow_lanes vb_core/src/workflow/mod.rs vb_core/src/workflow/lane_order.rs lane_order::interior lane_order::tighten lane_order::in_lane sibling_scan order_independent
 verify_kernel workflow_input_bounds vb_core/src/workflow/mod.rs vb_core/src/workflow/input_bounds.rs input_bounds::accepts input_bounds::empty input_bounds::negative endpoints lengths
 verify_kernel workflow_facts vb_core/src/workflow/slot_flow/mod.rs vb_core/src/workflow/slot_flow/fact_policy.rs fact_policy::readable fact_policy::compatible_kinds fact_policy::conflicts merged_read constant_chain
+verify_kernel workflow_lifecycle vb_core/src/workflow/mod.rs vb_core/src/workflow/lifecycle_policy.rs lifecycle_policy::is_terminal lifecycle_policy::permits terminal_commands retry_excludes_cancel
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
