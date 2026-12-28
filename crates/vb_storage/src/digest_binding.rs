@@ -16,7 +16,12 @@ pub(crate) const fn bound_artifact(computed: bool, declared: bool, evidence: boo
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (complete && source && declared && evidence),
 ))]
-pub(crate) const fn candidate(complete: bool, source: bool, declared: bool, evidence: bool) -> bool {
+pub(crate) const fn candidate(
+    complete: bool,
+    source: bool,
+    declared: bool,
+    evidence: bool,
+) -> bool {
     complete && source && declared && evidence
 }
 
