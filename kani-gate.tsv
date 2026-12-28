@@ -23,7 +23,7 @@ vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_put_peek_
 vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_reset_preserves_all_entries	508.44	no	default
 vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_take_preserves_other_entries_and_pending	390.15	no	default
 vb_core	engine::run_loop::bounded_step_dispatch	472.85	no	default
-vb_core	engine::signals::step_budget_transition	151.91	no	default
+vb_core	engine::signals::step_budget_transition	1.23	no	default
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_is_deterministic	511.71	no	default
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_node_bounds_never_panics_valid_chain	205.24	no	default
 vb_core	kani_workflow_arbitrary::validation_cases::kani_harnesses::validate_resource_contract_is_deterministic	139.12	no	default
