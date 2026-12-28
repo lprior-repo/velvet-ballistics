@@ -316,8 +316,8 @@ vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_wit
 vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no	default
 vb_runtime	shard::tests::kani_proofs::verify_shard_config_new_zero_capacity_always_rejected	66.02	no	default
-vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	172.67	no	default
-vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_path_coverage	114.21	no	default
+vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	5.28	no	default
+vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_path_coverage	0.47	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_before_insert	68.23	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_failure	4.20	no	default
 vb_runtime	kani_admission_store::missing_store_preserves_lookup_digest	210.53	no	default
