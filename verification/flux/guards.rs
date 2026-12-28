@@ -41,6 +41,20 @@ mod connection_policy;
 mod page_kernel;
 #[path = "../../crates/vb_runtime/src/shard/run_table.rs"]
 mod run_table;
+#[path = "../../crates/vb_runtime/src/primitives/collect/page_identity.rs"]
+mod page_identity;
+#[path = "../../crates/vb_runtime/src/primitives/iteration_bounds.rs"]
+mod iteration_bounds;
+#[path = "../../crates/vb_runtime/src/engine/execute/lane_limits.rs"]
+mod lane_limits;
+#[path = "../../crates/vb_runtime/src/engine/drive/loop_guards.rs"]
+mod loop_guards;
+#[path = "../../crates/vb_core/src/action/action_bounds.rs"]
+mod action_bounds;
+#[path = "../../crates/vb_runtime/src/action/dispatch_guard.rs"]
+mod dispatch_guard;
+#[path = "../../crates/vb_core/src/value_store/value_bounds.rs"]
+mod value_bounds;
 
 #[path = "../../crates/vb_http/src/limit_policy.rs"]
 mod limit_policy;
@@ -141,3 +155,19 @@ mod gate_identity;
 
 #[path = "../../crates/vb_core/src/budget/concurrent/choice_peak.rs"]
 mod choice_peak;
+#[path = "../../crates/vb_core/src/action/ticket_match.rs"]
+mod ticket_match;
+#[path = "../../crates/vb_core/src/action/name_rules.rs"]
+mod name_rules;
+#[path = "../../crates/vb_runtime/src/primitives/branch_bounds.rs"]
+mod branch_bounds;
+#[path = "../../crates/vb_core/src/engine/expr_eval/operand_bounds.rs"]
+mod operand_bounds;
+#[path = "../../crates/vb_core/src/engine/operand_policy.rs"]
+mod operand_policy;
+#[path = "../../crates/vb_runtime/src/engine/lane_owner.rs"]
+mod lane_owner;
+#[path = "../../crates/vb_runtime/src/engine/step_route.rs"]
+mod step_route;
+#[path = "../../crates/vb_core/src/engine/validate/nested_bounds.rs"]
+mod nested_bounds;

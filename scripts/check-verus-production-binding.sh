@@ -351,8 +351,48 @@ verify_kernel append_baseline vb_storage/src/journal/mod.rs vb_storage/src/journ
     append_baseline::baseline append_baseline::may_append append stays
 verify_kernel replay_attempt vb_storage/src/recovery/replay/mod.rs vb_storage/src/recovery/replay/attempt_kernel.rs \
     attempt_kernel::or_first attempt_kernel::is_stale attempt_kernel::steps_back replay
+verify_kernel collect_identity vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_identity.rs \
+    page_identity::same_run page_identity::same_slot page_identity::same_page replay_prefix
+verify_kernel iteration_bounds vb_runtime/src/primitives/mod.rs vb_runtime/src/primitives/iteration_bounds.rs \
+    iteration_bounds::admits iteration_bounds::has_item suffix
+verify_kernel lane_limits vb_runtime/src/engine/execute/mod.rs vb_runtime/src/engine/execute/lane_limits.rs \
+    lane_limits::fits lane_limits::pending lane_limits::smaller drain
+verify_kernel loop_guards vb_runtime/src/engine/drive/mod.rs vb_runtime/src/engine/drive/loop_guards.rs \
+    loop_guards::ordered loop_guards::backedge loop_guards::contains loop_guards::completed loop_guards::may_enter loop_guards::consistent reset_range nested together
+verify_kernel evidence_route vb_runtime/src/engine/drive/mod.rs vb_runtime/src/engine/drive/evidence_route.rs \
+    evidence_route::iteration evidence_route::emit evidence_route::local emissions body_prefix
+verify_kernel action_bounds vb_core/src/action.rs vb_core/src/action/action_bounds.rs \
+    action_bounds::payload action_bounds::declared action_bounds::addressable action_bounds::reported action_bounds::incrementable batch
+verify_kernel dispatch_guard vb_runtime/src/action.rs vb_runtime/src/action/dispatch_guard.rs \
+    dispatch_guard::input_fits dispatch_guard::identity dispatch_guard::another dispatch_guard::permits chain
+verify_kernel value_bounds vb_core/src/value_store.rs vb_core/src/value_store/value_bounds.rs \
+    value_bounds::within value_bounds::paired value_bounds::exists value_bounds::budget value_bounds::valid_cell scan
+verify_kernel ticket_match vb_core/src/action.rs vb_core/src/action/ticket_match.rs \
+    ticket_match::permitted ticket_match::at ticket_match::valid_key ticket_match::same refence
+verify_kernel name_rules vb_core/src/action.rs vb_core/src/action/name_rules.rs \
+    name_rules::bounded name_rules::nonempty names
+verify_kernel branch_bounds vb_runtime/src/primitives/mod.rs vb_runtime/src/primitives/branch_bounds.rs \
+    branch_bounds::valid branch_bounds::has_previous branch_bounds::append_last accumulated
+verify_kernel operand_bounds vb_core/src/engine/expr_eval/mod.rs vb_core/src/engine/expr_eval/operand_bounds.rs \
+    operand_bounds::fits operand_bounds::room operand_bounds::empty operand_bounds::same_key operand_bounds::top stack first
+verify_kernel operand_policy vb_core/src/engine.rs vb_core/src/engine/operand_policy.rs \
+    operand_policy::remaining operand_policy::numeric operand_policy::prompt operand_policy::selected choose suspend
+verify_kernel lane_owner vb_runtime/src/engine/mod.rs vb_runtime/src/engine/lane_owner.rs \
+    lane_owner::prefer lane_owner::owns lane_owner::active lane_owner::ordinary select
+verify_kernel step_route vb_runtime/src/engine/mod.rs vb_runtime/src/engine/step_route.rs \
+    step_route::contracted step_route::route_error step_route::success step_route::retry stop
+verify_kernel action_secrecy vb_core/src/action.rs vb_core/src/action/action_secrecy.rs \
+    action_secrecy::derive propagate
+verify_kernel taint_read vb_core/src/frame.rs vb_core/src/frame/taint_read.rs \
+    taint_read::classify policy
+verify_kernel finite_bits vb_core/src/value.rs vb_core/src/value/finite_bits.rs \
+    finite_bits::accepted magnitude prefix
+verify_kernel nested_bounds vb_core/src/engine/validate.rs vb_core/src/engine/validate/nested_bounds.rs \
+    nested_bounds::eligible nested_bounds::possible nested_bounds::endpoints nested_bounds::inner first
+verify_kernel transport_guard vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/transport_guard.rs \
+    transport_guard::clear clear_suffix
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
-    page_kernel::page_end page_kernel::within collect
+    page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
     origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
 verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \

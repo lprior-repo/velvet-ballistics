@@ -21,7 +21,22 @@ lifetime=crates/vb_core/src/budget/lifetime_kernel.rs
 baseline=crates/vb_storage/src/journal/append_baseline.rs
 separation=crates/vb_core/src/manual_gate/authorization.rs
 connection=crates/vb_ipc/src/server/connection_policy.rs
+iteration_bounds=crates/vb_runtime/src/primitives/iteration_bounds.rs
+lane_limits=crates/vb_runtime/src/engine/execute/lane_limits.rs
+loop_guards=crates/vb_runtime/src/engine/drive/loop_guards.rs
+action_bounds=crates/vb_core/src/action/action_bounds.rs
+dispatch_guard=crates/vb_runtime/src/action/dispatch_guard.rs
+value_bounds=crates/vb_core/src/value_store/value_bounds.rs
+ticket_match=crates/vb_core/src/action/ticket_match.rs
+name_rules=crates/vb_core/src/action/name_rules.rs
+branch_bounds=crates/vb_runtime/src/primitives/branch_bounds.rs
+operand_bounds=crates/vb_core/src/engine/expr_eval/operand_bounds.rs
+operand_policy=crates/vb_core/src/engine/operand_policy.rs
+lane_owner=crates/vb_runtime/src/engine/lane_owner.rs
+step_route=crates/vb_runtime/src/engine/step_route.rs
+nested_bounds=crates/vb_core/src/engine/validate/nested_bounds.rs
 pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
+identity=crates/vb_runtime/src/primitives/collect/page_identity.rs
 runs=crates/vb_runtime/src/shard/run_table.rs
 places=crates/vb_runtime/src/shard/helpers/capacity.rs
 moves=crates/vb_runtime/src/shard/types/migration/move_kernel.rs
@@ -32,7 +47,7 @@ check() {
 }
 check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits", "frame_size::admitted", "frame_size::complete", "answer_ticket::step", "answer_ticket::valid", "poll_policy::earlier", "receipt_guard::room", "receipt_guard::bounded", "stage_limit::within", "ticket_guard::in_capacity", "ticket_guard::next_fits", "ticket_guard::delay_fits", "ticket_guard::successor", "ticket_guard::timely", "register_policy::shape", "pack_list::populated", "pack_list::ordered", "pack_list::complete", "pack_list::envelope", "submission_policy::exact_grants", "payload_bound::fits_payload", "status_byte::index_status_allowed", "push_limit::has_place", "key_guard::usable_run", "digest_binding::newer", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "bundle_limits::before", "peak_policy::accumulate", "scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge", "stack_policy::observe", "stack_policy::exact", "loop_policy::owns", "progress::advances", "budget_bounds::within", "budget_bounds::positive", "graph_domain::in_range", "graph_domain::compose_gathers", "lane_bounds::forward", "lane_bounds::inside", "lane_bounds::nonempty", "lane_bounds::stops", "loop_width::width", "loop_width::passes", "loop_width::active", "gate_identity::text", "choice_peak::peak", "choice_peak::shape"])' "$work/log/guards-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits", "frame_size::admitted", "frame_size::complete", "answer_ticket::step", "answer_ticket::valid", "poll_policy::earlier", "receipt_guard::room", "receipt_guard::bounded", "stage_limit::within", "ticket_guard::in_capacity", "ticket_guard::next_fits", "ticket_guard::delay_fits", "ticket_guard::successor", "ticket_guard::timely", "register_policy::shape", "pack_list::populated", "pack_list::ordered", "pack_list::complete", "pack_list::envelope", "submission_policy::exact_grants", "payload_bound::fits_payload", "status_byte::index_status_allowed", "push_limit::has_place", "key_guard::usable_run", "digest_binding::newer", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "bundle_limits::before", "peak_policy::accumulate", "scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge", "stack_policy::observe", "stack_policy::exact", "loop_policy::owns", "progress::advances", "budget_bounds::within", "budget_bounds::positive", "graph_domain::in_range", "graph_domain::compose_gathers", "lane_bounds::forward", "lane_bounds::inside", "lane_bounds::nonempty", "lane_bounds::stops", "loop_width::width", "loop_width::passes", "loop_width::active", "gate_identity::text", "choice_peak::peak", "choice_peak::shape", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "loop_guards::ordered", "loop_guards::backedge", "loop_guards::contains", "action_bounds::payload", "action_bounds::declared", "action_bounds::addressable", "action_bounds::reported", "action_bounds::incrementable", "dispatch_guard::input_fits", "dispatch_guard::identity", "dispatch_guard::another", "value_bounds::within", "value_bounds::paired", "value_bounds::exists", "value_bounds::budget", "ticket_match::permitted", "ticket_match::at", "name_rules::bounded", "name_rules::nonempty", "branch_bounds::valid", "branch_bounds::has_previous", "branch_bounds::append_last", "operand_bounds::fits", "operand_bounds::room", "operand_bounds::empty", "operand_bounds::same_key", "operand_policy::remaining", "lane_owner::prefer", "lane_owner::owns", "lane_owner::active", "step_route::contracted", "nested_bounds::eligible", "nested_bounds::possible", "nested_bounds::endpoints", "nested_bounds::inner", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
 # The mutants change copies of every production file that the root compiles.
@@ -115,6 +130,31 @@ mutant crates/vb_ipc/src/frame_size.rs '    actual == declared' '    actual <= d
 mutant crates/vb_http/src/limit_policy.rs '    elapsed <= budget' '    elapsed < budget' exact_observation_deadline
 mutant crates/vb_http/src/limit_policy.rs '    bytes <= cap' '    bytes < cap' exact_header_size
 mutant crates/vb_ipc/src/server/poll_policy.rs '    next < current' '    next > current' latest_poll_deadline
+mutant "$pages" '    elapsed <= limit' '    elapsed < limit' early_collect_timeout
+mutant "$pages" '    actual == expected' '    actual >= expected' growing_collection
+mutant "$pages" '    size != 0' '    size > 1' single_item_page
+mutant "$identity" '    current == observed' '    current >= observed' stale_collect_page
+mutant "$identity" $'fn same_slot(recorded: u16, expected: u16) -> bool {\n    recorded == expected' $'fn same_slot(recorded: u16, expected: u16) -> bool {\n    recorded >= expected' foreign_collect_slot
+mutant "$iteration_bounds" '    count <= limit' '    count < limit' iteration_exact_limit
+mutant "$iteration_bounds" '    cursor < count' '    cursor <= count' iteration_past_end
+mutant "$lane_limits" '    used <= ceiling' '    used < ceiling' lane_exact_bound
+mutant "$lane_limits" '    done < total' '    done <= total' lane_past_end
+mutant "$lane_limits" '    if a < b { a } else { b }' '    if a > b { a } else { b }' lane_larger_limit
+mutant "$loop_guards" '    start < body && body < control && control < done' '    start <= body && body < control && control < done' loop_start_in_body
+mutant "$loop_guards" '    pc == body && body < control' '    pc == body && body <= control' loop_self_edge
+mutant "$loop_guards" '    body <= node && node <= control' '    body <= node && node < control' loop_latch_outside
+mutant "$action_bounds" '    size <= limit' '    size < limit' action_bounds_payload
+mutant "$action_bounds" '    slots != 0' '    slots > 1' action_bounds_declared
+mutant "$action_bounds" '    index < count' '    index <= count' action_bounds_addressable
+mutant "$action_bounds" '    size == claim' '    size >= claim' action_bounds_reported
+mutant "$action_bounds" '    used < maximum' '    used <= maximum' action_bounds_incrementable
+mutant "$dispatch_guard" '    actual <= limit' '    actual < limit' dispatch_guard_input_fits
+mutant "$dispatch_guard" '    stored == requested' '    stored >= requested' dispatch_guard_identity
+mutant "$dispatch_guard" '    attempt < cap' '    attempt <= cap' dispatch_guard_another
+mutant "$value_bounds" '    count <= limit' '    count < limit' value_bounds_within
+mutant "$value_bounds" '    values == markers' '    values >= markers' value_bounds_paired
+mutant "$value_bounds" '    index < size' '    index <= size' value_bounds_exists
+mutant "$value_bounds" '    value > 0 && value <= cap' '    value <= cap' value_bounds_budget
 mutant "$places" '    places > 0 && places <= most' '    places <= most' no_place_at_all
 mutant "$places" '    steps > 0' '    steps > 1' one_step_refused
 mutant "$moves" '    waiting <= depth' '    waiting < depth' full_depth
@@ -171,3 +211,23 @@ mutant crates/vb_core/src/budget/concurrent/loop_width.rs 'parent && count != 0'
 mutant crates/vb_core/src/manual_gate/gate_identity.rs '    !blank && bytes <= cap' '    !blank && bytes < cap' gate_identity_text
 mutant crates/vb_core/src/budget/concurrent/choice_peak.rs 'if first >= next' 'if first < next' choice_peak_peak
 mutant crates/vb_core/src/budget/concurrent/choice_peak.rs 'if next > first' 'if next < first' choice_peak_shape
+mutant "$ticket_match" '    attempt > 0 && attempt <= capacity' '    attempt > 0 && attempt < capacity' ticket_match_permitted
+mutant "$ticket_match" '    actual == expected' '    actual >= expected' ticket_match_at
+mutant "$name_rules" '    bytes <= limit' '    bytes < limit' name_rules_bounded
+mutant "$name_rules" '    bytes != 0' '    bytes > 1' name_rules_nonempty
+mutant "$branch_bounds" '    target < count' '    target <= count' branch_bounds_valid
+mutant "$branch_bounds" '    branch != 0' '    branch > 1' branch_bounds_has_previous
+mutant "$branch_bounds" '    list && output != accumulator' '    list && output == accumulator' branch_bounds_append_last
+mutant "$operand_bounds" '    capacity <= maximum' '    capacity < maximum' operand_bounds_fits
+mutant "$operand_bounds" '    len < capacity' '    len <= capacity' operand_bounds_room
+mutant "$operand_bounds" '    len == 0' '    len <= 1' operand_bounds_empty
+mutant "$operand_bounds" '    actual == key' '    actual >= key' operand_bounds_same_key
+mutant "$operand_policy" '    index < count' '    index <= count' operand_policy_remaining
+mutant "$lane_owner" '    previous < candidate' '    previous > candidate' lane_owner_prefer
+mutant "$lane_owner" '    end == owner' '    end <= owner' lane_owner_owns
+mutant "$lane_owner" '    done == index && entry <= step && step < next' '    done == index && entry <= step && step <= next' lane_owner_active
+mutant "$step_route" '    count != 0' '    count > 1' step_route_contracted
+mutant "$nested_bounds" '    index < count && index != join' '    index <= count && index != join' nested_bounds_eligible
+mutant "$nested_bounds" '    starts >= 2' '    starts > 2' nested_bounds_possible
+mutant "$nested_bounds" '    entry < count && join < count' '    entry <= count && join < count' nested_bounds_endpoints
+mutant "$nested_bounds" '    step != outer && start' '    start && step == outer' nested_bounds_inner

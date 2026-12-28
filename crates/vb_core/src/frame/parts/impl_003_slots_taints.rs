@@ -94,15 +94,10 @@ pub(crate) fn read_taint_cell(
     initialized: Option<bool>,
     marker: Option<Taint>,
 ) -> CoreResult<Taint> {
-    match initialized {
-        None => Err(CoreError::SlotOutOfBounds { slot }),
-        Some(false) => Err(CoreError::SlotUninitialized { slot }),
-        Some(true) => {
-            let Some(marker) = marker else {
-                return Err(CoreError::SlotOutOfBounds { slot });
-            };
-            Ok(marker)
-        }
+    match taint_read::classify(initialized, marker.is_some()) {
+        taint_read::Read::Missing => Err(CoreError::SlotOutOfBounds { slot }),
+        taint_read::Read::Empty => Err(CoreError::SlotUninitialized { slot }),
+        taint_read::Read::Present => marker.ok_or(CoreError::SlotOutOfBounds { slot }),
     }
 }
 

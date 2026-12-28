@@ -139,3 +139,13 @@ pub fn eval_expr(
 #[cfg(test)]
 #[path = "core/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn expression_successor(index: usize) {
+        for i in [index, 0, usize::MAX] {
+            proptest::prop_assert_eq!(next_expr_index(i).ok(), usize::try_from(i as u128 + 1).ok());
+        }
+    }
+}

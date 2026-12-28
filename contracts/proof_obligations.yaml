@@ -1389,8 +1389,108 @@ verus_registry:
     verus: verification/verus/replay_attempt.rs
     production: crates/vb_storage/src/recovery/replay/attempt_kernel.rs
 
+  - id: PO-VERUS-250
+    description: "A decoded collect stream stops at its first run, slot or witnessed page mismatch"
+    verus: verification/verus/collect_identity.rs
+    production: crates/vb_runtime/src/primitives/collect/page_identity.rs
+
+  - id: PO-VERUS-251
+    description: "Every admitted for-each or reduce scan visits exactly the remaining suffix within its limit"
+    verus: verification/verus/iteration_bounds.rs
+    production: crates/vb_runtime/src/primitives/iteration_bounds.rs
+
+  - id: PO-VERUS-252
+    description: "Admitted lane batches always make progress and stop at the exact branch count"
+    verus: verification/verus/lane_limits.rs
+    production: crates/vb_runtime/src/engine/execute/lane_limits.rs
+
+  - id: PO-VERUS-253
+    description: "Owned loop walks cover exactly body through latch and normal nested completions require every child"
+    verus: verification/verus/loop_guards.rs
+    production: crates/vb_runtime/src/engine/drive/loop_guards.rs
+
+  - id: PO-VERUS-254
+    description: "Aliased slots emit once and loop body evidence stops at a done or foreign destination"
+    verus: verification/verus/evidence_route.rs
+    production: crates/vb_runtime/src/engine/drive/evidence_route.rs
+
+  - id: PO-VERUS-255
+    description: "Ready outputs require a declaration and payloads fit inclusive limits. Resume indices stay strictly inside the frame"
+    verus: verification/verus/action_bounds.rs
+    production: crates/vb_core/src/action/action_bounds.rs
+
+  - id: PO-VERUS-256
+    description: "Dispatch stops at the first ID, size or taint violation or attempt limit. A dirty intermediate result cannot become clean"
+    verus: verification/verus/dispatch_guard.rs
+    production: crates/vb_runtime/src/action/dispatch_guard.rs
+
+  - id: PO-VERUS-257
+    description: "Checkpoint scans stop at the first oversized, unpaired or dangling row and reject taint on absent cells"
+    verus: verification/verus/value_bounds.rs
+    production: crates/vb_core/src/value_store/value_bounds.rs
+
+  - id: PO-VERUS-258
+    description: "Invocation identity is transitive across refencing and the accepted ticket prefix stays one-based with a current or legacy key"
+    verus: verification/verus/ticket_match.rs
+    production: crates/vb_core/src/action/ticket_match.rs
+
+  - id: PO-VERUS-259
+    description: "Validated action names remain nonempty and within the byte cap across repeated storage checks"
+    verus: verification/verus/name_rules.rs
+    production: crates/vb_core/src/action/name_rules.rs
+
+  - id: PO-VERUS-260
+    description: "Together appends exactly one previous result per noninitial branch and never reappends an aliased final list"
+    verus: verification/verus/branch_bounds.rs
+    production: crates/vb_runtime/src/primitives/branch_bounds.rs
+
+  - id: PO-VERUS-261
+    description: "Operand scans never select outside the initialized stack and field searches stop at the first matching symbol"
+    verus: verification/verus/operand_bounds.rs
+    production: crates/vb_core/src/engine/expr_eval/operand_bounds.rs
+
+  - id: PO-VERUS-262
+    description: "Choice stops at the earliest true branch and suspension checks require a nonboolean prompt and numeric time operands"
+    verus: verification/verus/operand_policy.rs
+    production: crates/vb_core/src/engine/operand_policy.rs
+
+  - id: PO-VERUS-263
+    description: "Only ordinary expression failures in the active half-open branch can choose a resumed first-success owner, preferring the greatest eligible owner"
+    verus: verification/verus/lane_owner.rs
+    production: crates/vb_runtime/src/engine/lane_owner.rs
+
+  - id: PO-VERUS-264
+    description: "Only successful signals advance the prefix. Unsafe or permanent errors never qualify for retry"
+    verus: verification/verus/step_route.rs
+    production: crates/vb_runtime/src/engine/step_route.rs
+
+  - id: PO-VERUS-265
+    description: "Across action chains a secret remains secret-bearing and once derived can never revert to raw"
+    verus: verification/verus/action_secrecy.rs
+    production: crates/vb_core/src/action/action_secrecy.rs
+
+  - id: PO-VERUS-266
+    description: "Policy taint defaults only for empty cells, never missing cells or unmarked live cells"
+    verus: verification/verus/taint_read.rs
+    production: crates/vb_core/src/frame/taint_read.rs
+
+  - id: PO-VERUS-267
+    description: "Accepted binary64 words have magnitude below infinity, independent of sign, through the first nonfinite word"
+    verus: verification/verus/finite_bits.rs
+    production: crates/vb_core/src/value/finite_bits.rs
+
+  - id: PO-VERUS-268
+    description: "Nested together detection stops at the earliest eligible foreign start, never the join or the outer owner"
+    verus: verification/verus/nested_bounds.rs
+    production: crates/vb_core/src/engine/validate/nested_bounds.rs
+
+  - id: PO-VERUS-269
+    description: "Collect transport: maximal clear suffix excludes even a retained lineage without an entry"
+    verus: verification/verus/transport_guard.rs
+    production: crates/vb_runtime/src/primitives/collect/transport_guard.rs
+
   - id: PO-VERUS-081
-    description: "Collect pages follow each other without gap or overlap and reach the last item"
+    description: "Collect pages follow each other without gap or overlap and reach the last item. Resume checks refuse the first changed length or expired time budget"
     verus: verification/verus/collect_pages.rs
     production: crates/vb_runtime/src/primitives/collect/page_kernel.rs
 

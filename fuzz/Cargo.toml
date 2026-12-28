@@ -836,3 +836,10 @@ path = "fuzz_targets/workflow_wire.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "checkpoint_value_cursor"
+path = "fuzz_targets/checkpoint_value_cursor.rs"
+test = false
+doc = false
+bench = false

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+use crate::value_store::value_bounds;
 
 use serde::{Deserialize, Serialize};
 
@@ -75,12 +76,12 @@ impl ValueStore {
 }
 
 pub(crate) fn validate_checkpoint(checkpoint: &ValueStoreCheckpointV1) -> CoreResult<()> {
-    if checkpoint.lists.len() != checkpoint.list_taints.len() {
+    if !value_bounds::paired(checkpoint.lists.len(), checkpoint.list_taints.len()) {
         return Err(invalid_checkpoint("list_taint_count_mismatch"));
     }
     for (list, taints) in checkpoint.lists.iter().zip(&checkpoint.list_taints) {
         super::validate_list_len(list.len())?;
-        if list.len() != taints.len() {
+        if !value_bounds::paired(list.len(), taints.len()) {
             return Err(invalid_checkpoint("list_taint_length_mismatch"));
         }
         for value in list.iter() {
@@ -125,38 +126,30 @@ pub(crate) fn validate_value_reference(
 fn validate_symbol_reference(id: SymbolId, checkpoint: &ValueStoreCheckpointV1) -> CoreResult<()> {
     let index =
         usize::try_from(id.get()).map_err(|_| CoreError::SymbolOutOfBounds { symbol: id })?;
-    checkpoint
-        .symbols
-        .get(index)
-        .map(|_| ())
+    value_bounds::exists(index, checkpoint.symbols.len())
+        .then_some(())
         .ok_or(CoreError::SymbolOutOfBounds { symbol: id })
 }
 
 fn validate_list_reference(id: ListId, checkpoint: &ValueStoreCheckpointV1) -> CoreResult<()> {
     let index = usize::try_from(id.get()).map_err(|_| CoreError::ListOutOfBounds { list: id })?;
-    checkpoint
-        .lists
-        .get(index)
-        .map(|_| ())
+    value_bounds::exists(index, checkpoint.lists.len())
+        .then_some(())
         .ok_or(CoreError::ListOutOfBounds { list: id })
 }
 
 fn validate_object_reference(id: ObjectId, checkpoint: &ValueStoreCheckpointV1) -> CoreResult<()> {
     let index =
         usize::try_from(id.get()).map_err(|_| CoreError::ObjectOutOfBounds { object: id })?;
-    checkpoint
-        .objects
-        .get(index)
-        .map(|_| ())
+    value_bounds::exists(index, checkpoint.objects.len())
+        .then_some(())
         .ok_or(CoreError::ObjectOutOfBounds { object: id })
 }
 
 fn validate_blob_reference(id: BlobId, checkpoint: &ValueStoreCheckpointV1) -> CoreResult<()> {
     let index = usize::try_from(id.get()).map_err(|_| CoreError::BlobOutOfBounds { blob: id })?;
-    checkpoint
-        .blobs
-        .get(index)
-        .map(|_| ())
+    value_bounds::exists(index, checkpoint.blobs.len())
+        .then_some(())
         .ok_or(CoreError::BlobOutOfBounds { blob: id })
 }
 

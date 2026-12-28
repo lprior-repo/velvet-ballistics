@@ -133,3 +133,14 @@ mod tests {
         assert!(high_count > 0, "no draws above the midpoint");
     }
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn jitter_fixed_point_oracle(lower: u64, upper: u64, random: u64) {
+        let fraction = |width: u64| (u128::from(random) * u128::from(width)) / (1_u128 << 64);
+        proptest::prop_assert_eq!(u128::from(scale_random(random, upper)), fraction(upper));
+        let expected = u128::from(lower) + fraction(upper.max(lower) - lower);
+        proptest::prop_assert_eq!(u128::from(jitter_delay_from_random(lower, upper, random)), expected);
+    }
+}

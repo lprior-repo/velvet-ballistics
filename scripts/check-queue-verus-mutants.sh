@@ -428,6 +428,46 @@ kernel_mutant append_baseline vb_storage/src/journal/append_baseline.rs \
     'Some(first) if first < snapshot => first,' 'Some(_) => 0,' 'a removed row can be written again'
 kernel_mutant replay_attempt vb_storage/src/recovery/replay/attempt_kernel.rs \
     'or_first(attempt) < newest' 'or_first(attempt) <= newest' 'the rows of the running attempt are dropped'
+kernel_mutant iteration_bounds vb_runtime/src/primitives/iteration_bounds.rs \
+    '    cursor < count' '    cursor <= count' 'past-end item'
+kernel_mutant lane_limits vb_runtime/src/engine/execute/lane_limits.rs \
+    '    done < total' '    done <= total' 'terminal cursor accepted'
+kernel_mutant loop_guards vb_runtime/src/engine/drive/loop_guards.rs \
+    '    done && (latched || (optional && empty))' '    done && (latched || optional)' 'a touched skipped region passes'
+kernel_mutant evidence_route vb_runtime/src/engine/drive/evidence_route.rs \
+    '    present && !duplicate' '    present || !duplicate' 'absent slot emitted'
+kernel_mutant action_bounds vb_core/src/action/action_bounds.rs \
+    '    size <= limit' '    size < limit' 'boundary violation in payload'
+kernel_mutant dispatch_guard vb_runtime/src/action/dispatch_guard.rs \
+    '    actual <= limit' '    actual < limit' 'boundary violation in input_fits'
+kernel_mutant value_bounds vb_core/src/value_store/value_bounds.rs \
+    '    count <= limit' '    count < limit' 'boundary violation in within'
+kernel_mutant ticket_match vb_core/src/action/ticket_match.rs \
+    '    attempt > 0 && attempt <= capacity' '    attempt > 0 && attempt < capacity' 'boundary violation in permitted'
+kernel_mutant name_rules vb_core/src/action/name_rules.rs \
+    '    bytes <= limit' '    bytes < limit' 'boundary violation in bounded'
+kernel_mutant branch_bounds vb_runtime/src/primitives/branch_bounds.rs \
+    '    target < count' '    target <= count' 'boundary violation in valid'
+kernel_mutant operand_bounds vb_core/src/engine/expr_eval/operand_bounds.rs \
+    '    capacity <= maximum' '    capacity < maximum' 'boundary violation in fits'
+kernel_mutant operand_policy vb_core/src/engine/operand_policy.rs \
+    '    index < count' '    index <= count' 'boundary violation in remaining'
+kernel_mutant lane_owner vb_runtime/src/engine/lane_owner.rs \
+    '    previous < candidate' '    previous > candidate' 'boundary violation in prefer'
+kernel_mutant step_route vb_runtime/src/engine/step_route.rs \
+    '    count != 0' '    count > 1' 'boundary violation in contracted'
+kernel_mutant action_secrecy vb_core/src/action/action_secrecy.rs \
+    '    repeated && (secret || derived)' '    repeated || secret || derived' 'clean input becomes secret-derived'
+kernel_mutant taint_read vb_core/src/frame/taint_read.rs \
+    'Some(true) if marked => Read::Present' 'Some(true) => Read::Present' 'unmarked value admitted'
+kernel_mutant finite_bits vb_core/src/value/finite_bits.rs \
+    '    bits & exponent != exponent' '    bits != exponent' 'negative infinity accepted'
+kernel_mutant nested_bounds vb_core/src/engine/validate/nested_bounds.rs \
+    '    index < count && index != join' '    index <= count && index != join' 'boundary violation in eligible'
+kernel_mutant transport_guard vb_runtime/src/primitives/collect/transport_guard.rs \
+    '    entries_empty && lineages_empty' '    entries_empty || lineages_empty' 'accept one nonempty table'
+kernel_mutant collect_identity vb_runtime/src/primitives/collect/page_identity.rs '    current == observed' '    current >= observed' 'a stale page is accepted'
+kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs '    elapsed <= limit' '    elapsed < limit' 'exact deadline rejected'
 kernel_mutant collect_pages vb_runtime/src/primitives/collect/page_kernel.rs \
     'Some(left) if size <= left =>' 'Some(_) =>' 'a page ends behind the last item'
 kernel_mutant budget_origin vb_runtime/src/recovery/accounting/origin_kernel.rs \
@@ -828,6 +868,46 @@ caller_mutant vb_core/src/manual_gate/record.rs \
     'self.escalation_policy_digest == gate.escalation_policy_digest' 'true' matches_gate 'wrong escalation policy accepted'
 caller_mutant vb_core/src/budget/concurrent/metrics.rs \
     'choice_peak::peak(self.steps, other.steps)' 'choice_peak::peak(self.steps, 0)' maximum 'ignore later branch'
+caller_mutant vb_runtime/src/primitives/reduce.rs 'has_item(seed.cursor, source.len())' \
+    'has_item(0, source.len())' prepare_reduce_advance 'reduce restarts at zero'
+caller_mutant vb_runtime/src/engine/execute/handlers_concurrent/fixed.rs 'fits(completed, branch_count)' \
+    'fits(completed, completed)' group_progress 'unchecked group cursor'
+caller_mutant vb_runtime/src/engine/drive/transitions.rs 'backedge(run.pc().get(), body.get(), step.pc.get())' \
+    'backedge(body.get(), body.get(), step.pc.get())' owned_continuation_rearm 'foreign backedge resets the body'
+caller_mutant vb_runtime/src/engine/drive/reduce_evidence.rs 'emit(slot.is_some(), earlier_has)' \
+    'emit(slot.is_some(), false)' emit_distinct 'duplicate slot recorded'
+caller_mutant vb_core/src/engine/step/action_lifecycle/validation.rs 'payload(actual_len, max_output_bytes)' \
+    'payload(actual_len, actual_len)' validate_payload_limit 'payload cap bypassed'
+caller_mutant vb_runtime/src/action.rs 'input_fits(actual_bytes, contract.max_input_bytes)' \
+    'input_fits(actual_bytes, actual_bytes)' validate_input_bytes 'self-authorized input length'
+caller_mutant vb_core/src/value_store/transport/cursor.rs 'within(count, limit)' \
+    'within(count, count)' length 'wire length bypass'
+caller_mutant vb_core/src/engine/step/action_lifecycle/validation.rs 'permitted(ticket.attempt, ticket.capacity)' \
+    'permitted(ticket.attempt, ticket.attempt)' validate_ticket_shape 'ticket grants its own capacity'
+caller_mutant vb_core/src/action/name.rs 'bounded(self.0.len(), MAX_ACTION_NAME_LENGTH)' \
+    'bounded(self.0.trim().len(), MAX_ACTION_NAME_LENGTH)' validate_stored 'stored name length trimmed'
+caller_mutant vb_runtime/src/primitives/together.rs 'has_previous(branch.get())' \
+    'has_previous(0)' together_branch 'forget earlier results'
+caller_mutant vb_core/src/engine/expr_eval/stack.rs 'room(self.len, self.capacity)' \
+    'room(0, self.capacity)' push_tainted 'unchecked operand index'
+caller_mutant vb_core/src/engine/choose.rs 'selected(*take, branch.target.get())' \
+    'selected(!*take, branch.target.get())' choose_slot_branch_target 'branch condition inverted'
+caller_mutant vb_runtime/src/engine/execute/handlers_concurrent/lanes.rs 'owns(end_owner.get(), owner.get())' \
+    'owns(owner.get(), owner.get())' run_lane_steps 'foreign lane end accepted'
+caller_mutant vb_runtime/src/engine/execute/handlers_suspend.rs 'contracted(ctx.contracts.len())' \
+    'contracted(0)' execute_context_action 'contracts ignored'
+caller_mutant vb_core/src/action/validation.rs 'derive(at_least_once, secret, derived)' \
+    'derive(false, secret, derived)' propagate_action_taint 'external action leaves raw secret'
+caller_mutant vb_core/src/frame/parts/impl_003_slots_taints.rs 'classify(initialized, marker.is_some())' \
+    'classify(initialized, false)' read_taint_cell 'ignore live markers'
+caller_mutant vb_core/src/value_store/transport/cursor.rs 'accepted(u64::from_le_bytes(bytes))' \
+    'accepted(u64::from_be_bytes(bytes))' value 'wrong endian float'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, nodes.len())' \
+    'eligible(idx, idx, nodes.len())' visit_together_node 'walk never visits a start'
+caller_mutant vb_runtime/src/primitives/collect/states.rs 'transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())' \
+    'transport_guard::clear(self.entries.is_empty(), true)' transport_tables_empty 'ignore retained lineage'
+caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
+caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'
