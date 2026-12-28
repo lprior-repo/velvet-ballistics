@@ -398,3 +398,30 @@ mod tests {
         Ok(())
     }
 }
+
+#[test]
+fn artifact_key_and_content_boundaries() -> Result<(), Box<dyn std::error::Error>> {
+    for byte in 0..=u8::MAX {
+        let content = vec![byte; usize::from(byte)];
+        let mut hash = blake3::Hasher::new();
+        for chunk in content.chunks(7) {
+            hash.update(chunk);
+        }
+        let mut digest = *hash.finalize().as_bytes();
+        verify_content_digest(&content, &digest)?;
+        let key = compiled_ir_key(digest)?;
+        if compiled_ir_digest_from_key(&key)?.as_bytes() != digest
+            || compiled_ir_digest_from_key(&workflow_source_key(digest)?).is_ok()
+            || compiled_ir_digest_from_key(key.get(1..).ok_or("key suffix")?).is_ok()
+        {
+            return Err("compiled artifact key".into());
+        }
+        *digest
+            .get_mut(usize::from(byte) % 32)
+            .ok_or("digest byte")? ^= 1;
+        if verify_content_digest(&content, &digest).is_ok() {
+            return Err("wrong content digest accepted".into());
+        }
+    }
+    Ok(())
+}

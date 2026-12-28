@@ -232,3 +232,24 @@ mod put_run_header_atomicity_tests {
         Ok(())
     }
 }
+
+#[test]
+fn header_key_owner_and_shape() -> Result<(), Box<dyn std::error::Error>> {
+    for bit in 0..64 {
+        let run = vb_core::RunId::new(1u64 << bit);
+        let key = run_header_key(run)?;
+        if run_from_header_key(&key)? != run
+            || run_from_header_key(key.get(..8).ok_or("prefix")?).is_ok()
+        {
+            return Err("header owner or width".into());
+        }
+        for prefix in 0..=u8::MAX {
+            let mut alternate = key;
+            *alternate.first_mut().ok_or("tag")? = prefix;
+            if run_from_header_key(&alternate).is_ok() != (prefix == PREFIX_RUN_HEADER) {
+                return Err("header family".into());
+            }
+        }
+    }
+    Ok(())
+}
