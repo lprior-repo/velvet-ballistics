@@ -314,6 +314,15 @@ verify_kernel completion_taint vb_core/src/value.rs \
 verify_kernel checkpoint_place vb_runtime/src/runtime/retry_recovery.rs \
     vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
     checkpoint_place::in_its_row checkpoint_place::after_failure checkpoint_place::belongs checkpoint_place::judge serve read a_started_retry_stays_readable
+verify_kernel gate_answer vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/gate_answer.rs \
+    gate_answer::find gate_answer::from_future gate_answer::may_answer decide a_bound_gate_needs_a_bound_answer
+verify_kernel gate_pause vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/gate_pause.rs \
+    gate_pause::may_open gate_pause::guards gate_pause::may_restore hold an_old_gate_guards_nothing
+verify_kernel grant_route vb_runtime/src/runtime/registered_executor/gate_authority.rs \
+    vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
+    grant_route::check_for grant_route::is_only grant_route::waits_after only dispatch waiting_call
 verify_kernel retry_rule vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/retry_rule.rs \
     retry_rule::rule_of retry_rule::allows_retry retry_rule::start retry_rule::raised retry_rule::may_wait start_retries schedule a_retry_has_a_limit

@@ -393,6 +393,26 @@ kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
 kernel_mutant checkpoint_place vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
     'if record.head != Some(record.at) {' 'if record.head.is_none() {' 'a spent checkpoint starts a second retry'
+kernel_mutant gate_answer vb_runtime/src/shard/helpers/gate_answer.rs \
+    'Some(owner) if owner != run => Found::OtherRun' 'Some(owner) if owner > run => Found::OtherRun' 'another run settles a gate'
+kernel_mutant gate_answer vb_runtime/src/shard/helpers/gate_answer.rs \
+    '!matches!(is_delegate, Some(false))' '!matches!(is_delegate, None)' 'anyone answers a gate that was handed over'
+kernel_mutant gate_pause vb_runtime/src/shard/helpers/gate_pause.rs \
+    'if waits_for_time || asks {' 'if waits_for_time && asks {' 'a gate opens beside an open question'
+kernel_mutant gate_pause vb_runtime/src/shard/helpers/gate_pause.rs \
+    '    guard.opened_at > guard.scheduled_at
+' '    guard.opened_at < guard.scheduled_at
+' 'a gate from before the action guards it'
+kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
+    '(Authority::Gate, true) => Check::Approval' '(Authority::Gate, true) => Check::NoGate' 'the approval of a gate is not looked up'
+kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
+    'Effect::Settles => Some(false),
+        Effect::Nothing => Some(waits),
+    }
+}' 'Effect::Settles => Some(waits),
+        Effect::Nothing => Some(waits),
+    }
+}' 'a call that ended still waits'
 kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
     '    } else if own_rule {' '    } else if !own_rule {' 'a retry with a check starts with its failure'
 kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
@@ -558,6 +578,14 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_003_chunks/chunk_001_prefligh
     'covers_taint(supplied, supplied)' validate_completion_taint 'a result is taken under any label'
 caller_mutant vb_runtime/src/runtime/retry_validation.rs 'head: events.last().map(|event| event.seq().get())' 'head: Some(at)' \
     checkpoint_record 'the journal head is not looked at'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_submission_bound/decision.rs 'self.open_gates.contains_key(&gate),' 'false,' \
+    open_bound_gate_for_decision 'a plain gate takes a bound answer'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_submission.rs 'self.pending_ask_authorities.contains_key(&run),' 'false,' \
+    require_gate_may_open 'an open question is not seen'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_recovery.rs 'attempt: open.gate.binding.attempt' 'attempt: ticket.run_attempt' \
+    all_guard 'a gate of an earlier attempt is opened again'
+caller_mutant vb_runtime/src/runtime/registered_executor/gate_authority.rs 'is_only(first.is_some(), rows.next().is_some())' 'is_only(first.is_some(), false)' \
+    only 'two approvals count as one'
 caller_mutant vb_runtime/src/shard/helpers/retry.rs 'rule_of(node.retry.is_some(), followed_by_check)' 'rule_of(true, followed_by_check)' \
     rule_of_step 'every failure may be tried again'
 caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_some(), self.len, capacity, places)' 'may_set(false, self.len, capacity, places)' \

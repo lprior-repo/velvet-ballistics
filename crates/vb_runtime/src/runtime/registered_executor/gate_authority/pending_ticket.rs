@@ -1,3 +1,4 @@
+use super::grant_route::{Effect, waits_after};
 use super::{ExecutorError, RegisteredExecutionError};
 use vb_core::action::ActionTicket;
 use vb_storage::JournalEvent;
@@ -10,39 +11,41 @@ pub(super) fn advance_pending_ticket(
     opening_seq: u64,
     action: vb_core::ActionId,
 ) -> Result<(), RegisteredExecutionError> {
-    match event {
-        JournalEvent::ActionScheduledTicket {
-            run, seq, ticket, ..
-        } if seq.get() < opening_seq && ticket.action == action && *run == ticket.run => {
-            schedule_pending_ticket(pending, *ticket, seq.get())?;
-        }
-        JournalEvent::ActionCompletedEnvelope { seq, ticket, .. }
-        | JournalEvent::ActionAbandoned { seq, ticket, .. }
-            if seq.get() < opening_seq && completion_matches(*pending, *ticket) =>
-        {
-            *pending = None;
-        }
-        JournalEvent::ActionFailedEvent { seq, .. }
-            if seq.get() < opening_seq
-                && pending.is_some_and(|entry| failure_matches_pending(entry, event)) =>
-        {
-            *pending = None;
-        }
-        _ => {}
+    let (effect, scheduled) = effect_of(*pending, event, opening_seq, action);
+    match waits_after(pending.is_some(), effect) {
+        None => return Err(ExecutorError::Unauthorized.into()),
+        Some(false) => *pending = None,
+        Some(true) => *pending = scheduled.or(*pending),
     }
     Ok(())
 }
 
-fn schedule_pending_ticket(
-    pending: &mut Option<PendingTicket>,
-    ticket: ActionTicket,
-    scheduled_seq: u64,
-) -> Result<(), RegisteredExecutionError> {
-    if pending.is_some() {
-        return Err(ExecutorError::Unauthorized.into());
+/// What a row before the opening does to the waiting ticket, and the ticket
+/// that it schedules.
+fn effect_of(
+    pending: Option<PendingTicket>,
+    event: &JournalEvent,
+    opening_seq: u64,
+    action: vb_core::ActionId,
+) -> (Effect, Option<PendingTicket>) {
+    if event.seq().get() >= opening_seq {
+        return (Effect::Nothing, None);
     }
-    *pending = Some((ticket, scheduled_seq));
-    Ok(())
+    let settles = match event {
+        JournalEvent::ActionScheduledTicket {
+            run, seq, ticket, ..
+        } if ticket.action == action && *run == ticket.run => {
+            return (Effect::Schedules, Some((*ticket, seq.get())));
+        }
+        JournalEvent::ActionCompletedEnvelope { ticket, .. }
+        | JournalEvent::ActionAbandoned { ticket, .. } => completion_matches(pending, *ticket),
+        JournalEvent::ActionFailedEvent { .. } => {
+            pending.is_some_and(|entry| failure_matches_pending(entry, event))
+        }
+        _ => false,
+    };
+    let effect = if settles { Effect::Settles } else { Effect::Nothing };
+    (effect, None)
 }
 
 fn completion_matches(pending: Option<PendingTicket>, ticket: ActionTicket) -> bool {

@@ -1264,6 +1264,21 @@ verus_registry:
     verus: verification/verus/checkpoint_place.rs
     production: crates/vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs
 
+  - id: PO-VERUS-135
+    description: "A gate is settled once at most, by an answer of its own run, not from the future, of the person it was handed to last"
+    verus: verification/verus/gate_answer.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_answer.rs
+
+  - id: PO-VERUS-136
+    description: "A run never has a gate beside a wait or a question, and whatever gates the live rules open are opened again after a crash at any row"
+    verus: verification/verus/gate_pause.rs
+    production: crates/vb_runtime/src/shard/helpers/gate_pause.rs
+
+  - id: PO-VERUS-140
+    description: "An action that has a gate runs only on a grant of that gate, with its approval shown and in the journal exactly once"
+    verus: verification/verus/grant_route.rs
+    production: crates/vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs
+
   - id: PO-VERUS-142
     description: "Every retry has a limit that can be read and starts in exactly one way: with its failure, after its timer or through its retry check"
     verus: verification/verus/retry_rule.rs
