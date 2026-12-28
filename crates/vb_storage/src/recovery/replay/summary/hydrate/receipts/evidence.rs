@@ -61,25 +61,36 @@ pub(super) fn failure_handler(
     plan: &CompiledWorkflow,
     step: StepIdx,
     seq: EventSeq,
-    next: Option<&E>,
+    following: &[E],
 ) -> Option<StepIdx> {
     let E::StepStarted {
         step: started,
         attempt: 1,
-        seq: started_seq,
         ..
-    } = next?
+    } = decision_after(seq, following)?
     else {
         return None;
     };
-    if !matches!(plan.node(step)?.kind, K::Do { .. })
-        || step == *started
-        || !adjacent(seq, *started_seq)
-    {
+    if !matches!(plan.node(step)?.kind, K::Do { .. }) || step == *started {
         return None;
     }
     let (handler, _) = vb_core::engine::find_error_handler_for_failure(plan, step)?;
     (handler == *started).then_some(handler)
+}
+
+/// The row that decides about a failure. A server that died before it took the decision
+/// leaves the rows of its next start in between.
+fn decision_after(mut seq: EventSeq, following: &[E]) -> Option<&E> {
+    for event in following {
+        if !adjacent(seq, event.seq()) {
+            return None;
+        }
+        if !crate::recovery::complete_scalar::keeps_position(event) {
+            return Some(event);
+        }
+        seq = event.seq();
+    }
+    None
 }
 
 pub(super) fn routes_wait_failure(
