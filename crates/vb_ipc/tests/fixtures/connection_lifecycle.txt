@@ -1,3 +1,5 @@
+Ask|Held|TRUE
+Ask|Line|TRUE
 Byte|0|1
 Byte|1|0
 Room|0|0|2|Free

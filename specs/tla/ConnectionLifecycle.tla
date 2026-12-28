@@ -33,6 +33,7 @@ Dial(p) == /\ phase = "Wait" /\ place[p] = "Out" /\ place' = [place EXCEPT ![p] 
 (* A client writes a whole request, or completes the one it began. *)
 Ask(p) == /\ phase = "Wait" /\ place[p] \in {"Line", "Held"} /\ ~asked[p]
           /\ asked' = [asked EXCEPT ![p] = TRUE]
+          /\ PrintT("VBROW:Ask|" \o place[p] \o "|" \o ToString(asked'[p]))
           /\ UNCHANGED <<place, age, partial, phase, fresh, span, cut>>
 (* The server reads one more byte of a frame that is not complete. *)
 Dribble(p) == /\ phase = "Wait" /\ p \in Held /\ ~asked[p] /\ ~Overdue(p)
@@ -104,5 +105,7 @@ NobodyTurnedAway ==
     [][\A p \in Peers : place[p] = "Line" => place'[p] \in {"Line", "Held"}]_vars
 (* Whoever is displaced had every request read that arrived before the turn. *)
 HeardBeforeDisplaced == cut = {}
+(* A completed frame remains pending until a server turn. *)
+AskPending == [][\A p \in Peers : Ask(p) => asked'[p] /\ (\A q \in Peers \ {p} : asked'[q] = asked[q])]_vars
 TakenIn == \A p \in Peers : (place[p] = "Line") ~> (place[p] = "Held")
 ====

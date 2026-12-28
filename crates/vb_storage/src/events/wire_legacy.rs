@@ -187,15 +187,19 @@ pub(super) fn decode_legacy_journal_event_payload<'payload>(
     envelope: &RecordEnvelope,
     payload: &'payload [u8],
 ) -> Result<(JournalEvent, &'payload [u8]), JournalError> {
-    if !is_schema_one_envelope(envelope) {
+    let schema_one = is_schema_one_envelope(envelope);
+    if !schema_one {
         return Err(JournalError::PostcardDecodeFailed(
             postcard::Error::DeserializeBadEncoding,
         ));
     }
     let (event, remainder) = decode_schema_one_legacy_payload(payload)?;
-    if event.record_kind().id() == envelope.record_kind
-        || is_schema_one_shared_envelope_compatible(envelope, &event)
-    {
+    if crate::decode_path::legacy(
+        schema_one,
+        envelope.record_kind,
+        event.record_kind().id(),
+        is_schema_one_shared_envelope_compatible(envelope, &event),
+    ) {
         Ok((event, remainder))
     } else {
         Err(JournalError::RecordKindPayloadMismatch {

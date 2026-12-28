@@ -1,3 +1,4 @@
+use super::super::lane_bounds;
 use super::{Boundary, legacy, node_at};
 use crate::budget::BudgetTraversalError;
 use crate::budget::successors::push_successor_targets;
@@ -14,7 +15,7 @@ fn ordinary_targets(node: &CompiledNode) -> Result<Vec<StepIdx>, BudgetTraversal
 
 fn should_queue_error(boundary: Boundary, handler: StepIdx) -> bool {
     if let Boundary::Loop { done, .. } = boundary {
-        handler.as_usize() >= done.as_usize()
+        !lane_bounds::forward(handler.as_usize(), done.as_usize())
     } else {
         false
     }
@@ -57,8 +58,10 @@ fn lane_end(
         owner: expected,
         join,
     } = boundary
-        && owner == expected
-        && node.routing.next.step().is_none_or(|next| next == join)
+        && lane_bounds::end(
+            owner == expected,
+            node.routing.next.step().is_none_or(|next| next == join),
+        )
     {
         return Ok(Vec::new());
     }
@@ -92,9 +95,11 @@ fn ordinary_checked(
     boundary: Boundary,
 ) -> Result<Vec<StepIdx>, BudgetTraversalError> {
     let out = ordinary_targets(node)?;
-    if new_lane(nodes, boundary)?
-        && (out.is_empty() || out.iter().any(|step| boundary.stops(*step)))
-    {
+    if !lane_bounds::ordinary(
+        new_lane(nodes, boundary)?,
+        out.is_empty(),
+        out.iter().any(|step| boundary.stops(*step)),
+    ) {
         return Err(BudgetTraversalError::StepOutOfBounds { step: node.id });
     }
     Ok(out)

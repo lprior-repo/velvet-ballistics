@@ -832,3 +832,73 @@ fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state(
     }
     Ok(())
 }
+
+#[test]
+fn collect_restore_replays_tlc_edges() -> Result<(), String> {
+    let rows = include_str!("../../../../tests/fixtures/collect_restore.txt");
+    assert_eq!(rows.lines().count(), 10);
+    let run = RunId::new(3810);
+    let slot = SlotIdx::new(1);
+    let page = ListId::new(20);
+    let seed = qi37_3_valid_state(run, slot, ListId::new(10), page);
+    let bytes = postcard::to_allocvec(&seed).map_err(|e| e.to_string())?;
+    for row in rows.lines() {
+        let fields = row.split('|').collect::<Vec<_>>();
+        let &[source, op, live, items, pages, verdict] = fields.as_slice() else {
+            return Err(row.into());
+        };
+        let mut states = CollectStates::new();
+        let first = match source {
+            "Extra" => states.hydrate_extra(run, slot, &bytes),
+            "Journal" => states.hydrate_journal_events(&[collect_page_event(
+                run,
+                1,
+                slot,
+                page,
+                bytes.clone(),
+            )?]),
+            _ => return Err(row.into()),
+        };
+        first.map_err(|e| e.to_string())?;
+        let result = match op {
+            "Restore" => Ok(()),
+            "Duplicate" => states.hydrate_journal_events(&[collect_page_event(
+                run,
+                2,
+                slot,
+                page,
+                bytes.clone(),
+            )?]),
+            "Empty" => states.hydrate_extra(run, slot, &[]),
+            "WrongPage" => states.hydrate_journal_events(&[collect_page_event(
+                run,
+                2,
+                slot,
+                ListId::new(21),
+                bytes.clone(),
+            )?]),
+            "Finish" => states.hydrate_journal_events(&[collect_page_event(
+                run,
+                2,
+                SlotIdx::new(2),
+                page,
+                super::encode_finalization_extra(slot).map_err(|e| e.to_string())?,
+            )?]),
+            _ => return Err(row.into()),
+        };
+        let actual = match result {
+            Ok(()) => "Ok",
+            Err(EngineError::CollectExtraHydrationFailed { .. }) => "Rejected",
+            Err(e) => return Err(e.to_string()),
+        };
+        assert_eq!(actual, verdict, "{row}");
+        assert_eq!(
+            states.capture_state(run, slot),
+            (live == "TRUE").then_some(seed),
+            "{row}"
+        );
+        assert_eq!(states.total_items_consumed().to_string(), items, "{row}");
+        assert_eq!(states.total_pages_delivered().to_string(), pages, "{row}");
+    }
+    Ok(())
+}

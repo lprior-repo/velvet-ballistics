@@ -88,7 +88,14 @@ fn map_owner(
         .get(entry.as_usize())
         .and_then(|v| *v)
         .ok_or_else(|| invalid(entry))?;
-    if layout.scopes.get(frame).and_then(|s| *s) != Some((owner, entry)) {
+    if !layout
+        .scopes
+        .get(frame)
+        .and_then(|s| *s)
+        .is_some_and(|(o, e)| {
+            crate::workflow::scope_policy::same_lane(o.get(), e.get(), owner.get(), entry.get())
+        })
+    {
         return Err(invalid(entry));
     }
     Ok(frame)
@@ -145,4 +152,37 @@ impl<'a> Layout<'a> {
     pub(super) fn scope(&self, frame: usize) -> FlowResult<LaneOwner> {
         self.scopes.get(frame).copied().ok_or_else(capacity)
     }
+}
+
+#[test]
+fn lane_count_includes_one_root() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::execution_lanes::GroupMode;
+    use crate::workflow::concurrent_regions::ConcurrentLaneRegion;
+    let mut regions = Vec::new();
+    for n in 0..32u16 {
+        let expected = std::iter::once(None)
+            .chain(
+                regions
+                    .iter()
+                    .flat_map(|group: &ConcurrentGroupRegion| group.lanes.iter().map(Some)),
+            )
+            .count();
+        check_assert_eq!(count_lanes(&regions)?, expected);
+        regions.push(ConcurrentGroupRegion {
+            owner: StepIdx::new(n),
+            join: StepIdx::new(33),
+            parent: None,
+            mode: GroupMode::TogetherOrdered,
+            capacity: n,
+            lanes: (0..n)
+                .map(|i| ConcurrentLaneRegion {
+                    entry: StepIdx::new(i),
+                    exclusive_end: StepIdx::new(n),
+                    ends: Box::default(),
+                    children: Box::default(),
+                })
+                .collect(),
+        });
+    }
+    Ok(())
 }

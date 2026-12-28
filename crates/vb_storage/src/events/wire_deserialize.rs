@@ -83,11 +83,13 @@ pub(crate) fn decode_journal_event_payload_for_envelope<'payload>(
     envelope: &RecordEnvelope,
     payload: &'payload [u8],
 ) -> Result<(JournalEvent, &'payload [u8]), JournalError> {
-    if envelope.record_kind == RecordKind::RunContinuation.id() {
+    if !crate::decode_path::ordinary(envelope.record_kind, RecordKind::RunContinuation.id()) {
         return Err(JournalError::InvalidEvent);
     }
     match postcard::take_from_bytes::<JournalEvent>(payload) {
-        Ok((event, remainder)) if event.record_kind().id() == envelope.record_kind => {
+        Ok((event, remainder))
+            if crate::decode_path::stable(envelope.record_kind, event.record_kind().id()) =>
+        {
             Ok((event, remainder))
         }
         Ok((event, _)) => decode_legacy_or_payload_mismatch(envelope, payload, event),

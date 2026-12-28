@@ -3,6 +3,7 @@ use super::{
     lists::{list_index, validate_list_len},
 };
 use crate::value::join_taint;
+use crate::value_store::value_bounds;
 use crate::{CoreError, CoreResult, ListId, SlotValue, Taint};
 use std::collections::HashMap;
 
@@ -20,7 +21,7 @@ impl ValueStore {
                 .ok_or(CoreError::InternalInvariantViolation {
                     reason: "list taints missing".into(),
                 })?;
-        if values.len() != taints.len() {
+        if !value_bounds::paired(values.len(), taints.len()) {
             return Err(CoreError::InternalInvariantViolation {
                 reason: "list values and taints length mismatch".into(),
             });

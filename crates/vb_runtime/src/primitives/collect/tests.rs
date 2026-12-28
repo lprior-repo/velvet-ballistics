@@ -344,3 +344,6 @@ include!("tests/lifecycle_recovery.rs");
 include!("tests/validation_ordering.rs");
 
 include!("tests/hydration.rs");
+
+#[path = "tests/wire_properties.rs"]
+mod wire_properties;

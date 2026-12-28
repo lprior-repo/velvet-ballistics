@@ -36,10 +36,18 @@ CompleteTransfer ==
 AbortTransfer ==
     /\ source # Idle /\ ~Fits /\ source' = Idle
     /\ UNCHANGED <<queues,active>> /\ Emit("R",source)
+\* Even when both queues fit, staging may be abandoned before the target
+\* fence (B), or validation may find a checked-out source run (P).
+\* Both cuts restore the exact pre-transfer FIFOs and release the fences.
+AbortStaged(i,cut) ==
+    /\ source = Idle /\ queues[i] # <<>> /\ Fits
+    /\ queues' = queues
+    /\ UNCHANGED <<source,active>> /\ Emit(cut,i)
 Transfer == CompleteTransfer \/ AbortTransfer
 Next == \/ \E r \in RunId : AssignShard(r)
         \/ \E i \in ShardId : Activate(i) \/ InitiateTransfer(i)
         \/ Transfer
+        \/ \E i \in ShardId, cut \in {"B","P"} : AbortStaged(i,cut)
         \/ /\ UNION {active[i] : i \in ShardId} = RunId /\ UNCHANGED vars
 Spec == Init /\ [][Next]_vars /\ WF_vars(Transfer)
 TypeOK == /\ source \in ShardId \cup {Idle}
@@ -58,6 +66,9 @@ PreservesCustody ==
                          /\ IF Fits THEN /\ queues'[source] = <<>>
                                          /\ queues'[1-source] = queues[1-source] \o queues[source]
                                     ELSE UNCHANGED queues)
+RollbackFIFO == [][(source = Idle /\ source' = Idle /\ UNCHANGED active
+                    /\ Len(queues[0]) + Len(queues[1]) = Len(queues'[0]) + Len(queues'[1]))
+                   => UNCHANGED queues]_vars
 TransferConsistency == [][PreservesCustody]_vars
 EventuallySettled == (source # Idle) ~> (source = Idle)
 ====

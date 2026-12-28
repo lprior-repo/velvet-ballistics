@@ -36,3 +36,16 @@ fn push_replay_event(
 }
 
 }
+
+#[path = "crates/vb_storage/src/journal/core.rs"]
+mod core {
+impl EventReplayLimit {
+    pub const fn new(max_events: usize) -> Option<Self> {
+        use super::replay::ReplayPushLimitDecision;
+        match super::replay::push_limit::push(0, max_events) {
+            ReplayPushLimitDecision::Accept { .. } => Some(Self { max_events }),
+            ReplayPushLimitDecision::TooMany { .. } => None,
+        }
+    }
+}
+}

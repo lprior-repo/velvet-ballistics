@@ -125,11 +125,11 @@ impl Metrics {
             pages: add(self.pages, other.pages)?,
             items: add(self.items, other.items)?,
             iterations: add(self.iterations, other.iterations)?,
-            fanout: self.fanout.max(other.fanout),
-            together: self.together.max(other.together),
-            repeat: self.repeat.max(other.repeat),
-            depth: self.depth.max(other.depth),
-            parallel: self.parallel.max(other.parallel),
+            fanout: super::choice_peak::shape(self.fanout, other.fanout),
+            together: super::choice_peak::shape(self.together, other.together),
+            repeat: super::choice_peak::shape(self.repeat, other.repeat),
+            depth: super::choice_peak::shape(self.depth, other.depth),
+            parallel: super::choice_peak::shape(self.parallel, other.parallel),
         })
     }
 
@@ -153,19 +153,19 @@ impl Metrics {
 
     pub(super) fn maximum(self, other: Self) -> Self {
         Self {
-            steps: self.steps.max(other.steps),
-            actions: self.actions.max(other.actions),
-            timers: self.timers.max(other.timers),
-            gates: self.gates.max(other.gates),
-            signals: self.signals.max(other.signals),
-            pages: self.pages.max(other.pages),
-            items: self.items.max(other.items),
-            iterations: self.iterations.max(other.iterations),
-            fanout: self.fanout.max(other.fanout),
-            together: self.together.max(other.together),
-            repeat: self.repeat.max(other.repeat),
-            depth: self.depth.max(other.depth),
-            parallel: self.parallel.max(other.parallel),
+            steps: super::choice_peak::peak(self.steps, other.steps),
+            actions: super::choice_peak::peak(self.actions, other.actions),
+            timers: super::choice_peak::peak(self.timers, other.timers),
+            gates: super::choice_peak::peak(self.gates, other.gates),
+            signals: super::choice_peak::peak(self.signals, other.signals),
+            pages: super::choice_peak::peak(self.pages, other.pages),
+            items: super::choice_peak::peak(self.items, other.items),
+            iterations: super::choice_peak::peak(self.iterations, other.iterations),
+            fanout: super::choice_peak::shape(self.fanout, other.fanout),
+            together: super::choice_peak::shape(self.together, other.together),
+            repeat: super::choice_peak::shape(self.repeat, other.repeat),
+            depth: super::choice_peak::shape(self.depth, other.depth),
+            parallel: super::choice_peak::shape(self.parallel, other.parallel),
         }
     }
 
@@ -174,5 +174,39 @@ impl Metrics {
         self.depth = u16::try_from(next)
             .map_err(|_| BudgetTraversalError::DepthOverflow { depth: self.depth })?;
         Ok(self)
+    }
+}
+
+#[cfg(test)]
+mod arithmetic_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn narrow(exact: u128) -> Result<u64, BudgetTraversalError> {
+        u64::try_from(exact)
+            .map_err(|_| BudgetTraversalError::StepCountOverflow { actual: u64::MAX })
+    }
+
+    proptest! {
+        #[test]
+        fn slice_d_sum(a: u64, b: u64) {
+            prop_assert_eq!(add(a,b), narrow(u128::from(a) + u128::from(b)));
+        }
+
+        #[test]
+        fn slice_d_product(a: u64, b in prop_oneof![0..=3u64, any::<u64>()]) {
+            prop_assert_eq!(mul(a,b), narrow(u128::from(a) * u128::from(b)));
+        }
+
+        #[test]
+        fn slice_d_branches(n in prop_oneof![0..=65538usize, Just(65535), Just(65536), any::<usize>()]) {
+            let expected = if n > 65535 {
+                Err(BudgetTraversalError::StepCountOverflow { actual: u64::try_from(n)? })
+            } else {
+                Ok(u16::try_from(n)?)
+            };
+            prop_assert_eq!(branch_count(n), expected);
+            prop_assert_eq!(crate::budget::successors::branch_count_to_u16(n), expected);
+        }
     }
 }

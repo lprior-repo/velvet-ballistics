@@ -838,3 +838,37 @@ fn to_u8_checked_rejects_other_variants_in_collision_range() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn key_lanes_and_snapshot_prefix() -> TestResult {
+    use super::shape::{run_only_key, sequenced_run_key};
+    use crate::trimming::helpers::snapshot_prefix_key;
+
+    for lane in 0..8 {
+        for digit in u8::MIN..=u8::MAX {
+            let value = u64::from(digit).rotate_left(8 * (7 - lane));
+            let run = RunId::new(value);
+            let mut expected = [0u8; 9];
+            *expected.first_mut().ok_or("missing prefix")? = 0x12;
+            *expected
+                .get_mut(usize::try_from(lane)? + 1)
+                .ok_or("missing lane")? = digit;
+            check_assert_eq!(snapshot_prefix_key(run), expected);
+            if value == 0 {
+                reject_zero_run(run_only_key(0x12, run))?;
+                reject_zero_run(sequenced_run_key(0x12, run, EventSeq::MAX))?;
+                continue;
+            }
+            check_assert_eq!(run_only_key(0x12, run)?, expected);
+            let key = sequenced_run_key(0x12, run, EventSeq::new(!value))?;
+            let mut reference = expected.to_vec();
+            reference.extend(expected.iter().skip(1).map(|b| !b));
+            check_assert_eq!(key.as_slice(), reference.as_slice());
+            check_condition!(matches!(
+                sequenced_run_key(0x12, run, EventSeq::MAX),
+                Err(JournalError::SequenceOverflow)
+            ));
+        }
+    }
+    Ok(())
+}

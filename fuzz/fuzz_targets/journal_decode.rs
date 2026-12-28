@@ -3,7 +3,29 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    // Reach payload readers even when the outer checksums do not match.
+    if data.len() <= 4096 {
+        let _ = postcard::take_from_bytes::<vb_storage::JournalEvent>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::RunHeaderRecord>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::RunInputsRecord>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::IndexActionRecord>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::IndexWorkflowRecord>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::IndexStatusRecord>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::CompiledIrRecord>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::WorkflowSourceRecord>(data);
+        let _ = postcard::take_from_bytes::<vb_storage::BlobRecord>(data);
+    }
+    if let Ok(key) = vb_storage::keys::decode_storage_key(data) {
+        let encoded = vb_storage::keys::encode_key(key);
+        assert!(encoded.is_ok_and(|bytes| bytes == data));
+    }
     let max_payload_len: u32 = 4096;
+    if let Ok((header, event)) =
+        vb_storage::decode_journal_event(data, vb_storage::MAGIC_JOURNAL_EVENT, max_payload_len)
+    {
+        assert_eq!(event.seq().get(), header.sequence);
+        assert!(event.is_valid());
+    }
 
     let result = vb_storage::decode_record::<vb_storage::JournalEvent>(
         data,

@@ -1,8 +1,6 @@
 use super::{CompiledNodeKind, WorkflowError, WorkflowParts};
 
-fn is_concurrent(kind: &CompiledNodeKind) -> bool {
-    matches!(kind, super::concurrent_bootstrap::kinds!())
-}
+use super::ir_profile::is_concurrent;
 
 pub fn validate_concurrent_node_kind(
     kind: &CompiledNodeKind,

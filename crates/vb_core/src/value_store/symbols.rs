@@ -1,6 +1,7 @@
 use crate::errors::{CoreError, CoreResult};
 use crate::ids::SymbolId;
 use crate::limits::MAX_SYMBOL_BYTES_PER_VALUE;
+use crate::value_store::value_bounds;
 
 pub(crate) fn next_symbol_id(len: usize) -> CoreResult<SymbolId> {
     u32::try_from(len)
@@ -11,7 +12,7 @@ pub(crate) fn next_symbol_id(len: usize) -> CoreResult<SymbolId> {
 }
 
 pub(crate) fn validate_symbol_len(len: usize) -> CoreResult<()> {
-    if len > MAX_SYMBOL_BYTES_PER_VALUE {
+    if !value_bounds::within(len, MAX_SYMBOL_BYTES_PER_VALUE) {
         Err(CoreError::ResourceLimitExceeded {
             resource: "symbol_bytes",
         })

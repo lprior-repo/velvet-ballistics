@@ -1,3 +1,4 @@
+use crate::value_store::value_bounds;
 const MAX_OPERATION_BYTES: usize = 67_108_864;
 const MAX_OPERATION_WORK: usize = 16_777_216;
 
@@ -35,10 +36,8 @@ impl CheckpointTransportBudget {
         allocation_limit: usize,
         work_limit: usize,
     ) -> Result<Self, CheckpointTransportError> {
-        if allocation_limit == 0
-            || allocation_limit > MAX_OPERATION_BYTES
-            || work_limit == 0
-            || work_limit > MAX_OPERATION_WORK
+        if !value_bounds::budget(allocation_limit, MAX_OPERATION_BYTES)
+            || !value_bounds::budget(work_limit, MAX_OPERATION_WORK)
         {
             return Err(CheckpointTransportError::InvalidLimit);
         }

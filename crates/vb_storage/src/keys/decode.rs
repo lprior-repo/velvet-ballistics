@@ -142,7 +142,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         }
         KeyPrefix::RunHeader => {
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 1..9)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             Ok(StorageKey::RunHeader {
@@ -151,7 +151,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         }
         KeyPrefix::RunEvent | KeyPrefix::RunSnapshot => {
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 1..9)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             let seq_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 9..17)?);
@@ -170,7 +170,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
             let state = IndexStatusState::from_u8(state_byte);
             let timestamp = u64::from_be_bytes(key_array::<8>(bytes, prefix, 2..10)?);
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 10..18)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             Ok(StorageKey::IndexStatus {
@@ -182,7 +182,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         KeyPrefix::IndexWorkflow => {
             let workflow_val = u32::from_be_bytes(key_array::<4>(bytes, prefix, 1..5)?);
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 5..13)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             Ok(StorageKey::IndexWorkflow {
@@ -193,7 +193,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         KeyPrefix::IndexAction => {
             let action_val = u16::from_be_bytes(key_array::<2>(bytes, prefix, 1..3)?);
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 3..11)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             let step_val = u16::from_be_bytes(key_array::<2>(bytes, prefix, 11..13)?);
@@ -229,4 +229,76 @@ pub fn decode_run_event_key(
                 actual_len: bytes.len(),
             }),
         })
+}
+
+#[cfg(test)]
+mod properties {
+    use super::*;
+
+    #[test]
+    fn all_storage_prefix_bytes() -> crate::test_assertions::TestResult {
+        let known = [
+            (0x01, KeyPrefix::WorkflowSource),
+            (0x02, KeyPrefix::CompiledIr),
+            (0x10, KeyPrefix::RunHeader),
+            (0x11, KeyPrefix::RunEvent),
+            (0x12, KeyPrefix::RunSnapshot),
+            (0x20, KeyPrefix::Blob),
+            (0x30, KeyPrefix::IndexStatus),
+            (0x31, KeyPrefix::IndexWorkflow),
+            (0x32, KeyPrefix::IndexAction),
+        ];
+        check_condition!(matches!(try_key_prefix(&[]), Err(KeyDecodeError::EmptyKey)));
+        for byte in u8::MIN..=u8::MAX {
+            let expected = known.iter().find(|(code, _)| *code == byte);
+            for data in [&[byte][..], &[byte, !byte][..]] {
+                match expected {
+                    Some((_, kind)) => check_assert_eq!(try_key_prefix(data)?, *kind),
+                    None => check_condition!(matches!(try_key_prefix(data),
+                        Err(KeyDecodeError::UnknownPrefix { prefix }) if prefix == byte)),
+                }
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn exact_key_slices() -> crate::test_assertions::TestResult {
+        let bytes: Vec<u8> = (0..=32).collect();
+        let prefix = KeyPrefix::RunEvent;
+        for end in 0..=35 {
+            for start in 0..=35 {
+                let result = key_array::<8>(&bytes, prefix, start..end);
+                if end == start + 8 && end <= bytes.len() {
+                    let expected: Vec<u8> = bytes.iter().copied().skip(start).take(8).collect();
+                    check_assert_eq!(result?.as_slice(), expected.as_slice());
+                } else {
+                    check_condition!(matches!(
+                        result,
+                        Err(KeyDecodeError::KeyLengthMismatch {
+                            prefix: 0x11,
+                            expected: 17,
+                            actual: 33,
+                        })
+                    ));
+                }
+            }
+        }
+        for index in (0..=35).chain([usize::MAX]) {
+            let result = key_byte(&bytes, prefix, index);
+            if index < bytes.len() {
+                check_assert_eq!(result?, u8::try_from(index)?);
+            } else {
+                check_condition!(matches!(
+                    result,
+                    Err(KeyDecodeError::KeyLengthMismatch {
+                        prefix: 0x11,
+                        expected: 17,
+                        actual: 33,
+                    })
+                ));
+            }
+        }
+        Ok(())
+    }
 }

@@ -74,3 +74,40 @@ mod tests {
         Ok(())
     }
 }
+
+#[test]
+fn slot_payload_exact_consumption() -> Result<(), Box<dyn std::error::Error>> {
+    let decode = |bytes| {
+        JournalEvent::SlotWrittenEvent {
+            run: vb_core::RunId::new(1),
+            seq: crate::EventSeq::new(1),
+            slot: vb_core::SlotIdx::new(0),
+            value: Some(bytes),
+            extra: None,
+            attempt: 1,
+        }
+        .slot_value()
+    };
+    for n in [i64::MIN, -128, -1, 0, 127, 128, i64::MAX] {
+        let value = SlotValue::I64(n);
+        let bytes = postcard::to_allocvec(&value)?;
+        if decode(bytes.clone())? != Some(value) {
+            return Err("slot value".into());
+        }
+        for suffix in 0..=u8::MAX {
+            let mut extra = bytes.clone();
+            extra.push(suffix);
+            if decode(extra).is_ok() {
+                return Err("trailing slot byte".into());
+            }
+        }
+    }
+    let limit = usize::try_from(crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?;
+    if !matches!(
+        decode(vec![0; limit + 1]),
+        Err(JournalError::PayloadTooLarge { .. })
+    ) {
+        return Err("slot cap".into());
+    }
+    Ok(())
+}

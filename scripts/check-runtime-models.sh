@@ -38,6 +38,34 @@ check_model() (
     fi
 )
 
+check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Retire
+CFG
+check_model CoreResume 7 4 vb_core/tests/fixtures/core_resume.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Publication Journal
+CFG
+check_model CollectRestore 20 12 vb_runtime/tests/fixtures/collect_restore.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Retained CountOnce Refusal
+PROPERTY Progress
+CFG
+check_model FinishBudget 9 6 vb_runtime/tests/fixtures/finish_budget.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK ExactFit Published
+CFG
+
+check_model AdmissionCleanup 24 20 vb_runtime/tests/fixtures/admission_cleanup.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK Capacity OneCharge Returned CursorCustody
+CFG
+
+check_model AdmissionStock 72 48 vb_runtime/tests/fixtures/admission_stock.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT TypeOK Stock Ownership Counts
+CFG
+
 check_model SecretFrame 96 64 vb_runtime/tests/fixtures/secret_frame.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK PresenceFirst ExactBinding StopAtConflict
@@ -176,7 +204,7 @@ CFG
 
 check_model FrameAccounting 30 27 vb_core/tests/fixtures/frame_accounting.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS Bounds Atomic
+INVARIANTS Bounds Atomic LaneAccounting
 PROPERTY Progress
 CFG
 
@@ -306,6 +334,10 @@ INVARIANTS TypeOK DispatchSafety
 PROPERTIES CommitMonotone FiniteProgress
 CFG
 
+check_model PendingTicket 991 55 vb_runtime/tests/fixtures/pending_ticket.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK SingleOwner ExactSettlement
+CFG
 check_model TicketAuthority 1800 1200 vb_runtime/tests/fixtures/ticket_authority.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Authorized
@@ -452,7 +484,7 @@ PROPERTY
     RecoveryProgress
 CFG
 
-check_model ShardOwnership 460 261 vb_runtime/tests/fixtures/shard_ownership.txt <<'CFG'
+check_model ShardOwnership 688 261 vb_runtime/tests/fixtures/shard_ownership.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     RunId = {1, 2, 4}
@@ -464,6 +496,7 @@ INVARIANTS
     NoPendingTransferConflict
     QueueMembership
 PROPERTIES
+    RollbackFIFO
     TransferConsistency
     EventuallySettled
 CFG
@@ -550,6 +583,22 @@ INVARIANTS TypeOK HealthyRunsAreServed StopNamesNoRun EveryRunIsNamed
 PROPERTY Progress
 CFG
 
+check_model ReplayHistory 129 110 vb_core/tests/fixtures/replay_history.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT ScalarHistory
+INVARIANT RetryBound
+INVARIANT LoopPath
+INVARIANT PagesOwned
+INVARIANT CursorOrder
+INVARIANT AttemptBound
+INVARIANT JoinBalance
+INVARIANT LaneResults
+INVARIANT TraceOrder
+INVARIANT RearmAuthority
+INVARIANT PrefixReceipts
+INVARIANT HandlerAuthority
+CFG
+
 check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Agree
@@ -561,6 +610,16 @@ check_model DeliverySettlement 93 37 vb_runtime/tests/fixtures/delivery_settleme
 SPECIFICATION Spec
 INVARIANTS TypeOK DropWroteNothing EndedMeansOver OnlyALiveRunStops FinishedRunsHaveARow
 PROPERTIES DeadRunsAreNotQueued QueueDrains
+CFG
+
+check_model ServeTurn 9 6 velvet_ballistics/tests/fixtures/serve_turn.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK FlushBoundary TickBetweenFlushes
+CFG
+
+check_model PrepareRuntime 9 4 velvet_ballistics/tests/fixtures/prepare_runtime.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK KeepAvailable OnlyRequestedAndPresent
 CFG
 
 check_model StartupIsolation 24938 13310 velvet_ballistics/tests/fixtures/startup_isolation.txt <<'CFG'
@@ -653,11 +712,16 @@ INVARIANTS TypeOK NoCommandIsLost NoRowIsLost AllRanWhenStopped
 PROPERTY Stops
 CFG
 
+check_model ClientAdmission 21 14 vb_ipc/tests/fixtures/client_admission.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RejectionRecorded Placement TokenOrder
+CFG
+
 check_model ConnectionLifecycle 7729 2696 vb_ipc/tests/fixtures/connection_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS Peers = {p1, p2, p3} Table = 2 Limit = 2
 INVARIANTS TypeOK FrameBounded HeardBeforeDisplaced
-PROPERTIES NobodyTurnedAway TakenIn
+PROPERTIES NobodyTurnedAway TakenIn AskPending
 CFG
 
 check_model ValueLedger 11731 2746 vb_runtime/tests/fixtures/value_ledger.txt <<'CFG'
@@ -781,6 +845,16 @@ PROPERTY EveryCommandedRunEnds
 CHECK_DEADLOCK FALSE
 CFG
 
+check_model EmptyTerminal 12 8 vb_runtime/tests/fixtures/empty_terminal.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANT DurableOutcome
+CFG
+
+check_model RunSlots 3391 226 vb_runtime/tests/fixtures/run_slots.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS CheckoutExclusive CheckinLocal Publication RemovalLocal
+CFG
+
 check_model RunLifetime 356 276 vb_runtime/tests/fixtures/run_lifetime.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK OnlyAfterTheDeadline FailsOnce NoRunIsLost QuotaFollowsTheRun
@@ -889,6 +963,45 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_mutant FrameAccounting LaneAccounting 'limit write lost' 's/!\.limit = n/!.limit = @/'
+check_mutant FrameAccounting LaneAccounting 'admission does not reserve lanes' 's/!\.active = @ + n/!.active = @/'
+check_mutant FrameAccounting LaneAccounting 'departure does not release lanes' 's/!\.active = @ - n/!.active = @/'
+check_mutant DriveBudget Accounting 'grant does not consume budget' 's/THEN remaining - 1 ELSE/THEN remaining ELSE/'
+check_mutant CollectRestore Retained 'finalization leaves the collector live' 's/(op\x27 # "Finish")/TRUE/'
+check_mutant CollectRestore CountOnce 'restore loses the page count' 's/pages\x27 = 1/pages\x27 = 0/'
+check_mutant CollectRestore Refusal 'accept a mismatched page' 's/{"Duplicate", "Finish"}/{"Duplicate", "Finish", "WrongPage"}/'
+check_mutant CollectRestore Progress 'restore cycles without reaching a successor' 's/op\x27 = "Restore"/op\x27 = "Seed"/;s/live\x27 = TRUE/live\x27 = FALSE/'
+check_mutant CoreResume Publication 'completion skips the output' "s/value' = 99/value' = 0/"
+check_mutant CoreResume Journal 'failure returns a completion' "s/event' = \"Failed\"/event' = \"Completed\"/"
+check_mutant EmptyPage Retire 'accept an early empty page' '/IF seed = "Early" THEN.*result/s/IF seed = "Early"/IF FALSE/'
+check_mutant FinishBudget ExactFit 'refuse an exact fit' 's/1 + 1 <= limit/1 + 1 < limit/'
+check_mutant FinishBudget Published 'publish without a row' "s/ended' = (rows' = 1)/ended' = TRUE/"
+check_mutant AdmissionCleanup Capacity 'shrink with unreserved owner' "s/IF owned THEN cap ELSE 1/1/"
+check_mutant AdmissionCleanup OneCharge 'refused charge leaks' "/^Refuse/s/cost' = cost/cost' = 2/"
+check_mutant AdmissionCleanup Returned 'orphan keeps charge' "s/IF owned THEN cost ELSE 0/cost/"
+check_mutant AdmissionCleanup CursorCustody 'drive loses owned cursor' "/cursor' = IF/s/ ~owned/ TRUE/"
+check_mutant AdmissionStock Stock 'take does not consume capacity' "/idle' = IF/s/n - 1/n/"
+check_mutant AdmissionStock Stock 'return loses idle frame' "s/idle' = cache + 1/idle' = cache/"
+check_mutant AdmissionStock Ownership 'check-in keeps ownership' "s/left' = 0/left' = n/"
+check_mutant AdmissionStock Counts 'dequeue drops duplicates' "/^Dequeue/s/n - 1/0/"
+check_mutant PendingTicket SingleOwner 'accept a second schedule' 's/o = "Schedule" \/\\ slot # 0/FALSE/'
+check_mutant PendingTicket SingleOwner 'lose scheduled ticket' 's/slot = 0 -> t/slot = 0 -> 0/'
+check_mutant PendingTicket ExactSettlement 'clear an unrelated ticket' 's/t = slot -> 0/TRUE -> 0/'
+check_mutant PendingTicket ExactSettlement 'retain a completed ticket' 's/t = slot -> 0/t = slot -> slot/'
+check_mutant ServeTurn FlushBoundary 'skip final batch' 's/OTHER -> 65/OTHER -> 64/'
+check_mutant ServeTurn TickBetweenFlushes 'tick despite first refusal' 's/THEN 1 ELSE 0/THEN 0 ELSE 0/'
+check_mutant PrepareRuntime KeepAvailable 'forget earlier workflow names' 's/installed \\cup ({name}/({name}/'
+check_mutant PrepareRuntime OnlyRequestedAndPresent 'install absent requirements' 's/({name} \\cap {"present"})/{name}/'
+check_mutant ClientAdmission RejectionRecorded 'rejection is not counted' \
+    "s/rejected' = 1/rejected' = 0/"
+check_mutant ClientAdmission RejectionRecorded 'registration error is lost' \
+    "s/error' = reason/error' = \"None\"/"
+check_mutant ClientAdmission Placement 'failed registration restores a displaced client' \
+    '/displaced.* = IF/s/THEN 1/THEN (IF fault = "Ok" THEN 1 ELSE 0)/'
+check_mutant ClientAdmission TokenOrder 'poll failure refunds the consumed token' \
+    '/advanced.* = IF/s/fault = "Overflow"/fault # "Ok"/'
+check_mutant ConnectionLifecycle AskPending 'one frame marks every peer pending' \
+    's/asked EXCEPT !\[p\] = TRUE/q \\in Peers |-> TRUE/'
 check_mutant ValueLedger InsertAccounting 'a stored entry is charged one unit regardless of size' \
     's/@ + size/@ + 1/'
 check_mutant SecretFrame PresenceFirst 'missing second name still initializes inputs' \
@@ -918,6 +1031,18 @@ check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
 check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is restored as Clean' \
     's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
+check_mutant ReplayHistory ScalarHistory "copy loses secret" 's/Put(2,2,s\[1\])/Put(2,2,"cT")/'
+check_mutant ReplayHistory RetryBound "retry once too often" 's/THEN 1 ELSE 2,1,/THEN 1 ELSE 1,1,/'
+check_mutant ReplayHistory LoopPath "skip collect body" 's/p = 1 -> Go(2)/p = 1 -> Go(3)/'
+check_mutant ReplayHistory PagesOwned "keep exhausted cursor" 's/!.page = 0/!.page = 2/'
+check_mutant ReplayHistory CursorOrder "repeat first item" 's/Item(i)\]/Item(1)]/'
+check_mutant ReplayHistory AttemptBound "drop final increment" 's/Put(3,1,"c8589934594")/Put(3,1,"c8589934593")/'
+check_mutant ReplayHistory JoinBalance "release only one branch" 's/!.flight = @ - 2/!.flight = @ - 1/'
+check_mutant ReplayHistory LaneResults "ignore first success" 's/IF program = "First"/IF FALSE/'
+check_mutant ReplayHistory TraceOrder "repeat first lane" '/s\[3\] = "s\[\]" ->/s/Item(2)/Item(1)/'
+check_mutant ReplayHistory RearmAuthority "rearm without owner" 's/"PS" -> Refuse/"PS" -> [x EXCEPT !.marks = "PP"]/'
+check_mutant ReplayHistory PrefixReceipts "charge the unresolved wait" 's/tick = 3 -> x/tick = 3 -> Go(3)/'
+check_mutant ReplayHistory HandlerAuthority "leak abandoned reservation" 's/!.flight = @-1/!.flight = @/'
 check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
     's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
 check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \
@@ -972,6 +1097,13 @@ check_mutant HandlerSchedule FailsOnlyOutOfRoom 'a restart after a resume does n
     "s/^Drive == \/\\\\ Owed .*/Drive == \/\\\\ Owed \/\\\\ up' = TRUE \/\\\\ reply' = \"Ok\" \/\\\\ IF ~up \/\\\\ Times(\"refuse\") = 2 THEN held' = FALSE \/\\\\ ended' = \"Failed\" \/\\\\ rows' = [rows EXCEPT !.failed = 1] ELSE held' = TRUE \/\\\\ rows' = Handed \/\\\\ ended' = ended/"
 check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
     's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
+check_mutant ShardOwnership RollbackFIFO 'abort reverses a two-entry source' \
+    "s|queues' = queues$|queues' = [queues EXCEPT ![i] = IF Len(@) = 2 THEN <<@[2],@[1]>> ELSE @]|"
+check_mutant EmptyTerminal DurableOutcome 'a refused append ends the run' 's/IF room THEN "ended" ELSE "map"/"ended"/'
+check_mutant RunSlots CheckoutExclusive 'replace the owner at capacity' 's/IF held = 0 THEN r ELSE held/r/'
+check_mutant RunSlots CheckinLocal 'clear the other checkout' 's/IF held = r THEN 0 ELSE held/0/'
+check_mutant RunSlots Publication 'publish after refusal' 's/IF result < 4 THEN v ELSE value/v/'
+check_mutant RunSlots RemovalLocal 'remove a different key' 's/IF key = r THEN 0 ELSE key/0/'
 check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
     "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
 check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \

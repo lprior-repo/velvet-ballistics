@@ -159,7 +159,7 @@ fn validate_slots(slots: &[SlotIdx], slot_count: u16) -> Result<(), WorkflowErro
 }
 
 fn validate_build_list(items: &[SlotIdx], slot_count: u16) -> Result<(), WorkflowError> {
-    if items.len() > MAX_LIST_ITEMS_PER_VALUE {
+    if !super::compile_limits::fits_count(items.len(), MAX_LIST_ITEMS_PER_VALUE) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::ListItems,
         });
@@ -171,7 +171,7 @@ fn validate_build_object(
     fields: &[(crate::ids::SymbolId, SlotIdx)],
     parts: &WorkflowParts,
 ) -> Result<(), WorkflowError> {
-    if fields.len() > MAX_OBJECT_FIELDS_PER_VALUE {
+    if !super::compile_limits::fits_count(fields.len(), MAX_OBJECT_FIELDS_PER_VALUE) {
         return Err(WorkflowError::ResourceContractExceeded {
             resource: ContractResource::ObjectFields,
         });
@@ -226,7 +226,7 @@ fn validate_together(
 }
 
 fn validate_nonzero_u16(value: u16, resource: ContractResource) -> Result<(), WorkflowError> {
-    if value == 0 {
+    if !super::compile_limits::positive(u64::from(value)) {
         Err(WorkflowError::ResourceContractExceeded { resource })
     } else {
         Ok(())

@@ -14,7 +14,11 @@ pub(super) fn collect_join_result(
     output: SlotIdx,
 ) -> Result<(SlotValue, Taint), EngineError> {
     let acc_value = *run.read_slot(accumulator)?;
-    let final_list = if matches!(acc_value, SlotValue::List(_)) && output != accumulator {
+    let final_list = if super::super::branch_bounds::append_last(
+        matches!(acc_value, SlotValue::List(_)),
+        output.get(),
+        accumulator.get(),
+    ) {
         let last_result = *run.read_slot(output)?;
         append_to_accumulator(run, store, accumulator, last_result, output)?;
         *run.read_slot(accumulator)?

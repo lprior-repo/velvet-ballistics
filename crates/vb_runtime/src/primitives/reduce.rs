@@ -67,7 +67,7 @@ fn bounded_input(
     let limit = usize::try_from(limit).map_err(|_| EngineError::IterationLimitExceeded {
         resource: "reduce_limit",
     })?;
-    if items.len() > limit {
+    if !super::iteration_bounds::admits(items.len(), limit) {
         return Err(EngineError::IterationLimitExceeded {
             resource: "reduce_limit",
         });
@@ -144,7 +144,7 @@ fn prepare_reduce_advance(
     body: StepIdx,
 ) -> Result<Option<ReduceAdvancePlan>, EngineError> {
     let source = store.list(seed.source_id)?;
-    if seed.cursor >= source.len() {
+    if !super::iteration_bounds::has_item(seed.cursor, source.len()) {
         return Ok(None);
     }
     let item_output = require_output(output, run.pc())?;

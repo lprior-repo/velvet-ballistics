@@ -281,3 +281,53 @@ fn multiple_writes_in_same_buffer() -> crate::test_assertions::TestResult {
     check_assert_eq!(read_u64(&buf, 6)?, 0xCAFEBABE_DEADBEEFu64);
     Ok(())
 }
+
+// Independent radix-256 oracle: vary every byte in every lane and truncate
+// at every boundary. Neither direction depends on the other codec.
+#[test]
+fn fixed_width_lane_properties() -> crate::test_assertions::TestResult {
+    for lane in 0..8 {
+        for digit in u8::MIN..=u8::MAX {
+            let mut encoded = [0xa5; 12];
+            let field = encoded.get_mut(2..10).ok_or("missing test field")?;
+            field.fill(0);
+            *field.get_mut(lane).ok_or("missing test lane")? = digit;
+            let value = u64::from(digit).rotate_left(u32::try_from(lane)?.saturating_mul(8));
+            for end in 2..=12 {
+                let bytes = encoded.get(..end).ok_or("missing test prefix")?;
+                for (width, result) in [
+                    (2, read_u16(bytes, 2).map(u64::from)),
+                    (4, read_u32(bytes, 2).map(u64::from)),
+                    (8, read_u64(bytes, 2)),
+                ] {
+                    if end < 2 + width {
+                        check_condition!(matches!(result, Err(JournalError::UnexpectedEof)));
+                    } else {
+                        check_assert_eq!(result?, if lane < width { value } else { 0 });
+                    }
+                }
+                let mut actual = [0xa5; 12];
+                let prefix = actual.get_mut(..end).ok_or("missing output prefix")?;
+                let result = write_u64(prefix, 2, value);
+                if end < 10 {
+                    check_condition!(matches!(result, Err(JournalError::UnexpectedEof)));
+                    check_assert_eq!(actual, [0xa5; 12]);
+                } else {
+                    result?;
+                    check_assert_eq!(actual, encoded);
+                }
+            }
+        }
+    }
+    let mut bytes = [0x55; 12];
+    for result in [
+        read_u16(&bytes, usize::MAX).map(|_| ()),
+        read_u32(&bytes, usize::MAX).map(|_| ()),
+        read_u64(&bytes, usize::MAX).map(|_| ()),
+        write_u64(&mut bytes, usize::MAX, 0),
+    ] {
+        check_condition!(matches!(result, Err(JournalError::UnexpectedEof)));
+    }
+    check_assert_eq!(bytes, [0x55; 12]);
+    Ok(())
+}
