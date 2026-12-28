@@ -253,7 +253,7 @@ fn every_catalog_row_that_names_a_test_names_a_file_that_exists() -> io::Result<
             row.executable_evidence_target
                 .map(|target| (row.id, target))
         })
-        .filter(|(_, target)| target.starts_with("crates/") && !root.join(target).is_file())
+        .filter(|(_, target)| !target.starts_with(".evidence/") && !root.join(target).is_file())
         .collect();
     assert_eq!(missing, Vec::<(&str, &str)>::new());
     Ok(())
