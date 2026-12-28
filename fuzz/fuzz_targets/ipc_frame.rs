@@ -3,6 +3,11 @@
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
+    let _magic = vb_ipc::server::helpers::validate_magic_early(data);
+    if let Some((cut, bytes)) = data.split_first() {
+        let mut buffer = bytes.to_vec();
+        let _payload = vb_ipc::server::helpers::extract_payload(&mut buffer, usize::from(*cut));
+    }
     if let Some(header_bytes) = data.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
         match vb_ipc::frame::decode_frame_header(header_bytes) {
             Ok(decoded) => match decoded.encode() {
