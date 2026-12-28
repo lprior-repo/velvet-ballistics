@@ -737,3 +737,10 @@ path = "fuzz_targets/hvr_po_bi_003.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "workflow_wire"
+path = "fuzz_targets/workflow_wire.rs"
+test = false
+doc = false
+bench = false
