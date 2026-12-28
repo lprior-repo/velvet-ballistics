@@ -35,7 +35,9 @@ use vb_core::frame::RunFrame;
 use vb_core::ids::{SlotIdx, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{RecoveredStepState, RecoveryFrameSeed};
 
-pub(crate) use action_failure_routing::{handler_route_for_failure, restore_routed_action_failure};
+pub(crate) use action_failure_routing::{
+    handler_route_for_failure, mark_handled_failures, restore_routed_action_failure,
+};
 #[cfg(test)]
 pub(crate) use admission::validate_current_admission;
 pub(crate) use admission::{

@@ -20,13 +20,15 @@ impl ActionAttempts {
         attempts
     }
 
-    fn saw(&mut self, step: StepIdx, attempt: u16) {
+    /// A new call can start below the one before it, so its ticket sets the count. Any other
+    /// row of the call only raises it.
+    fn saw(&mut self, step: StepIdx, attempt: u16, ceiling: u16) {
         let steps = step.as_usize().saturating_add(1);
         if attempt > 0 && self.0.len() < steps {
             self.0.resize(steps, 0);
         }
         if let Some(slot) = self.0.get_mut(step.as_usize()) {
-            *slot = attempt.max(*slot);
+            *slot = attempt.max((*slot).min(ceiling));
         }
     }
 }
@@ -36,10 +38,13 @@ impl RowReader for ActionAttempts {
         match row {
             E::ActionScheduled { step, attempt, .. }
             | E::ActionCompletedEvent { step, attempt, .. }
-            | E::ActionFailedEvent { step, attempt, .. } => self.saw(*step, *attempt),
-            E::ActionScheduledTicket { ticket, .. }
-            | E::ActionCompletedEnvelope { ticket, .. }
-            | E::ActionAbandoned { ticket, .. } => self.saw(ticket.step, ticket.attempt),
+            | E::ActionFailedEvent { step, attempt, .. } => self.saw(*step, *attempt, u16::MAX),
+            E::ActionScheduledTicket { ticket, .. } => {
+                self.saw(ticket.step, ticket.attempt, ticket.attempt);
+            }
+            E::ActionCompletedEnvelope { ticket, .. } | E::ActionAbandoned { ticket, .. } => {
+                self.saw(ticket.step, ticket.attempt, u16::MAX)
+            }
             _ => {}
         }
     }

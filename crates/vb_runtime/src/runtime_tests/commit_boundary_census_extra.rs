@@ -291,7 +291,7 @@ fn fault_census(shape: Shape) -> TestCaseResult {
             );
         }
         Shape::HandlerAction => {
-            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 9, 10, 13]);
+            prop_assert_eq!(reference.boundaries.as_slice(), &[4, 9, 13]);
             prop_assert!(
                 matches!(rows.as_slice(), [..,
                 JournalEvent::ActionScheduledTicket { ticket, .. },

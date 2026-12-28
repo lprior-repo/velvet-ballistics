@@ -94,8 +94,13 @@ pub fn normalize_scheduled_ticket(
         .get(ticket.step.as_usize())
         .copied()
         .ok_or(RuntimeError::InvalidActionCompletion)?;
+    ticket_behind(current, ticket)
+}
+
+/// The ticket as the attempt that follows what its call had reached.
+pub(super) fn ticket_behind(reached: u16, ticket: ActionTicket) -> RuntimeResult<ActionTicket> {
     let (attempt, fits) =
-        ticket_kernel::scheduled_attempt(current, ticket.attempt, ticket.capacity);
+        ticket_kernel::scheduled_attempt(reached, ticket.attempt, ticket.capacity);
     if !fits {
         return Err(RuntimeError::AttemptBeyondMax {
             attempt,
@@ -128,4 +133,19 @@ pub fn record_scheduled_attempt(state: &mut crate::shard::types::RunState, ticke
     if let Some(attempt) = state.action_attempts.get_mut(ticket.step.as_usize()) {
         *attempt = ticket_kernel::recorded_attempt(*attempt, ticket.attempt);
     }
+}
+
+/// Schedules a ticket as the next attempt of the call it goes on with. A new call of the step
+/// has all its attempts before it, whatever the calls before it used. A refusal changes nothing.
+pub(crate) fn schedule_call(
+    state: &mut crate::shard::types::RunState,
+    ticket: ActionTicket,
+    goes_on: bool,
+) -> RuntimeResult<ActionTicket> {
+    let ticket = super::scheduled_ticket(state, ticket, goes_on)?;
+    if !goes_on && let Some(attempt) = state.action_attempts.get_mut(ticket.step.as_usize()) {
+        *attempt = 0;
+    }
+    record_scheduled_attempt(state, ticket);
+    Ok(ticket)
 }

@@ -81,6 +81,18 @@ impl RuntimeJournal for CutJournal {
             .lock()
             .map_err(|_| vb_runtime::RuntimeError::JournalPoisoned)?;
         match *stage {
+            CutStage::AwaitFailure
+                if Self::has_failure(events) && self.has_handler_start(events) =>
+            {
+                // An older release wrote the failure in a batch of its own and died behind it.
+                let is_failure =
+                    |event: &RuntimeJournalEvent| Self::has_failure(core::slice::from_ref(event));
+                let alone = events.iter().position(is_failure).map_or(0, |at| at + 1);
+                self.inner
+                    .append_sequenced_batch(events.get(..alone).unwrap_or(events), start_seq)?;
+                *stage = CutStage::Fired;
+                return Err(vb_runtime::RuntimeError::JournalPoisoned);
+            }
             CutStage::AwaitFailure => {
                 self.inner.append_sequenced_batch(events, start_seq)?;
                 if Self::has_failure(events) {

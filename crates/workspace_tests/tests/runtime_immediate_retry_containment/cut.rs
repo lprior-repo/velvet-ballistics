@@ -5,7 +5,6 @@ use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 
 enum Cut {
     Failure(u16),
-    Drive,
     Resume,
     ResumedDrive,
     Finished,
@@ -96,28 +95,26 @@ impl RuntimeJournal for CutJournal {
             *cut = Cut::Resume;
             return Err(RuntimeError::JournalPoisoned);
         }
-        match *cut {
-            Cut::Drive => {
-                *cut = Cut::Resume;
-                return Err(RuntimeError::JournalPoisoned);
-            }
-            Cut::ResumedDrive => {
-                *cut = Cut::Finished;
-                return Err(RuntimeError::JournalPoisoned);
-            }
-            _ => {}
+        if matches!(*cut, Cut::Failure(1)) && has_failure {
+            // An older release wrote the failure in a batch of its own and died behind it.
+            let alone = events
+                .iter()
+                .take_while(|event| !matches!(event, RuntimeJournalEvent::ActionFailed { .. }))
+                .count()
+                .saturating_add(1);
+            self.inner
+                .append_sequenced_batch(events.get(..alone).unwrap_or(events), seq)?;
+            *cut = Cut::Resume;
+            return Err(RuntimeError::JournalPoisoned);
+        }
+        if matches!(*cut, Cut::ResumedDrive) {
+            *cut = Cut::Finished;
+            return Err(RuntimeError::JournalPoisoned);
         }
         self.inner.append_sequenced_batch(events, seq)?;
         match *cut {
-            Cut::Failure(remaining)
-                if events
-                    .iter()
-                    .any(|event| matches!(event, RuntimeJournalEvent::ActionFailed { .. })) =>
-            {
-                *cut = match remaining.checked_sub(1) {
-                    Some(0) | None => Cut::Drive,
-                    Some(remaining) => Cut::Failure(remaining),
-                }
+            Cut::Failure(remaining) if has_failure => {
+                *cut = Cut::Failure(remaining.saturating_sub(1));
             }
             Cut::Resume
                 if events

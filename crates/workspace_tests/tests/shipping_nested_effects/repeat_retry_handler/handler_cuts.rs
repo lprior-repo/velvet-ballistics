@@ -84,6 +84,7 @@ pub(super) fn expected(
                         seq: ticket.seq,
                         fencing_token: ticket.fencing_token,
                         idempotency_key: ticket.idempotency_key,
+                        attempt: 1,
                         ..retry
                     }
                 )?;

@@ -94,6 +94,7 @@ impl Runtime {
             .map_err(|error| RuntimeError::Recovery {
                 error: error.to_string(),
             })?;
+        crate::recovery::mark_handled_failures(&mut seed, events, workflow);
         let repaired = crate::recovery::restore_routed_action_failure(&mut seed, events, workflow)
             .map_err(|error| RuntimeError::Recovery {
                 error: error.to_string(),

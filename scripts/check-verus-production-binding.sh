@@ -210,7 +210,8 @@ verify_kernel capability_artifact_model vb_runtime/src/admission.rs vb_runtime/s
     decision::digests decision::certificate_is_current decision::grants_nothing_extra admit_run
 verify_kernel idempotency_replay_tracker vb_storage/src/recovery/retry_authority.rs \
     vb_storage/src/recovery/invocation_kernel.rs invocation::may_issue_again invocation::settled \
-    invocation::continues invocation::dispatches invocation::look_back crossed_loop issued_again
+    invocation::attempt_follows invocation::continues invocation::dispatches \
+    invocation::look_back crossed_loop issued_again calls_of_a_step
 verify_kernel error_parity vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
     vb_compile/src/mod_compile_lowering/generic_body_values.rs \
     production::keep_last production::strip_type production::checked_sum
@@ -253,7 +254,8 @@ verify_kernel await_deadline vb_runtime/src/shard/mod.rs vb_runtime/src/shard/aw
 verify_kernel action_key vb_core/src/action/ticket.rs vb_core/src/action/key_round.rs \
     key_round::absorb near_multiples_differ one_sequence_number_never_shares_a_key
 verify_kernel issued_actions vb_runtime/src/shard/mod.rs vb_runtime/src/shard/issued.rs \
-    issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket every_dispatch_is_counted_once
+    issued::after issued::goes_on a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket \
+    every_dispatch_is_counted_once every_call_starts_at_one
 verify_kernel older_limits vb_core/src/budget.rs vb_core/src/budget/older_limits.rs \
     older_limits::held older_limits::actions older_limits::steps a_healthy_record_covers_the_plan a_foreign_record_stands \
     an_older_run_is_held_like_a_new_one raising_twice_is_raising_once

@@ -154,7 +154,7 @@ impl Shard {
                 match self.keep_duplicate_action(run, state, ticket, evidence)? {
                     None => Ok(()),
                     Some(state)
-                        if crate::shard::helpers::scheduled_ticket(&state, ticket).is_err() =>
+                        if self.refuses_call(&state, ticket) =>
                     {
                         self.apply_terminal_failed(run, state, evidence)
                     }
@@ -197,6 +197,13 @@ impl Shard {
         self.apply(run, RuntimeEvent::DriveContinue)
             .map_err(DriveApplyFailure::AfterCommit)
     }
+
+    /// Whether the step allows no such attempt. That is a property of the run, which then fails.
+    fn refuses_call(&self, state: &RunState, ticket: ActionTicket) -> bool {
+        let goes_on = self.fencing_tokens.goes_on(&ticket);
+        crate::shard::helpers::scheduled_ticket(state, ticket, goes_on).is_err()
+    }
+
     fn keep_duplicate_action(
         &mut self,
         run: RunId,

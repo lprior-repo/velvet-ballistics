@@ -69,9 +69,8 @@ fn counters(code: &str) -> Case<[u16; 4]> {
     Ok(bytes.map(|b| u16::from(b - b'0')))
 }
 
-fn schedule(state: &mut RunState, request: ActionTicket) -> Case<u16> {
-    let ticket = helpers::normalize_scheduled_ticket(state, request)?;
-    helpers::record_scheduled_attempt(state, ticket);
+fn schedule(state: &mut RunState, request: ActionTicket, goes_on: bool) -> Case<u16> {
+    let ticket = helpers::schedule_call(state, request, goes_on)?;
     assert_eq!(
         ticket,
         ActionTicket {
@@ -127,7 +126,7 @@ fn replay(row: &str, workflow: &vb_core::CompiledWorkflow) -> Case {
         b'S' => {
             assert_eq!(&pending[from..from + 2], &[0, 0]);
             assert_eq!(attempt, 1);
-            pending[key] = schedule(&mut state, ticket)?;
+            pending[key] = schedule(&mut state, ticket, false)?;
             append(&scheduled(pending[key]));
             "S"
         }
@@ -174,6 +173,7 @@ fn replay(row: &str, workflow: &vb_core::CompiledWorkflow) -> Case {
                         attempt: 1,
                         ..ticket
                     },
+                    true,
                 )?;
                 append(&scheduled(pending[key]));
                 "Y"
@@ -310,6 +310,6 @@ fn attempt_model_replays_tlc_attempts() -> Case {
         replay(line, &workflow)?;
         count += 1;
     }
-    assert_eq!(count, 3200);
+    assert_eq!(count, 3100);
     strict_history()
 }

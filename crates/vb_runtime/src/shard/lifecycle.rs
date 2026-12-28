@@ -208,19 +208,4 @@ impl Shard {
             self.commit_awaiting_action(run, state, ticket, &mut EvidenceCollector::new());
         self.after_drive(run, before, applied)
     }
-
-    fn after_drive(
-        &mut self,
-        run: RunId,
-        before: RunState,
-        applied: Result<(), DriveApplyFailure>,
-    ) -> RuntimeResult<()> {
-        match applied {
-            Ok(()) => Ok(()),
-            Err(DriveApplyFailure::BeforeCommit(error)) => {
-                self.restore_run_state_after_drive_failure(run, before, error)
-            }
-            Err(DriveApplyFailure::AfterCommit(error)) => Err(error),
-        }
-    }
 }

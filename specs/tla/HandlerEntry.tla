@@ -6,8 +6,8 @@ EXTENDS Naturals, Sequences, TLC
    two lanes, 0, 1 { 2 .. 6 }, 7, 8: its start is step 1 and its join step 6. The
    failed step stands in the block or before it, the handler in the block or
    behind it. A run that leaves the block gives its lanes back. The row of a
-   failed action is durable before its handler runs, and a crash can come in
-   between. *)
+   failure is written in one batch with the start of the handler, whoever found
+   the failure, and a crash comes behind that batch. *)
 
 VARIABLES cause, failed, handler, named, phase, pc, step, slot, lanes, charge, row, live
 frame == <<pc, step, slot, lanes, charge>>
@@ -34,9 +34,8 @@ Enter == /\ phase = "failing" /\ phase' = "handling"
          /\ PrintT("VBROW:enter|" \o cause \o "|" \o ToString(failed) \o "|" \o ToString(handler) \o "|"
                    \o (IF named THEN "slot" ELSE "none") \o "|" \o ToString(lanes) \o "|" \o ToString(pc') \o "|"
                    \o step' \o "|" \o slot' \o "|" \o ToString(lanes') \o "|" \o ToString(charge'))
-(* The frame is gone and everything in it is read back from the rows. For an action
-   that is its failure alone. The engine writes its own failure in the same batch as
-   what follows it, so the handler has begun in that case. *)
+(* The frame is gone and everything in it is read back from the rows. The journals of
+   older releases can end with the failure of an action; RecoveryCuts has those. *)
 Crash == /\ phase = "handling" /\ phase' = "down"
          /\ pc' = failed /\ step' = "Running" /\ slot' = "-" /\ lanes' = 0 /\ charge' = 0
          /\ UNCHANGED <<cause, failed, handler, named, row, live>>

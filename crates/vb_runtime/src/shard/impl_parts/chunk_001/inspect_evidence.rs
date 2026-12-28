@@ -92,11 +92,25 @@ impl Shard {
         attempt: u16,
         evidence: &mut EvidenceCollector,
     ) -> RuntimeResult<(Vec<RuntimeJournalEvent>, Vec<TraceEvent>)> {
-        let event_count = evidence.len();
+        let failed = evidence.take_failure();
+        let event_count = evidence.len().saturating_add(usize::from(failed.is_some()));
         let mut journal_events = Vec::new();
         Self::reserve_drive_vec(&mut journal_events, event_count)?;
         let mut trace_events = Vec::new();
         Self::reserve_drive_vec(&mut trace_events, event_count)?;
+        if let Some(failed) = failed {
+            journal_events.push(RuntimeJournalEvent::ActionFailed {
+                run,
+                step: failed.step,
+                action: failed.action,
+                attempt: failed.attempt,
+            });
+            trace_events.push(TraceEvent::ActionFailed {
+                run,
+                step: failed.step,
+                code: failed.code,
+            });
+        }
         for event in evidence.drain() {
             let mut context = EvidenceContext {
                 run,

@@ -10,10 +10,12 @@ use vb_storage::{EventSeq, JournalEvent};
 
 use crate::shard::helpers::find_error_handler_for_failure;
 
+mod handled;
 mod handler_reach;
 mod prefix;
 #[cfg(test)]
 mod tests;
+pub(crate) use handled::mark_handled_failures;
 use handler_reach::{Route, Row, Stage};
 use prefix::FailedActionPrefix;
 

@@ -182,10 +182,31 @@ impl Recorder<'_> {
     }
 }
 
+fn written(row: &J) -> Result<String, postcard::Error> {
+    let bytes = postcard::to_allocvec(row)?;
+    let digits = bytes.iter().map(|byte| format!("{byte:02x}"));
+    Ok(digits.collect::<String>() + "\n")
+}
+
+fn row_of(line: &str) -> Check<J> {
+    let bytes: Result<Vec<u8>, _> = (0..line.len() / 2)
+        .map(|at| u8::from_str_radix(&line[2 * at..2 * at + 2], 16))
+        .collect();
+    Ok(postcard::from_bytes(&bytes?)?)
+}
+
 fn record_case(case: Case) -> Check<String> {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
     let (world, plan) = history(case)?;
-    let rows = world.db.events_for_run_full(RUN)?;
+    let mut rows = world.db.events_for_run_full(RUN)?;
+    if let Some(folder) = std::env::var_os("VB_ROWS_OUT") {
+        let lines: Result<Vec<String>, _> = rows.iter().map(written).collect();
+        std::fs::write(std::path::Path::new(&folder).join(case.name), lines?.concat())?;
+    }
+    if let Some(folder) = std::env::var_os("VB_ROWS_IN") {
+        let lines = std::fs::read_to_string(std::path::Path::new(&folder).join(case.name))?;
+        rows = lines.lines().map(row_of).collect::<Check<_>>()?;
+    }
     let mut recorder = Recorder {
         world: &world,
         plan: &plan,

@@ -12,19 +12,23 @@ use vb_storage::{EventSeq, JournalEvent as E};
 pub(super) fn action_attempts(events: &[E], step_count: u16) -> Box<[u16]> {
     let mut attempts = crate::shard::helpers::new_action_attempts(step_count);
     for event in events {
-        let (step, attempt) = match event {
+        let (step, attempt, ceiling) = match event {
+            E::ActionScheduledTicket { ticket, .. } => {
+                (ticket.step, ticket.attempt, ticket.attempt)
+            }
             E::ActionScheduled { step, attempt, .. }
             | E::ActionCompletedEvent { step, attempt, .. }
-            | E::ActionFailedEvent { step, attempt, .. } => (*step, *attempt),
-            E::ActionScheduledTicket { ticket, .. }
-            | E::ActionCompletedEnvelope { ticket, .. }
-            | E::ActionAbandoned { ticket, .. } => (ticket.step, ticket.attempt),
+            | E::ActionFailedEvent { step, attempt, .. } => {
+                (*step, *attempt, u16::MAX)
+            }
+            E::ActionCompletedEnvelope { ticket, .. }
+            | E::ActionAbandoned { ticket, .. } => {
+                (ticket.step, ticket.attempt, u16::MAX)
+            }
             _ => continue,
         };
-        if let Some(slot) = attempts.get_mut(step.as_usize())
-            && attempt > *slot
-        {
-            *slot = attempt;
+        if let Some(slot) = attempts.get_mut(step.as_usize()) {
+            *slot = attempt.max((*slot).min(ceiling));
         }
     }
     attempts

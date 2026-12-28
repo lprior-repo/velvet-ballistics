@@ -12,6 +12,8 @@ mod origin_kernel;
 pub(crate) use origin::hydrate_run_budget_origin;
 pub(crate) use origin::{BudgetOriginRows, recover_run_budget_origin, resolve_run_started_millis};
 
+/// The attempt that the last call of each step had reached. Its ticket sets the count, because
+/// a new call can start below the one before it; any other row of the call only raises it.
 #[cfg(test)]
 pub(crate) fn recover_action_attempts(
     events: &[vb_storage::JournalEvent],

@@ -18,8 +18,9 @@ pub(crate) use full::{
     RecoveredAdmissionEvidence, RecoveredFrameCounters, RecoveredPendingActionTicket,
     RecoveredRetryTimer, ResumableRecoveryParts, SuspensionRows, action_abi_digests_from_contracts,
     action_contract_abi_digest, classify_full_recovery_resume, handler_route_for_failure,
-    hydrate_frame_for_full_recovery_with_inputs, recovered_run_boundary_from_seed,
-    restore_completed_step_continuation, restore_routed_action_failure, run_is_currently_terminal,
+    hydrate_frame_for_full_recovery_with_inputs, mark_handled_failures,
+    recovered_run_boundary_from_seed, restore_completed_step_continuation,
+    restore_routed_action_failure, run_is_currently_terminal,
     validate_recovered_admission_evidence,
 };
 pub use full::{

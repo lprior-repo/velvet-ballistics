@@ -55,16 +55,27 @@ pub(super) struct Schedule {
     pub(super) sequence: u64,
 }
 
+/// The attempt of the next ticket of a step that no retry was selected for, behind a ticket that
+/// stood at `last`. A new call starts at the first attempt. In the journals of older releases
+/// it goes on at the attempt reached, and so does a call that an operator starts again.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (offered == (if last == 0 { 1 } else { last }) || (new_call && offered == 1)),
+))]
+pub(super) const fn attempt_follows(last: u16, offered: u16, new_call: bool) -> bool {
+    let reached = if last == 0 { 1 } else { last };
+    offered == reached || (new_call && offered == 1)
+}
+
 /// The offered ticket follows the row that started its step, belongs to the
-/// same run and run attempt as the old one, keeps the attempt that the step had
-/// reached, and carries a later sequence number.
+/// same run and run attempt as the old one, starts at the first
+/// attempt or keeps the one that the step had reached, and carries a later sequence number.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (same_payload
         && start.row + 1 == row
         && offered.run == start.run && offered.run == old.run
         && offered.step == start.step
         && offered.run_attempt == start.run_attempt && offered.run_attempt == old.run_attempt
-        && offered.attempt == (if old.attempt == 0 { 1 } else { old.attempt })
+        && (offered.attempt == 1 || (offered.attempt == old.attempt && old.attempt != 0))
         && offered.capacity == old.capacity
         && offered.sequence > old.sequence),
 ))]
@@ -75,7 +86,6 @@ pub(super) fn continues(
     old: Schedule,
     same_payload: bool,
 ) -> bool {
-    let reached = if old.attempt == 0 { 1 } else { old.attempt };
     let same_run = offered.run == start.run
         && offered.run == old.run
         && offered.run_attempt == start.run_attempt
@@ -84,7 +94,7 @@ pub(super) fn continues(
         && same_run
         && start.row.checked_add(1) == Some(row)
         && offered.step == start.step
-        && offered.attempt == reached
+        && attempt_follows(old.attempt, offered.attempt, true)
         && offered.capacity == old.capacity
         && offered.sequence > old.sequence
 }

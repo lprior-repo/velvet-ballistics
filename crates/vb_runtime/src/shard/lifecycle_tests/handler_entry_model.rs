@@ -50,8 +50,8 @@ fn failing(fails: Fails, next: u16) -> CompiledNodeKind {
     }
 }
 
-/// The block of the model: two lanes behind step 1, joined at step 6. The handler of a
-/// failure of the engine is an action, so the run stands still at it.
+/// The block of the model: two lanes behind step 1, joined at step 6. The handler is an
+/// action, so the run stands still at it.
 fn plan(
     fails: Fails,
     failed: u16,
@@ -63,7 +63,7 @@ fn plan(
     let (join, lanes) = (StepIdx::new(6), SlotIdx::new(4));
     let set = |index, next| {
         let value = ConstIdx::new(0);
-        let kind = if fails != Fails::Action && index == handler {
+        let kind = if index == handler {
             failing(Fails::Action, next)
         } else {
             K::SetConst { value }
@@ -220,8 +220,8 @@ fn seen(
     })
 }
 
-/// A worker reports the failure. The journal refuses the step behind it, so the server
-/// dies with nothing but the row of the failure.
+/// A worker reports the failure. Its row, the start of the handler and the ticket of the
+/// handler come in one batch.
 fn action_fails(failed: u16, handler: u16, named: bool, block: bool) -> Check<Seen> {
     let plan = plan(Fails::Action, failed, handler, named, block)?;
     let mut server = submit(plan, "action")?;
@@ -231,10 +231,19 @@ fn action_fails(failed: u16, handler: u16, named: bool, block: bool) -> Check<Se
     let before = state(&server.runtime)?.frame.clone();
     assert_eq!(before.step_state(ticket.step)?, StepState::Running);
     assert_eq!(ticket.step, StepIdx::new(failed));
+    let failure = ActionFailureCode::Rejected;
     server.port.refuse.store(true, Ordering::SeqCst);
-    let failure = ActionFailureCode::Rejected.into();
-    server.runtime.fail_action_from_ipc(ticket, failure)?;
+    server.runtime.fail_action_from_ipc(ticket, failure.into())?;
     assert_eq!(server.runtime.tick_all(), Err(FULL));
+    let shard = server.runtime.shard_for_test(RUN)?;
+    assert_eq!(shard.pending_action_get(RUN), Some(ticket));
+    assert_eq!(state(&server.runtime)?.frame, before, "a refusal moved the run");
+    server.port.refuse.store(false, Ordering::SeqCst);
+    server.runtime.fail_action_from_ipc(ticket, failure.into())?;
+    assert_eq!(server.runtime.tick_all(), Ok(true));
+    let shard = server.runtime.shard_for_test(RUN)?;
+    let next = shard.pending_action_get(RUN).ok_or("no ticket of the handler")?;
+    assert_eq!(next.step, StepIdx::new(handler));
     seen(server, "action", failed, Some(before))
 }
 

@@ -47,6 +47,8 @@ Init ==
     /\ pending = {}
     /\ stale_request = {}
 
+\* Every request is a new call of its step, such as the next pass of a loop. It starts at the
+\* requested attempt, whatever the calls before it had reached. A retry is part of its call.
 ScheduleAction(run, step, action, requested_attempt) ==
     /\ Len(journal) < MaxEvents
     /\ requested_attempt \in 1..MaxAttempts
@@ -54,12 +56,10 @@ ScheduleAction(run, step, action, requested_attempt) ==
     /\ ~\E i \in DOMAIN journal :
           /\ journal[i].run = run /\ journal[i].type = "ActionFailed"
           /\ journal[i].attempt = MaxAttempts
-    /\ LET old == latest_attempt[<<run, step>>]
-           attempt == IF old > requested_attempt THEN old ELSE requested_attempt
-           ticket == Schedule(run, step, action, attempt)
+    /\ LET ticket == Schedule(run, step, action, requested_attempt)
        IN /\ journal' = Append(journal, ticket)
           /\ pending' = pending \cup {ticket}
-          /\ latest_attempt' = [latest_attempt EXCEPT ![<<run, step>>] = attempt]
+          /\ latest_attempt' = [latest_attempt EXCEPT ![<<run, step>>] = requested_attempt]
     /\ stale_request' = {}
     /\ TraceEdge(Schedule(run, step, action, requested_attempt), "S")
 
@@ -124,22 +124,22 @@ PendingMatchesHistory ==
         /\ journal[j].type = "ActionScheduled"
         /\ \A k \in (j + 1)..Len(journal) : journal[k].run # journal[j].run}}
 
+\* The failures of this call: those of the step behind its last success.
+SameStep(i, j) == journal[j].run = journal[i].run /\ journal[j].step = journal[i].step
 ExpectedAttempt(i) ==
     1 + Cardinality({j \in 1..(i - 1) :
-        /\ journal[j].type = "ActionFailed"
-        /\ journal[j].run = journal[i].run
-        /\ journal[j].step = journal[i].step})
+        /\ journal[j].type = "ActionFailed" /\ SameStep(i, j)
+        /\ \A k \in j..(i - 1) : SameStep(i, k) => journal[k].type # "ActionCompleted"})
 
-AttemptMonotonic ==
+AttemptsOfACall ==
     \A key \in keys :
         LET indices == {i \in DOMAIN journal :
                          <<journal[i].run, journal[i].step>> = key /\
                          journal[i].type = "ActionScheduled"}
         IN /\ latest_attempt[key] \in 0..MaxAttempts
-           /\ latest_attempt[key] \in {0} \cup {journal[i].attempt : i \in indices}
-           /\ \A i \in indices :
-                 /\ journal[i].attempt = ExpectedAttempt(i)
-                 /\ journal[i].attempt <= latest_attempt[key]
+           /\ latest_attempt[key] = (IF indices = {} THEN 0
+                 ELSE journal[CHOOSE i \in indices : \A j \in indices : j <= i].attempt)
+           /\ \A i \in indices : journal[i].attempt = ExpectedAttempt(i)
 
 StalePreservesState ==
     [][\A t \in pending : \A n \in 1..(t.attempt - 1) :
@@ -155,7 +155,10 @@ CurrentCompletionAccepted ==
             /\ stale_request' = {}
             /\ UNCHANGED latest_attempt]_vars
 
-CountersNeverDecrease ==
-    [][\A key \in keys : latest_attempt'[key] >= latest_attempt[key]]_vars
+\* Only a new call takes the counter of its step back, and never while a ticket is out.
+OnlyANewCallStartsAgain ==
+    [][\A key \in keys : latest_attempt'[key] < latest_attempt[key] =>
+        /\ \A t \in pending : t.run # key[1]
+        /\ \E action \in ActionId : journal'[Len(journal')] = Schedule(key[1], key[2], action, 1)]_vars
 
 ====

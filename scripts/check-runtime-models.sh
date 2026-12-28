@@ -307,7 +307,7 @@ INVARIANT Authorized
 PROPERTIES NoRetargeting Answered
 CFG
 
-check_model AttemptTracking 4841 2269 vb_runtime/tests/fixtures/attempt_tracking.txt <<'CFG'
+check_model AttemptTracking 4701 2225 vb_runtime/tests/fixtures/attempt_tracking.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     RunId = {1, 2}
@@ -318,12 +318,12 @@ CONSTANTS
 INVARIANT
     StateConstraint
     StaleCompletionRejected
-    AttemptMonotonic
+    AttemptsOfACall
     PendingMatchesHistory
 PROPERTY
     StalePreservesState
     CurrentCompletionAccepted
-    CountersNeverDecrease
+    OnlyANewCallStartsAgain
     HistoryFills
 CFG
 
@@ -588,10 +588,11 @@ INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
 CFG
 
-check_model ActionCalls 997 550 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
+check_model ActionCalls 3069 1782 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
-    Passes = 2
+    NewPasses = 2
+    OldPasses = 3
     Attempts = 2
 INVARIANT TypeOK
 INVARIANT OneKeyOneCall
@@ -599,6 +600,8 @@ INVARIANT RetriesKeepTheirKey
 INVARIANT TicketsAreCalls
 INVARIANT CostIsDispatches
 INVARIANT WithinThePlan
+INVARIANT EveryCallStartsAtOne
+INVARIANT EveryCallHasAllItsAttempts
 PROPERTY CrashChangesNothing
 CHECK_DEADLOCK FALSE
 VIEW Seen
@@ -684,10 +687,10 @@ INVARIANTS
 PROPERTY Progress
 CFG
 
-check_model RecoveryCuts 10236 10236 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
+check_model RecoveryCuts 13691 13522 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
-INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside RecoveredIsLive
+INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside FailureIsFollowed RecoveredIsLive
 PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
@@ -1018,7 +1021,13 @@ check_mutant ActionCalls TicketsAreCalls 'a retry counts as another ticket' \
 check_mutant ActionCalls OneKeyOneCall 'a retry after an upgrade makes a key of its own' \
     's/Out(\[Last(journal) EXCEPT !.attempt = @ + 1\])/Out(Row(step, seq, reached[step] + 1, "new", Key("new", step, seq)))/'
 check_mutant ActionCalls CrashChangesNothing 'a restart fires a retry that is not due' \
-    '/^Crash ==/,/^Older/s/UNCHANGED phase/phase'"'"' = "Acting"/'
+    '/^Crash ==/,/^Upgrade/s/UNCHANGED <<release, phase>>/UNCHANGED release \/\\ phase'"'"' = "Acting"/'
+check_mutant ActionCalls EveryCallStartsAtOne 'a pass goes on with the attempts of the one before it' \
+    's/IF release = "new" \\\/ reached\[s\] = 0 THEN 1/IF reached[s] = 0 THEN 1/'
+check_mutant ActionCalls EveryCallHasAllItsAttempts 'the second pass is given up behind its first failure' \
+    's/IF reached\[step\] < Attempts THEN/IF reached[step] < Attempts \/\\ (pass = 1 \\\/ release = "old") THEN/'
+check_mutant AttemptTracking AttemptsOfACall 'a new call goes on with the attempts of the one before it' \
+    's/LET ticket == Schedule(run, step, action, requested_attempt)/LET ticket == Schedule(run, step, action, IF latest_attempt[<<run, step>>] = 0 THEN 1 ELSE latest_attempt[<<run, step>>])/'
 check_mutant LaneFrames LanesDoNotReachTheParent 'a lane may write the output of its group' \
     's/{before, output, after} = {}/{before, after} = {}/'
 check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop to one ticket' \
@@ -1119,21 +1128,27 @@ check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
     's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 
 check_mutant RecoveryCuts RecoveredIsLive 'a failure that the handler took is charged as a step' \
-    's/charge |-> Of("U") + settled - Finals +/charge |-> Of("U") + settled +/'
+    's/charge |-> n("U") + settled - FinalsOf(j) +/charge |-> n("U") + settled +/'
 check_mutant RecoveryCuts SetAside 'the last failure of a retried action looks like a retry that is owed' \
     's/^    s # <<>> .*$/    s # <<>> \/\\ s[Len(s)].k = "X" \/\\ Tries(c) > 1/'
 check_mutant RecoveryCuts OneTicketPerTry 'a restart dispatches the pending action again' \
-    's/ELSE UNCHANGED journal \/\\ run'"'"' = s$/ELSE journal'"'"' = (IF s.hold = "Ticket" THEN Append(journal, LastTicket) ELSE journal) \/\\ run'"'"' = s/'
+    's/ELSE journal'"'"' = rows \/\\ run'"'"' = s$/ELSE journal'"'"' = (IF s.hold = "Ticket" THEN Append(rows, LastTicketOf(rows)) ELSE rows) \/\\ run'"'"' = s/'
 check_mutant RecoveryCuts FencesGrow 'a restart counts its fences from the start' \
-    '/^Crash ==/,/^Init/s/LET s == Rebuild(case) IN/LET s == [Rebuild(case) EXCEPT !.fence = IF run.hold = "None" \/\\ run.settled \\in 1..(Passes(case) - 1) THEN 0 ELSE @] IN/'
+    's/LET s == RebuildOf(case, rows) IN/LET s == [RebuildOf(case, rows) EXCEPT !.fence = IF run.hold = "None" \/\\ run.settled \\in 1..(Passes(case) - 1) THEN 0 ELSE @] IN/'
 check_mutant RecoveryCuts EveryStepOnce 'a resume repeats the step before the refused batch' \
     's/^Resume == .*/Resume == \/\\ up \/\\ stuck \/\\ Free(run) \/\\ Commit("resume", <<Row("R", 0, 0)>> \\o Units(IF case[1] = "line" THEN 1 ELSE 0), run)/'
+check_mutant RecoveryCuts EveryStepOnce 'a plain step is left out of every run' \
+    's/^Turn(c) == (CASE c\[1\] = "loop" -> 3/Turn(c) == (CASE c[1] = "loop" -> 2/'
+check_mutant RecoveryCuts EveryStepOnce 'a group that was given up runs its steps' \
+    's/^GivenUp(c, routed) == .*/GivenUp(c, routed) == 0/'
 check_mutant RecoveryCuts GateHolds 'a restart forgets the open gate' \
-    '/^Crash ==/,/^Init/s/LET s == Rebuild(case) IN/LET s == [Rebuild(case) EXCEPT !.gate = FALSE] IN/'
+    's/LET s == RebuildOf(case, rows) IN/LET s == [RebuildOf(case, rows) EXCEPT !.gate = FALSE] IN/'
 check_mutant RecoveryCuts RecoveredIsLive 'a restart loses the last result' \
-    '/^Crash ==/,/^Init/s/LET s == Rebuild(case) IN/LET s == [Rebuild(case) EXCEPT !.out = 0] IN/'
+    's/LET s == RebuildOf(case, rows) IN/LET s == [RebuildOf(case, rows) EXCEPT !.out = 0] IN/'
 check_mutant RecoveryCuts RecoveredIsLive 'a handler behind the group keeps its lanes' \
     's/ELSE IF s.routed > 0 \\\/ units >=/ELSE IF units >=/'
+check_mutant RecoveryCuts FailureIsFollowed 'the failure of an action is written before the start of its handler' \
+    's/IF Handled THEN Commit(op, <<Row("X", run.try, 0)>>, Routed)/IF Handled THEN Either(op, <<Row("X", run.try, 0)>>, Routed)/'
 check_mutant RecoveryCuts Ends 'a refused batch leaves the run without a drive' \
     's/^Default == Done \\\/ Answer \\\/ Expire \\\/ Go \\\/ Resume \\\/ Approve/Default == Done \\\/ Answer \\\/ Expire \\\/ Go \\\/ Approve/'
 check_mutant RecoveryCuts RecoveredIsLive 'the question that a retried run repeats is charged twice' \

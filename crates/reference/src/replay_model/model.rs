@@ -117,11 +117,9 @@ impl ReplayModel {
                         *latest = *attempt;
                     }
                 }
+                // A later call of the step can start below the attempt that the last one reached.
                 JournalEvent::ActionScheduledTicket { run, ticket, .. } if *run == run_id => {
-                    let latest = latest_step_attempt.entry(ticket.step).or_insert(0);
-                    if ticket.attempt > *latest {
-                        *latest = ticket.attempt;
-                    }
+                    latest_step_attempt.insert(ticket.step, ticket.attempt);
                 }
                 JournalEvent::ActionCompletedEvent {
                     run, step, attempt, ..

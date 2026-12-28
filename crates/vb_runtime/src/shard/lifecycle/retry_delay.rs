@@ -71,13 +71,8 @@ impl Shard {
         // commit together. On refusal the original suspension remains live.
         let mut evidence = EvidenceCollector::new();
         let result = self.drive_state(run, &mut state, self.step_budget_per_tick, &mut evidence);
-        match self.apply_drive_result(run, state, result, &mut evidence) {
-            Ok(()) => Ok(()),
-            Err(DriveApplyFailure::BeforeCommit(error)) => {
-                self.restore_run_state_after_drive_failure(run, rollback, error)
-            }
-            Err(DriveApplyFailure::AfterCommit(error)) => Err(error),
-        }
+        let applied = self.apply_drive_result(run, state, result, &mut evidence);
+        self.after_drive(run, rollback, applied)
     }
     fn validate_retry_timer_budget(state: &RunState) -> RuntimeResult<()> {
         let max_timers = state

@@ -858,7 +858,7 @@ verus_registry:
     production: crates/vb_storage/src/recovery/types/cannot_resume_reason.rs
 
   - id: PO-VERUS-020
-    description: "An action may be issued again under a new ticket exactly when its last invocation is settled, the new ticket continues the old one with a later sequence, the plan dispatches it, and a loop around the step went back to its body after that invocation ended. The backward search through the history is proved exact. Reading journal rows into the kernel's rows is pinned, not proved."
+    description: "An action may be issued again under a new ticket exactly when its last invocation is settled, the new ticket continues the old one with a later sequence, the plan dispatches it, and a loop around the step went back to its body after that invocation ended. It starts at its first attempt, or in older journals at the one reached; nothing else takes the count back. The backward search through the history is proved exact. Reading journal rows into the kernel's rows is pinned, not proved."
     verus: verification/verus/idempotency_replay_tracker.rs
     production: crates/vb_storage/src/recovery/invocation_kernel.rs
 
@@ -1125,7 +1125,7 @@ verus_registry:
     production: crates/vb_core/src/action/key_round.rs
 
   - id: PO-VERUS-099
-    description: "Every dispatch of an action is counted once, in any mixture of retries, passes of a loop and handlers: a call is a ticket, a retry is a cost, and a restored ticket is neither"
+    description: "Every dispatch of an action is counted once, in any mixture of retries, passes of a loop and handlers: a call is a ticket, a retry is a cost, and a restored ticket is neither. Every call starts at its first attempt, and only a ticket of the same step and sequence number goes on"
     verus: verification/verus/issued_actions.rs
     production: crates/vb_runtime/src/shard/issued.rs
 

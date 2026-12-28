@@ -36,6 +36,7 @@ pub struct ReplayImage {
     waits_for: WaitsFor,
     settled_retry_fence: Option<u64>,
     action_attempts: Box<[u16]>,
+    action_calls: Box<[u64]>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -124,6 +125,7 @@ impl<'a> RunReplay<'a> {
             waits_for: waits_for?,
             settled_retry_fence: driver.settled_retry_fence,
             action_attempts: driver.issued_action_attempts.clone(),
+            action_calls: driver.issued_action_calls.clone(),
         })
     }
 
@@ -140,6 +142,7 @@ impl<'a> RunReplay<'a> {
         driver.collect = ReplayCollectStates::from_snapshots(image.collects);
         driver.settled_retry_fence = image.settled_retry_fence;
         driver.issued_action_attempts = image.action_attempts;
+        driver.issued_action_calls = image.action_calls;
         driver.attempt = Attempt {
             current: image.run_attempt,
             phase: Phase::Open,
@@ -165,6 +168,7 @@ fn fitting_frame(
     let fits = frame.run_id == image.run
         && frame.states.len() == steps
         && image.action_attempts.len() == steps
+        && image.action_calls.len() == steps
         && frame.slots.len() == usize::from(plan.slot_count())
         && frame.max_parallel_in_flight == fresh.frame.max_parallel_in_flight()
         && frame.executed <= fresh.max_total_steps

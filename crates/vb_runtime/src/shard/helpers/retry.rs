@@ -68,10 +68,12 @@ pub fn retry_policy_after_action(
 }
 
 /// The ticket an action is scheduled with: its attempt and the limit its step allows.
+/// A ticket that goes on with the last call of its step keeps the attempts of that call.
 /// An error is a property of the run, such as a retry limit that is no attempt count.
 pub(crate) fn scheduled_ticket(
     state: &crate::shard::types::RunState,
     ticket: ActionTicket,
+    goes_on: bool,
 ) -> RuntimeResult<ActionTicket> {
     let capacity = match retry_policy_after_action(state, ticket.step) {
         Ok(policy) => policy.max_attempts,
@@ -80,7 +82,12 @@ pub(crate) fn scheduled_ticket(
         }) => ticket.capacity,
         Err(error) => return Err(error),
     };
-    super::normalize_scheduled_ticket(state, ActionTicket { capacity, ..ticket })
+    let ticket = ActionTicket { capacity, ..ticket };
+    if goes_on {
+        super::normalize_scheduled_ticket(state, ticket)
+    } else {
+        super::action::ticket_behind(0, ticket)
+    }
 }
 
 fn retry_check_max_attempts(

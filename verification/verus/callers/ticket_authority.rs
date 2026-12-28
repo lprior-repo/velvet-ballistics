@@ -65,8 +65,12 @@ pub fn normalize_scheduled_ticket(
         .get(ticket.step.as_usize())
         .copied()
         .ok_or(RuntimeError::InvalidActionCompletion)?;
+    ticket_behind(current, ticket)
+}
+
+pub(super) fn ticket_behind(reached: u16, ticket: ActionTicket) -> RuntimeResult<ActionTicket> {
     let (attempt, fits) =
-        ticket_kernel::scheduled_attempt(current, ticket.attempt, ticket.capacity);
+        ticket_kernel::scheduled_attempt(reached, ticket.attempt, ticket.capacity);
     if !fits {
         return Err(RuntimeError::AttemptBeyondMax {
             attempt,
@@ -74,6 +78,19 @@ pub fn normalize_scheduled_ticket(
         });
     }
     Ok(ActionTicket { attempt, ..ticket })
+}
+
+pub(crate) fn schedule_call(
+    state: &mut crate::shard::types::RunState,
+    ticket: ActionTicket,
+    goes_on: bool,
+) -> RuntimeResult<ActionTicket> {
+    let ticket = super::scheduled_ticket(state, ticket, goes_on)?;
+    if !goes_on && let Some(attempt) = state.action_attempts.get_mut(ticket.step.as_usize()) {
+        *attempt = 0;
+    }
+    record_scheduled_attempt(state, ticket);
+    Ok(ticket)
 }
 
 pub fn record_scheduled_attempt(state: &mut crate::shard::types::RunState, ticket: ActionTicket) {

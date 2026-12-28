@@ -1383,6 +1383,11 @@ fn await_action_journal_failure_preserves_fencing_and_step_counters() -> TestCas
                 "unexpected post-commit failure: {error:?}"
             )));
         }
+        Err(super::DriveApplyFailure::FailureWithoutRoom) => {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "the batch holds no failed action",
+            ));
+        }
         Ok(()) => {
             return Err(proptest::test_runner::TestCaseError::fail(
                 "refusing journal must fail await_action",

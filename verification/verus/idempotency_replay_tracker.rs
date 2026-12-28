@@ -157,7 +157,7 @@ fn issued_again(
         again ==> !last.failed ==> last.completed_this_ticket,
         again ==> last.failed ==> !last.completed && !last.retry_owed,
         again ==> offered.sequence > old.sequence && offered.run == old.run
-            && offered.run_attempt == old.run_attempt && offered.attempt >= old.attempt,
+            && offered.run_attempt == old.run_attempt && (offered.attempt == 1 || offered.attempt == old.attempt),
         again ==> offered.attempt >= 1 && offered.step == start.step && row == start.row + 1,
         again ==> same_payload && dispatched,
         again ==> exists|end: int| 0 <= end < history@.len()
@@ -169,6 +169,40 @@ fn issued_again(
         invocation::dispatches(dispatched, dispatched, dispatched, dispatched),
         crossed_loop(history, old.step, old.run_attempt),
     )
+}
+
+/// One step of a run, ticket by ticket, as the full replay judges it: the sequence number and
+/// the attempt of each. A ticket that no retry was selected for begins a call at its first
+/// attempt or goes on at the last one, and only a later sequence number can take the count back.
+fn calls_of_a_step(tickets: &[(u64, u16)]) -> (taken: bool)
+    ensures
+        taken ==> forall|i: int| 0 <= i < tickets@.len() ==> #[trigger] tickets@[i].1 >= 1,
+        taken ==> forall|i: int| 0 < i < tickets@.len() && #[trigger] tickets@[i].1 < tickets@[i - 1].1
+            ==> tickets@[i].1 == 1 && tickets@[i].0 > tickets@[i - 1].0,
+        // What this release writes and what an older one wrote.
+        (forall|i: int| 0 <= i < tickets@.len() ==> #[trigger] tickets@[i].1 == 1)
+            && (forall|i: int| 0 < i < tickets@.len() ==> tickets@[i - 1].0 < #[trigger] tickets@[i].0) ==> taken,
+{
+    let mut last: (u64, u16) = (0, 0);
+    let mut at: usize = 0;
+    while at < tickets.len()
+        invariant
+            at <= tickets@.len(),
+            at == 0 ==> last == (0u64, 0u16),
+            at > 0 ==> last == tickets@[at - 1],
+            forall|i: int| 0 <= i < at ==> #[trigger] tickets@[i].1 >= 1,
+            forall|i: int| 0 < i < at && #[trigger] tickets@[i].1 < tickets@[i - 1].1
+                ==> tickets@[i].1 == 1 && tickets@[i].0 > tickets@[i - 1].0,
+        decreases tickets@.len() - at,
+    {
+        let (sequence, attempt) = tickets[at];
+        if !invocation::attempt_follows(last.1, attempt, sequence > last.0) {
+            return false;
+        }
+        last = (sequence, attempt);
+        at += 1;
+    }
+    true
 }
 
 }

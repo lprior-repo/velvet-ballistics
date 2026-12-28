@@ -21,8 +21,18 @@ pub enum EvidenceEvent {
 
 const DEFAULT_EVIDENCE_CAPACITY: usize = 3 * 1024;
 
+/// The failure of an action whose batch the evidence of its handler completes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FailedAction {
+    pub(crate) step: StepIdx,
+    pub(crate) action: vb_core::ActionId,
+    pub(crate) attempt: u16,
+    pub(crate) code: vb_core::ActionFailureCode,
+}
+
 #[derive(Debug, Clone)]
 pub struct EvidenceCollector {
+    failed: Option<FailedAction>,
     events: Vec<EvidenceEvent>,
     capacity: usize,
     tick_row_limit: usize,
@@ -37,10 +47,23 @@ impl EvidenceCollector {
     #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
+            failed: None,
             events: Vec::new(),
             capacity,
             tick_row_limit: usize::MAX,
         }
+    }
+
+    /// The row of `failed` goes in front of everything the drive collects.
+    pub(crate) fn behind_failure(failed: FailedAction) -> Self {
+        Self {
+            failed: Some(failed),
+            ..Self::new()
+        }
+    }
+
+    pub(crate) fn take_failure(&mut self) -> Option<FailedAction> {
+        self.failed.take()
     }
 
     /// Caps the rows one drive tick may add, so the drive loop stops before a
@@ -174,6 +197,7 @@ impl EvidenceCollector {
         core::mem::take(&mut self.events)
     }
 
+    /// The rows of the drive. The failure in front of them is not one.
     #[must_use]
     pub fn len(&self) -> usize {
         self.events.len()
@@ -181,7 +205,7 @@ impl EvidenceCollector {
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.events.is_empty()
+        self.events.is_empty() && self.failed.is_none()
     }
 
     #[must_use]
