@@ -775,6 +775,11 @@ PROPERTY EveryCommandedRunEnds
 CHECK_DEADLOCK FALSE
 CFG
 
+check_model RunSlots 3391 226 vb_runtime/tests/fixtures/run_slots.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS CheckoutExclusive CheckinLocal Publication RemovalLocal
+CFG
+
 check_model RunLifetime 356 276 vb_runtime/tests/fixtures/run_lifetime.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK OnlyAfterTheDeadline FailsOnce NoRunIsLost QuotaFollowsTheRun
@@ -957,6 +962,10 @@ check_mutant HandlerSchedule FailsOnlyOutOfRoom 'a restart after a resume does n
     "s/^Drive == \/\\\\ Owed .*/Drive == \/\\\\ Owed \/\\\\ up' = TRUE \/\\\\ reply' = \"Ok\" \/\\\\ IF ~up \/\\\\ Times(\"refuse\") = 2 THEN held' = FALSE \/\\\\ ended' = \"Failed\" \/\\\\ rows' = [rows EXCEPT !.failed = 1] ELSE held' = TRUE \/\\\\ rows' = Handed \/\\\\ ended' = ended/"
 check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
     's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
+check_mutant RunSlots CheckoutExclusive 'replace the owner at capacity' 's/IF held = 0 THEN r ELSE held/r/'
+check_mutant RunSlots CheckinLocal 'clear the other checkout' 's/IF held = r THEN 0 ELSE held/0/'
+check_mutant RunSlots Publication 'publish after refusal' 's/IF result < 4 THEN v ELSE value/v/'
+check_mutant RunSlots RemovalLocal 'remove a different key' 's/IF key = r THEN 0 ELSE key/0/'
 check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
     "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
 check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \
