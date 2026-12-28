@@ -118,7 +118,7 @@ where
         exit_code,
         signal,
         timed_out,
-        output: read_output_tail(log)?,
+        output: read_output(log)?,
     })
 }
 
@@ -163,6 +163,14 @@ fn exit_signal(status: ExitStatus) -> Option<i32> {
 #[cfg(not(unix))]
 fn exit_signal(_status: ExitStatus) -> Option<i32> {
     None
+}
+
+fn read_output(log: &Path) -> Result<String, String> {
+    let mut file = File::open(log).map_err(|err| format!("{}: {err}", log.display()))?;
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)
+        .map_err(|err| format!("{}: {err}", log.display()))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn read_output_tail(log: &Path) -> Result<String, String> {
