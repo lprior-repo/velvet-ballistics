@@ -43,6 +43,7 @@ pub mod journal;
 #[cfg(all(kani, feature = "legacy-kani"))]
 #[path = "verification/kani/kani_codec.rs"]
 pub mod kani_codec;
+mod payload_bound;
 pub mod retry_timer;
 
 #[cfg(all(kani, feature = "legacy-kani"))]

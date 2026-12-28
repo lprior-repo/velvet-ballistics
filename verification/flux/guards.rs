@@ -62,3 +62,6 @@ mod push_limit;
 
 #[path = "../../crates/vb_storage/src/status_byte.rs"]
 mod status_byte;
+
+#[path = "../../crates/vb_storage/src/payload_bound.rs"]
+mod payload_bound;

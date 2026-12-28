@@ -45,7 +45,7 @@ pub fn decode_record_header(
             found: decoded.header_len,
         });
     }
-    if decoded.payload_len > max_payload_len {
+    if !crate::payload_bound::fits_payload(decoded.payload_len, max_payload_len) {
         return Err(JournalError::PayloadTooLarge {
             len: decoded.payload_len,
             max: max_payload_len,

@@ -1234,6 +1234,11 @@ verus_registry:
     verus: verification/verus/parallel_capacity.rs
     production: crates/vb_core/src/frame/parallel_capacity.rs
 
+  - id: PO-VERUS-285
+    description: "Every writable prefix remains readable under a no smaller payload cap"
+    verus: verification/verus/payload_bound.rs
+    production: crates/vb_storage/src/payload_bound.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

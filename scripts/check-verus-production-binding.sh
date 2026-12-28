@@ -160,6 +160,7 @@ pinned=()
 verify_kernel status_byte vb_storage/src/lib.rs vb_storage/src/status_byte.rs status_byte::header_status status_byte::index_status_allowed overlap
 verify_kernel key_guard vb_storage/src/keys/mod.rs vb_storage/src/keys/key_guard.rs key_guard::usable_run valid_batch
 verify_kernel retained_identity vb_storage/src/inputs/mod.rs vb_storage/src/inputs/retained_identity.rs retained_identity::retained compare
+verify_kernel payload_bound vb_storage/src/lib.rs vb_storage/src/payload_bound.rs payload_bound::fits_payload readable_prefix
 verify_kernel digest_binding vb_storage/src/lib.rs vb_storage/src/digest_binding.rs digest_binding::newer digest_binding::candidate digest_binding::bound_artifact newest
 verify_kernel index_identity vb_storage/src/lib.rs vb_storage/src/index_identity.rs index_identity::same_owner index_identity::same_field index_identity::identify consistent_prefix
 verify_kernel trim_scope vb_storage/src/keys/mod.rs vb_storage/src/keys/trim_scope.rs trim_scope::owns_key trim_scope::before_snapshot trim_scope::count_event scan
