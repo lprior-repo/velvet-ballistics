@@ -385,6 +385,18 @@ fn test_catalog_gate_fails_when_scenario_has_no_test_target() {
 }
 
 #[test]
+fn test_catalog_gate_fails_when_executable_target_is_missing() {
+    let mut scenario = valid_bad_scenario("VB-BDD-CATALOG-MISSING-FILE");
+    scenario.executable_evidence_target = Some("crates/workspace_tests/tests/missing.rs");
+    assert_eq!(
+        validate_catalog(&[scenario]),
+        Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
+            scenario_id: "VB-BDD-CATALOG-MISSING-FILE".to_owned(),
+        })
+    );
+}
+
+#[test]
 fn test_catalog_gate_fails_when_follow_up_is_disguised_as_executable_evidence() {
     let scenarios = [Scenario {
         id: "VB-BDD-CATALOG-BAD-EVIDENCE",

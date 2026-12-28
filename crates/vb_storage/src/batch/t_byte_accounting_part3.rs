@@ -24,14 +24,23 @@ fn duplicate_detection_fires_before_count_check() -> crate::test_assertions::Tes
 fn payload_too_large_fires_before_queue_count_check() -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(202);
-    let event = make_event(run, 0);
+    let oversized = vec![0u8; usize::try_from(MAX_JOURNAL_EVENT_PAYLOAD_BYTES)?];
+    let event = JournalEvent::SlotWrittenEvent {
+        run,
+        seq: EventSeq::new(0),
+        slot: SlotIdx::new(0),
+        value: Some(oversized),
+        extra: None,
+        attempt: 1,
+    };
 
     let mut batch = JournalWriteBatch::new(&journal);
     let result = batch.append_event(&event);
     check_condition!(
-        result.is_ok(),
-        "valid event must be accepted, got {result:?}"
+        matches!(result, Err(JournalError::PayloadTooLarge { .. })),
+        "oversized event must be rejected with PayloadTooLarge, got {result:?}"
     );
+    check_assert_eq!(batch.len(), 0, "rejected event must not be staged");
     Ok(())
 }
 
@@ -68,59 +77,6 @@ fn duplicate_and_queue_full_conflict_duplicate_wins() -> crate::test_assertions:
     check_condition!(
         matches!(result, Err(JournalError::DuplicateEvent { .. })),
         "DuplicateEvent must win over other guards, got {result:?}"
-    );
-    Ok(())
-}
-
-#[test]
-fn checked_add_never_panics() {
-    for (a, b) in [
-        (0u64, 0u64),
-        (1, 1),
-        (u64::MAX, 0),
-        (0, u64::MAX),
-        (u64::MAX, 1),
-        (u64::MAX, u64::MAX),
-    ] {
-        let _result = a.checked_add(b);
-    }
-}
-
-#[test]
-fn checked_add_overflow_returns_none() {
-    let result = u64::MAX.checked_add(1u64);
-    assert!(result.is_none(), "u64::MAX + 1 must overflow (return None)");
-}
-
-#[test]
-fn checked_add_normal_returns_some_with_correct_sum() -> crate::test_assertions::TestResult {
-    let result = 100u64.checked_add(200u64);
-    check_condition!(result.is_some(), "100 + 200 must not overflow");
-    let sum = result.ok_or("checked_add must not fail at this magnitude")?;
-    check_assert_eq!(sum, 300u64, "sum must equal 300");
-    Ok(())
-}
-
-#[test]
-fn u64_max_limit_with_large_delta_overflows() {
-    let staged: u64 = u64::MAX;
-    let delta: u64 = 1;
-    let result = staged.checked_add(delta);
-    assert!(result.is_none(), "u64::MAX + 1 must overflow");
-}
-
-#[test]
-fn storage_default_byte_limit_is_nonzero() {
-    let default_limit: u64 = 1_048_576;
-    assert!(default_limit > 0, "default byte limit must be non-zero");
-}
-
-#[test]
-fn default_limit_fits_in_u32() -> crate::test_assertions::TestResult {
-    let limit: u64 = 1_048_576;
-    check_condition!(
-        limit <= u64::from(u32::MAX),
-        "default limit must fit in u32 without truncation"
     );
     Ok(())
 }
