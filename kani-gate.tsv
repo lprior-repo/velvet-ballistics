@@ -539,3 +539,5 @@ vb_validate	verification::kani_step_primitives::step_primitives_contains_togethe
 vb_validate	verification::kani_step_primitives::step_primitives_no_aggregate_harness	38.19	no	default
 vb_validate	verification::kani_step_primitives::step_primitives_no_parallel_harness	108.97	no	default
 vb_yaml	yaml_kani::kani_yaml_error_code::kani_yaml_error_code_registered	560.01	no	default
+vb_core	frame::read_slot_no_panic	49.45	no	default
+vb_core	frame::write_slot_no_panic	58.57	no	default
