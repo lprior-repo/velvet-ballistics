@@ -1264,6 +1264,11 @@ verus_registry:
     verus: verification/verus/retained_identity.rs
     production: crates/vb_storage/src/inputs/retained_identity.rs
 
+  - id: PO-VERUS-209
+    description: "No batch of valid keys contains a zero run identifier, across all read and write families"
+    verus: verification/verus/key_guard.rs
+    production: crates/vb_storage/src/keys/key_guard.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs

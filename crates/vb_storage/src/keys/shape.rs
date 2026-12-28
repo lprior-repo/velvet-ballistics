@@ -63,7 +63,7 @@ pub(crate) fn run_only_key(
 
 #[inline]
 pub(crate) fn require_non_zero_run(run: RunId) -> Result<(), JournalError> {
-    if run.get() == 0 {
+    if !super::key_guard::usable_run(run.get()) {
         return Err(JournalError::InvalidRunId { run });
     }
     Ok(())

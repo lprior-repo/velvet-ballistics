@@ -157,6 +157,7 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel key_guard vb_storage/src/keys/mod.rs vb_storage/src/keys/key_guard.rs key_guard::usable_run valid_batch
 verify_kernel retained_identity vb_storage/src/inputs/mod.rs vb_storage/src/inputs/retained_identity.rs retained_identity::retained compare
 verify_kernel digest_binding vb_storage/src/lib.rs vb_storage/src/digest_binding.rs digest_binding::may_scan digest_binding::candidate digest_binding::bound_artifact first
 verify_kernel index_identity vb_storage/src/lib.rs vb_storage/src/index_identity.rs index_identity::same_owner index_identity::same_field index_identity::identify consistent_prefix

@@ -152,6 +152,7 @@ pub fn encode_key(key: StorageKey) -> Result<Vec<u8>, JournalError> {
 }
 
 mod decode;
+mod key_guard;
 mod shape;
 
 pub use decode::{KeyPrefix, decode_run_event_key, decode_storage_key, try_key_prefix};

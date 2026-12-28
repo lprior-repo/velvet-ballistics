@@ -53,3 +53,6 @@ mod trim_scope;
 
 #[path = "../../crates/vb_storage/src/digest_binding.rs"]
 mod digest_binding;
+
+#[path = "../../crates/vb_storage/src/keys/key_guard.rs"]
+mod key_guard;

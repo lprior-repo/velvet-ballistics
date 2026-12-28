@@ -146,6 +146,8 @@ kernel_mutant() {
 }
 
 # One wrong production body for each proof with a kernel of its own.
+kernel_mutant key_guard vb_storage/src/keys/key_guard.rs \
+    '    run != 0' '    run > 1' 'run one is no longer usable'
 kernel_mutant retained_identity vb_storage/src/inputs/retained_identity.rs \
     'owner != run || !artifact || matches!' 'owner != run || matches!' 'ignore artifact in recovery'
 kernel_mutant retained_identity vb_storage/src/inputs/retained_identity.rs \
@@ -407,6 +409,8 @@ caller_mutant() {
 }
 
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_storage/src/keys/shape.rs 'key_guard::usable_run(run.get())' 'key_guard::usable_run(1)' require_non_zero_run 'zero-run key is emitted'
+caller_mutant vb_storage/src/keys/decode.rs 'let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 10..18)?);' 'let run_val = 1;' decode_storage_key 'status index invents a run'
 caller_mutant vb_storage/src/inputs/owned.rs 'retained(actual.get(), expected.get(),' 'retained(expected.get(), expected.get(),' require_retained_identity 'substitute expected run'
 caller_mutant vb_storage/src/inputs/owned/record.rs 'Read::Direct(record.source_digest() == source)' 'Read::Recovery' decode 'owned inputs bypass source binding'
 caller_mutant vb_storage/src/inputs/owned/record.rs 'Read::Recovery,' 'Read::Direct(false),' decode_without_source 'require unavailable source during recovery'

@@ -142,7 +142,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         }
         KeyPrefix::RunHeader => {
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 1..9)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             Ok(StorageKey::RunHeader {
@@ -151,7 +151,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         }
         KeyPrefix::RunEvent | KeyPrefix::RunSnapshot => {
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 1..9)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             let seq_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 9..17)?);
@@ -170,7 +170,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
             let state = IndexStatusState::from_u8(state_byte);
             let timestamp = u64::from_be_bytes(key_array::<8>(bytes, prefix, 2..10)?);
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 10..18)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             Ok(StorageKey::IndexStatus {
@@ -182,7 +182,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         KeyPrefix::IndexWorkflow => {
             let workflow_val = u32::from_be_bytes(key_array::<4>(bytes, prefix, 1..5)?);
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 5..13)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             Ok(StorageKey::IndexWorkflow {
@@ -193,7 +193,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
         KeyPrefix::IndexAction => {
             let action_val = u16::from_be_bytes(key_array::<2>(bytes, prefix, 1..3)?);
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 3..11)?);
-            if run_val == 0 {
+            if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
             }
             let step_val = u16::from_be_bytes(key_array::<2>(bytes, prefix, 11..13)?);
