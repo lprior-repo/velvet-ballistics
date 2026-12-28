@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel evidence_check vb_storage/src/admission/verification.rs vb_storage/src/admission/verification/evidence_check.rs \
+    evidence_check::supported evidence_check::checksum evidence_check::bindings reconstruct_then_compare recheck_strict
 verify_kernel submission_tag vb_storage/src/admission.rs vb_storage/src/admission/submission_tag.rs \
     submission_tag::current submission_tag::publish classify_then_submit
 verify_kernel policy_layer vb_runtime/src/policy.rs vb_runtime/src/policy/policy_layer.rs \

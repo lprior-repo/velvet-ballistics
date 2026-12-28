@@ -8,6 +8,7 @@ use vb_core::{CompiledWorkflow, RuntimePolicy, WorkflowDigest, WorkflowParts};
 
 pub(crate) const EVIDENCE_VERSION: u16 = 3;
 
+mod evidence_check;
 #[path = "verification/executor_profile.rs"]
 mod executor_profile;
 pub(crate) use executor_profile::ExecutorProfile;
@@ -72,9 +73,10 @@ pub fn verify_accepted_artifact(
         });
     }
     let evidence = checked_evidence_schema(&artifact.verification.evidence)?;
-    if accepted_artifact_digest(artifact)? != artifact.digest
-        || artifact.verification.digest != artifact.digest
-    {
+    if !evidence_check::checksum(
+        accepted_artifact_digest(artifact)? == artifact.digest,
+        artifact.verification.digest == artifact.digest,
+    ) {
         return Err(JournalError::ArtifactChecksumMismatch);
     }
     let (parts, trailing) = postcard::take_from_bytes::<WorkflowParts>(&artifact.ir)
@@ -158,12 +160,13 @@ pub(crate) fn verify_expected_bindings(
     expected: &AcceptedArtifact,
 ) -> Result<(), JournalError> {
     let proof = historical_schema3::expected_proof(actual, expected)?;
-    if actual.source_digest != expected.source_digest
-        || actual.policy_digest != expected.policy_digest
-        || actual.ir != expected.ir
-        || actual.verification != proof
-        || actual.required_capabilities != expected.required_capabilities
-    {
+    if !evidence_check::bindings(
+        actual.source_digest == expected.source_digest,
+        actual.policy_digest == expected.policy_digest,
+        actual.ir == expected.ir,
+        actual.verification == proof,
+        actual.required_capabilities == expected.required_capabilities,
+    ) {
         return Err(JournalError::ArtifactMalformed);
     }
     Ok(())
@@ -175,9 +178,12 @@ fn checked_parts(
     contracts: &[ActionContract],
     profile: &ExecutorProfile<'_>,
 ) -> Result<WorkflowParts, JournalError> {
-    match policy {
-        RuntimePolicy::Relaxed | RuntimePolicy::Journaled | RuntimePolicy::Strict => {}
-        _ => return Err(JournalError::ArtifactMalformed),
+    if !evidence_check::supported(
+        matches!(policy, RuntimePolicy::Relaxed),
+        matches!(policy, RuntimePolicy::Journaled),
+        matches!(policy, RuntimePolicy::Strict),
+    ) {
+        return Err(JournalError::ArtifactMalformed);
     }
     let mut parts = workflow.to_parts();
     let checked = match workflow.ir_profile() {
