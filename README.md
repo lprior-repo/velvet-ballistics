@@ -37,8 +37,6 @@ rm -f "$input"
 
 ## Documentation
 
-- [Architecture contract](velvet-ballistics-MASTER.md) · [Compiled IR and input compatibility](docs/compiled-ir.md) · [Runtime boundaries](docs/runtime-architecture.md)
-- [Build and test](CONTRIBUTING.md) · [Simulation, replay and verification](docs/deterministic-simulation.md) · [Release checklist](RELEASE_CHECKLIST.md)
-- [Changelog](CHANGELOG.md) · [Security reporting](SECURITY.md)
+- [Architecture contract](velvet-ballistics-MASTER.md)
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).

@@ -10,7 +10,7 @@ use std::{
 };
 use tempfile::TempDir;
 
-const BUDGET: &str = include_str!("../../../contracts/perf-budget.yaml");
+const BUDGET: &str = include_str!("fixtures/perf-budget.yaml");
 const METRICS: [(&str, u64); 3] = [
     ("bench_engine_step_once_save_const_single_transition", 3),
     ("ipc_frame_decode", 5),

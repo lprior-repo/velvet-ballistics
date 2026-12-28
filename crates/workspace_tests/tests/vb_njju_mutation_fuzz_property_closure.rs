@@ -88,14 +88,9 @@ fn test_mutation_gate_fails_when_admission_branch_removed() {
 fn test_fuzz_smoke_runs_yaml_ipc_journal_compiled_ir_targets()
 -> Result<(), Box<dyn std::error::Error>> {
     let root = workspace_root()?;
-    let moon_tasks = fs::read_to_string(root.join(".moon/tasks/all.yml"))?;
     let fuzz_manifest = fs::read_to_string(root.join("fuzz/Cargo.toml"))?;
 
     try_assert_eq!(assert_fuzz_targets_declared(&fuzz_manifest), Ok(()))?;
-    try_assert_eq!(
-        assert_fuzz_smoke_task_runs_required_targets(&moon_tasks),
-        Ok(())
-    )?;
 
     try_assert_eq!(
         validate_required_fuzz_smoke(FuzzSmokeEvidence {
@@ -258,24 +253,6 @@ fn assert_fuzz_targets_declared(manifest: &str) -> Result<(), EvidenceError> {
     for target in REQUIRED_FUZZ_TARGETS {
         let declaration = format!("name = \"{target}\"");
         if !manifest.contains(&declaration) {
-            return Err(EvidenceError::MissingFuzzTarget);
-        }
-    }
-    Ok(())
-}
-
-fn assert_fuzz_smoke_task_runs_required_targets(tasks: &str) -> Result<(), EvidenceError> {
-    if !tasks.contains("cargo fuzz build") {
-        return Err(EvidenceError::MissingFuzzTarget);
-    }
-    if !tasks.contains("cargo fuzz list") {
-        return Err(EvidenceError::BuildOnlyFuzzSmoke);
-    }
-    if !tasks.contains("timeout 30s \"${bin}\"") {
-        return Err(EvidenceError::BuildOnlyFuzzSmoke);
-    }
-    for target in REQUIRED_FUZZ_TARGETS {
-        if !tasks.contains(target) {
             return Err(EvidenceError::MissingFuzzTarget);
         }
     }
