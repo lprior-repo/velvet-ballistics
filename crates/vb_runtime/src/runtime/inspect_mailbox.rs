@@ -9,6 +9,7 @@ fn inspect_mailbox_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>>
     let workflow = waiting_workflow()?;
     accept_workflow(&journal, &workflow, &[])?;
     runtime.submit_direct(run, workflow)?;
+    assert!(runtime.tick_all()?);
     let rows = include_str!("../../tests/fixtures/inspect_mailbox.txt");
     assert_eq!(rows.lines().count(), 9);
     for row in rows.lines() {
