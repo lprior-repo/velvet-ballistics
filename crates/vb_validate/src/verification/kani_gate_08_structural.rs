@@ -1,6 +1,7 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
+use crate::gates::gate_08::validate_paths;
 use crate::{ValidationError, gates::validate_gate_08_accessor_path_segments};
 use vb_core::ids::{SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::{AccessorProgram, CompiledNodeKind, PathSegment, WorkflowParts, node};
@@ -95,20 +96,9 @@ fn kani_gate_08_arbitrary_parts_index_sentinel_rejected() {
 #[kani::unwind(17)]
 fn kani_gate_08_full_structure_no_panic() {
     let too_deep: bool = kani::any();
-    let path: Box<[PathSegment]> = if too_deep {
-        Box::new([PathSegment::Index(0); 17])
-    } else {
-        Box::new([PathSegment::Index(0); 16])
-    };
-    let parts = workflow_parts_with_accessors(
-        Box::new([AccessorProgram {
-            root: SlotIdx::ZERO,
-            path,
-        }]),
-        1,
-        kani::any(),
-    );
-    let result = validate_gate_08_accessor_path_segments(&parts);
+    let segments = [PathSegment::Index(0); 17];
+    let path = &segments[..if too_deep { 17 } else { 16 }];
+    let result = validate_paths(std::iter::once((SlotIdx::ZERO, path)), 1, kani::any());
     if too_deep {
         assert!(matches!(
             result,
@@ -121,7 +111,6 @@ fn kani_gate_08_full_structure_no_panic() {
     } else {
         assert!(result.is_ok());
     }
-    std::mem::forget(parts);
 }
 
 #[kani::proof]
@@ -263,68 +252,41 @@ fn kani_gate_08_mixed_accessor_paths() {
     let [idx0, idx1, idx2, idx3, idx4, idx100] =
         [index(), index(), index(), index(), index(), index()];
 
-    let mut parts = workflow_parts_with_accessors(Box::new([]), slot_count, symbols_count);
-    parts.nodes = Box::new([node(
-        StepIdx::ZERO,
-        CompiledNodeKind::Finish {
-            result: SlotIdx::ZERO,
-        },
-        None,
-        None,
-    )]);
-    parts.expressions = Box::new([]);
-    parts.accessors = Box::new([
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([]),
-        },
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([PathSegment::Field(sym0)]),
-        },
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([PathSegment::Index(idx0)]),
-        },
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([
-                PathSegment::Field(sym0),
-                PathSegment::Index(idx0),
-                PathSegment::Field(sym1),
-            ]),
-        },
-        AccessorProgram {
-            root: SlotIdx::new(1),
-            path: Box::new([PathSegment::Index(idx100)]),
-        },
-        AccessorProgram {
-            root: SlotIdx::new(2),
-            path: Box::new([
+    let mixed = [
+        PathSegment::Field(sym0),
+        PathSegment::Index(idx0),
+        PathSegment::Field(sym1),
+    ];
+    let mut paths: [(SlotIdx, &[PathSegment]); 6] = [
+        (SlotIdx::ZERO, &[]),
+        (SlotIdx::ZERO, &[PathSegment::Field(sym0)]),
+        (SlotIdx::ZERO, &[PathSegment::Index(idx0)]),
+        (SlotIdx::ZERO, &mixed),
+        (SlotIdx::new(1), &[PathSegment::Index(idx100)]),
+        (
+            SlotIdx::new(2),
+            &[
                 PathSegment::Index(idx0),
                 PathSegment::Index(idx1),
                 PathSegment::Index(idx2),
                 PathSegment::Index(idx3),
                 PathSegment::Index(idx4),
-            ]),
-        },
-    ]);
-    parts.constants = Box::new([]);
-    parts.entry = StepIdx::ZERO;
-    parts.step_names = Box::new([Box::from("root")]);
-
-    let result = validate_gate_08_accessor_path_segments(&parts);
+            ],
+        ),
+    ];
+    let result = validate_paths(paths.iter().copied(), slot_count, symbols_count);
     kani::assert(result.is_ok(), "mixed accessor paths pass Gate 8");
-    parts.accessors[3].path[1] = PathSegment::Index(u32::MAX);
-    parts.accessors[4].root = SlotIdx::new(slot_count);
+    let mut invalid = mixed;
+    invalid[1] = PathSegment::Index(u32::MAX);
+    paths[3].1 = &invalid;
+    paths[4].0 = SlotIdx::new(slot_count);
     assert!(matches!(
-        validate_gate_08_accessor_path_segments(&parts),
+        validate_paths(paths.iter().copied(), slot_count, symbols_count),
         Err(ValidationError::AccessorPathInvalid {
             accessor_index: 3,
             segment_index: 1
         })
     ));
-    std::mem::forget(parts);
 }
 
 #[kani::proof]
@@ -395,60 +357,31 @@ fn kani_gate_08_many_accessors_varied_depths() {
     let [idx0, idx1, idx2, idx3, idx4, idx100] =
         [index(), index(), index(), index(), index(), index()];
 
-    let mut parts = workflow_parts_with_accessors(Box::new([]), slot_count, symbols_count);
-    parts.nodes = Box::new([node(
-        StepIdx::ZERO,
-        CompiledNodeKind::Finish {
-            result: SlotIdx::ZERO,
-        },
-        None,
-        None,
-    )]);
-    parts.expressions = Box::new([]);
-    parts.accessors = Box::new([
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([]),
-        },
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([PathSegment::Field(sym0)]),
-        },
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([PathSegment::Index(idx0)]),
-        },
-        AccessorProgram {
-            root: SlotIdx::ZERO,
-            path: Box::new([
-                PathSegment::Field(sym0),
-                PathSegment::Index(idx0),
-                PathSegment::Field(sym1),
-            ]),
-        },
-        AccessorProgram {
-            root: SlotIdx::new(1),
-            path: Box::new([PathSegment::Index(idx100)]),
-        },
-        AccessorProgram {
-            root: SlotIdx::new(2),
-            path: Box::new([
+    let mixed = [
+        PathSegment::Field(sym0),
+        PathSegment::Index(idx0),
+        PathSegment::Field(sym1),
+    ];
+    let paths: [(SlotIdx, &[PathSegment]); 6] = [
+        (SlotIdx::ZERO, &[]),
+        (SlotIdx::ZERO, &[PathSegment::Field(sym0)]),
+        (SlotIdx::ZERO, &[PathSegment::Index(idx0)]),
+        (SlotIdx::ZERO, &mixed),
+        (SlotIdx::new(1), &[PathSegment::Index(idx100)]),
+        (
+            SlotIdx::new(2),
+            &[
                 PathSegment::Index(idx0),
                 PathSegment::Index(idx1),
                 PathSegment::Index(idx2),
                 PathSegment::Index(idx3),
                 PathSegment::Index(idx4),
-            ]),
-        },
-    ]);
-    parts.constants = Box::new([]);
-    parts.entry = StepIdx::ZERO;
-    parts.step_names = Box::new([Box::from("root")]);
-
-    let result = validate_gate_08_accessor_path_segments(&parts);
+            ],
+        ),
+    ];
+    let result = validate_paths(paths.iter().copied(), slot_count, symbols_count);
     kani::assert(
         result.is_ok(),
         "many accessors with varied depths pass Gate 8",
     );
-    std::mem::forget(parts);
 }
