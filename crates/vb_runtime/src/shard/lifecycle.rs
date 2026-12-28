@@ -97,6 +97,10 @@ pub(crate) mod tests {
         include!("lifecycle_tests/terminal_commit_model.rs");
     }
     #[cfg(not(kani))]
+    mod drive_commit_model {
+        include!("lifecycle_tests/drive_commit_model.rs");
+    }
+    #[cfg(not(kani))]
     mod terminal_model {
         include!("lifecycle_tests/terminal_model.rs");
     }

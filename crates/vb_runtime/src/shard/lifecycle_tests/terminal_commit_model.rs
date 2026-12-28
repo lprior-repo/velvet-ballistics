@@ -127,7 +127,7 @@ impl RuntimeJournal for FailureJournal {
 
 /// What a refused failure must leave exactly as it was.
 #[derive(Debug, PartialEq)]
-struct Live {
+pub(super) struct Live {
     state: Option<RunState>,
     runtime: Option<RuntimeState>,
     checked_out: bool,
@@ -142,7 +142,7 @@ struct Live {
     withheld: Option<RetryWithheld>,
 }
 
-fn live(shard: &Shard, run: RunId) -> Live {
+pub(super) fn live(shard: &Shard, run: RunId) -> Live {
     Live {
         state: shard.run_state_get(run).cloned(),
         runtime: shard.runtime_state_get(run),
