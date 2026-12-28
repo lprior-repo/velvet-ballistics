@@ -76,11 +76,11 @@ impl WholeWorkflowBudget {
         contract: &ResourceContract,
     ) -> Result<Self, BudgetTraversalError> {
         let node_count = nodes.len();
-        if entry.as_usize() >= node_count {
+        if !super::graph_domain::in_range(entry.as_usize(), node_count) {
             return Err(BudgetTraversalError::EntryOutOfBounds { entry });
         }
 
-        if concurrent::contains_new_nodes(nodes) {
+        if concurrent::contains_new_nodes(nodes.iter()) {
             return concurrent::compute(nodes, entry, contract);
         }
 
@@ -227,16 +227,7 @@ pub(super) fn derive_budget_dimensions(
 pub(super) fn concurrent_peak(
     nodes: &[&crate::workflow::CompiledNode],
 ) -> Result<Option<u64>, BudgetTraversalError> {
-    if !nodes.iter().any(|node| {
-        matches!(
-            node.kind,
-            crate::workflow::CompiledNodeKind::ForEachConcurrentStart { .. }
-                | crate::workflow::CompiledNodeKind::TogetherConcurrentStart { .. }
-                | crate::workflow::CompiledNodeKind::FirstSuccessStart { .. }
-                | crate::workflow::CompiledNodeKind::ConcurrentLaneEnd { .. }
-                | crate::workflow::CompiledNodeKind::ConcurrentGroupJoin { .. }
-        )
-    }) {
+    if !concurrent::contains_new_nodes(nodes.iter().copied()) {
         return Ok(None);
     }
     let graph: Vec<_> = nodes.iter().map(|node| (*node).clone()).collect();

@@ -119,6 +119,7 @@ impl From<WorkflowError> for BudgetError {
     }
 }
 
+mod graph_domain;
 mod action_passes;
 mod aggregate;
 mod aggregate_validate;

@@ -1119,6 +1119,11 @@ verus_registry:
     verus: verification/verus/budget_bounds.rs
     production: crates/vb_core/src/budget/budget_bounds.rs
 
+  - id: PO-VERUS-271
+    description: "Appending nodes preserves valid entries and adding gathers preserves composition at fixed enclosure."
+    verus: verification/verus/graph_domain.rs
+    production: crates/vb_core/src/budget/graph_domain.rs
+
   - id: PO-VERUS-097
     description: "Any number of restarts keeps the deadline of a timed wait or ask, at most one millisecond late, and never beyond one full length"
     verus: verification/verus/await_deadline.rs

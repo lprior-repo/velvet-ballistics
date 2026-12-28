@@ -44,3 +44,6 @@ mod run_table;
 
 #[path = "../../crates/vb_core/src/budget/budget_bounds.rs"]
 mod budget_bounds;
+
+#[path = "../../crates/vb_core/src/budget/graph_domain.rs"]
+mod graph_domain;

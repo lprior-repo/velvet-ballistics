@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel graph_domain vb_core/src/budget.rs vb_core/src/budget/graph_domain.rs \
+    graph_domain::in_range graph_domain::compose_gathers append_node
 verify_kernel budget_bounds vb_core/src/budget.rs vb_core/src/budget/budget_bounds.rs \
     budget_bounds::within budget_bounds::positive tighten two_ceilings
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \

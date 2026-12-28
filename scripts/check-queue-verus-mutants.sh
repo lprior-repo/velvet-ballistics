@@ -150,6 +150,8 @@ kernel_mutant budget_bounds vb_core/src/budget/budget_bounds.rs \
     'used != 0 && within(used, cap)' 'within(used, cap)' 'allows zero'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
+kernel_mutant graph_domain vb_core/src/budget/graph_domain.rs \
+    '    entry < count' '    entry <= count' 'accept end index'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
     'AcceptOutcome::Failed => AcceptStep::Later' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
 kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
@@ -385,6 +387,8 @@ caller_mutant() {
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/budget.rs \
     '        budget.max_step_budget_per_tick,' '        1,' validate_step_ceilings 'ignores step count'
+caller_mutant vb_core/src/budget/compute.rs \
+    'graph_domain::in_range(entry.as_usize(), node_count)' 'graph_domain::in_range(0, node_count)' compute_budget_local 'skip entry check'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'
