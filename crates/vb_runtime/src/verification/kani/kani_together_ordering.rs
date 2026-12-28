@@ -1,7 +1,7 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-use crate::primitives::together::{together_branch, together_join, together_start};
+use crate::primitives::together::{join_with_result, together_branch, together_start};
 use std::mem::ManuallyDrop;
 use vb_core::EngineSignal;
 use vb_core::frame::RunFrame;
@@ -74,10 +74,9 @@ fn kani_together_branch_first_branch() {
     assert_eq!(run.pc(), entry);
 }
 
-// Together these two proofs cover every pair of u16 counters with the same
-// two accumulated results. RunFrame uses eager ok_or, so even success
-// compares the 27-byte overflow label and the 28-byte underflow label.
-// Count the final memcmp exit check as well.
+// Together these two proofs cover every pair of u16 counters. The join
+// control path consumes a list handle, not the contents of the list arena.
+// The underflow label needs 28 bytes plus the memcmp exit guard.
 #[kani::proof]
 #[kani::unwind(29)]
 fn kani_together_join_pif_reduction() {
@@ -101,31 +100,38 @@ fn kani_together_join_underflow_preserves_state() {
 
 fn check_join(count: u16, in_flight: u16) {
     let mut run = frame();
-    // Keep the list and result alive until proof exit. No destructor claim.
-    let mut store = ManuallyDrop::new(ValueStore::new());
     assert!(ManuallyDrop::new(run.add_parallel_in_flight(in_flight)).is_ok());
-    let Ok(list) = store.insert_list(Box::from([SlotValue::I64(1), SlotValue::I64(2)])) else {
-        panic!("two results")
-    };
+    let list = vb_core::ListId::new(kani::any());
+    let joined = SlotValue::List(vb_core::ListId::new(kani::any()));
     let acc = SlotIdx::new(0);
     let out = SlotIdx::new(1);
     assert!(ManuallyDrop::new(run.write_slot(acc, SlotValue::List(list))).is_ok());
     assert!(ManuallyDrop::new(run.write_slot(out, SlotValue::I64(99))).is_ok());
     let next = StepIdx::new(9);
-    let result = ManuallyDrop::new(together_join(
+    let mut collected = false;
+    let result = ManuallyDrop::new(join_with_result(
         &mut run,
-        &mut store,
         BranchCount::new(count),
-        acc,
         Some(out),
         Some(next),
         StepIdx::new(8),
+        |frame, slot| {
+            assert_eq!(slot, out);
+            assert_eq!(frame.parallel_in_flight(), in_flight);
+            assert!(matches!(frame.read_slot(acc), Ok(SlotValue::List(id)) if *id == list));
+            collected = true;
+            Ok((joined, vb_core::Taint::Clean))
+        },
     ));
     if count > in_flight {
+        assert!(!collected);
+        assert!(matches!(run.read_slot(out), Ok(SlotValue::I64(99))));
         assert!(result.is_err());
         assert_eq!(run.parallel_in_flight(), in_flight);
         assert_eq!(run.pc(), StepIdx::ZERO);
     } else {
+        assert!(collected);
+        assert!(matches!(run.read_slot(out), Ok(value) if *value == joined));
         assert!(matches!(&*result, Ok(EngineSignal::Continue)));
         assert_eq!(run.pc(), next);
         assert_eq!(run.parallel_in_flight(), in_flight - count);

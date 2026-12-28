@@ -102,7 +102,21 @@ pub fn together_join(
     next: Option<StepIdx>,
     step: StepIdx,
 ) -> Result<vb_core::EngineSignal, EngineError> {
-    let branch_count = branch_count.into();
+    join_with_result(run, branch_count.into(), output, next, step, |run, out| {
+        collect_join_result(run, store, accumulator, out)
+    })
+}
+
+// The accumulator may allocate and mutate slots. Only invoke it after all
+// control checks, and release lanes only after the output write succeeds.
+pub(crate) fn join_with_result(
+    run: &mut RunFrame,
+    branch_count: BranchCount,
+    output: Option<SlotIdx>,
+    next: Option<StepIdx>,
+    step: StepIdx,
+    collect: impl FnOnce(&mut RunFrame, SlotIdx) -> Result<(SlotValue, vb_core::Taint), EngineError>,
+) -> Result<vb_core::EngineSignal, EngineError> {
     let out = require_output(output, step)?;
     let target = require_next_step(run, next, step)?;
     let count = branch_count.get();
@@ -112,7 +126,7 @@ pub fn together_join(
         });
     }
     preflight_slot_writes(run, &[out], target)?;
-    let (final_list, combined_taint) = collect_join_result(run, store, accumulator, out)?;
+    let (final_list, combined_taint) = collect(run, out)?;
     run.write_slot_with_taint(out, final_list, combined_taint)?;
     run.sub_parallel_in_flight(count)?;
     jump_to(run, target)
