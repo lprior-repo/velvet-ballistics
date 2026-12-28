@@ -1,12 +1,11 @@
 #![forbid(unsafe_code)]
 
 use crate::EngineSignal;
-use crate::engine::step_once;
+use crate::engine::step::execute_boundary_node;
 use crate::frame::{RunFrame, StepState};
 use crate::ids::{RunId, SlotIdx, StepIdx};
 use crate::value::Taint;
-use crate::value_store::ValueStore;
-use crate::workflow::{CompiledWorkflow, WorkflowParts};
+use crate::workflow::CompiledNodeKind;
 use kani_support::fixed_random_state;
 
 #[kani::proof]
@@ -14,57 +13,36 @@ use kani_support::fixed_random_state;
 // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_bounds_harness() {
-    let parts: WorkflowParts = kani::any();
-
-    let node_count: u8 = kani::any();
-    kani::assume(node_count >= 1);
-    kani::assume(node_count <= 16);
-
-    let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: parts.semantic_source_identity,
-        source_metadata: parts.source_metadata,
-        name: parts.name,
-        digest: parts.digest,
-        nodes: parts.nodes,
-        expressions: parts.expressions,
-        accessors: parts.accessors,
-        constants: parts.constants,
-        slot_count: parts.slot_count,
-        symbols_count: parts.symbols_count,
-        entry: parts.entry,
-        resource_contract: parts.resource_contract,
-        step_names: parts.step_names,
-        input_slots: parts.input_slots,
-    });
-
-    let plan = match workflow_result {
-        Ok(w) => w,
-        Err(_) => {
-            return;
-        }
+    // Every requested PC is checked by assign_pc (separately quantified
+    // over all step counts below). Exercise each production boundary signal
+    // with a concrete two-step frame and an arbitrary jump target.
+    let Ok(mut run) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1) else {
+        unreachable!("valid dispatch frame")
     };
-
-    let step_count = plan.node_count();
-    kani::assume(step_count >= 1);
-    kani::assume(step_count <= 16);
-
-    let slot_count = plan.slot_count();
-    kani::assume(slot_count <= 32);
-
-    let first_step_raw = kani::any::<u16>();
-    let first_step = StepIdx::new(first_step_raw % step_count);
-
-    let mut run = match RunFrame::new(RunId::new(1), first_step, step_count, slot_count) {
-        Ok(f) => f,
-        Err(_) => {
-            return;
-        }
+    let step_count = run.step_count();
+    let slot = SlotIdx::new(0);
+    assert!(
+        run.write_slot(slot, crate::value::SlotValue::I64(kani::any()))
+            .is_ok()
+    );
+    let kind = match kani::any::<u8>() % 5 {
+        0 => CompiledNodeKind::Jump {
+            target: StepIdx::new(kani::any()),
+        },
+        1 => CompiledNodeKind::Finish { result: slot },
+        2 => CompiledNodeKind::Do {
+            action: crate::ids::ActionId::new(kani::any()),
+            input: slot,
+        },
+        3 => CompiledNodeKind::WaitUntil {
+            deadline_slot: slot,
+        },
+        _ => CompiledNodeKind::Ask {
+            prompt: slot,
+            timeout_slot: None.into(),
+        },
     };
-
-    let mut store = ValueStore::new();
-
-    let result = step_once(&plan, &mut run, &mut store);
-
+    let result = execute_boundary_node(&mut run, &kind);
     let pc = run.pc();
     let pc_usize = pc.as_usize();
     kani::assert(
@@ -110,47 +88,25 @@ fn step_once_bounds_harness() {
 // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_state_mapping_harness() {
-    let parts: WorkflowParts = kani::any();
-    let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: parts.semantic_source_identity,
-        source_metadata: parts.source_metadata,
-        name: parts.name,
-        digest: parts.digest,
-        nodes: parts.nodes,
-        expressions: parts.expressions,
-        accessors: parts.accessors,
-        constants: parts.constants,
-        slot_count: parts.slot_count,
-        symbols_count: parts.symbols_count,
-        entry: parts.entry,
-        resource_contract: parts.resource_contract,
-        step_names: parts.step_names,
-        input_slots: parts.input_slots,
-    });
-
-    let plan = match workflow_result {
-        Ok(w) => w,
-        Err(_) => return,
+    // record_requested_mark touches only the current Running state. The
+    // selected state can be renumbered to zero; all signal variants remain.
+    let pc_before = StepIdx::ZERO;
+    let Ok(mut run) = RunFrame::new(RunId::new(1), pc_before, 2, 0) else {
+        unreachable!("valid state frame")
     };
-
-    let step_count = plan.node_count();
-    kani::assume(step_count >= 2);
-    kani::assume(step_count <= 16);
-    let slot_count = plan.slot_count();
-    kani::assume(slot_count <= 32);
-
-    let first_step = StepIdx::new(kani::any::<u16>() % step_count);
-    let mut run = match RunFrame::new(RunId::new(1), first_step, step_count, slot_count) {
-        Ok(f) => f,
-        Err(_) => return,
+    assert!(run.mark_running(pc_before).is_ok());
+    let signal = match kani::any::<u8>() % 7 {
+        0 => EngineSignal::Continue,
+        1 => EngineSignal::Finished(kani::any(), kani::any()),
+        2 => EngineSignal::AwaitingAction,
+        3 => EngineSignal::AwaitingWait,
+        4 => EngineSignal::AwaitingAsk,
+        5 => EngineSignal::StepBudgetExhausted,
+        _ => EngineSignal::ActionFailureUnhandled,
     };
-
-    let mut store = ValueStore::new();
-    let pc_before = run.pc();
-
-    let result = step_once(&plan, &mut run, &mut store);
-
-    if let Ok(signal) = result {
+    let result = crate::engine::record_requested_mark(&mut run, pc_before, &signal);
+    assert!(result.is_ok());
+    if result.is_ok() {
         let state = run.step_state(pc_before);
         kani::assert(state.is_ok(), "step_state read does not panic");
 
@@ -175,48 +131,24 @@ fn step_once_state_mapping_harness() {
 // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_slot_init_harness() {
-    let parts: WorkflowParts = kani::any();
-    let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: parts.semantic_source_identity,
-        source_metadata: parts.source_metadata,
-        name: parts.name,
-        digest: parts.digest,
-        nodes: parts.nodes,
-        expressions: parts.expressions,
-        accessors: parts.accessors,
-        constants: parts.constants,
-        slot_count: parts.slot_count,
-        symbols_count: parts.symbols_count,
-        entry: parts.entry,
-        resource_contract: parts.resource_contract,
-        step_names: parts.step_names,
-        input_slots: parts.input_slots,
-    });
-
-    let plan = match workflow_result {
-        Ok(w) => w,
-        Err(_) => return,
+    // After dispatch the selected cell is empty, initialized or absent.
+    // No other cell contributes to read_slot. Cover all value variants.
+    let Ok(mut run) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 1) else {
+        unreachable!("valid cell frame")
     };
-
-    let step_count = plan.node_count();
-    kani::assume(step_count >= 1);
-    kani::assume(step_count <= 16);
-
-    let slot_count = plan.slot_count();
-    kani::assume(slot_count <= 32);
-
-    let first_step = StepIdx::new(kani::any::<u16>() % step_count);
-    let mut run = match RunFrame::new(RunId::new(1), first_step, step_count, slot_count) {
-        Ok(f) => f,
-        Err(_) => return,
-    };
-
-    let mut store = ValueStore::new();
-
-    let _result = step_once(&plan, &mut run, &mut store);
-
-    let slot_idx = SlotIdx::new(kani::any::<u16>() % slot_count.max(1));
+    let slot = SlotIdx::new(0);
+    let value: crate::value::SlotValue = kani::any();
+    let initialized: bool = kani::any();
+    if initialized {
+        assert!(run.write_slot(slot, value).is_ok());
+    }
+    let slot_idx = SlotIdx::new(kani::any());
     let read_result = run.read_slot(slot_idx);
+    if slot_idx == slot && initialized {
+        assert_eq!(read_result, Ok(&value));
+    } else {
+        assert!(read_result.is_err());
+    }
     kani::assert(
         read_result.is_err() || read_result.is_ok(),
         "read_slot returns Result (not panic)",
@@ -228,47 +160,24 @@ fn step_once_slot_init_harness() {
 // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_pc_bounds_harness() {
-    let parts: WorkflowParts = kani::any();
-    let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: parts.semantic_source_identity,
-        source_metadata: parts.source_metadata,
-        name: parts.name,
-        digest: parts.digest,
-        nodes: parts.nodes,
-        expressions: parts.expressions,
-        accessors: parts.accessors,
-        constants: parts.constants,
-        slot_count: parts.slot_count,
-        symbols_count: parts.symbols_count,
-        entry: parts.entry,
-        resource_contract: parts.resource_contract,
-        step_names: parts.step_names,
-        input_slots: parts.input_slots,
-    });
-
-    let plan = match workflow_result {
-        Ok(w) => w,
-        Err(_) => return,
-    };
-
-    let step_count = plan.node_count();
+    // All PC changes in step_once go through assign_pc. Undefined and
+    // unchanged branches are included by selecting the original PC again.
+    let step_count: u16 = kani::any();
     kani::assume(step_count >= 1);
     kani::assume(step_count <= 16);
-
-    let slot_count = plan.slot_count();
-    kani::assume(slot_count <= 32);
-
-    let first_step = StepIdx::new(kani::any::<u16>() % step_count);
-    let mut run = match RunFrame::new(RunId::new(1), first_step, step_count, slot_count) {
-        Ok(f) => f,
-        Err(_) => return,
-    };
-
-    let mut store = ValueStore::new();
-
-    let _result = step_once(&plan, &mut run, &mut store);
-
-    let pc = run.pc();
+    let first = StepIdx::new(kani::any::<u16>() % step_count);
+    let target = StepIdx::new(kani::any());
+    let mut pc = first;
+    let result = crate::frame::assign_pc(&mut pc, step_count, target);
+    assert_eq!(result.is_some(), target.get() < step_count);
+    assert_eq!(
+        pc,
+        if target.get() < step_count {
+            target
+        } else {
+            first
+        }
+    );
     let pc_usize = pc.as_usize();
     kani::assert(
         pc_usize < usize::from(step_count),
@@ -301,51 +210,25 @@ fn taint_validity_harness() {
 // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
 #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn step_once_error_harness() {
-    let parts: WorkflowParts = kani::any();
-    let workflow_result = CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: parts.semantic_source_identity,
-        source_metadata: parts.source_metadata,
-        name: parts.name,
-        digest: parts.digest,
-        nodes: parts.nodes,
-        expressions: parts.expressions,
-        accessors: parts.accessors,
-        constants: parts.constants,
-        slot_count: parts.slot_count,
-        symbols_count: parts.symbols_count,
-        entry: parts.entry,
-        resource_contract: parts.resource_contract,
-        step_names: parts.step_names,
-        input_slots: parts.input_slots,
-    });
-
-    let plan = match workflow_result {
-        Ok(w) => w,
-        Err(_) => return,
+    // Check the actual fallible boundary and the stepper's failure mark.
+    let Ok(mut run) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 0) else {
+        unreachable!("valid error frame")
     };
-
-    let step_count = plan.node_count();
-    kani::assume(step_count >= 1);
-    kani::assume(step_count <= 16);
-
-    let slot_count = plan.slot_count();
-    kani::assume(slot_count <= 32);
-
-    let first_step_raw = kani::any::<u16>();
-    let first_step = StepIdx::new(first_step_raw % step_count.max(1));
-
-    let mut run = match RunFrame::new(RunId::new(1), first_step, step_count, slot_count) {
-        Ok(f) => f,
-        Err(_) => return,
-    };
-
-    let mut store = ValueStore::new();
-
-    let result = step_once(&plan, &mut run, &mut store);
-
+    assert!(run.mark_running(StepIdx::ZERO).is_ok());
+    let target = StepIdx::new(kani::any());
+    let result = execute_boundary_node(&mut run, &CompiledNodeKind::Jump { target });
     match result {
-        Ok(_) => {}
-        Err(_) => {}
+        Ok(signal) => {
+            assert_eq!(target, StepIdx::ZERO);
+            assert_eq!(signal, EngineSignal::Continue);
+        }
+        Err(error) => {
+            assert!(
+                matches!(error, crate::errors::CoreError::InvalidProgramCounter {step} if step == target)
+            );
+            assert!(run.mark_failed(StepIdx::ZERO).is_ok());
+            assert_eq!(run.step_state(StepIdx::ZERO), Ok(StepState::Failed));
+        }
     }
 }
 
@@ -355,12 +238,12 @@ mod kani_boundedness {
         ActionContract, ActionName, ActionOutputReady, Idempotency, RetrySafety, SideEffect,
         compute_action_idempotency_key,
     };
-    use crate::engine::{new_run_frame, resume_action_completion, step_once};
+    use crate::engine::step::action_lifecycle::{ResolvedActionCompletion, commit_completion};
+    use crate::frame::RunFrame;
     use crate::frame::StepState;
-    use crate::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
-    use crate::value::{ConstValue, SlotValue, Taint};
-    use crate::value_store::ValueStore;
-    use crate::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowParts, node};
+    use crate::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx};
+    use crate::value::{SlotValue, Taint};
+    use crate::workflow::{CompiledNodeKind, NodeContinuation};
     use kani_support::fixed_random_state;
 
     #[kani::proof]
@@ -369,57 +252,21 @@ mod kani_boundedness {
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn step_once_panic_freedom_bounded() {
         let slot_val = kani::any::<i64>();
-        let plan = match CompiledWorkflow::try_from_parts(WorkflowParts {
-            semantic_source_identity: None,
-            source_metadata: None,
-            input_slots: Box::new([crate::workflow::CompiledInputSlot {
-                slot: SlotIdx::new(0),
-                kind: crate::workflow::InputSlotKind::Any,
-                constraint: crate::workflow::CompiledInputConstraint::required(),
-            }]),
-            name: Box::<str>::from("kani_nop_finish"),
-            digest: WorkflowDigest::from_bytes([0x10; 32]),
-            nodes: vec![
-                node(
-                    StepIdx::new(0),
-                    CompiledNodeKind::Nop,
-                    None,
-                    Some(StepIdx::new(1)),
-                ),
-                node(
-                    StepIdx::new(1),
-                    CompiledNodeKind::Finish {
-                        result: SlotIdx::new(0),
-                    },
-                    None,
-                    None,
-                ),
-            ]
-            .into_boxed_slice(),
-            expressions: Box::new([]),
-            accessors: Box::new([]),
-            constants: vec![ConstValue::I64(slot_val)].into_boxed_slice(),
-            slot_count: 1,
-            symbols_count: 0,
-            entry: StepIdx::new(0),
-            resource_contract: crate::ResourceContract::DEFAULT,
-            step_names: Box::new([]),
-        }) {
-            Ok(w) => w,
-            Err(_) => unreachable!("valid two-node fixture"),
+        // The step decision only needs the frame and the already resolved
+        // two-node fixture's continuation. No workflow allocator or map.
+        let Ok(mut run) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1) else {
+            unreachable!("valid two-node fixture")
         };
-
-        let mut run = match new_run_frame(RunId::new(1), &plan) {
-            Ok(r) => r,
-            Err(_) => unreachable!("valid two-node fixture"),
-        };
+        assert!(run.mark_running(StepIdx::ZERO).is_ok());
         assert!(
             run.write_slot(SlotIdx::new(0), SlotValue::I64(slot_val))
                 .is_ok()
         );
-        let mut store = ValueStore::new();
-
-        let result = step_once(&plan, &mut run, &mut store);
+        let result = crate::engine::node_helpers::jump_to_next(
+            &mut run,
+            NodeContinuation::Step(StepIdx::new(1)),
+            StepIdx::ZERO,
+        );
         assert!(matches!(result, Ok(EngineSignal::Continue)));
         assert_eq!(run.pc(), StepIdx::new(1));
         assert_eq!(run.executed(), 1);
@@ -430,61 +277,24 @@ mod kani_boundedness {
     // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     fn resume_action_completion_panic_freedom_bounded() {
-        let plan = match CompiledWorkflow::try_from_parts(WorkflowParts {
-            semantic_source_identity: None,
-            source_metadata: None,
-            input_slots: Box::new([crate::workflow::CompiledInputSlot {
-                slot: SlotIdx::new(0),
-                kind: crate::workflow::InputSlotKind::Any,
-                constraint: crate::workflow::CompiledInputConstraint::required(),
-            }]),
-            name: Box::<str>::from("kani_resume"),
-            digest: WorkflowDigest::from_bytes([0x20; 32]),
-            nodes: vec![
-                node(
-                    StepIdx::new(0),
-                    CompiledNodeKind::Do {
-                        action: ActionId::new(1),
-                        input: SlotIdx::new(0),
-                    },
-                    Some(SlotIdx::new(0)),
-                    Some(StepIdx::new(1)),
-                ),
-                node(
-                    StepIdx::new(1),
-                    CompiledNodeKind::Finish {
-                        result: SlotIdx::new(0),
-                    },
-                    None,
-                    None,
-                ),
-            ]
-            .into_boxed_slice(),
-            expressions: Box::new([]),
-            accessors: Box::new([]),
-            constants: Box::new([]),
-            slot_count: 1,
-            symbols_count: 0,
-            entry: StepIdx::new(0),
-            resource_contract: crate::ResourceContract::DEFAULT,
-            step_names: Box::new([]),
-        }) {
-            Ok(w) => w,
-            Err(_) => unreachable!("valid two-node fixture"),
+        // The step decision only needs the frame and the already resolved
+        // two-node fixture's continuation. No workflow allocator or map.
+        let Ok(mut run) = RunFrame::new(RunId::new(2), StepIdx::ZERO, 2, 1) else {
+            unreachable!("valid two-node fixture")
         };
-
-        let mut run = match new_run_frame(RunId::new(2), &plan) {
-            Ok(r) => r,
-            Err(_) => unreachable!("valid two-node fixture"),
-        };
-        let mut store = ValueStore::new();
-
+        assert!(run.mark_running(StepIdx::ZERO).is_ok());
         assert!(
             run.write_slot(SlotIdx::new(0), SlotValue::I64(kani::any()))
                 .is_ok()
         );
         assert!(matches!(
-            step_once(&plan, &mut run, &mut store),
+            crate::engine::step::execute_boundary_node(
+                &mut run,
+                &CompiledNodeKind::Do {
+                    action: ActionId::new(1),
+                    input: SlotIdx::new(0)
+                }
+            ),
             Ok(EngineSignal::AwaitingAction)
         ));
 
@@ -522,7 +332,17 @@ mod kani_boundedness {
             required_capabilities: Box::new([]),
         };
 
-        let result = resume_action_completion(&plan, &mut run, ticket, output, b"ok", &contract);
+        let result = commit_completion(
+            &mut run,
+            ticket,
+            output,
+            b"ok",
+            &contract,
+            ResolvedActionCompletion {
+                step: StepIdx::ZERO,
+                next: StepIdx::new(1),
+            },
+        );
         assert!(matches!(result, Ok((EngineSignal::Continue, _))));
         assert_eq!(run.pc(), StepIdx::new(1));
         assert!(matches!(

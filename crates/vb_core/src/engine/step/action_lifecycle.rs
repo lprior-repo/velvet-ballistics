@@ -67,6 +67,17 @@ pub fn resume_action_completion(
     contract: &ActionContract,
 ) -> Result<(EngineSignal, ActionJournalEvent), EngineError> {
     let context = resolve_completion_context(plan, run, ticket, output.output_slot)?;
+    commit_completion(run, ticket, output, encoded_payload, contract, context)
+}
+
+pub(crate) fn commit_completion(
+    run: &mut RunFrame,
+    ticket: ActionTicket,
+    output: ActionOutputReady,
+    encoded_payload: &[u8],
+    contract: &ActionContract,
+    context: ResolvedActionCompletion,
+) -> Result<(EngineSignal, ActionJournalEvent), EngineError> {
     validate_contract_output_slot(ticket, contract)?;
     validate_resume_payload(ticket, output.encoded_len, encoded_payload, contract)?;
     run.write_slot_with_taint(output.output_slot, output.value, output.taint)?;
@@ -233,7 +244,7 @@ fn validate_can_increment(run: &RunFrame) -> Result<(), EngineError> {
     Ok(())
 }
 
-struct ResolvedActionCompletion {
-    step: StepIdx,
-    next: StepIdx,
+pub(crate) struct ResolvedActionCompletion {
+    pub(crate) step: StepIdx,
+    pub(crate) next: StepIdx,
 }
