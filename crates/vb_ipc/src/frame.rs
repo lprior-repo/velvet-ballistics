@@ -83,7 +83,7 @@ pub fn validate_frame_bounds(
             actual: header.payload_len,
         });
     };
-    if payload_len > max_payload.get() {
+    if !crate::frame_size::admitted(payload_len, max_payload.get()) {
         return Err(IpcError::PayloadTooLarge {
             actual: payload_len,
             limit: max_payload.get(),

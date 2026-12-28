@@ -52,11 +52,6 @@ impl IdempotencyTracker {
         self.completed.len()
     }
 
-    #[must_use]
-    pub fn mark_dispatched(&self, ticket: &ActionTicket) -> bool {
-        !self.completed.contains_key(&ticket.idempotency_key)
-    }
-
     pub fn mark_completed(&mut self, ticket: &ActionTicket) -> Result<(), ActionError> {
         if self.completed.contains_key(&ticket.idempotency_key) {
             return Err(ActionError::CompletionAlreadyRecorded);
@@ -84,11 +79,6 @@ impl IdempotencyTracker {
 
     #[must_use]
     pub fn is_completed(&self, ticket: &ActionTicket) -> bool {
-        self.completed.contains_key(&ticket.idempotency_key)
-    }
-
-    #[must_use]
-    pub fn is_duplicate_completion(&self, ticket: &ActionTicket) -> bool {
         self.completed.contains_key(&ticket.idempotency_key)
     }
 

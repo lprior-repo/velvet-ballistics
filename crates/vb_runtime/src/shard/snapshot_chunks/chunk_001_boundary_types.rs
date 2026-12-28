@@ -127,11 +127,6 @@ pub struct ShardPendingBoundarySnapshot {
 
 impl ShardPendingBoundarySnapshot {
     #[must_use]
-    pub const fn shard_id(&self) -> u32 {
-        self.shard_id
-    }
-
-    #[must_use]
     pub const fn command_queue_depth(&self) -> usize {
         self.command_queue_depth
     }

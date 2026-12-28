@@ -28,7 +28,7 @@ pub(crate) mod prelude {
     pub(crate) use crate::io_helpers::unique_doctor_run_id;
     pub(crate) use crate::output::{
         json_error, json_out_exit, output_error_exit, write_contract_error_json,
-        write_failure_message, write_json_pretty_stdout,
+        write_failure_message, write_stdout_line_checked,
     };
     pub(crate) use crate::run::report_compiled_ir_store_error;
     pub(crate) use crate::run_compiled::{

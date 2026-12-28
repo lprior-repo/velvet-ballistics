@@ -45,6 +45,7 @@ fn narrow(value: u64) -> Result<u32, BudgetTraversalError> {
 fn apply_metrics(b: &mut WholeWorkflowBudget, m: &Metrics) -> Result<(), BudgetTraversalError> {
     narrow(m.steps)?;
     b.max_total_steps = m.steps;
+    b.max_steps_executable = WholeWorkflowBudget::step_cap(m.steps)?;
     b.max_action_tickets = narrow(m.actions)?;
     b.max_timer_entries = narrow(m.timers)?;
     b.max_open_gates = narrow(m.gates)?;

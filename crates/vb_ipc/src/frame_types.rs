@@ -8,6 +8,7 @@ use crate::bounded::{BoundedPayload, MaxPayloadBytes};
 use crate::commands::{CommandFlags, IpcCommand};
 use crate::constants::{IPC_HEADER_LEN, IPC_MAGIC, IPC_VERSION};
 use crate::error::IpcError;
+use crate::frame_size;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct IpcFrameHeader {
@@ -95,7 +96,7 @@ impl IpcFrameHeader {
             .read_u32::<LittleEndian>()
             .map_err(|_| IpcError::HeaderDecodeFailed)?;
         let payload_len_usize = crate::error::u32_to_usize(payload_len)?;
-        if payload_len_usize > max_payload.get() {
+        if !frame_size::admitted(payload_len_usize, max_payload.get()) {
             return Err(IpcError::PayloadTooLarge {
                 actual: payload_len_usize,
                 limit: max_payload.get(),

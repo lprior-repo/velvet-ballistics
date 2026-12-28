@@ -891,124 +891,115 @@ fn shard_timer_entry_returns_none_for_unknown_run() -> proptest::test_runner::Te
 mod kani_proofs {
     use super::super::*;
 
+    use crate::shard::types::ShardCommandQueue;
+    use kani_support::fixed_random_state;
+    use std::mem::ManuallyDrop;
+
+    // Retain configuration results for the proof to avoid recursive
+    // destruction of the unrelated storage variants of RuntimeError.
+
     #[kani::proof]
     fn verify_command_queue_capacity_never_exceeded() {
         let capacity: usize = kani::any();
-        kani::assume(capacity > 0);
-        kani::assume(capacity <= super::MAX_COMMAND_QUEUE_CAPACITY);
-        let config = ShardConfig {
-            command_queue_capacity: capacity,
-            trace_capacity: 16,
-            step_budget_per_tick: 4,
-            max_active_runs: 4,
-            max_open_gates: 1024,
-            policy: vb_core::policy::RuntimePolicy::Relaxed,
+        let result = ManuallyDrop::new(ShardConfig::new(
+            capacity,
+            16,
+            4,
+            4,
+            1024,
+            vb_core::policy::RuntimePolicy::Relaxed,
+        ));
+        match &*result {
+            Ok(config) => {
+                assert_eq!(config.command_queue_capacity, capacity);
+                assert!((1..=super::MAX_COMMAND_QUEUE_CAPACITY).contains(&capacity));
+            }
+            Err(crate::RuntimeError::CommandQueueCapacityExceeded {
+                capacity: rejected,
+                max,
+            }) => {
+                assert_eq!(capacity, *rejected);
+                assert_eq!(*max, super::MAX_COMMAND_QUEUE_CAPACITY);
+                assert!(capacity == 0 || capacity > *max);
+            }
+            Err(_) => panic!("unrelated capacity error"),
+        }
+    }
+
+    // One and two slots exercise empty, partially occupied and full queues
+    // after at most one submission. Configuration above covers every capacity.
+    // ArrayQueue initializes at most two slots and checks the loop guard
+    // once more. This single-threaded harness never contends for a slot.
+    fn queue(capacity: usize) -> ShardCommandQueue {
+        let Ok(queue) = ShardCommandQueue::new(capacity) else {
+            panic!("valid capacity")
         };
-        let shard = Shard::new(config).expect("valid test configuration");
-        assert_eq!(shard.command_queue_capacity(), capacity);
-        assert_eq!(shard.command_queue_len(), 0);
-        assert!(shard.remaining_capacity() <= capacity);
-        assert_eq!(shard.remaining_capacity(), capacity);
+        assert_eq!(queue.capacity(), capacity);
+        assert_eq!(queue.len(), 0);
+        assert_eq!(queue.remaining_capacity(), capacity);
+        queue
     }
 
+    // Kani #5101 affects the queue's migration indexes. No iteration order is proved.
     #[kani::proof]
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+    #[kani::unwind(3)]
     fn verify_queue_remaining_capacity_never_overflows() {
-        let capacity: usize = kani::any();
-        kani::assume(capacity > 0);
-        kani::assume(capacity <= super::MAX_COMMAND_QUEUE_CAPACITY);
-        let shard = Shard::new(ShardConfig {
-            command_queue_capacity: capacity,
-            trace_capacity: 16,
-            step_budget_per_tick: 4,
-            max_active_runs: 4,
-            max_open_gates: 1024,
-            policy: vb_core::policy::RuntimePolicy::Relaxed,
-        })
-        .expect("valid test configuration");
-        let rem = shard.remaining_capacity();
-        assert!(rem <= capacity);
+        let capacity = if kani::any() { 1 } else { 2 };
+        let queue = queue(capacity);
+        assert!(queue.enqueue(ShardCommand::Shutdown).is_ok());
+        assert_eq!(queue.remaining_capacity(), capacity - 1);
     }
 
+    // Kani #5101 affects the queue's migration indexes. No iteration order is proved.
     #[kani::proof]
+    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+    #[kani::unwind(3)]
     fn verify_is_queue_full_consistent_with_length() {
-        let capacity: usize = kani::any();
-        kani::assume(capacity > 0);
-        kani::assume(capacity <= super::MAX_COMMAND_QUEUE_CAPACITY);
-        let shard = Shard::new(ShardConfig {
-            command_queue_capacity: capacity,
-            trace_capacity: 16,
-            step_budget_per_tick: 4,
-            max_active_runs: 4,
-            max_open_gates: 1024,
-            policy: vb_core::policy::RuntimePolicy::Relaxed,
-        })
-        .expect("valid test configuration");
-        let len = shard.command_queue_len();
-        let is_full = shard.is_queue_full();
-        assert_eq!(is_full, len == capacity);
+        let capacity = if kani::any() { 1 } else { 2 };
+        let queue = queue(capacity);
+        assert!(!queue.is_full());
+        assert!(queue.enqueue(ShardCommand::Shutdown).is_ok());
+        assert_eq!(queue.len(), 1);
+        assert_eq!(queue.is_full(), queue.len() == capacity);
     }
 
     #[kani::proof]
     fn verify_runtime_state_transitions_produce_valid_states() {
-        let state: u8 = kani::any();
-        kani::assume(state < 5);
-        let runtime_state = match state {
-            0 => super::super::RuntimeState::Initial,
-            1 => super::super::RuntimeState::Running,
-            2 => super::super::RuntimeState::Resumable,
-            3 => super::super::RuntimeState::Resuming,
-            4 => super::super::RuntimeState::Failed,
-            _ => unreachable!(),
-        };
-        match runtime_state {
-            super::super::RuntimeState::Initial => {
-                assert!(!runtime_state.is_resumable());
-            }
-            super::super::RuntimeState::Running => {
-                assert!(!runtime_state.is_resumable());
-            }
-            super::super::RuntimeState::Resumable => {
-                assert!(runtime_state.is_resumable());
-            }
-            super::super::RuntimeState::Resuming => {
-                assert!(!runtime_state.is_resumable());
-            }
-            super::super::RuntimeState::Failed => {
-                assert!(!runtime_state.is_resumable());
-            }
-        }
+        assert!(!RuntimeState::Initial.is_resumable());
+        assert!(!RuntimeState::Running.is_resumable());
+        assert!(RuntimeState::Resumable.is_resumable());
+        assert!(!RuntimeState::Resuming.is_resumable());
+        assert!(!RuntimeState::Failed.is_resumable());
     }
 
     #[kani::proof]
     fn verify_runtime_event_terminal_state_produces_correct_classification() {
-        let event_idx: u8 = kani::any();
-        kani::assume(event_idx < 10);
-        let event = match event_idx {
-            0 => super::super::RuntimeEvent::Submit,
-            1 => super::super::RuntimeEvent::Resume,
-            2 => super::super::RuntimeEvent::ResumeRollback,
-            3 => super::super::RuntimeEvent::DriveContinue,
-            4 => super::super::RuntimeEvent::DriveFinished,
-            5 => super::super::RuntimeEvent::AwaitAction,
-            6 => super::super::RuntimeEvent::AwaitTimer,
-            7 => super::super::RuntimeEvent::Fail,
-            8 => super::super::RuntimeEvent::TerminalRemove,
-            _ => super::super::RuntimeEvent::Submit,
+        let event = match kani::any::<u8>() {
+            0 => RuntimeEvent::Submit,
+            1 => RuntimeEvent::Resume,
+            2 => RuntimeEvent::ResumeRollback,
+            3 => RuntimeEvent::DriveContinue,
+            4 => RuntimeEvent::DriveFinished,
+            5 => RuntimeEvent::AwaitAction,
+            6 => RuntimeEvent::AwaitTimer,
+            7 => RuntimeEvent::Fail,
+            _ => RuntimeEvent::TerminalRemove,
         };
-        let terminal = event.is_terminal();
-        let resumable = event.is_resumable();
-        assert!(
-            terminal != resumable || (!terminal && !resumable),
-            "event cannot be both terminal and resumable: {event:?}"
-        );
-        if terminal {
-            assert!(matches!(
+        assert_eq!(
+            event.is_terminal(),
+            matches!(
                 event,
-                super::super::RuntimeEvent::Fail
-                    | super::super::RuntimeEvent::TerminalRemove
-                    | super::super::RuntimeEvent::DriveFinished
-            ));
-        }
+                RuntimeEvent::DriveFinished | RuntimeEvent::Fail | RuntimeEvent::TerminalRemove
+            )
+        );
+        assert_eq!(
+            event.is_resumable(),
+            matches!(
+                event,
+                RuntimeEvent::ResumeRollback | RuntimeEvent::AwaitAction | RuntimeEvent::AwaitTimer
+            )
+        );
     }
 
     #[kani::proof]
@@ -1027,41 +1018,28 @@ mod kani_proofs {
     #[kani::proof]
     fn verify_shard_config_new_zero_capacity_always_rejected() {
         let policy: u8 = kani::any();
-        kani::assume(policy < 5);
         let pol = match policy {
             0 => vb_core::policy::RuntimePolicy::Strict,
             1 => vb_core::policy::RuntimePolicy::Relaxed,
             2 => vb_core::policy::RuntimePolicy::Journaled,
             _ => vb_core::policy::RuntimePolicy::Strict,
         };
-        let result = ShardConfig::new(0, 4096, 1000, 1, 1, pol);
+        let result = ManuallyDrop::new(ShardConfig::new(0, 4096, 1000, 1, 1, pol));
         assert!(matches!(
-            result,
+            &*result,
             Err(crate::error::RuntimeError::CommandQueueCapacityExceeded { .. })
         ));
     }
 
     #[kani::proof]
     fn verify_pending_timer_matches_authority_with_matching_fields() {
+        // PendingTimer::matches_authority delegates here when deadline and
+        // kind are identical. Avoid a host clock and check every generation pair.
         let generation: u64 = kani::any();
-        let deadline_ms: u64 = kani::any();
-        kani::assume(deadline_ms < u64::MAX / 2);
-        let kind: u8 = kani::any();
-        kani::assume(kind < 2);
-        let kind = match kind {
-            0 => super::PendingTimerKind::Wait,
-            _ => super::PendingTimerKind::Ask,
-        };
-        let kani_deadline = std::time::Instant::now();
-        let timer = super::PendingTimer {
-            step: vb_core::ids::StepIdx::new(0),
-            kind,
-            generation,
-            deadline: kani_deadline,
-        };
-        assert!(timer.matches_authority(generation, kani_deadline, kind));
-        if generation > 0 {
-            assert!(!timer.matches_authority(generation.wrapping_sub(1), kani_deadline, kind));
-        }
+        let captured: u64 = kani::any();
+        assert_eq!(
+            crate::shard::timer_authority::matches_generation(generation, captured),
+            generation == captured
+        );
     }
 }

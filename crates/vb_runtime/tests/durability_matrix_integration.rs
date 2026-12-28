@@ -357,7 +357,13 @@ fn action_failed_persists_before_ack() -> proptest::test_runner::TestCaseResult 
         action,
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(run, 1, seq, action),
+        idempotency_key: vb_core::action::compute_step_action_key(
+            run,
+            1,
+            StepIdx::ZERO,
+            seq,
+            action,
+        ),
         capacity: 1,
         fencing_token: 0,
     };
@@ -507,36 +513,33 @@ fn timer_fired_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     Ok(())
 }
 
-use vb_runtime::durability_matrix::{
-    verify_ack_after_persist, verify_matrix_completeness, verify_matrix_replay_proofs,
-};
+use vb_runtime::durability_matrix::{AckPoint, DURABILITY_MATRIX, REQUIRED_PRIMITIVES};
 
 #[test]
 fn gate_fails_when_primitive_row_is_missing() {
-    let result = verify_matrix_completeness();
-    assert!(
-        result.is_ok(),
-        "Matrix should be complete; if this fails, the missing primitive is: {:?}",
-        result
-    );
+    for &primitive in REQUIRED_PRIMITIVES {
+        assert!(
+            DURABILITY_MATRIX
+                .iter()
+                .any(|row| row.primitive == primitive),
+            "missing primitive {primitive}"
+        );
+    }
 }
 
 #[test]
 fn gate_fails_when_row_omits_replay_evidence() {
-    let result = verify_matrix_replay_proofs();
-    assert!(
-        result.is_ok(),
-        "All rows should have replay proof; if this fails: {:?}",
-        result
-    );
+    for row in DURABILITY_MATRIX {
+        assert!(
+            !row.test_evidence.is_empty(),
+            "missing evidence for {row:?}"
+        );
+    }
 }
 
 #[test]
 fn gate_fails_when_row_claims_ack_before_persist() {
-    let result = verify_ack_after_persist();
-    assert!(
-        result.is_ok(),
-        "No row should claim ack-before-persist; if this fails: {:?}",
-        result
-    );
+    for row in DURABILITY_MATRIX {
+        assert_ne!(row.ack_point, AckPoint::BeforeJournalAppend, "{row:?}");
+    }
 }

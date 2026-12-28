@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn scan_repository_report_kernel_returns_all_findings_when_valid_and_invalid_inputs_are_mixed()
+fn scan_file_reports_only_the_invalid_file_in_a_mixed_directory()
 -> Result<(), Box<dyn std::error::Error>> {
     let temp = tempfile::tempdir()?;
     write_fixture_file(temp.path(), "docs/good.md", "velvet-ballistics is absent\n")?;
@@ -14,87 +14,48 @@ fn scan_repository_report_kernel_returns_all_findings_when_valid_and_invalid_inp
     let config = minimum_valid_scan_config();
     let expected_findings = vec![finding("docs/bad.md", 3, 8, CANONICAL_HYPHEN)];
 
-    let result = scan_repository(root, config);
-
-    assert_eq_scan_repository_result(
-        result,
-        Err(NamingScanError::InvalidCanonicalSpelling {
-            findings: expected_findings,
-        }),
-    );
+    let inputs = discover_scan_inputs(root, &config).map_err(|e| format!("{e:?}"))?;
+    let [bad, good] = inputs.as_slice() else {
+        return Err("expected both files".into());
+    };
+    assert_eq!(scan_file(bad.clone(), &config), Ok(expected_findings));
+    assert_eq!(scan_file(good.clone(), &config), Ok(Vec::new()));
     Ok(())
 }
 
 #[test]
-fn render_scan_report_returns_empty_body_when_report_has_zero_findings() {
-    let report = zero_finding_report();
-
-    let result = render_scan_report(&report);
-
-    assert_eq!(
-        result,
-        Ok(RenderedReport {
-            body: "canonical spelling scan: 0 findings; selected=0; scanned=0\n".to_string(),
-        })
+fn scan_file_orders_findings_by_class_at_the_same_location() {
+    let mut config = minimum_valid_scan_config();
+    config.scan_patterns = vec![
+        LEGACY_LANGUAGE_VERSION.to_owned(),
+        LEGACY_PROJECT.to_owned(),
+    ];
+    let input = text_scan_input(
+        "docs/naming.md",
+        &format!("\n\nname: {LEGACY_LANGUAGE_VERSION}"),
     );
-}
-
-#[test]
-fn render_scan_report_preserves_single_finding_fields_when_report_has_one_finding() {
-    let report = report_with_findings(vec![finding("docs/naming.md", 3, 7, CANONICAL_HYPHEN)]);
-
-    let result = render_scan_report(&report);
 
     assert_eq!(
-        result,
-        Ok(RenderedReport {
-            body: format!("docs/naming.md:3:7 LegacyProjectSpelling -> {CANONICAL_HYPHEN}\n"),
-        })
-    );
-}
-
-#[test]
-fn render_scan_report_orders_duplicate_sort_keys_deterministically_when_findings_have_equal_path_line_column()
- {
-    let report = report_with_findings(equal_sort_key_findings());
-
-    let result = render_scan_report(&report);
-
-    assert_eq!(
-        result,
-        Ok(RenderedReport {
-            body: format!(
-                "docs/naming.md:3:7 LegacyProjectSpelling -> {CANONICAL_HYPHEN}\ndocs/naming.md:3:7 LegacyCrateModuleSpelling -> {CANONICAL_UNDERSCORE}\n"
+        scan_file(input, &config),
+        Ok(vec![
+            finding("docs/naming.md", 3, 7, CANONICAL_HYPHEN),
+            finding_with_class(
+                "docs/naming.md",
+                3,
+                7,
+                SpellingClass::LegacyLanguageVersionSpelling,
+                CANONICAL_LANGUAGE_VERSION,
             ),
-        })
+        ])
     );
 }
 
-fn equal_sort_key_findings() -> Vec<NamingFinding> {
-    vec![
-        finding_with_class(
-            "docs/naming.md",
-            3,
-            7,
-            SpellingClass::LegacyCrateModuleSpelling,
-            CANONICAL_UNDERSCORE,
-        ),
-        finding_with_class(
-            "docs/naming.md",
-            3,
-            7,
-            SpellingClass::LegacyProjectSpelling,
-            CANONICAL_HYPHEN,
-        ),
-    ]
-}
-
 #[test]
-fn scan_repository_returns_invalid_root_when_root_is_missing() {
+fn discover_scan_inputs_returns_invalid_root_when_root_is_missing() {
     let root = repo_root("/definitely/missing/vb-37lc-root");
     let config = minimum_valid_scan_config();
 
-    let result = scan_repository(root.clone(), config);
+    let result = discover_scan_inputs(root.clone(), &config);
 
     assert_eq!(result, Err(NamingScanError::InvalidRoot { root }));
 }
@@ -204,9 +165,9 @@ fn discover_scan_inputs_returns_invalid_root_when_root_path_is_a_file()
     let root = RepoRoot::new(root_file);
     let config = minimum_valid_scan_config();
 
-    let result = scan_repository(root.clone(), config);
+    let result = discover_scan_inputs(root.clone(), &config);
 
-    assert_eq_scan_repository_result(result, Err(NamingScanError::InvalidRoot { root }));
+    assert_eq_discover_scan_inputs_result(result, Err(NamingScanError::InvalidRoot { root }));
     Ok(())
 }
 

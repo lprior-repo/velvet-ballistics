@@ -22,9 +22,7 @@ fn answer_metadata_matches_current_slot_route_and_rejects_legacy_flags() -> Test
         .ok_or("answer command")?;
     check_assert_eq!(
         answer.get("summary").and_then(Value::as_str),
-        Some(
-            "Answer a pending Ask using the slot and boundary sequence originally obtained from inspect-pending-ask."
-        )
+        Some("Answer Ask")
     );
     let flags = answer.get("flags").ok_or("answer flags")?;
     assert_answer_flags(flags)?;

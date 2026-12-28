@@ -11,14 +11,15 @@ check_binding() {
 
 REPO_ROOT="${1:-$(git rev-parse --show-toplevel)}"
 VERIFICATION_DIR="${REPO_ROOT}/verification/verus"
+# "wiring" checks only how production uses the proved functions and runs no
+# proof. The mutation gate uses it for mutants that change a caller.
+MODE="${2:-all}"
 
 if [[ ! -d "${VERIFICATION_DIR}" ]]; then
     echo "ERROR: ${VERIFICATION_DIR} does not exist"
     exit 2
 fi
 
-vacuum_files=()
-weak_files=()
 strong_files=()
 
 verify_queue_selection() {
@@ -63,6 +64,7 @@ verify_production_body() {
         echo "ERROR: unsupported $label proof assumption" >&2
         return 1
     fi
+    [[ $MODE != wiring ]] || return 0
     result=$(verus --no-cheating --crate-type=lib --output-json "$proof") || {
         echo "ERROR: $label Verus invocation failed" >&2
         return 1
@@ -117,9 +119,6 @@ kernel="$storage/recovery/retry_identity_kernel.rs"
 check_binding source retry_identity "$storage/recovery/retry_authority.rs" "$proof" "$kernel"
 verify_production_body retry_identity "$proof" "$kernel" production::accepts retry_identity_contract
 strong_files+=("verification/verus/retry_identity.rs")
-proof="$VERIFICATION_DIR/idempotency_replay_tracker.rs"
-mirror="$VERIFICATION_DIR/production_inner/action_replay_tracker_production.rs"
-check_binding source replay_tracker "$storage/recovery/retry_authority.rs" "$proof" "$mirror"
 core="$REPO_ROOT/crates/vb_core/src"
 proof="$VERIFICATION_DIR/step_state_machine.rs"
 check_binding source signal_mark "$core/engine/step.rs" "$proof" "$core/engine/signals/outcome.rs"
@@ -133,8 +132,8 @@ strong_files+=("verification/verus/step_budget.rs")
 proof="$VERIFICATION_DIR/taint_lattice.rs"
 check_binding source taint "$core/lib.rs" "$proof" "$core/value/taint.rs"
 verify_production_body taint "$proof" "$core/value/taint.rs" \
-    production::join_taint rank_ordering associative commutative idempotent identity never_downgrades \
-    least_upper_bound time_dependent_is_top clean_secret_preserves_secret clean_derived_preserves_derived
+    production::join_taint production::carries_secret a_secret_stays_a_secret rank_ordering associative commutative idempotent identity never_downgrades \
+    least_upper_bound secret_is_top clean_secret_preserves_secret clean_derived_preserves_derived
 strong_files+=("verification/verus/taint_lattice.rs")
 
 proof="$VERIFICATION_DIR/ipc_capacity_bounds.rs"
@@ -144,14 +143,20 @@ verify_production_body payload "$proof" "$ipc/bounded/limits.rs" \
     limits::check admission increasing_limit
 strong_files+=("verification/verus/ipc_capacity_bounds.rs")
 
+# A proof whose kernel is a file of its own. The pins in callers/<proof>.rs hold
+# every production function that uses the kernel.
 verify_kernel() {
-    local proof="$VERIFICATION_DIR/$1.rs" caller="$REPO_ROOT/crates/$2" body="$REPO_ROOT/crates/$3"
+    local proof="$VERIFICATION_DIR/$1.rs" pins="$VERIFICATION_DIR/callers/$1.rs"
+    local caller="$REPO_ROOT/crates/$2" body="$REPO_ROOT/crates/$3"
     shift 3
     check_binding source kernel "$caller" "$proof" "$body" || return 1
+    check_binding callers "$REPO_ROOT" "$pins" "$body" || return 1
     verify_production_body kernel "$proof" "$body" "$@" || return 1
     strong_files+=("${proof#"$REPO_ROOT"/}")
+    pinned+=("${pins#"$REPO_ROOT"/}")
 }
 
+pinned=()
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
@@ -172,7 +177,7 @@ verify_kernel tick_row_budget vb_runtime/src/engine/drive/loop_step.rs \
     vb_runtime/src/engine/drive/tick_rows.rs tick_rows::may_start_step tick_rows::tick_row_limit \
     tick_rows::units_within gate_admits_exactly_when_worst_case_fits trailer_rows_always_fit
 verify_kernel handler_chain vb_core/src/engine/signals.rs vb_core/src/engine/signals/handler_chain.rs \
-    handler_chain::chain_step step
+    handler_chain::chain_step rearm_bounds::owns_failure rearm_bounds::advances recovered serial_owner
 verify_kernel shard_turns vb_runtime/src/shard/mod.rs vb_runtime/src/shard/turn.rs \
     turn::next_class turn::passed_after serve_history
 verify_kernel connection_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/connection_policy.rs \
@@ -185,64 +190,128 @@ verify_kernel run_attempt vb_storage/src/recovery/mod.rs vb_storage/src/recovery
     run_attempt_kernel::start run_attempt_kernel::fail run_attempt_kernel::grant run_attempt_kernel::rewound \
     step legal_prefix replay rewind
 verify_kernel fencing_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/fencing_kernel.rs \
-    fencing_kernel::next_fence fencing_kernel::restored_counter next_fence_is_exact recovered_fence_exceeds_both
+    fencing_kernel::next_fence fencing_kernel::restored_counter fencing_kernel::may_act earlier_fences_are_refused next_fence_is_exact recovered_fence_exceeds_both
 verify_kernel failure_kernel vb_runtime/src/shard/mod.rs vb_runtime/src/shard/failure_kernel.rs \
     failure_kernel::failure_batch failure_kernel::retry_offer failure_kernel::retry_executed \
     failure_batch_is_exact retry_offer_is_exact
 verify_kernel step_edge vb_core/src/workflow/mod.rs vb_core/src/workflow/step_edge.rs \
     step_edge::step_edge_allowed replay
+verify_kernel value_store_invariant vb_core/src/value_store.rs vb_core/src/value_store/arena_cap.rs \
+    arena_cap::has_room insert_each
+verify_kernel step_offset vb_core/src/ids/mod.rs vb_core/src/ids/offset.rs offset::forward walk
+verify_kernel replay_sequence vb_storage/src/codec/mod.rs vb_storage/src/codec/sequence.rs \
+    sequence::judge sequence::successor sequence::one_number replay read_journal read_history
+verify_kernel idempotency_decision vb_storage/src/admission.rs vb_storage/src/admission/repeat_safety.rs \
+    repeat_safety::admits admit_artifact
+verify_kernel recovery_verification vb_storage/src/recovery/types/mod.rs \
+    vb_storage/src/recovery/types/cannot_resume_reason.rs \
+    unsupported::RecoveryCannotResumeState::priority_class resume_verdict
+verify_kernel capability_artifact_model vb_runtime/src/admission.rs vb_runtime/src/admission/decision.rs \
+    decision::digests decision::certificate_is_current decision::grants_nothing_extra admit_run
+verify_kernel idempotency_replay_tracker vb_storage/src/recovery/retry_authority.rs \
+    vb_storage/src/recovery/invocation_kernel.rs invocation::may_issue_again invocation::settled \
+    invocation::continues invocation::dispatches invocation::look_back crossed_loop issued_again
+verify_kernel error_parity vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
+    vb_compile/src/mod_compile_lowering/generic_body_values.rs \
+    production::keep_last production::strip_type production::checked_sum
 
-manifest=$(mktemp)
-trap 'rm -f -- "$manifest"' EXIT
-find "$VERIFICATION_DIR" -type f -name '*.rs' -print0 > "$manifest"
-while IFS= read -r -d '' file; do
-    rel="${file#${REPO_ROOT}/}"
+verify_kernel action_record vb_storage/src/recovery/types/replay.rs vb_storage/src/recovery/action_record_kernel.rs \
+    record::compare record::schedule record::complete record::may_grant_retry replay
+verify_kernel run_frame_invariant vb_core/src/frame.rs vb_core/src/frame/dimensions.rs \
+    dimensions::fresh dimensions::reuse serve
+verify_kernel replay_push_limit vb_storage/src/journal/replay.rs vb_storage/src/journal/replay/push_limit.rs \
+    push_limit::push read_rows
+verify_kernel batch_bytes vb_storage/src/batch/mod.rs vb_storage/src/batch/stage_guard.rs stage_guard::grow stage
+# default_lifetime_seconds also fills a constant of the default policy; no pin covers that.
+verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.rs \
+    finalize::limits finalize::default_lifetime_seconds budget_limits
 
-    for direct in "${strong_files[@]}"; do
-        if [[ $rel == "$direct" ]]; then
-            continue 2
-        fi
-    done
+verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account.rs \
+    account::reserve account::release account::limit_holds serve no_false_refusal
+verify_kernel ticket_authority vb_runtime/src/shard/mod.rs vb_runtime/src/shard/ticket_kernel.rs \
+    ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt serve stale_is_behind
+verify_kernel queue_room vb_storage/src/queue/writer.rs vb_storage/src/queue/writer/pending_room.rs \
+    pending_room::hold pending_room::retire pending_room::places serve
+verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/window.rs \
+    window::moment one_outcome no_deadline_no_decision
+verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/engine/retry_math/backoff.rs \
+    backoff::doubled backoff::tries backoff::next_try delay walk
+verify_kernel journal_ledger vb_runtime/src/shard/mod.rs vb_runtime/src/shard/journal_ledger.rs \
+    journal_ledger::advance journal_ledger::over_budget write retry_timer
+verify_kernel run_limits vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_limits.rs \
+    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on attempts_allowed run
+verify_kernel migration_merge vb_runtime/src/shard/types/migration/index_plan.rs vb_runtime/src/shard/types/migration/merge_kernel.rs \
+    merge_kernel::merge merge_kernel::lower merge_kernel::queues_fit travel fits
+verify_kernel snapshot_tail vb_storage/src/recovery/hydrate/mod.rs vb_storage/src/recovery/hydrate/tail_kernel.rs \
+    tail_kernel::tail_row follows
+verify_kernel run_lifetime vb_core/src/budget/lifetime.rs vb_core/src/budget/lifetime_kernel.rs \
+    lifetime_kernel::deadline lifetime_kernel::is_over first_overdue
+verify_kernel queue_depth vb_runtime/src/shard/mod.rs vb_runtime/src/shard/queue_depth.rs \
+    queue_depth::tighter queue_depth::one_more queue_depth::one_less serve order
+verify_kernel await_deadline vb_runtime/src/shard/mod.rs vb_runtime/src/shard/await_deadline.rs \
+    await_deadline::due_at await_deadline::remaining_ms restart_keeps_the_deadline two_restarts_do_not_add_up any_clock_is_bounded
+verify_kernel action_key vb_core/src/action/ticket.rs vb_core/src/action/key_round.rs \
+    key_round::absorb near_multiples_differ one_sequence_number_never_shares_a_key
+verify_kernel issued_actions vb_runtime/src/shard/mod.rs vb_runtime/src/shard/issued.rs \
+    issued::after a_ticket_counts_once passes_of_a_loop_are_all_counted a_retry_costs_a_unit_and_no_ticket
+verify_kernel older_limits vb_core/src/budget.rs vb_core/src/budget/older_limits.rs \
+    older_limits::actions older_limits::steps a_healthy_record_covers_the_plan a_foreign_record_stands raising_twice_is_raising_once
+verify_kernel recovered_attempt vb_runtime/src/runtime/recovery_product.rs vb_runtime/src/runtime/recovery_product/attempt_kernel.rs \
+    attempt_kernel::first attempt_kernel::follow attempt_kernel::settled attempt_kernel::grant attempt_kernel::run_on attempt_kernel::complete read
+verify_kernel generation_range vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_range.rs \
+    generation_range::of_shard two_shards
+verify_kernel retry_tail vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/tail_kernel.rs \
+    tail_kernel::after tail_kernel::may_run tail_kernel::is_next read
+verify_kernel append_baseline vb_storage/src/journal/mod.rs vb_storage/src/journal/append_baseline.rs \
+    append_baseline::baseline append_baseline::may_append append stays
+verify_kernel replay_attempt vb_storage/src/recovery/replay/mod.rs vb_storage/src/recovery/replay/attempt_kernel.rs \
+    attempt_kernel::or_first attempt_kernel::is_stale attempt_kernel::steps_back replay
+verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
+    page_kernel::page_end page_kernel::within collect
+verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
+    origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
+verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
+    boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire settle no_question_waits_forever retry
+verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_table.rs \
+    run_table::held run_table::has_room serve closed
+verify_kernel budget_cover vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/budget_cover.rs \
+    budget_cover::covers budget_cover::judge one_short_limit_stops recover
+verify_kernel step_charge vb_runtime/src/recovery/full/frame_counters.rs vb_runtime/src/recovery/full/step_charge.rs \
+    step_charge::begun step_charge::went_on step_charge::after step_charge::count step_charge::at_cut recover a_wait_counts_on_entry
+verify_kernel handler_reach vb_runtime/src/recovery/full/action_failure_routing.rs vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    handler_reach::next_stage handler_reach::adjacent handler_reach::goes_on_with recover
+verify_kernel wrapped_step vb_core/src/engine/action_failure_route.rs vb_core/src/engine/action_failure_route/wrapped_step.rs \
+    wrapped_step::answers_for find
+verify_kernel timer_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/timer_table.rs \
+    timer_table::comes_before timer_table::places timer_table::put timer_table::take timer_table::take_unordered compare find rank find_owner put_keeps_order set_timer remove_timer serve one_place
+verify_kernel succession vb_runtime/src/runtime/recovery_product/immediate_retry.rs vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
+    succession::follows retries
+verify_kernel reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation.rs vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
+    reschedule_kernel::schedules reschedule_kernel::carries_on newest reschedule
+verify_kernel emergency_deny vb_storage/src/journal/emergency_deny.rs vb_storage/src/journal/emergency_deny/marker.rs \
+    marker::read stays off
+verify_kernel artifact_numbers vb_storage/src/journal/artifact_acceptance.rs vb_storage/src/journal/artifact_acceptance/numbering.rs \
+    numbering::last_issued numbering::next_number accept
+verify_kernel generation_floor vb_runtime/src/shard/mod.rs vb_runtime/src/shard/generation_floor.rs \
+    generation_floor::raise generation_floor::of_run generation_floor::retire generation_floor::still_counts insert step serve late_fire
+verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_capacity.rs \
+    parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
+verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
+    frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
+# Every other Rust file here is a claim about production that nothing checks.
+listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
+unbound=()
+while IFS= read -r file; do
+    [[ " ${strong_files[*]} ${pinned[*]} " == *" $file "* ]] || unbound+=("$file")
+done <<<"$listing"
 
-
-    grep -zEq '(^|[[:space:]{;])(pub([[:space:]]*\([^)]*\))?[[:space:]]+)?proof[[:space:]]+fn[[:space:]]' "$file" || {
-        status=$?
-        if (( status != 1 )); then exit "$status"; fi
-        continue
-    }
-
-    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${file}" \
-       && grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-        weak_files+=("${rel}")
-        continue
-    fi
-
-    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*production_inner/' "${file}" \
-       && grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-        weak_files+=("${rel}")
-        continue
-    fi
-
-    if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"extern_[^"]*\.rs"' "${file}"; then
-        extern_file="$(grep -oE 'extern_[a-zA-Z0-9_]+\.rs' "${file}" | head -1 || true)"
-        if [[ -n "${extern_file}" && -f "${VERIFICATION_DIR}/${extern_file}" ]]; then
-            if grep -qE '^[[:space:]]*(pub[[:space:]]+)?assume_specification\[' "${file}"; then
-                if grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*crates/' "${VERIFICATION_DIR}/${extern_file}" \
-                   || grep -qE '^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*"[^"]*production_inner/' "${VERIFICATION_DIR}/${extern_file}"; then
-                    weak_files+=("${rel}")
-                    continue
-                fi
-            fi
-        fi
-    fi
-
-    vacuum_files+=("${rel}")
-done < "$manifest"
-
-printf "  STRONG (verified production bodies): %d\n" "${#strong_files[@]}"
-printf "  WEAK (assumed contracts or mirrors): %d\n" "${#weak_files[@]}"
-printf "  VACUUM (no production binding): %d\n" "${#vacuum_files[@]}"
-if (( ${#vacuum_files[@]} > 0 )); then
-    printf 'Unbound proof: %s\n' "${vacuum_files[@]}" >&2
+if (( ${#unbound[@]} > 0 )); then
+    printf 'Unbound proof: %s\n' "${unbound[@]}" >&2
     exit 1
 fi
+if [[ $MODE == wiring ]]; then
+    echo 'Wiring only: no proof was run'
+    exit 0
+fi
+printf '  Proofs that compile the production body: %d\n' "${#strong_files[@]}"
+printf '  Of these, with every production use pinned here: %d\n' "${#pinned[@]}"

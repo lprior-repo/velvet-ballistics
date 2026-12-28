@@ -7,7 +7,6 @@ use vb_core::ids::{SlotIdx, SymbolId};
 use vb_core::workflow::{AccessorProgram, PathSegment};
 
 #[kani::proof]
-#[kani::unwind(5)]
 fn kani_gate_08_valid_zero_accessors_pass() {
     let slot_count: u16 = kani::any();
     let symbols_count: u32 = kani::any();
@@ -26,20 +25,14 @@ fn kani_gate_08_valid_zero_accessors_pass() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+// Two path segments plus the iterator exit check.
+#[kani::unwind(3)]
 fn kani_gate_08_arbitrary_parts_valid_accessors_pass() {
-    let slot_count: u16 = kani::any();
-    let symbols_count: u32 = kani::any();
-    let root: u16 = kani::any();
-    let symbol: u32 = kani::any();
-    let index: u32 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-    kani::assume(symbols_count > 0);
-    kani::assume(symbols_count <= 64);
-    kani::assume(root < slot_count);
-    kani::assume(symbol < symbols_count);
-    kani::assume(index != u32::MAX);
+    let slot_count = kani::any::<u16>().max(1);
+    let symbols_count = kani::any::<u32>().max(1);
+    let root = kani::any::<u16>().min(slot_count - 1);
+    let symbol = kani::any::<u32>().min(symbols_count - 1);
+    let index = kani::any::<u32>().min(u32::MAX - 1);
     let shape: u8 = kani::any();
     let accessors: Box<[AccessorProgram]> = match shape {
         0 => Box::new([]),
@@ -75,12 +68,11 @@ fn kani_gate_08_arbitrary_parts_valid_accessors_pass() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+// One accessor plus its exit check.
+#[kani::unwind(2)]
 fn kani_gate_08_arbitrary_parts_root_oob_rejected() {
     let slot_count: u16 = kani::any();
     let symbols_count: u32 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 8);
     let accessors = [AccessorProgram {
         root: SlotIdx::new(slot_count),
         path: Box::new([]),
@@ -99,18 +91,13 @@ fn kani_gate_08_arbitrary_parts_root_oob_rejected() {
 }
 
 #[kani::proof]
-#[kani::unwind(5)]
+// Two path segments plus the iterator exit check.
+#[kani::unwind(3)]
 fn kani_gate_08_arbitrary_parts_symbol_oob_rejected() {
-    let slot_count: u16 = kani::any();
+    let slot_count = kani::any::<u16>().max(1);
     let symbols_count: u32 = kani::any();
-    let root: u16 = kani::any();
-    let index: u32 = kani::any();
-    kani::assume(slot_count > 0);
-    kani::assume(slot_count <= 16);
-    kani::assume(symbols_count > 0);
-    kani::assume(symbols_count <= 64);
-    kani::assume(root < slot_count);
-    kani::assume(index != u32::MAX);
+    let root = kani::any::<u16>().min(slot_count - 1);
+    let index = kani::any::<u32>().min(u32::MAX - 1);
     let accessors = [AccessorProgram {
         root: SlotIdx::new(root),
         path: Box::new([

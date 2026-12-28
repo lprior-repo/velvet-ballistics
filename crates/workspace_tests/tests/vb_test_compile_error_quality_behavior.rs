@@ -63,7 +63,7 @@ steps:
         Ok(_) => return Err("expected error".into()),
         Err(CompileErrors(es)) => CompileErrors(es),
     };
-    let codes: Vec<_> = errors.diagnostic_codes().collect();
+    let codes: Vec<_> = errors.iter().map(CompileError::code).collect();
     try_assert_eq!(
         codes.len(),
         errors.len(),

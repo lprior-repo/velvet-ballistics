@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+// Each unwind(1) covers a loop-free codec check. Only unboxed errors can be
+// returned, so JournalError drop glue cannot recurse via TrimError.
+
 #[kani::proof]
 fn check_kind_28_known() {
     let kind: u16 = 28;
@@ -15,6 +18,7 @@ fn check_kind_29_known() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 28;
@@ -32,6 +36,7 @@ fn check_kind_28_journal_family() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_29_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 29;
@@ -49,6 +54,7 @@ fn check_ask_timed_out_kind_id() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_ask_timed_out_payload_kind_parity_accepts_kind_29() {
     let run_val: u64 = kani::any();
     let seq_val: u64 = kani::any();
@@ -73,6 +79,7 @@ fn check_ask_timed_out_payload_kind_parity_accepts_kind_29() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_ask_timed_out_payload_kind_parity_rejects_kind_18() {
     let run_val: u64 = kani::any();
     let seq_val: u64 = kani::any();
@@ -103,6 +110,7 @@ fn check_ask_timed_out_payload_kind_parity_rejects_kind_18() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_validate_known_kind() {
     let kind: u16 = 28;
     let result = crate::codec::validation::validate_known_kind(kind);
@@ -119,39 +127,47 @@ fn check_kind_28_validate_known_kind() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_snapshot_family_rejected() {
     let magic: u32 = crate::MAGIC_SNAPSHOT;
     let kind: u16 = 28;
     let result = crate::codec::validation::validate_kind_family(magic, kind);
     kani::assert(
-        result.is_err(),
+        matches!(result, Err(crate::JournalError::RecordKindFamilyMismatch { magic: actual, kind: 28 }) if actual == magic),
         "kind 28 with MAGIC_SNAPSHOT must return Err(RecordKindFamilyMismatch)",
     );
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_28_blob_family_rejected() {
     let magic: u32 = crate::MAGIC_BLOB;
     let kind: u16 = 28;
     let result = crate::codec::validation::validate_kind_family(magic, kind);
     kani::assert(
-        result.is_err(),
+        matches!(result, Err(crate::JournalError::RecordKindFamilyMismatch { magic: actual, kind: 28 }) if actual == magic),
         "kind 28 with MAGIC_BLOB must return Err(RecordKindFamilyMismatch)",
     );
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_unknown_kind_rejected() {
-    let kind: u16 = 36;
+    // 36 is RunAdmissionBound. Exercise the entire unassigned wire space.
+    let kind: u16 = kani::any();
+    if matches!(kind, 1..=4 | 10..=51 | 54..=56) {
+        return;
+    }
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let result = crate::codec::validation::validate_kind_family(magic, kind);
     kani::assert(
-        result.is_err(),
-        "unknown kind 36 must be rejected by validate_kind_family",
+        matches!(result, Err(crate::JournalError::UnknownRecordKind { kind: actual }) if actual == kind),
+        "unknown kind must be reported with its original wire value",
     );
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_31_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 31;
@@ -176,6 +192,7 @@ fn check_wait_resolved_kind_id() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_32_journal_family() {
     let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
     let kind: u16 = 32;
@@ -203,6 +220,7 @@ fn check_action_abandoned_kind_id() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_33_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 33);
     kani::assert(
@@ -212,6 +230,7 @@ fn check_kind_33_journal_family() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_34_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 34);
     kani::assert(
@@ -221,6 +240,7 @@ fn check_kind_34_journal_family() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_35_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 35);
     kani::assert(
@@ -237,6 +257,7 @@ fn check_kind_20_known() {
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_kind_20_journal_family() {
     let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, 20);
     kani::assert(
@@ -253,90 +274,79 @@ fn check_kind_20_step_failed_id() {
 
 #[kani::proof]
 fn check_all_existing_kinds_known() {
-    let known_kinds: [u16; 31] = [
-        1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
-        30, 31, 32, 33, 34, 35, 40, 50,
-    ];
-    for kind in known_kinds {
-        let result = crate::codec::validation::is_known_record_kind(kind);
-        kani::assert(result, "known kind must remain a known record kind");
-    }
+    let kind: u16 = kani::any();
+    assert_eq!(
+        crate::codec::validation::is_known_record_kind(kind),
+        matches!(kind, 1..=4 | 10..=51 | 54..=56)
+    );
 }
 
 #[kani::proof]
-#[kani::unwind(3)]
+#[kani::unwind(1)]
 fn check_journal_family_exhaustive() {
     let kind: u16 = kani::any();
-    let magic: u32 = crate::MAGIC_JOURNAL_EVENT;
-    let result = crate::codec::validation::validate_kind_family(magic, kind);
+    let result = crate::codec::validation::validate_kind_family(crate::MAGIC_JOURNAL_EVENT, kind);
+    // Snapshot (30), blob (40), owned inputs (42), and index (50) have separate families.
+    assert_eq!(
+        result.is_ok(),
+        matches!(kind, 10..=29 | 31..=39 | 41 | 43..=49 | 51 | 54..=56)
+    );
+}
 
-    let is_valid_journal_kind =
-        (kind >= 10u16 && kind <= 29u16) || (kind >= 31u16 && kind <= 35u16);
-
-    match result {
-        Ok(()) => {
-            kani::assert(
-                is_valid_journal_kind,
-                "Ok journal kind must be in valid set 10..=29 | 31..=35",
-            );
-        }
-        Err(_) => {
-            kani::assert(
-                !is_valid_journal_kind,
-                "Err journal kind must not be in valid set 10..=29 | 31..=35",
-            );
-        }
-    }
+fn replay_killed(expected: u64, actual: u64) -> Result<(), crate::JournalError> {
+    let run = vb_core::RunId::new(1);
+    let event = crate::JournalEvent::RunKilled {
+        run,
+        seq: crate::EventSeq::new(actual),
+        attempt: 1,
+    };
+    crate::codec::validate_replayed_event(run, crate::EventSeq::new(expected), &event)
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn check_replay_contiguity_with_killed() {
-    let seqs: [u64; 3] = [0, 1, 2];
-
-    for i in 0..seqs.len() - 1 {
-        assert!(
-            seqs[i] + 1 == seqs[i + 1],
-            "gap detected between seq[{}]={} and seq[{}]={}",
-            i,
-            seqs[i],
-            i + 1,
-            seqs[i + 1]
-        );
-    }
-
-    for seq in seqs {
-        assert!(
-            seq != u64::MAX,
-            "seq {} is at overflow sentinel u64::MAX",
-            seq
-        );
+    let seq: u64 = kani::any();
+    // These calls can only produce scalar values or flat errors. Inspect them
+    // by reference to avoid expanding drop glue for unrelated recursive errors.
+    let result = core::mem::ManuallyDrop::new(crate::codec::next_seq(crate::EventSeq::new(seq)));
+    match result.as_ref() {
+        Ok(next) => {
+            assert_eq!(u128::from(next.get()), u128::from(seq) + 1);
+            let replay = core::mem::ManuallyDrop::new(replay_killed(seq, seq));
+            assert!(replay.is_ok());
+        }
+        Err(crate::JournalError::SequenceOverflow) => assert_eq!(seq, u64::MAX),
+        Err(_) => panic!("unexpected sequence error"),
     }
 }
 
 #[kani::proof]
+#[kani::unwind(1)]
 fn check_replay_sequence_gap_detection() {
-    let seqs: [u64; 3] = [0, 1, 3];
-
-    let mut has_gap = false;
-    for i in 0..seqs.len() - 1 {
-        if seqs[i] + 1 != seqs[i + 1] {
-            has_gap = true;
-            break;
-        }
+    let expected: u64 = kani::any();
+    let actual: u64 = kani::any();
+    if actual > expected {
+        assert!(matches!(
+            replay_killed(expected, actual),
+            Err(crate::JournalError::SequenceGap { expected: e, actual: a })
+                if e.get() == expected && a.get() == actual
+        ));
     }
-    kani::assert(has_gap, "sequence [0,1,3] must be detected as having a gap");
 }
 
 #[kani::proof]
 fn check_replay_duplicate_detection() {
-    let seqs: [u64; 3] = [0, 1, 1];
-
-    let has_issue = seqs[1] + 1 != seqs[2];
-    kani::assert(
-        has_issue,
-        "sequence [0,1,1] must be detected as non-contiguous (duplicate)",
-    );
+    let expected: u64 = kani::any();
+    let actual: u64 = kani::any();
+    if actual < expected {
+        // As above, only a flat error can occur here.
+        let replay = core::mem::ManuallyDrop::new(replay_killed(expected, actual));
+        assert!(matches!(
+            replay.as_ref(),
+            Err(crate::JournalError::SequenceGap { expected: e, actual: a })
+                if e.get() == expected && a.get() == actual
+        ));
+    }
 }
 
 #[kani::proof]

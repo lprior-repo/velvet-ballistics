@@ -21,11 +21,16 @@ use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::{AskAnswer, ShardConfig};
 use vb_storage::{FjallJournal, JournalEvent as E};
 
+#[path = "shipping_open_wait_reentry/plan.rs"]
+mod plan;
+
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 const RUN: RunId = RunId::new(9_011);
 const DO: &str = "do: {action: '0', input: '$vars.one'}";
 const HANDLE: &str = "on_error: {handler: after}\n    ";
+/// Marked for `plan::without_wait_timeout`.
+const OPEN_WAIT: &str = "wait: {event: '$vars.one', timeout: '$vars.one'}";
 
 /// What the run waits for, or fails at, between two plain steps.
 fn middles() -> Vec<(&'static str, String)> {
@@ -45,7 +50,7 @@ fn middles() -> Vec<(&'static str, String)> {
         ),
         ("a delay", "wait: {timeout: '$vars.five'}".into()),
         ("a timed wait", late_wait.into()),
-        ("an open wait", "wait: {event: '$vars.one'}".into()),
+        ("an open wait", OPEN_WAIT.into()),
         ("a handled action", format!("{HANDLE}{DO}")),
         ("a handled immediate retry", format!("{HANDLE}{immediate}")),
         ("a handled delayed retry", format!("{HANDLE}{delayed}")),
@@ -252,7 +257,10 @@ fn shape(events: &[E]) -> Vec<String> {
 /// Runs a plan to its end or to a wait that nothing resolves. With `crash` the
 /// process dies after every tick, whatever that tick wrote.
 fn drive(source: &str, late: bool, crash: bool) -> TestResult<Vec<String>> {
-    let workflow = vb_compile::compile_workflow(source.as_bytes())?;
+    let mut workflow = vb_compile::compile_workflow(source.as_bytes())?;
+    if source.contains(OPEN_WAIT) {
+        workflow = plan::without_wait_timeout(&workflow)?;
+    }
     let directory = tempfile::tempdir()?;
     let mut process = Process::open(directory.path())?;
     process.submit(&workflow)?;

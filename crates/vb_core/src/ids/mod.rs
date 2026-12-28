@@ -4,6 +4,8 @@ use core::num::ParseIntError;
 use core::str::FromStr;
 use serde::{Deserialize, Serialize};
 
+mod offset;
+
 macro_rules! numeric_id {
     ($name:ident, $inner:ty, $accessor:ident) => {
         #[derive(

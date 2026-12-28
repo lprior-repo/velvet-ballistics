@@ -206,7 +206,10 @@ fn old_approval_cannot_authorize_second_real_action_occurrence() -> TestResult {
             run,
             u64::from(first.step.get()),
             &register,
-            vb_core::ScopedDispatch::new(&bound, &dispatch, &[]).with_gate_approval(&approval),
+            vb_core::ScopedDispatch {
+                gate_approval: Some(&approval),
+                ..vb_core::ScopedDispatch::new(&bound, &dispatch, &[])
+            },
         )
         .map_err(|error| format!("first approved effect: {error:?}"))?;
     runtime.tick_all()?;
@@ -263,8 +266,10 @@ fn old_approval_cannot_authorize_second_real_action_occurrence() -> TestResult {
         run,
         u64::from(second.step.get()),
         &second_register,
-        vb_core::ScopedDispatch::new(&second_bound, &second_dispatch, &[])
-            .with_gate_approval(&approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&approval),
+            ..vb_core::ScopedDispatch::new(&second_bound, &second_dispatch, &[])
+        },
     );
     if !matches!(
         result,
@@ -301,8 +306,10 @@ fn old_approval_cannot_authorize_second_real_action_occurrence() -> TestResult {
         run,
         u64::from(second.step.get()),
         &second_register,
-        vb_core::ScopedDispatch::new(&fresh_bound, &second_dispatch, &[])
-            .with_gate_approval(&fresh_approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&fresh_approval),
+            ..vb_core::ScopedDispatch::new(&fresh_bound, &second_dispatch, &[])
+        },
     )?;
     let expected_count = count_before.checked_add(1).ok_or("effect count overflow")?;
     if adapter.effect_count()? != expected_count || adapter.value(scope())? != Some(42) {

@@ -5,14 +5,14 @@ pub(super) fn commands() -> Value {
         command(
             "agent-context",
             serde_json::json!({
-                "summary": "Emit this versioned machine-readable CLI schema.",
+                "summary": "CLI schema",
                 "outputs": ["json"]
             }),
         ),
         command(
             "validate",
             serde_json::json!({
-                "summary": "Validate a workflow definition.",
+                "summary": "Check",
                 "positionals": ["workflow.yaml"],
                 "flags": output_flags()
             }),
@@ -20,7 +20,7 @@ pub(super) fn commands() -> Value {
         command(
             "verify",
             serde_json::json!({
-                "summary": "Verify a workflow with a bounded profile.",
+                "summary": "Verify",
                 "positionals": ["workflow.yaml"],
                 "flags": {
                     "--profile": {"type": "enum", "values": ["quick", "standard", "full"], "default": "standard"},
@@ -31,7 +31,7 @@ pub(super) fn commands() -> Value {
         command(
             "explain",
             serde_json::json!({
-                "summary": "Explain validation errors in detail.",
+                "summary": "Errors",
                 "positionals": ["workflow.yaml"],
                 "flags": output_flags()
             }),
@@ -39,7 +39,7 @@ pub(super) fn commands() -> Value {
         command(
             "compile",
             serde_json::json!({
-                "summary": "Compile a workflow to an artifact.",
+                "summary": "Compile",
                 "positionals": ["workflow.yaml"],
                 "flags": {
                     "--emit": {"type": "enum", "values": ["ir", "yaml", "postcard"], "required": true},
@@ -50,7 +50,7 @@ pub(super) fn commands() -> Value {
         command(
             "run",
             serde_json::json!({
-                "summary": "Compile and execute a workflow.",
+                "summary": "Execute",
                 "positionals": ["workflow.yaml"],
                 "flags": {
                     "--input-bin": {"type": "path", "required": true},
@@ -65,7 +65,7 @@ pub(super) fn commands() -> Value {
         command(
             "run-compiled",
             serde_json::json!({
-                "summary": "Execute a compiled workflow artifact.",
+                "summary": "Run IR",
                 "positionals": ["workflow.vbir"],
                 "flags": {
                     "--input-bin": {"type": "path", "required": true},
@@ -78,29 +78,26 @@ pub(super) fn commands() -> Value {
         command(
             "ipc-serve",
             serde_json::json!({
-                "summary": "Start the bounded local binary IPC server.",
+                "summary": "Serve IPC",
                 "flags": {"--socket": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}}
             }),
         ),
-        command("inspect", run_id_db_command("Inspect a durable run.")),
+        command("inspect", run_id_db_command("State")),
         command(
             "events",
             run_query_command(
-                "List durable events for a run. Filter by event lifecycle status, then limit rows in journal order.",
+                "Run log",
                 serde_json::json!({
                     "--status": event_status_flag(),
                     "--limit": {"type": "i64"}
                 }),
             ),
         ),
-        command(
-            "replay",
-            run_id_db_command("Replay a run from the journal."),
-        ),
+        command("replay", run_id_db_command("Replay")),
         command(
             "trace",
             run_query_command(
-                "Show step-by-step execution trace.",
+                "Steps",
                 serde_json::json!({
                     "--step": {"type": "u16"},
                     "--action": {"type": "u16"},
@@ -114,15 +111,15 @@ pub(super) fn commands() -> Value {
         command(
             "retry",
             run_query_command(
-                "Retry a failed run from its last successful step.",
+                "Retry",
                 serde_json::json!({"--step": {"type": "u16", "required": true}}),
             ),
         ),
-        command("resume", run_id_db_command("Resume a suspended run.")),
+        command("resume", run_id_db_command("Continue")),
         command(
             "bench-run",
             serde_json::json!({
-                "summary": "Benchmark a workflow fixture.",
+                "summary": "Timing",
                 "positionals": ["workflow.yaml"],
                 "flags": output_flags()
             }),
@@ -130,18 +127,15 @@ pub(super) fn commands() -> Value {
         command(
             "doctor",
             serde_json::json!({
-                "summary": "Run diagnostic checks.",
+                "summary": "Health",
                 "flags": db_output_flags()
             }),
         ),
-        command(
-            "inspect-pending-ask",
-            run_id_db_command("Show the run, step, slot and boundary sequence of a pending Ask."),
-        ),
+        command("inspect-pending-ask", run_id_db_command("Ask slot/seq")),
         command(
             "answer",
             serde_json::json!({
-                "summary": "Answer a pending Ask using the slot and boundary sequence originally obtained from inspect-pending-ask.",
+                "summary": "Answer Ask",
                 "positionals": ["run_id"],
                 "flags": {"--slot": {"type": "u16", "required": true}, "--boundary-seq": {"type": "u64", "required": true}, "--value": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}, "--emit": output_emit_flag()}
             }),
@@ -149,7 +143,7 @@ pub(super) fn commands() -> Value {
         command(
             "graph",
             serde_json::json!({
-                "summary": "Output the control-flow graph.",
+                "summary": "Graph",
                 "positionals": ["workflow.yaml"],
                 "flags": output_flags()
             }),
@@ -157,20 +151,17 @@ pub(super) fn commands() -> Value {
         command(
             "diff",
             serde_json::json!({
-                "summary": "Compare two durable runs.",
+                "summary": "Runs",
                 "positionals": ["run_a", "run_b"],
                 "flags": db_output_flags(),
                 "variants": {"workflow": workflow_diff_variant()}
             }),
         ),
-        command(
-            "incident",
-            run_id_db_command("Produce a black-box failure report."),
-        ),
+        command("incident", run_id_db_command("Failure")),
         command(
             "submit",
             serde_json::json!({
-                "summary": "Submit a workflow run to durable storage.",
+                "summary": "Queue",
                 "positionals": ["workflow.yaml"],
                 "flags": {
                     "--input-bin": {"type": "path", "required": true},
@@ -183,7 +174,7 @@ pub(super) fn commands() -> Value {
         command(
             "simulate",
             serde_json::json!({
-                "summary": "Dry-run a workflow without executing actions.",
+                "summary": "Dry run",
                 "positionals": ["workflow.yaml"],
                 "flags": output_flags()
             }),
@@ -201,7 +192,7 @@ fn output_flags() -> Value {
 
 fn workflow_diff_variant() -> Value {
     serde_json::json!({
-        "summary": "Compare a workflow definition against a baseline: textual, semantic and digest diff.",
+        "summary": "Workflows",
         "positionals": ["workflow.yaml"],
         "flags": {
             "--against": {"type": "path", "baseline": true},

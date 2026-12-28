@@ -7,7 +7,8 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_symbolic_code_determinism() {
         let raw: u16 = kani::any();
         let dc = DiagnosticCode::new(raw);
@@ -41,9 +42,12 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_symbolic_code_consistency() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // Every registered entry is reachable without a second registry traversal.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             let dc = DiagnosticCode::new(entry.numeric);
             let result = dc.symbolic_code();

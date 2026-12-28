@@ -364,20 +364,6 @@ fn validation_pipeline_all_gates_enabled() {
 }
 
 #[test]
-fn validation_pipeline_no_gates_disabled() {
-    let pipeline = ValidationPipeline::no_gates();
-    assert!(!pipeline.gate_07_expression_stack);
-    assert!(!pipeline.gate_08_accessor_paths);
-    assert!(!pipeline.gate_09_slot_references);
-    assert!(!pipeline.gate_10_node_kind_specific);
-    assert!(!pipeline.gate_11_loop_body_graph);
-    assert!(!pipeline.gate_12_action_contracts);
-    assert!(!pipeline.gate_13_no_slot_cycles);
-    assert!(!pipeline.gate_14_slot_type_consistency);
-    assert!(!pipeline.gate_15_determinism_proof);
-}
-
-#[test]
 fn validation_pipeline_copy_is_independent() {
     let pipeline_a = ValidationPipeline::all_gates();
     let mut pipeline_b = pipeline_a;

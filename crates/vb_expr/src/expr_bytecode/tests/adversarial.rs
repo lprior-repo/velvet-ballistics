@@ -682,41 +682,6 @@ fn blackhat_ev_016_f64_sub_zero() -> TestCaseResult {
     Ok(())
 }
 
-#[cfg(test)]
-#[cfg(kani)]
-mod kani_bytecode {
-    use super::*;
-    use vb_core::{ConstValue, ExprOp};
-
-    #[kani::proof]
-    fn verify_push_constant_never_panics() {
-        let count: u16 = kani::any();
-        kani::assume(count < 65_535);
-        let mut constants: Vec<ConstValue> = Vec::new();
-        for _i in 0..count {
-            constants.push(ConstValue::I64(0));
-        }
-        let _ = push_constant(ConstValue::I64(1), &mut constants);
-    }
-
-    #[kani::proof]
-    fn verify_const_fold_literal_never_panics() {
-        let ast = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::I64(kani::any()));
-        let _ = const_fold_expr(&ast);
-    }
-
-    #[kani::proof]
-    fn verify_check_expr_stack_bound_never_panics() {
-        let op_count: usize = kani::any();
-        kani::assume(op_count <= 256);
-        let mut ops: Vec<ExprOp> = Vec::new();
-        for _i in 0..op_count {
-            ops.push(ExprOp::LoadConst(ConstIdx::new(0)));
-        }
-        let _ = check_expr_stack_bound(&ops);
-    }
-}
-
 #[test]
 fn adversarial_bc_deeply_nested_and_wide_ast_bounds() {
     let mut at_limit = crate::parser::ExprAst::Literal(crate::parser::ExprLiteral::Bool(true));

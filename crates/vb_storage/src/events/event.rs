@@ -251,4 +251,14 @@ pub enum JournalEvent {
         seq: EventSeq,
         started_millis: u64,
     },
+    /// The UTC instant at which the timed wait or ask scheduled by the next row is due.
+    /// It counts only when that row is the schedule it names.
+    SuspensionDeadlineEvent {
+        run: RunId,
+        seq: EventSeq,
+        step: StepIdx,
+        attempt: u16,
+        schedule_seq: EventSeq,
+        deadline_unix_ms: u64,
+    },
 }

@@ -48,6 +48,7 @@ impl Shard {
         let (state, ticket, mut evidence) = self.drive_immediate_retry(run, preflight)?;
         let ticket = ActionTicket {
             fencing_token: self.fencing_tokens.prepare_mint(run)?,
+            idempotency_key: preflight.ticket.idempotency_key,
             ..ticket
         };
         let mut plan = self.prepare_awaiting_action(run, state, ticket, &mut evidence)?;
@@ -72,6 +73,10 @@ impl Shard {
             self.open_gate_count(run),
             &mut evidence,
         )
+        .and_then(|signal| {
+            self.check_issued_actions(&state, &signal)?;
+            Ok(signal)
+        })
         .map_err(immediate_retry_drive_error)?;
         let ticket = immediate_retry_ticket(signal)?;
         Ok((state, ticket, evidence))

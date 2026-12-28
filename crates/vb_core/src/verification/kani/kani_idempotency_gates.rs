@@ -7,7 +7,7 @@ use crate::action::{
     validate_action_outcome, verify_idempotency,
 };
 use crate::frame::{RunFrame, RunFrameCheckpointV1Error};
-use crate::ids::{ActionId, BlobId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
+use crate::ids::{ActionId, BlobId, RunId, SeqNo, SlotIdx, StepIdx};
 use crate::value::{SlotValue, Taint};
 
 #[path = "idempotency_frame_seed.rs"]
@@ -27,7 +27,7 @@ fn bounded_contract_for_retry(retry_safety: RetrySafety) -> ActionContract {
     contract
 }
 
-fn symbolic_contract_no_caps() -> ActionContract {
+pub(crate) fn symbolic_contract_no_caps() -> ActionContract {
     ActionContract {
         id: ActionId::new(kani::any()),
         name: static_test_action_name(),
@@ -82,11 +82,11 @@ fn one_slot_frame_with_taint(taint: Taint) -> RunFrame {
     let frame = RunFrame::new(RunId::new(kani::any::<u64>()), StepIdx::new(0), 1, 1);
     let mut frame = match frame {
         Ok(value) => value,
-        Err(_) => unreachable_for_kani_frame_bounds(),
+        Err(_) => unreachable!("valid bounded frame dimensions"),
     };
     let result =
         frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(kani::any::<i64>()), taint);
-    kani::assume(result.is_ok());
+    assert!(result.is_ok());
     frame
 }
 
@@ -99,7 +99,7 @@ fn four_slot_clean_frame() -> RunFrame {
     );
     let mut frame = match frame {
         Ok(value) => value,
-        Err(_) => unreachable_for_kani_frame_bounds(),
+        Err(_) => unreachable!("valid bounded frame dimensions"),
     };
     write_slot_with_taint(&mut frame, 0, MAX_SYMBOLIC_SLOTS, Taint::Clean);
     write_slot_with_taint(&mut frame, 1, MAX_SYMBOLIC_SLOTS, Taint::Clean);
@@ -125,7 +125,7 @@ fn write_slot_with_taint(frame: &mut RunFrame, raw: u16, slot_count: u16, taint:
     if raw < slot_count {
         let result =
             frame.write_slot_with_taint(SlotIdx::new(raw), kani::any::<SlotValue>(), taint);
-        kani::assume(result.is_ok());
+        assert!(result.is_ok());
     }
 }
 
@@ -157,14 +157,6 @@ fn symbolic_ticket() -> ActionTicket {
     }
 }
 
-fn unreachable_for_kani_frame_bounds() -> RunFrame {
-    kani::assume(false);
-    match RunFrame::new(RunId::new(0), StepIdx::new(0), 1, 1) {
-        Ok(value) => value,
-        Err(_) => loop {},
-    }
-}
-
 #[kani::proof]
 #[kani::unwind(4)]
 fn verify_idempotency_missing_key_symbolic_contract_no_frame_write() {
@@ -180,7 +172,7 @@ fn verify_idempotency_missing_key_symbolic_contract_no_frame_write() {
         slot_count,
     ) {
         Ok(value) => value,
-        Err(_) => unreachable_for_kani_frame_bounds(),
+        Err(_) => unreachable!("valid bounded frame dimensions"),
     };
     let result = verify_idempotency(&contract, &[], &frame);
     kani::cover!(
@@ -279,18 +271,17 @@ fn check_symbolic_key_array<const N: usize>(
 #[kani::unwind(8)]
 fn verify_idempotency_required_taint_variants_have_witnesses() {
     let contract = bounded_contract_for_retry(RetrySafety::KeyRequired);
-    let taint_selector: u8 = kani::any();
-    kani::assume(taint_selector < 5);
-    let taint = match taint_selector {
-        0 => Taint::Clean,
-        1 => Taint::Secret,
-        2 => Taint::DerivedFromSecret,
-        3 => Taint::Random,
-        _ => Taint::TimeDependent,
-    };
+    let taint: Taint = kani::any();
     let frame = one_slot_frame_with_taint(taint);
     let key_slots = [SlotIdx::new(0)];
     let result = verify_idempotency(&contract, &key_slots, &frame);
+    assert!(match taint {
+        Taint::Clean => result.is_ok(),
+        Taint::Secret | Taint::DerivedFromSecret =>
+            matches!(result, Err(IdempotencyViolation::SecretInKey(0))),
+        Taint::Random => matches!(result, Err(IdempotencyViolation::RandomInKey(0))),
+        Taint::TimeDependent => matches!(result, Err(IdempotencyViolation::TimeInKey(0))),
+    });
 
     kani::cover!(
         taint == Taint::Clean && result.is_ok(),
@@ -454,7 +445,7 @@ fn verify_idempotency_retry_policy_matrix_no_frame_write() {
     let contract = symbolic_contract_no_caps();
     let frame = match RunFrame::new(RunId::new(kani::any()), StepIdx::new(0), 1, 1) {
         Ok(value) => value,
-        Err(_) => unreachable_for_kani_frame_bounds(),
+        Err(_) => unreachable!("valid bounded frame dimensions"),
     };
     let result = verify_idempotency(&contract, &[], &frame);
     kani::cover!(
@@ -478,20 +469,6 @@ fn verify_idempotency_retry_policy_matrix_no_frame_write() {
             && contract.retry_safety == RetrySafety::Unsafe
             && matches!(result, Err(IdempotencyViolation::MissingKey(_))),
         "unsafe retry covered"
-    );
-}
-
-#[kani::proof]
-#[kani::unwind(40)]
-fn idempotency_divergent_digest_symbolic_certificate_rejected() {
-    let first = WorkflowDigest::from_bytes(kani::any::<[u8; 32]>());
-    let second = WorkflowDigest::from_bytes(kani::any::<[u8; 32]>());
-    kani::assume(first != second);
-    let accepted = first == second;
-    kani::cover!(!accepted, "divergent digest rejection covered");
-    kani::assert(
-        !accepted,
-        "divergent workflow digests are rejected by equality gate",
     );
 }
 
@@ -684,7 +661,7 @@ fn kani_verify_idempotency_missing_key() {
     let frame = RunFrame::new(RunId::new(0), StepIdx::new(0), 1, 1);
     let mut frame = match frame {
         Ok(f) => f,
-        Err(_) => unreachable_for_kani_frame_bounds(),
+        Err(_) => unreachable!("valid bounded frame dimensions"),
     };
     let write_result =
         frame.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(0), Taint::Clean);
@@ -753,3 +730,49 @@ fn kani_verify_idempotency_missing_key() {
     let result_none = verify_idempotency(&contract_none, &[], &frame);
     kani::assert(result_none.is_ok(), "SideEffect::None always passes");
 }
+
+// At most four initialized key slots. Check fixture writes so a failed setup
+// cannot bypass the contract being proved.
+fn check_key<const N: usize>(taints: [Taint; N], expected: Result<(), IdempotencyViolation>) {
+    let mut contract = symbolic_contract_no_caps();
+    contract.side_effect = SideEffect::Writes;
+    contract.retry_safety = RetrySafety::KeyRequired;
+    contract.idempotency = Idempotency::IdempotentExternal;
+    let Ok(mut frame) = RunFrame::new(RunId::new(kani::any()), StepIdx::new(0), 4, 4) else {
+        kani::assert(false, "four-slot frame must construct");
+        return;
+    };
+    let mut keys = [SlotIdx::new(0); N];
+    for (index, taint) in taints.into_iter().enumerate() {
+        let Ok(raw) = u16::try_from(index) else {
+            kani::assert(false, "at most four keys");
+            return;
+        };
+        let slot = SlotIdx::new(raw);
+        keys[index] = slot;
+        assert!(
+            frame
+                .write_slot_with_taint(slot, SlotValue::I64(kani::any()), taint)
+                .is_ok()
+        );
+    }
+    assert_eq!(verify_idempotency(&contract, &keys, &frame), expected);
+}
+
+#[path = "verify_idempotency_all_clean.rs"]
+mod verify_idempotency_all_clean;
+
+#[path = "verify_idempotency_missing_key.rs"]
+mod verify_idempotency_missing_key;
+
+#[path = "verify_idempotency_random_in_key.rs"]
+mod verify_idempotency_random_in_key;
+
+#[path = "verify_idempotency_secret_in_key.rs"]
+mod verify_idempotency_secret_in_key;
+
+#[path = "verify_idempotency_single_error.rs"]
+mod verify_idempotency_single_error;
+
+#[path = "verify_idempotency_time_in_key.rs"]
+mod verify_idempotency_time_in_key;

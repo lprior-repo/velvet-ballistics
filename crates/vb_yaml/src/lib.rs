@@ -55,7 +55,3 @@ pub fn parse_workflow_source_with_limits(
 pub fn load_fixture_source(text: &str) -> YamlResult<yaml_ast::WorkflowSource> {
     parse_workflow_source(text)
 }
-
-pub fn reject_forbidden_yaml_features(events: &[YamlEvent]) -> YamlResult<()> {
-    yaml_profile::reject_forbidden_features(events)
-}

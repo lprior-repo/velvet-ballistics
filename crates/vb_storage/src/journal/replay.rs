@@ -9,31 +9,14 @@ use crate::{
 };
 use fjall::Readable;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ReplayPushLimitDecision {
-    Accept { observed: usize },
-    TooMany { limit: usize, observed: usize },
-}
+mod push_limit;
+pub(crate) use push_limit::ReplayPushLimitDecision;
 
 pub(crate) fn classify_replay_push_len(
     current_len: usize,
     limit: EventReplayLimit,
 ) -> ReplayPushLimitDecision {
-    let max_events = limit.max_events();
-    let Some(observed) = current_len.checked_add(1) else {
-        return ReplayPushLimitDecision::TooMany {
-            limit: max_events,
-            observed: usize::MAX,
-        };
-    };
-    if observed > max_events {
-        ReplayPushLimitDecision::TooMany {
-            limit: max_events,
-            observed,
-        }
-    } else {
-        ReplayPushLimitDecision::Accept { observed }
-    }
+    push_limit::push(current_len, limit.max_events())
 }
 
 impl FjallJournal {
@@ -145,7 +128,7 @@ fn validate_replay_key_sequence(
     envelope_seq: u64,
     event: &JournalEvent,
 ) -> Result<(), JournalError> {
-    if key_seq.get() == envelope_seq && key_seq == event.seq() {
+    if crate::codec::sequence::one_number(key_seq.get(), envelope_seq, event.seq().get()) {
         return Ok(());
     }
     Err(JournalError::ReplayKeyMismatch {

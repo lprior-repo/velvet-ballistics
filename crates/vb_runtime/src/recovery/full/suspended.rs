@@ -68,7 +68,7 @@ fn recoverable_timed_ask(
     events: &[vb_storage::JournalEvent],
 ) -> Option<RecoveredTimerSuspension> {
     let (boundary_seq, _) = recoverable_ask_schedule(seed, workflow, step, events, true)?;
-    Some(RecoveredTimerSuspension::new(step, boundary_seq))
+    Some(timer_suspension(seed, step, events, boundary_seq))
 }
 
 fn recoverable_ask_schedule(
@@ -179,7 +179,39 @@ fn recoverable_waiting_timer(
     if !seq_in_seed_range(seed, boundary_seq) {
         return None;
     }
-    Some(RecoveredTimerSuspension::new(step, boundary_seq))
+    Some(timer_suspension(seed, step, events, boundary_seq))
+}
+
+fn timer_suspension(
+    seed: &RecoveryFrameSeed,
+    step: StepIdx,
+    events: &[vb_storage::JournalEvent],
+    boundary_seq: vb_storage::EventSeq,
+) -> RecoveredTimerSuspension {
+    let deadline = suspension_deadline(events, seed.summary.run, step, boundary_seq);
+    RecoveredTimerSuspension::new(step, boundary_seq, deadline)
+}
+
+/// The journaled deadline of the schedule at `boundary_seq`. A deadline whose schedule
+/// never became durable names another row and is not used.
+fn suspension_deadline(
+    events: &[vb_storage::JournalEvent],
+    run: vb_core::RunId,
+    step: StepIdx,
+    boundary_seq: vb_storage::EventSeq,
+) -> Option<u64> {
+    events.iter().rev().find_map(|event| match event {
+        vb_storage::JournalEvent::SuspensionDeadlineEvent {
+            run: owner,
+            step: timed,
+            schedule_seq,
+            deadline_unix_ms,
+            ..
+        } if *owner == run && *timed == step && *schedule_seq == boundary_seq => {
+            Some(*deadline_unix_ms)
+        }
+        _ => None,
+    })
 }
 
 fn seq_in_seed_range(seed: &RecoveryFrameSeed, seq: vb_storage::EventSeq) -> bool {

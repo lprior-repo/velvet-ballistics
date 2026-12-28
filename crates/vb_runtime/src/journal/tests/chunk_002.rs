@@ -1047,3 +1047,28 @@ fn unbound_budget_origin_round_trips_but_does_not_hydrate() -> proptest::test_ru
     proptest::prop_assert_eq!(crate::recovery::hydrate_run_budget_origin(&events), None);
     Ok(())
 }
+
+#[test]
+fn queued_strict_rejects_async_ack_without_enqueuing() -> Result<(), String> {
+    let (_dir, journal) = temp_journal()?;
+    let queue = journal_queue(4, 4)?;
+    let strict = QueuedStorageRuntimeJournal::strict(journal, queue.clone());
+    let event = RuntimeJournalEvent::RunFailed {
+        run: RunId::new(1),
+        attempt: 1,
+    };
+    let seq = EventSeq::new(0);
+    assert_eq!(
+        strict.append_sequenced(event.clone(), seq),
+        Err(crate::RuntimeError::UnsupportedAsyncStrictAck)
+    );
+    assert_eq!(
+        strict.append_sequenced_batch(&[event], seq),
+        Err(crate::RuntimeError::UnsupportedAsyncStrictAck)
+    );
+    assert!(matches!(
+        queue.pending_profile_counts(),
+        Ok(counts) if counts.journaled == 0 && counts.strict == 0
+    ));
+    Ok(())
+}

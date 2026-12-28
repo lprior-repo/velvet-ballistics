@@ -113,7 +113,7 @@ fn waiting_asking_running_and_parallel_conditions_are_explicitly_refused() -> Te
 fn real_authored_wait_suspension_requires_missing_reconciliation_authority() -> TestResult {
     let source = super::support::SOURCE.replacen(
         "  - id: bounded",
-        "  - id: signal\n    set: { output: event_code, value: \"1\" }\n  - id: external\n    wait: { event: \"$event_code\" }\n  - id: bounded",
+        "  - id: signal\n    set: { output: event_code, value: \"1\" }\n  - id: external\n    wait: { event: \"$event_code\", timeout: \"$event_code\" }\n  - id: bounded",
         1,
     );
     let mut fixture = fixture_source(&source)?;

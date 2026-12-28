@@ -70,38 +70,13 @@ impl RemainingBudget {
     }
 
     #[must_use]
-    pub const fn limits(&self) -> AggregateResourceBudget {
-        self.limits
-    }
-
-    #[must_use]
     pub const fn remaining_open_gates(&self) -> u32 {
         self.remaining_open_gates
     }
 
     #[must_use]
-    pub const fn remaining_signal_subscriptions(&self) -> u32 {
-        self.remaining_signal_subscriptions
-    }
-
-    #[must_use]
-    pub const fn remaining_incident_emissions(&self) -> u64 {
-        self.remaining_incident_emissions
-    }
-
-    #[must_use]
-    pub const fn remaining_transitions(&self) -> u64 {
-        self.remaining_transitions
-    }
-
-    #[must_use]
     pub const fn remaining_journal_bytes_total(&self) -> u64 {
         self.remaining_journal_bytes_total
-    }
-
-    #[must_use]
-    pub const fn remaining_value_store_entries(&self) -> u64 {
-        self.remaining_value_store_entries
     }
 
     #[must_use]

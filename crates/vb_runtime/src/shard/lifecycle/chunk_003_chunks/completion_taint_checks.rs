@@ -5,10 +5,10 @@ use vb_core::value::Taint;
 
 const TAINTS: [Taint; 5] = [
     Taint::Clean,
-    Taint::DerivedFromSecret,
-    Taint::Secret,
     Taint::Random,
     Taint::TimeDependent,
+    Taint::DerivedFromSecret,
+    Taint::Secret,
 ];
 
 fn required_rows() -> [(Idempotency, [Taint; 5]); 3] {
@@ -19,8 +19,8 @@ fn required_rows() -> [(Idempotency, [Taint; 5]); 3] {
             Idempotency::AtLeastOnceExternal,
             [
                 Taint::Clean,
-                Taint::DerivedFromSecret,
-                Taint::DerivedFromSecret,
+                Taint::Random,
+                Taint::TimeDependent,
                 Taint::DerivedFromSecret,
                 Taint::DerivedFromSecret,
             ],
@@ -118,4 +118,11 @@ fn completion_taint_guard_exact_typed_domain() {
     kani::cover(selected == 1 && !permitted, "IdempotentExternal refuses");
     kani::cover(selected == 2 && permitted, "AtLeastOnceExternal accepts");
     std::mem::forget(result);
+}
+
+// Compile the Ask proofs in the lifecycle module so that they can call the
+// private journal-event constructor directly without exposing production APIs.
+#[cfg(kani)]
+mod ask_answer_checks {
+    include!("../../../verification/kani/kani_ask_answer_lifecycle.rs");
 }

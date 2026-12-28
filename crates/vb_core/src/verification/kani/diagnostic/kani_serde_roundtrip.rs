@@ -1,21 +1,20 @@
 #![forbid(unsafe_code)]
 
-use core::str::FromStr as _;
-
 use crate::diagnostic::{CODE_REGISTRY, SymbolicCode};
 
 fn serialize_symbolic_code(code: &SymbolicCode) -> String {
-    format!("\"{}\"", code.as_str())
+    match serde_json::to_string(code) {
+        Ok(json) => json,
+        Err(_) => panic!("registered symbolic code must serialize"),
+    }
 }
 
-fn deserialize_symbolic_code(json_str: &str) -> Result<SymbolicCode, String> {
-    let inner = json_str.trim_matches('"');
-    SymbolicCode::from_str(inner).map_err(|_| format!("Unknown symbolic code: {inner}"))
+fn deserialize_symbolic_code(json: &str) -> Result<SymbolicCode, serde_json::Error> {
+    serde_json::from_str(json)
 }
 
-fn roundtrip(code: &SymbolicCode) -> Result<SymbolicCode, String> {
-    let serialized = serialize_symbolic_code(code);
-    deserialize_symbolic_code(&serialized)
+fn roundtrip(code: &SymbolicCode) -> Result<SymbolicCode, serde_json::Error> {
+    deserialize_symbolic_code(&serialize_symbolic_code(code))
 }
 
 #[cfg(kani)]
@@ -23,9 +22,12 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_serde_roundtrip() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // Every registered entry is reachable without a second registry traversal.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             if let Some(code) = SymbolicCode::from_static(entry.symbolic) {
                 let serialized = serialize_symbolic_code(&code);
@@ -40,16 +42,16 @@ mod harnesses {
                     "Deserialization must succeed for registered codes"
                 );
                 assert_eq!(
-                    deserialized.map(|code| code.as_str()),
-                    Ok(entry.symbolic),
+                    deserialized.ok().map(|code| code.as_str()),
+                    Some(entry.symbolic),
                     "Deserialized SymbolicCode must match original"
                 );
 
                 let rt = roundtrip(&code);
                 assert!(rt.is_ok(), "Round-trip must succeed");
                 assert_eq!(
-                    rt.map(|code| code.as_str()),
-                    Ok(code.as_str()),
+                    rt.ok().map(|code| code.as_str()),
+                    Some(code.as_str()),
                     "Round-trip identity must hold"
                 );
             } else {
@@ -59,7 +61,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_serde_rejects_unknown() {
         let unknown = [
             "\"__UNKNOWN__\"",

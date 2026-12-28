@@ -81,14 +81,14 @@ This is the Holzmann influence: bounded loops, bounded allocation, no hidden gro
 
 ### Taint Propagation
 
-`Taint` is a single enum marker with join precedence `Clean < DerivedFromSecret < Secret < Random < TimeDependent`; independent confidentiality and nondeterminism flags are not retained. Propagation rules:
+`Taint` is a single enum marker with join precedence `Clean < Random < TimeDependent < DerivedFromSecret < Secret`; a secret joined with a random or time-dependent value is a secret. Propagation rules:
 
 1. `EvalExpr` joins taint from all loaded input slots.
 2. `BuildObject`/`BuildList` join taint from all field/item slots.
 3. `Finish` carries taint in the result signal `(SlotValue, Taint)`.
 4. Validation does not reject tainted finish results; the result slot's `Taint` marker is preserved in the result signal.
 5. Action output taint must be at least as restrictive as input taint for `DeterministicPure` and `IdempotentExternal` actions.
-6. `AtLeastOnceExternal` actions propagate conservatively as `DerivedFromSecret` when any input is tainted.
+6. `AtLeastOnceExternal` actions mark the output `DerivedFromSecret` when the input is a secret or derived from one, and keep a `Random` or `TimeDependent` mark.
 7. Secret-tainted failure details must not enter public diagnostics without redaction.
 
 ---

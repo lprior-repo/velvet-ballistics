@@ -1,77 +1,82 @@
 #![forbid(unsafe_code)]
 
-#[derive(Clone, Copy)]
-enum AdmissionError {
-    AcceptedArtifactMissing,
-    AcceptedArtifactInvalid,
-    CompiledIrDigestMismatch,
-    CapabilityMismatch,
-}
+use crate::admission::{
+    AcceptedArtifactStore, AdmissionError, ArtifactEnvelopeError, admit_artifact_run,
+};
+use kani_support::fixed_random_state;
+use vb_core::capability::CapabilitySet;
+use vb_core::ids::{RunId, WorkflowDigest};
+use vb_core::policy::RuntimePolicy;
 
-enum AdmissionOutcome {
-    Admitted,
-    Rejected(AdmissionError),
-}
+struct RejectedEnvelope(ArtifactEnvelopeError);
 
-#[derive(Clone, Copy)]
-struct AcceptedArtifactModel {
-    envelope_present: bool,
-    gate_count: u8,
-    proof_flags_ok: bool,
-    artifact_digest_ok: bool,
-    capability_grant_ok: bool,
-}
-
-const REQUIRED_GATE_COUNT: u8 = 15;
-
-fn strict_admission(model: AcceptedArtifactModel) -> AdmissionOutcome {
-    if !model.envelope_present {
-        return AdmissionOutcome::Rejected(AdmissionError::AcceptedArtifactMissing);
-    }
-    if model.gate_count != REQUIRED_GATE_COUNT || !model.proof_flags_ok {
-        return AdmissionOutcome::Rejected(AdmissionError::AcceptedArtifactInvalid);
-    }
-    if !model.artifact_digest_ok {
-        return AdmissionOutcome::Rejected(AdmissionError::CompiledIrDigestMismatch);
-    }
-    if !model.capability_grant_ok {
-        return AdmissionOutcome::Rejected(AdmissionError::CapabilityMismatch);
-    }
-    AdmissionOutcome::Admitted
-}
-
-fn strict_predicate(model: AcceptedArtifactModel) -> bool {
-    model.envelope_present
-        && model.gate_count == REQUIRED_GATE_COUNT
-        && model.proof_flags_ok
-        && model.artifact_digest_ok
-        && model.capability_grant_ok
-}
-
-fn bounded_gate_count(selector: u8) -> u8 {
-    match selector % 5 {
-        0 => 0,
-        1 => 2,
-        2 => 14,
-        3 => REQUIRED_GATE_COUNT,
-        _ => 16,
+impl AcceptedArtifactStore for RejectedEnvelope {
+    fn load_accepted_artifact(
+        &self,
+        _: WorkflowDigest,
+    ) -> Result<vb_storage::AcceptedArtifact, ArtifactEnvelopeError> {
+        Err(self.0.clone())
     }
 }
 
+// Admission consumes the verifier's envelope result. An envelope cannot
+// self-certify by supplying a gate count and a set of boolean proof flags.
+
+// Kani #5101: fixed hash keys. No assertion depends on map iteration order.
 #[kani::proof]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
 fn yaml_e2e_admission_matrix() {
-    let model = AcceptedArtifactModel {
-        envelope_present: kani::any(),
-        gate_count: bounded_gate_count(kani::any()),
-        proof_flags_ok: kani::any(),
-        artifact_digest_ok: kani::any(),
-        capability_grant_ok: kani::any(),
+    let run = RunId::new(kani::any());
+    let digest = WorkflowDigest::from_bytes(kani::any());
+    let found = WorkflowDigest::from_bytes(kani::any());
+    let count = kani::any();
+    let required = kani::any();
+    let error = match kani::any::<u8>() {
+        0 => ArtifactEnvelopeError::ArtifactNotFound { digest },
+        1 => ArtifactEnvelopeError::InvalidGateCount {
+            found: count,
+            required,
+        },
+        2 => ArtifactEnvelopeError::ArtifactDigestMismatch {
+            requested: digest,
+            found,
+        },
+        _ => ArtifactEnvelopeError::ArtifactEvidenceInvalid,
     };
-
-    let outcome = strict_admission(model);
-    if strict_predicate(model) {
-        assert!(matches!(outcome, AdmissionOutcome::Admitted));
-    } else {
-        assert!(matches!(outcome, AdmissionOutcome::Rejected(_)));
+    let policy = match kani::any::<u8>() {
+        0 => RuntimePolicy::Strict,
+        1 => RuntimePolicy::Journaled,
+        _ => RuntimePolicy::Relaxed,
+    };
+    let result = admit_artifact_run(
+        &RejectedEnvelope(error.clone()),
+        policy,
+        run,
+        digest,
+        CapabilitySet::empty(),
+    );
+    if policy == RuntimePolicy::Relaxed {
+        let Ok(record) = result else {
+            panic!("relaxed policy accepts a direct run")
+        };
+        assert_eq!(record.run_id(), run);
+        assert_eq!(record.artifact_digest(), digest);
+        return;
+    }
+    match error {
+        ArtifactEnvelopeError::ArtifactNotFound { .. } => assert!(
+            matches!(result,Err(AdmissionError::ArtifactNotFound{digest:actual}) if actual == digest)
+        ),
+        ArtifactEnvelopeError::InvalidGateCount { .. } => assert!(
+            matches!(result,Err(AdmissionError::ArtifactInvalidGateCount{found:actual,required:expected}) if actual == count && expected == required)
+        ),
+        ArtifactEnvelopeError::ArtifactDigestMismatch { .. } => assert!(
+            matches!(result,Err(AdmissionError::ArtifactDigestMismatch{requested,found:actual}) if requested == digest && actual == found)
+        ),
+        ArtifactEnvelopeError::ArtifactEvidenceInvalid => assert!(matches!(
+            result,
+            Err(AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" })
+        )),
+        _ => panic!("unexpected fixture error"),
     }
 }

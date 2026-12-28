@@ -24,11 +24,6 @@ pub struct RunHeaderRecord {
 }
 
 impl RunHeaderRecord {
-    #[must_use]
-    pub const fn run_header_status(&self) -> RunHeaderStatus {
-        RunHeaderStatus::from_byte(self.status)
-    }
-
     pub fn set_run_header_status(&mut self, status: RunHeaderStatus) {
         self.status = status.as_byte();
     }

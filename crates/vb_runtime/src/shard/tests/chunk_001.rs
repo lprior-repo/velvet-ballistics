@@ -154,7 +154,7 @@ fn action_ticket(run: super::RunId, step: vb_core::ids::StepIdx) -> vb_core::act
         action,
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(run, 1, seq, action),
+        idempotency_key: vb_core::action::compute_step_action_key(run, 1, step, seq, action),
         capacity: 1,
         fencing_token: 0,
     }

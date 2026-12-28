@@ -142,10 +142,17 @@ fn checked(parts: &WorkflowParts) -> Result<(), WorkflowError> {
     crate::workflow::cursor_ownership::validate(parts, &regions)
 }
 
+/// Lanes share the frame of their parent, so the write reaches the cursor of the loop.
 #[test]
-fn child_copy_does_not_clobber_parent_cursor() -> Result<(), Box<dyn std::error::Error>> {
+fn a_lane_that_writes_the_cursor_of_the_loop_around_it_is_rejected()
+-> Result<(), Box<dyn std::error::Error>> {
     let parts = child_write_parts();
-    checked(&parts)?;
+    let expected = WorkflowError::LaneSlotForeignWrite {
+        assigned: StepIdx::new(0),
+        writer: StepIdx::new(2),
+        slot: SlotIdx::new(1),
+    };
+    check_assert_eq!(checked(&parts), Err(expected));
     crate::workflow::concurrent_analyze::analyze(&parts)?;
     Ok(())
 }
@@ -153,6 +160,8 @@ fn child_copy_does_not_clobber_parent_cursor() -> Result<(), Box<dyn std::error:
 #[test]
 fn parent_join_cursor_write_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
     let mut parts = child_write_parts();
+    parts.slot_count = 6;
+    parts.nodes.get_mut(2).ok_or("fixture")?.output = Some(SlotIdx::new(5)).into();
     parts.nodes.get_mut(4).ok_or("fixture")?.output = Some(SlotIdx::new(1)).into();
     let expected = WorkflowError::LoopCursorForeignWrite {
         owner: StepIdx::new(0),

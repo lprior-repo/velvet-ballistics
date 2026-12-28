@@ -2,6 +2,10 @@ use crate::{RuntimeError, RuntimeResult};
 use vb_core::{ActionId, ActionTicket, CompiledNodeKind, CompiledWorkflow, RunId, StepIdx};
 use vb_storage::JournalEvent;
 
+#[path = "immediate_retry/succession.rs"]
+mod succession;
+use succession::Attempt;
+
 struct FailedAction<'a> {
     run: RunId,
     step: StepIdx,
@@ -114,19 +118,27 @@ fn selected_failure_outcome(
     }
 }
 
+/// The row behind the start is the next attempt of the action that failed.
 fn selected_retry_ticket(
     failed: &FailedAction<'_>,
     previous: ActionTicket,
     step: StepIdx,
     following: Option<&JournalEvent>,
 ) -> bool {
-    if step != failed.step {
-        return false;
-    }
     matches!(following, Some(JournalEvent::ActionScheduledTicket { run, ticket, .. })
-        if *run == failed.run && ticket.run == failed.run && ticket.step == step
-            && ticket.action == previous.action && ticket.run_attempt == previous.run_attempt
-            && previous.attempt.checked_add(1) == Some(ticket.attempt))
+        if step == failed.step
+            && *run == failed.run
+            && succession::follows(attempt_of(&previous), attempt_of(ticket)))
+}
+
+fn attempt_of(ticket: &ActionTicket) -> Attempt {
+    Attempt {
+        run: ticket.run.get(),
+        step: ticket.step.get(),
+        action: ticket.action.get(),
+        run_attempt: ticket.run_attempt,
+        attempt: ticket.attempt,
+    }
 }
 
 #[cfg(test)]

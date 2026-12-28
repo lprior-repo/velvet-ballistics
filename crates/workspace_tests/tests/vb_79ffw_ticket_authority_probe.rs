@@ -457,9 +457,10 @@ fn future_run_attempt_ticket_rejected() -> Result<(), String> {
         action: ticket.action,
         run_attempt: 99,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(
+        idempotency_key: vb_core::action::compute_step_action_key(
             ticket.run,
             99,
+            ticket.step,
             ticket.seq,
             ticket.action,
         ),
@@ -519,9 +520,10 @@ fn zero_run_attempt_ticket_rejected() -> Result<(), String> {
         action: ticket.action,
         run_attempt: 0,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(
+        idempotency_key: vb_core::action::compute_step_action_key(
             ticket.run,
             0,
+            ticket.step,
             ticket.seq,
             ticket.action,
         ),
@@ -619,9 +621,10 @@ fn cold_recovery_preserves_run_attempt() -> Result<(), String> {
             action: ticket.action,
             run_attempt: 1,
             attempt: 1,
-            idempotency_key: vb_core::action::compute_action_idempotency_key(
+            idempotency_key: vb_core::action::compute_step_action_key(
                 ticket.run,
                 1,
+                ticket.step,
                 ticket.seq,
                 ticket.action,
             ),
@@ -672,9 +675,10 @@ fn ticket_key_valid_after_serialization() -> Result<(), String> {
         action,
         run_attempt,
         attempt: 1,
-        idempotency_key: vb_core::action::compute_action_idempotency_key(
+        idempotency_key: vb_core::action::compute_step_action_key(
             run,
             run_attempt,
+            StepIdx::ZERO,
             seq,
             action,
         ),

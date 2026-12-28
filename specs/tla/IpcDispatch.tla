@@ -62,5 +62,8 @@ SubmissionAdmission == command \in Submissions => /\ queue = 0
                          /\ (active = 1 <=> scenario = "resolved" /\ pc # "Receive")
 ShutdownStops == /\ (stopped <=> pc # "Receive" /\ command = "Shutdown")
                  /\ (serve = "Stopped" <=> stopped /\ path = "socket")
+\* A client that reads "accepted" can point at a run this server holds.
+AcceptedNamesARun == pc = "Dispatched" /\ response \in {"AcceptedRun:41", "AcceptedRun:71", "AcceptedRun:72"}
+                     => active = 1
 Progress == <> (pc = "Serviced")
 ====

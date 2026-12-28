@@ -643,7 +643,7 @@ fn command_agent_context_has_summary_and_outputs() -> Result<(), Box<dyn std::er
 
     check_assert_eq!(
         cmd.get("summary").and_then(Value::as_str),
-        Some("Emit this versioned machine-readable CLI schema.")
+        Some("CLI schema")
     );
     let outputs = cmd
         .get("outputs")

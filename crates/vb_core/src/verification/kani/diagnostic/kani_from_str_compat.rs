@@ -18,9 +18,12 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_from_str_backward_compat() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // Every registered entry is reachable without a second registry traversal.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let code = CODE_REGISTRY[i].numeric;
             let e_str = format_e_code(code);
             let result = DiagnosticCode::from_str(&e_str);
@@ -42,7 +45,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_from_str_agrees_with_registry() {
         let raw: u16 = kani::any();
         let e_str = format_e_code(raw);
@@ -67,7 +71,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_from_str_rejects_unsupported() {
         let unsupported = [
             0x0000u16, 0x0100, 0x010C, 0x0200, 0x0300, 0x030A, 0x0400, 0x040D, 0x0500, 0x0600,

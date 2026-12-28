@@ -7,9 +7,12 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_reverse_lookup() {
-        for i in 0..CODE_REGISTRY.len() {
+        {
+            // Every registered entry is reachable without a second registry traversal.
+            let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let entry = &CODE_REGISTRY[i];
             let dc = DiagnosticCode::new(entry.numeric);
             let result = dc.symbolic_code();
@@ -29,7 +32,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(300)]
+    // A lookup scans at most 285 entries plus loop exit.
+    #[kani::unwind(286)]
     fn kani_reverse_lookup_returns_none_outside() {
         let test_values: [u16; 20] = [
             0x0000, 0x0001, 0x0100, 0x010C, 0x01FF, 0x0200, 0x0206, 0x02FF, 0x0300, 0x030A, 0x03FF,

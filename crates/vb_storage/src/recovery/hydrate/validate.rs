@@ -4,6 +4,7 @@ use super::preconditions::{
     SnapshotRecoveryInputViolation, TailEventMetadata, validate_recovery_data_present,
     validate_snapshot_metadata, validate_tail_run_metadata, validate_tail_seq_after_snapshot,
 };
+use super::tail_kernel::{TailRow, tail_row};
 
 use crate::JournalEvent;
 use crate::recovery::types::{RecoveryError, RecoveryResult, RunSnapshot};
@@ -47,24 +48,17 @@ fn validate_tail_events_after_snapshot(
         validate_tail_seq_after_snapshot(TailEventMetadata::from_event(event), snapshot.seq)
             .map_err(snapshot_input_violation_to_error)?;
         let actual_seq = event.seq();
-        let expected = prev_seq
-            .get()
-            .checked_add(1)
-            .filter(|&next| next < crate::EventSeq::MAX.get())
-            .ok_or(SnapshotRecoveryInputViolation::TailSeqGap {
-                snapshot_seq: prev_seq,
-                actual_seq,
-            })
-            .map_err(snapshot_input_violation_to_error)?;
-        if actual_seq.get() != expected {
-            return Err(snapshot_input_violation_to_error(
-                SnapshotRecoveryInputViolation::TailSeqGap {
-                    snapshot_seq: prev_seq,
-                    actual_seq,
-                },
-            ));
+        match tail_row(snapshot.seq.get(), prev_seq.get(), actual_seq.get()) {
+            TailRow::Next => prev_seq = actual_seq,
+            TailRow::Covered | TailRow::Gap => {
+                return Err(snapshot_input_violation_to_error(
+                    SnapshotRecoveryInputViolation::TailSeqGap {
+                        snapshot_seq: prev_seq,
+                        actual_seq,
+                    },
+                ));
+            }
         }
-        prev_seq = actual_seq;
     }
     Ok(())
 }

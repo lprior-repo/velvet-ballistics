@@ -95,7 +95,7 @@ pub(super) fn metadata() -> Option<Box<WorkflowSourceMetadata>> {
     match WorkflowSourceMetadata::try_new(symbols, requirements) {
         Ok(metadata) => Some(Box::new(metadata)),
         Err(_) => {
-            kani::assume(false);
+            kani::assert(false, "generated metadata must be valid");
             None
         }
     }

@@ -124,7 +124,10 @@ fn fresh_approval_authorizes_real_retry_but_old_approval_does_not() -> TestResul
         run,
         u64::from(second.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&old_bound, &dispatch, &[]).with_gate_approval(&old_approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&old_approval),
+            ..vb_core::ScopedDispatch::new(&old_bound, &dispatch, &[])
+        },
     );
     if !matches!(
         result,
@@ -169,8 +172,10 @@ fn fresh_approval_authorizes_real_retry_but_old_approval_does_not() -> TestResul
         run,
         u64::from(second.step.get()),
         &register,
-        vb_core::ScopedDispatch::new(&fresh_bound, &dispatch, &[])
-            .with_gate_approval(&fresh_approval),
+        vb_core::ScopedDispatch {
+            gate_approval: Some(&fresh_approval),
+            ..vb_core::ScopedDispatch::new(&fresh_bound, &dispatch, &[])
+        },
     )?;
     if adapter.effect_count()? != 1 || adapter.value(scope())? != Some(42) {
         return Err("fresh retry-ticket approval did not authorize exactly one effect".into());

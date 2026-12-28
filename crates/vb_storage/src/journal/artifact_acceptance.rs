@@ -13,6 +13,8 @@ use crate::records::RecordKind;
 use crate::types::EventSeq;
 use vb_core::RuntimePolicy;
 
+mod numbering;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct IssuedArtifactSequence(std::num::NonZeroU64);
 
@@ -32,10 +34,12 @@ impl IssuedArtifactSequence {
 pub(crate) const LAST_ISSUED_KEY: &[u8] = b"last_issued";
 
 fn read_counter(journal: &FjallJournal) -> Result<u64, JournalError> {
-    match journal.artifact_acceptance.get(LAST_ISSUED_KEY)? {
-        Some(value) => decode_counter_value(&value),
-        None => Ok(0),
-    }
+    let counter = journal
+        .artifact_acceptance
+        .get(LAST_ISSUED_KEY)?
+        .map(|value| decode_counter_value(&value))
+        .transpose()?;
+    Ok(numbering::last_issued(counter))
 }
 
 fn decode_counter_value(value: &[u8]) -> Result<u64, JournalError> {
@@ -64,7 +68,7 @@ fn prepare_artifact(
     last: u64,
     artifact: AcceptedArtifact,
 ) -> Result<(u64, AcceptedArtifact), JournalError> {
-    let next = last.checked_add(1).ok_or(JournalError::SequenceOverflow)?;
+    let next = numbering::next_number(last).ok_or(JournalError::SequenceOverflow)?;
     let seq = IssuedArtifactSequence::new(next)?;
     let mut stamped = artifact;
     stamped.accepted_at_seq = seq.to_event_seq();

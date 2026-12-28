@@ -238,29 +238,29 @@ fn copy_slot_returns_slot_uninitialized_for_slot_zero_source() -> Result<(), Str
 }
 
 #[test]
-fn join_taint_random_absorbs_secret_derived_and_clean() {
+fn join_taint_random_absorbs_clean_and_yields_to_a_secret() {
     assert_eq!(join_taint(Taint::Random, Taint::Clean), Taint::Random);
     assert_eq!(
         join_taint(Taint::Random, Taint::DerivedFromSecret),
-        Taint::Random
+        Taint::DerivedFromSecret
     );
-    assert_eq!(join_taint(Taint::Random, Taint::Secret), Taint::Random);
+    assert_eq!(join_taint(Taint::Random, Taint::Secret), Taint::Secret);
     assert_eq!(join_taint(Taint::Random, Taint::Random), Taint::Random);
 }
 
 #[test]
-fn join_taint_time_dependent_absorbs_all_other_taint_levels() {
+fn join_taint_time_dependent_absorbs_clean_and_random_and_yields_to_a_secret() {
     assert_eq!(
         join_taint(Taint::TimeDependent, Taint::Clean),
         Taint::TimeDependent
     );
     assert_eq!(
         join_taint(Taint::TimeDependent, Taint::DerivedFromSecret),
-        Taint::TimeDependent
+        Taint::DerivedFromSecret
     );
     assert_eq!(
         join_taint(Taint::TimeDependent, Taint::Secret),
-        Taint::TimeDependent
+        Taint::Secret
     );
     assert_eq!(
         join_taint(Taint::TimeDependent, Taint::Random),
@@ -288,10 +288,10 @@ fn join_taint_time_dependent_with_random_returns_time_dependent() {
 fn join_taint_lattice_order_is_total() {
     let all = [
         Taint::Clean,
-        Taint::DerivedFromSecret,
-        Taint::Secret,
         Taint::Random,
         Taint::TimeDependent,
+        Taint::DerivedFromSecret,
+        Taint::Secret,
     ];
     for (i, lo) in all.iter().enumerate() {
         for (j, hi) in all.iter().enumerate() {
@@ -325,43 +325,43 @@ fn join_taint_is_idempotent_for_all_variants() {
 }
 
 #[test]
-fn time_dependent_is_lattice_top_for_all_variants() {
+fn secret_is_lattice_top_for_all_variants() {
     for v in [
         Taint::Clean,
         Taint::DerivedFromSecret,
-        Taint::Secret,
         Taint::Random,
+        Taint::TimeDependent,
     ] {
         assert_eq!(
-            join_taint(v, Taint::TimeDependent),
-            Taint::TimeDependent,
-            "TimeDependent must absorb {v:?}"
+            join_taint(v, Taint::Secret),
+            Taint::Secret,
+            "Secret must absorb {v:?}"
         );
         assert_eq!(
-            join_taint(Taint::TimeDependent, v),
-            Taint::TimeDependent,
-            "TimeDependent must absorb {v:?} (reversed)"
+            join_taint(Taint::Secret, v),
+            Taint::Secret,
+            "Secret must absorb {v:?} (reversed)"
         );
     }
 }
 
 #[test]
-fn secret_is_not_the_lattice_top_random_and_time_dependent_outrank_it() {
+fn a_derived_secret_outranks_random_and_time_dependent() {
     assert_eq!(
-        join_taint(Taint::Secret, Taint::Random),
-        Taint::Random,
-        "Random outranks Secret"
+        join_taint(Taint::DerivedFromSecret, Taint::Random),
+        Taint::DerivedFromSecret,
+        "DerivedFromSecret outranks Random"
     );
     assert_eq!(
-        join_taint(Taint::Secret, Taint::TimeDependent),
-        Taint::TimeDependent,
-        "TimeDependent outranks Secret"
+        join_taint(Taint::DerivedFromSecret, Taint::TimeDependent),
+        Taint::DerivedFromSecret,
+        "DerivedFromSecret outranks TimeDependent"
     );
 }
 
 #[test]
-fn random_sits_between_secret_and_time_dependent_in_lattice() {
-    assert_eq!(join_taint(Taint::Secret, Taint::Random), Taint::Random);
+fn random_sits_between_clean_and_time_dependent_in_lattice() {
+    assert_eq!(join_taint(Taint::Secret, Taint::Random), Taint::Secret);
     assert_eq!(
         join_taint(Taint::Random, Taint::TimeDependent),
         Taint::TimeDependent

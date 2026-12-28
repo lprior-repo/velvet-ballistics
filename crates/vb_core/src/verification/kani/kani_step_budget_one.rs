@@ -36,77 +36,51 @@ fn zero_budget() -> AggregateResourceBudget {
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_budget_add_one_plus_zero() {
-    let result = 1u64.checked_add(0u64);
-    match result {
-        Some(v) => kani::assert(v == 1, "1+0=1"),
-        None => kani::assert(false, "1+0 cannot overflow"),
-    }
+    assert!(matches!(crate::budget::add_dim(1u64, 0u64, "steps"), Ok(v) if v == 1));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_budget_add_zero_plus_one() {
-    let result = 0u64.checked_add(1u64);
-    match result {
-        Some(v) => kani::assert(v == 1, "0+1=1"),
-        None => kani::assert(false, "0+1 cannot overflow"),
-    }
+    assert!(matches!(crate::budget::add_dim(0u64, 1u64, "steps"), Ok(v) if v == 1));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_budget_sub_one_minus_one() {
-    let result = 1u64.checked_sub(1u64);
-    match result {
-        Some(v) => kani::assert(v == 0, "1-1=0"),
-        None => kani::assert(false, "1-1 cannot underflow"),
-    }
+    assert!(matches!(crate::budget::sub_dim(1u64, 1u64, "steps"), Ok(v) if v == 0));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_budget_sub_one_minus_zero() {
-    let result = 1u64.checked_sub(0u64);
-    match result {
-        Some(v) => kani::assert(v == 1, "1-0=1"),
-        None => kani::assert(false, "1-0 cannot underflow"),
-    }
+    assert!(matches!(crate::budget::sub_dim(1u64, 0u64, "steps"), Ok(v) if v == 1));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_budget_add_one_plus_one() {
-    let result = 1u64.checked_add(1u64);
-    match result {
-        Some(v) => kani::assert(v == 2, "1+1=2"),
-        None => kani::assert(false, "1+1 cannot overflow"),
-    }
+    assert!(matches!(crate::budget::add_dim(1u64, 1u64, "steps"), Ok(v) if v == 2));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+// The error label is exactly 5 bytes. Allow one further memcmp exit check.
+#[kani::unwind(6)]
 fn kani_budget_add_one_plus_max_overflow() {
-    let result = 1u64.checked_add(u64::MAX);
-    match result {
-        Some(_) => kani::assert(false, "1+MAX must overflow"),
-        None => kani::assert(true, "1+MAX correctly overflows"),
-    }
+    assert!(matches!(
+        crate::budget::add_dim(1u64, u64::MAX, "steps"),
+        Err(crate::budget::AggregateBudgetError::Overflow { resource: "steps" })
+    ));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
+// The error label is exactly 5 bytes. Allow one further memcmp exit check.
+#[kani::unwind(6)]
 fn kani_budget_sub_one_minus_two_underflow() {
-    let result = 1u64.checked_sub(2u64);
-    match result {
-        Some(_) => kani::assert(false, "1-2 must underflow"),
-        None => kani::assert(true, "1-2 correctly underflows"),
-    }
+    assert!(matches!(
+        crate::budget::sub_dim(1u64, 2u64, "steps"),
+        Err(crate::budget::AggregateBudgetError::Underflow { resource: "steps" })
+    ));
 }
 
 #[kani::proof]
-#[kani::unwind(4)]
 fn kani_aggregate_usage_one_step() {
     let usage = AggregateResourceUsage {
         max_steps_executable: 1,
@@ -119,5 +93,5 @@ fn kani_aggregate_usage_one_step() {
     };
 
     let result = usage.try_add_budget(&budget);
-    kani::assert(result.is_ok(), "1+1 steps within bounds");
+    assert!(matches!(result, Ok(next) if next.max_steps_executable == 2));
 }

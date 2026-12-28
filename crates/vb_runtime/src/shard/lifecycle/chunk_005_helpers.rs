@@ -22,6 +22,7 @@ impl Shard {
     ) -> RuntimeResult<ActionTicket> {
         Ok(ActionTicket {
             fencing_token: self.fencing_tokens.prepare_mint(run)?,
+            idempotency_key: self.fencing_tokens.retried_key(&ticket),
             ..ticket
         })
     }
@@ -77,6 +78,7 @@ impl Shard {
         (_, trace_events, state, ticket, step): AwaitingActionPlan,
     ) -> Result<(), DriveApplyFailure> {
         self.fencing_tokens.restore(run, ticket.fencing_token);
+        self.fencing_tokens.count_issue(&ticket);
         self.push_trace_events(trace_events);
         self.trace_ring
             .push(TraceEvent::ActionScheduled { run, step });

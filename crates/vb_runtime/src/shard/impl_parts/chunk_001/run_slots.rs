@@ -17,7 +17,7 @@ impl Shard {
         if slots.contains_key(&run_id) {
             return Ok(());
         }
-        if slots.len() >= capacity {
+        if !crate::shard::run_table::has_room(slots.len(), capacity) {
             return Err(Self::run_capacity_error(capacity));
         }
         slots

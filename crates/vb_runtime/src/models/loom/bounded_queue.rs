@@ -1,109 +1,79 @@
+//! `ShardCommandQueue` with two senders and the shard's pop on three threads.
+
+#[cfg(test)]
+use crate::quota::SharedQuotaLedger;
+#[cfg(test)]
+use crate::shard::types::{PendingQuotaReservation, ShardCommand, ShardCommandQueue};
+#[cfg(test)]
+use loom::thread;
+#[cfg(test)]
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+#[cfg(test)]
+use vb_core::ids::RunId;
 
-struct BoundedQueue {
-    available: AtomicUsize,
-    capacity: usize,
-}
+#[cfg(test)]
+const RUN: RunId = RunId::new(7);
 
-impl BoundedQueue {
-    fn new(capacity: usize) -> Self {
-        Self {
-            available: AtomicUsize::new(capacity),
-            capacity,
-        }
-    }
-
-    fn try_take(&self) -> bool {
-        let current = self.available.load(Ordering::SeqCst);
-        if current == 0 {
-            return false;
-        }
-        self.available
-            .compare_exchange(
-                current,
-                current.saturating_sub(1),
-                Ordering::SeqCst,
-                Ordering::SeqCst,
-            )
-            .is_ok()
-    }
-
-    fn release(&self) {
-        let current = self.available.load(Ordering::SeqCst);
-        if current < self.capacity {
-            self.available.store(
-                current.saturating_add(1).min(self.capacity),
-                Ordering::SeqCst,
-            );
-        }
-    }
-
-    fn available(&self) -> usize {
-        self.available.load(Ordering::SeqCst)
-    }
-
-    #[allow(dead_code)]
-    fn capacity(&self) -> usize {
-        self.capacity
-    }
-
-    fn check_invariants(&self) {
-        let avail = self.available();
-        assert!(
-            avail <= self.capacity,
-            "available {} exceeds capacity {}",
-            avail,
-            self.capacity
-        );
+#[cfg(test)]
+fn inspect(correlation: u64) -> ShardCommand {
+    ShardCommand::Inspect {
+        run: RUN,
+        correlation,
     }
 }
 
 #[test]
-fn bounded_queue_invariants() {
+fn accepted_commands_are_popped_or_still_counted() {
     loom::model(|| {
-        let queue = Arc::new(BoundedQueue::new(10));
-        let q1 = queue.clone();
-        let q2 = queue.clone();
-
-        loom::thread::spawn(move || {
-            q2.release();
-        });
-
-        if q1.try_take() {
-            q1.check_invariants();
-        }
-        q1.check_invariants();
+        let queue = Arc::new(ShardCommandQueue::new(2).unwrap());
+        let senders: Vec<_> = (0..2)
+            .map(|correlation| {
+                let queue = Arc::clone(&queue);
+                // The run may have one command waiting, although the queue has room for two.
+                thread::spawn(move || {
+                    let sent = queue.enqueue_with_limit(inspect(correlation), Some(1));
+                    assert!(queue.pending_for(RUN) <= 1, "per-run limit overrun");
+                    usize::from(sent.is_ok())
+                })
+            })
+            .collect();
+        let popped = usize::from(queue.pop().is_some());
+        let accepted: usize = senders.into_iter().map(|t| t.join().unwrap()).sum();
+        assert!(accepted >= 1, "an empty queue refused both senders");
+        assert_eq!(queue.len() + popped, accepted);
+        assert_eq!(queue.pending_for(RUN) as usize, queue.len());
     });
 }
 
 #[test]
-fn bounded_queue_multiple_operations() {
+fn only_queued_commands_hold_quota() {
     loom::model(|| {
-        let queue = Arc::new(BoundedQueue::new(10));
-        let q1 = queue.clone();
-        let q2 = queue.clone();
-        let q3 = queue.clone();
-
-        loom::thread::spawn(move || {
-            for _ in 0..4 {
-                q2.release();
-            }
-        });
-        loom::thread::spawn(move || {
-            for _ in 0..2 {
-                if q3.try_take() {
-                    q3.check_invariants();
-                }
-            }
-        });
-
-        for _ in 0..2 {
-            if q1.try_take() {
-                q1.check_invariants();
-            }
-        }
-
-        queue.check_invariants();
+        let queue = Arc::new(ShardCommandQueue::new(1).unwrap());
+        let ledger = SharedQuotaLedger::new();
+        let reservation = PendingQuotaReservation {
+            tenant: None,
+            cost_units: 5,
+        };
+        let senders: Vec<_> = (0..2)
+            .map(|correlation| {
+                let (queue, ledger) = (Arc::clone(&queue), ledger.clone());
+                thread::spawn(move || {
+                    let sent = queue.enqueue_with_reservation(
+                        inspect(correlation),
+                        None,
+                        Some(reservation),
+                        Some(&ledger),
+                    );
+                    usize::from(sent.is_ok())
+                })
+            })
+            .collect();
+        let accepted: usize = senders.into_iter().map(|t| t.join().unwrap()).sum();
+        assert_eq!(accepted, 1, "capacity one accepts exactly one sender");
+        assert_eq!(
+            ledger.global_usage(),
+            5,
+            "the refused sender kept its quota"
+        );
     });
 }

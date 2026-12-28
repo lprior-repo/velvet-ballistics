@@ -44,6 +44,9 @@ CONSTANTS
 INVARIANT TypeOK
 INVARIANT PhaseCoherent
 INVARIANT GateSafety
+INVARIANT EndingIsJournaled
+INVARIANT ApprovalMatchesTheGate
+INVARIANT LateDecisionRefused
 PROPERTY FiniteProgress
 CFG
 
@@ -103,6 +106,7 @@ INVARIANTS
     CursorAndAttemptBound
     ControlCoherence
     BodyPendingAtEntry
+    EveryItemVisited
 PROPERTY
     FiniteProgress
 CFG
@@ -189,6 +193,7 @@ INVARIANT RefusalNoOp
 INVARIANT CancelDrains
 INVARIANT SubmissionAdmission
 INVARIANT ShutdownStops
+INVARIANT AcceptedNamesARun
 PROPERTY Progress
 CFG
 
@@ -219,6 +224,7 @@ INVARIANT
     ProjectionConsistent
     PairOutputDominatesInputs
     AppendOutputDominatesInputs
+    SecretStaysSecret
     RefusalsAreReadOnly
 PROPERTY
     TemporalResult
@@ -351,6 +357,7 @@ INVARIANTS
     FrameDimensionsMatchJournal
     FrameAccountingMatchesJournal
     TailStateReplayMatchesJournal
+    UnknownTaintIsSecret
 PROPERTIES
     EventualHistoryCompletion
 CFG
@@ -361,9 +368,9 @@ INVARIANT Integrity
 PROPERTY Progress
 CFG
 
-check_model JournalProjection 148 111 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
+check_model JournalProjection 152 114 vb_storage/tests/fixtures/journal_projection.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK ProjectionPrefix
+INVARIANTS TypeOK ProjectionPrefix RunOutcomeEndsTheRun
 PROPERTY Progress
 CFG
 
@@ -374,6 +381,7 @@ INVARIANT InputSnapshot
 INVARIANT DecisionCorrectness
 INVARIANT RefusalAtomicity
 INVARIANT SuccessExactness
+INVARIANT RearmOnlyASettledLoop
 PROPERTY Progress
 CFG
 
@@ -486,7 +494,8 @@ check_model GateAuthorization 15360 7680 vb_runtime/tests/fixtures/gate_authoriz
 SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT NoSelfApproval
-INVARIANT OutcomeMatchesKernel
+INVARIANT AcceptIsEarned
+INVARIANT RefusalHasItsCause
 CFG
 
 check_model LaneRearm 1452 726 vb_core/tests/fixtures/lane_rearm.txt <<'CFG'
@@ -524,9 +533,11 @@ INVARIANTS TypeOK HealthyRunsAreServed StopNamesNoRun EveryRunIsNamed
 PROPERTY Progress
 CFG
 
-check_model ReplayOrder 5202 2801 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
+check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Agree
+INVARIANT SchedulesReplay
+INVARIANT OnlyTheLoopGoesBack
 CFG
 
 check_model DeliverySettlement 93 37 vb_runtime/tests/fixtures/delivery_settlement.txt <<'CFG'
@@ -563,6 +574,54 @@ SPECIFICATION Spec
 CONSTANT Patience = 8
 INVARIANTS TypeOK GiveWayBound
 PROPERTIES WorkConserving NoClassStarves
+CFG
+
+check_model ActionCalls 419 284 vb_runtime/tests/fixtures/action_calls.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Passes = 2
+    Attempts = 2
+INVARIANT TypeOK
+INVARIANT OneKeyOneCall
+INVARIANT RetriesKeepTheirKey
+INVARIANT TicketsAreCalls
+INVARIANT CostIsDispatches
+INVARIANT WithinThePlan
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model LaneFrames 939 696 vb_core/tests/fixtures/lane_frames.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Slots = {0, 1, 2}
+INVARIANT TypeOK
+INVARIANT LanesDoNotReachTheParent
+INVARIANT SeparateSlotsAreAccepted
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model LoopLimits 639 477 vb_runtime/tests/fixtures/loop_limits.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    MaxPasses = 3
+    Attempts = 4
+INVARIANT TypeOK
+INVARIANT HealthyRunsAreNotStopped
+INVARIANT ForeignRecordsBind
+INVARIANT OneTicketPerPass
+PROPERTY Ends
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model WaitDeadline 4184 1672 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Full = {0, 1, 3}
+    MaxStep = 2
+INVARIANTS TypeOK DeadlineKept NeverPastFullLength
+PROPERTIES Overdue Reached
 CFG
 
 check_model ShutdownDrain 372 291 vb_runtime/tests/fixtures/shutdown_drain.txt <<'CFG'
@@ -640,6 +699,176 @@ PROPERTY
     Finishes
 CHECK_DEADLOCK FALSE
 CFG
+
+check_model AdmissionPrefix 972 530 vb_runtime/tests/fixtures/admission_prefix.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK WhatIsWrittenIsRead ActivatedRunsRecover NoDoubtfulRow
+CFG
+
+check_model AskLifecycle 713 705 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OneOutcome AcknowledgedAnswerIsSettled OpenAskStaysAnswerable
+PROPERTY DueAskSettles
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model DelayedRetry 451 451 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut GivesUpOnlyAtTheLimit EndsOnce
+PROPERTIES RefusedChangesNothing DueRetryRuns
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model EmergencyDeny 421 421 vb_runtime/tests/fixtures/emergency_deny.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK AllowedIsEarned EveryAnswerIsARow LatchHolds
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model JournalQueue 1805 1575 vb_storage/tests/fixtures/journal_queue.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NothingLostOrDoubled GroupsAreWhole StoppedIsDry ClosedStaysClosed
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model RunEpoch 2206 1089 vb_runtime/tests/fixtures/run_epoch.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK SchedulesAreRead EveryAttemptIsEarned AttemptsNeverFall
+CFG
+
+check_model RunIsolation 970 970 vb_runtime/tests/fixtures/run_isolation.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OthersDoNotMatter AcceptedCommandIsServed
+PROPERTY EveryCommandedRunEnds
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model RunLifetime 356 276 vb_runtime/tests/fixtures/run_lifetime.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK OnlyAfterTheDeadline FailsOnce NoRunIsLost QuotaFollowsTheRun
+PROPERTY OverdueRunEnds
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model ShutdownCustody 740 627 vb_runtime/tests/fixtures/shutdown_custody.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK CustodyOutlivesTheJournal DownMeansDown AcceptedCancelRan
+PROPERTY StopReturns
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model StepState 5761 512 vb_core/tests/fixtures/step_state.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    StepId = {1, 2, 3}
+INVARIANTS
+    TypeInvariant
+    TerminalStateBlocksOutwardTransitions
+    SucceededReentryOnlyToPending
+    OpenStepCanFinish
+CFG
+
+check_model WriterLease 385 385 vb_storage/tests/fixtures/writer_lease.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK NoWriterAfterDoubt GenerationsRise WithinTable FreshIsHighest
+CHECK_DEADLOCK FALSE
+CFG
+
+# Planted bugs. Each line puts one known mistake into a copy of a model; the named
+# property has to report it. A property that stays green proves nothing.
+check_mutant() (
+    local name=$1 property=$2 bug=$3 edit=$4 source=${5:-$specs} dir status=0
+    dir=$(mktemp -d "$work/mutant-$name-XXXX")
+    cp "$source/$name.cfg" "$dir/"
+    sed "$edit" "$source/$name.tla" > "$dir/$name.tla"
+    cd "$dir"
+    if cmp -s "$source/$name.tla" "$name.tla"; then
+        echo "$name: the planted bug no longer applies: $bug" >&2
+        exit 1
+    fi
+    java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC \
+        -workers 1 -seed 0 -fp 0 -config "$name.cfg" "$name" > tlc.log 2>&1 || status=$?
+    if [[ $status -ne 12 && $status -ne 13 ]] ||
+        ! grep -Eq "^Error: (Invariant|Action property|Temporal property) $property (is|was) violated" tlc.log; then
+        grep -v VBROW tlc.log | tail -40 >&2
+        echo "$name: $property did not report: $bug (exit $status)" >&2
+        exit 1
+    fi
+    echo "$name: $property reports: $bug"
+)
+
+check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
+    's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
+check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
+    's/ELSE IF EvidenceRequired \/\\ ~evidenceShown THEN "EvidenceNotShown"//'
+check_mutant GateLifecycle EndingIsJournaled 'a denied gate never journals RunFailed' \
+    '/CurrentOp = "Deny" ->/,/CurrentOp = "MoreEvidence" ->/s/writes \\o "DF"/writes \\o "D"/'
+check_mutant GateLifecycle ApprovalMatchesTheGate 'approve ignores the binding' \
+    's/^\( *\/\\ IF \)(kind = "Bound" \/\\ ~bindingOk)$/\1(FALSE)/'
+check_mutant GateLifecycle LateDecisionRefused 'a late decision reports success' \
+    's/\[\] op = "ExpiredApprove" -> "DecisionAfterTimeout"/[] op = "ExpiredApprove" -> "Ok"/'
+check_mutant HandlerRearm RearmOnlyASettledLoop 'a handler outside the loop counts' \
+    's/handler <= failed \\\/ handler > Control/handler <= failed/'
+check_mutant HandlerRearm RearmOnlyASettledLoop 'the program counter is not checked' \
+    's/^    \/\\ pcValue = Body$/    \/\\ TRUE/'
+check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer ends the run' \
+    's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
+check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
+    's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is restored as Clean' \
+    's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
+check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
+    's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
+check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \
+    's/+ 2 \* Bit((ask .*$/+ 0/'
+check_mutant IpcDispatch AcceptedNamesARun 'a cancel of an unknown run is accepted' \
+    's/scenario = "unknown" -> "RuntimeErrorRunNotFound"/scenario = "unknown" -> "AcceptedRun:41"/'
+check_mutant StepState OpenStepCanFinish 'a waiting step can never run again' \
+    's/\[\] source = "Waiting"  -> {"Running"}/[] source = "Waiting"  -> {}/'
+check_mutant AskLifecycle OneOutcome 'an answer queued before the timeout is applied after it' \
+    '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF TRUE/'
+check_mutant AskLifecycle DueAskSettles 'a due ask is never served' \
+    's/ServeAnswer \\\/ ServeTimer \\\/ ServeNothing/ServeAnswer \\\/ (queued = 0 \/\\ UNCHANGED <<run, queued, due, rows>>)/'
+check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
+    "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
+check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \
+    's/^Overdue == .*/Overdue == place = "Live" \/\\ clock >= 1/'
+check_mutant ShutdownCustody CustodyOutlivesTheJournal 'a stop goes on after a failed flush' \
+    's/THEN UNCHANGED custody \/\\ End("Journal", "Up")/THEN UNCHANGED custody \/\\ Go("Quota0")/'
+check_mutant ShutdownCustody AcceptedCancelRan 'closing a shard drops its queued cancel' \
+    "s/IF queued\[s\] = 0\$/IF TRUE/; s/THEN UNCHANGED <<live, timer, quota, queued, refused, backlog>> \/\\\\ Go(next)/THEN queued' = [queued EXCEPT ![s] = 0] \/\\\\ UNCHANGED <<live, timer, quota, refused, backlog>> \/\\\\ Go(next)/"
+check_mutant RunIsolation OthersDoNotMatter 'a cancel stops every run of the shard' \
+    's/THEN \[state EXCEPT !\[command.run\] = Outcome(command.kind)\]/THEN [r \\in Runs |-> IF r = command.run \\\/ command.kind = "cancel" THEN Outcome(command.kind) ELSE state[r]]/'
+check_mutant JournalQueue NothingLostOrDoubled 'a refused commit drops the group it tried to write' \
+    "s/reply' = \"Failed\" \/\\\\ UNCHANGED <<pending, disk, closed>>/reply' = \"Failed\" \/\\\\ pending' = Tail(pending) \/\\\\ UNCHANGED <<disk, closed>>/"
+check_mutant JournalQueue ClosedStaysClosed 'the queue accepts rows after a stop' \
+    's/IF closed THEN reply/IF FALSE THEN reply/'
+check_mutant RunEpoch EveryAttemptIsEarned 'a checkpoint opens the next attempt without a failure before it' \
+    's/s.failed \/\\ n = s.now + 1/n = s.now + 1/'
+check_mutant EmergencyDeny LatchHolds 'a restart forgets the latch' \
+    "s/latch' = (latch \\\\\/ op/latch' = ((latch \/\\\\ op # \"restart\") \\\\\/ op/"
+check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission row after the origin' \
+    's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
+check_mutant WriterLease NoWriterAfterDoubt 'giving a lease back clears the doubt about its run' \
+    "s/seated' = (IF r \\\\in doubt THEN seated ELSE/seated' = (IF FALSE THEN seated ELSE/"
+check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch uses up the due timer' \
+    "s/^Refuse(op, enabled) == \/\\\\ enabled/Refuse(op, enabled) == \/\\\\ enabled \/\\\\ due' = FALSE/; s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ UNCHANGED <<phase, attempt, rows>> \/\\\\ Step(op)/"
+check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
+    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = FALSE/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
+    's/ELSE Min(RowLeft + 1, full)/ELSE full/'
+check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
+    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..full/arm \\in 0..(full + 3)/'
+check_mutant ActionCalls OneKeyOneCall 'the key of a handler call leaves out its step' \
+    's/^Key(form, s, q) == .*/Key(form, s, q) == <<"step", 0, q>>/'
+check_mutant ActionCalls CostIsDispatches 'a retry costs nothing' \
+    "s/cost' = cost + 1/cost' = IF attempt > 1 THEN cost ELSE cost + 1/"
+check_mutant LaneFrames LanesDoNotReachTheParent 'a lane may write the output of its group' \
+    's/{before, output, after} = {}/{before, after} = {}/'
+check_mutant LoopLimits HealthyRunsAreNotStopped 'an older record binds a loop to one ticket' \
+    's/^Limit == .*/Limit == record/'
+check_mutant LoopLimits ForeignRecordsBind 'any record is raised to the plan' \
+    's/^Limit == .*/Limit == Plan/'
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

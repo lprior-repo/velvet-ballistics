@@ -756,7 +756,13 @@ fn do_action_completion_writes_output_and_journals_events() -> proptest::test_ru
         action: ActionId::new(7),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_idempotency_key(run, 1, SeqNo::ZERO, ActionId::new(7)),
+        idempotency_key: vb_core::action::compute_step_action_key(
+            run,
+            1,
+            StepIdx::ZERO,
+            SeqNo::ZERO,
+            ActionId::new(7),
+        ),
         capacity: 1,
         fencing_token: 0,
     };
@@ -865,7 +871,13 @@ fn runtime_action_completion_preserves_frame_when_completion_envelope_append_fai
         action: ActionId::new(7),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_idempotency_key(run, 1, SeqNo::ZERO, ActionId::new(7)),
+        idempotency_key: vb_core::action::compute_step_action_key(
+            run,
+            1,
+            StepIdx::ZERO,
+            SeqNo::ZERO,
+            ActionId::new(7),
+        ),
         capacity: 1,
         fencing_token: 0,
     };

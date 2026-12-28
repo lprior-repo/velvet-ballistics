@@ -100,19 +100,6 @@ impl Kind {
 }
 
 #[must_use]
-#[allow(dead_code)]
-pub(crate) fn build_envelope(data: Value, kind: Kind) -> Value {
-    let mut envelope = Map::new();
-    envelope.insert(
-        "schema_version".to_string(),
-        Value::String(SCHEMA_VERSION.to_string()),
-    );
-    envelope.insert("kind".to_string(), Value::String(kind.as_str().to_string()));
-    envelope.insert("data".to_string(), data);
-    Value::Object(envelope)
-}
-
-#[must_use]
 pub(crate) fn serialize_with_version(data: &Value, kind: Kind) -> Value {
     let mut envelope = match data {
         Value::Object(data_map) => data_map.clone(),
@@ -171,30 +158,6 @@ mod tests {
             Some(Kind::AiContextPacket)
         );
         assert_eq!(Kind::from_str("Unknown"), None);
-    }
-
-    #[test]
-    fn test_build_envelope_has_schema_version() {
-        let data = serde_json::json!({"status": "ok"});
-        let envelope = build_envelope(data, Kind::CliStatus);
-        assert_eq!(
-            envelope.get("schema_version"),
-            Some(&serde_json::json!("velvet-ballistics/cli-output/v1"))
-        );
-    }
-
-    #[test]
-    fn test_build_envelope_has_kind() {
-        let data = serde_json::json!({"status": "ok"});
-        let envelope = build_envelope(data, Kind::CliStatus);
-        assert_eq!(envelope.get("kind"), Some(&serde_json::json!("CliStatus")));
-    }
-
-    #[test]
-    fn test_build_envelope_has_data() {
-        let data = serde_json::json!({"status": "ok", "count": 42});
-        let envelope = build_envelope(data.clone(), Kind::CliStatus);
-        assert_eq!(envelope.get("data"), Some(&data));
     }
 
     #[test]

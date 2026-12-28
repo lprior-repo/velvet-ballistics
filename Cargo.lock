@@ -755,6 +755,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kani_support"
+version = "0.1.0"
+
+[[package]]
 name = "lazy_static"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1927,6 +1931,7 @@ dependencies = [
  "bytes",
  "criterion",
  "indexmap",
+ "kani_support",
  "postcard",
  "proptest",
  "serde",
@@ -1942,6 +1947,7 @@ version = "0.1.0"
 dependencies = [
  "arrayvec",
  "criterion",
+ "kani_support",
  "logos",
  "proptest",
  "thiserror",
@@ -1972,6 +1978,7 @@ dependencies = [
  "byteorder",
  "bytes",
  "crossbeam-channel",
+ "kani_support",
  "mio",
  "postcard",
  "proptest",
@@ -1988,6 +1995,7 @@ dependencies = [
  "blake3",
  "crossbeam-queue",
  "indexmap",
+ "kani_support",
  "loom",
  "postcard",
  "proptest",
@@ -2008,6 +2016,7 @@ dependencies = [
  "blake3",
  "crc32c",
  "fjall",
+ "kani_support",
  "postcard",
  "proptest",
  "rustix",
@@ -2024,6 +2033,7 @@ name = "vb_validate"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "kani_support",
  "proptest",
  "thiserror",
  "vb_core",
@@ -2035,6 +2045,7 @@ version = "0.1.0"
 dependencies = [
  "arrayvec",
  "criterion",
+ "kani_support",
  "proptest",
  "saphyr",
  "saphyr-parser",

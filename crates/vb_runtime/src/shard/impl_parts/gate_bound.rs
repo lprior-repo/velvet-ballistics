@@ -44,10 +44,11 @@ impl Shard {
         gate: vb_core::manual_gate::GateId,
         event_bytes: u64,
     ) -> crate::RuntimeResult<u64> {
-        self.run_state_get(run)
+        let written = self
+            .run_state_get(run)
             .map(|state| state.journal_bytes_written)
-            .ok_or(crate::RuntimeError::RunNotFound)?
-            .checked_add(event_bytes)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        crate::shard::journal_ledger::advance(written, event_bytes)
             .ok_or(crate::RuntimeError::GateJournalBudgetExceeded { gate })
     }
 

@@ -16,15 +16,7 @@ impl Shard {
             .store
             .deep_size(value)
             .map_err(crate::engine::types::RuntimeEngineError::Core)?;
-        if size > u64::from(budget.max_result_bytes) {
-            return Err(crate::engine::types::RuntimeEngineError::Core(
-                vb_core::engine::EngineError::BudgetExceeded {
-                    budget: "result_bytes",
-                    limit: u64::from(budget.max_result_bytes),
-                },
-            ));
-        }
-        Ok(())
+        require_within("result_bytes", size, u64::from(budget.max_result_bytes))
     }
 
     pub(crate) fn expire_overdue_run_lifetime(&mut self) -> RuntimeResult<()> {
@@ -82,23 +74,23 @@ impl Shard {
             return Ok(());
         };
         let (ask_gates, signal_subscriptions) = suspension_counts(state);
-        check_suspension_limit(
+        require_within(
+            "open_gates",
             ask_gates.saturating_add(manual_open_gates),
             u64::from(budget.max_open_gates),
-            "open_gates",
         )?;
-        check_suspension_limit(
+        require_within(
+            "signal_subscriptions",
             signal_subscriptions,
             u64::from(budget.max_signal_subscriptions),
-            "signal_subscriptions",
         )
     }
 
     fn check_value_store_budget(state: &RunState) -> RuntimeEngineResult<()> {
-        check_suspension_limit(
+        require_within(
+            "value_store_bytes",
             state.store.used_bytes(),
             crate::shard::value_reservation::reserved_bytes(&state.workflow),
-            "value_store_bytes",
         )?;
         let Some(budget) = state
             .admission
@@ -107,10 +99,10 @@ impl Shard {
         else {
             return Ok(());
         };
-        check_suspension_limit(
+        require_within(
+            "value_store_entries",
             state.store.total_arena_count(),
             budget.max_value_store_entries,
-            "value_store_entries",
         )
     }
 
@@ -127,15 +119,13 @@ impl Shard {
             return Ok(tick);
         };
         let limit = budget.max_transitions;
-        let Some(left) = limit.checked_sub(state.frame.executed()) else {
-            return Err(budget_exceeded("transitions", limit));
-        };
-        if left == 0 {
-            return Err(budget_exceeded("transitions", limit));
-        }
-        Ok(vb_core::engine::StepBudget::new(
-            step_budget_per_tick.min(left),
-        ))
+        crate::shard::run_limits::steps_for_tick(
+            limit,
+            state.frame.executed(),
+            step_budget_per_tick,
+        )
+        .map(vb_core::engine::StepBudget::new)
+        .ok_or_else(|| budget_exceeded("transitions", limit))
     }
 
     fn check_cost_budget(state: &RunState, signal: &RuntimeSignal) -> RuntimeEngineResult<()> {
@@ -146,10 +136,10 @@ impl Shard {
         else {
             return Ok(());
         };
-        check_suspension_limit(
+        require_within(
+            "cost_units",
             issued_action_cost(state, signal),
             budget.max_cost_units,
-            "cost_units",
         )
     }
 
@@ -164,12 +154,74 @@ impl Shard {
         else {
             return Ok(());
         };
-        check_suspension_limit(
+        require_within(
+            "action_tickets",
             distinct_action_tickets(state, signal),
             u64::from(budget.max_action_tickets),
-            "action_tickets",
         )
     }
+
+    /// Counts every dispatch. The checks above see one count per step, so a loop could
+    /// pass them with any number of tickets.
+    fn check_issued_actions(
+        &self,
+        state: &RunState,
+        signal: &RuntimeSignal,
+    ) -> RuntimeEngineResult<()> {
+        let (RuntimeSignal::AwaitingAction(ticket), Some(budget)) = (
+            signal,
+            state
+                .admission
+                .as_ref()
+                .and_then(|admission| admission.budget()),
+        ) else {
+            return Ok(());
+        };
+        let issued = self.fencing_tokens.issued_with(&ActionTicket {
+            attempt: ticket.attempt.max(recorded_attempt(state, ticket.step)),
+            ..*ticket
+        });
+        if issued.tickets <= u64::from(budget.max_action_tickets)
+            && issued.cost <= budget.max_cost_units
+        {
+            return Ok(());
+        }
+        let budget = with_loop_tickets(state, budget);
+        require_within(
+            "action_tickets",
+            issued.tickets,
+            ticket_limit(state, &budget),
+        )?;
+        require_within("cost_units", issued.cost, budget.max_cost_units)
+    }
+}
+
+fn recorded_attempt(state: &RunState, step: vb_core::ids::StepIdx) -> u16 {
+    state
+        .action_attempts
+        .get(step.as_usize())
+        .copied()
+        .unwrap_or_default()
+}
+
+/// A `RetryCheck` runs its body again as a new call, which the plan counts as cost only.
+fn ticket_limit(state: &RunState, budget: &vb_core::AggregateResourceBudget) -> u64 {
+    let repeats = (0..state.workflow.node_count())
+        .filter_map(|step| state.workflow.node(vb_core::ids::StepIdx::new(step)))
+        .any(|node| matches!(node.kind, vb_core::CompiledNodeKind::RetryCheck { .. }));
+    if repeats {
+        budget.max_cost_units
+    } else {
+        u64::from(budget.max_action_tickets)
+    }
+}
+
+/// The limits a run admitted by an older release gets today.
+fn with_loop_tickets(
+    state: &RunState,
+    budget: vb_core::AggregateResourceBudget,
+) -> vb_core::AggregateResourceBudget {
+    budget.with_loop_tickets(&state.workflow).unwrap_or(budget)
 }
 
 fn suspension_counts(state: &RunState) -> (u64, u64) {
@@ -199,15 +251,20 @@ fn suspension_counts(state: &RunState) -> (u64, u64) {
     (ask_gates, signal_subscriptions)
 }
 
-fn check_suspension_limit(
-    actual: u64,
-    limit: u64,
-    budget: &'static str,
-) -> RuntimeEngineResult<()> {
-    if actual > limit {
-        return Err(budget_exceeded(budget, limit));
+fn require_within(budget: &'static str, used: u64, limit: u64) -> RuntimeEngineResult<()> {
+    if crate::shard::run_limits::within(used, limit) {
+        Ok(())
+    } else {
+        Err(budget_exceeded(budget, limit))
     }
-    Ok(())
+}
+
+fn require_retries_within(attempt: u16, retries: u16) -> RuntimeEngineResult<()> {
+    if crate::shard::run_limits::retries_within(attempt, retries) {
+        Ok(())
+    } else {
+        Err(budget_exceeded("retries_per_action", u64::from(retries)))
+    }
 }
 
 fn budget_exceeded(budget: &'static str, limit: u64) -> crate::engine::types::RuntimeEngineError {

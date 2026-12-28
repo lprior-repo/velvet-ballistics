@@ -17,6 +17,8 @@ use support::{Durability, TestResult, compile, events, open_runtime, tick_until_
 
 #[path = "shipping_open_wait_reentry/owned.rs"]
 mod owned;
+#[path = "shipping_open_wait_reentry/plan.rs"]
+mod plan;
 
 fn action_contract() -> TestResult<ActionContract> {
     Ok(ActionContract {
@@ -44,11 +46,11 @@ fn action_output(output_slot: vb_core::SlotIdx, value: i64) -> TestResult<Action
     })
 }
 
-const SOURCE: &str = "version: velvet-ballistics/v1\nname: repeat_open_wait_reentry\nwhen: {manual: {}}\ninputs: {retained: {is: list, of: number, max: 1}}\nsteps:\n  - id: seed\n    set: {output: seed, value: '42'}\n  - id: event_id\n    set: {output: event_id, value: '1'}\n  - id: retry_loop\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: route_action\n          do: {action: '0', input: '$step.seed'}\n        - id: route\n          choose:\n            branches:\n              - when: '$step.route_action == 1'\n                steps:\n                  - id: gate\n                    wait: {event: '$step.event_id'}\n            otherwise: skip_wait\n        - id: skip_wait\n          set: {output: skip, value: 'true'}\n  - id: done\n    finish: {result: '$step.seed'}\n";
+const SOURCE: &str = "version: velvet-ballistics/v1\nname: repeat_open_wait_reentry\nwhen: {manual: {}}\ninputs: {retained: {is: list, of: number, max: 1}}\nsteps:\n  - id: seed\n    set: {output: seed, value: '42'}\n  - id: event_id\n    set: {output: event_id, value: '1'}\n  - id: retry_loop\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: route_action\n          do: {action: '0', input: '$step.seed'}\n        - id: route\n          choose:\n            branches:\n              - when: '$step.route_action == 1'\n                steps:\n                  - id: gate\n                    wait: {event: '$step.event_id', timeout: '$step.event_id'}\n            otherwise: skip_wait\n        - id: skip_wait\n          set: {output: skip, value: 'true'}\n  - id: done\n    finish: {result: '$step.seed'}\n";
 
 #[test]
 fn repeat_reentry_open_wait_survives_fjall_cold_recovery() -> TestResult {
-    let workflow = compile(SOURCE)?;
+    let workflow = crate::plan::without_wait_timeout(&compile(SOURCE)?)?;
     let wait_step = workflow
         .to_parts()
         .nodes

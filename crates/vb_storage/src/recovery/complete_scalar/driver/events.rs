@@ -74,6 +74,7 @@ impl Driver<'_> {
             | E::AskScheduledEvent { .. }
             | E::AskAnsweredEvent { .. }
             | E::AskTimedOutEvent { .. }
+            | E::SuspensionDeadlineEvent { .. }
             | E::ActionFailedEvent { .. }
             | E::RunFailedEvent { .. } => self.apply_execution_event(event, tail),
             E::ActionScheduledTicket { .. } | E::ActionCompletedEnvelope { .. } => {
@@ -123,6 +124,12 @@ impl Driver<'_> {
             } => self.capture(*run, *seq, *slot, value.as_deref(), extra.as_deref()),
             E::StepSucceeded { step, output, .. } => self.succeeded(*step, *output),
             E::StepFailed { step, .. } => self.failed(*step),
+            E::SuspensionDeadlineEvent {
+                seq,
+                step,
+                schedule_seq,
+                ..
+            } => self.suspension_deadline(*step, *seq, *schedule_seq),
             E::AskScheduledEvent { step, .. } => self.scheduled_ask(*step),
             E::AskAnsweredEvent { step, .. } => self.answered_ask(*step),
             E::AskTimedOutEvent { step, .. } => self.timed_out_ask(*step),

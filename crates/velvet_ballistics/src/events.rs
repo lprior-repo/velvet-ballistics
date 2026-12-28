@@ -195,6 +195,18 @@ pub(crate) fn print_event(event: &vb_storage::JournalEvent) {
         vb_storage::JournalEvent::SlotWrittenEvent { seq, slot, .. } => {
             outln!("  seq={}: SlotWritten slot={}", seq.get(), slot.get());
         }
+        vb_storage::JournalEvent::SuspensionDeadlineEvent {
+            seq,
+            step,
+            deadline_unix_ms,
+            ..
+        } => {
+            outln!(
+                "  seq={}: SuspensionDeadline step={} deadline_unix_ms={deadline_unix_ms}",
+                seq.get(),
+                step.get()
+            );
+        }
         vb_storage::JournalEvent::WaitScheduledEvent { seq, step, .. } => {
             outln!("  seq={}: WaitScheduled step={}", seq.get(), step.get());
         }

@@ -27,6 +27,7 @@ where
         RecordKind::WaitResolved => deserialize_wait_resolved(variant),
         RecordKind::RetryScheduled => deserialize_retry_scheduled(variant),
         RecordKind::AskTimedOut => deserialize_ask_timed_out(variant),
+        RecordKind::SuspensionDeadline => deserialize_suspension_deadline(variant),
         _ => Err(de::Error::custom("record kind is not a wait or ask event")),
     }
 }
@@ -106,5 +107,20 @@ where
         seq,
         step,
         attempt,
+    })
+}
+
+fn deserialize_suspension_deadline<'de, A>(variant: A) -> Result<JournalEvent, A::Error>
+where
+    A: VariantAccess<'de>,
+{
+    let (run, seq, step, attempt, schedule_seq, deadline_unix_ms) = variant.newtype_variant()?;
+    Ok(JournalEvent::SuspensionDeadlineEvent {
+        run,
+        seq,
+        step,
+        attempt,
+        schedule_seq,
+        deadline_unix_ms,
     })
 }

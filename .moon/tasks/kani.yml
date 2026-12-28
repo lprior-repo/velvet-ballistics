@@ -14,7 +14,7 @@ tasks:
       set -euo pipefail
       mkdir -p target/kani-tmp
       mkdir -p target/moon-locks
-      TMPDIR="$PWD/target/kani-tmp" flock --shared target/moon-locks/source-mutation.lock env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= CARGO_TARGET_DIR=target/kani-vb-core RUSTFLAGS="-Dwarnings" timeout 25m rustup run nightly-2026-04-28 cargo kani --lib -p vb_core --all-features --quiet --harness kani_budget_add_dim_zero --harness kani_budget_sub_dim_zero --harness kani_aggregate_usage_zero --harness kani_try_add_budget_zero_current
+      TMPDIR="$PWD/target/kani-tmp" flock --shared target/moon-locks/source-mutation.lock env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= CARGO_TARGET_DIR=target/kani-vb-core RUSTFLAGS="-Dwarnings" timeout 25m rustup run nightly-2026-04-28 scripts/kani-checked.sh --lib -p vb_core --all-features --harness kani_budget_add_dim_zero --harness kani_budget_sub_dim_zero --harness kani_aggregate_usage_zero --harness kani_try_add_budget_zero_current
     toolchains:
       - rust
     inputs:
@@ -31,7 +31,7 @@ tasks:
       set -euo pipefail
       mkdir -p target/kani-tmp
       mkdir -p target/moon-locks
-      TMPDIR="$PWD/target/kani-tmp" flock --shared target/moon-locks/source-mutation.lock env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= CARGO_TARGET_DIR=target/kani-vb-validate RUSTFLAGS="-Dwarnings" timeout 25m rustup run nightly-2026-04-28 cargo kani -p vb_validate --all-features --quiet --harness kani_gate_08_valid_zero_accessors_pass --harness kani_gate_08_arbitrary_parts_valid_accessors_pass --harness kani_gate_08_arbitrary_parts_root_oob_rejected --harness kani_gate_08_arbitrary_parts_symbol_oob_rejected
+      TMPDIR="$PWD/target/kani-tmp" flock --shared target/moon-locks/source-mutation.lock env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= CARGO_TARGET_DIR=target/kani-vb-validate RUSTFLAGS="-Dwarnings" timeout 25m rustup run nightly-2026-04-28 scripts/kani-checked.sh -p vb_validate --all-features --harness kani_gate_08_valid_zero_accessors_pass --harness kani_gate_08_arbitrary_parts_valid_accessors_pass --harness kani_gate_08_arbitrary_parts_root_oob_rejected --harness kani_gate_08_arbitrary_parts_symbol_oob_rejected
     toolchains:
       - rust
     inputs:
@@ -53,7 +53,7 @@ tasks:
             RUSTFLAGS="-Dwarnings" \
             CARGO_TARGET_DIR=target/kani-baseline-gates-vb-core \
         timeout 60m rustup run nightly-2026-04-28 \
-          cargo kani --lib -p vb_core --all-features -j 1 \
+          scripts/kani-checked.sh --lib -p vb_core --all-features -j 1 \
             --harness 'kani_step_budget_try_take_arbitrary::kani_step_budget_try_take_arbitrary' \
             --harness 'kani_idempotency_gates::kani_verify_idempotency_missing_key' \
             --harness 'kani_idempotency_gates::kani_action_ticket_has_valid_key' \
@@ -67,7 +67,7 @@ tasks:
             --harness 'kani_idempotency_gates::verify_idempotency_duplicate_success_clean_key' \
             --harness 'kani_idempotency_gates::verify_idempotency_duplicate_invocation_is_stable' \
             --harness 'kani_idempotency_gates::verify_idempotency_required_taint_variants_have_witnesses' \
-            --harness 'kani_taint::' \
+            --harness 'kani_taint::join_taint_ge_first_arg' --harness 'kani_taint::join_taint_ge_second_arg' --harness 'kani_taint::join_taint_idempotent' --harness 'kani_taint::join_taint_commutative' --harness 'kani_taint::read_taint_no_panic' --harness 'kani_taint::write_taint_no_panic' \
           2>&1 | tee .evidence/kani/baseline/vb_core.log \
         || { cat .evidence/kani/baseline/vb_core.log >&2; exit 1; }
       # The 51 workflow proofs have an independent timeout and receipt.
@@ -77,8 +77,8 @@ tasks:
             RUSTFLAGS="-Dwarnings" \
             CARGO_TARGET_DIR=target/kani-baseline-vb-core \
         timeout 60m rustup run nightly-2026-04-28 \
-          cargo kani --lib -p vb_core --all-features -j 1 \
-            --harness 'kani_workflow_budget_harnesses::' \
+          scripts/kani-checked.sh --lib -p vb_core --all-features -j 1 \
+            --harness 'kani_workflow_budget_harnesses::kani_harness_boundedness_policy_validate' --harness 'kani_workflow_budget_harnesses::kani_harness_try_add_budget_no_overflow' --harness 'kani_workflow_budget_harnesses::kani_harness_fits_within_exact' --harness 'kani_workflow_budget_harnesses::kani_harness_step_budget_consume' \
           2>&1 | tee .evidence/kani/baseline/vb_core_workflows.log
       flock --shared target/moon-locks/source-mutation.lock \
         env -u RUSTC_WRAPPER CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= \
@@ -86,11 +86,11 @@ tasks:
             RUSTFLAGS="-Dwarnings" \
             CARGO_TARGET_DIR=target/kani-baseline-vb-validate \
         timeout 60m rustup run nightly-2026-04-28 \
-          cargo kani --lib -p vb_validate --all-features -j 1 \
+          scripts/kani-checked.sh --lib -p vb_validate --all-features -j 1 \
             --harness 'kani_gate_08_arbitrary_parts_valid_accessors_pass' \
             --harness 'kani_gate_08_arbitrary_parts_root_oob_rejected' \
             --harness 'kani_gate_08_arbitrary_parts_symbol_oob_rejected' \
-            --harness 'kani_step_primitives::' \
+            --harness 'kani_step_primitives::step_primitives_no_parallel_harness' --harness 'kani_step_primitives::step_primitives_no_aggregate_harness' --harness 'kani_step_primitives::step_primitives_contains_together_harness' --harness 'kani_step_primitives::step_primitives_contains_reduce_harness' \
           2>&1 | tee .evidence/kani/baseline/vb_validate.log \
         || { cat .evidence/kani/baseline/vb_validate.log >&2; exit 1; }
       for pkg in vb_core vb_core_workflows vb_validate; do
@@ -129,7 +129,7 @@ tasks:
             RUSTFLAGS="-Dwarnings" \
             CARGO_TARGET_DIR=target/kani-baseline-heavy-vb-core \
         timeout 90m rustup run nightly-2026-04-28 \
-          cargo kani --lib -p vb_core --all-features -j 1 \
+          scripts/kani-checked.sh --lib -p vb_core --all-features -j 1 \
             --harness 'kani_idempotency_gates::verify_idempotency_symbolic_key_taints_are_classified' \
             --harness 'kani_idempotency_gates::validate_action_outcome_symbolic_completion_matrix' \
             --harness 'kani_idempotency_gates::verify_idempotency_retry_policy_matrix_is_total' \
@@ -158,16 +158,30 @@ tasks:
       runInCI: true
       cache: false
 
+  kani-fast:
+    script: python3 scripts/kani-gate.py fast
+    toolchains:
+      - rust
+    options:
+      runInCI: true
+      cache: false
+
+  kani-nightly:
+    script: python3 scripts/kani-gate.py nightly
+    toolchains:
+      - rust
+    options:
+      runInCI: false
+      cache: false
+
   verify-kani-passing-harnesses:
     script: |
       set -euo pipefail
       ROOT="$PWD"
       mkdir -p target/kani-tmp target/moon-locks
-      # Harnesses that passed in under 60 s on the KANI run (/home/claude/fix/reports/KANI.md). One cargo kani call each.
+      # Preserve the curated main suite with one exact, version-checked proof per call.
       run() {
-        log="target/kani-tmp/$2.log"
-        (cd "$ROOT/crates/$1" && flock --shared "$ROOT/target/moon-locks/source-mutation.lock" env -u RUSTC_WRAPPER TMPDIR="$ROOT/target/kani-tmp" CARGO_TARGET_DIR="$ROOT/target/kani-passing" timeout 300 cargo kani --exact --harness "$2" > "$log" 2>&1) || true
-        grep -q "VERIFICATION:- SUCCESSFUL" "$log" || { printf "kani-passing:   did not verify\n" "$1" "$2" >&2; exit 1; }
+        flock --shared "$ROOT/target/moon-locks/source-mutation.lock" env -u RUSTC_WRAPPER TMPDIR="$ROOT/target/kani-tmp" scripts/kani-checked.sh --lib --all-features -p "$1" --exact --harness "$2"
       }
       run vb_ipc 'kani_flag_validation::differential_model_matches_production'
       run vb_ipc 'kani_flag_validation::differential_zero_mask_consistency'

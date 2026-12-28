@@ -76,23 +76,12 @@ impl IpcClient {
         Ok(())
     }
 
-    pub fn recv_response_header(&mut self) -> Result<crate::IpcFrameHeader, IpcClientError> {
-        self.recv_response_header_bounded(MaxPayloadBytes::DEFAULT)
-    }
-
     pub fn recv_response_header_bounded(
         &mut self,
         max_payload: MaxPayloadBytes,
     ) -> Result<crate::IpcFrameHeader, IpcClientError> {
         read_frame_header_bounded(&mut self.stream, max_payload)
             .map_err(|source| IpcClientError::FrameError { source })
-    }
-
-    pub fn recv_response_payload(
-        &mut self,
-        header: &crate::IpcFrameHeader,
-    ) -> Result<Vec<u8>, IpcClientError> {
-        self.recv_response_payload_bounded(header, MaxPayloadBytes::DEFAULT)
     }
 
     pub fn recv_response_payload_bounded(
@@ -129,10 +118,6 @@ impl IpcClient {
     pub fn shutdown(&mut self, correlation: u64) -> Result<(), IpcClientError> {
         self.send_raw(IpcCommand::Shutdown, correlation, &[])
     }
-}
-
-pub fn connect_ipc(socket_path: &Path) -> Result<IpcClient, IpcClientError> {
-    IpcClient::connect(socket_path)
 }
 
 pub fn send_command(

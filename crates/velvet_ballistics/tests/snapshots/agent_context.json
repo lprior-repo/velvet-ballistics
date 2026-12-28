@@ -42,7 +42,7 @@
       "outputs": [
         "json"
       ],
-      "summary": "Emit this versioned machine-readable CLI schema."
+      "summary": "CLI schema"
     },
     "answer": {
       "flags": {
@@ -75,7 +75,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Answer a pending Ask using the slot and boundary sequence originally obtained from inspect-pending-ask."
+      "summary": "Answer Ask"
     },
     "bench-run": {
       "flags": {
@@ -92,7 +92,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Benchmark a workflow fixture."
+      "summary": "Timing"
     },
     "compile": {
       "flags": {
@@ -113,7 +113,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Compile a workflow to an artifact."
+      "summary": "Compile"
     },
     "diff": {
       "flags": {
@@ -135,7 +135,7 @@
         "run_a",
         "run_b"
       ],
-      "summary": "Compare two durable runs.",
+      "summary": "Runs",
       "variants": {
         "workflow": {
           "exit_codes": {
@@ -175,7 +175,7 @@
             "--against",
             "--db"
           ],
-          "summary": "Compare a workflow definition against a baseline: textual, semantic and digest diff."
+          "summary": "Workflows"
         }
       }
     },
@@ -195,7 +195,7 @@
           ]
         }
       },
-      "summary": "Run diagnostic checks."
+      "summary": "Health"
     },
     "events": {
       "flags": {
@@ -230,7 +230,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "List durable events for a run. Filter by event lifecycle status, then limit rows in journal order."
+      "summary": "Run log"
     },
     "explain": {
       "flags": {
@@ -247,7 +247,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Explain validation errors in detail."
+      "summary": "Errors"
     },
     "graph": {
       "flags": {
@@ -264,7 +264,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Output the control-flow graph."
+      "summary": "Graph"
     },
     "incident": {
       "flags": {
@@ -285,7 +285,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Produce a black-box failure report."
+      "summary": "Failure"
     },
     "inspect": {
       "flags": {
@@ -306,7 +306,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Inspect a durable run."
+      "summary": "State"
     },
     "inspect-pending-ask": {
       "flags": {
@@ -327,7 +327,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Show the run, step, slot and boundary sequence of a pending Ask."
+      "summary": "Ask slot/seq"
     },
     "ipc-serve": {
       "flags": {
@@ -340,7 +340,7 @@
           "type": "path"
         }
       },
-      "summary": "Start the bounded local binary IPC server."
+      "summary": "Serve IPC"
     },
     "replay": {
       "flags": {
@@ -361,7 +361,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Replay a run from the journal."
+      "summary": "Replay"
     },
     "resume": {
       "flags": {
@@ -382,7 +382,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Resume a suspended run."
+      "summary": "Continue"
     },
     "retry": {
       "flags": {
@@ -407,7 +407,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Retry a failed run from its last successful step."
+      "summary": "Retry"
     },
     "run": {
       "flags": {
@@ -440,7 +440,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Compile and execute a workflow."
+      "summary": "Execute"
     },
     "run-compiled": {
       "flags": {
@@ -471,7 +471,7 @@
       "positionals": [
         "workflow.vbir"
       ],
-      "summary": "Execute a compiled workflow artifact."
+      "summary": "Run IR"
     },
     "simulate": {
       "flags": {
@@ -488,7 +488,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Dry-run a workflow without executing actions."
+      "summary": "Dry run"
     },
     "submit": {
       "flags": {
@@ -522,7 +522,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Submit a workflow run to durable storage."
+      "summary": "Queue"
     },
     "trace": {
       "flags": {
@@ -569,7 +569,7 @@
       "positionals": [
         "run_id"
       ],
-      "summary": "Show step-by-step execution trace."
+      "summary": "Steps"
     },
     "validate": {
       "flags": {
@@ -586,7 +586,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Validate a workflow definition."
+      "summary": "Check"
     },
     "verify": {
       "flags": {
@@ -612,7 +612,7 @@
       "positionals": [
         "workflow.yaml"
       ],
-      "summary": "Verify a workflow with a bounded profile."
+      "summary": "Verify"
     }
   },
   "enums": {

@@ -32,9 +32,4 @@ impl DigestCheck {
     pub const fn checks_full(self) -> bool {
         self.hierarchy_rank() >= Self::Full.hierarchy_rank()
     }
-
-    #[must_use]
-    pub const fn is_strictly_weaker_than(self, other: Self) -> bool {
-        self.hierarchy_rank() < other.hierarchy_rank()
-    }
 }

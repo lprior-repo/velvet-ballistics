@@ -4,7 +4,9 @@ use vb_core::{CapabilitySet, CompiledWorkflow, RuntimePolicy};
 
 use crate::{RuntimeError, RuntimeResult};
 
+mod budget_cover;
 mod identity;
+use budget_cover::{Limits, Refusal};
 
 pub(crate) struct RecoveredAdmissionContext {
     pub(crate) run: RunId,
@@ -166,6 +168,9 @@ fn validate_recovered_budget(
     };
     let required = vb_core::AggregateResourceBudget::from_workflow(workflow)
         .map_err(|_| cannot_resume_error("admission_budget_invalid"))?;
+    let recorded = recorded
+        .with_loop_tickets(workflow)
+        .map_err(|_| cannot_resume_error("admission_budget_invalid"))?;
     validate_recorded_budget_limits(&recorded, &required)
 }
 
@@ -173,64 +178,31 @@ fn validate_recorded_budget_limits(
     recorded: &vb_core::AggregateResourceBudget,
     required: &vb_core::AggregateResourceBudget,
 ) -> RuntimeResult<()> {
-    if recorded.max_run_time_seconds == 0
-        || recorded.max_run_time_seconds > required.max_run_time_seconds
-    {
-        return Err(cannot_resume_error("admission_budget_lifetime_invalid"));
+    budget_cover::judge(&limits(recorded), &limits(required)).map_err(|refusal| {
+        cannot_resume_error(match refusal {
+            Refusal::RunTime => "admission_budget_lifetime_invalid",
+            Refusal::Insufficient => "admission_budget_insufficient",
+        })
+    })
+}
+
+/// Names every field once, so that a new one does not compile until it counts.
+fn limits(budget: &vb_core::AggregateResourceBudget) -> Limits {
+    macro_rules! all_of {
+        ($($counted:ident)*) => {{
+            let vb_core::AggregateResourceBudget { max_run_time_seconds, $($counted),* } = *budget;
+            Limits { run_time: max_run_time_seconds, counted: [$(u64::from($counted)),*] }
+        }};
     }
-    if execution_budget_covers(recorded, required)
-        && storage_budget_covers(recorded, required)
-        && runtime_budget_covers(recorded, required)
-    {
-        Ok(())
-    } else {
-        Err(cannot_resume_error("admission_budget_insufficient"))
+    all_of! {
+        max_steps_executable max_action_tickets max_parallel_in_flight max_retries_per_action
+        max_gather_pages max_gather_items max_for_each_iterations max_together_branches
+        max_repeat_attempts max_result_bytes max_total_slots_written max_timer_entries
+        max_trace_events max_queue_depth max_journal_batch_bytes max_ipc_payload_bytes
+        max_blob_bytes max_input_bytes max_step_budget_per_tick max_transitions_per_tick
+        max_open_gates max_signal_subscriptions max_incident_emissions max_transitions
+        max_journal_bytes_total max_value_store_entries max_cost_units
     }
-}
-
-fn execution_budget_covers(
-    recorded: &vb_core::AggregateResourceBudget,
-    required: &vb_core::AggregateResourceBudget,
-) -> bool {
-    required.max_steps_executable <= recorded.max_steps_executable
-        && required.max_action_tickets <= recorded.max_action_tickets
-        && required.max_parallel_in_flight <= recorded.max_parallel_in_flight
-        && required.max_retries_per_action <= recorded.max_retries_per_action
-        && required.max_gather_pages <= recorded.max_gather_pages
-        && required.max_gather_items <= recorded.max_gather_items
-        && required.max_for_each_iterations <= recorded.max_for_each_iterations
-        && required.max_together_branches <= recorded.max_together_branches
-        && required.max_repeat_attempts <= recorded.max_repeat_attempts
-}
-
-fn storage_budget_covers(
-    recorded: &vb_core::AggregateResourceBudget,
-    required: &vb_core::AggregateResourceBudget,
-) -> bool {
-    required.max_result_bytes <= recorded.max_result_bytes
-        && required.max_total_slots_written <= recorded.max_total_slots_written
-        && required.max_timer_entries <= recorded.max_timer_entries
-        && required.max_trace_events <= recorded.max_trace_events
-        && required.max_queue_depth <= recorded.max_queue_depth
-        && required.max_journal_batch_bytes <= recorded.max_journal_batch_bytes
-        && required.max_ipc_payload_bytes <= recorded.max_ipc_payload_bytes
-        && required.max_blob_bytes <= recorded.max_blob_bytes
-        && required.max_input_bytes <= recorded.max_input_bytes
-}
-
-fn runtime_budget_covers(
-    recorded: &vb_core::AggregateResourceBudget,
-    required: &vb_core::AggregateResourceBudget,
-) -> bool {
-    required.max_step_budget_per_tick <= recorded.max_step_budget_per_tick
-        && required.max_transitions_per_tick <= recorded.max_transitions_per_tick
-        && required.max_open_gates <= recorded.max_open_gates
-        && required.max_signal_subscriptions <= recorded.max_signal_subscriptions
-        && required.max_incident_emissions <= recorded.max_incident_emissions
-        && required.max_transitions <= recorded.max_transitions
-        && required.max_journal_bytes_total <= recorded.max_journal_bytes_total
-        && required.max_value_store_entries <= recorded.max_value_store_entries
-        && required.max_cost_units <= recorded.max_cost_units
 }
 
 #[cfg(test)]

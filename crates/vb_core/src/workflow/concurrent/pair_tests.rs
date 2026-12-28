@@ -242,3 +242,6 @@ mod reduce_compositions;
 
 #[path = "normal_exit_tests.rs"]
 mod normal_exit_controls;
+
+#[path = "lane_slots_tests.rs"]
+mod lane_slots_tests;

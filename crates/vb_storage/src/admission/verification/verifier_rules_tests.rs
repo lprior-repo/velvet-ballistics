@@ -12,7 +12,7 @@ const RELEASED_RULES: &str = "ce809c2c9b4fbb97ea064e3147501c2b964f738e6f9df56d1a
 
 /// Update this after an edit that leaves every verification rule as it was. If a rule
 /// changed, give `VERIFIER_RULES` a new value too and list the old one as historical.
-const REVIEWED_SOURCE: &str = "2b9ee1bcb29d7b06624c2acf389636c536abe9c022a521ce834a97d6fc9043d4";
+const REVIEWED_SOURCE: &str = "d21400f3e76994704ec8dbf23ac8595fe8128249df75deb8f19a7a02efe97ade";
 
 fn sources(directory: &Path, found: &mut Vec<PathBuf>) -> TestResult {
     for entry in std::fs::read_dir(directory)? {
@@ -50,16 +50,28 @@ fn reviewed_source() -> Result<String, Box<dyn std::error::Error>> {
 
 #[test]
 fn artifacts_of_the_released_binary_are_still_accepted() -> TestResult {
-    check_assert_eq!(
-        blake3::Hash::from_bytes(VERIFIER_RULES).to_hex().as_str(),
-        RELEASED_RULES
-    );
     let workflow = fixture::minimal_workflow()?;
-    let artifact = prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
-    check_assert_eq!(
-        verify_accepted_artifact_for_policy(&artifact, RuntimePolicy::Strict)?,
-        workflow
-    );
+    let current = prepare_compiled_artifact(&workflow, RuntimePolicy::Strict, &[])?;
+    let released = WorkflowDigest::from_bytes(*blake3::Hash::from_hex(RELEASED_RULES)?.as_bytes());
+    check_assert_ne!(released, verifier_digest());
+
+    let mut artifact = current.clone();
+    let ArtifactEvidence::Verified(evidence) = &mut artifact.verification.evidence else {
+        return Err("a compiled artifact has verified evidence".into());
+    };
+    evidence.verifier_digest = released;
+    evidence.ledger = obligation_ledger(
+        evidence.policy_digest,
+        released,
+        effect_closure(&artifact.action_contracts, released)?,
+    )?;
+    crate::admission::bind_artifact_digest(&mut artifact)?;
+    for held in [&current, &artifact] {
+        check_assert_eq!(
+            verify_accepted_artifact_for_policy(held, RuntimePolicy::Strict)?,
+            workflow
+        );
+    }
     Ok(())
 }
 

@@ -10,14 +10,11 @@ impl Shard {
         let invalid = || crate::RuntimeError::ShardAllocationFailed {
             requested: count.get(),
         };
-        let width = u64::MAX
-            .checked_div(u64::try_from(count.get()).map_err(|_| invalid())?)
-            .ok_or_else(invalid)?;
-        let base = width
-            .checked_mul(u64::try_from(index).map_err(|_| invalid())?)
-            .ok_or_else(invalid)?;
-        let limit = base.checked_add(width).ok_or_else(invalid)?;
-        self.run_aggregate.retired_generation = base;
+        let count = u64::try_from(count.get()).map_err(|_| invalid())?;
+        let index = u64::try_from(index).map_err(|_| invalid())?;
+        let (base, limit) = super::generation_range::of_shard(index, count).ok_or_else(invalid)?;
+        self.run_aggregate.retired_generation =
+            super::generation_floor::raise(self.run_aggregate.retired_generation, base);
         self.run_aggregate.generation_limit = limit;
         Ok(())
     }
@@ -29,19 +26,23 @@ impl RunAggregate {
     }
 
     pub(crate) fn retired_generation(&self, run: RunId) -> u64 {
-        self.manual_generations
-            .get(&run)
-            .copied()
-            .unwrap_or(0)
-            .max(self.retired_generation)
+        super::generation_floor::of_run(
+            self.manual_generations.get(&run).copied(),
+            self.retired_generation,
+        )
     }
 
     fn retire_generation(&mut self, run: RunId, generation: u64) {
-        if let Some(manual) = self.manual_generations.get_mut(&run) {
-            *manual = (*manual).max(generation);
-        } else {
-            self.retired_generation = self.retired_generation.max(generation);
+        let own = self.manual_generations.get_mut(&run);
+        let (raised, shared) = super::generation_floor::retire(
+            own.as_deref().copied(),
+            self.retired_generation,
+            generation,
+        );
+        if let (Some(own), Some(raised)) = (own, raised) {
+            *own = raised;
         }
+        self.retired_generation = shared;
     }
 
     // Only the low-level insertion API can choose a generation arbitrarily far
@@ -55,8 +56,9 @@ impl RunAggregate {
             return Ok(());
         }
         if self.manual_generations.len() >= capacity {
-            self.manual_generations
-                .retain(|_, g| *g > self.retired_generation);
+            self.manual_generations.retain(|_, own| {
+                super::generation_floor::still_counts(*own, self.retired_generation)
+            });
         }
         if self.manual_generations.len() >= capacity {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
@@ -68,6 +70,6 @@ impl RunAggregate {
 
     pub(crate) fn record_manual_generation(&mut self, run: RunId, generation: u64) {
         let limit = self.manual_generations.entry(run).or_default();
-        *limit = (*limit).max(generation);
+        *limit = super::generation_floor::raise(*limit, generation);
     }
 }

@@ -1,65 +1,33 @@
 #![forbid(unsafe_code)]
 
-#[cfg(kani)]
-mod kani_store_proofs {
-    use crate::admission::{ArtifactStore, StorageArtifactStore};
-    use std::sync::Arc;
-    use vb_core::ids::WorkflowDigest;
+use crate::admission::{
+    AcceptedArtifactStore, AlwaysPresentArtifactStore, ArtifactEnvelopeError,
+    MissingAcceptedArtifactStore,
+};
+use vb_core::ids::WorkflowDigest;
 
-    #[kani::proof]
-    fn storage_artifact_store_send() {
-        let journal: Arc<vb_storage::FjallJournal> = kani::any();
-        let store = StorageArtifactStore::new(journal);
+// The disk-backed store is exercised in tests/admission_store.rs. Here the
+// production sentinel stores accept every possible lookup digest.
+#[kani::proof]
+fn missing_store_preserves_lookup_digest() {
+    let requested = WorkflowDigest::from_bytes(kani::any());
+    let result = MissingAcceptedArtifactStore.load_accepted_artifact(requested);
+    assert!(matches!(result,
+        Err(ArtifactEnvelopeError::ArtifactNotFound { digest }) if digest == requested
+    ));
+}
 
-        let digest: WorkflowDigest = kani::any();
-        let exists: bool = store.compiled_ir_exists(digest);
-
-        kani::assert(
-            exists || !exists,
-            "compiled_ir_exists returns a valid bool; Send bound is compile-time enforced",
-        );
-        std::mem::forget(store);
-    }
-
-    #[kani::proof]
-    fn storage_artifact_store_sync() {
-        let journal: Arc<vb_storage::FjallJournal> = kani::any();
-        let store: StorageArtifactStore = StorageArtifactStore::new(journal);
-
-        let digest: WorkflowDigest = kani::any();
-        let exists: bool = store.compiled_ir_exists(digest);
-
-        kani::assert(
-            exists || !exists,
-            "compiled_ir_exists returns a valid bool on shared ref; Sync bound is compile-time enforced",
-        );
-        std::mem::forget(store);
-    }
-
-    #[kani::proof]
-    fn compiled_ir_exists_returns_false_for_empty_journal() {
-        let temp_path = tempfile::tempdir().unwrap();
-        let journal = vb_storage::FjallJournal::open(temp_path.path(), None).unwrap();
-        let store = StorageArtifactStore::new(Arc::new(journal));
-
-        let zero_digest = WorkflowDigest::from_bytes([0u8; 32]);
-        let exists = store.compiled_ir_exists(zero_digest);
-
-        kani::assert(
-            !exists,
-            "compiled_ir_exists returns false for empty journal",
-        );
-    }
-
-    #[kani::proof]
-    fn compiled_ir_exists_no_panic_max_digest() {
-        let temp_path = tempfile::tempdir().unwrap();
-        let journal = vb_storage::FjallJournal::open(temp_path.path(), None).unwrap();
-        let store = StorageArtifactStore::new(Arc::new(journal));
-
-        let max_digest = WorkflowDigest::from_bytes([0xFFu8; 32]);
-        let _exists: bool = store.compiled_ir_exists(max_digest);
-
-        kani::assert(true, "compiled_ir_exists handles max digest without panic");
-    }
+#[kani::proof]
+fn presence_only_store_carries_no_verified_evidence() {
+    let requested = WorkflowDigest::from_bytes(kani::any());
+    let Ok(artifact) = AlwaysPresentArtifactStore.load_accepted_artifact(requested) else {
+        panic!("presence-only store must return an envelope");
+    };
+    assert_eq!(artifact.digest, requested);
+    assert_eq!(artifact.source_digest, requested);
+    assert_eq!(artifact.verification.digest, requested);
+    assert!(matches!(
+        artifact.verification.evidence,
+        vb_core::artifact::ArtifactEvidence::Unverified
+    ));
 }

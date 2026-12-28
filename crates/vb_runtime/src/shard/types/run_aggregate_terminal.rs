@@ -41,7 +41,7 @@ impl RunAggregate {
         if capacity == 0 {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
-        if self.terminal_runs.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.terminal_runs.len(), capacity) {
             return Ok(());
         }
         self.terminal_runs
@@ -56,7 +56,7 @@ impl RunAggregate {
         if capacity == 0 {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
-        if self.terminal_runs.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.terminal_runs.len(), capacity) {
             let evicted = self.terminal_runs.iter().next().copied();
             if let Some(evicted) = evicted {
                 let _removed = self.terminal_runs.shift_remove(&evicted);
@@ -105,7 +105,7 @@ impl RunAggregate {
             self.retire_generation(run, old.generation);
         }
         if let Some(manual) = self.manual_generations.get_mut(&run) {
-            *manual = (*manual).max(timer.generation);
+            *manual = super::generation_floor::raise(*manual, timer.generation);
         }
         Ok(previous)
     }
@@ -133,10 +133,10 @@ impl RunAggregate {
     }
 
     pub(crate) fn pending_timer_clear(&mut self) {
-        self.retired_generation = self
+        let highest = self
             .pending_timer_wheel
-            .highest_generation(&self.manual_generations)
-            .max(self.retired_generation);
+            .highest_generation(&self.manual_generations);
+        self.retired_generation = super::generation_floor::raise(self.retired_generation, highest);
         self.pending_timer_wheel.clear();
     }
 
@@ -173,7 +173,7 @@ impl RunAggregate {
         if self.pending_actions.contains_key(&run) {
             return Ok(());
         }
-        if self.pending_actions.len() >= capacity {
+        if !crate::shard::run_table::has_room(self.pending_actions.len(), capacity) {
             return Err(crate::RuntimeError::ActiveRunCapacityExceeded { capacity });
         }
         self.pending_actions

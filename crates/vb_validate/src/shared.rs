@@ -50,21 +50,6 @@ impl ValidationPipeline {
         }
     }
 
-    #[must_use]
-    pub const fn no_gates() -> Self {
-        Self {
-            gate_07_expression_stack: false,
-            gate_08_accessor_paths: false,
-            gate_09_slot_references: false,
-            gate_10_node_kind_specific: false,
-            gate_11_loop_body_graph: false,
-            gate_12_action_contracts: false,
-            gate_13_no_slot_cycles: false,
-            gate_14_slot_type_consistency: false,
-            gate_15_determinism_proof: false,
-        }
-    }
-
     pub fn validate(&self, parts: &WorkflowParts) -> ValidationResult<()> {
         if self.gate_07_expression_stack {
             gates::validate_gate_07_expression_stack_depth(parts)?;

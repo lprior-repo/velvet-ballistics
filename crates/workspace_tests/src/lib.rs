@@ -3,7 +3,6 @@
 pub mod acceptance_catalog;
 #[path = "../../boundary_inventory/src/api.rs"]
 mod api;
-pub mod bdd_runner;
 pub mod boundary_inventory;
 #[path = "../../boundary_inventory/src/inventory.rs"]
 mod inventory;

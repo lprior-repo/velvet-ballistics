@@ -21,6 +21,9 @@ impl StorageRuntimeJournal {
             event @ RuntimeJournalEvent::RetryTimerScheduled { .. } => {
                 retry_timer_event(event, seq)
             }
+            event @ RuntimeJournalEvent::SuspensionDeadline { .. } => {
+                suspension_deadline_event(event, seq)
+            }
             event @ (RuntimeJournalEvent::WaitScheduled { .. }
             | RuntimeJournalEvent::WaitResolved { .. }
             | RuntimeJournalEvent::AskScheduled { .. }
@@ -144,6 +147,29 @@ fn retry_timer_event(
     }
 }
 
+/// The deadline names the row after it, which schedules the wait or ask.
+fn suspension_deadline_event(
+    event: RuntimeJournalEvent,
+    seq: EventSeq,
+) -> RuntimeResult<Option<JournalEvent>> {
+    let RuntimeJournalEvent::SuspensionDeadline {
+        run,
+        step,
+        deadline_unix_ms,
+    } = event
+    else {
+        return Ok(None);
+    };
+    Ok(Some(JournalEvent::SuspensionDeadlineEvent {
+        run,
+        seq,
+        step,
+        attempt: 1,
+        schedule_seq: StorageRuntimeJournal::sequence_at_offset(seq, 1)?,
+        deadline_unix_ms,
+    }))
+}
+
 fn wait_ask_event(event: RuntimeJournalEvent, seq: EventSeq) -> Option<JournalEvent> {
     match event {
         event @ (RuntimeJournalEvent::WaitScheduled { .. }
@@ -242,6 +268,7 @@ fn storage_event_family(event: &RuntimeJournalEvent) -> StorageEventFamily {
             Action
         }
         WaitScheduled { .. } | WaitResolved { .. } | RetryTimerScheduled { .. } => Boundary,
+        SuspensionDeadline { .. } => Boundary,
         AskScheduled { .. } | AskAnswered { .. } | AskTimedOut { .. } => Boundary,
         SlotWritten { .. } => Boundary,
     }

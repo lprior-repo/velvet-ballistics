@@ -63,30 +63,6 @@ impl<'a> FullDigestEvidence<'a> {
     }
 
     #[must_use]
-    pub const fn no_contracts() -> Self {
-        Self {
-            action_abi: &[],
-            policy: &[],
-        }
-    }
-
-    #[must_use]
-    pub const fn action_abi_only(action_abi: &'a [ActionAbiDigestComparison]) -> Self {
-        Self {
-            action_abi,
-            policy: &[],
-        }
-    }
-
-    #[must_use]
-    pub const fn policy_only(policy: &'a [PolicyDigestComparison]) -> Self {
-        Self {
-            action_abi: &[],
-            policy,
-        }
-    }
-
-    #[must_use]
     pub const fn action_abi(self) -> &'a [ActionAbiDigestComparison] {
         self.action_abi
     }
@@ -116,13 +92,6 @@ pub enum DigestVerificationRequest<'a> {
 }
 
 impl<'a> DigestVerificationRequest<'a> {
-    #[must_use]
-    pub const fn workflow_source_only(expected_workflow_digest: WorkflowDigest) -> Self {
-        Self::WorkflowSourceOnly {
-            expected_workflow_digest,
-        }
-    }
-
     #[must_use]
     pub const fn workflow_and_ir(
         expected_workflow_digest: WorkflowDigest,

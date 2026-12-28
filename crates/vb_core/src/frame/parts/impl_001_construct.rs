@@ -9,17 +9,21 @@ fn try_frame_array<T>(len: usize, make: impl FnMut() -> T) -> CoreResult<Box<[T]
     Ok(v.into_boxed_slice())
 }
 
+fn check_shape(shape: dimensions::Shape, first_step: StepIdx) -> CoreResult<()> {
+    let reason = match shape {
+        dimensions::Shape::Fits => return Ok(()),
+        dimensions::Shape::StartOutside => {
+            return Err(CoreError::InvalidProgramCounter { step: first_step });
+        }
+        dimensions::Shape::NoSteps => "step_count_zero",
+        dimensions::Shape::OtherSize => "frame_dimension_mismatch",
+    };
+    Err(CoreError::InvalidCompiledWorkflow { reason })
+}
+
 fn validate_frame_dimensions(first_step: StepIdx, step_count: u16) -> CoreResult<usize> {
-    let states_len = usize::from(step_count);
-    if states_len == 0 {
-        return Err(CoreError::InvalidCompiledWorkflow {
-            reason: "step_count_zero",
-        });
-    }
-    if first_step.as_usize() >= states_len {
-        return Err(CoreError::InvalidProgramCounter { step: first_step });
-    }
-    Ok(states_len)
+    check_shape(dimensions::fresh(first_step.get(), step_count), first_step)?;
+    Ok(usize::from(step_count))
 }
 
 type FrameArrays = (Box<[StepState]>, Box<[crate::value::SlotCell]>);
@@ -62,20 +66,14 @@ impl RunFrame {
         step_count: u16,
         slot_count: u16,
     ) -> CoreResult<()> {
-        let states_len = usize::from(step_count);
-        if states_len == 0 {
-            return Err(CoreError::InvalidCompiledWorkflow {
-                reason: "step_count_zero",
-            });
-        }
-        if first_step.as_usize() >= states_len {
-            return Err(CoreError::InvalidProgramCounter { step: first_step });
-        }
-        if self.step_count != step_count || self.slot_count != slot_count {
-            return Err(CoreError::InvalidCompiledWorkflow {
-                reason: "frame_dimension_mismatch",
-            });
-        }
+        let shape = dimensions::reuse(
+            first_step.get(),
+            step_count,
+            slot_count,
+            self.step_count,
+            self.slot_count,
+        );
+        check_shape(shape, first_step)?;
 
         self.run_id = run_id;
         self.pc = first_step;

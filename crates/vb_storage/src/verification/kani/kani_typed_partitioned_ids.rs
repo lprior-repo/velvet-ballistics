@@ -8,42 +8,33 @@ use crate::{
     records::RecordKind,
     types::EventSeq,
 };
+use core::mem::ManuallyDrop;
 use vb_core::{ActionId, RunId, SeqNo, StepIdx, WorkflowId};
 
 #[derive(Clone, Copy, kani::Arbitrary)]
 struct SymbolicKeyInputs {
-    run_hi: u16,
-    run_lo: u16,
-    seq_hi: u16,
-    seq_lo: u16,
-    workflow_raw: u16,
-    action_raw: u8,
-    step_raw: u8,
+    run: u64,
+    seq: u64,
+    workflow_raw: u32,
+    action_raw: u16,
+    step_raw: u16,
 }
 
 #[derive(Clone, Copy, kani::Arbitrary)]
 struct SymbolicRecordKindInput {
-    record_kind_raw: u8,
+    record_kind_raw: u16,
 }
 
 fn unknown_record_kind(kind: u16) -> bool {
-    !matches!(kind, 1 | 2 | 3 | 10..=29 | 30..=35 | 40 | 50)
-}
-
-fn run_raw(inputs: SymbolicKeyInputs) -> u64 {
-    (u64::from(inputs.run_hi) << 16) | u64::from(inputs.run_lo)
-}
-
-fn seq_raw(inputs: SymbolicKeyInputs) -> u64 {
-    (u64::from(inputs.seq_hi) << 16) | u64::from(inputs.seq_lo)
+    !matches!(kind, 1..=4 | 10..=51 | 54..=56)
 }
 
 fn assert_key_contracts(inputs: SymbolicKeyInputs) {
-    let run_value = run_raw(inputs);
-    let seq_value = seq_raw(inputs);
-    let workflow_value = u32::from(inputs.workflow_raw);
-    let action_value = u16::from(inputs.action_raw);
-    let step_value = u16::from(inputs.step_raw);
+    let run_value = inputs.run;
+    let seq_value = inputs.seq;
+    let workflow_value = inputs.workflow_raw;
+    let action_value = inputs.action_raw;
+    let step_value = inputs.step_raw;
 
     let run = RunId::new(run_value);
     let seq = EventSeq::new(seq_value);
@@ -51,43 +42,48 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
     let action = ActionId::new(action_value);
     let step = StepIdx::new(step_value);
 
+    // The only outcomes are fixed byte arrays, InvalidRunId, SequenceOverflow
+    // and KeyCapacity. Inspect these without pulling in recursive destructor
+    // paths for the other variants of JournalError.
     if run_value == 0 {
         let r0 = RunId::new(0);
         assert!(matches!(
-            keys::run_header_key(r0),
+            *ManuallyDrop::new(keys::run_header_key(r0)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         assert!(matches!(
-            keys::run_event_key(r0, seq),
+            *ManuallyDrop::new(keys::run_event_key(r0, seq)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         assert!(matches!(
-            keys::index_workflow_key(workflow, r0),
+            *ManuallyDrop::new(keys::index_workflow_key(workflow, r0)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         assert!(matches!(
-            keys::index_action_key(action, r0, step),
+            *ManuallyDrop::new(keys::index_action_key(action, r0, step)),
             Err(crate::JournalError::InvalidRunId { run }) if run.get() == 0
         ));
         return;
     }
 
-    match keys::run_header_key(run) {
+    match *ManuallyDrop::new(keys::run_header_key(run)) {
         Ok(key) => {
             assert!(key[0] == PREFIX_RUN_HEADER);
             assert!(key[1..9] == run_value.to_be_bytes());
         }
         Err(_) => assert!(false),
     }
-    match keys::run_event_key(run, seq) {
+    match *ManuallyDrop::new(keys::run_event_key(run, seq)) {
         Ok(key) => {
+            assert_ne!(seq_value, u64::MAX);
             assert!(key[0] == PREFIX_RUN_EVENT);
             assert!(key[1..9] == run_value.to_be_bytes());
             assert!(key[9..17] == seq_value.to_be_bytes());
         }
+        Err(crate::JournalError::SequenceOverflow) => assert_eq!(seq_value, u64::MAX),
         Err(_) => assert!(false),
     }
-    match keys::index_workflow_key(workflow, run) {
+    match *ManuallyDrop::new(keys::index_workflow_key(workflow, run)) {
         Ok(key) => {
             assert!(key[0] == PREFIX_INDEX_WORKFLOW);
             assert!(key[1..5] == workflow_value.to_be_bytes());
@@ -95,7 +91,7 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
         }
         Err(_) => assert!(false),
     }
-    match keys::index_action_key(action, run, step) {
+    match *ManuallyDrop::new(keys::index_action_key(action, run, step)) {
         Ok(key) => {
             assert!(key[0] == PREFIX_INDEX_ACTION);
             assert!(key[1..3] == action_value.to_be_bytes());
@@ -111,23 +107,26 @@ fn assert_key_contracts(inputs: SymbolicKeyInputs) {
     }
 }
 
+// Each field comparison covers at most eight big-endian bytes plus
+// the exit test. The key builders return only fixed arrays or flat errors.
 #[kani::proof]
+#[kani::unwind(9)]
 fn vb_eepg_typed_partitioned_ids() {
     let inputs: SymbolicKeyInputs = kani::any();
-    kani::assume(run_raw(inputs) != 0);
     assert_key_contracts(inputs);
 }
 
+// A zero run fails before key assembly or any byte comparison.
 #[kani::proof]
+#[kani::unwind(1)]
 fn vb_eepg_typed_partitioned_ids_zero_run_rejection() {
     let mut inputs: SymbolicKeyInputs = kani::any();
-    inputs.run_hi = 0;
-    inputs.run_lo = 0;
+    inputs.run = 0;
     assert_key_contracts(inputs);
 }
 
 fn assert_record_kind_contract(input: SymbolicRecordKindInput) {
-    let kind = u16::from(input.record_kind_raw);
+    let kind = input.record_kind_raw;
     assert!(is_known_record_kind(kind) != unknown_record_kind(kind));
     if unknown_record_kind(kind) {
         assert!(unknown_record_kind_value(kind) == Some(kind));
@@ -151,7 +150,11 @@ fn vb_eepg_record_kind_contracts() {
 #[kani::proof]
 fn vb_eepg_unknown_record_kind_error_contract() {
     let input: SymbolicRecordKindInput = kani::any();
-    let kind = u16::from(input.record_kind_raw);
-    kani::assume(unknown_record_kind(kind));
-    assert!(unknown_record_kind_value(kind) == Some(kind));
+    let kind = input.record_kind_raw;
+    let result = unknown_record_kind_value(kind);
+    if unknown_record_kind(kind) {
+        assert_eq!(result, Some(kind));
+    } else {
+        assert!(result.is_none());
+    }
 }

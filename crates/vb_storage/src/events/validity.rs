@@ -13,6 +13,7 @@ impl JournalEvent {
             | Self::RetryTimerScheduled { attempt, .. }
             | Self::WaitScheduledEvent { attempt, .. }
             | Self::AskScheduledEvent { attempt, .. }
+            | Self::SuspensionDeadlineEvent { attempt, .. }
             | Self::AskAnsweredEvent { attempt, .. }
             | Self::WaitResolvedEvent { attempt, .. }
             | Self::RetryScheduledEvent { attempt, .. }
@@ -63,6 +64,7 @@ impl JournalEvent {
             | Self::RetryTimerScheduled { attempt, .. }
             | Self::WaitScheduledEvent { attempt, .. }
             | Self::AskScheduledEvent { attempt, .. }
+            | Self::SuspensionDeadlineEvent { attempt, .. }
             | Self::AskAnsweredEvent { attempt, .. }
             | Self::WaitResolvedEvent { attempt, .. }
             | Self::RetryScheduledEvent { attempt, .. }

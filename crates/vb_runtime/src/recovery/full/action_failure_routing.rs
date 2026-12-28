@@ -9,7 +9,9 @@ use vb_storage::{EventSeq, JournalEvent};
 
 use crate::shard::helpers::find_error_handler_for_failure;
 
+mod handler_reach;
 mod prefix;
+use handler_reach::{Route, Row, Stage};
 use prefix::FailedActionPrefix;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,7 +61,8 @@ pub(crate) fn restore_routed_action_failure(
 }
 
 fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
-    let Some((JournalEvent::AskScheduledEvent { step, .. }, preceding)) = tail.split_last() else {
+    let Some((JournalEvent::AskScheduledEvent { step, seq, .. }, preceding)) = tail.split_last()
+    else {
         return false;
     };
     (*step == route.handler || Some(*step) == route.handler_body)
@@ -70,6 +73,11 @@ fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
             JournalEvent::StepSucceeded { step, .. } => {
                 route.handler_body.is_some() && *step == route.handler
             }
+            JournalEvent::SuspensionDeadlineEvent {
+                step: timed,
+                schedule_seq,
+                ..
+            } => timed == step && *schedule_seq == *seq,
             _ => false,
         })
 }
@@ -90,103 +98,61 @@ fn restorable_route(
     handler_route_for_failure(workflow, failed)
 }
 
+/// The step of the handler that the run goes on with, read from the rows
+/// behind the failure. `stands_there`: the frame still points at the failure.
 fn started_handler_pc(
     workflow: &CompiledWorkflow,
     route: HandlerRoute,
     failed_at: EventSeq,
     tail: &[JournalEvent],
-    attempt: u16,
+    attempt: Option<u16>,
+    stands_there: bool,
 ) -> Option<StepIdx> {
-    let (first, rest) = tail.split_first()?;
-    let step = checked_start(first, route.handler, attempt)?;
-    if !adjacent(failed_at, first.seq()) {
-        return None;
-    }
-    if route.handler_body.is_some() {
-        return wrapper_body_pc(workflow, route, first.seq(), rest, attempt);
-    }
-    ask_or_start_pc(workflow, step, first.seq(), rest)
-}
-
-fn wrapper_body_pc(
-    workflow: &CompiledWorkflow,
-    route: HandlerRoute,
-    started_at: EventSeq,
-    tail: &[JournalEvent],
-    attempt: u16,
-) -> Option<StepIdx> {
-    let body = route.handler_body?;
-    let Some((first, rest)) = tail.split_first() else {
-        return Some(route.handler);
+    let steps = Route {
+        handler: route.handler.get(),
+        work: route.handler_body.unwrap_or(route.handler).get(),
+        wrapped: route.handler_body.is_some(),
     };
-    let output = workflow
-        .node(route.handler)?
-        .output
-        .slot()
-        .unwrap_or(SlotIdx::ZERO);
-    let wrapper_succeeded = matches!(first, JournalEvent::StepSucceeded { step, output: actual, .. }
-        if *step == route.handler && *actual == output);
-    if wrapper_succeeded {
-        if !adjacent(started_at, first.seq()) {
+    let (mut stage, mut last) = (Stage::Failed, failed_at.get());
+    for event in tail {
+        let seq = event.seq().get();
+        if !handler_reach::adjacent(last, seq) {
             return None;
         }
-        if rest.is_empty() {
-            return Some(body);
-        }
-        return started_handler_body_pc(workflow, body, first.seq(), rest, attempt);
+        stage = handler_reach::next_stage(steps, stage, handler_row(workflow, event, attempt))?;
+        last = seq;
     }
-    started_handler_body_pc(workflow, body, started_at, tail, attempt)
+    handler_reach::goes_on_with(steps, stage, stands_there).map(StepIdx::new)
 }
 
-fn started_handler_body_pc(
-    workflow: &CompiledWorkflow,
-    body: StepIdx,
-    previous: EventSeq,
-    events: &[JournalEvent],
-    attempt: u16,
-) -> Option<StepIdx> {
-    let (start, tail) = events.split_first()?;
-    if !adjacent(previous, start.seq()) {
-        return None;
-    }
-    checked_start(start, body, attempt)?;
-    ask_or_start_pc(workflow, body, start.seq(), tail)
-}
-
-fn ask_or_start_pc(
-    workflow: &CompiledWorkflow,
-    step: StepIdx,
-    started_at: EventSeq,
-    tail: &[JournalEvent],
-) -> Option<StepIdx> {
-    match tail {
-        [] => Some(step),
+fn handler_row(workflow: &CompiledWorkflow, event: &JournalEvent, attempt: Option<u16>) -> Row {
+    match event {
+        JournalEvent::StepStarted {
+            step, attempt: at, ..
+        } => Row::Started {
+            step: step.get(),
+            fits: attempt == Some(*at),
+        },
+        JournalEvent::StepSucceeded { step, output, .. } => Row::Succeeded {
+            step: step.get(),
+            fits: workflow
+                .node(*step)
+                .is_some_and(|node| node.output.slot().unwrap_or(SlotIdx::ZERO) == *output),
+        },
         // Ask rows use their own attempt field, not the run attempt on StepStarted.
-        [
-            JournalEvent::AskScheduledEvent {
-                step: scheduled,
-                attempt: 1,
-                seq,
-                ..
-            },
-        ] if *scheduled == step
-            && adjacent(started_at, *seq)
-            && matches!(workflow.node(step)?.kind, CompiledNodeKind::Ask { .. }) =>
-        {
-            Some(step)
-        }
-        _ => None,
+        JournalEvent::AskScheduledEvent { step, attempt, .. } => Row::Asked {
+            step: step.get(),
+            fits: *attempt == 1 && is_ask(workflow, *step),
+        },
+        JournalEvent::SuspensionDeadlineEvent { step, .. } => Row::Timed { step: step.get() },
+        _ => Row::Other,
     }
 }
 
-fn checked_start(event: &JournalEvent, step: StepIdx, attempt: u16) -> Option<StepIdx> {
-    matches!(event, JournalEvent::StepStarted { step: started, attempt: actual, .. }
-        if *started == step && *actual == attempt)
-    .then_some(step)
-}
-
-fn adjacent(before: EventSeq, after: EventSeq) -> bool {
-    before.get().checked_add(1) == Some(after.get())
+fn is_ask(workflow: &CompiledWorkflow, step: StepIdx) -> bool {
+    workflow
+        .node(step)
+        .is_some_and(|node| matches!(node.kind, CompiledNodeKind::Ask { .. }))
 }
 
 fn recovered_step_state(seed: &RecoveryFrameSeed, step: StepIdx) -> Option<RecoveredStepState> {

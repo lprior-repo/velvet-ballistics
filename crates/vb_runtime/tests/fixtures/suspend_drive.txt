@@ -11,7 +11,7 @@ Ask|ask_timeout_wrong_type|1|0|0|timeout|0|0|0|Failed|I64:5|Clean|Bool:true|Clea
 Ask|ask_wrong_type|1|0|0|prompt|0|0|0|Failed|Bool:true|Clean|U|-|Bool:true|Clean|U|-|StepStarted(0)|-
 Do|do_budget_zero|0|0|0|StepBudgetExhausted|0|0|0|Pending|I64:5|Clean|U|-|I64:5|Clean|U|-|-|-
 Do|do_capability_denied|1|0|0|Denied|0|0|0|Running|I64:5|Clean|U|-|I64:5|Clean|U|-|StepStarted(0)|-
-Do|do_contract_success|1|0|0|AwaitingAction|0|0|0|Running|I64:5|Clean|U|-|I64:5|Clean|U|-|StepStarted(0)|run=1,step=0,seq=0,action=1,run_attempt=7,attempt=1,key=136998396688267368550594107736999300413,capacity=3,fence=0
+Do|do_contract_success|1|0|0|AwaitingAction|0|0|0|Running|I64:5|Clean|U|-|I64:5|Clean|U|-|StepStarted(0)|run=1,step=0,seq=0,action=1,run_attempt=7,attempt=1,key=331833491623843503409464294409388925771,capacity=3,fence=0
 Do|do_missing_contract|1|0|0|Unknown1|0|0|0|Running|I64:5|Clean|U|-|I64:5|Clean|U|-|StepStarted(0)|-
 Do|do_missing_input|1|0|0|Missing0|0|0|0|Running|U|-|U|-|U|-|U|-|StepStarted(0)|-
 Do|do_secret_input|1|0|0|Taint|0|0|0|Running|I64:5|Secret|U|-|I64:5|Secret|U|-|StepStarted(0)|-

@@ -1,13 +1,14 @@
 #![cfg(kani)]
 #![forbid(unsafe_code)]
 
-use std::time::Instant;
+use kani_support::fixed_random_state;
+use std::mem::ManuallyDrop;
 
 use indexmap::IndexMap;
 use vb_core::action::ActionTicket;
 use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
 
-use crate::shard::types::{PendingTimer, PendingTimerKind, RunAggregate, RunState, RuntimeState};
+use crate::shard::types::{RunAggregate, RunState, RuntimeState};
 
 fn any_runtime_state() -> RuntimeState {
     match kani::any::<u8>() % 5 {
@@ -16,20 +17,6 @@ fn any_runtime_state() -> RuntimeState {
         2 => RuntimeState::Resumable,
         3 => RuntimeState::Resuming,
         _ => RuntimeState::Failed,
-    }
-}
-
-fn any_pending_timer() -> PendingTimer {
-    let kind = if kani::any::<bool>() {
-        PendingTimerKind::Wait
-    } else {
-        PendingTimerKind::Ask
-    };
-    PendingTimer {
-        step: StepIdx::new(kani::any::<u16>()),
-        kind,
-        generation: kani::any::<u64>(),
-        deadline: Instant::now(),
     }
 }
 
@@ -49,26 +36,26 @@ fn any_action_ticket(run: RunId) -> ActionTicket {
 
 const TERMINAL_CAPACITY: usize = 4;
 
-fn terminal_aggregate() -> (RunId, RunAggregate) {
+fn terminal_aggregate() -> (RunId, ManuallyDrop<RunAggregate>) {
     let raw: u64 = kani::any();
-    kani::assume(raw < 8);
     let run = RunId::new(raw);
-    let runs: IndexMap<RunId, RunState> = IndexMap::new();
-    let mut aggregate = RunAggregate::new();
-    kani::assume(aggregate.checked_out_insert(run, TERMINAL_CAPACITY).is_ok());
-    kani::assume(
-        aggregate
-            .terminal_insert(&runs, run, TERMINAL_CAPACITY)
-            .is_ok(),
-    );
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
+    let mut aggregate = ManuallyDrop::new(RunAggregate::new());
+    assert!(ManuallyDrop::new(aggregate.checked_out_insert(run, TERMINAL_CAPACITY)).is_ok());
+    assert!(ManuallyDrop::new(aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY)).is_ok());
     (run, aggregate)
 }
 
+// Kani #5101 affects aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
+// Retain the indexes and results to exclude recursive state and error drops.
+#[kani::unwind(17)]
 fn kani_terminal_state_rejects_runtime_state() {
     let (run, mut aggregate) = terminal_aggregate();
-    let runs: IndexMap<RunId, RunState> = IndexMap::new();
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
     kani::assert(
         aggregate.terminal_contains(run),
         "run is retained as terminal",
@@ -82,13 +69,15 @@ fn kani_terminal_state_rejects_runtime_state() {
         "terminal run is not live for boundaries",
     );
     kani::assert(
-        aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY) == Ok(false),
+        matches!(
+            &*ManuallyDrop::new(aggregate.terminal_insert(&runs, run, TERMINAL_CAPACITY)),
+            Ok(false)
+        ),
         "re-marking a terminal run is a no-op",
     );
     let state = any_runtime_state();
     kani::assert(
-        aggregate
-            .runtime_state_insert(&runs, run, state, TERMINAL_CAPACITY)
+        ManuallyDrop::new(aggregate.runtime_state_insert(&runs, run, state, TERMINAL_CAPACITY))
             .is_err(),
         "terminal run rejects runtime-state insert",
     );
@@ -102,21 +91,27 @@ fn kani_terminal_state_rejects_runtime_state() {
     );
 }
 
+// Kani #5101 affects aggregate indexes. Fixed keys prove no iteration order.
 #[kani::proof]
-#[kani::unwind(8)]
+#[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+// Each index has at most one key. Kani models hashbrown’s SIMD
+// control group with a loop over 16 lanes plus an exit check.
+// Retain the indexes and results to exclude recursive state and error drops.
+#[kani::unwind(17)]
 fn kani_terminal_state_rejects_pending() {
     let (run, mut aggregate) = terminal_aggregate();
-    let runs: IndexMap<RunId, RunState> = IndexMap::new();
+    let runs = ManuallyDrop::new(IndexMap::<RunId, RunState>::new());
+    // Both timer and action insertion reject a failed liveness guard before
+    // reading a deadline. Check that guard without asking the host for time.
+    assert!(!aggregate.run_is_live_for_boundary(&runs, run));
     kani::assert(
-        aggregate
-            .pending_timer_insert(&runs, TERMINAL_CAPACITY, run, any_pending_timer())
-            .is_err(),
-        "terminal run rejects pending timers",
-    );
-    kani::assert(
-        aggregate
-            .pending_action_insert(&runs, TERMINAL_CAPACITY, run, any_action_ticket(run))
-            .is_err(),
+        ManuallyDrop::new(aggregate.pending_action_insert(
+            &runs,
+            TERMINAL_CAPACITY,
+            run,
+            any_action_ticket(run),
+        ))
+        .is_err(),
         "terminal run rejects pending actions",
     );
     kani::assert(

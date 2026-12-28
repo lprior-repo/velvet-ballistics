@@ -43,7 +43,8 @@ impl JournalEvent {
             | Self::TenantAdmissionEvent { run, .. }
             | Self::RunBudgetOriginEvent { run, .. }
             | Self::GateOpenedBoundEvent { run, .. }
-            | Self::GateDecisionBoundEvent { run, .. } => *run,
+            | Self::GateDecisionBoundEvent { run, .. }
+            | Self::SuspensionDeadlineEvent { run, .. } => *run,
         }
     }
     #[must_use]
@@ -85,7 +86,8 @@ impl JournalEvent {
             | Self::TenantAdmissionEvent { seq, .. }
             | Self::RunBudgetOriginEvent { seq, .. }
             | Self::GateOpenedBoundEvent { seq, .. }
-            | Self::GateDecisionBoundEvent { seq, .. } => *seq,
+            | Self::GateDecisionBoundEvent { seq, .. }
+            | Self::SuspensionDeadlineEvent { seq, .. } => *seq,
         }
     }
 
@@ -148,6 +150,7 @@ impl JournalEvent {
             Self::GateOpenedBoundEvent { .. } => RecordKind::GateOpenedBound,
             Self::GateDecisionBoundEvent { .. } => RecordKind::GateDecisionBound,
             Self::RunBudgetOriginEvent { .. } => RecordKind::RunBudgetOrigin,
+            Self::SuspensionDeadlineEvent { .. } => RecordKind::SuspensionDeadline,
         }
     }
 }

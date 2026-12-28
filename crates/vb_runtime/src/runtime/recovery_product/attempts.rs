@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use super::attempt_kernel::{self, AttemptRow};
 use crate::recovery::RecoveredRetainedInputs;
 use crate::recovery::RecoveredRunBoundary;
 use crate::{RuntimeError, RuntimeResult};
@@ -110,88 +111,32 @@ fn owned_replay_candidate(workflow: &CompiledWorkflow, retained: &RecoveredRetai
         )
 }
 
-pub(super) struct RunAttemptAuthority {
-    current: u16,
-    authorized_next: Option<u16>,
-    preceding_failure: bool,
-}
+pub(super) struct RunAttemptAuthority;
 
 impl RunAttemptAuthority {
     pub(super) fn validate(events: &[JournalEvent]) -> RuntimeResult<()> {
-        let mut authority = Self::new();
+        let mut at = attempt_kernel::first();
         for event in events {
-            authority.apply(event)?;
+            at = attempt_kernel::follow(at, attempt_row(event)).ok_or_else(attempt_mismatch)?;
         }
-        authority.finish()
-    }
-
-    fn new() -> Self {
-        Self {
-            current: 1,
-            authorized_next: None,
-            preceding_failure: false,
-        }
-    }
-
-    fn apply(&mut self, event: &JournalEvent) -> RuntimeResult<()> {
-        self.apply_attempt_authority(event)?;
-        self.preceding_failure = is_current_run_failure(event, self.current);
-        Ok(())
-    }
-
-    fn apply_attempt_authority(&mut self, event: &JournalEvent) -> RuntimeResult<()> {
-        match event {
-            JournalEvent::ActionFailedEvent { .. } => Ok(()),
-            JournalEvent::RetryCheckpoint { attempt, .. } => self.authorize_retry(*attempt),
-            JournalEvent::RunContinuation { carrier } => {
-                self.advance(carrier.header().actual_attempt())
-            }
-            JournalEvent::StepStarted { attempt, .. } => self.advance(*attempt),
-            _ => self.validate_current_attempt(event),
-        }
-    }
-
-    fn authorize_retry(&mut self, attempt: u16) -> RuntimeResult<()> {
-        let next = self.current.checked_add(1).ok_or_else(attempt_mismatch)?;
-        if !self.preceding_failure || attempt != next || self.authorized_next.is_some() {
-            return Err(attempt_mismatch());
-        }
-        self.authorized_next = Some(attempt);
-        Ok(())
-    }
-
-    fn advance(&mut self, attempt: u16) -> RuntimeResult<()> {
-        if attempt == self.current {
-            return Ok(());
-        }
-        if self.authorized_next == Some(attempt) {
-            self.current = attempt;
-            self.authorized_next = None;
-            return Ok(());
-        }
-        Err(attempt_mismatch())
-    }
-
-    fn validate_current_attempt(&self, event: &JournalEvent) -> RuntimeResult<()> {
-        if event
-            .attempt()
-            .is_some_and(|attempt| attempt != self.current)
-        {
-            return Err(attempt_mismatch());
-        }
-        Ok(())
-    }
-
-    fn finish(self) -> RuntimeResult<()> {
-        if self.authorized_next.is_some() {
-            return Err(attempt_mismatch());
-        }
-        Ok(())
+        attempt_kernel::complete(at)
+            .then_some(())
+            .ok_or_else(attempt_mismatch)
     }
 }
 
-fn is_current_run_failure(event: &JournalEvent, current: u16) -> bool {
-    matches!(event, JournalEvent::RunFailedEvent { attempt, .. } if *attempt == current)
+fn attempt_row(event: &JournalEvent) -> AttemptRow {
+    match event {
+        // The attempt of an action, not of its run.
+        JournalEvent::ActionFailedEvent { .. } => AttemptRow::Carries(None),
+        JournalEvent::RunFailedEvent { attempt, .. } => AttemptRow::Failed(*attempt),
+        JournalEvent::RetryCheckpoint { attempt, .. } => AttemptRow::Granted(*attempt),
+        JournalEvent::RunContinuation { carrier } => {
+            AttemptRow::Runs(carrier.header().actual_attempt())
+        }
+        JournalEvent::StepStarted { attempt, .. } => AttemptRow::Runs(*attempt),
+        _ => AttemptRow::Carries(event.attempt()),
+    }
 }
 
 fn attempt_mismatch() -> RuntimeError {
@@ -264,3 +209,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "attempts_model.rs"]
+mod model;

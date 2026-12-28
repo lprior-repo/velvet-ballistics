@@ -4,44 +4,63 @@ use super::*;
 
 #[kani::proof]
 fn step_idx_as_usize_never_panics() {
-    let id = StepIdx::new(kani::any());
-    let _ = id.as_usize();
+    let a: u16 = kani::any();
+    let b: u16 = kani::any();
+    let left = StepIdx::new(a).as_usize();
+    let right = StepIdx::new(b).as_usize();
+    assert_eq!(left.cmp(&right), a.cmp(&b));
 }
 
 #[kani::proof]
 fn slot_idx_as_usize_never_panics() {
-    let id = SlotIdx::new(kani::any());
-    let _ = id.as_usize();
+    let a: u16 = kani::any();
+    let b: u16 = kani::any();
+    let left = SlotIdx::new(a).as_usize();
+    let right = SlotIdx::new(b).as_usize();
+    assert_eq!(left.cmp(&right), a.cmp(&b));
 }
 
 #[kani::proof]
 fn expr_idx_as_usize_never_panics() {
-    let id = ExprIdx::new(kani::any());
-    let _ = id.as_usize();
+    let a: u16 = kani::any();
+    let b: u16 = kani::any();
+    let left = ExprIdx::new(a).as_usize();
+    let right = ExprIdx::new(b).as_usize();
+    assert_eq!(left.cmp(&right), a.cmp(&b));
 }
 
 #[kani::proof]
 fn accessor_idx_as_usize_never_panics() {
-    let id = AccessorIdx::new(kani::any());
-    let _ = id.as_usize();
+    let a: u16 = kani::any();
+    let b: u16 = kani::any();
+    let left = AccessorIdx::new(a).as_usize();
+    let right = AccessorIdx::new(b).as_usize();
+    assert_eq!(left.cmp(&right), a.cmp(&b));
 }
 
 #[kani::proof]
 fn const_idx_as_usize_never_panics() {
-    let id = ConstIdx::new(kani::any());
-    let _ = id.as_usize();
+    let a: u16 = kani::any();
+    let b: u16 = kani::any();
+    let left = ConstIdx::new(a).as_usize();
+    let right = ConstIdx::new(b).as_usize();
+    assert_eq!(left.cmp(&right), a.cmp(&b));
 }
 
 #[kani::proof]
 fn fanout_limit_as_usize_never_panics() {
-    let limit = FanoutLimit::new(kani::any());
-    let _ = limit.as_usize();
+    let value: u32 = kani::any();
+    let limit = FanoutLimit::new(value);
+    assert_eq!(
+        limit.as_usize() as u128,
+        u128::from(value).min(usize::MAX as u128)
+    );
 }
 
 #[kani::proof]
 fn branch_idx_get_never_panics() {
-    let idx = BranchIdx::new(kani::any());
-    let _: u16 = idx.get();
+    let value: u16 = kani::any();
+    assert_eq!(BranchIdx::new(value).get(), value);
 }
 
 #[kani::proof]

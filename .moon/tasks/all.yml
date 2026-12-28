@@ -368,7 +368,6 @@ tasks:
     toolchains:
       - rust
     inputs:
-      - 'verification/verus/production_inner/action_replay_tracker_production.rs'
       - '@globs(sources)'
       - '@globs(tests)'
       - '@globs(configs)'
@@ -399,8 +398,6 @@ tasks:
       - 'crates/workspace_tests/tests/dst_races/**/*.rs'
       - 'fuzz/tests/proptest_roundtrip_determinism.rs'
       - 'verification/verus/idempotency_replay_tracker.rs'
-      - 'verification/verus/extern_idempotency_replay_tracker.rs'
-      - 'verification/verus/production_inner/action_replay_tracker_production.rs'
       - 'crates/vb_runtime/tests/fixtures/shard_reservations.txt'
       - 'crates/vb_runtime/tests/fixtures/timer_authority.txt'
       - 'crates/vb_runtime/tests/fixtures/strict_timer_recovery.txt'
@@ -1327,9 +1324,7 @@ tasks:
   verify-production-inner-drift:
     command: 'bash scripts/check-production-inner-drift.sh'
     inputs:
-      - 'verification/verus/production_inner/**/*.rs'
       - 'scripts/check-production-inner-drift.sh'
-      - 'scripts/verus-native-bindings.sh'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
@@ -1337,8 +1332,6 @@ tasks:
       - 'crates/**/*.rs'
       - 'crates/**/Cargo.toml'
       - '.moon/tasks/all.yml'
-    outputs:
-      - 'target/verus-drift/drift.log'
     options:
       cache: false
       runInCI: true
