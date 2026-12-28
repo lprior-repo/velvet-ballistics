@@ -125,7 +125,7 @@ pub(crate) fn validate_budget_result(
     }
 }
 
-pub(super) fn validate_node_id(node: &CompiledNode, index: usize) -> Result<(), WorkflowError> {
+pub(crate) fn validate_node_id(node: &CompiledNode, index: usize) -> Result<(), WorkflowError> {
     if node.id.as_usize() == index {
         Ok(())
     } else {
@@ -140,7 +140,7 @@ pub(super) fn validate_node_id(node: &CompiledNode, index: usize) -> Result<(), 
     }
 }
 
-fn validate_entry(entry: StepIdx, node_count: usize) -> Result<(), WorkflowError> {
+pub(crate) fn validate_entry(entry: StepIdx, node_count: usize) -> Result<(), WorkflowError> {
     validate_step(entry, node_count).map_err(|_| WorkflowError::EntryOutOfBounds { entry })
 }
 
