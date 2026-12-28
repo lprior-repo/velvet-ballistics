@@ -210,6 +210,7 @@ fn slot_count_edge_cases() {
         empty.is_ok() && single.is_ok(),
         "slot_count 0 and 1 are valid",
     );
+    std::mem::forget((empty, single));
 }
 
 #[kani::proof]
