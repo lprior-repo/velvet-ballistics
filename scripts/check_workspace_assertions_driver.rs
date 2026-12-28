@@ -83,7 +83,7 @@ fn check_crate_names(root: &Path, failures: &mut Vec<String>) {
 }
 
 /// A user interface crate must not even be a test dependency. A text format crate may be:
-/// development dependencies are not part of a shipped build.
+/// development and `cfg(kani)` dependencies are not part of a shipped build.
 fn check_forbidden_dependencies(root: &Path, failures: &mut Vec<String>) {
     let workspace = match fs::read_to_string(root.join("Cargo.toml")) {
         Ok(manifest) => cargo_manifest::workspace_packages(&manifest),
@@ -98,7 +98,7 @@ fn check_forbidden_dependencies(root: &Path, failures: &mut Vec<String>) {
         let ui_hits = hits(
             &names,
             FORBIDDEN_UI_DEPENDENCIES,
-            &[Kind::Shipped, Kind::Development],
+            &[Kind::Shipped, Kind::Development, Kind::Verification],
         );
         if !ui_hits.is_empty() {
             failures.push(format!(

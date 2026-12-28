@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) enum Kind {
     Shipped,
     Development,
+    /// Under `cfg(kani)` exactly, which only the Kani compiler sets.
+    Verification,
 }
 
 /// Every name a dependency goes by: its key, its package and the directory of its path.
@@ -68,12 +70,13 @@ pub(crate) fn target_paths(manifest: &str) -> Vec<String> {
 
 /// `[dependencies]`, `[target.'cfg(unix)'.dev-dependencies]` or `[dependencies.name]`.
 fn dependency_table(table: &[String]) -> Option<(Kind, Option<String>)> {
-    let rest = match table {
-        [target, _, rest @ ..] if target == "target" => rest,
-        _ => table,
+    let (kani, rest) = match table {
+        [target, cfg, rest @ ..] if target == "target" => (cfg == "cfg(kani)", rest),
+        _ => (false, table),
     };
     let (first, rest) = rest.split_first()?;
     let kind = match first.as_str() {
+        "dependencies" | "build-dependencies" | "dev-dependencies" if kani => Kind::Verification,
         "dependencies" | "build-dependencies" => Kind::Shipped,
         "dev-dependencies" => Kind::Development,
         _ => return None,
@@ -213,6 +216,22 @@ pub(crate) fn self_test() -> bool {
         (
             "[build-dependencies]\nserde_json = \"1\" # used by build.rs",
             true,
+        ),
+        (
+            "[target.'cfg(not(kani))'.dependencies]\nserde_json = \"1\"",
+            true,
+        ),
+        (
+            "[target.'cfg(any(kani, unix))'.dependencies]\nserde_json = \"1\"",
+            true,
+        ),
+        (
+            "[target.'cfg(kani)'.dependencies]\nx = \"1\"\n[dependencies]\nserde_json = \"1\"",
+            true,
+        ),
+        (
+            "[target.'cfg(kani)'.dependencies]\nserde_json = \"1\"",
+            false,
         ),
         ("[dev-dependencies]\nserde_json.workspace = true", false),
         ("[features]\nserde_json = []", false),

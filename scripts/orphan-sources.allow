@@ -1,13 +1,4 @@
 # Files below crates and fuzz that no build reads, with the reason. A row that is not needed fails.
-crates/vb_core/src/verification/kani/kani_choose_replay.rs|unproved Kani harnesses; to be declared or deleted with the harness review
-crates/vb_runtime/src/verification/kani/kani_admission_ordering.rs|unproved Kani harnesses; to be declared or deleted with the harness review
-crates/vb_runtime/src/verification/kani/kani_engine_signals.rs|unproved Kani harnesses; to be declared or deleted with the harness review
-crates/vb_runtime/src/verification/kani/kani_for_each_ordering.rs|unproved Kani harnesses; to be declared or deleted with the harness review
-crates/vb_runtime/src/verification/kani/kani_retry_math.rs|unproved Kani harness; to be declared or deleted with the harness review
-crates/vb_runtime/src/verification/kani/kani_together_ordering.rs|unproved Kani harnesses; to be declared or deleted with the harness review
-crates/vb_runtime/src/verification/kani/mod.rs|declares the harnesses above but nothing declares it
-crates/workspace_tests/tests/kani/kani_error_types_code.rs|unproved Kani harness; to be declared or deleted with the harness review
+crates/vb_runtime/src/verification/kani/mod.rs|declares harnesses, but lib.rs names the files itself and never this module
 crates/vb_runtime/src/verification/flux/vb_edvbj_diagnostic_code_refinement.rs|Flux annotations that no Flux run names
 crates/vb_runtime/src/verification/flux/vb_sxkz6_shard_for_run.rs|Flux annotations that no Flux run names
-crates/vb_runtime/src/verification/verus/vb_sxkz6_shard_for_run.rs|Verus text that no Verus run names
-crates/vb_storage/verification/verus/recovery_types_production_bridge.rs|Verus text that no Verus run names

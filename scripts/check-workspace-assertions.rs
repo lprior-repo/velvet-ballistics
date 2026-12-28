@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 
 const EXPECTED_MEMBERS: &[&str] = &[
+    "crates/kani_support",
     "crates/vb_core",
     "crates/vb_http",
     "crates/vb_yaml",
@@ -40,6 +41,7 @@ const FORBIDDEN_FEATURE_NAMES: &[&str] = &[
 ];
 
 const EXPECTED_PACKAGE_NAMES: &[(&str, &str)] = &[
+    ("crates/kani_support", "kani_support"),
     ("crates/vb_core", "vb_core"),
     ("crates/vb_http", "vb_http"),
     ("crates/vb_yaml", "vb_yaml"),
