@@ -78,7 +78,7 @@ vb_runtime/runtime/submission.rs	uncovered	-	-	the replay that this row used to 
 vb_runtime/runtime/tick.rs	uncovered	-	-	the replay that this row used to name, runtime::scheduler_model::scheduler_model_replays_tlc_queues, was measured and never enters these functions	11	ddbf57ef88c08372
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
 vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
-vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	2	2ca6415834a5c97b
+vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	2988cd19a8dee9a8
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	4	7d457c9d08cb0f5d
 vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	61	df21ec910a74b37f
@@ -199,7 +199,7 @@ vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::record_timer_ask_boundar
 vb_runtime/shard/lifecycle/owned_activation/prefix/trailing.rs	unmeasured	AdmissionPrefix	recovery::admission_prefix_model::admission_prefix_readers_agree_with_tlc	-	5	8233110a92d31c84
 vb_runtime/shard/lifecycle/retry_delay.rs::Shard::handle_retry_timer	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	3e1f9ceee19d52b0
 vb_runtime/shard/lifecycle/retry_delay.rs::Shard::prepare_retry_timer	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	0a24ab10327a3ac9
-vb_runtime/shard/lifecycle/retry_delay_recovery.rs	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	2	718d84469282d3bb
+vb_runtime/shard/lifecycle/retry_delay_recovery.rs	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	c332a4046d5da190
 vb_runtime/shard/lifecycle/timer_resolution.rs::Shard::handle_ask_timeout	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	b8ab0c56d4d0ff75
 vb_runtime/shard/timer_table.rs	unmeasured	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	adce79021b6d06fd
 vb_storage/batch/emergency_deny.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	cb5e21125d2a599e
