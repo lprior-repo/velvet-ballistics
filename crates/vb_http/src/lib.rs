@@ -7,6 +7,7 @@ mod github;
 mod limit_policy;
 mod limits;
 mod observation;
+mod projection_policy;
 mod request;
 pub mod request_profile;
 mod transport;

@@ -39,6 +39,10 @@ pub(super) const SOURCE_FILES: &[(&str, &[u8])] = &[
     ("limit_policy.rs", include_bytes!("limit_policy.rs")),
     ("limits.rs", include_bytes!("limits.rs")),
     ("observation.rs", include_bytes!("observation.rs")),
+    (
+        "projection_policy.rs",
+        include_bytes!("projection_policy.rs"),
+    ),
     ("request.rs", include_bytes!("request.rs")),
     ("request_profile.rs", include_bytes!("request_profile.rs")),
     ("transport.rs", include_bytes!("transport.rs")),
