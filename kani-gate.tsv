@@ -91,6 +91,10 @@ vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_constructo
 vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_no_mismatch	0.749	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_all_constants	964.11	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_boundary_anchors	0.087	no	default
+vb_core	kani::kani_registry_bijection::harnesses::kani_registry_bijection	1.096	no	default
+vb_core	kani::kani_registry_bijection::harnesses::kani_registry_bijection_roundtrip_symbolic_to_numeric	0.614	no	default
+vb_core	kani::kani_registry_bijection::harnesses::kani_registry_bijection_unique_numeric	0.436	no	default
+vb_core	kani::kani_registry_bijection::harnesses::kani_registry_bijection_unique_symbolic	0.561	no	default
 vb_core	kani::kani_registry_bijection::harnesses::kani_registry_nonzero	428.82	no	default
 vb_core	kani::kani_registry_category::harnesses::kani_diagnostic_code_category_match	0.561	no	default
 vb_core	kani::kani_registry_category::harnesses::kani_registry_category_match	926.28	no	default
