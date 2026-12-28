@@ -3,19 +3,15 @@
 //! the first batch that is gone. The other paths share one database.
 
 use super::atomic_admission_review_tests::{accepted, receipt, scalar_record};
+use super::power_loss::Own;
 use super::*;
 use crate::{DurabilityProfile, JournalEvent, JournalWriterQueue, StorageLimits};
 use std::cell::{Cell, RefCell};
-use std::io::Read;
-use std::path::Path;
 use std::rc::Rc;
 
 #[path = "../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
 mod tlc_paths;
 use tlc_paths::{Check, replay};
-
-const FILE: &str = "0.jnl";
-const HEAD: u64 = 64 * 1024;
 
 /// Run A with either inputs, and one row of run B.
 struct Rows {
@@ -50,12 +46,6 @@ struct Store {
     own: Option<Own>,
 }
 
-/// A database that is not shared, and where its journal file ends behind each batch.
-struct Own {
-    dir: tempfile::TempDir,
-    ends: Vec<usize>,
-}
-
 fn store(rows: Rows, journal: Rc<RefCell<FjallJournal>>) -> Check<Store> {
     Ok(Store {
         rows,
@@ -67,60 +57,21 @@ fn store(rows: Rows, journal: Rc<RefCell<FjallJournal>>) -> Check<Store> {
 
 fn open(rows: Rows, dir: tempfile::TempDir) -> Check<Store> {
     let journal = Rc::new(RefCell::new(FjallJournal::open(dir.path(), None)?));
-    journal
-        .borrow()
-        .database
-        .persist(fjall::PersistMode::Buffer)?;
-    let ends = vec![written(dir.path())?.len()];
+    let own = Own::new(dir, &journal.borrow())?;
     Ok(Store {
-        own: Some(Own { dir, ends }),
+        own: Some(own),
         ..store(rows, journal)?
     })
 }
 
-/// Fjall fills many megabytes with zeros in advance. The last batch ends in a letter.
-fn written(dir: &Path) -> Check<Vec<u8>> {
-    let mut bytes = Vec::new();
-    std::fs::File::open(dir.join(FILE))?
-        .take(HEAD)
-        .read_to_end(&mut bytes)?;
-    let last = bytes.iter().rposition(|byte| *byte != 0);
-    bytes.truncate(last.map_or(0, |at| at + 1));
-    assert!(u64::try_from(bytes.len())? < HEAD, "the file is too long");
-    Ok(bytes)
-}
-
-/// Everything but the journal file.
-fn copy(from: &Path, to: &Path) -> Check {
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            std::fs::create_dir(&target)?;
-            copy(&entry.path(), &target)?;
-        } else if entry.file_name() != FILE {
-            std::fs::copy(entry.path(), target)?;
-        }
-    }
-    Ok(())
-}
-
 fn lose(store: Store, batches: usize) -> Check<Store> {
     let own = store.own.ok_or("a power loss needs its own database")?;
-    let Own { dir, mut ends } = own;
-    let after = tempfile::tempdir()?;
-    copy(dir.path(), after.path())?;
-    let mut file = written(dir.path())?;
-    drop(store.journal);
-    let lost = ends.split_off(ends.len() - batches);
-    let end = *ends.last().ok_or("no start")?;
-    file.truncate(lost.first().map_or(end, |next| end + (next - end) / 2));
-    std::fs::write(after.path().join(FILE), file)?;
-    let mut store = open(store.rows, after)?;
-    if let Some(own) = &mut store.own {
-        own.ends = ends;
-    }
-    Ok(store)
+    let own = own.lose(batches)?;
+    let journal = Rc::new(RefCell::new(FjallJournal::open(own.path(), None)?));
+    Ok(Store {
+        own: Some(own),
+        ..self::store(store.rows, journal)?
+    })
 }
 
 fn reply(result: Result<(), JournalError>) -> Check<&'static str> {
@@ -216,15 +167,7 @@ fn step(mut store: Store, op: &str) -> Check<(Store, String)> {
         None => reply(serve(&store, op))?,
     };
     if let Some(own) = &mut store.own {
-        store
-            .journal
-            .borrow()
-            .database
-            .persist(fjall::PersistMode::Buffer)?;
-        let end = written(own.dir.path())?.len();
-        if own.ends.last().is_some_and(|last| *last < end) {
-            own.ends.push(end);
-        }
+        own.note(&store.journal.borrow())?;
     }
     let seen = seen(&store)?;
     Ok((store, format!("{reply}|{seen}")))

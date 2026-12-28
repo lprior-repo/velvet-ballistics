@@ -782,6 +782,13 @@ CHECK_DEADLOCK FALSE
 VIEW Seen
 CFG
 
+check_model SubmissionCommit 297 45 vb_storage/tests/fixtures/submission_commit.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RunIsWhole EveryNumberHasItsArtifact OneSubmission PromisesSurvive
+CHECK_DEADLOCK FALSE
+VIEW Seen
+CFG
+
 # Planted bugs. Each line puts one known mistake into a copy of a model; the named
 # property has to report it. A property that stays green proves nothing.
 check_mutant() (
@@ -927,6 +934,15 @@ check_mutant JournalCursor ChargedIsWritten 'a command is charged for its first 
     "s/charged' = charged + cost/charged' = charged + (IF cost = 0 THEN 0 ELSE 1)/"
 check_mutant JournalQueue StoppedIsDry 'a stop reports success with rows left in the queue' \
     "/^Stop(op) ==/,/^RefusedStop/s/pending' = <<>> \/\\\\ disk' = disk + Sum(pending)/UNCHANGED <<pending, disk>>/"
+
+check_mutant SubmissionCommit RunIsWhole 'the header of a run is written on its own' \
+    's/ELSE Write(op, Run(policy), policy = "strict")/ELSE Write(op, {"H"}, policy = "strict")/'
+check_mutant SubmissionCommit EveryNumberHasItsArtifact 'an artifact is stored without its number' \
+    's/Write("artifact-plain", {"N", "C"}, FALSE)/Write("artifact-plain", {"C"}, FALSE)/'
+check_mutant SubmissionCommit OneSubmission 'a second submission of a run is stored too' \
+    's/^Submit(op, policy) == IF Has(file, "H") > 0 THEN/Submit(op, policy) == IF FALSE THEN/'
+check_mutant SubmissionCommit PromisesSurvive 'a strict submission is answered before the sync' \
+    "s/synced' = (IF strict THEN Len(file') ELSE synced)/synced' = synced/"
 
 if [[ $mode == --update-fixture ]]; then
     cp -R "$work/fixtures/." "$root/crates/"

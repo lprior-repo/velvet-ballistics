@@ -191,7 +191,11 @@ mod admission_commit_model_tests;
 #[cfg(test)]
 mod atomic_admission_review_tests;
 #[cfg(test)]
+mod power_loss;
+#[cfg(test)]
 mod receipt_tests;
+#[cfg(test)]
+mod submission_commit_model_tests;
 #[cfg(test)]
 mod submission_tests;
 #[cfg(test)]
