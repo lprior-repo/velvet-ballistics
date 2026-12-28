@@ -67,6 +67,7 @@ INVARIANTS
 TypeInvariant
 TerminalStateBlocksOutwardTransitions
 SucceededReentryOnlyToPending
+OpenStepCanFinish
 CFG
 check ControlInventory 654 215 all_rows <<'CFG'
 SPECIFICATION Spec

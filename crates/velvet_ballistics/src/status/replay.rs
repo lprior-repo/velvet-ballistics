@@ -136,6 +136,13 @@ fn build_explain_entry(event: &JournalEvent) -> ReplayExplainEntry {
             Some(s.get()),
             Some(a.get()),
         ),
+        JournalEvent::SuspensionDeadlineEvent { step: s, .. } => (
+            "SuspensionDeadline",
+            None,
+            Some(vb_storage::RecordKind::SuspensionDeadline),
+            Some(s.get()),
+            None,
+        ),
         JournalEvent::WaitScheduledEvent { step: s, .. } => (
             "WaitScheduled",
             None,

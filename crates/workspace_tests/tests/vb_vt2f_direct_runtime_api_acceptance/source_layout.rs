@@ -99,21 +99,25 @@ fn absent_timeout_and_same_id_alias() -> Result<(), String> {
     let wait_no_timeout = no_timeout
         .replace("ask:", "wait:")
         .replace("prompt:", "event:");
-    let compiled_wait = compile(&wait_no_timeout)?;
-    try_assert_eq!(compiled_wait.node_count(), 4)?;
-    let node_wait = compiled_wait
-        .node(StepIdx::new(2))
-        .ok_or("missing wait node")?;
-    match &node_wait.kind {
-        CompiledNodeKind::WaitEvent {
-            event,
-            timeout_slot,
-        } => {
-            try_assert_eq!(*event, SlotIdx::new(0))?;
-            try_assert_eq!(*timeout_slot, Deadline::Unset)?;
-        }
-        _ => return Err("should be WaitEvent node".into()),
-    }
+    let Err(errors) = compile_workflow(wait_no_timeout.as_bytes()) else {
+        return Err("a wait on an event alone must be refused".into());
+    };
+    let [
+        vb_compile::CompileError::StepFieldShape {
+            step,
+            field,
+            expected,
+        },
+    ] = errors.0.as_slice()
+    else {
+        return Err(format!("wrong refusal: {errors:?}"));
+    };
+    try_assert_eq!(*step, 2)?;
+    try_assert_eq!(*field, "wait.timeout")?;
+    try_assert_eq!(
+        *expected,
+        "set, because no event can be delivered yet and the wait would never end"
+    )?;
 
     let same_id_alias = SOURCE
         .replace("output: alias", "output: seed")

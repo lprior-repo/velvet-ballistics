@@ -80,3 +80,42 @@ impl Shard {
 
 }
 }
+
+#[path = "crates/vb_runtime/src/shard/lifecycle/retry_delay_checkpoint.rs"]
+mod retry_delay_checkpoint {
+impl Shard {
+    fn retry_timer_times(delay_ms: u64) -> RuntimeResult<(u64, u64)> {
+        let scheduled = crate::shard::helpers::wall_clock_millis_since_epoch()
+            .ok_or(RuntimeError::InvalidTimerFire)?;
+        let deadline = crate::shard::journal_ledger::advance(scheduled, delay_ms)
+            .ok_or(RuntimeError::InvalidTimerFire)?;
+        Ok((scheduled, deadline))
+    }
+
+    fn retry_timer_event_with_checkpoint(
+        &self,
+        context: &RetryTimerEventContext<'_>,
+        mut checkpoint: crate::run_checkpoint::RunCheckpointV1,
+    ) -> RuntimeResult<RuntimeJournalEvent> {
+        for _ in 0..32 {
+            let (event, projected) = self.retry_timer_event_candidate(context, &checkpoint)?;
+            if checkpoint.journal_bytes_written == projected {
+                return Ok(event);
+            }
+            checkpoint.journal_bytes_written = projected;
+        }
+        Err(RuntimeError::EncodeFailed)
+    }
+
+    fn retry_timer_projected_bytes(
+        &self,
+        context: &RetryTimerEventContext<'_>,
+        event: &RuntimeJournalEvent,
+    ) -> RuntimeResult<u64> {
+        let charge = self.journal_batch_bytes(&[context.failed_event.clone(), event.clone()])?;
+        crate::shard::journal_ledger::advance(context.base_bytes, charge)
+            .ok_or(RuntimeError::EncodeFailed)
+    }
+
+}
+}

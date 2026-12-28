@@ -104,6 +104,31 @@ pub(crate) mod scenarios {
 
     include!("runtime_tests/timer_dst.rs");
 
+    mod ask_lifecycle_model {
+        use super::*;
+        include!("runtime_tests/ask_lifecycle_model.rs");
+    }
+
+    mod emergency_deny_model {
+        use super::*;
+        include!("runtime_tests/emergency_deny_model.rs");
+    }
+
+    mod delayed_retry_model {
+        use super::*;
+        include!("runtime_tests/delayed_retry_model.rs");
+    }
+
+    mod run_isolation_model {
+        use super::*;
+        include!("runtime_tests/run_isolation_model.rs");
+    }
+
+    mod run_lifetime_model {
+        use super::*;
+        include!("runtime_tests/run_lifetime_model.rs");
+    }
+
     mod repeated_timer_dst {
         use super::*;
         include!("runtime_tests/repeated_timer_dst.rs");

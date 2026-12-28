@@ -302,8 +302,8 @@ fn repeated_finish_refusal(path: &Path, reference: &Uninterrupted) -> TestCaseRe
     let life = first_life(path, Stop::FinishRefusal)?;
     prop_assert_eq!(
         Some(life.rows.as_slice()),
-        reference.full.get(..13),
-        "FinishRefusal must hold exactly the first 13 rows"
+        reference.full.get(..15),
+        "FinishRefusal must hold exactly the first 15 rows"
     );
     let (mut runtime, db) = reopen(path, &life.rows, None)?;
     prop_assert_eq!(runtime.tick_all(), Ok(true));
@@ -384,7 +384,7 @@ fn strict_restart_matrix_crash_chain_across_boundaries() -> TestCaseResult {
             (StepIdx::new(3), 3)
         );
         let boundary_four = db.events_for_run_full(TRACE_RUN)?;
-        prop_assert_eq!(Some(boundary_four.as_slice()), reference.full.get(..13));
+        prop_assert_eq!(Some(boundary_four.as_slice()), reference.full.get(..15));
         drop(runtime);
         drop(db);
 
@@ -532,7 +532,7 @@ fn strict_restart_matrix_recovered_slots_and_taints_match_uninterrupted() -> Tes
             let full = finish(&mut runtime, &db)?;
             prop_assert_eq!(full, reference.full.clone(), "{:?} final history", stop);
         }
-        for len in [9, 10, 12, 13] {
+        for len in [10, 11, 14, 15] {
             let durable = reference
                 .full
                 .get(..len)
@@ -624,6 +624,7 @@ pub(super) fn label(row: &JournalEvent) -> String {
         JournalEvent::StepStarted { step, .. } => format!("Start{}", step.get()),
         JournalEvent::SlotWrittenEvent { slot, .. } => format!("Slot{slot:?}"),
         JournalEvent::StepSucceeded { step, .. } => format!("Ok{}", step.get()),
+        JournalEvent::SuspensionDeadlineEvent { step, .. } => format!("Due{}", step.get()),
         JournalEvent::WaitScheduledEvent { step, .. } => format!("Sch{}", step.get()),
         JournalEvent::WaitResolvedEvent { step, .. } => format!("Res{}", step.get()),
         JournalEvent::RunFinished { .. } => "Finished".into(),
@@ -740,7 +741,7 @@ fn strict_restart_matrix_commit_boundaries_are_atomic_batches() -> TestCaseResul
             .map_err(|_| TestCaseError::fail("journal log poisoned"))?
             .clone();
         let lengths: Vec<usize> = log.iter().map(|(_, length)| *length).collect();
-        prop_assert_eq!(lengths, vec![4, 9, 10, 12, 13, 16]);
+        prop_assert_eq!(lengths, vec![4, 10, 11, 14, 15, 18]);
         Ok(())
     })
 }
@@ -756,7 +757,7 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
             .get(..4)
             .ok_or_else(|| TestCaseError::fail("short history"))?
             .to_vec();
-        for (length, (pc, executed)) in [(9, (1, 2)), (10, (2, 2)), (12, (2, 3)), (13, (3, 3))] {
+        for (length, (pc, executed)) in [(10, (1, 2)), (11, (2, 2)), (14, (2, 3)), (15, (3, 3))] {
             let rows = full
                 .get(..length)
                 .ok_or_else(|| TestCaseError::fail("boundary length out of range"))?;
@@ -774,9 +775,9 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
         }
         for (length, expected) in [
             (4, Some((1, 2))),
-            (9, Some((1, 2))),
-            (10, Some((2, 3))),
-            (12, Some((2, 3))),
+            (10, Some((1, 2))),
+            (11, Some((2, 3))),
+            (14, Some((2, 3))),
         ] {
             let rows = full
                 .get(..length)
@@ -794,19 +795,19 @@ fn strict_restart_matrix_legal_boundaries_recover_exactly() -> TestCaseResult {
             );
         }
         let rows = full
-            .get(..13)
-            .ok_or_else(|| TestCaseError::fail("length 13"))?;
+            .get(..15)
+            .ok_or_else(|| TestCaseError::fail("length 15"))?;
         let dir = tempfile::tempdir()?;
         let obs = observe(dir.path(), &workflow, &inputs, &admission, rows)?;
         prop_assert_eq!(obs.product.as_str(), "Resumable");
         prop_assert_eq!(
-            labels(obs.combined.get(13..).unwrap_or_default()),
+            labels(obs.combined.get(15..).unwrap_or_default()),
             "Start3,Ok3,Finished"
         );
         let dir = tempfile::tempdir()?;
         let obs = observe(dir.path(), &workflow, &inputs, &admission, &full)?;
         prop_assert_eq!(obs.product.as_str(), "CannotResume(terminal_state)");
-        prop_assert_eq!(obs.combined.len(), 16);
+        prop_assert_eq!(obs.combined.len(), 18);
         Ok(())
     })
 }
@@ -962,7 +963,7 @@ fn strict_restart_matrix_illegal_prefixes_never_reexecute() -> TestCaseResult {
             .ok_or_else(|| TestCaseError::fail("short history"))?
             .to_vec();
         let mut cases: Vec<(String, Rows)> = Vec::new();
-        for length in [5, 6, 7, 8, 11, 14, 15] {
+        for length in [5, 6, 7, 8, 9, 12, 13, 16, 17] {
             let rows = full
                 .get(..length)
                 .ok_or_else(|| TestCaseError::fail("prefix length out of range"))?;

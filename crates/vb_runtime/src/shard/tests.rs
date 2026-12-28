@@ -37,7 +37,3 @@ include!("tests/tick_shard_tests.rs");
 
 #[path = "tests/submission_parity.rs"]
 mod submission_parity;
-
-// Give verification harnesses the same decision used by Shard::handle_resume.
-#[cfg(kani)]
-pub(crate) use super::resume_decision::{ResumeDecision, resume_decision};

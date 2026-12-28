@@ -1,0 +1,217 @@
+use crate::journal::StorageRuntimeJournal;
+use crate::runtime::batch_port;
+use crate::runtime::tlc_paths::{Check, replay};
+use std::sync::atomic::{AtomicBool, Ordering};
+use vb_core::workflow::CompiledRetryPolicy;
+use vb_storage::{FjallJournal, JournalEvent};
+
+const RUN: RunId = RunId::new(97_201);
+const ACTION: ActionId = ActionId::new(0);
+
+struct Server {
+    dir: tempfile::TempDir,
+    db: Arc<FjallJournal>,
+    runtime: Runtime,
+    refuse: Arc<AtomicBool>,
+    replaced: Option<ActionTicket>,
+    clock: (Instant, u64),
+}
+
+fn retried_action() -> Check<vb_core::CompiledWorkflow> {
+    let mut parts = action_then_finish_workflow().ok_or("workflow")?.to_parts();
+    let action = parts.nodes.first_mut().ok_or("no action")?;
+    action.kind = CompiledNodeKind::Do {
+        action: ACTION,
+        input: SlotIdx::ZERO,
+    };
+    action.retry = Some(CompiledRetryPolicy {
+        max_attempts: 3,
+        delay_ms: 100,
+    });
+    parts.digest = WorkflowDigest::from_bytes([0; 32]);
+    parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
+    Ok(vb_core::CompiledWorkflow::try_from_parts(parts)?)
+}
+
+fn open(dir: &tempfile::TempDir, refuse: &Arc<AtomicBool>) -> Check<(Arc<FjallJournal>, Runtime)> {
+    let db = Arc::new(FjallJournal::open(dir.path(), None)?);
+    let refuse = refuse.clone();
+    let journal = batch_port::intercept(&db, move |inner: &StorageRuntimeJournal, events, seq| {
+        if refuse.load(Ordering::SeqCst) {
+            return Err(RuntimeError::JournalFull { capacity: 0 });
+        }
+        inner.append_sequenced_batch(events, seq)
+    });
+    let config = ShardConfig {
+        policy: RuntimePolicy::Strict,
+        ..runtime_config()
+    };
+    Ok((db, Runtime::new(NonZeroUsize::MIN, config, journal)?))
+}
+
+fn first_attempt() -> Check<Server> {
+    let workflow = retried_action()?;
+    let contract = ActionContract {
+        required_capabilities: Box::default(),
+        ..action_contract(ACTION, 1, 1)
+    };
+    let dir = tempfile::tempdir()?;
+    let refuse = Arc::new(AtomicBool::new(false));
+    let (db, mut runtime) = open(&dir, &refuse)?;
+    let clock = (Instant::now(), 1_000);
+    with_test_time(clock.0, Some(clock.1), || -> Check {
+        vb_storage::submit_artifact_with_contracts(
+            &db,
+            &workflow,
+            RuntimePolicy::Strict,
+            std::slice::from_ref(&contract),
+        )?;
+        runtime.submit_direct_with_inputs_grants_and_contracts(
+            RUN,
+            workflow,
+            Box::from([(SlotIdx::ZERO, SlotValue::I64(42))]),
+            CapabilitySet::empty(),
+            Box::from([contract]),
+        )?;
+        assert_eq!(runtime.tick_all(), Ok(true));
+        Ok(())
+    })?;
+    Ok(Server {
+        dir,
+        db,
+        runtime,
+        refuse,
+        replaced: None,
+        clock,
+    })
+}
+
+fn restart(server: Server) -> Check<(Server, &'static str)> {
+    let Server {
+        dir,
+        db,
+        runtime,
+        refuse,
+        replaced,
+        clock,
+    } = server;
+    drop(runtime);
+    drop(db);
+    let (db, mut runtime) = open(&dir, &refuse)?;
+    let reply = match runtime.recover_and_resume(RUN) {
+        Ok(()) => {
+            assert_eq!(runtime.tick_all(), Ok(true));
+            "Recovered"
+        }
+        Err(RuntimeError::RecoveryCannotResume { reason }) if reason == "terminal_state" => "Over",
+        Err(error) => return Err(error.into()),
+    };
+    let server = Server {
+        dir,
+        db,
+        runtime,
+        refuse,
+        replaced,
+        clock,
+    };
+    Ok((server, reply))
+}
+
+fn report(server: &mut Server, ticket: ActionTicket, succeeds: bool) -> crate::RuntimeResult<()> {
+    if !succeeds {
+        let failure = ActionFailureCode::Timeout.into();
+        return server.runtime.fail_action_from_ipc(ticket, failure);
+    }
+    let value = SlotValue::I64(99);
+    server.runtime.complete_action_from_ipc(
+        ticket,
+        ActionOutputReady {
+            output_slot: SlotIdx::new(1),
+            value,
+            taint: Taint::Clean,
+            encoded_len: encoded_len(&value),
+        },
+    )
+}
+
+/// Ticks once, with the journal refusing every batch when asked to.
+fn tick(server: &mut Server, refused: bool) -> Check<&'static str> {
+    server.refuse.store(refused, Ordering::SeqCst);
+    let result = server.runtime.tick_all();
+    server.refuse.store(false, Ordering::SeqCst);
+    match result {
+        Ok(true) if !refused => Ok("Ok"),
+        Err(RuntimeError::JournalFull { .. }) if refused => Ok("Refused"),
+        other => Err(format!("unexpected tick {other:?}").into()),
+    }
+}
+
+fn observe(server: &Server, reply: &str) -> Check<String> {
+    let rows = server.db.events_for_run_full(RUN)?;
+    let count = |wanted: fn(&JournalEvent) -> bool| rows.iter().filter(|row| wanted(row)).count();
+    let failed = count(|row| matches!(row, JournalEvent::RunFailedEvent { .. }));
+    let finished = count(|row| matches!(row, JournalEvent::RunFinished { .. }));
+    let ticket = server.runtime.lookup_pending_action_ticket(RUN, 0);
+    let timer = server.runtime.capture_timer_entry(RUN).is_ok();
+    let phase = match (ticket, timer) {
+        (Some(ticket), false) => {
+            assert_eq!(ticket.fencing_token, u64::from(ticket.attempt));
+            format!("Acting{}", ticket.attempt)
+        }
+        (None, true) => "Waiting".to_owned(),
+        (None, false) if failed > 0 => "Failed".to_owned(),
+        (None, false) if finished > 0 => "Finished".to_owned(),
+        other => return Err(format!("ticket and timer {other:?}").into()),
+    };
+    Ok(format!(
+        "{reply}|{phase}|{}{}{}{failed}{finished}",
+        count(|row| matches!(row, JournalEvent::RetryTimerScheduled { .. })),
+        count(|row| matches!(row, JournalEvent::WaitResolvedEvent { .. })),
+        count(|row| matches!(row, JournalEvent::ActionScheduledTicket { .. })),
+    ))
+}
+
+fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
+    if op == "expire" {
+        server.clock.0 += Duration::from_millis(101);
+        server.clock.1 += 101;
+    }
+    let (instant, wall) = server.clock;
+    with_test_time(instant, Some(wall), || {
+        let ticket = server.runtime.lookup_pending_action_ticket(RUN, 0);
+        let reply = match op {
+            "expire" => "-",
+            "tick" | "refuse-tick" => tick(&mut server, op == "refuse-tick")?,
+            "fail" | "refuse-fail" | "complete" => {
+                let ticket = ticket.ok_or("no ticket")?;
+                report(&mut server, ticket, op == "complete")?;
+                let reply = tick(&mut server, op == "refuse-fail")?;
+                if op == "fail" {
+                    server.replaced = Some(ticket);
+                }
+                reply
+            }
+            "late" => {
+                let ticket = server.replaced.ok_or("no replaced ticket")?;
+                assert!(report(&mut server, ticket, true).is_err());
+                assert!(report(&mut server, ticket, false).is_err());
+                "Late"
+            }
+            "crash" => {
+                let (restarted, reply) = restart(server)?;
+                server = restarted;
+                reply
+            }
+            _ => return Err("unknown operation".into()),
+        };
+        let seen = observe(&server, reply)?;
+        Ok((server, seen))
+    })
+}
+
+#[test]
+fn delayed_retry_replays_every_tlc_path() -> Check {
+    let rows = include_str!("../../tests/fixtures/delayed_retry.txt");
+    assert_eq!(replay(rows, first_attempt, step)?, 183);
+    Ok(())
+}

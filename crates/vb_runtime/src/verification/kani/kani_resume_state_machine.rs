@@ -2,8 +2,8 @@
 #![cfg(kani)]
 
 use crate::RuntimeError;
-use crate::shard::{ResumeDecision, resume_decision};
 use crate::shard::types::{RunAggregate, RunState, RuntimeEvent, RuntimeState};
+use crate::shard::{ResumeDecision, resume_decision};
 use indexmap::IndexMap;
 use kani_support::fixed_random_state;
 use std::mem::ManuallyDrop;

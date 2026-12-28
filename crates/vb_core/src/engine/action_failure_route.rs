@@ -1,6 +1,8 @@
 use crate::ids::{SlotIdx, StepIdx};
 use crate::workflow::{CompiledNodeKind, CompiledWorkflow, ErrorRouting};
 
+mod wrapped_step;
+
 /// Resolve the error edge used by the executor when a dispatched action fails.
 /// A directly bound edge takes priority over a legacy ErrorHandler wrapper.
 pub fn find_error_handler_for_failure(
@@ -36,7 +38,9 @@ fn wrapper_route(
             body,
             handler,
             error_slot,
-        } if candidate == failed || body == failed => Some((handler, error_slot.slot())),
+        } if wrapped_step::answers_for(candidate.get(), body.get(), failed.get()) => {
+            Some((handler, error_slot.slot()))
+        }
         _ => None,
     }
 }

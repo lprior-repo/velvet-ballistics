@@ -1,6 +1,6 @@
 mod enqueue_index_update_tests {
     use super::*;
-    use std::sync::Mutex;
+    use crate::sync::Mutex;
 
     type Entries = IndexMap<RunId, u32>;
 

@@ -158,17 +158,18 @@ fn wait_event_binds_event_and_timeout_slots() -> Result<(), String> {
 }
 
 #[test]
-fn wait_event_without_timeout_leaves_deadline_unset() -> Result<(), String> {
-    let workflow = compile(&steps(&format!(
+fn wait_event_without_timeout_is_refused() -> Result<(), String> {
+    let source = steps(&format!(
         "{SEED}  - id: w\n    wait: {{event: '$saved'}}\n{DONE}"
-    )))?;
-    match &node(&workflow, 1)?.kind {
-        CompiledNodeKind::WaitEvent {
-            event,
-            timeout_slot,
-        } if *event == out(&workflow, 0)? && timeout_slot.slot().is_none() => Ok(()),
-        other => Err(format!("expected unbounded WaitEvent, got {other:?}")),
-    }
+    ));
+    rejects(
+        &source,
+        CompileError::StepFieldShape {
+            step: 1,
+            field: "wait.timeout",
+            expected: "set, because no event can be delivered yet and the wait would never end",
+        },
+    )
 }
 
 #[test]
@@ -582,7 +583,7 @@ fn conditional_slot_rejected_in_suspension_inputs() -> Result<(), String> {
         ),
         (
             "waitevent.event",
-            "  - id: w\n    wait: {event: '$g'}\n",
+            "  - id: w\n    wait: {event: '$g', timeout: '$saved'}\n",
             "waitevent.event",
         ),
         (

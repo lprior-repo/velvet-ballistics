@@ -116,6 +116,7 @@ pub(crate) fn classify_metadata_event(event: &JournalEvent) -> RecoveryResult<bo
         JournalEvent::CompatibilityDecisionEvent { .. }
         | JournalEvent::TenantAdmissionEvent { .. }
         | JournalEvent::RunBudgetOriginEvent { .. } => Ok(true),
+        JournalEvent::SuspensionDeadlineEvent { .. } => Ok(false),
         JournalEvent::ActionScheduled { .. }
         | JournalEvent::ActionScheduledTicket { .. }
         | JournalEvent::ActionCompletedEvent { .. }

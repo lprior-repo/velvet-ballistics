@@ -44,6 +44,7 @@ journal_events:
   - {kind: GateOpenedBound, id: 54}
   - {kind: GateDecisionBound, id: 55}
   - {kind: RunBudgetOrigin, id: 56}
+  - {kind: SuspensionDeadline, id: 57}
 non_journal_kinds:
   - {kind: WorkflowSource, id: 1}
   - {kind: CompiledIr, id: 2}
@@ -95,6 +96,7 @@ payloads:
   - {variant: GateOpenedBoundEvent, kinds: [GateOpenedBound], fields: "gate: BoundManualGate, opened_at_ms: u64, requester: ApproverId"}
   - {variant: GateDecisionBoundEvent, kinds: [GateDecisionBound], fields: "record: Box<BoundGateOutcomeRecord>"}
   - {variant: RunBudgetOriginEvent, kinds: [RunBudgetOrigin], fields: "started_millis: u64"}
+  - {variant: SuspensionDeadlineEvent, kinds: [SuspensionDeadline], fields: "step: StepIdx, attempt: u16, schedule_seq: EventSeq, deadline_unix_ms: u64"}
 
 not_transcribed:
   - CapabilityGrant: no JournalEvent variant; wire deserialization is rejected.

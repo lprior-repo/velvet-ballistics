@@ -134,7 +134,7 @@ fn render_valid_workflow_yaml(spec: &ValidWorkflowSpec) -> String {
         }
         ExtraStepKind::WaitEvent => {
             push_line(&mut out, "  - id: wait_step");
-            push_line(&mut out, "    wait: { event: \"1\" }");
+            push_line(&mut out, "    wait: { event: \"1\", timeout: \"0\" }");
         }
         ExtraStepKind::AskPrompt => {
             push_line(&mut out, "  - id: ask_step");

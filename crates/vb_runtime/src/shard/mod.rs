@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod ask_authority;
+mod await_deadline;
 pub(crate) mod boundary_kernel;
 pub mod completion_watermark;
 pub mod contract_validation;
@@ -11,6 +12,7 @@ mod failure_kernel;
 mod fencing;
 mod fencing_kernel;
 mod fixed_timers;
+pub(crate) mod generation_floor;
 pub(crate) mod generation_range;
 pub mod helpers;
 pub mod impl_;
@@ -29,6 +31,7 @@ pub mod snapshot;
 pub(crate) mod tests;
 pub(crate) mod ticket_kernel;
 mod timer_authority;
+mod timer_table;
 pub mod timer_wheel;
 pub mod transitions;
 pub mod transitions_cleanup;

@@ -36,6 +36,36 @@
         Ok(())
     }
 
+    /// Every (state, next state) pair of `specs/tla/StepState.tla`, written into a
+    /// frame through the production setter.
+    #[test]
+    fn step_state_replays_every_tlc_pair() -> Result<(), Box<dyn std::error::Error>> {
+        use StepState::*;
+        let states = [Pending, Running, Succeeded, Failed, Skipped, Waiting, Asking, Cancelled];
+        let named = |name: &str| {
+            states.into_iter().find(|state| format!("{state:?}") == name).ok_or("unknown state")
+        };
+        let mut frame = RunFrame::new(RunId::new(94), StepIdx::ZERO, 1, 1)?;
+        let mut pairs = std::collections::BTreeSet::new();
+        for row in include_str!("../../../tests/fixtures/step_state.txt").lines() {
+            let mut fields = row.split('|');
+            let from = fields.next().ok_or("state missing")?;
+            let to = fields.next().ok_or("next state missing")?;
+            let allowed = fields.next().ok_or("verdict missing")?;
+            *frame.states.get_mut(0).ok_or("step missing")? = named(from)?;
+            let written = frame.write_step_state(StepIdx::ZERO, named(to)?).is_ok();
+            check_assert_eq!(if written { "1" } else { "0" }, allowed, "{row}");
+            check_assert_eq!(
+                frame.step_state(StepIdx::ZERO)?,
+                named(if written { to } else { from })?,
+                "{row}"
+            );
+            pairs.insert((from, to));
+        }
+        check_assert_eq!(pairs.len(), 64);
+        Ok(())
+    }
+
     #[test]
     fn reinitialize_resets_all_hot_state_for_new_run() -> Result<(), CoreError> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2)?;

@@ -388,11 +388,11 @@ impl Driver {
         let phase = self.model.phase;
         let length = match phase {
             Phase::New => 0,
-            Phase::W1 => 9,
-            Phase::R1 => 10,
-            Phase::W2 => 12,
-            Phase::R2 => 13,
-            Phase::Done => 16,
+            Phase::W1 => 10,
+            Phase::R1 => 11,
+            Phase::W2 => 14,
+            Phase::R2 => 15,
+            Phase::Done => 18,
         };
         if phase == Phase::W1 && self.expected_events.is_empty() {
             return match strict_timer_dst::strict_timer_recovery::expected_history(

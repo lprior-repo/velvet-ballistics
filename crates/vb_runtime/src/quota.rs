@@ -1,11 +1,12 @@
 #![forbid(unsafe_code)]
 
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, PoisonError};
 
 use vb_core::budget::ShardUsageSnapshot;
 use vb_core::ids::TenantId;
 
 use crate::RuntimeResult;
+use crate::sync::{Mutex, MutexGuard};
 
 #[derive(Debug)]
 pub(crate) struct SharedQuotaLedger {
