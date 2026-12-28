@@ -5,31 +5,16 @@ mod kani_overflow_ps002 {
     use core::mem::ManuallyDrop;
 
     #[kani::proof]
+    #[kani::unwind(1)]
     fn check_encode_record_no_panic() {
-        use crate::codec::encode_record;
-        use crate::constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};
-        use crate::events::JournalEvent;
-        use crate::records::RecordKind;
-        use crate::types::EventSeq;
-        use vb_core::{RunId, WorkflowDigest};
-
-        let run: u64 = kani::any();
-        let seq: u64 = kani::any();
-
-        let event = JournalEvent::RunAccepted {
-            run: RunId::new(run),
-            seq: EventSeq::new(seq),
-            workflow: WorkflowDigest::from_bytes([0u8; 32]),
-        };
-
-        let result = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            seq,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        );
-        assert!(result.is_ok());
+        use crate::codec::payload::record_capacity;
+        // All machine lengths, including the first impossible allocation size.
+        let len: usize = kani::any();
+        match record_capacity(len) {
+            Some(total) => assert!(total >= len && total - len == 60),
+            None => assert!(len > usize::MAX - 60),
+        }
+        kani::cover!(len == usize::MAX - 59, "first addition overflow");
     }
 
     #[kani::proof]

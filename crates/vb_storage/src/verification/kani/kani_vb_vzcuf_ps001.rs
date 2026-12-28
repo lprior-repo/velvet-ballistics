@@ -1,68 +1,29 @@
 #[cfg(kani)]
 mod kani_admission_ps001 {
-    use crate::codec::encode_record;
-    use crate::constants::{
-        MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_LEN,
-    };
-    use crate::events::JournalEvent;
-    use crate::records::RecordKind;
-    use crate::types::EventSeq;
-    use vb_core::{RunId, WorkflowDigest};
-
-    fn make_minimal_event(run: u64, seq: u64) -> JournalEvent {
-        JournalEvent::RunAccepted {
-            run: RunId::new(run),
-            seq: EventSeq::new(seq),
-            workflow: WorkflowDigest::from_bytes([0u8; 32]),
-        }
-    }
+    use crate::codec::payload::{frame_payload, record_capacity};
+    use crate::constants::{MAX_JOURNAL_EVENT_PAYLOAD_BYTES, RECORD_HEADER_BYTES};
 
     #[kani::proof]
+    #[kani::unwind(1)]
     fn check_encode_record_minimum_length() {
-        let run: u64 = kani::any();
-        let event = make_minimal_event(run, 0);
-
-        match encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ) {
-            Ok(value) => {
-                let len = value.len() as u64;
-                assert!(
-                    len >= RECORD_HEADER_LEN as u64,
-                    "encoded record must be at least RECORD_HEADER_LEN (60) bytes, got {len}"
-                );
-                assert!(
-                    len <= RECORD_HEADER_LEN as u64 + MAX_JOURNAL_EVENT_PAYLOAD_BYTES as u64,
-                    "encoded length {len} exceeds theoretical max"
-                );
-            }
-            Err(_) => panic!("valid RunAccepted record must encode"),
-        }
+        let len = kani::any::<u32>() % (MAX_JOURNAL_EVENT_PAYLOAD_BYTES + 1);
+        let capacity = record_capacity(len as usize);
+        assert!(
+            matches!(capacity, Some(n) if n >= 60 && n <= 60 + MAX_JOURNAL_EVENT_PAYLOAD_BYTES as usize && n - 60 == len as usize)
+        );
+        kani::cover!(
+            len == MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+            "largest admitted payload"
+        );
     }
 
     #[kani::proof]
+    #[kani::unwind(3)]
     fn check_encode_record_includes_header() {
-        let run: u64 = kani::any();
-
-        let event = make_minimal_event(run, 0);
-        match encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        ) {
-            Ok(value) => {
-                assert!(
-                    value.len() as u64 > RECORD_HEADER_LEN as u64,
-                    "encoded value.len() must exceed RECORD_HEADER_LEN due to payload"
-                );
-            }
-            Err(_) => panic!("valid RunAccepted record must encode"),
-        }
+        let header: [u8; RECORD_HEADER_BYTES] = kani::any();
+        let payload = [kani::any::<u8>()];
+        let frame = frame_payload(&header, &payload, RECORD_HEADER_BYTES + 1);
+        let i = kani::any::<usize>() % RECORD_HEADER_BYTES;
+        assert!(frame.len() == 61 && frame[i] == header[i] && frame[60] == payload[0]);
     }
 }

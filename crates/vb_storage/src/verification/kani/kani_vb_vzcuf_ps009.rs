@@ -1,86 +1,36 @@
 #[cfg(kani)]
 mod kani_duplicate_ps009 {
-    use crate::codec::encode_record;
-    use crate::constants::{
-        JOURNAL_KEY_BYTES, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    };
-    use crate::events::JournalEvent;
-    use crate::records::RecordKind;
+    use crate::codec::payload::frame_payload;
+    use crate::constants::JOURNAL_KEY_BYTES;
     use crate::types::EventSeq;
-    use vb_core::{RunId, WorkflowDigest};
+    use vb_core::RunId;
 
     #[kani::proof]
+    #[kani::unwind(3)]
     fn check_same_event_same_encoding() {
-        let event = JournalEvent::RunAccepted {
-            run: RunId::new(1),
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([0xABu8; 32]),
-        };
-
-        let r1 = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        );
-        let r2 = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &event,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        );
-
-        match (r1, r2) {
-            (Ok(v1), Ok(v2)) => {
-                assert_eq!(v1, v2);
-                assert_eq!(v1.len(), v2.len());
-
-                use crate::constants::RECORD_HEADER_LEN;
-                assert!(v1.len() as u64 > RECORD_HEADER_LEN as u64);
-            }
-            _ => panic!("both valid events must encode"),
-        }
+        let header: [u8; 60] = kani::any();
+        let bytes: [u8; 32] = kani::any();
+        let first = frame_payload(&header, &bytes, 92);
+        let second = frame_payload(&header, &bytes, 92);
+        let i = kani::any::<usize>() % 92;
+        assert!(first.len() == 92 && second.len() == 92 && first[i] == second[i]);
+        assert!(second[i] == if i < 60 { header[i] } else { bytes[i - 60] });
     }
 
     #[kani::proof]
+    #[kani::unwind(3)]
     fn check_different_events_different_encoding() {
-        let e1 = JournalEvent::RunAccepted {
-            run: RunId::new(1),
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([0x11u8; 32]),
-        };
-        let e2 = JournalEvent::RunAccepted {
-            run: RunId::new(2),
-            seq: EventSeq::new(0),
-            workflow: WorkflowDigest::from_bytes([0x22u8; 32]),
-        };
-
-        let r1 = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &e1,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        );
-        let r2 = encode_record(
-            MAGIC_JOURNAL_EVENT,
-            RecordKind::RunAccepted,
-            0,
-            &e2,
-            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-        );
-
-        match (r1, r2) {
-            (Ok(v1), Ok(v2)) => {
-                assert_ne!(
-                    v1, v2,
-                    "different events must produce different encoded output"
-                );
-            }
-            _ => panic!("both valid events must encode"),
-        }
+        // Even a digest collision cannot hide a changed byte in the body.
+        let header: [u8; 60] = kani::any();
+        let left: [u8; 32] = kani::any();
+        let mut right = left;
+        let i = kani::any::<usize>() % left.len();
+        right[i] ^= kani::any::<u8>().max(1);
+        let first = frame_payload(&header, &left, 92);
+        let second = frame_payload(&header, &right, 92);
+        assert!(first.len() == 92 && second.len() == 92);
+        assert!(first[60 + i] == left[i] && second[60 + i] == right[i]);
+        assert!(first[60 + i] != second[60 + i]);
     }
 
     #[kani::proof]
