@@ -493,6 +493,16 @@ caller_mutant vb_core/src/workflow/plan_successors.rs 'next.get(), successor_fou
     plan_step_transition_allowed 'replay accepts any jump'
 caller_mutant vb_runtime/src/primitives/together.rs 'run.sub_parallel_in_flight(count)?;' \
     'run.sub_parallel_in_flight(0)?;' join_with_result 'completed lanes never release capacity'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs 'hash.checked_rem(count)' \
+    'hash.checked_rem(1)' home_index 'the home calculation always chooses shard zero'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs 'if shards.get(home).is_some_and(&owns)' \
+    'if false' owner_index 'home is ignored even when it owns the run'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs 'Self::owner_index(&self.shards, self.shard_index(run)' \
+    'Self::owner_index(&self.shards, 0' run_owner_index 'the routing caller discards the calculated home'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs 'self.shards.get_mut(owner)' \
+    'self.shards.get_mut(0)' shard_for_run_mut 'writes ignore the owner'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs 'self.shards.get(owner)' \
+    'self.shards.get(0)' shard_for_run 'reads ignore the owner'
 caller_mutant vb_core/src/value_store/insert.rs 'self.symbols.push(value);' \
     'self.symbols.push(Box::from("x"));' insert_symbol 'the arena stores the wrong symbol'
 caller_mutant vb_core/src/value_store.rs 'arena_cap::has_room(self.total_arena_count(), self.max_arena_entries)' \

@@ -165,38 +165,54 @@ impl Runtime {
             .ok_or(RuntimeError::RunNotFound)
     }
 
-    fn shard_for_run(&self, run: RunId) -> Result<&Shard, RuntimeError> {
-        let home_index = self.shard_index(run);
-        if let Some(shard) = self.shards.get(home_index)
-            && shard.has_or_had_run(run)
-        {
-            return Ok(shard);
+    fn shard_index(&self, run: RunId) -> usize {
+        Self::home_index(run, self.shard_count)
+    }
+
+    pub(crate) fn home_index(run: RunId, shard_count: usize) -> usize {
+        let hash = run.get();
+        let Ok(count) = u64::try_from(shard_count) else {
+            return 0;
+        };
+        let Some(remainder) = hash.checked_rem(count) else {
+            return 0;
+        };
+        let Ok(index) = usize::try_from(remainder) else {
+            return 0;
+        };
+        index
+    }
+
+    pub(crate) fn owner_index<T>(
+        shards: &[T],
+        home: usize,
+        owns: impl Fn(&T) -> bool,
+    ) -> RuntimeResult<usize> {
+        if shards.get(home).is_some_and(&owns) {
+            return Ok(home);
         }
-        self.shards
+        shards
             .iter()
             .enumerate()
-            .find(|(idx, shard)| *idx != home_index && shard.has_or_had_run(run))
-            .map(|(_, shard)| shard)
+            .find(|(index, shard)| *index != home && owns(shard))
+            .map(|(index, _)| index)
             .ok_or(RuntimeError::RunNotFound)
     }
 
+    fn run_owner_index(&self, run: RunId) -> RuntimeResult<usize> {
+        Self::owner_index(&self.shards, self.shard_index(run), |shard| {
+            shard.has_or_had_run(run)
+        })
+    }
+
+    fn shard_for_run(&self, run: RunId) -> Result<&Shard, RuntimeError> {
+        let owner = self.run_owner_index(run)?;
+        self.shards.get(owner).ok_or(RuntimeError::RunNotFound)
+    }
+
     fn shard_for_run_mut(&mut self, run: RunId) -> Result<&mut Shard, RuntimeError> {
-        let home_index = self.shard_index(run);
-        let owner_index = {
-            if let Some(shard) = self.shards.get(home_index)
-                && shard.has_or_had_run(run)
-            {
-                home_index
-            } else {
-                self.shards
-                    .iter()
-                    .position(|shard| shard.has_or_had_run(run))
-                    .ok_or(RuntimeError::RunNotFound)?
-            }
-        };
-        self.shards
-            .get_mut(owner_index)
-            .ok_or(RuntimeError::RunNotFound)
+        let owner = self.run_owner_index(run)?;
+        self.shards.get_mut(owner).ok_or(RuntimeError::RunNotFound)
     }
 }
 }
