@@ -289,6 +289,8 @@ verify_kernel name_rules vb_core/src/action.rs vb_core/src/action/name_rules.rs 
     name_rules::bounded name_rules::nonempty names
 verify_kernel branch_bounds vb_runtime/src/primitives/mod.rs vb_runtime/src/primitives/branch_bounds.rs \
     branch_bounds::valid branch_bounds::has_previous branch_bounds::append_last accumulated
+verify_kernel operand_bounds vb_core/src/engine/expr_eval/mod.rs vb_core/src/engine/expr_eval/operand_bounds.rs \
+    operand_bounds::fits operand_bounds::room operand_bounds::empty operand_bounds::same_key operand_bounds::top stack first
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \

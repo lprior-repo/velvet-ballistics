@@ -69,7 +69,9 @@ pub(super) fn eval_has(stack: &mut ExprStack, store: &ValueStore) -> Result<(), 
     store
         .symbol(key)
         .map_err(|_| EngineError::SymbolOutOfBounds { symbol: key })?;
-    let found = fields.iter().any(|field| field.key == key);
+    let found = fields
+        .iter()
+        .any(|field| super::operand_bounds::same_key(field.key.get(), key.get()));
     push_value(stack, SlotValue::Bool(found))
 }
 
@@ -115,15 +117,15 @@ fn value_is_empty(value: SlotValue, store: &ValueStore) -> Result<bool, EngineEr
         SlotValue::Null => Ok(true),
         SlotValue::Symbol(id) => store
             .symbol(id)
-            .map(str::is_empty)
+            .map(|text| super::operand_bounds::empty(text.len()))
             .map_err(|_| EngineError::SymbolOutOfBounds { symbol: id }),
         SlotValue::List(id) => store
             .list(id)
-            .map(|items| items.is_empty())
+            .map(|items| super::operand_bounds::empty(items.len()))
             .map_err(|_| EngineError::ListOutOfBounds { list: id }),
         SlotValue::Object(id) => store
             .object(id)
-            .map(|fields| fields.is_empty())
+            .map(|fields| super::operand_bounds::empty(fields.len()))
             .map_err(|_| EngineError::ObjectOutOfBounds { object: id }),
         other => Err(EngineError::TypeMismatch {
             expected: "text, list, object, or null",
