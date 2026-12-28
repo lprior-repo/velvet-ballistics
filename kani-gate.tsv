@@ -196,6 +196,7 @@ vb_core	kani_step_harnesses::kani_boundedness::step_state_transition_predicate_n
 vb_core	kani_step_harnesses::step_once_bounds_harness	29.811	yes	default
 vb_core	kani_step_harnesses::step_once_error_harness	10.962	yes	default
 vb_core	kani_step_harnesses::step_once_pc_bounds_harness	0.075	yes	default
+vb_core	kani_step_harnesses::step_once_slot_init_harness	11.227	yes	default
 vb_core	kani_step_harnesses::taint_validity_harness	220.55	no	default
 vb_core	kani_step_state_transition::kani_step_state_transition_matches_contract	0.074	no	default
 vb_core	kani_taint::join_taint_commutative	155.46	no	default
