@@ -323,6 +323,9 @@ verify_kernel gate_pause vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel run_place vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/run_place.rs \
     run_place::is_live run_place::is_free run_place::belongs_here live route
+verify_kernel move_kernel vb_runtime/src/shard/types/migration/index_plan.rs \
+    vb_runtime/src/shard/types/migration/move_kernel.rs \
+    move_kernel::may_begin move_kernel::moved move_kernel::is_restored move_kernel::to_give_back move_kernel::place_for move_kernel::holds_depth shift restrict a_move_has_a_place
 verify_kernel prefix_order vb_runtime/src/shard/lifecycle/owned_activation/prefix.rs \
     vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs \
     order::may_stand order::read order::start order::has_origin count row parse
@@ -335,6 +338,12 @@ verify_kernel run_order vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel retry_rule vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/retry_rule.rs \
     retry_rule::rule_of retry_rule::allows_retry retry_rule::start retry_rule::raised retry_rule::may_wait start_retries schedule a_retry_has_a_limit
+verify_kernel capacity vb_runtime/src/shard/helpers/mod.rs \
+    vb_runtime/src/shard/helpers/capacity.rs \
+    capacity::is_usable capacity::moves_on finish_all
+verify_kernel contract_table vb_runtime/src/shard/contract_validation.rs \
+    vb_runtime/src/shard/contract_validation/contract_table.rs \
+    contract_table::is_in_place contract_table::may_bind check_table bind
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

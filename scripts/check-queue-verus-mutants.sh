@@ -407,6 +407,10 @@ kernel_mutant run_place vb_runtime/src/shard/helpers/run_place.rs \
     '    places.held || places.out || places.tracked
 }' '    places.held || places.tracked
 }' 'a run that is out for a step is started again'
+kernel_mutant move_kernel vb_runtime/src/shard/types/migration/move_kernel.rs \
+    'Some(total) if source.staged == 0 && target.waiting == total' 'Some(total) if source.staged == 0 && target.waiting <= total' 'a move that lost a command is kept'
+kernel_mutant move_kernel vb_runtime/src/shard/types/migration/move_kernel.rs \
+    '    } else if target < shards {' '    } else if target <= shards {' 'commands move to a shard that is not there'
 kernel_mutant prefix_order vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs \
     'if !same_run || seq != seen.next ||' 'if !same_run || seq < seen.next ||' 'a gap in the first rows is passed over'
 kernel_mutant grant_route vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
@@ -425,6 +429,10 @@ kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
     '    } else if own_rule {' '    } else if !own_rule {' 'a retry with a check starts with its failure'
 kernel_mutant retry_rule vb_runtime/src/shard/helpers/retry_rule.rs \
     'if limit > capacity { limit } else { capacity }' 'limit' 'a rule lowers the attempts of a ticket'
+kernel_mutant capacity vb_runtime/src/shard/helpers/capacity.rs \
+    '    places > 0 && places <= most' '    places <= most' 'a shard without places is built'
+kernel_mutant contract_table vb_runtime/src/shard/contract_validation/contract_table.rs \
+    '!retried || (promise.allowed && promise.harmless)' '!retried || (promise.allowed || promise.harmless)' 'an action that does harm twice is retried'
 kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
     '    has_timer || (used < capacity && used < places)' '    has_timer || (used < capacity || used < places)' 'a full table takes one more timer'
 caller_mutant() {
@@ -594,6 +602,8 @@ caller_mutant vb_runtime/src/shard/lifecycle/gate_recovery.rs 'attempt: open.gat
     all_guard 'a gate of an earlier attempt is opened again'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/run_admission.rs 'ended: self.terminal_runs_contains(run),' 'ended: false,' \
     run_places 'the number of an ended run is taken again'
+caller_mutant vb_runtime/src/shard/types/migration/queue_commit.rs 'source.migration.fully_staged,' 'true,' \
+    check_migration_commit_start 'a half staged source is moved'
 caller_mutant vb_runtime/src/shard/lifecycle/owned_activation/prefix/events.rs 'event_run == run' 'true' \
     read_row 'a row of another run is read as this one'
 caller_mutant vb_runtime/src/runtime/registered_executor/gate_authority.rs 'is_only(first.is_some(), rows.next().is_some())' 'is_only(first.is_some(), false)' \
@@ -602,6 +612,10 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_006.rs 'Some(RuntimeState::Ru
     run_phase 'a run that was cut short is left standing'
 caller_mutant vb_runtime/src/shard/helpers/retry.rs 'rule_of(node.retry.is_some(), followed_by_check)' 'rule_of(true, followed_by_check)' \
     rule_of_step 'every failure may be tried again'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_003.rs 'is_usable(max_active_runs, usize::MAX)' 'is_usable(1, usize::MAX)' \
+    validate_runtime_capacities 'a shard without room for a run is built'
+caller_mutant vb_runtime/src/shard/contract_validation.rs 'may_bind(retry_required, contract_promise(contract))' 'may_bind(false, contract_promise(contract))' \
+    validate_action_binding 'a retry of a harmful action is bound'
 caller_mutant vb_runtime/src/shard/fixed_timers.rs 'may_set(self.get(run).is_some(), self.len, capacity, places)' 'may_set(false, self.len, capacity, places)' \
     reserve 'a run that replaces its timer is refused by a full table'
 stray=crates/vb_runtime/src/shard/resume_decision_shortcut.rs

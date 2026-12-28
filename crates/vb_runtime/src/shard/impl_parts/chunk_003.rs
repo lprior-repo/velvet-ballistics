@@ -53,10 +53,10 @@ fn validate_runtime_capacities(
             operation: "step_budget_per_tick_zero",
         });
     }
-    if max_active_runs == 0 {
+    if !crate::shard::helpers::capacity::is_usable(max_active_runs, usize::MAX) {
         return Err(RuntimeError::ActiveRunCapacityZero);
     }
-    if max_open_gates == 0 {
+    if !crate::shard::helpers::capacity::is_usable(max_open_gates, usize::MAX) {
         return Err(RuntimeError::OpenGateCapacityZero);
     }
     Ok(())

@@ -118,6 +118,7 @@ pub fn snapshot_from_state(
 
 pub mod action;
 pub mod error_handler;
+pub(crate) mod capacity;
 pub(crate) mod completion_fit;
 pub(crate) mod failure_route;
 pub(crate) mod gate_answer;

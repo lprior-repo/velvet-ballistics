@@ -1279,6 +1279,11 @@ verus_registry:
     verus: verification/verus/run_place.rs
     production: crates/vb_runtime/src/shard/helpers/run_place.rs
 
+  - id: PO-VERUS-138
+    description: "When waiting commands move to another shard, each is in exactly one queue wherever the move stops: all have moved, or both queues have what they had"
+    verus: verification/verus/move_kernel.rs
+    production: crates/vb_runtime/src/shard/types/migration/move_kernel.rs
+
   - id: PO-VERUS-139
     description: "A run is activated only from an acceptance, one admission and at most one row of each other kind, numbered from zero without a gap, with a time origin exactly when its budget needs one"
     verus: verification/verus/prefix_order.rs
@@ -1298,6 +1303,16 @@ verus_registry:
     description: "Every retry has a limit that can be read and starts in exactly one way: with its failure, after its timer or through its retry check"
     verus: verification/verus/retry_rule.rs
     production: crates/vb_runtime/src/shard/helpers/retry_rule.rs
+
+  - id: PO-VERUS-143
+    description: "A shard is built only with limits under which every run finds a place and comes to an end"
+    verus: verification/verus/capacity.rs
+    production: crates/vb_runtime/src/shard/helpers/capacity.rs
+
+  - id: PO-VERUS-144
+    description: "Every step of an admitted plan has the contract of its own action, and an action that is retried does no harm the second time"
+    verus: verification/verus/contract_table.rs
+    production: crates/vb_runtime/src/shard/contract_validation/contract_table.rs
 
 evidence_schema:
   kind: ProofEvidence
