@@ -17,7 +17,22 @@ pub(crate) fn verify_stored_artifact(
     artifact: &AcceptedArtifact,
     policy: Option<RuntimePolicy>,
 ) -> Result<CompiledWorkflow, ArtifactEnvelopeError> {
+    require_registered_evidence(artifact)?;
     verify_stored_artifact_detailed(store, artifact, policy).map_err(envelope_error)
+}
+
+// A historical collection of boolean flags cannot substitute for evidence.
+// Keep detailed verification unchanged for callers needing storage diagnostics.
+pub(crate) fn require_registered_evidence(
+    artifact: &AcceptedArtifact,
+) -> Result<(), ArtifactEnvelopeError> {
+    if matches!(
+        artifact.verification.evidence,
+        vb_core::artifact::ArtifactEvidence::Unverified
+    ) {
+        return Err(ArtifactEnvelopeError::ArtifactEvidenceInvalid);
+    }
+    Ok(())
 }
 
 fn envelope_error(error: StoredArtifactVerificationError) -> ArtifactEnvelopeError {

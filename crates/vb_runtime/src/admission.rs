@@ -190,4 +190,6 @@ mod artifact_envelope_tests {
 
 #[path = "admission/registered_verification.rs"]
 mod registered_verification;
+#[cfg(kani)]
+pub(crate) use registered_verification::require_registered_evidence;
 pub(crate) use registered_verification::{verify_stored_artifact, verify_stored_artifact_detailed};

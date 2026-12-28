@@ -60,8 +60,7 @@ fn engine_yaml_admission_rejects_dummy_proof() {
     let Ok(artifact) = store.load_accepted_artifact(artifact_digest) else {
         panic!("expected an envelope from AlwaysPresentArtifactStore")
     };
-    let result =
-        crate::admission::verify_stored_artifact(&store, &artifact, Some(RuntimePolicy::Strict));
+    let result = crate::admission::require_registered_evidence(&artifact);
     assert!(matches!(
         result,
         Err(ArtifactEnvelopeError::ArtifactEvidenceInvalid)
