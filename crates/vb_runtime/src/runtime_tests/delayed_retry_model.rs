@@ -247,11 +247,7 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
         });
         let results = traced(|event| matches!(event, TraceEvent::ActionCompleted { run: RUN, .. }));
         assert_eq!(failures, usize::from(op == "fail"), "{op}");
-        assert_eq!(
-            results,
-            usize::from(matches!(op, "complete" | "refuse-end")),
-            "{op}"
-        );
+        assert_eq!(results, usize::from(matches!(op, "complete" | "refuse-end")), "{op}");
         let seen = observe(&server, reply)?;
         Ok((server, seen))
     })
@@ -307,11 +303,12 @@ fn a_refused_queued_recovery_leaves_nothing_behind() -> Check {
 fn refuse_then_recover(mut runtime: Runtime, ticket: ActionTicket) -> Check {
     runtime.set_shard_aggregate_capacity(0, capacity(0))?;
     runtime.recover_and_resume(RUN)?;
-    let refused = runtime.tick_all();
-    assert!(
-        matches!(refused, Err(RuntimeError::ResourceQuotaExceeded { .. })),
-        "{refused:?}"
-    );
+    let refused = RuntimeError::ResourceQuotaExceeded {
+        resource: "max_active_runs",
+        requested: 1,
+        available: 0,
+    };
+    assert_eq!(runtime.tick_all(), Err(refused));
     let shard = &runtime.shards[0];
     let other = ActionTicket {
         idempotency_key: 7,
@@ -320,13 +317,13 @@ fn refuse_then_recover(mut runtime: Runtime, ticket: ActionTicket) -> Check {
     assert_eq!(shard.fencing_tokens.retried_key(&other), 7);
     assert!(shard.fencing_tokens.accepts(RUN, ticket.fencing_token + 1));
     assert!(!shard.knows_run(RUN));
-    assert!(shard.journal_seq_get(RUN).is_none());
-    assert!(shard.charged_quotas.is_empty());
+    assert_eq!(shard.journal_seq_get(RUN), None);
+    assert_eq!(shard.charged_quotas.len(), 0);
     assert_eq!(runtime.global_cost_usage(), 0);
     runtime.set_shard_aggregate_capacity(0, capacity(1))?;
     runtime.recover_and_resume(RUN)?;
     assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(runtime.capture_timer_entry(RUN).is_ok());
+    assert_eq!(runtime.capture_timer_entry(RUN).map(|_| ()), Ok(()));
     let shard = &runtime.shards[0];
     assert_eq!(
         shard.fencing_tokens.retried_key(&other),
