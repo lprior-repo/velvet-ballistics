@@ -255,6 +255,56 @@ fn graceful(before: State, mut state: State, edges: &Graph) -> Case {
     Ok(())
 }
 
+// Compose one NormalTick per ready shard in runtime order. Idle and
+// stopped shards stutter. Neither inspect nor shutdown emits a completion.
+fn runtime_round(before: State, edges: &Graph, observed: bool) -> Case {
+    use super::completion_observation::CompletionObservationSlot;
+    let mut runtime =
+        Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::new(2).ok_or("count")?, config())?;
+    let mut after = before;
+    let mut consumed = [0; 2];
+    for (i, shard) in runtime.shards.iter_mut().enumerate() {
+        seed(shard, i, before)?;
+        if !before.stopped[i]
+            && let Some(head) = commands(before.queues[i]).next()
+        {
+            (after, consumed[i]) = *edges
+                .get(&(after, Input::Tick(i, head)))
+                .ok_or("missing round edge")?;
+        }
+    }
+    let alive = if observed {
+        let empty = [CompletionObservationSlot::default(); 2];
+        let mut slots = empty;
+        let outcome = runtime
+            .tick_all_observed(&mut slots)
+            .map_err(|e| format!("{e:?}"))?;
+        assert_eq!(outcome.observation, Ok(()));
+        assert_eq!(slots, empty);
+        outcome.execution?
+    } else {
+        runtime.tick_all()?
+    };
+    assert_eq!(alive, !after.stopped.contains(&true), "{before:?}");
+    for (i, shard) in runtime.shards.iter_mut().enumerate() {
+        check(shard, i, after, consumed[i])?;
+    }
+    Ok(())
+}
+
+fn shutdown_directive(before: State, after: State, target: usize, consumed: u8) -> Case {
+    let mut runtime =
+        Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::new(2).ok_or("count")?, config())?;
+    for (i, shard) in runtime.shards.iter_mut().enumerate() {
+        seed(shard, i, before)?;
+    }
+    assert!(!runtime.tick_shard(u32::try_from(target)?, super::ShardDirective::Shutdown)?);
+    for (i, shard) in runtime.shards.iter_mut().enumerate() {
+        check(shard, i, after, if i == target { consumed } else { 0 })?;
+    }
+    Ok(())
+}
+
 fn replay(before: State, input: Input, edges: &Graph) -> Case<State> {
     let &(after, consumed) = edges
         .get(&(before, input))
@@ -280,6 +330,7 @@ fn replay(before: State, input: Input, edges: &Graph) -> Case<State> {
             i
         }
         Input::Quiesce(i) => {
+            shutdown_directive(before, after, i, consumed)?;
             let count = shards[i].quiesce_for_shutdown()?.commands;
             assert_eq!(count, commands(consumed).count());
             assert!(
@@ -331,6 +382,8 @@ fn scheduler_model_replays_tlc_queues() -> Case {
             Ok(())
         };
         if !state.draining {
+            runtime_round(state, &edges, false)?;
+            runtime_round(state, &edges, true)?;
             step(Input::Drain)?;
         }
         for (i, queue) in state.queues.into_iter().enumerate() {

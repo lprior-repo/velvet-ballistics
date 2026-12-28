@@ -50,12 +50,9 @@ fn validate_join(parts: &WorkflowParts, owner: StepIdx, join: StepIdx) -> Result
         .nodes
         .get(join.as_usize())
         .ok_or(PeakError::InvalidLayout)?;
-    if join_node.id != join {
-        return Err(PeakError::InvalidLayout);
-    }
     match &join_node.kind {
         K::ConcurrentGroupJoin { owner: o, .. } => {
-            if *o != owner {
+            if !super::super::pair_policy::linked(*o == owner, join_node.id == join) {
                 return Err(PeakError::InvalidLayout);
             }
         }
@@ -116,7 +113,7 @@ fn validate_foreach(
     if first.entry != body {
         return Err(PeakError::InvalidLayout);
     }
-    let cap = u32::from(at_once.get()).min(limit.get());
+    let cap = super::super::peak_policy::effective(limit.get(), u32::from(at_once.get()));
     let capacity = u16::try_from(cap).map_err(|_| PeakError::InvalidLayout)?;
     if g.capacity != capacity {
         return Err(PeakError::InvalidLayout);
@@ -154,10 +151,11 @@ fn validate_lane_entry(
     if entry_node.id != lane.entry {
         return Err(PeakError::InvalidLayout);
     }
-    if lane.entry.as_usize() >= lane.exclusive_end.as_usize() {
+    if !super::super::target_policy::available(lane.entry.as_usize(), lane.exclusive_end.as_usize())
+    {
         return Err(PeakError::InvalidLayout);
     }
-    if lane.exclusive_end.as_usize() > parts.nodes.len() {
+    if !super::super::compile_limits::fits_count(lane.exclusive_end.as_usize(), parts.nodes.len()) {
         return Err(PeakError::InvalidLayout);
     }
     Ok(())

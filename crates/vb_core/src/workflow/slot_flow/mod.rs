@@ -7,6 +7,7 @@ mod compound;
 mod concurrent;
 mod evidence;
 mod expression;
+mod fact_policy;
 mod facts;
 pub(super) mod graph;
 #[cfg(test)]
@@ -48,7 +49,7 @@ pub fn validate_slot_flow(parts: &WorkflowParts) -> FlowResult<()> {
     if parts
         .nodes
         .iter()
-        .any(|node| matches!(node.kind, super::concurrent_bootstrap::kinds!()))
+        .any(|node| super::ir_profile::is_concurrent(&node.kind))
     {
         return concurrent::validate(parts);
     }
@@ -70,7 +71,7 @@ impl Context<'_> {
 
     fn read(&self, slot: SlotIdx) -> FlowResult<Fact> {
         let fact = self.peek(slot)?;
-        if self.checking && fact.absent {
+        if !fact_policy::readable(self.checking, fact.absent) {
             return Err(self.error(Some(slot), SlotFlowFailure::UninitializedRead));
         }
         Ok(fact)
@@ -84,7 +85,7 @@ impl Context<'_> {
     }
 
     fn require(&self, fact: Fact, allowed: u16) -> FlowResult<()> {
-        if self.checking && fact.kinds & !allowed & !Fact::DYNAMIC != 0 {
+        if !fact_policy::compatible_kinds(self.checking, fact.kinds, allowed, Fact::DYNAMIC) {
             return Err(self.error(None, SlotFlowFailure::IncompatibleType));
         }
         Ok(())

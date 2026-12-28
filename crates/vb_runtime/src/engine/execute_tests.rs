@@ -12,7 +12,7 @@ use vb_core::workflow::{
     CompiledNode, CompiledNodeKind, CompiledWorkflow, NodeOutput, WorkflowParts,
 };
 
-fn finish_node(id: u16, slot: u16) -> CompiledNode {
+pub(super) fn finish_node(id: u16, slot: u16) -> CompiledNode {
     vb_core::workflow::node(
         StepIdx::new(id),
         CompiledNodeKind::Finish {
@@ -32,7 +32,7 @@ fn nop_forward(id: u16, next_id: u16) -> CompiledNode {
     )
 }
 
-fn make_workflow(
+pub(super) fn make_workflow(
     nodes: Vec<CompiledNode>,
     slot_count: u16,
     inputs: &[u16],

@@ -1,4 +1,5 @@
 use super::*;
+use crate::engine::execute::lane_limits;
 
 struct FixedGroupWork<'a> {
     owner: StepIdx,
@@ -50,7 +51,7 @@ fn group_progress(
         .list(results)
         .map_err(RuntimeEngineError::Core)?
         .len();
-    if completed > branch_count {
+    if !lane_limits::fits(completed, branch_count) {
         return Err(invariant("concurrent group cursor exceeds branch count"));
     }
     Ok(FixedGroupProgress {
@@ -100,7 +101,7 @@ fn run_fixed_lanes(
     work: &FixedGroupWork<'_>,
     progress: &mut FixedGroupProgress,
 ) -> RuntimeEngineResult<Option<RuntimeSignal>> {
-    while progress.completed < work.branches.len() {
+    while lane_limits::pending(progress.completed, work.branches.len()) {
         if let Some(signal) = run_next_lane(ctx, work, progress)? {
             return Ok(Some(signal));
         }

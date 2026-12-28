@@ -59,11 +59,12 @@ impl CompiledLoopRegion {
     }
 
     fn contains(self, step: StepIdx) -> bool {
-        self.body <= step && step <= self.control
+        interval::covers(self.body.get(), self.control.get(), step.get())
     }
 }
 
 mod edges;
+mod interval;
 mod nested_entries;
 mod pairing;
 pub(crate) mod shapes;

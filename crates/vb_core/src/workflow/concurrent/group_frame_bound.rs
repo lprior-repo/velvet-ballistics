@@ -59,11 +59,14 @@ fn foreach_peak(
         return Err(FrameBoundError::InvalidShape { owner });
     }
     check_fanout(owner, u64::from(at_once.get()), max)?;
-    let effective = u64::from(limit.get().min(u32::from(at_once.get())));
+    let effective = u64::from(super::peak_policy::effective(
+        limit.get(),
+        u32::from(at_once.get()),
+    ));
     let product = effective
         .checked_mul(u64::from(child))
         .ok_or(overflow(owner))?;
-    let total = product.checked_add(1).ok_or(overflow(owner))?;
+    let total = super::peak_policy::accumulate(product, 1).ok_or(overflow(owner))?;
     finish(owner, total)
 }
 
@@ -85,7 +88,7 @@ fn branches_peak(
     })?;
     check_fanout(owner, count, max)?;
     let total = peaks.iter().try_fold(1u64, |acc, p| {
-        acc.checked_add(u64::from(*p)).ok_or(overflow(owner))
+        super::peak_policy::accumulate(acc, u64::from(*p)).ok_or(overflow(owner))
     })?;
     finish(owner, total)
 }
@@ -97,7 +100,7 @@ fn overflow(owner: StepIdx) -> FrameBoundError {
 }
 
 fn check_fanout(owner: StepIdx, count: u64, max: u16) -> Result<(), FrameBoundError> {
-    if count > u64::from(max) {
+    if !super::compile_limits::fits_amount(count, u64::from(max)) {
         return Err(FrameBoundError::OverFanout {
             owner,
             actual: count,

@@ -34,23 +34,27 @@ impl Bound {
 
     #[must_use]
     pub const fn contains(self, value: i64) -> bool {
-        match self.min {
-            Some(min) if value < min => return false,
-            _ => {}
-        }
-        match self.max {
-            Some(max) if value > max => return false,
-            _ => {}
-        }
-        true
+        let (lower, upper) = self.endpoints();
+        super::input_bounds::accepts(lower, upper, value)
+    }
+
+    // Missing bounds are the extrema of the representable input domain.
+    const fn endpoints(self) -> (i64, i64) {
+        let lower = match self.min {
+            Some(value) => value,
+            None => i64::MIN,
+        };
+        let upper = match self.max {
+            Some(value) => value,
+            None => i64::MAX,
+        };
+        (lower, upper)
     }
 
     #[must_use]
     pub const fn inconsistency(self) -> bool {
-        match (self.min, self.max) {
-            (Some(min), Some(max)) => min > max,
-            _ => false,
-        }
+        let (lower, upper) = self.endpoints();
+        super::input_bounds::empty(lower, upper)
     }
 }
 

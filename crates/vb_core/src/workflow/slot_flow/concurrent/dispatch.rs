@@ -63,7 +63,7 @@ fn end(
     };
 
     let scope = solver.layout.scope(frame)?;
-    if scope.as_ref().map(|(o, _)| *o) != Some(owner) {
+    if !scope.is_some_and(|(o, _)| crate::workflow::scope_policy::belongs(o.get(), owner.get())) {
         return Err(invalid(node.id));
     }
 
@@ -110,7 +110,10 @@ pub(super) fn output(
 
     let successful = solver.results.get(group).copied().ok_or_else(capacity)?;
 
-    if matches!(region.mode, GroupMode::FirstSuccess) && successful.is_none() {
+    if !crate::workflow::scope_policy::ready(
+        matches!(region.mode, GroupMode::FirstSuccess),
+        successful.is_some(),
+    ) {
         return Ok(None);
     }
 

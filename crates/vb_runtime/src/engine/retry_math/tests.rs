@@ -123,3 +123,13 @@ fn exponential_delay_clamps_first_attempt_to_max_interval() -> proptest::test_ru
     proptest::prop_assert_eq!(policy.delay_for_attempt(0, 1)?, 0);
     Ok(())
 }
+
+proptest::proptest! {
+    #[test]
+    fn retry_delay_closed_form(base: u64, cap: u64, attempt in 1_u16..=64, exponential: bool) {
+        let policy = RetryPolicy { max_attempts: 64, base_delay_ms: base, exponential_backoff: exponential };
+        let factor = if exponential { 1_u128 << (attempt - 1) } else { 1 };
+        let expected = (u128::from(base) * factor).min(u128::from(cap));
+        proptest::prop_assert_eq!(u128::from(policy.delay_after_valid_attempt(cap, attempt)), expected);
+    }
+}

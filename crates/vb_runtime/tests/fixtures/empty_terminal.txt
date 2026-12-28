@@ -1,0 +1,4 @@
+fail|accept|fail|ended
+fail|full|none|map
+finish|accept|finish|ended
+finish|full|none|map

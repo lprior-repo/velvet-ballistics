@@ -138,3 +138,52 @@ fn number_behind(run: RunId, expected: u64, event: &JournalEvent) -> Result<u64,
 }
 
 }
+
+#[path = "crates/vb_storage/src/snapshots.rs"]
+mod snapshots {
+fn validate_snapshot_read(
+    envelope: &RecordEnvelope,
+    run: vb_core::RunId,
+    seq: EventSeq,
+    snapshot: &RunSnapshot,
+) -> Result<(), JournalError> {
+    use crate::codec::sequence::{self, RowOrder};
+    match sequence::judge(snapshot.run == run, seq.get(), snapshot.seq.get()) {
+        RowOrder::WrongRun => Err(JournalError::WrongRun {
+            expected: run,
+            actual: snapshot.run,
+        }),
+        RowOrder::Gap => Err(JournalError::SequenceGap {
+            expected: seq,
+            actual: snapshot.seq,
+        }),
+        RowOrder::InOrder
+            if !sequence::one_number(seq.get(), envelope.sequence, snapshot.seq.get()) =>
+        {
+            Err(JournalError::ReplayEnvelopeSequenceMismatch {
+                run,
+                envelope_seq: envelope.sequence,
+                payload_seq: seq.get(),
+            })
+        }
+        RowOrder::InOrder => Ok(()),
+    }
+}
+}
+#[path = "crates/vb_storage/src/journal/replay.rs"]
+mod endpoint_replay_tail_in {
+impl FjallJournal {
+    fn replay_tail_in(
+        &self,
+        view: &fjall::Snapshot,
+        run: vb_core::RunId,
+        limit: EventReplayLimit,
+    ) -> Result<Vec<JournalEvent>, JournalError> {
+        let start = match self.latest_snapshot_in(view, run)? {
+            Some(snapshot) => crate::codec::next_seq(snapshot.seq)?,
+            None => EventSeq::ZERO,
+        };
+        self.events_for_run_from(view, run, start, limit)
+    }
+}
+}

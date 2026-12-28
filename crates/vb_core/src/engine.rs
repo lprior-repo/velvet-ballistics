@@ -7,6 +7,7 @@ pub(crate) mod expr_eval;
 mod expression_failure;
 pub(crate) mod node_helpers;
 pub(crate) mod object_list;
+mod operand_policy;
 pub mod repeat;
 pub(crate) mod run_loop;
 pub(crate) mod signals;

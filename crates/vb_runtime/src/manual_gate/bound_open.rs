@@ -9,12 +9,7 @@ pub(crate) fn check_bound_open(
     opened_at_ms: u64,
     requester: &ApproverId,
 ) -> Result<(), GateError> {
-    if !gate.is_structurally_valid() {
-        return Err(GateError::InvalidGate);
-    }
-    if !requester.is_valid() {
-        return Err(GateError::InvalidRequester);
-    }
+    super::evaluate::check_participants(gate.is_structurally_valid(), true, requester.is_valid())?;
     gate_deadline(&gate.gate, opened_at_ms)?;
     Ok(())
 }
@@ -25,9 +20,11 @@ pub(crate) fn decision_matches_opening(
     opened_at_ms: u64,
     opening_seq: u64,
 ) -> bool {
-    record.record.requester == *requester
-        && record.record.opened_at_ms == opened_at_ms
-        && record.opening_seq.get() == opening_seq
+    super::gate_replay::opening(
+        record.record.requester == *requester,
+        record.record.opened_at_ms == opened_at_ms,
+        record.opening_seq.get() == opening_seq,
+    )
 }
 
 pub(crate) fn gate_deadline(gate: &ManualGate, opened_at_ms: u64) -> Result<u64, GateError> {
@@ -110,7 +107,11 @@ pub(crate) fn check_recorded_separation(
         outcome,
         GateOutcome::Approved | GateOutcome::BreakGlassApproved
     );
-    if approving && gate.separation_applies() && approver == Some(requester) {
+    if !super::gate_replay::separated(
+        approving,
+        gate.separation_applies(),
+        approver == Some(requester),
+    ) {
         return Err(GateError::ReplaySeparationViolation {
             gate: gate.id.get(),
         });

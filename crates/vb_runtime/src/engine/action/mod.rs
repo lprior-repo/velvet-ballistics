@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::action::dispatch_guard;
 use vb_core::action::{
     ActionContract, ActionError, ActionTicket, Idempotency, propagate_action_taint,
 };
@@ -58,7 +59,7 @@ fn resolve_registry_contract(
 ) -> RuntimeEngineResult<&ActionContract> {
     registry_contracts
         .get(usize::from(action.get()))
-        .filter(|contract| contract.id == action)
+        .filter(|contract| dispatch_guard::identity(contract.id.get(), action.get()))
         .ok_or_else(|| ActionError::UnknownAction { action }.into())
 }
 
@@ -67,7 +68,10 @@ fn validate_action_input(
     contract: &ActionContract,
     input_taint: Taint,
 ) -> RuntimeEngineResult<()> {
-    if contract.idempotency == Idempotency::DeterministicPure && input_taint != Taint::Clean {
+    if !dispatch_guard::permits(
+        contract.idempotency == Idempotency::DeterministicPure,
+        input_taint == Taint::Clean,
+    ) {
         return Err(RuntimeEngineError::TaintViolation { step });
     }
     Ok(())
@@ -109,7 +113,7 @@ fn validate_output_taint(
     input_taint: Taint,
     output_taint: Taint,
 ) -> RuntimeEngineResult<()> {
-    if output_taint == Taint::Clean && input_taint != Taint::Clean {
+    if !dispatch_guard::permits(output_taint == Taint::Clean, input_taint == Taint::Clean) {
         return Err(RuntimeEngineError::TaintViolation { step });
     }
     Ok(())
@@ -156,7 +160,7 @@ pub fn execute_do_without_contract(
         Err(CoreError::SlotUninitialized { .. }) => Taint::Clean,
         Err(e) => return Err(RuntimeEngineError::Core(e)),
     };
-    if input_taint != Taint::Clean {
+    if !dispatch_guard::permits(true, input_taint == Taint::Clean) {
         return Err(RuntimeEngineError::TaintViolation { step });
     }
 
@@ -176,7 +180,7 @@ pub fn execute_retry_check(
     body: StepIdx,
     exhausted: StepIdx,
 ) -> StepIdx {
-    if current_attempt < policy.max_attempts {
+    if dispatch_guard::another(current_attempt, policy.max_attempts) {
         body
     } else {
         exhausted
@@ -194,7 +198,7 @@ pub fn resolve_contract(
     let index = usize::from(action.get());
     contracts
         .get(index)
-        .filter(|c| c.id == action)
+        .filter(|c| dispatch_guard::identity(c.id.get(), action.get()))
         .ok_or(ActionError::UnknownAction { action })
         .map_err(RuntimeEngineError::Action)
 }

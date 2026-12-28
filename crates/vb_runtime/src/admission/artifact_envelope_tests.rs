@@ -415,6 +415,29 @@ mod artifact_envelope_bdd_tests {
         );
     }
 
+    proptest::proptest! {
+        #![proptest_config(proptest::test_runner::Config::with_cases(16))]
+        #[test]
+        fn slice_d_stored_envelope(tail in proptest::collection::vec(proptest::prelude::any::<u8>(), 1..128)) {
+            use vb_storage::CompiledIrRecord;
+            let artifact = valid_artifact()?;
+            let mut bytes = postcard::to_allocvec(&artifact)?;
+            let dir = tempfile::tempdir()?;
+            let journal = std::sync::Arc::new(vb_storage::FjallJournal::open(dir.path(), None)?);
+            let store = crate::admission::StorageArtifactStore::new(journal.clone());
+            journal.put_compiled_ir(&CompiledIrRecord { digest: artifact.digest, ir: bytes.clone() })?;
+            proptest::prop_assert_eq!(store.load_accepted_artifact(artifact.digest)?, artifact.clone());
+            let requested = WorkflowDigest::from_bytes(blake3::hash(&bytes).into());
+            journal.put_compiled_ir(&CompiledIrRecord { digest: requested, ir: bytes.clone() })?;
+            proptest::prop_assert_eq!(store.load_accepted_artifact(requested),
+                Err(ArtifactEnvelopeError::ArtifactDigestMismatch { requested, found: artifact.digest }));
+            bytes.extend(tail);
+            let digest = WorkflowDigest::from_bytes(blake3::hash(&bytes).into());
+            journal.put_compiled_ir(&CompiledIrRecord { digest, ir: bytes })?;
+            proptest::prop_assert_eq!(store.load_accepted_artifact(digest), Err(ArtifactEnvelopeError::PostcardDecodeFailed));
+        }
+    }
+
     #[test]
     fn storage_artifact_store_rejects_trailing_bytes_after_envelope()
     -> proptest::test_runner::TestCaseResult {

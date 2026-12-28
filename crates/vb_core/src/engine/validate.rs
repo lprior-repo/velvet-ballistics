@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod nested_bounds;
 #[path = "validate/nested_together.rs"]
 mod nested_together;
 pub use nested_together::validate_no_nested_together;

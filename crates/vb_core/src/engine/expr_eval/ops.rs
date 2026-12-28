@@ -219,3 +219,20 @@ fn eval_scalar_operator(op: ExprOp, stack: &mut ExprStack) -> Result<(), EngineE
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn integer_division_on_stack(a: i64, b: i64) {
+        for (left, right) in [(a, b), (a, 0), (i64::MIN, -1), (-19, 4)] {
+            let mut stack = ExprStack::new(2)?;
+            stack.push(SlotValue::I64(left))?;
+            stack.push(SlotValue::I64(right))?;
+            let expected = i128::from(left).checked_div(i128::from(right))
+                .and_then(|q| i64::try_from(q).ok()).map(SlotValue::I64);
+            let result = eval_div(&mut stack);
+            proptest::prop_assert_eq!(result.is_ok(), expected.is_some());
+            proptest::prop_assert_eq!(stack.pop().ok(), expected);
+        }
+    }
+}

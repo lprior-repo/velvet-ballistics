@@ -25,7 +25,7 @@ fn choose_expr_target(
     otherwise: Option<StepIdx>,
 ) -> Result<StepIdx, EngineError> {
     let mut index = 0usize;
-    while index < branches.len() {
+    while super::operand_policy::remaining(index, branches.len()) {
         let branch = branches
             .get(index)
             .ok_or(EngineError::InternalInvariantViolation {
@@ -53,8 +53,9 @@ fn choose_expr_branch_target(
     let (value, _taint) =
         super::expr_eval::eval_expr_with_store(plan, run, store, branch.condition)?;
     match value {
-        SlotValue::Bool(true) => Ok(Some(branch.target)),
-        SlotValue::Bool(false) => Ok(None),
+        SlotValue::Bool(take) => {
+            Ok(super::operand_policy::selected(take, branch.target.get()).map(StepIdx::new))
+        }
         other => Err(EngineError::TypeMismatch {
             expected: "boolean",
             found: other.type_name(),
@@ -77,7 +78,7 @@ fn choose_slot_target(
     otherwise: Option<StepIdx>,
 ) -> Result<StepIdx, EngineError> {
     let mut index = 0usize;
-    while index < branches.len() {
+    while super::operand_policy::remaining(index, branches.len()) {
         let branch = branches
             .get(index)
             .ok_or(EngineError::InternalInvariantViolation {
@@ -101,8 +102,9 @@ fn choose_slot_branch_target(
     branch: SlotBranch,
 ) -> Result<Option<StepIdx>, EngineError> {
     match run.read_slot(branch.condition)? {
-        SlotValue::Bool(true) => Ok(Some(branch.target)),
-        SlotValue::Bool(false) => Ok(None),
+        SlotValue::Bool(take) => {
+            Ok(super::operand_policy::selected(*take, branch.target.get()).map(StepIdx::new))
+        }
         value => Err(EngineError::TypeMismatch {
             expected: "boolean",
             found: value.type_name(),
