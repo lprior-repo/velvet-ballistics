@@ -196,7 +196,6 @@ vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_cancel	unmeas
 vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::stop_run	unmeasured	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	f10e8942b5a58376
 vb_runtime/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs::Shard::apply_lifetime_expiry	unmeasured	RunLifetime	runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_path	-	1	dd3923ecbfae061a
 vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::record_timer_ask_boundary	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	eda5f8d2019e9f0f
-vb_runtime/shard/lifecycle/owned_activation/prefix/trailing.rs	unmeasured	AdmissionPrefix	recovery::admission_prefix_model::admission_prefix_readers_agree_with_tlc	-	0	af1349b9f5f9a1a6
 vb_runtime/shard/lifecycle/retry_delay.rs::Shard::handle_retry_timer	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	3e1f9ceee19d52b0
 vb_runtime/shard/lifecycle/retry_delay.rs::Shard::prepare_retry_timer	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	0a24ab10327a3ac9
 vb_runtime/shard/lifecycle/retry_delay_recovery.rs	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	c332a4046d5da190
