@@ -45,7 +45,7 @@ These are separate bounded domains, not a whole-program proof. Check each model'
 | [WaitRecovery](../specs/WaitRecovery.tla) | Three optional reopens, two refusals, queue depth two. Compare 820 observable transitions with the independent wait model. |
 | ShardReservations | Three run IDs and count, cost and step ceilings; 35 projected states. Reinstall local capacity before recovery. Shared quotas and overflow are separate checks. |
 | QueueCrash | Groups of 1, 2, 1 rows; legal prefix lengths 0, 1, 3, 4. One writer, atomic durable commits, at most two crashes. Check limits 1 and 2 before commit, before retirement and after acknowledgement. |
-| RetryJournal / ResumeStateMachine | [5,296 projected appends](../verification/retry-journal.md) against direct and queued writes. Resume permits ten operations; only live retries correspond to the model. Reopen is a separate Rust check. |
+| RetryJournal / ResumeStateMachine | [2,672 projected appends](../verification/retry-journal.md) against direct and queued writes. Resume permits ten operations; only live retries correspond to the model. Reopen is a separate Rust check. |
 | PublicRelease | One candidate, up to two parents, four archives, at most one tag move. Compare 82 decisions with offline Git and archive checks. |
 
 Run `bash scripts/check-runtime-models.sh` to compare TLC exports with the Rust fixtures. ActionBoundary permits two refusals each for scheduling, completion and failure. A refused schedule requires explicit resume. RecoveryReplay uses two keys and at most four entries. Scheduler progress assumes finite arrivals and fair service. None of these checks proves external effects.
