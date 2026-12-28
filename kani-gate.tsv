@@ -87,6 +87,7 @@ vb_core	ids::kani_shard_index_bounds::shard_index_bounded	316.48	no	default
 vb_core	ids::kani_shard_index_bounds::shard_index_cover_boundaries	0.704	no	default
 vb_core	ids::kani_shard_index_bounds::shard_index_u64_max	22.33	no	z3
 vb_core	kani::kani_determinism::harnesses::kani_symbolic_code_consistency	0.463	no	default
+vb_core	kani::kani_determinism::harnesses::kani_symbolic_code_determinism	16.334	no	default
 vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_constructor_consistency	1.144	no	default
 vb_core	kani::kani_diagnostic_constructor::harnesses::kani_diagnostic_no_mismatch	0.749	no	default
 vb_core	kani::kani_is_supported_code::harnesses::kani_is_supported_code_all_constants	964.11	no	default
@@ -105,6 +106,7 @@ vb_core	kani::kani_span_try_new::harnesses::kani_span_new_unchanged	0.034	no	def
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_error_carries_operands	0.044	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_is_empty_consistent	0.066	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_returns_ok_or_err	172.57	no	default
+vb_core	kani::kani_symbolic_code_validation::harnesses::kani_arbitrary_diagnostic_code_agreement	17.927	no	default
 vb_core	kani::kani_symbolic_code_validation::harnesses::kani_arbitrary_symbolic_code_registered	0.632	no	default
 vb_core	kani::kani_symbolic_code_validation::harnesses::kani_from_static_rejects_unknown	0.631	no	default
 vb_core	kani::kani_symbolic_code_validation::harnesses::kani_from_static_validation	0.679	no	default
