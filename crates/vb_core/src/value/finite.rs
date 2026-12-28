@@ -65,3 +65,22 @@ impl<'de> Deserialize<'de> for FiniteF64 {
         })
     }
 }
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn finite_wire_preserves_bits(bits: u64) {
+        for raw in [bits, 0, 1_u64 << 63, f64::INFINITY.to_bits(), f64::NAN.to_bits()] {
+            let finite = (raw >> 52) & 2047 != 2047;
+            let bytes = raw.to_le_bytes();
+            let decoded = postcard::from_bytes::<FiniteF64>(&bytes);
+            proptest::prop_assert_eq!(decoded.is_ok(), finite);
+            let result = FiniteF64::new(f64::from_bits(raw));
+            proptest::prop_assert_eq!(result.is_ok(), finite);
+            if finite {
+                proptest::prop_assert_eq!(decoded?.get().to_bits(), raw);
+                proptest::prop_assert_eq!(postcard::to_allocvec(&result?)?, bytes);
+            }
+        }
+    }
+}
