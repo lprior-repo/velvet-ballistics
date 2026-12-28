@@ -221,3 +221,29 @@ fn recovery_refuses_journaled_self_break_glass_on_low_risk_gate()
     proptest::prop_assert_eq!(err, GateError::ReplaySeparationViolation { gate: 7 });
     Ok(())
 }
+
+#[test]
+fn recovery_refuses_legacy_receipt_whose_approver_changed_after_signing()
+-> proptest::test_runner::TestCaseResult {
+    let gate = gate()?;
+    let opened = gate_opened_event(
+        gate.clone(),
+        0,
+        person("bob")?,
+        vb_storage::EventSeq::new(1),
+    );
+    let mut forged = evaluate_decision(&gate, 0, &person("bob")?, &input(GateDecision::Approve)?)?;
+    forged.approver = Some(person("mallory")?);
+    if let Some(receipt) = forged.receipt.as_mut() {
+        receipt.approver = person("mallory")?;
+    }
+    proptest::prop_assert!(forged.is_structurally_valid());
+    let decision = gate_decision_event(gate.run, vb_storage::EventSeq::new(2), forged);
+    let Err(err) = reconstruct_open_gates(&[opened, decision]) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "a forged legacy receipt closed the gate on recovery",
+        ));
+    };
+    proptest::prop_assert_eq!(err, GateError::ReplayReceiptMismatch);
+    Ok(())
+}

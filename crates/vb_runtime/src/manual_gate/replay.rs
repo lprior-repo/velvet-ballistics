@@ -1,5 +1,6 @@
 use super::bound_open::check_recorded_separation;
 use super::errors::GateError;
+use super::receipt::verify_receipt;
 use crate::shard::types::OpenGate;
 use indexmap::IndexMap;
 use vb_core::ids::RunId;
@@ -178,6 +179,11 @@ fn apply_recovery_decision(
             record.outcome,
             record.approver.as_ref(),
         )?;
+        if let Some(receipt) = &record.receipt
+            && !verify_receipt(receipt, &existing.gate)?
+        {
+            return Err(GateError::ReplayReceiptMismatch);
+        }
     }
     match record.outcome {
         GateOutcome::Approved
