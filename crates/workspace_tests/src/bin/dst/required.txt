@@ -266,3 +266,4 @@ runtime::tests::scenarios::empty_terminal::empty_terminal_replays_tlc_commits
 runtime::registered_executor::gate_authority::pending_replay::pending_ticket_replays_tlc_scan
 ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries
 ipc_serve::tests::prepare_runtime::prepare_runtime_replays_tlc_names
+shard::secrets::replay::secret_frame_replays_tlc_rows

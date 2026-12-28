@@ -20,7 +20,7 @@ vb_storage/verification/	excluded	-	-	verification harness, proof kernel or test
 vb_http/local_conformance	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	15	8d0029de67b29e5c
 vb_storage/executor/conformance.rs	excluded	-	-	verification harness, proof kernel or test support compiled into the crate	1	745fdd27f575f8bb
 velvet_ballistics/naming_scan/	excluded	-	-	repository tooling outside the workflow runtime	8	c9cf820292072d1a
-vb_core/engine/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	50	ca432c3a81d47e83
+vb_core/engine/expr_eval/	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	23	5e1885d52a37821e
 vb_core/engine/choose.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	f3167391f13d5708
 vb_core/engine/node_helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges	-	5	629b7e33f3511886
 vb_core/engine/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	4	f8bcb06e12e1a51e
@@ -89,7 +89,6 @@ vb_core/replay/step/types.rs::ReplayCollectStates::upsert	bound	ReplayHistory	re
 vb_core/replay/suspension.rs::apply	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	085ca78bb3944391
 vb_core/replay/suspension.rs::apply_failure	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	94fbce5f4c2b54a4
 vb_core/replay/suspension.rs::complete_suspension	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	875bcdb72ad65ec9
-vb_core/value_store/	uncovered	-	-	the replay that this row used to name, frame::tests_and_verification::tests::frame_accounting_replays_tlc_edges, was measured and never enters these functions	19	9bc8198b5ad4021a
 vb_http/decode/	excluded	-	-	decode_integer_field uses only local JSON stack, cursor, number and string scratch, node budget and selected field; no run state	19	9474b50400b35f08
 vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	1	a6cd7c77c9cb147e
 vb_ipc/client/	excluded	-	-	recv_response and bounded header/payload reads decode replies into caller-local buffers only; sends have individual Ask bindings	3	32138c51fa6ffe85
@@ -133,7 +132,7 @@ vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCall
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	686baae94c400221
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	26854e1d0569db9c
 vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	29	8467be0d76da75a8
-vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
+vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	9103fe4df3094ec3
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	2	c0951450d887d2d4
 vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	8	86ada3cd195fc61a
@@ -152,7 +151,6 @@ vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests
 vb_storage/public_api.rs	uncovered	-	-	no model of snapshot, blob or direct writes: the recovery replay only reads events	1	94389d8560e92de1
 vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	10	943a15e80fc0afc3
 vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	5	5e8018a83c7a6a2c
-vb_expr/expr_eval/	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	39	3e78c2e3cd7a19a3
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
@@ -840,3 +838,46 @@ vb_ipc/frame.rs::write_frame	bound	ConnectionLifecycle	server::connection_policy
 vb_ipc/server/reactor.rs::IpcServer::admit_client	bound	ClientAdmission	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	7bbe902e3a819c77
 vb_ipc/server/reactor.rs::IpcServer::wait_for_events	excluded	-	-	poll and interrupt reset touch only the mio event scratch buffer; record_events applies readiness under ReactorLifecycle	1	cee9fe310ea01293
 vb_ipc/ingress.rs::submit_to_sender	bound	MemoryIngress	ingress::model::memory_ingress_replays_tlc_edges	-	1	10353629db8c591a
+vb_runtime/shard/secrets.rs::Shard::initialize_secret_frame	bound	SecretFrame	shard::secrets::replay::secret_frame_replays_tlc_rows	-	1	28a9c0ebc23ded18
+vb_runtime/shard/secrets.rs::Shard::set_available_secret_names	excluded	-	-	Startup name configuration only. SecretFrame checks the resulting availability before writes.	1	8f8ba276c59b9daa
+vb_core/value_store/insert.rs::ValueStore::insert_symbol	bound	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	1	71197a5832105911
+vb_core/value_store/insert.rs::ValueStore::insert_list	bound	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	1	851d588682f81a9b
+vb_core/value_store/insert.rs::ValueStore::insert_list_with_taint	bound	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	1	23bfe1ba4991a460
+vb_core/value_store/insert.rs::ValueStore::insert_object	bound	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	1	81ba1fe18c835157
+vb_core/value_store/insert.rs::ValueStore::insert_blob	bound	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	1	fa71f2a7b65ff447
+vb_core/engine/expr_eval/ops.rs::eval_collection_operator	excluded	-	-	Dispatch only. ValueLedger.Insert covers collection writes in callees.	1	be5d46677e33cf26
+vb_core/engine/expr_eval/ops_text_list.rs::eval_append	excluded	-	-	No independent transition: local stack and buffers only. ValueLedger.Insert covers insert_list_with_taint.	1	8e35eddbd6502a1b
+vb_core/engine/expr_eval/accessors.rs::eval_accessor_inner	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	c4ddaf902940906e
+vb_core/engine/expr_eval/accessors.rs::eval_accessor_program	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	93171606b4f8240d
+vb_core/engine/expr_eval/accessors.rs::eval_accessor_with_store	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	5b6c2a958fd3c3d0
+vb_core/engine/expr_eval/accessors.rs::eval_accessor_with_taint_inner	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	920184ec78fb1fb5
+vb_core/engine/expr_eval/accessors.rs::eval_load_accessor	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	876248858c5d2303
+vb_core/engine/expr_eval/ops.rs::eval_bool_pair	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	ccdf993189a63c65
+vb_core/engine/expr_eval/ops.rs::eval_eq	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	5d0d6a94d7022b50
+vb_core/engine/expr_eval/ops.rs::eval_exists	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	1c45e747ddfd8526
+vb_core/engine/expr_eval/ops.rs::eval_merge	excluded	-	-	No independent transition: local stack and buffers only. ValueLedger.Insert covers insert_object.	1	a187e2692ba7eeba
+vb_core/engine/expr_eval/ops.rs::eval_merge_insert_and_push	excluded	-	-	No independent transition: local stack and buffers only. ValueLedger.Insert covers insert_object.	1	dbd4d5fba4fb96a4
+vb_core/engine/expr_eval/ops.rs::eval_not	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	60684b2f0ca4ed4b
+vb_core/engine/expr_eval/ops.rs::eval_numeric_cmp	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	e6bb1c4bee0d80e6
+vb_core/engine/expr_eval/ops_text_list.rs::append_if_to_store	excluded	-	-	No independent transition: local stack and buffers only. ValueLedger.Insert covers insert_list_with_taint.	1	e2dc099b2ce2ba5d
+vb_core/engine/expr_eval/ops_text_list.rs::append_if_values	excluded	-	-	No independent transition: local stack and buffers only. ValueLedger.Insert covers insert_list_with_taint.	1	2f3c9a874d4d900c
+vb_core/engine/expr_eval/ops_text_list.rs::eval_append_if	excluded	-	-	No independent transition: local stack and buffers only. ValueLedger.Insert covers insert_list_with_taint.	1	760b0ac2af610cdd
+vb_core/engine/expr_eval/ops_text_list.rs::eval_contains	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	272d94c10ce89044
+vb_core/engine/expr_eval/ops_text_list.rs::eval_count	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	e5adcd997ef2e9a6
+vb_core/engine/expr_eval/ops_text_list.rs::eval_empty	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	82b43838671f21f0
+vb_core/engine/expr_eval/ops_text_list.rs::eval_ends_with	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	251315dd8fad317b
+vb_core/engine/expr_eval/ops_text_list.rs::eval_has	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	8e70e225091b8e23
+vb_core/engine/expr_eval/ops_text_list.rs::eval_length	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	3da5d914a0fb3a2e
+vb_core/engine/expr_eval/ops_text_list.rs::eval_starts_with	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	2d5cee3ea8f70d13
+vb_core/engine/expr_eval/ops_text_list.rs::eval_sum	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	de4a502c8137e0e9
+vb_core/engine/expr_eval/ops_text_list.rs::eval_unique	excluded	-	-	No independent transition: local stack and buffers only. ValueLedger.Insert covers insert_list_with_taint.	1	be088c6620c348ad
+vb_core/engine/expr_eval/stack.rs::ExprStack::join_operand_taint	excluded	-	-	Only expression-local operands, accessor reads and taint scratch. ScalarDrive checks publication.	1	45e9f2b46fea16e5
+vb_core/value_store/transport/budget.rs	excluded	-	-	Preflight cursor and decoding work budget only. No run store is restored during scanning.	2	4fe7d271e2ac904f
+vb_core/value_store/transport/cursor.rs	excluded	-	-	Preflight cursor and decoding work budget only. No run store is restored during scanning.	6	2c17ab03bdd5ab82
+vb_core/value_store/transport/scan.rs	excluded	-	-	Preflight cursor and decoding work budget only. No run store is restored during scanning.	6	aab40ccf80386488
+vb_expr/expr_eval/environment.rs	excluded	-	-	Evaluator-local stack, operands and taint only. ValueLedger.Insert covers delegated list and object writes.	2	41b341a51ba181db
+vb_expr/expr_eval/evaluate.rs	excluded	-	-	Evaluator-local stack, operands and taint only. ValueLedger.Insert covers delegated list and object writes.	9	7f1689a9790e837b
+vb_expr/expr_eval/helper_store.rs	excluded	-	-	Helper dispatch and temporary operands only. Public eval_helper_with_store is called by vb_f3_helper_domains. ValueLedger.Insert covers delegated writes.	5	76e816ece67eb700
+vb_expr/expr_eval/helper_store_lists.rs	excluded	-	-	Local list construction only. The sole arena transition is ValueLedger.Insert via insert_list_with_taint.	4	b7d231e2188c85b2
+vb_expr/expr_eval/helper_store_values.rs	excluded	-	-	Reads and local computations. Only Merge delegates a write to insert_object covered by ValueLedger.Insert.	10	1c8f90e60f5d6dc8
+vb_expr/expr_eval/vm_stack.rs	excluded	-	-	Evaluator-local stack, operands and taint only. ValueLedger.Insert covers delegated list and object writes.	9	f8050731495d0608

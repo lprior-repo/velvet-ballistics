@@ -62,6 +62,7 @@ RunIsolation	Send
 RunLifetime	Tick
 RunSlots	CheckOut
 ScalarDrive	Transition
+SecretFrame	SecretRequirementSlot
 ServeTurn	ServeTurn
 ShardOwnership	AssignShard
 ShardScheduler	NormalTick

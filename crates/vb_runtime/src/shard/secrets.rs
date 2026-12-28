@@ -238,3 +238,7 @@ fn append_secret_requirements(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "secret_frame_replay.rs"]
+mod replay;

@@ -658,4 +658,10 @@ shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes
 shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::restore_run_state_after_drive_failure
 shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	vb_runtime/shard/impl_parts/chunk_001/run_state.rs::Shard::runtime_state_remove
 shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_kill
+shard::secrets::replay::secret_frame_replays_tlc_rows	vb_runtime/shard/secrets.rs::Shard::initialize_secret_frame
+shard::value_reservation::tests::value_ledger_replays_tlc_rows	vb_core/value_store/insert.rs::ValueStore::insert_blob
+shard::value_reservation::tests::value_ledger_replays_tlc_rows	vb_core/value_store/insert.rs::ValueStore::insert_list
+shard::value_reservation::tests::value_ledger_replays_tlc_rows	vb_core/value_store/insert.rs::ValueStore::insert_list_with_taint
+shard::value_reservation::tests::value_ledger_replays_tlc_rows	vb_core/value_store/insert.rs::ValueStore::insert_object
+shard::value_reservation::tests::value_ledger_replays_tlc_rows	vb_core/value_store/insert.rs::ValueStore::insert_symbol
 transport::body_model::http_body_replays_tlc_completions	vb_http/transport/body.rs::Body::complete

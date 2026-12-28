@@ -66,6 +66,11 @@ SPECIFICATION Spec
 INVARIANT TypeOK Stock Ownership Counts
 CFG
 
+check_model SecretFrame 96 64 vb_runtime/tests/fixtures/secret_frame.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK PresenceFirst ExactBinding StopAtConflict
+CFG
+
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -731,6 +736,7 @@ INVARIANT MemoryFits
 INVARIANT NoneLost
 INVARIANT NothingLeaks
 PROPERTY FailsAlone
+PROPERTY InsertAccounting
 PROPERTY Progress
 CFG
 
@@ -996,6 +1002,15 @@ check_mutant ClientAdmission TokenOrder 'poll failure refunds the consumed token
     '/advanced.* = IF/s/fault = "Overflow"/fault # "Ok"/'
 check_mutant ConnectionLifecycle AskPending 'one frame marks every peer pending' \
     's/asked EXCEPT !\[p\] = TRUE/q \\in Peers |-> TRUE/'
+check_mutant ValueLedger InsertAccounting 'a stored entry is charged one unit regardless of size' \
+    's/@ + size/@ + 1/'
+check_mutant SecretFrame PresenceFirst 'missing second name still initializes inputs' \
+    's/start == availability = "Present"/start == TRUE/'
+check_mutant SecretFrame ExactBinding 'new second binding loses its secret taint' \
+    's/THEN "Secret" ELSE b/THEN "Clean" ELSE b/'
+check_mutant SecretFrame StopAtConflict 'overwrite a conflicting second input' \
+    's/proceed \/\\ b = "Empty"/proceed/'
+
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
