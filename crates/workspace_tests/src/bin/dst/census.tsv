@@ -82,9 +82,9 @@ vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::owne
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	4	7d457c9d08cb0f5d
 vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	61	df21ec910a74b37f
-vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	5e5614b6cd1e3d5e
-vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	326a5e33857d223e
-vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	24f80082a7f1e7b7
+vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	5e5614b6cd1e3d5e
+vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	326a5e33857d223e
+vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	6ef08bec642b50a4
@@ -101,7 +101,7 @@ vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_rep
 vb_storage/keys/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	1	1992f5b385c1e76b
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
-vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	a4ea8ed91868cc75
+vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	3	8312e61b769d99df
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
 vb_storage/process_lock.rs	uncovered	-	-	no model: QueueCrash has no lock or lease	1	62e4292712959ebc
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
@@ -346,6 +346,8 @@ vb_storage/journal/append/ops.rs::FjallJournal::append_runtime_admission_batch	u
 vb_storage/journal/append/ops.rs::FjallJournal::append_strict	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	848f87eaefdc756f
 vb_storage/journal/append/ops.rs::FjallJournal::append_strict_batch	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	059d722ccb51b2a6
 vb_storage/journal/artifact_acceptance.rs::commit_batch	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	221271e2bcca12b9
+vb_storage/disk.rs::Disk::commit_synced	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	ca2588a34ac2cc85
+vb_storage/disk.rs::Disk::sync	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	bbe07c8f6ab38c5b
 vb_storage/journal/artifact_acceptance.rs::issue_artifact	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	c5bd33b3f1aea4a3
 vb_storage/queue/writer/stage.rs::stage_queued_input_row	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	2e77b77d8a5ce8fa
 vb_storage/queue/writer/stage.rs::stage_queued_inputs	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	d3317b15b4004da8
