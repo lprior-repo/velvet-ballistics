@@ -1,25 +1,25 @@
 # Kani 0.69.0 migration progress
 
-Base `0f11e5058` · branch `slice/kani-all` · **incomplete**
+Base `0f11e5058` · synced with main `66c1cd0f9` · branch `slice/kani-all` · **incomplete**
 
 The ledger has 817 rows including standalone sources, macro cases, test-only declarations and retired checks. This is broader than the original estimate of 681. A declaration alone does not establish crate linkage or verification.
 
 | Result | Count |
 |---|---:|
-| pass | 543 |
+| pass | 540 |
 | fail | 0 |
-| timeout | 186 |
-| out of memory | 17 |
+| timeout | 183 |
+| out of memory | 16 |
 | crash 5101 | 0 |
 | does not compile | 0 |
-| deleted | 71 |
+| deleted | 78 |
 | not run | 0 |
 
-The manifest currently lists 23 fast and 520 nightly proofs. First runs use 600 seconds. Extended retries and the nightly gate allow 1,800 seconds. Rows marked z3 require Z3 on PATH (tested with z3-solver 5.5.0.0). Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
+The manifest currently lists 23 fast and 517 nightly proofs. First runs use 600 seconds. Extended retries and the nightly gate allow 1,800 seconds. Rows marked z3 require Z3 on PATH (tested with z3-solver 5.5.0.0). Times include compilation and Cargo lock waits. Memory is peak child RSS in MiB. Timeout RSS is omitted because the wrapper can miss killed descendants. Earlier compilation errors remain recorded until the same selector is rerun. Mutation notes identify shared production-function witnesses.
 
-**Stop condition.** The disabled `kani_output_size_bounded` required at most 8,192 compact JSON bytes. Production `agent_context::build("0.1.0")` yields 8,638, an empty version 8,633 and 64 NULs 9,017. The production contract requests bounded output but no independent 8 KiB specification was located. Confirm whether that ceiling is current. Reproduce with `cargo test --locked -p velvet-ballistics --lib agent_context_output_size_bounded`. This is a failing Rust regression, excluded from Kani verdicts. No production fix. Verification resumed at the user’s request.
+**CLI regression fixed with approval.** The disabled 8,192-byte assertion exposed 8,638 compact bytes for version `0.1.0` and 9,017 for 64 NULs. Shorter command summaries and compact stdout preserve the schema. The full CLI line now uses 7,798 bytes, or 8,177 with maximal escaping. All 202 filtered agent-context tests passed, including the envelope and snapshot. The post-sync proof reruns are ongoing. Totals include historical single-selector evidence.
 
-**Retirements.** Six detached step fixtures and five decision-table files duplicated linked checks. Eleven runtime proofs duplicated checks, used invalid admission evidence, simulated storage failures or checked trait bounds tautologically. Decision proofs, real Fjall tests or compile-time checks replaced them. Eleven storage deletions tested local arithmetic, casts, hypothetical counters or constant guard ordering. Five workspace checks searched source text and one checked synthetic error codes. Six standalone skip templates, six local admission models and one constant-only collect check were also retired. One digest proof assumed the inequality it asserted. The TSV records individual reasons.
+**Retirements.** Main removed seven proofs with the unused partition module. Six detached step fixtures and five decision-table files duplicated linked checks. Eleven runtime proofs duplicated checks, used invalid admission evidence, simulated storage failures or checked trait bounds tautologically. Decision proofs, real Fjall tests or compile-time checks replaced them. Eleven storage deletions tested local arithmetic, casts, hypothetical counters or constant guard ordering. Five workspace checks searched source text and one checked synthetic error codes. Six standalone skip templates, six local admission models and one constant-only collect check were also retired. One digest proof assumed the inequality it asserted. The TSV records individual reasons.
 
 **Solver limits.** Both protected taint accessor runs exhausted memory in propositional reduction on a 16 GiB shared runner. Both Z3 retries timed out after 1,800 seconds. Kani checks intermediate NaNs before the evaluator rejects floating zero divided by zero. The gate therefore runs all nine integer and signed-zero pairs in Rust alongside the symbolic operand proofs. The four filtered Rust tests passed. CBMC aborted with Z3 on the mixed cases, which passed with the default solver.
 
