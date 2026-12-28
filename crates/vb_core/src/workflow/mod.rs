@@ -84,6 +84,7 @@ pub use input_slot::{
 
 mod lane_order;
 mod peak_policy;
+mod loop_policy;
 mod lifecycle;
 mod lifecycle_policy;
 pub use lifecycle::{LifecycleCommand, LifecycleState, RunState, check_lifecycle_transition};

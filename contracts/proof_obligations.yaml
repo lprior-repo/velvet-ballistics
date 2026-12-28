@@ -1164,6 +1164,11 @@ verus_registry:
     verus: verification/verus/workflow_peaks.rs
     production: crates/vb_core/src/workflow/peak_policy.rs
 
+  - id: PO-VERUS-220
+    description: "Matched repeat checks cannot alias an endpoint and nonterminal error exits cannot reenter as handlers"
+    verus: verification/verus/workflow_loops.rs
+    production: crates/vb_core/src/workflow/loop_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs

@@ -56,3 +56,5 @@ mod lane_order;
 mod input_bounds;
 #[path = "../../crates/vb_core/src/workflow/peak_policy.rs"]
 mod peak_policy;
+#[path = "../../crates/vb_core/src/workflow/loop_policy.rs"]
+mod loop_policy;
