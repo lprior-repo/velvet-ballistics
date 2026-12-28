@@ -100,7 +100,7 @@ vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_rep
 vb_storage/keys/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	1	1992f5b385c1e76b
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
-vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	3	8312e61b769d99df
+vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	a4ea8ed91868cc75
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
 vb_storage/process_lock.rs	uncovered	-	-	no model: QueueCrash has no lock or lease	1	62e4292712959ebc
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
@@ -123,7 +123,6 @@ vb_storage/blobs.rs	uncovered	-	-	no model: a direct write of one keyspace	2	d12
 vb_storage/headers.rs	uncovered	-	-	no model: a direct write of one keyspace	1	9a65d424a87a4236
 vb_storage/indexes.rs	uncovered	-	-	no model: a direct write of one keyspace	2	1699190fb661308b
 vb_storage/snapshots.rs	uncovered	-	-	no model: a direct write of one keyspace	1	14ba7cbd10f006db
-velvet_ballistics/commands_ai_context.rs	excluded	-	-	terminal and pipe output with no state transition	0	af1349b9f5f9a1a6
 velvet_ballistics/deliver_sink.rs	excluded	-	-	terminal and pipe output with no state transition	1	784ad46d3d6bff76
 velvet_ballistics/io_helpers.rs	excluded	-	-	terminal and pipe output with no state transition	4	c597c912c5ab583d
 velvet_ballistics/output.rs	excluded	-	-	terminal and pipe output with no state transition	4	ad76afa9add326c1

@@ -4,11 +4,13 @@
 use syn::{FnArg, Signature, Type, TypePath};
 
 /// Calls that change something whoever holds the value.
-const SHARED_WRITES: [&str; 15] = [
+const SHARED_WRITES: [&str; 17] = [
     ". lock (",
     ". try_lock (",
     ". commit (",
     ". commit_locked (",
+    ". commit_synced (",
+    "disk . sync (",
     ". persist (",
     ". store (",
     ". swap (",

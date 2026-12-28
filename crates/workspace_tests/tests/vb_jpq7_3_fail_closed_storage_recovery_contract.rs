@@ -11,6 +11,7 @@ use vb_storage::{
 
 const JOURNAL_REPLAY_SOURCE: &str = include_str!("../../vb_storage/src/journal/replay.rs");
 const JOURNAL_CORE_SOURCE: &str = include_str!("../../vb_storage/src/journal/core.rs");
+const DISK_SOURCE: &str = include_str!("../../vb_storage/src/disk.rs");
 const JOURNAL_APPEND_SOURCE: &str = include_str!("../../vb_storage/src/journal/append.rs");
 const JOURNAL_SOURCE: &str = include_str!("../../vb_storage/src/journal/source.rs");
 const HYDRATE_SUPPORT_SOURCE: &str =
@@ -313,7 +314,8 @@ fn given_journal_shutdown_when_durability_barrier_fails_then_drop_does_not_disca
 -> Result<(), String> {
     let explicit_persist_result_api = JOURNAL_APPEND_SOURCE
         .contains("pub fn persist_strict(&self) -> Result<(), JournalError>")
-        && JOURNAL_APPEND_SOURCE.contains("self.database.persist(fjall::PersistMode::SyncAll)?;")
+        && JOURNAL_APPEND_SOURCE.contains("self.disk.sync(&self.database)?;")
+        && DISK_SOURCE.contains("database.persist(PersistMode::SyncAll)?;")
         && JOURNAL_APPEND_SOURCE.contains("Ok(())");
 
     let drop_discards_persist_error = JOURNAL_CORE_SOURCE.contains("impl Drop for FjallJournal")
