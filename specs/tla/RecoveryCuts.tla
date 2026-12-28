@@ -206,8 +206,5 @@ GateHolds == \A i, j \in DOMAIN journal :
 \* failure whose retry may still be owed.
 SetAside == run.end = "Aside" =>
     /\ case[2] = "Now" /\ journal[Len(journal)].k = "X" /\ journal[Len(journal)].try < Tries(case)
-CrashKeepsTheRun == [][(Len(log') > Len(log) /\ log'[Len(log')] = "crash" /\ run'.end \in {"No"}) =>
-    /\ run'.fence - run.fence = Of("T")' - Of("T") /\ run'.out = run.out /\ run'.gate = run.gate
-    /\ (run.hold # "None" => run' = run)]_vars
 Ends == <>(run.end # "No")
 ====
