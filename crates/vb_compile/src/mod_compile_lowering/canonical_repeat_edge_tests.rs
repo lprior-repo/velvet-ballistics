@@ -78,7 +78,7 @@ fn repeat_under_for_each_keeps_its_routes() -> Result<(), String> {
     let text = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 4}}\nsteps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: outer\n    for_each:\n      input: '$input.items'\n      variable: entry\n      steps:\n        - id: inner\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: tick\n                set: {{output: ticked, value: '$entry'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
-    assert_eq!(check_repeats(&compile(&text)?)?.len(), 1);
+    assert_eq!(check_repeats(&compile(&text)?)?, [2]);
     Ok(())
 }
 
@@ -87,7 +87,7 @@ fn repeat_under_collect_keeps_its_routes() -> Result<(), String> {
     let text = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 4}}\nsteps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: outer\n    collect:\n      source: '$input.items'\n      variable: entry\n      pages: 2\n      steps:\n        - id: inner\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: tick\n                set: {{output: ticked, value: '$entry'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
-    assert_eq!(check_repeats(&compile(&text)?)?.len(), 1);
+    assert_eq!(check_repeats(&compile(&text)?)?, [1]);
     Ok(())
 }
 
