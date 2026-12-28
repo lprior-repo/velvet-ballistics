@@ -1,16 +1,15 @@
 
 impl Shard {
     pub(crate) fn open_gate_for(&self, run: RunId) -> Option<GateId> {
-        self.open_gates
+        let legacy = self.open_gates
             .values()
             .find(|open| open.gate.run == run)
-            .map(|open| open.gate.id)
-            .or_else(|| {
-                self.bound_open_gates
+            .map(|open| open.gate.id.get());
+        let bound = self.bound_open_gates
                     .values()
                     .find(|open| open.gate.gate.run == run)
-                    .map(|open| open.gate.gate.id)
-            })
+                    .map(|open| open.gate.gate.id.get());
+        crate::shard::open_gate_for_kernel::open_gate_for(legacy, bound).map(GateId::new)
     }
 
     pub(crate) fn open_gate_count(&self, run: RunId) -> u64 {
