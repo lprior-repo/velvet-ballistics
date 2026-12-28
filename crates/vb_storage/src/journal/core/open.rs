@@ -72,6 +72,7 @@ impl FjallJournal {
             crate::types::keyspace_options_for(KeyspaceProfile::Hot)
         })?;
         Ok(Self {
+            disk: crate::disk::Disk::new(path_ref),
             database,
             workflow_source,
             compiled_ir,

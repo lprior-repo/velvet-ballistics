@@ -13,6 +13,7 @@ use crate::RuntimeResult;
 use crate::journal::{
     QueuedStorageRuntimeJournal, RuntimeJournal, StorageRuntimeJournal, VolatileRuntimeJournal,
 };
+use crate::runtime::Runtime;
 use crate::runtime::tlc_paths::{Check, replay};
 use crate::shard::types::RuntimeState;
 
@@ -82,6 +83,12 @@ fn shard(journal: &SharedRuntimeJournal, run: RunId) -> Check<Shard> {
     Ok(shard)
 }
 
+fn queued(db: &Arc<FjallJournal>) -> Check<(Kind, SharedRuntimeJournal)> {
+    let queue = Arc::new(JournalWriterQueue::new(4, 1, StorageLimits::DEFAULT)?);
+    let journal = QueuedStorageRuntimeJournal::shared_journaled(db.clone(), queue.clone());
+    Ok((Kind::Queue(queue), journal))
+}
+
 fn open<'a>(db: &'a Arc<FjallJournal>, run: RunId, kind: &str) -> Check<Server<'a>> {
     let four = NonZeroUsize::new(4).ok_or("capacity")?;
     let (kind, journal): (Kind, SharedRuntimeJournal) = match kind {
@@ -89,12 +96,7 @@ fn open<'a>(db: &'a Arc<FjallJournal>, run: RunId, kind: &str) -> Check<Server<'
             let memory = Arc::new(VolatileRuntimeJournal::with_capacity(four));
             (Kind::Memory(memory.clone()), memory)
         }
-        "queued" => {
-            let limits = StorageLimits::DEFAULT;
-            let queue = Arc::new(JournalWriterQueue::new(four.get(), 1, limits)?);
-            let journal = QueuedStorageRuntimeJournal::shared_journaled(db.clone(), queue.clone());
-            (Kind::Queue(queue), journal)
-        }
+        "queued" => queued(db)?,
         "journaled" => (
             Kind::File,
             StorageRuntimeJournal::shared_journaled(db.clone()),
@@ -113,20 +115,32 @@ fn open<'a>(db: &'a Arc<FjallJournal>, run: RunId, kind: &str) -> Check<Server<'
     })
 }
 
+/// The attempt and the size of each stored row, which have to follow each other without a gap.
+fn stored(server: &Server<'_>, events: &[JournalEvent]) -> Check<Vec<(u16, u64)>> {
+    let priced = events.iter().zip(0_u64..).map(|(event, at)| {
+        let attempt = match event {
+            JournalEvent::WaitResolvedEvent {
+                attempt,
+                step: StepIdx::ZERO,
+                ..
+            } => *attempt,
+            JournalEvent::RunAccepted { .. } | JournalEvent::RunAdmissionBudget { .. }
+                if server.admitted && at < 2 =>
+            {
+                1
+            }
+            other => return Err(format!("row {other:?}").into()),
+        };
+        assert_eq!((event.run_id(), event.seq().get()), (server.run, at));
+        Ok((attempt, crate::journal::storage_event_bytes(event)?))
+    });
+    priced.collect()
+}
+
 /// The attempt of every row that the journal holds, and what each of them costs.
 fn rows(server: &Server<'_>) -> Check<Vec<(u16, u64)>> {
     let run = server.run;
-    let priced = |count: usize| -> Check<Vec<(u16, u64)>> {
-        (0_u64..)
-            .take(count)
-            .map(|seq| {
-                let journal = server.journal.as_ref();
-                let bytes =
-                    crate::journal::charged_batch_bytes(journal, &[row(run)], EventSeq::new(seq))?;
-                Ok((1, bytes))
-            })
-            .collect()
-    };
+    let on_disk = server.db.events_for_run_full(run)?;
     match &server.kind {
         Kind::Memory(memory) => {
             memory.probe()?;
@@ -134,32 +148,27 @@ fn rows(server: &Server<'_>) -> Check<Vec<(u16, u64)>> {
             let admitted = usize::from(server.admitted) * 2;
             assert_eq!(events.get(..admitted), Some(&admission(run)?.0[..admitted]));
             assert!(events[admitted..].iter().all(|event| *event == row(run)));
-            priced(events.len())
+            assert_eq!(on_disk, []);
+            let journal = server.journal.as_ref();
+            let priced = (0_u64..).take(events.len()).map(|seq| {
+                let seq = EventSeq::new(seq);
+                Ok((
+                    1,
+                    crate::journal::charged_batch_bytes(journal, &[row(run)], seq)?,
+                ))
+            });
+            priced.collect()
         }
         Kind::Queue(queue) => {
-            let count = queue.pending_profile_counts()?.journaled;
-            let last = count.checked_sub(1).map(|at| EventSeq::new(at as u64));
+            let waiting = queue.pending_events()?;
+            let last = waiting.last().map(JournalEvent::seq);
             assert_eq!(server.journal.pending_high_water_for_run(run)?, last);
-            assert_eq!(server.journal.batch_room()?, Some(4 - count));
-            priced(count)
+            assert_eq!(server.journal.batch_room()?, Some(4 - waiting.len()));
+            stored(server, &[on_disk, waiting].concat())
         }
         Kind::File => {
             assert_eq!(server.db.run_inputs(run)?.is_some(), server.admitted);
-            let events = server.db.events_for_run_full(run)?;
-            let priced = events.iter().zip(0_u64..).map(|(event, at)| {
-                let attempt = match event {
-                    JournalEvent::WaitResolvedEvent { attempt, .. } => *attempt,
-                    JournalEvent::RunAccepted { .. } | JournalEvent::RunAdmissionBudget { .. }
-                        if server.admitted && at < 2 =>
-                    {
-                        1
-                    }
-                    other => return Err(format!("row {other:?}").into()),
-                };
-                assert_eq!(event.seq().get(), at);
-                Ok((attempt, crate::journal::storage_event_bytes(event)?))
-            });
-            priced.collect()
+            stored(server, &on_disk)
         }
     }
 }
@@ -176,9 +185,21 @@ fn command(shard: &mut Shard, run: RunId, room: u64) -> RuntimeResult<Option<()>
     Ok((!over).then_some(()))
 }
 
-fn serve(shard: &mut Shard, run: RunId, stored: usize, op: &str) -> RuntimeResult<Option<()>> {
+/// Tells a new shard the place and the attempt that recovery reads from the disk.
+fn seed(server: &mut Server<'_>) -> RuntimeResult<()> {
+    let run = server.run;
+    let events = server.db.events_for_run_full(run)?;
+    let attempt = crate::recovery::current_run_attempt(&events);
+    let attempt = NonZeroU16::new(attempt).ok_or(RuntimeError::RunNotFound)?;
+    server
+        .shard
+        .seed_journal_sequence(run, Runtime::place_behind(&events)?)?;
+    server.shard.publish_journal_attempt(run, attempt);
+    Ok(())
+}
+
+fn serve(shard: &mut Shard, run: RunId, op: &str) -> RuntimeResult<Option<()>> {
     let other = RunId::new(u64::MAX - 1);
-    let next = EventSeq::new(stored as u64);
     let second = NonZeroU16::new(2).unwrap_or(NonZeroU16::MIN);
     match op {
         "one" => shard.append_journal_event(row(run)),
@@ -188,10 +209,7 @@ fn serve(shard: &mut Shard, run: RunId, stored: usize, op: &str) -> RuntimeResul
         "record" => shard.record_command_journal_events(run, [row(run), row(run)]),
         "command" => return command(shard, run, u64::MAX),
         "command-over" => return command(shard, run, 1),
-        "seed" => shard.seed_journal_sequence(run, next),
-        "seed2" => shard
-            .seed_journal_sequence(run, next)
-            .map(|()| shard.publish_journal_attempt(run, second)),
+
         "attempt" => {
             shard.publish_journal_attempt(run, second);
             Ok(())
@@ -226,7 +244,17 @@ fn step<'a>(mut server: Server<'a>, op: &str) -> Check<(Server<'a>, String)> {
             server = open(server.db, run, op)?;
             "Ok"
         }
+        "seed" => reply(seed(&mut server).map(Some))?,
+        "flush" => {
+            server.journal.write_out_queued()?;
+            "Ok"
+        }
         "restart" => {
+            // The queue dies with its server.
+            if matches!(server.kind, Kind::Queue(_)) {
+                (server.kind, server.journal) = queued(server.db)?;
+                server.admitted &= server.db.run_inputs(run)?.is_some();
+            }
             server.shard = shard(&server.journal, run)?;
             server.charged.clear();
             "Ok"
@@ -242,7 +270,7 @@ fn step<'a>(mut server: Server<'a>, op: &str) -> Check<(Server<'a>, String)> {
             server.admitted = true;
             reply
         }
-        _ => reply(serve(&mut server.shard, run, before, op))?,
+        _ => reply(serve(&mut server.shard, run, op))?,
     };
     let rows = rows(&server)?;
     if matches!(op, "command" | "record") {
@@ -256,19 +284,28 @@ fn step<'a>(mut server: Server<'a>, op: &str) -> Check<(Server<'a>, String)> {
         .map(|(attempt, _)| attempt.to_string())
         .collect();
     let cursor = server.shard.journal_sequence_for(run).get();
-    let seen = format!("{reply}|{attempts}|{cursor}|{}", server.charged.len());
+    let safe = match server.db.unsynced_bytes()? {
+        0 => "synced",
+        _ => "loose",
+    };
+    let charged = server.charged.len();
+    let seen = format!("{reply}|{attempts}|{cursor}|{charged}|{safe}");
     Ok((server, seen))
 }
 
 #[test]
 fn journal_cursor_replays_every_tlc_path() -> Check {
     // The model has no observation for the journal that a path starts with.
-    let begun = ["memory", "queued", "journaled", "strict"].map(|kind| format!("{kind}|Ok||0|0\n"));
+    let begun = ["memory", "queued", "journaled", "strict"].map(|kind| format!("{kind}|Ok||0|0|synced\n"));
     let rows = begun.concat() + include_str!("../../../tests/fixtures/journal_cursor.txt");
     let dir = tempfile::tempdir()?;
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
     let run = Cell::new(1);
-    let start = || open(&db, RunId::new(run.replace(run.get() + 1)), "memory");
-    assert_eq!(replay(&rows, start, step)?, 1354);
+    let start = || {
+        // What the paths before this one left behind is none of this one's rows.
+        db.persist_strict()?;
+        open(&db, RunId::new(run.replace(run.get() + 1)), "memory")
+    };
+    assert_eq!(replay(&rows, start, step)?, 3710);
     Ok(())
 }

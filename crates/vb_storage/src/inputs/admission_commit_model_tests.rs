@@ -3,7 +3,7 @@
 //! the first batch that is gone. The other paths share one database.
 
 use super::atomic_admission_review_tests::{accepted, receipt, scalar_record};
-use super::power_loss::Own;
+use super::power_loss::{Ends, Own};
 use super::*;
 use crate::{DurabilityProfile, JournalEvent, JournalWriterQueue, StorageLimits};
 use std::cell::{Cell, RefCell};
@@ -43,13 +43,18 @@ struct Store {
     rows: Rows,
     journal: Rc<RefCell<FjallJournal>>,
     queue: JournalWriterQueue,
+    ends: Ends,
     own: Option<Own>,
 }
 
 fn store(rows: Rows, journal: Rc<RefCell<FjallJournal>>) -> Check<Store> {
+    // What the paths before this one left behind is none of this one's rows.
+    journal.borrow().persist_strict()?;
+    let ends = Ends::new(&journal.borrow())?;
     Ok(Store {
         rows,
         journal,
+        ends,
         queue: JournalWriterQueue::new(8, 1, StorageLimits::DEFAULT)?,
         own: None,
     })
@@ -57,20 +62,21 @@ fn store(rows: Rows, journal: Rc<RefCell<FjallJournal>>) -> Check<Store> {
 
 fn open(rows: Rows, dir: tempfile::TempDir) -> Check<Store> {
     let journal = Rc::new(RefCell::new(FjallJournal::open(dir.path(), None)?));
-    let own = Own::new(dir, &journal.borrow())?;
     Ok(Store {
-        own: Some(own),
+        own: Some(Own::new(dir)),
         ..store(rows, journal)?
     })
 }
 
 fn lose(store: Store, batches: usize) -> Check<Store> {
     let own = store.own.ok_or("a power loss needs its own database")?;
-    let own = own.lose(batches)?;
-    let journal = Rc::new(RefCell::new(FjallJournal::open(own.path(), None)?));
+    let (own, journal, ends) = own.lose(&store.journal.borrow(), &store.ends, batches)?;
     Ok(Store {
+        journal: Rc::new(RefCell::new(journal)),
+        queue: JournalWriterQueue::new(8, 1, StorageLimits::DEFAULT)?,
+        ends,
         own: Some(own),
-        ..self::store(store.rows, journal)?
+        rows: store.rows,
     })
 }
 
@@ -130,7 +136,7 @@ fn serve(store: &Store, op: &str) -> Result<(), JournalError> {
     }
 }
 
-/// `inputs, rows of run A, rows of run B|groups that wait`
+/// `inputs, rows of run A, rows of run B|groups that wait|batches without a sync`
 fn seen(store: &Store) -> Check<String> {
     let Rows {
         inputs,
@@ -151,10 +157,11 @@ fn seen(store: &Store) -> Check<String> {
     assert!(others.iter().all(|row| row == other));
     let waiting = store.queue.pending_profile_counts()?.journaled;
     Ok(format!(
-        "{kept}{}{}|{}",
+        "{kept}{}{}|{}|{}",
         own.len(),
         others.len(),
-        waiting.div_ceil(2)
+        waiting.div_ceil(2),
+        store.ends.unsynced(&store.journal.borrow())
     ))
 }
 
@@ -166,9 +173,7 @@ fn step(mut store: Store, op: &str) -> Check<(Store, String)> {
         }
         None => reply(serve(&store, op))?,
     };
-    if let Some(own) = &mut store.own {
-        own.note(&store.journal.borrow())?;
-    }
+    store.ends.note(&store.journal.borrow())?;
     let seen = seen(&store)?;
     Ok((store, format!("{reply}|{seen}")))
 }

@@ -30,6 +30,7 @@ pub use continuation_carrier::{
     ContinuationCarrierBudget, ContinuationCarrierHeader, OwnedContinuationCarrier,
     OwnedContinuationCarrierView, decode_owned_continuation, encode_owned_continuation,
 };
+mod disk;
 pub mod error;
 pub mod events;
 pub mod executor;
@@ -201,6 +202,9 @@ mod recover_tests;
 mod recovery_type_tests;
 
 #[cfg(test)]
+#[path = "disk_tests.rs"]
+mod disk_tests;
+#[cfg(test)]
 #[path = "replay_core_tests.rs"]
 mod replay_core_tests;
 
@@ -250,6 +254,9 @@ pub use journal::{EventReplayLimit, FjallJournal, ReadOnlyJournal};
 pub use batch::JournalWriteBatch;
 
 pub use queue::JournalWriterQueue;
+
+#[cfg(any(test, feature = "test-util"))]
+pub use disk::lose_power;
 
 pub use types::JournalWriterFlushReport;
 

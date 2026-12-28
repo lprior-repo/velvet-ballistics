@@ -329,6 +329,13 @@ kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/
 kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
     '(Stage::WorkBegan, Row::Timed { step }) => (step == route.work, Stage::Timed)' \
     '(Stage::WorkBegan, Row::Timed { step }) => (step >= route.work, Stage::Timed)' 'the deadline of another step counts for the handler'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    'Stage::Failed | Stage::HandlerBegan => Some(route.handler),' \
+    'Stage::Failed => Some(route.handler), Stage::HandlerBegan => None,' 'a handler that began is given up'
+kernel_mutant handler_reach vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs \
+    '    route.work != route.handler
+}' '    route.work >= route.handler
+}' 'a step that is its own body leaves the work to itself'
 kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.rs \
     '    failed == wrapper || failed == body
 }' '    failed >= wrapper || failed == body

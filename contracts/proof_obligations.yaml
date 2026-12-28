@@ -920,7 +920,7 @@ verus_registry:
     production: crates/vb_storage/src/recovery/types/unsupported.rs
 
   - id: PO-VERUS-037
-    description: "The shipping five-tag join is the least upper bound, with Clean as identity and TimeDependent as top (VB-CORE-TAINT-001 through 005)."
+    description: "The shipping five-tag join is the least upper bound, with Clean as identity and Secret as top (VB-CORE-TAINT-001 through 005)."
     verus: verification/verus/taint_lattice.rs
     production: crates/vb_core/src/value/taint.rs
 
@@ -1125,7 +1125,7 @@ verus_registry:
     production: crates/vb_core/src/action/key_round.rs
 
   - id: PO-VERUS-099
-    description: "Every dispatch of an action is counted once: a pass of a loop is a ticket, a retry is a cost, and a restored ticket is neither"
+    description: "Every dispatch of an action is counted once, in any mixture of retries, passes of a loop and handlers: a call is a ticket, a retry is a cost, and a restored ticket is neither"
     verus: verification/verus/issued_actions.rs
     production: crates/vb_runtime/src/shard/issued.rs
 
@@ -1190,7 +1190,7 @@ verus_registry:
     production: crates/vb_runtime/src/recovery/full/step_charge.rs
 
   - id: PO-VERUS-087
-    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done"
+    description: "A recovered action failure goes on only with a step that the plan names for it and that no row says is done, whatever the plan gives as the body of a wrapper. When the rows are a real beginning of the handler's history up to its open question, the answer is that step and not nothing."
     verus: verification/verus/handler_reach.rs
     production: crates/vb_runtime/src/recovery/full/action_failure_routing/handler_reach.rs
 

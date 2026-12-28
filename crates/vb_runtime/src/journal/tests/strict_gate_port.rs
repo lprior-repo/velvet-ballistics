@@ -432,3 +432,77 @@ fn noop_and_volatile_adapters_fail_closed() -> proptest::test_runner::TestCaseRe
     );
     Ok(())
 }
+
+type StrictWrite<'a> = (
+    &'a str,
+    &'a dyn Fn(&dyn RuntimeJournal, EventSeq) -> crate::RuntimeResult<()>,
+);
+
+/// Decisions and openings of gates are answered to an operator, so a server that otherwise
+/// promises nothing syncs them, and with them every row that it wrote before.
+#[test]
+fn strict_gate_rows_of_a_journaled_server_are_behind_a_sync()
+-> Result<(), Box<dyn std::error::Error>> {
+    use crate::manual_gate::{evaluate_bound_timeout, evaluate_timeout};
+    let run = RunId::new(1_005);
+    let gate = fixture_gate(run).map_err(|error| error.to_string())?;
+    let requester = ApproverId::new("bob".to_string()).ok_or("requester")?;
+    let bound = vb_core::manual_gate::BoundManualGate {
+        gate: gate.clone(),
+        binding: vb_core::manual_gate::GateBinding {
+            artifact_digest: digest(4),
+            policy_digest: digest(5),
+            input_digest: digest(6),
+            attempt: 1,
+        },
+    };
+    let record = evaluate_timeout(&gate, &requester, 0, 2_000)?;
+    let bound_record = evaluate_bound_timeout(&bound, &requester, 0, 1, 2_000)?;
+    let failure = [RuntimeJournalEvent::RunFailed { run, attempt: 1 }];
+    let writes: [StrictWrite<'_>; 6] = [
+        ("opened", &|port, seq| {
+            port.append_gate_opened_strict(gate.clone(), 0, requester.clone(), seq)
+        }),
+        ("opened, bound", &|port, seq| {
+            port.append_gate_opened_bound_strict(bound.clone(), 0, requester.clone(), seq)
+        }),
+        ("decided", &|port, seq| {
+            port.append_gate_decision_strict(record.clone(), seq)
+        }),
+        ("decided, bound", &|port, seq| {
+            port.append_gate_decision_bound_strict(bound_record.clone(), seq)
+        }),
+        ("failed", &|port, seq| {
+            port.append_gate_decision_failing_run_strict(record.clone(), seq, &failure)
+        }),
+        ("failed, bound", &|port, seq| {
+            port.append_gate_decision_bound_failing_run_strict(bound_record.clone(), seq, &failure)
+        }),
+    ];
+    for queued in [false, true] {
+        for (name, write) in writes {
+            let (temp, journal, queue, queued_adapter) = setup_queued_test()?;
+            let port: Box<dyn RuntimeJournal> = if queued {
+                Box::new(queued_adapter)
+            } else {
+                drop(queued_adapter);
+                Box::new(StorageRuntimeJournal::journaled(journal.clone()))
+            };
+            let workflow = WorkflowDigest::from_bytes([17; 32]);
+            port.append_sequenced(
+                RuntimeJournalEvent::RunSubmitted { run, workflow },
+                EventSeq::ZERO,
+            )?;
+            write(port.as_ref(), EventSeq::new(1)).map_err(|error| format!("{name}: {error}"))?;
+            assert_eq!(journal.unsynced_bytes()?, 0, "{name}, queued {queued}");
+            let rows = journal.events_for_run(run)?;
+            assert!(rows.len() > 1, "{name}, queued {queued}");
+            drop(port);
+            drop(queue);
+            crate::runtime::power::lose(temp.path(), journal)?;
+            let reopened = FjallJournal::open(temp.path(), None)?;
+            assert_eq!(reopened.events_for_run(run)?, rows, "{name}, queued {queued}");
+        }
+    }
+    Ok(())
+}
