@@ -4,6 +4,8 @@
 # ledger instead. Needs the llvm-tools component of the pinned toolchain.
 # Packages can be narrowed for a partial look: CENSUS_PACKAGES="vb_core".
 set -euo pipefail
+# `comm` must compare names using exactly the order used by `sort`.
+export LC_ALL=C
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
@@ -26,9 +28,18 @@ cut -f1 "$work/claims" | LC_ALL=C sort -u > "$work/replays"
 
 build=()
 for package in $packages; do build+=(-p "$package"); done
-RUSTFLAGS='-Cinstrument-coverage' LLVM_PROFILE_FILE="$work/build-%p.profraw" \
-    CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/census-coverage" \
-    cargo test --locked --no-run --message-format=json "${build[@]}" > "$work/build.json"
+compile_tests() {
+    RUSTFLAGS='-Cinstrument-coverage' LLVM_PROFILE_FILE="$work/build-%p.profraw" \
+        CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/census-coverage" \
+        cargo test --locked --no-run --message-format=json "$@"
+}
+compile_tests "${build[@]}" > "$work/build.json"
+if [[ -z ${CENSUS_PACKAGES:-} ]]; then
+    # Four replays live in workspace integration tests, not product crates.
+    compile_tests -p velvet-ballistics-workspace-tests \
+        --test handled_failure_crash_matrix --test recovery_cuts \
+        --test vb_7x0ol_probe_registered_executor >> "$work/build.json"
+fi
 grep -o '"executable":"[^"]*"' "$work/build.json" | cut -d'"' -f4 | LC_ALL=C sort -u > "$work/binaries"
 
 : > "$work/hits"
