@@ -135,11 +135,16 @@ impl Runtime {
     fn recovery_prefix_admission(
         events: &[vb_storage::JournalEvent],
     ) -> RuntimeResult<crate::admission::RunAdmission> {
-        crate::recovery::hydrate_run_admission_from_events(events).ok_or(
+        let admission = crate::recovery::hydrate_run_admission_from_events(events).ok_or(
             RuntimeError::RecoveryCannotResume {
                 reason: String::from("admission_missing"),
             },
-        )
+        )?;
+        // The tenant has a row of its own. A retry checkpoint holds both.
+        Ok(match crate::recovery::hydrate_run_tenant(events) {
+            Some(tenant) => admission.with_tenant(tenant),
+            None => admission,
+        })
     }
 
     fn load_recovery_events(
