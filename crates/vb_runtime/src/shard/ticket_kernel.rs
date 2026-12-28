@@ -132,3 +132,15 @@ const fn same_place(ticket: Invocation, pending: Invocation) -> bool {
         && ticket.action == pending.action
         && ticket.capacity == pending.capacity
 }
+
+/// Whether a result may close the step it names: the step runs, and it is the
+/// action of the ticket that it runs.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (step_runs && action == Some(ticket_action)),
+))]
+pub(crate) const fn closes_step(step_runs: bool, action: Option<u16>, ticket_action: u16) -> bool {
+    match action {
+        Some(action) => step_runs && action == ticket_action,
+        None => false,
+    }
+}

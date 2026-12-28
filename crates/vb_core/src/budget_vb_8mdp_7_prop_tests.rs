@@ -511,7 +511,7 @@ fn fits_within_capacity_exceeded_exact_fields() {
 }
 
 #[test]
-fn try_add_budget_happy_path_increments_all_dims() {
+fn try_add_budget_happy_path_increments_all_dims() -> Result<(), String> {
     let usage = AggregateResourceUsage::default();
     let budget = AggregateResourceBudget {
         max_steps_executable: 10,
@@ -524,7 +524,7 @@ fn try_add_budget_happy_path_increments_all_dims() {
     assert!(result.is_ok(), "try_add_budget should succeed: {result:?}");
     let new_usage = match result {
         Ok(u) => u,
-        Err(_) => return,
+        Err(error) => return Err(format!("setup: {error:?}")),
     };
     assert_eq!(
         new_usage.max_steps_executable, 10,
@@ -538,6 +538,7 @@ fn try_add_budget_happy_path_increments_all_dims() {
         new_usage.max_active_runs, 1,
         "max_active_runs incremented by 1"
     );
+    Ok(())
 }
 
 #[test]
@@ -619,16 +620,17 @@ fn budget_from_contract_default_is_constant() {
 }
 
 #[test]
-fn whole_workflow_budget_compute_deterministic() {
+fn whole_workflow_budget_compute_deterministic() -> Result<(), String> {
     let workflow = match minimal_nop_workflow() {
         Some(wf) => wf,
-        None => return,
+        None => return Err("the test could not be set up".to_owned()),
     };
     let contract = ResourceContract::DEFAULT;
     let parts = workflow.to_parts();
     let r1 = WholeWorkflowBudget::compute(&parts.nodes, workflow.entry(), &contract);
     let r2 = WholeWorkflowBudget::compute(&parts.nodes, workflow.entry(), &contract);
     assert_eq!(r1, r2, "compute must be deterministic");
+    Ok(())
 }
 
 #[test]

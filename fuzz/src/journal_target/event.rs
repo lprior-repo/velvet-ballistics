@@ -35,9 +35,13 @@ pub fn fuzz_replay_events(data: &[u8]) {
     let Ok(events): Result<Vec<vb_storage::JournalEvent>, _> = postcard::from_bytes(data) else {
         return;
     };
-    if events.is_empty() {
+    // The journal neither writes nor returns a row that is not valid, such as
+    // one with attempt 0, so replay never sees it.
+    if events.is_empty() || !events.iter().all(vb_storage::JournalEvent::is_valid) {
         return;
     }
+    // Rows of an earlier attempt of the run are kept but not judged again.
+    let current = vb_storage::recovery::run_attempt(&events);
     let mut tracker = vb_storage::recovery::ActionReplayTracker::new();
     let result = vb_storage::recovery::replay_events(&events, &mut tracker, &[]);
     match result {
@@ -48,7 +52,10 @@ pub fn fuzz_replay_events(data: &[u8]) {
                 replayed.len(),
                 events.len()
             );
-            for event in &replayed {
+            for event in replayed
+                .iter()
+                .filter(|event| event.attempt().is_none_or(|own| own >= current))
+            {
                 if let vb_storage::JournalEvent::ActionCompletedEvent { action, step, .. } = event {
                     assert!(
                         tracker.has_completed(*action, *step),
@@ -71,16 +78,19 @@ pub fn fuzz_extract_terminal(data: &[u8]) {
     let Ok(events): Result<Vec<vb_storage::JournalEvent>, _> = postcard::from_bytes(data) else {
         return;
     };
-    let terminal = vb_storage::recovery::extract_terminal(&events);
-    if let Some(event) = terminal {
+    let is_terminal = |event: &vb_storage::JournalEvent| {
+        matches!(
+            event,
+            vb_storage::JournalEvent::RunFinished { .. }
+                | vb_storage::JournalEvent::RunFailedEvent { .. }
+                | vb_storage::JournalEvent::RunCancelled { .. }
+                | vb_storage::JournalEvent::RunKilled { .. }
+        )
+    };
+    if let Some(event) = vb_storage::recovery::extract_terminal(&events) {
         assert!(
-            matches!(
-                event,
-                vb_storage::JournalEvent::RunFinished { .. }
-                    | vb_storage::JournalEvent::RunFailedEvent { .. }
-                    | vb_storage::JournalEvent::RunCancelled { .. }
-            ),
-            "terminal event must be a terminal kind, got {:?}",
+            is_terminal(event),
+            "not terminal: {:?}",
             event.record_kind()
         );
     }

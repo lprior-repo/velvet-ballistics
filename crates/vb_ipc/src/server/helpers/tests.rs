@@ -274,24 +274,25 @@ fn extract_payload_returns_empty_for_zero_payload_len() -> proptest::test_runner
 }
 
 #[test]
-fn frame_error_response_produces_frame_error_variant() {
+fn frame_error_response_produces_frame_error_variant() -> Result<(), String> {
     let err = IpcError::InvalidMagic { actual: 0xDEAD };
     let response = frame_error_response(err);
     let IpcResponse::FrameError { message } = response else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert!(message.contains("magic"), "expected 'magic' in '{message}'");
+    Ok(())
 }
 
 #[test]
-fn frame_error_response_includes_display_of_source() {
+fn frame_error_response_includes_display_of_source() -> Result<(), String> {
     let err = IpcError::PayloadTooLarge {
         actual: 999,
         limit: 10,
     };
     let response = frame_error_response(err);
     let IpcResponse::FrameError { message } = response else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert!(
         message.contains("999"),
@@ -301,6 +302,7 @@ fn frame_error_response_includes_display_of_source() {
         message.contains("10"),
         "expected limit value in '{message}'"
     );
+    Ok(())
 }
 
 #[test]

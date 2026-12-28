@@ -1,139 +1,374 @@
-//! Replays every history of `specs/tla/ActionCalls.tla` with the production key, retry
-//! and count functions.
-use super::fencing::{FencingTokens, issued_in};
-use vb_core::action::{
-    ActionTicket, action_ticket_has_valid_key, compute_action_idempotency_key,
-    compute_step_action_key,
-};
-use vb_core::ids::{ActionId, RunId, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
-use vb_storage::JournalEvent;
+// `specs/tla/ActionCalls.tla`, path by path, on a strict runtime over Fjall: a loop with a
+// retried action and a retried handler, restarts, and a history of an older release.
+use crate::journal::StorageRuntimeJournal;
+use crate::runtime::power;
+use crate::runtime::tlc_paths::{Check, replay};
+use vb_core::action::{action_ticket_has_valid_key, compute_action_idempotency_key};
+use vb_core::workflow::{CompiledRetryPolicy, ErrorRouting, node};
+use vb_storage::{FjallJournal, JournalEvent as J};
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
-const ROWS: &str = include_str!("../../tests/fixtures/action_calls.txt");
-const RUN: RunId = RunId::new(71);
+const RUN: RunId = RunId::new(97_401);
+const ACTION: ActionId = ActionId::new(0);
+/// The step of the action. Its handler is the next one.
+const FIRST: u16 = 2;
+const DELAY_MS: u64 = 100;
+const ADMISSION_ROWS: usize = 4;
 
-struct Row<'a> {
-    calls: Vec<&'a str>,
-    classes: Vec<usize>,
-    tickets: u64,
-    cost: u64,
+struct Server {
+    dir: tempfile::TempDir,
+    db: Arc<FjallJournal>,
+    runtime: Runtime,
+    workflow: vb_core::CompiledWorkflow,
+    /// Every ticket that was handed out.
+    handed: Vec<ActionTicket>,
+    clock: (Instant, u64),
 }
 
-fn row(line: &str) -> TestResult<Row<'_>> {
-    let mut fields = line.split('|');
-    let mut field = || fields.next().ok_or("short row");
-    let (calls, classes) = (field()?, field()?);
-    Ok(Row {
-        calls: calls.split(',').collect(),
-        classes: classes
-            .split(',')
-            .map(str::parse)
-            .collect::<Result<_, _>>()?,
-        tickets: field()?.parse()?,
-        cost: field()?.parse()?,
+fn action(index: u16, output: u16, delay_ms: u64) -> vb_core::workflow::CompiledNode {
+    let mut action = node(
+        StepIdx::new(index),
+        CompiledNodeKind::Do {
+            action: ACTION,
+            input: SlotIdx::ZERO,
+        },
+        Some(SlotIdx::new(output)),
+        Some(StepIdx::new(4)),
+    );
+    action.retry = Some(CompiledRetryPolicy {
+        max_attempts: 2,
+        delay_ms,
+    });
+    action
+}
+
+fn workflow(delay_ms: u64) -> Check<vb_core::CompiledWorkflow> {
+    let (step, slot) = (StepIdx::new, SlotIdx::new);
+    let set = CompiledNodeKind::SetConst {
+        value: ConstIdx::new(0),
+    };
+    let start = CompiledNodeKind::RepeatStart {
+        max_attempts: 2.into(),
+        body: step(FIRST),
+        done: step(5),
+    };
+    let check = CompiledNodeKind::RepeatCheck {
+        attempt_slot: slot(1),
+        done: step(5),
+    };
+    let finish = CompiledNodeKind::Finish {
+        result: SlotIdx::ZERO,
+    };
+    let mut first = action(FIRST, 2, delay_ms);
+    first.routing.error = ErrorRouting::Handler {
+        handler: step(FIRST + 1),
+        error_slot: None,
+    };
+    let mut parts = action_then_finish_workflow().ok_or("parts")?.to_parts();
+    parts.nodes = Box::from([
+        node(step(0), set, Some(slot(0)), Some(step(1))),
+        node(step(1), start, Some(slot(1)), None),
+        first,
+        action(FIRST + 1, 3, delay_ms),
+        node(step(4), check, Some(slot(1)), Some(step(FIRST))),
+        node(step(5), finish, None, None),
+    ]);
+    parts.constants = Box::from([ConstValue::I64(10)]);
+    parts.slot_count = 4;
+    parts.input_slots = Box::from([]);
+    parts.digest = WorkflowDigest::from_bytes([0; 32]);
+    parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
+    Ok(vb_core::CompiledWorkflow::try_from_parts(parts)?)
+}
+
+fn contract() -> ActionContract {
+    ActionContract {
+        required_capabilities: Box::default(),
+        ..action_contract(ACTION, 1, 1)
+    }
+}
+
+fn open(dir: &tempfile::TempDir) -> Check<(Arc<FjallJournal>, Runtime)> {
+    let db = Arc::new(FjallJournal::open(dir.path(), None)?);
+    let config = ShardConfig {
+        policy: RuntimePolicy::Strict,
+        ..runtime_config()
+    };
+    let journal = StorageRuntimeJournal::shared_strict(db.clone());
+    Ok((db, Runtime::new(NonZeroUsize::MIN, config, journal)?))
+}
+
+fn accept(db: &FjallJournal, workflow: &vb_core::CompiledWorkflow) -> Check {
+    let contracts = [contract()];
+    vb_storage::submit_artifact_with_contracts(db, workflow, RuntimePolicy::Strict, &contracts)?;
+    Ok(())
+}
+
+fn first_call(delay_ms: u64) -> Check<Server> {
+    let (workflow, dir) = (workflow(delay_ms)?, tempfile::tempdir()?);
+    let (db, mut runtime) = open(&dir)?;
+    let clock = (Instant::now(), 1_000);
+    accept(&db, &workflow)?;
+    with_test_time(clock.0, Some(clock.1), || -> Check {
+        runtime.submit_direct_with_inputs_grants_and_contracts(
+            RUN,
+            workflow.clone(),
+            Box::from([]),
+            CapabilitySet::empty(),
+            Box::from([contract()]),
+        )?;
+        assert_eq!(runtime.tick_all(), Ok(true));
+        Ok(())
+    })?;
+    let mut server = Server {
+        dir,
+        db,
+        runtime,
+        workflow,
+        handed: Vec::new(),
+        clock,
+    };
+    server.handed = scheduled(&server.db.events_for_run_full(RUN)?);
+    assert_eq!(server.handed.len(), 1);
+    Ok(server)
+}
+
+fn restart(server: Server) -> Check<Server> {
+    let Server {
+        dir, db, runtime, ..
+    } = server;
+    drop(runtime);
+    power::lose(dir.path(), db)?;
+    let (db, mut runtime) = open(&dir)?;
+    runtime.recover_and_resume(RUN)?;
+    assert_eq!(runtime.tick_all(), Ok(true));
+    Ok(Server {
+        dir,
+        db,
+        runtime,
+        ..server
     })
 }
 
-/// The ticket the engine makes for a call before the shard looks at earlier attempts.
-fn fresh(call: &str) -> TestResult<ActionTicket> {
-    let numbers = call.trim_end_matches(['o', 'n']);
-    let mut parts = numbers.split('.');
-    let mut part = || parts.next().ok_or("short call");
-    let (step, seq, attempt) = (part()?.parse()?, part()?.parse()?, part()?.parse()?);
-    let (step, seq, action) = (StepIdx::new(step), SeqNo::new(seq), ActionId::new(3));
-    let idempotency_key = if call.ends_with('o') {
-        compute_action_idempotency_key(RUN, 1, seq, action)
-    } else {
-        compute_step_action_key(RUN, 1, step, seq, action)
-    };
-    Ok(ActionTicket {
-        run: RUN,
-        step,
+/// The ticket as a release without the step in its keys made it.
+fn older(ticket: ActionTicket) -> ActionTicket {
+    let ActionTicket {
+        run,
+        run_attempt,
         seq,
         action,
-        run_attempt: 1,
-        attempt,
-        idempotency_key,
-        capacity: 2,
-        fencing_token: 0,
+        ..
+    } = ticket;
+    ActionTicket {
+        idempotency_key: compute_action_idempotency_key(run, run_attempt, seq, action),
+        ..ticket
+    }
+}
+
+fn older_row(mut row: J) -> Check<J> {
+    match &mut row {
+        J::ActionScheduledTicket { ticket, .. } | J::ActionCompletedEnvelope { ticket, .. } => {
+            *ticket = older(*ticket);
+        }
+        J::RetryTimerScheduled { timer, .. } => {
+            timer.failed_ticket = older(timer.failed_ticket);
+            timer.checkpoint = older_checkpoint(&timer.checkpoint)?;
+            timer.checkpoint_digest = blake3::hash(&timer.checkpoint).into();
+        }
+        J::RunAdmissionBudget { budget, .. } => *budget = older_limits(*budget),
+        _ => {}
+    }
+    Ok(row)
+}
+
+/// It counted each of the two action steps once, however often the loop runs them.
+fn older_limits(budget: vb_core::AggregateResourceBudget) -> vb_core::AggregateResourceBudget {
+    assert_eq!((budget.max_action_tickets, budget.max_cost_units), (4, 16));
+    vb_core::AggregateResourceBudget {
+        max_action_tickets: 2,
+        max_cost_units: 8,
+        ..budget
+    }
+}
+
+fn older_checkpoint(payload: &[u8]) -> Check<Vec<u8>> {
+    let mut checkpoint = crate::run_checkpoint::decode_checkpoint_payload(payload)?;
+    let admission = checkpoint.admission.take().ok_or("admission")?;
+    let budget = admission.budget().ok_or("budget")?;
+    checkpoint.admission = Some(admission.with_attached_budget(older_limits(budget)));
+    Ok(postcard::to_allocvec(&checkpoint)?)
+}
+
+/// The same history with other rows, on a disk of its own.
+fn rewritten(server: &Server, change: fn(J) -> Check<J>) -> Check<(tempfile::TempDir, FjallJournal)> {
+    let rows = server.db.events_for_run_full(RUN)?;
+    let inputs = server.db.run_inputs(RUN)?.ok_or("inputs")?;
+    let rows: Vec<J> = rows.into_iter().map(change).collect::<Check<_>>()?;
+    let (admission, rest) = rows.split_at(ADMISSION_ROWS);
+    let dir = tempfile::tempdir()?;
+    let db = FjallJournal::open(dir.path(), None)?;
+    accept(&db, &server.workflow)?;
+    let strict = vb_storage::DurabilityProfile::Strict;
+    db.append_runtime_admission_batch(admission, &inputs, strict)?;
+    db.append_strict_batch(rest)?;
+    Ok((dir, db))
+}
+
+/// The history as an older release wrote it.
+fn upgrade(server: Server) -> Check<Server> {
+    let (dir, db) = rewritten(&server, older_row)?;
+    let handed = server.handed.iter().copied().map(older).collect();
+    restart(Server {
+        dir,
+        db: Arc::new(db),
+        handed,
+        ..server
     })
 }
 
-fn scheduled(ticket: ActionTicket) -> JournalEvent {
-    JournalEvent::ActionScheduledTicket {
-        run: RUN,
-        seq: vb_storage::EventSeq::new(1),
-        ticket,
-        input: SlotIdx::ZERO,
-        output: SlotIdx::ZERO,
-        action_abi_digest: WorkflowDigest::from_bytes([1; 32]),
-    }
+fn scheduled(rows: &[J]) -> Vec<ActionTicket> {
+    let ticket = |row: &J| match row {
+        J::ActionScheduledTicket { ticket, .. } => Some(*ticket),
+        _ => None,
+    };
+    rows.iter().filter_map(ticket).collect()
 }
 
-/// Issues the calls of one history. With `restart` the shard is built again from the
-/// journal before every ticket.
-fn issue(row: &Row<'_>, restart: bool) -> TestResult<(Vec<ActionTicket>, FencingTokens)> {
-    let mut tokens = FencingTokens::new();
-    let mut journal: Vec<ActionTicket> = Vec::new();
-    for call in &row.calls {
-        let next = fresh(call)?;
-        if restart {
-            let events: Vec<_> = journal.iter().copied().map(scheduled).collect();
-            tokens = FencingTokens::new();
-            tokens.restore_issued(RUN, issued_in(&events));
-        }
-        if next.attempt > 1 {
-            // A retry of any release is made by this one, in the form it uses now.
-            tokens.remember_failed(*journal.last().ok_or("retry without a call")?)?;
-        }
-        let made = if next.attempt > 1 {
-            compute_step_action_key(RUN, 1, next.step, next.seq, next.action)
-        } else {
-            next.idempotency_key
+fn pending(server: &Server) -> Option<ActionTicket> {
+    [FIRST, FIRST + 1]
+        .iter()
+        .find_map(|step| server.runtime.lookup_pending_action_ticket(RUN, u64::from(*step)))
+}
+
+fn settle(server: &mut Server, succeeds: bool) -> Check {
+    let ticket = pending(server).ok_or("no ticket")?;
+    if succeeds {
+        let value = SlotValue::I64(7);
+        let output = ActionOutputReady {
+            output_slot: SlotIdx::new(ticket.step.get()),
+            value,
+            taint: Taint::Clean,
+            encoded_len: encoded_len(&value),
         };
-        let next = ActionTicket {
-            idempotency_key: made,
-            ..next
-        };
-        let ticket = ActionTicket {
-            idempotency_key: tokens.retried_key(&next),
-            ..next
-        };
-        tokens.count_issue(&ticket);
-        journal.push(ticket);
+        server.runtime.complete_action_from_ipc(ticket, output)?;
+    } else {
+        let failure = ActionFailureCode::Timeout.into();
+        server.runtime.fail_action_from_ipc(ticket, failure)?;
     }
-    Ok((journal, tokens))
+    assert_eq!(server.runtime.tick_all(), Ok(true));
+    Ok(())
+}
+
+/// `phase|step.seq.attempt|the first call with the same key, for each ticket|tickets|cost`
+fn observe(server: &mut Server) -> Check<String> {
+    power::assert_synced(&server.db)?;
+    let rows = server.db.events_for_run_full(RUN)?;
+    let journal = scheduled(&rows);
+    // Nothing that was handed out may change, whatever happened to the server.
+    assert_eq!(journal.get(..server.handed.len()), Some(server.handed.as_slice()));
+    server.handed.clone_from(&journal);
+    for (ticket, fence) in journal.iter().zip(1_u64..) {
+        let expected = ActionTicket {
+            run: RUN,
+            action: ACTION,
+            run_attempt: 1,
+            capacity: 2,
+            fencing_token: fence,
+            ..*ticket
+        };
+        assert_eq!(*ticket, expected);
+        assert!(action_ticket_has_valid_key(*ticket));
+    }
+    let last = *journal.last().ok_or("no ticket was written")?;
+    let out = pending(server);
+    let timer = server.runtime.capture_timer_entry(RUN).is_ok();
+    let shard = &server.runtime.shards[0];
+    let over = |wanted: fn(&J) -> bool| rows.iter().any(wanted);
+    let phase = match (out, timer, shard.run_state_contains(RUN)) {
+        (Some(ticket), false, true) => {
+            assert_eq!(ticket, last);
+            "Acting"
+        }
+        (None, true, true) => "Waiting",
+        (None, false, false) if over(|row| matches!(row, J::RunFinished { .. })) => "Finished",
+        (None, false, false) if over(|row| matches!(row, J::RunFailedEvent { .. })) => "Failed",
+        other => return Err(format!("ticket, timer, run {other:?}").into()),
+    };
+    let out = out.map_or("-".to_owned(), |ticket| {
+        let step = ticket.step.get() - FIRST + 1;
+        // The engine numbers calls by the steps it took. The model counts those numbers.
+        let numbers: std::collections::BTreeSet<_> = journal.iter().map(|it| it.seq).collect();
+        let place = numbers.iter().position(|seq| *seq == ticket.seq);
+        format!("{step}.{}.{}", place.unwrap_or(usize::MAX), ticket.attempt)
+    });
+    let same = |ticket: &ActionTicket| {
+        let first = |other: &ActionTicket| other.idempotency_key == ticket.idempotency_key;
+        journal.iter().position(first).map_or(0, |at| at + 1)
+    };
+    let classes: String = journal.iter().map(|it| same(it).to_string()).collect();
+    let counted = if shard.run_state_contains(RUN) {
+        // Counting the last ticket once more changes nothing.
+        let issued = shard.fencing_tokens.issued_with(&last);
+        format!("{}|{}", issued.tickets, issued.cost)
+    } else {
+        "-".to_owned()
+    };
+    Ok(format!("{phase}|{out}|{classes}|{counted}"))
+}
+
+fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
+    if op == "fire" {
+        server.clock.0 += Duration::from_millis(DELAY_MS + 1);
+        server.clock.1 += DELAY_MS + 1;
+    }
+    let (instant, wall) = server.clock;
+    with_test_time(instant, Some(wall), || {
+        match op {
+            "complete" | "fail" => settle(&mut server, op == "complete")?,
+            "fire" => assert_eq!(server.runtime.tick_all(), Ok(true)),
+            "crash" => server = restart(server)?,
+            "older" => server = upgrade(server)?,
+            _ => return Err("unknown operation".into()),
+        }
+        let seen = observe(&mut server)?;
+        Ok((server, seen))
+    })
 }
 
 #[test]
-fn action_calls_replay_tlc_histories() -> TestResult {
-    let mut rows = 0;
-    for line in ROWS.lines() {
-        let row = row(line)?;
-        for restart in [false, true] {
-            let (journal, tokens) = issue(&row, restart)?;
-            let classes: Vec<usize> = journal
-                .iter()
-                .map(|ticket| {
-                    journal
-                        .iter()
-                        .position(|first| first.idempotency_key == ticket.idempotency_key)
-                        .map_or(0, |index| index + 1)
-                })
-                .collect();
-            assert_eq!(classes, row.classes, "{line}, restart {restart}");
-            let last = journal.last().ok_or("empty history")?;
-            // Counting the pending ticket once more after a restart changes nothing.
-            let issued = tokens.issued_with(last);
-            assert_eq!(
-                (issued.tickets, issued.cost),
-                (row.tickets, row.cost),
-                "{line}, restart {restart}"
-            );
-            assert!(journal.iter().copied().all(action_ticket_has_valid_key));
+fn action_calls_replay_every_tlc_path() -> Check {
+    let walked = replay(
+        include_str!("../../tests/fixtures/action_calls.txt"),
+        || Ok(None),
+        |server: Option<Server>, op| {
+            let (server, op) = match (server, op.split_once(':')) {
+                (Some(server), None) => (server, op),
+                (None, Some(("wait", op))) => (first_call(DELAY_MS)?, op),
+                (None, Some(("now", op))) => (first_call(0)?, op),
+                _ => return Err("path without a case".into()),
+            };
+            step(server, op).map(|(server, seen)| (Some(server), seen))
+        },
+    )?;
+    assert_eq!(walked, 447);
+    Ok(())
+}
+
+/// Limits that no release wrote for this plan are not raised: the run does not go on.
+#[test]
+fn a_foreign_record_does_not_go_on_after_a_restart() -> Check {
+    let server = first_call(0)?;
+    let (dir, db) = rewritten(&server, |mut row| {
+        if let J::RunAdmissionBudget { budget, .. } = &mut row {
+            (budget.max_action_tickets, budget.max_cost_units) = (3, 16);
         }
-        rows += 1;
-    }
-    assert_eq!(rows, 74);
+        Ok(row)
+    })?;
+    power::lose(dir.path(), Arc::new(db))?;
+    let (_db, runtime) = open(&dir)?;
+    assert!(matches!(
+        runtime.recover_and_resume(RUN),
+        Err(RuntimeError::RecoveryCannotResume { reason })
+            if reason == "admission_budget_insufficient"
+    ));
     Ok(())
 }

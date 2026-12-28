@@ -119,7 +119,13 @@ impl Runtime {
             .ok_or(RuntimeError::RecoveryCannotResume {
                 reason: String::from("workflow_digest_missing_from_recovery_summary"),
             })?;
-        let next_seq = events
+        Ok((workflow_digest, Self::place_behind(events)?))
+    }
+
+    pub(crate) fn place_behind(
+        events: &[vb_storage::JournalEvent],
+    ) -> RuntimeResult<vb_storage::EventSeq> {
+        events
             .last()
             .ok_or(RuntimeError::RecoveryCannotResume {
                 reason: String::from("recovery_events_missing"),
@@ -128,8 +134,7 @@ impl Runtime {
             .get()
             .checked_add(1)
             .map(vb_storage::EventSeq::new)
-            .ok_or_else(|| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))?;
-        Ok((workflow_digest, next_seq))
+            .ok_or_else(|| RuntimeError::from(vb_storage::JournalError::SequenceOverflow))
     }
 
     fn recovery_prefix_admission(

@@ -2,6 +2,9 @@
 
 use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
+#[path = "vb_7x0ol_probe_registered_executor/after_recovery.rs"]
+mod after_recovery;
+
 #[path = "vb_7x0ol_probe_registered_executor/policy_dispatch.rs"]
 mod policy_dispatch;
 

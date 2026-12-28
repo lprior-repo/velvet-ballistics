@@ -27,6 +27,7 @@ serde.workspace = true
 proptest = { workspace = true }
 tempfile.workspace = true
 vb_core = { version = "0.1.0", path = "../vb_core", features = ["test-util"] }
+vb_storage = { version = "0.1.0", path = "../vb_storage", features = ["test-util"] }
 loom = "0.7"
 
 [features]

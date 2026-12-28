@@ -1,0 +1,4 @@
+# Citations in verification/verus that point at the wrong lines, or whose text does not name
+# what the cited lines define. Each row is <citing file>|<cited file>:<first>-<last>.
+# Correct the citation and remove its row; the audit fails on a wrong citation that is not
+# here and on a row that is no longer wrong. Do not add rows.

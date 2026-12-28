@@ -137,7 +137,10 @@ pub(crate) fn run_justification_lifecycle_tests() -> bool {
     if let Err(error) = fixture.write(JUSTIFICATIONS_REL, &record) {
         return report_failure("lifecycle-clean", &format!("write tsv: {error}"));
     }
-    if let Err(error) = fixture.commit_base() {
+    let committed = fixture
+        .commit_base()
+        .and_then(|()| fixture.write("README.md", "an unrelated edit\n"));
+    if let Err(error) = committed {
         return report_failure("lifecycle-clean", &format!("commit clean: {error}"));
     }
     let exit = match fixture.check() {

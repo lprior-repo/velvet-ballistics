@@ -17,9 +17,7 @@ impl Shard {
 
     /// Whether this shard holds, has finished or is about to receive the run.
     pub(crate) fn knows_run(&self, run: RunId) -> bool {
-        self.run_state_contains(run)
-            || self.terminal_runs_contains(run)
-            || self.command_queue.pending_for(run) > 0
+        self.has_or_had_run(run) || self.command_queue.pending_for(run) > 0
     }
 
     pub(super) fn settle_delivery(

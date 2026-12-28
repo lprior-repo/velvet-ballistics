@@ -1,10 +1,4 @@
-const CALLS: [&str; 5] = [
-    "timer_table::comes_before",
-    "timer_table::places",
-    "timer_table::put",
-    "timer_table::take",
-    "timer_table::take_unordered",
-];
+const CALLS: [&str; 6] = ["timer_table::comes_before", "timer_table::places", "timer_table::put", "timer_table::take", "timer_table::take_unordered", "timer_table::may_set"];
 
 #[path = "crates/vb_runtime/src/shard/fixed_timers.rs"]
 mod fixed_timers {
@@ -29,13 +23,10 @@ impl AdmittedTimers {
     }
 
     pub(crate) fn reserve(&self, run: RunId, capacity: usize) -> RuntimeResult<()> {
-        if self.get(run).is_some() {
-            return Ok(());
-        }
-        if self.len >= capacity || self.len >= self.entries.len() || self.len >= self.steps.len() {
-            return Err(RuntimeError::ActiveRunCapacityExceeded { capacity });
-        }
-        Ok(())
+        let places = self.entries.len().min(self.steps.len());
+        timer_table::may_set(self.get(run).is_some(), self.len, capacity, places)
+            .then_some(())
+            .ok_or(RuntimeError::ActiveRunCapacityExceeded { capacity })
     }
 
     fn positions(&self, entry: TimerEntry, capacity: usize) -> RuntimeResult<TimerPositions> {
@@ -138,8 +129,7 @@ impl AdmittedTimers {
             .first()
             .copied()
             .flatten()
-            .filter(|entry| entry.deadline <= now)
+            .filter(|entry| timer_fire::is_due(entry.deadline.cmp(&now)))
     }
-
 }
 }

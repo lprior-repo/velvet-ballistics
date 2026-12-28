@@ -32,11 +32,8 @@ impl Shard {
         command: &ShardCommand,
     ) -> RuntimeResult<()> {
         if command.run_id().is_some_and(|run| {
-            self.run_state_contains(run)
-                || self.checked_out_run_contains(run)
-                || self.runtime_state_get(run).is_some()
+            !crate::shard::helpers::run_place::is_free(self.run_places(run))
                 || self.charged_quotas.contains_key(&run)
-                || self.terminal_runs_contains(run)
         }) {
             return Err(RuntimeError::UnsupportedOperation {
                 operation: "migrate_source_run_owned",

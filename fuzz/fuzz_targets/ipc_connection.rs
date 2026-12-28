@@ -1,4 +1,3 @@
-
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
@@ -10,13 +9,30 @@ fuzz_target!(|data: &[u8]| {
     let payload_len_byte = u8::try_from(data.len()).unwrap_or(255);
 
     let header_bytes = [
-        m0, m1, m2, m3,
-        v0, v1,
-        1, 0,
-        0, 0,
-        0, 0,
-        1, 0, 0, 0, 0, 0, 0, 0,
-        payload_len_byte, 0, 0, 0,
+        m0,
+        m1,
+        m2,
+        m3,
+        v0,
+        v1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        payload_len_byte,
+        0,
+        0,
+        0,
     ];
 
     let Some(h) = header_bytes.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() else {
@@ -29,7 +45,10 @@ fuzz_target!(|data: &[u8]| {
 
             match decoded.encode() {
                 Ok(reencoded) => {
-                    if let Some(h2) = reencoded.as_slice().first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
+                    if let Some(h2) = reencoded
+                        .as_slice()
+                        .first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
+                    {
                         match vb_ipc::decode_frame_header(h2) {
                             Ok(decoded2) => {
                                 assert_eq!(decoded2.correlation, decoded.correlation);
@@ -52,13 +71,7 @@ fuzz_target!(|data: &[u8]| {
     }
 
     let health_header = [
-        m0, m1, m2, m3,
-        v0, v1,
-        10, 0,
-        0, 0,
-        0, 0,
-        42, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0,
+        m0, m1, m2, m3, v0, v1, 10, 0, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     ];
 
     if let Some(h) = health_header.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
@@ -69,7 +82,13 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(decoded.payload_len, 0);
 
         let mut buf = Vec::new();
-        match vb_ipc::write_frame(&mut buf, decoded.command, decoded.flags, decoded.correlation, &[]) {
+        match vb_ipc::write_frame(
+            &mut buf,
+            decoded.command,
+            decoded.flags,
+            decoded.correlation,
+            &[],
+        ) {
             Ok(()) => {
                 assert_eq!(buf.len(), vb_ipc::IPC_HEADER_LEN);
 
@@ -96,8 +115,7 @@ fuzz_target!(|data: &[u8]| {
     }
     if let Some(hc) = corrupted.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
         match vb_ipc::decode_frame_header(hc) {
-            Ok(_) => {
-            }
+            Ok(_) => {}
             Err(e) => {
                 assert!(fuzz_lib::assert_typed_ipc_error(e));
             }
@@ -110,8 +128,7 @@ fuzz_target!(|data: &[u8]| {
     }
     if let Some(hv) = wrong_version.first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>() {
         match vb_ipc::decode_frame_header(hv) {
-            Ok(_) => {
-            }
+            Ok(_) => {}
             Err(e) => {
                 assert!(fuzz_lib::assert_typed_ipc_error(e));
             }
@@ -152,7 +169,9 @@ fuzz_target!(|data: &[u8]| {
 
             match decoded.encode() {
                 Ok(reencoded) => {
-                    if let Some(redecoded) = reencoded.as_slice().first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
+                    if let Some(redecoded) = reencoded
+                        .as_slice()
+                        .first_chunk::<{ vb_ipc::IPC_HEADER_LEN }>()
                         && let Ok(d2) = vb_ipc::decode_frame_header(redecoded)
                     {
                         assert_eq!(d2.correlation, large_corr);
@@ -176,8 +195,7 @@ fuzz_target!(|data: &[u8]| {
                 };
                 let strict = vb_ipc::MaxPayloadBytes::new(limit);
                 match vb_ipc::validate_frame_bounds(&decoded, strict) {
-                    Ok(()) => {
-                    }
+                    Ok(()) => {}
                     Err(e) => {
                         assert!(fuzz_lib::assert_typed_ipc_error(e));
                     }

@@ -5,6 +5,9 @@ use vb_core::value::{FiniteF64, SlotValue, Taint};
 use crate::RuntimeResult;
 use crate::shard::types::RunState;
 
+mod shown;
+use shown::Shown;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OwnedCompletionScalar {
     Null,
@@ -81,22 +84,27 @@ fn observe_result(state: &RunState) -> CompletionValueObservation {
     let Some(slot) = crate::shard::helpers::result_slot_for_finished_run(state) else {
         return CompletionValueObservation::Unavailable;
     };
-    match state.frame.read_taint(slot) {
-        Ok(Taint::Clean) => {}
-        Ok(_) => return CompletionValueObservation::Restricted,
-        Err(_) => return CompletionValueObservation::Unavailable,
+    let clean = state
+        .frame
+        .read_taint(slot)
+        .ok()
+        .map(|taint| taint == Taint::Clean);
+    let scalar = state.frame.read_slot(slot).ok().and_then(owned_scalar);
+    match (shown::of(clean, scalar.is_some()), scalar) {
+        (Shown::Value, Some(scalar)) => CompletionValueObservation::Available(scalar),
+        (Shown::Restricted, _) => CompletionValueObservation::Restricted,
+        _ => CompletionValueObservation::Unavailable,
     }
-    let Ok(value) = state.frame.read_slot(slot) else {
-        return CompletionValueObservation::Unavailable;
-    };
-    let scalar = match *value {
-        SlotValue::Null => OwnedCompletionScalar::Null,
-        SlotValue::Bool(value) => OwnedCompletionScalar::Bool(value),
-        SlotValue::I64(value) => OwnedCompletionScalar::I64(value),
-        SlotValue::F64(value) => OwnedCompletionScalar::F64(value),
-        _ => return CompletionValueObservation::Unavailable,
-    };
-    CompletionValueObservation::Available(scalar)
+}
+
+fn owned_scalar(value: &SlotValue) -> Option<OwnedCompletionScalar> {
+    match *value {
+        SlotValue::Null => Some(OwnedCompletionScalar::Null),
+        SlotValue::Bool(value) => Some(OwnedCompletionScalar::Bool(value)),
+        SlotValue::I64(value) => Some(OwnedCompletionScalar::I64(value)),
+        SlotValue::F64(value) => Some(OwnedCompletionScalar::F64(value)),
+        _ => None,
+    }
 }
 
 #[cfg(test)]

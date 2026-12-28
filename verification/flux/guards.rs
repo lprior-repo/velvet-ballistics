@@ -53,3 +53,7 @@ mod answer_ticket;
 
 #[path = "../../crates/vb_ipc/src/server/poll_policy.rs"]
 mod poll_policy;
+#[path = "../../crates/vb_runtime/src/shard/types/migration/move_kernel.rs"]
+mod move_kernel;
+#[path = "../../crates/vb_runtime/src/shard/helpers/capacity.rs"]
+mod places;

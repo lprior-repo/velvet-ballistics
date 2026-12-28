@@ -1,7 +1,6 @@
 use std::path::Path;
 use std::process::Command;
 
-
 fn tool_output_bytes(tool: &str, args: &[&str], cwd: &Path) -> Result<Vec<u8>, String> {
     let output = Command::new(tool)
         .args(args)
@@ -36,20 +35,12 @@ fn tool_output_allow_fail_bytes(tool: &str, args: &[&str], cwd: &Path) -> Option
         .map(|output| output.stdout)
 }
 
-fn tool_output_allow_fail(tool: &str, args: &[&str], cwd: &Path) -> Option<String> {
-    tool_output_allow_fail_bytes(tool, args, cwd).and_then(|bytes| String::from_utf8(bytes).ok())
-}
-
 pub(crate) fn git_output(args: &[&str], cwd: &Path) -> Result<String, String> {
     tool_output("git", args, cwd)
 }
 
 pub(crate) fn git_output_bytes(args: &[&str], cwd: &Path) -> Result<Vec<u8>, String> {
     tool_output_bytes("git", args, cwd)
-}
-
-pub(crate) fn git_allow_fail(args: &[&str], cwd: &Path) -> Option<String> {
-    tool_output_allow_fail("git", args, cwd)
 }
 
 pub(crate) fn git_allow_fail_bytes(args: &[&str], cwd: &Path) -> Option<Vec<u8>> {

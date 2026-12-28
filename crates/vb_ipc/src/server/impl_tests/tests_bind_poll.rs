@@ -97,7 +97,7 @@ fn poll_once_with_resolver_returns_ok_without_resolver() -> proptest::test_runne
 }
 
 #[test]
-fn bind_sets_owner_only_socket_permissions() {
+fn bind_sets_owner_only_socket_permissions() -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
 
     let path = temp_socket_path("bind_perms");
@@ -105,18 +105,19 @@ fn bind_sets_owner_only_socket_permissions() {
     let server = IpcServer::bind(&path);
     assert!(server.is_ok(), "bind to fresh path should succeed");
     let Ok(_server) = server else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let metadata = std::fs::symlink_metadata(&path);
     assert!(metadata.is_ok(), "socket metadata should be readable");
     let Ok(metadata) = metadata else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     assert_eq!(
         metadata.permissions().mode() & 0o777,
         0o600,
         "bound socket must have owner-only 0600 permissions"
     );
+    Ok(())
 }
 
 #[test]

@@ -124,6 +124,11 @@ fn storage_adapter_persists_full_policy_decision_event() -> proptest::test_runne
     let decision = fixture_decision(run);
 
     adapter.append_policy_decision_strict(decision.clone(), EventSeq::new(0))?;
+    proptest::prop_assert_eq!(
+        journal.unsynced_bytes()?,
+        0,
+        "the decision is behind a sync"
+    );
 
     drop(adapter);
     drop(journal);
@@ -162,6 +167,11 @@ fn queued_adapter_drains_prefix_before_strict_decision() -> proptest::test_runne
     let decision = fixture_decision(run_a);
     adapter.append_policy_decision_strict(decision.clone(), EventSeq::new(1))?;
 
+    proptest::prop_assert_eq!(
+        journal.unsynced_bytes()?,
+        0,
+        "the decision is behind a sync"
+    );
     assert_run_a_prefix_flushed(&journal, run_a, workflow, &decision)?;
 
     append_drain_assert_run_b(&adapter, &journal, run_b)?;

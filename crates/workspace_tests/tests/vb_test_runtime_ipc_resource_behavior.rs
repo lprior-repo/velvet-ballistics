@@ -154,15 +154,15 @@ fn action_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> 
 #[test]
 fn ipc_commands_route_to_correct_shard_by_run_id() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf1) = suspended_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf2) = suspended_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     let run1 = RunId::new(1);
@@ -181,15 +181,15 @@ fn ipc_commands_route_to_correct_shard_by_run_id() -> Result<(), Box<dyn std::er
 #[test]
 fn ipc_commands_stay_on_same_shard_across_operations() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf1) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf2) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
@@ -214,15 +214,15 @@ fn ipc_queue_full_does_not_corrupt_other_runs() -> Result<(), Box<dyn std::error
         policy: RuntimePolicy::Relaxed,
     };
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)?;
 
     let Some(wf1) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf2) = suspended_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
@@ -244,18 +244,18 @@ fn ipc_queue_full_does_not_corrupt_other_runs() -> Result<(), Box<dyn std::error
 #[test]
 fn ipc_commands_processed_in_fifo_order() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf1) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf2) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf3) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     let run1 = RunId::new(10);
@@ -286,12 +286,12 @@ fn ipc_commands_processed_in_fifo_order() -> Result<(), Box<dyn std::error::Erro
 #[test]
 fn ipc_cancel_after_submit_processed_in_order() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let run = RunId::new(20);
 
@@ -311,7 +311,7 @@ fn ipc_cancel_after_submit_processed_in_order() -> Result<(), Box<dyn std::error
 #[test]
 fn ipc_ask_answer_enqueues_successfully() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -326,7 +326,7 @@ fn ipc_ask_answer_enqueues_successfully() -> Result<(), Box<dyn std::error::Erro
 #[test]
 fn ipc_ask_answer_enqueues_for_unknown_run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -340,7 +340,7 @@ fn ipc_ask_answer_enqueues_for_unknown_run() -> Result<(), Box<dyn std::error::E
 #[test]
 fn ipc_action_completion_enqueues_for_nonexistent_run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -370,7 +370,7 @@ fn ipc_action_completion_enqueues_for_nonexistent_run() -> Result<(), Box<dyn st
 fn resource_frame_pool_take_exhausts_available_frames() -> Result<(), Box<dyn std::error::Error>> {
     let mut pool = match FramePool::new(2, 1, 4) {
         Ok(p) => p,
-        Err(_) => return Ok(()),
+        Err(_) => return Err("the test could not be set up".into()),
     };
     try_assert_eq!(pool.capacity(), 4)?;
     try_assert_eq!(pool.available(), 4)?;
@@ -389,7 +389,7 @@ fn resource_frame_pool_take_exhausts_available_frames() -> Result<(), Box<dyn st
 fn resource_frame_pool_release_respects_capacity() -> Result<(), Box<dyn std::error::Error>> {
     let mut pool = match FramePool::new(2, 1, 2) {
         Ok(p) => p,
-        Err(_) => return Ok(()),
+        Err(_) => return Err("the test could not be set up".into()),
     };
 
     let f1 = pool.take(RunId::new(1), StepIdx::ZERO)?;
@@ -410,7 +410,7 @@ fn resource_frame_pool_release_drops_excess_above_capacity()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut pool = match FramePool::new(2, 1, 1) {
         Ok(p) => p,
-        Err(_) => return Ok(()),
+        Err(_) => return Err("the test could not be set up".into()),
     };
 
     let f1 = pool.take(RunId::new(1), StepIdx::ZERO)?;
@@ -428,7 +428,7 @@ fn resource_frame_pool_release_drops_excess_above_capacity()
 fn resource_frame_pool_recycled_frame_has_clean_state() -> Result<(), Box<dyn std::error::Error>> {
     let mut pool = match FramePool::new(4, 2, 4) {
         Ok(p) => p,
-        Err(_) => return Ok(()),
+        Err(_) => return Err("the test could not be set up".into()),
     };
 
     let mut frame = pool.take(RunId::new(1), StepIdx::ZERO)?;
@@ -548,12 +548,12 @@ fn resource_command_queue_bounded_capacity_constant() {
 fn connection_shutdown_drains_pending_commands_before_termination()
 -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf), Ok(()))?;
@@ -570,7 +570,7 @@ fn connection_shutdown_drains_pending_commands_before_termination()
 #[test]
 fn connection_shutdown_affects_all_shards() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(3) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -586,12 +586,12 @@ fn connection_shutdown_affects_all_shards() -> Result<(), Box<dyn std::error::Er
 #[test]
 fn connection_migration_transfers_commands_to_target() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     let run = RunId::new(1);
@@ -607,12 +607,12 @@ fn connection_migration_transfers_commands_to_target() -> Result<(), Box<dyn std
 fn connection_migration_with_pending_work_transfers_commands()
 -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     let run = RunId::new(1);
@@ -633,7 +633,7 @@ fn connection_migration_with_pending_work_transfers_commands()
 #[test]
 fn connection_migration_to_self_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -647,7 +647,7 @@ fn connection_migration_to_self_returns_error() -> Result<(), Box<dyn std::error
 #[test]
 fn connection_migration_to_invalid_shard_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -661,12 +661,12 @@ fn connection_migration_to_invalid_shard_returns_error() -> Result<(), Box<dyn s
 #[test]
 fn connection_suspend_preserves_pending_commands() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf), Ok(()))?;
@@ -685,12 +685,12 @@ fn connection_suspend_preserves_pending_commands() -> Result<(), Box<dyn std::er
 fn connection_tick_shard_continue_processes_only_selected_shard()
 -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(2) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf.clone()), Ok(()))?;
@@ -707,12 +707,12 @@ fn connection_tick_shard_continue_processes_only_selected_shard()
 #[test]
 fn ordering_trace_events_appear_in_execution_order() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let run = RunId::new(50);
 
@@ -741,15 +741,15 @@ fn ordering_trace_events_appear_in_execution_order() -> Result<(), Box<dyn std::
 #[test]
 fn ordering_completion_events_isolated_per_run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf1) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf2) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     let run1 = RunId::new(60);
@@ -788,15 +788,15 @@ fn resource_active_run_capacity_enforced_on_tick() -> Result<(), Box<dyn std::er
         policy: RuntimePolicy::Relaxed,
     };
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)?;
 
     let Some(wf1) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf2) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
@@ -822,15 +822,15 @@ fn resource_runs_submitted_count_includes_all_submissions() -> Result<(), Box<dy
         policy: RuntimePolicy::Relaxed,
     };
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, config)?;
 
     let Some(wf1) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let Some(wf2) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
@@ -848,7 +848,7 @@ fn resource_runs_submitted_count_includes_all_submissions() -> Result<(), Box<dy
 fn resource_action_failure_enqueues_for_nonexistent_run() -> Result<(), Box<dyn std::error::Error>>
 {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -879,7 +879,7 @@ fn resource_action_failure_enqueues_for_nonexistent_run() -> Result<(), Box<dyn 
 fn resource_action_failure_enqueued_for_nonexistent_run() -> Result<(), Box<dyn std::error::Error>>
 {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
@@ -910,12 +910,12 @@ fn resource_action_failure_enqueued_for_nonexistent_run() -> Result<(), Box<dyn 
 fn edge_shutdown_with_pending_runs_processes_all_during_drain()
 -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = finished_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let run = RunId::new(80);
 
@@ -935,12 +935,12 @@ fn edge_shutdown_with_pending_runs_processes_all_during_drain()
 fn edge_submit_after_shutdown_enqueues_but_does_not_process()
 -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
     let Some(wf) = suspended_workflow() else {
-        return Ok(());
+        return Err("the test could not be set up".into());
     };
 
     try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
@@ -961,11 +961,11 @@ fn edge_submit_after_shutdown_enqueues_but_does_not_process()
 fn edge_frame_pool_rejects_mismatched_dimension_frames() -> Result<(), Box<dyn std::error::Error>> {
     let mut pool_a = match FramePool::new(2, 1, 4) {
         Ok(p) => p,
-        Err(_) => return Ok(()),
+        Err(_) => return Err("the test could not be set up".into()),
     };
     let mut pool_b = match FramePool::new(4, 2, 4) {
         Ok(p) => p,
-        Err(_) => return Ok(()),
+        Err(_) => return Err("the test could not be set up".into()),
     };
 
     let _a1 = pool_a.take(RunId::new(101), StepIdx::ZERO)?;
@@ -987,7 +987,7 @@ fn edge_frame_pool_rejects_mismatched_dimension_frames() -> Result<(), Box<dyn s
 fn edge_frame_pool_rapid_cycle_never_exceeds_capacity() -> Result<(), Box<dyn std::error::Error>> {
     let mut pool = match FramePool::new(2, 1, 1) {
         Ok(p) => p,
-        Err(_) => return Ok(()),
+        Err(_) => return Err("the test could not be set up".into()),
     };
 
     for i in 1u64..=10 {

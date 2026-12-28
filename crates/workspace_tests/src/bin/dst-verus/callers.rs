@@ -260,10 +260,54 @@ impl<'ast> syn::visit::Visit<'ast> for Imports {
     }
 }
 
-fn imports(file: &File) -> BTreeSet<String> {
-    let mut found = Imports::default();
-    syn::visit::Visit::visit_file(&mut found, file);
-    found.0
+/// Files that `include!` ties together share one module, so an import in any of
+/// them makes a name available in all.
+fn included(path: &Path, text: &str) -> Vec<PathBuf> {
+    let directory = path.parent().unwrap_or(path);
+    text.split("include!(")
+        .skip(1)
+        .filter_map(|rest| rest.trim_start().strip_prefix('"')?.split_once('"'))
+        .filter(|(name, _)| name.ends_with(".rs"))
+        .filter_map(|(name, _)| directory.join(name).canonicalize().ok())
+        .collect()
+}
+
+/// For each file of a group of included files, the whole group.
+#[derive(Default)]
+struct Scopes(BTreeMap<PathBuf, BTreeSet<PathBuf>>);
+
+impl Scopes {
+    fn of(root: &Path) -> Outcome<Self> {
+        let mut scopes = Self::default();
+        for path in production_sources(root)? {
+            let path = path.canonicalize()?;
+            let children = included(&path, &fs::read_to_string(&path)?);
+            if !children.is_empty() {
+                scopes.join(children.into_iter().chain([path]).collect());
+            }
+        }
+        Ok(scopes)
+    }
+
+    fn join(&mut self, files: BTreeSet<PathBuf>) {
+        let mut group = files.clone();
+        for file in &files {
+            group.extend(self.0.get(file).into_iter().flatten().cloned());
+        }
+        for file in group.clone() {
+            self.0.insert(file, group.clone());
+        }
+    }
+
+    fn imports(&self, path: &Path) -> Outcome<BTreeSet<String>> {
+        let path = path.canonicalize()?;
+        let alone = BTreeSet::from([path.clone()]);
+        let mut found = Imports::default();
+        for file in self.0.get(&path).unwrap_or(&alone) {
+            syn::visit::Visit::visit_file(&mut found, &parse_shipped(file)?);
+        }
+        Ok(found.0)
+    }
 }
 
 fn is_test_path(path: &Path) -> bool {
@@ -346,10 +390,14 @@ fn check_pinned(root: &Path, path: &str, expected: &[Function]) -> Check {
     Ok(())
 }
 
-fn expected_calls<'a>(root: &Path, pins: &'a Pinned) -> Outcome<BTreeMap<&'a str, usize>> {
+fn expected_calls<'a>(
+    root: &Path,
+    scopes: &Scopes,
+    pins: &'a Pinned,
+) -> Outcome<BTreeMap<&'a str, usize>> {
     let mut expected = BTreeMap::new();
     for (path, functions) in &pins.files {
-        let imports = imports(&parse_shipped(&root.join(path))?);
+        let imports = scopes.imports(&root.join(path))?;
         let calls: usize = functions
             .iter()
             .map(|f| count_all(&f.body.to_token_stream().to_string(), &pins.calls, &imports))
@@ -367,7 +415,8 @@ pub(super) fn check(root: &Path, pins: &Path, kernel: &Path) -> Check {
     for (path, functions) in &pins.files {
         check_pinned(root, path, functions)?;
     }
-    let mut expected = expected_calls(root, &pins)?;
+    let scopes = Scopes::of(root)?;
+    let mut expected = expected_calls(root, &scopes, &pins)?;
     if expected.values().sum::<usize>() == 0 {
         return Err("ERROR: no pinned function calls the kernel".into());
     }
@@ -384,7 +433,7 @@ pub(super) fn check(root: &Path, pins: &Path, kernel: &Path) -> Check {
             continue;
         }
         let file = parse_shipped(&path)?;
-        if count_all(&written(&file.items), &pins.calls, &imports(&file)) != pinned {
+        if count_all(&written(&file.items), &pins.calls, &scopes.imports(&path)?) != pinned {
             return Err(format!("ERROR: {relative} calls a proved kernel outside its pins").into());
         }
     }
@@ -493,6 +542,15 @@ mod tests {
         let kernel = root.join("crates/a/src/kernel.rs");
         check(root, &root.join("pins.rs"), &kernel)?;
         let other = root.join("crates/a/src/other.rs");
+        // The import stands in the file that includes this one.
+        fs::write(&other, "fn f() { settle(false, 1) }")?;
+        let user = root.join("crates/a/src/user.rs");
+        let text = fs::read_to_string(&user)?;
+        fs::write(&user, format!("{text} include!(\"other.rs\");"))?;
+        if check(root, &root.join("pins.rs"), &kernel).is_ok() {
+            return Err("a call in an included file was accepted".into());
+        }
+        fs::write(&user, text)?;
         for stray in ["fn f() { settle(false, 1) }", "fn f() { g(settle) }"] {
             fs::write(&other, format!("use crate::kernel::settle; {stray}"))?;
             if check(root, &root.join("pins.rs"), &kernel).is_ok() {

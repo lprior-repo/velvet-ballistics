@@ -148,13 +148,10 @@ fn vb1u88_invariant_runs_len_never_exceeds_max() -> proptest::test_runner::TestC
             }),
             Ok(())
         );
-        let _ = shard.tick();
-        let active_runs = shard.active_run_count();
-        proptest::prop_assert!(
-            active_runs <= config.max_active_runs,
-            "active_run_count = {active_runs} should never exceed max_active_runs = {}",
-            config.max_active_runs
-        );
+        let admitted = i < config.max_active_runs;
+        proptest::prop_assert_eq!(shard.tick().is_ok(), admitted, "submission {}", i);
+        let expected = config.max_active_runs.min(i + 1);
+        proptest::prop_assert_eq!(shard.active_run_count(), expected);
     }
     Ok(())
 }

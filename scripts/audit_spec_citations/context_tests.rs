@@ -1,4 +1,14 @@
-use super::{get_context, get_span, match_identifiers};
+use super::{get_context, get_span, names_one_of};
+
+/// Whether the context names what the cited span defines.
+fn match_identifiers(span: &str, context: &str, stop: &[&str]) -> bool {
+    let lines = span.lines().map(str::to_owned).collect::<Vec<_>>();
+    names_one_of(
+        &super::super::defined::names(&lines, 1, lines.len()),
+        context,
+        stop,
+    )
+}
 
 #[test]
 fn test_single_line_context() -> Result<(), String> {
@@ -129,7 +139,7 @@ fn test_match_identifiers_mirrored() {
 fn test_match_identifiers_underscore_component() {
     let span = "pub fn Foo() {}";
     let ctx = "// Foo_Bar from crates/a.rs:1";
-    assert!(match_identifiers(span, ctx, &[]));
+    assert!(!match_identifiers(span, ctx, &[]));
 }
 
 #[test]
@@ -164,7 +174,7 @@ fn test_match_identifiers_numeric_only_no_match() {
 fn test_match_identifiers_mirror_underscore_order() {
     let span = "pub fn Foo() {}";
     let ctx = "// MirrorFoo_Bar from crates/a.rs:1";
-    assert!(match_identifiers(span, ctx, &[]));
+    assert!(!match_identifiers(span, ctx, &[]));
 }
 
 #[test]
@@ -183,7 +193,7 @@ fn test_match_identifiers_mirror_underscore_no_match() {
 
 #[test]
 fn test_match_identifiers_short_token_casefold() {
-    assert!(match_identifiers("X", "Mirrorx", &[]));
+    assert!(!match_identifiers("X", "Mirrorx", &[]));
 }
 
 #[test]
@@ -198,5 +208,5 @@ fn test_match_identifiers_stopped_span_component() {
 
 #[test]
 fn test_match_identifiers_positive_stop_full_token() {
-    assert!(match_identifiers("types", "Mirrortypes", &["types"]));
+    assert!(!match_identifiers("types", "Mirrortypes", &["types"]));
 }

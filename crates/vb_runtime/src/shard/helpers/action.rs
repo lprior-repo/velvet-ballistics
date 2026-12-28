@@ -13,16 +13,17 @@ pub fn validate_action_completion(
     ticket: ActionTicket,
 ) -> RuntimeResult<()> {
     validate_ticket_attempt(state, ticket)?;
-    if state.frame.step_state(ticket.step) != Ok(StepState::Running) {
-        return Err(RuntimeError::InvalidActionCompletion);
-    }
-    let Some(node) = state.workflow.node(ticket.step) else {
-        return Err(RuntimeError::InvalidActionCompletion);
-    };
-    match node.kind {
-        CompiledNodeKind::Do { action, .. } if action == ticket.action => Ok(()),
-        _ => Err(RuntimeError::InvalidActionCompletion),
-    }
+    let step_runs = state.frame.step_state(ticket.step) == Ok(StepState::Running);
+    let action = state
+        .workflow
+        .node(ticket.step)
+        .and_then(|node| match node.kind {
+            CompiledNodeKind::Do { action, .. } => Some(action.get()),
+            _ => None,
+        });
+    ticket_kernel::closes_step(step_runs, action, ticket.action.get())
+        .then_some(())
+        .ok_or(RuntimeError::InvalidActionCompletion)
 }
 
 pub fn action_input_slot(

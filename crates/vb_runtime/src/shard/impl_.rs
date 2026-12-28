@@ -25,6 +25,10 @@ include!("impl_parts/gate_decision.rs");
 include!("impl_parts/gate_opened.rs");
 include!("impl_parts/gate_bound.rs");
 
+#[cfg(all(test, not(kani)))]
+#[path = "impl_parts/event_bytes_tests.rs"]
+mod event_bytes_tests;
+
 #[cfg(test)]
 mod tests {
     include!("impl_tests/chunk_001.rs");

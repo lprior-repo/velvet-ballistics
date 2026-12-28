@@ -58,7 +58,10 @@ gate_summary() {
 declare -A tracked_rust_lines=()
 declare -A source_length_exceptions=()
 declare -A exception_categories=()
+declare -A test_only_files=()
+declare -A production_files=()
 
+# Tests and proofs are listed too: the production graph drops the ones that never ship.
 hot_files() {
   local rg_status=0
   rg --files \
@@ -73,15 +76,10 @@ hot_files() {
     -g 'crates/velvet_ballistics/src/runtime/**' \
     -g 'crates/velvet_ballistics/src/generated/**' \
     -g 'crates/velvet_ballistics/src/perf/**' \
-    -g '!**/tests/**' \
-    -g '!**/tests.rs' \
-    -g '!**/*_tests.rs' \
-    -g '!crates/vb_*/src/verification/**' \
-    -g '!crates/vb_runtime/src/verification/**' \
     -g '!target/**' \
     -g '!vb-*/**' \
     -g '!arch-drift-*/**' || rg_status=$?
-  [[ "$rg_status" -eq 0 || "$rg_status" -eq 1 ]]
+  [[ "$rg_status" -eq 0 ]]
 }
 
 check_mutants_residue() {
@@ -108,9 +106,33 @@ check_mutants_residue() {
 
 check_hot_functions() {
   mkdir -p target/gate-tools
-  rustup run nightly-2026-04-28 rustc --edition=2024 "$SCRIPT_DIR/source_length_hot_functions.rs" \
+  rustup run nightly-2026-04-28 rustc --edition=2024 -Adead_code "$SCRIPT_DIR/source_length_hot_functions.rs" \
     -o target/gate-tools/source-length-hot-functions || { status=1; return; }
   hot_files | target/gate-tools/source-length-hot-functions || status=1
+  local kind file
+  while read -r kind file; do
+    case "$kind" in
+      production) production_files["$file"]=1 ;;
+      test-only)  test_only_files["$file"]=1 ;;
+    esac
+  done < <(target/gate-tools/source-length-hot-functions --graph)
+  if (( ${#production_files[@]} + ${#test_only_files[@]} == 0 )); then
+    gate_fail 'source-length: the production graph lists no file'
+    status=1
+  fi
+}
+
+# The name of a file decides nothing for a crate that ships: what a build contains has the
+# limit of production, and what only test builds contain that of a test. Generated code has none.
+category_of() {
+  local category
+  category=$(sl_categorize "$1")
+  if [[ "$category" != generated && -n "${production_files[$1]:-}" ]]; then
+    category=production
+  elif [[ "$category" == production && -n "${test_only_files[$1]:-}" ]]; then
+    category=test_in_src
+  fi
+  printf '%s\n' "$category"
 }
 
 is_excluded_source_path() {
@@ -195,9 +217,9 @@ validate_ledger_path() {
   fi
 
   local category
-  category="${category_override:-$(sl_categorize "$file")}"
+  category="${category_override:-$(category_of "$file")}"
   if [[ -z "$category_override" ]]; then
-    category=$(sl_categorize "$file")
+    category=$(category_of "$file")
   fi
   local limit
   limit=$(sl_limit "$category")
@@ -301,7 +323,7 @@ check_source_line_limit() {
 
   while IFS= read -r file; do
     [[ -z "$file" ]] && continue
-    category=$(sl_categorize "$file")
+    category=$(category_of "$file")
     lines="${tracked_rust_lines[$file]}"
     limit=$(sl_limit "$category")
     warn_at=$(sl_warn_at "$category")

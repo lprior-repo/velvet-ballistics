@@ -190,9 +190,9 @@ fn timeout_failure() -> vb_core::action::ActionFailure {
 }
 
 #[test]
-fn retry_attempt_counter_increments_until_policy_exhaustion() {
+fn retry_attempt_counter_increments_until_policy_exhaustion() -> Result<(), String> {
     let Some(workflow) = suspended_workflow() else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
     let frame = match vb_core::frame::RunFrame::new(
         super::RunId::new(9),
@@ -201,7 +201,7 @@ fn retry_attempt_counter_increments_until_policy_exhaustion() {
         1,
     ) {
         Ok(frame) => frame,
-        Err(_) => return,
+        Err(error) => return Err(format!("frame: {error:?}")),
     };
     let mut state = RunState {
         run_attempt: core::num::NonZeroU16::MIN,
@@ -241,6 +241,7 @@ fn retry_attempt_counter_increments_until_policy_exhaustion() {
         super::record_retry_attempt(&mut state, ticket, policy),
         Ok(false)
     );
+    Ok(())
 }
 
 #[test]

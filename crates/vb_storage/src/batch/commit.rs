@@ -5,7 +5,6 @@ use crate::error::JournalError;
 impl<'j> JournalWriteBatch<'j> {
     pub fn strict(mut self) -> Self {
         self.strict = true;
-        self.inner = self.inner.durability(Some(fjall::PersistMode::SyncAll));
         self
     }
 
@@ -49,10 +48,11 @@ impl<'j> JournalWriteBatch<'j> {
                 std::io::Error::other("injected batch commit failure (test hook)"),
             )));
         }
-        if self.strict && self.inner.is_empty() {
-            self.journal.persist_strict()?;
+        match (self.strict, self.inner.is_empty()) {
+            (true, true) => self.journal.persist_strict()?,
+            (true, false) => self.journal.disk.commit_synced(self.inner)?,
+            (false, _) => self.inner.commit()?,
         }
-        self.inner.commit()?;
         Ok(())
     }
 }

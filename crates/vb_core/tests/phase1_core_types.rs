@@ -347,19 +347,19 @@ fn slot_value_is_copy_compatible() {
 }
 
 #[test]
-fn value_store_roundtrips_symbol_list_object_and_blob_payloads() {
+fn value_store_roundtrips_symbol_list_object_and_blob_payloads() -> Result<(), String> {
     let mut store = ValueStore::new();
 
     let name = store.insert_symbol(Box::<str>::from("name"));
     assert_eq!(name, Ok(SymbolId::new(0)));
     let Ok(name) = name else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
 
     let alice = store.insert_symbol(Box::<str>::from("alice"));
     assert_eq!(alice, Ok(SymbolId::new(1)));
     let Ok(alice) = alice else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
 
     let list = store.insert_list(Box::<[SlotValue]>::from([
@@ -368,7 +368,7 @@ fn value_store_roundtrips_symbol_list_object_and_blob_payloads() {
     ]));
     assert_eq!(list, Ok(ListId::new(0)));
     let Ok(list) = list else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
 
     let object = store.insert_object(Box::<[ObjectField]>::from([ObjectField {
@@ -378,13 +378,13 @@ fn value_store_roundtrips_symbol_list_object_and_blob_payloads() {
     }]));
     assert_eq!(object, Ok(ObjectId::new(0)));
     let Ok(object) = object else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
 
     let blob = store.insert_blob(bytes::Bytes::from_static(b"payload"));
     assert_eq!(blob, Ok(BlobId::new(0)));
     let Ok(blob) = blob else {
-        return;
+        return Err("the test could not be set up".to_owned());
     };
 
     assert_eq!(store.symbol(name), Ok("name"));
@@ -403,6 +403,7 @@ fn value_store_roundtrips_symbol_list_object_and_blob_payloads() {
         .as_slice())
     );
     assert_eq!(store.blob(blob), Ok(b"payload".as_slice()));
+    Ok(())
 }
 
 #[test]

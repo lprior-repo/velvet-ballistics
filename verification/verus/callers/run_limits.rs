@@ -268,3 +268,22 @@ impl Shard {
 
 }
 }
+
+#[path = "crates/vb_runtime/src/shard/lifecycle/chunk_005_drive_apply.rs"]
+mod chunk_005_drive_apply {
+impl Shard {
+    fn check_gather_items_budget(state: &RunState) -> RuntimeEngineResult<()> {
+        let Some(admission) = state.admission.as_ref() else {
+            return Ok(());
+        };
+        let Some(budget) = admission.budget() else {
+            return Ok(());
+        };
+        require_within(
+            "gather_items",
+            state.collect_states.total_items_consumed(),
+            u64::from(budget.max_gather_items),
+        )
+    }
+}
+}

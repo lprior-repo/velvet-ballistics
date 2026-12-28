@@ -23,6 +23,8 @@ separation=crates/vb_core/src/manual_gate/authorization.rs
 connection=crates/vb_ipc/src/server/connection_policy.rs
 pages=crates/vb_runtime/src/primitives/collect/page_kernel.rs
 runs=crates/vb_runtime/src/shard/run_table.rs
+places=crates/vb_runtime/src/shard/helpers/capacity.rs
+moves=crates/vb_runtime/src/shard/types/migration/move_kernel.rs
 args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
     -Ftimings -Fdump-fhir)
 check() {
@@ -91,3 +93,6 @@ mutant crates/vb_ipc/src/frame_size.rs '    actual == declared' '    actual <= d
 mutant crates/vb_http/src/limit_policy.rs '    elapsed <= budget' '    elapsed < budget' exact_observation_deadline
 mutant crates/vb_http/src/limit_policy.rs '    bytes <= cap' '    bytes < cap' exact_header_size
 mutant crates/vb_ipc/src/server/poll_policy.rs '    next < current' '    next > current' latest_poll_deadline
+mutant "$places" '    places > 0 && places <= most' '    places <= most' no_place_at_all
+mutant "$places" '    steps > 0' '    steps > 1' one_step_refused
+mutant "$moves" '    waiting <= depth' '    waiting < depth' full_depth

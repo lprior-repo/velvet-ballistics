@@ -182,7 +182,7 @@ mod tests {
     use crate::workflow::{CompiledInputSlot, ResourceContract, node};
 
     #[test]
-    fn for_each_concurrent_start_item_slot_writes_secret_slot() {
+    fn for_each_concurrent_start_item_slot_writes_secret_slot() -> Result<(), String> {
         let secret_slot = SlotIdx::new(0);
         let list_slot = SlotIdx::new(1);
         let metadata = WorkflowSourceMetadata::try_new(
@@ -195,7 +195,7 @@ mod tests {
             .into_boxed_slice(),
         );
         let Ok(metadata) = metadata else {
-            return;
+            return Err("the test could not be set up".to_owned());
         };
         let parts = WorkflowParts {
             name: "concurrent_secret_write".into(),
@@ -255,5 +255,6 @@ mod tests {
             .into_boxed_slice(),
         };
         assert_eq!(validate(&parts), Err(invalid()));
+        Ok(())
     }
 }

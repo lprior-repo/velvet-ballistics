@@ -1,7 +1,7 @@
 #[path = "../../crates/vb_runtime/src/shard/boundary_kernel.rs"]
 mod boundary_kernel;
 
-use boundary_kernel::{Pause, TimedStep, TimerUse};
+use boundary_kernel::{Awaited, Pause, TimedStep, TimerUse};
 use vstd::prelude::*;
 
 verus! {
@@ -56,6 +56,46 @@ fn no_question_waits_forever(armed: Option<(u16, TimerUse)>, asked: u16) -> (out
     boundary_kernel::ask_timer_fits(true, armed, asked)
         && boundary_kernel::timer_may_fire(
             TimerUse::Ask, TimedStep::Ask { may_time_out: true }, asked, asked, Pause::Asking)
+}
+
+/// A due wait is always resolved, and in one way only: the run goes on, or it
+/// ends because nothing follows.
+fn a_due_wait_is_resolved(followed: bool, named: u16, standing: u16, pause: Pause) -> (out: (bool, bool))
+    ensures out.0 == followed, out.1 == !followed,
+{
+    let step = TimedStep::Wait { followed };
+    (
+        boundary_kernel::timer_may_fire(TimerUse::Wait, step, named, standing, pause),
+        boundary_kernel::timer_ends_run(TimerUse::Wait, step),
+    )
+}
+
+/// A run that rests on a question with exactly the timer the question needs can
+/// be answered, so the arming and the answering side never disagree.
+fn an_asked_question_can_be_answered(asked: u16, may_time_out: bool) -> (out: bool)
+    ensures out,
+{
+    let armed = if boundary_kernel::needs_timer(Awaited::Answer { may_time_out }) {
+        Some((asked, TimerUse::Ask))
+    } else {
+        None
+    };
+    boundary_kernel::ask_is_open(asked, asked, asked, Pause::Asking)
+        && boundary_kernel::ask_timer_fits(may_time_out, armed, asked)
+}
+
+/// The row that resolves a delayed retry is written for the timer that may fire
+/// on the waiting step, and for no other timer and no other step.
+fn a_retry_wait_ends_once(armed: Option<(u16, TimerUse)>, standing: u16, step: TimedStep) -> (out: bool)
+    ensures out ==> armed == Some((standing, TimerUse::Wait))
+        && step == (TimedStep::Action { delays_retry: true }),
+{
+    let resolved = boundary_kernel::resolves_retry(armed, standing, step);
+    if resolved {
+        let fires = boundary_kernel::timer_may_fire(TimerUse::Wait, step, standing, standing, Pause::Waiting);
+        assert(fires);
+    }
+    resolved
 }
 
 /// A retry timer never starts an action that already runs or is done.

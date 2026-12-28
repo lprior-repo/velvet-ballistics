@@ -1,3 +1,5 @@
+use crate::shard::helpers::retry_rule::Start;
+
 pub(crate) struct ActionFailurePreflight {
     ticket: ActionTicket,
     outcome: ActionFailureOutcome,
@@ -12,11 +14,22 @@ pub(crate) fn preflight_action_failure(
     ticket: ActionTicket,
     failure: &ActionFailure,
 ) -> RuntimeResult<ActionFailurePreflight> {
+    use crate::shard::helpers::failure_route::{Route, route};
     crate::shard::helpers::validate_action_completion(state, ticket)?;
-    if let Some(retry) = preflight_retry_outcome(state, ticket, failure)? {
-        return Ok(retry);
+    let retry = preflight_retry_outcome(state, ticket, failure)?;
+    let handler =
+        crate::shard::helpers::find_error_handler_for_failure(&state.workflow, ticket.step);
+    match (
+        route(retry.as_ref().map(|plan| plan.next_attempt), handler.is_some()),
+        retry,
+        handler,
+    ) {
+        (Route::Again(_), Some(plan), _) => Ok(plan),
+        (Route::Handler, _, Some((handler, error_slot))) => {
+            preflight_failure_handler(state, ticket, handler, error_slot)
+        }
+        _ => Ok(run_failure_preflight(ticket)),
     }
-    preflight_failure_handler(state, ticket)
 }
 
 fn preflight_retry_outcome(
@@ -70,27 +83,28 @@ fn action_attempt(state: &RunState, step: StepIdx) -> RuntimeResult<u16> {
 fn preflight_failure_handler(
     state: &RunState,
     ticket: ActionTicket,
+    handler: StepIdx,
+    error_slot: Option<SlotIdx>,
 ) -> RuntimeResult<ActionFailurePreflight> {
-    match crate::shard::helpers::find_error_handler_for_failure(&state.workflow, ticket.step) {
-        Some((handler, error_slot)) => {
-            validate_handler_apply(state, ticket.step, handler, error_slot)?;
-            Ok(ActionFailurePreflight {
-                ticket,
-                outcome: ActionFailureOutcome::DriveHandler,
-                next_attempt: 0,
-                delay_ms: 0,
-                handler_pc: Some(handler),
-                error_slot,
-            })
-        }
-        None => Ok(ActionFailurePreflight {
-            ticket,
-            outcome: ActionFailureOutcome::FailRun,
-            next_attempt: 0,
-            delay_ms: 0,
-            handler_pc: None,
-            error_slot: None,
-        }),
+    validate_handler_apply(state, ticket.step, handler, error_slot)?;
+    Ok(ActionFailurePreflight {
+        ticket,
+        outcome: ActionFailureOutcome::DriveHandler,
+        next_attempt: 0,
+        delay_ms: 0,
+        handler_pc: Some(handler),
+        error_slot,
+    })
+}
+
+fn run_failure_preflight(ticket: ActionTicket) -> ActionFailurePreflight {
+    ActionFailurePreflight {
+        ticket,
+        outcome: ActionFailureOutcome::FailRun,
+        next_attempt: 0,
+        delay_ms: 0,
+        handler_pc: None,
+        error_slot: None,
     }
 }
 
@@ -98,6 +112,8 @@ pub(crate) fn apply_action_failure_preflight(
     state: &mut RunState,
     preflight: &ActionFailurePreflight,
 ) -> RuntimeResult<()> {
+    let tried_again = preflight.outcome == ActionFailureOutcome::RetryNow;
+    state.registered_execution = state.registered_execution.after_settled(tried_again);
     match preflight.outcome {
         ActionFailureOutcome::RetryNow => apply_retry_failure(state, preflight),
         ActionFailureOutcome::DriveHandler => apply_handler_failure(state, preflight),
@@ -217,4 +233,12 @@ fn write_failure_slot(
             .map_err(|_| RuntimeError::InvalidActionCompletion),
         None => Ok(()),
     }
+}
+
+fn retry_start(preflight: &ActionFailurePreflight, own_rule: bool) -> Start {
+    crate::shard::helpers::retry_rule::start(
+        preflight.outcome == ActionFailureOutcome::RetryNow,
+        preflight.delay_ms,
+        own_rule,
+    )
 }
