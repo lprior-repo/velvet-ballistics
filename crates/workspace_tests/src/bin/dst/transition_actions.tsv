@@ -1,7 +1,9 @@
 ActionBoundary	Service
 ActionCalls	Issue
+AdmissionCleanup	Release
 AdmissionCommit	Flush
 AdmissionPrefix	Append1
+AdmissionStock	Take
 AskLifecycle	Answer
 AttemptTracking	ScheduleAction
 CollectDrive	Progress
@@ -16,6 +18,7 @@ DriveCommit	Drive
 EmergencyDeny	Answer
 EndedRuns	End
 FailureRouting	Step
+FinishBudget	Finish
 FrameSlots	Step
 GateLifecycle	Advance
 HandlerEntry	Enter
@@ -66,3 +69,4 @@ TimerGenerations	Arm
 ValueLedger	Insert
 WriteBatch	Commit
 WriterLease	Take
+admission_header_before_ack	EnqueueAdmission
