@@ -2,11 +2,13 @@ use super::types::{FieldValue, WorkflowDoc};
 use crate::{ValidationError, ValidationResult};
 
 pub fn validate_trigger(doc: &WorkflowDoc) -> ValidationResult<()> {
-    let trigger = doc
-        .get_mapping("when")
-        .ok_or_else(|| ValidationError::MissingRequiredField {
-            field: "when".to_owned(),
-        })?;
+    validate_mapping(doc.get_mapping("when"))
+}
+
+pub(super) fn validate_mapping(mapping: Option<&[(String, FieldValue)]>) -> ValidationResult<()> {
+    let trigger = mapping.ok_or_else(|| ValidationError::MissingRequiredField {
+        field: "when".to_owned(),
+    })?;
     if trigger.is_empty() {
         return Err(ValidationError::MissingRequiredField {
             field: "when".to_owned(),
