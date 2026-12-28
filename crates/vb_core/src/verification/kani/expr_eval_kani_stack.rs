@@ -118,15 +118,18 @@ fn harness_push_pop_roundtrip() {
     kani::assume(usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE);
     kani::assume(capacity > 0);
 
-    let Ok(mut stack) = ExprStack::new(capacity) else {
-        panic!("valid stack operation failed")
-    };
-
-    assert!(push_value(&mut stack, SlotValue::Null).is_ok());
-    let Ok(popped) = pop_value(&mut stack) else {
-        panic!("valid stack operation failed")
-    };
-    assert_eq!(popped, SlotValue::Null);
+    // Borrow each result so the proof checks production values, without
+    // traversing the destructor graph of unrelated EngineError variants.
+    let mut constructed = ExprStack::new(capacity);
+    assert!(constructed.is_ok());
+    if let Ok(stack) = &mut constructed {
+        let pushed = push_value(stack, SlotValue::Null);
+        assert!(pushed.is_ok());
+        let popped = pop_value(stack);
+        assert!(matches!(&popped, Ok(SlotValue::Null)));
+        std::mem::forget((pushed, popped));
+    }
+    std::mem::forget(constructed);
 }
 
 #[kani::proof]
