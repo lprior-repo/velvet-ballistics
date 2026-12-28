@@ -39,7 +39,7 @@ pub fn vb_u8gi_storage_numeric_fields_arbitrary() {
 
     write_u16(&mut header, 4, CURRENT_SCHEMA_VERSION);
     write_u16(&mut header, 6, kind);
-    if !matches!(kind, 1..=4 | 10..=51 | 54..=56) {
+    if !matches!(kind, 1..=4 | 10..=51 | 54..=57) {
         assert!(
             matches!(decode_record_header(&header, MAGIC_JOURNAL_EVENT, max), Err(JournalError::UnknownRecordKind { kind: observed }) if observed == kind)
         );

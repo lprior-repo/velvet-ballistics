@@ -200,24 +200,9 @@ fn stale_ask_ticket_is_rejected_after_same_step_is_scheduled_again()
         ))
     })?;
     let _previous_timer = shard.pending_timer_remove(run);
-    proptest::prop_assert!(
-        matches!(
-            shard
-                .await_timer(run, state, PendingTimerKind::Ask)
-                .map_err(|error| proptest::test_runner::TestCaseError::fail(format!(
-                    "ask reschedule failed: {error:?}"
-                )))?,
-            crate::shard::transitions::TransitionOutcome::Applied
-        ),
-        "assertion failed: {}",
-        stringify!(matches!(
-            shard
-                .await_timer(run, state, PendingTimerKind::Ask)
-                .map_err(|error| proptest::test_runner::TestCaseError::fail(format!(
-                    "ask reschedule failed: {error:?}"
-                )))?,
-            crate::shard::transitions::TransitionOutcome::Applied
-        ))
+    proptest::prop_assert_eq!(
+        shard.await_timer(run, state, PendingTimerKind::Ask),
+        Ok(())
     );
     let second = shard
         .lookup_pending_ask_ticket(run, StepIdx::new(2))

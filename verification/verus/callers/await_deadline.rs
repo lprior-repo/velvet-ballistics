@@ -39,3 +39,38 @@ impl Shard {
     }
 }
 }
+
+#[path = "crates/vb_runtime/src/shard/lifecycle/retry_delay_recovery.rs"]
+mod retry_delay_recovery {
+impl Shard {
+    fn recovered_retry_timer(
+        &mut self,
+        boundary: crate::recovery::RecoveredRunBoundary,
+        checkpoint: Option<&crate::run_checkpoint::RunCheckpointV1>,
+    ) -> RuntimeResult<Option<PendingTimer>> {
+        let Some(timer) = boundary.retry_timer() else {
+            return Ok(None);
+        };
+        let checkpoint = checkpoint.ok_or(RuntimeError::InvalidTimerFire)?;
+        if checkpoint.retry_step != timer.step || timer.generation == 0 {
+            return Err(RuntimeError::InvalidTimerFire);
+        }
+        self.reserve_pending_timer_slot(checkpoint.run_id)?;
+        self.fencing_tokens
+            .restore(checkpoint.run_id, timer.failed_ticket.fencing_token);
+        self.fencing_tokens.remember_failed(timer.failed_ticket)?;
+        let left = crate::shard::await_deadline::remaining_ms(
+            retry_wall_clock()?,
+            timer.deadline_unix_ms,
+            timer.delay_ms,
+        );
+        let deadline = retry_instant(left)?;
+        Ok(Some(PendingTimer {
+            step: timer.step,
+            generation: timer.generation,
+            deadline,
+            kind: PendingTimerKind::Wait,
+        }))
+    }
+}
+}

@@ -17,8 +17,9 @@ spec fn began(row: Row, step: u16) -> bool {
 }
 
 /// Reads the rows behind an action failure. The run goes on with a step only
-/// if the plan names it for the failure, no row says that it is done, and the
-/// rows follow the failure without a gap. A plan never makes a wrapper its own
+/// if the plan names it for the failure, no row says that it is done, the journal
+/// began it at most once, and the rows follow the failure without a gap. Resumes
+/// and gates may stand anywhere between them. A plan never makes a wrapper its own
 /// body.
 fn recover(route: Route, failed_at: u64, rows: &[(u64, Row)], stands_there: bool) -> (out: Option<u16>)
     requires route.wrapped <==> route.work != route.handler,
@@ -39,12 +40,13 @@ fn recover(route: Route, failed_at: u64, rows: &[(u64, Row)], stands_there: bool
             i <= rows@.len(),
             route.wrapped <==> route.work != route.handler,
             seq == failed_at + i,
-            i == 0 <==> stage is Failed,
+            stage is Failed ==> forall|j: int| 0 <= j < i ==> !began((#[trigger] rows@[j]).1, route.handler),
+            stage is Failed ==> forall|j: int| 0 <= j < i ==> !began((#[trigger] rows@[j]).1, route.work),
             forall|j: int| 0 <= j < i ==> (#[trigger] rows@[j]).0 == failed_at + 1 + j,
             forall|j: int| 0 <= j < i ==> !done((#[trigger] rows@[j]).1, route.work),
-            stage is HandlerBegan ==> forall|j: int| 0 <= j < i ==> !done((#[trigger] rows@[j]).1, route.handler),
-            forall|j: int| 0 < j < i ==> !began((#[trigger] rows@[j]).1, route.handler),
-            stage is HandlerBegan ==> i == 1,
+            stage is Failed || stage is HandlerBegan ==> forall|j: int| 0 <= j < i ==> !done((#[trigger] rows@[j]).1, route.handler),
+            forall|j: int, k: int| 0 <= j < k < i
+                ==> !(began((#[trigger] rows@[j]).1, route.handler) && began((#[trigger] rows@[k]).1, route.handler)),
             stage is HandlerBegan || stage is WrapperDone ==> route.wrapped ==> forall|j: int| 0 <= j < i ==> !began((#[trigger] rows@[j]).1, route.work),
             route.wrapped ==> forall|j: int, k: int| 0 <= j < k < i
                 ==> !(began((#[trigger] rows@[j]).1, route.work) && began((#[trigger] rows@[k]).1, route.work)),
@@ -59,6 +61,22 @@ fn recover(route: Route, failed_at: u64, rows: &[(u64, Row)], stands_there: bool
         i += 1;
     }
     handler_reach::goes_on_with(route, stage, stands_there)
+}
+
+/// However often the run was resumed, its handler is where it was.
+fn resume(route: Route, stage: Stage, times: u32) -> (out: Option<Stage>)
+    ensures out == Some(stage),
+{
+    let mut at = stage;
+    let mut i: u32 = 0;
+    while i < times
+        invariant i <= times, at == stage,
+        decreases times - i,
+    {
+        at = handler_reach::next_stage(route, at, Row::Aside)?;
+        i += 1;
+    }
+    Some(at)
 }
 
 }

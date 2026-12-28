@@ -10,6 +10,7 @@ pub(crate) struct RecoveredRetryTimer {
     pub(crate) step: StepIdx,
     pub(crate) generation: u64,
     pub(crate) deadline_unix_ms: u64,
+    pub(crate) delay_ms: u64,
     /// The next attempt must mint a larger fencing token and keep the key.
     pub(crate) failed_ticket: vb_core::ActionTicket,
 }

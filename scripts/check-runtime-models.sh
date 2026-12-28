@@ -287,6 +287,7 @@ INVARIANTS
     DispatchSafety
     DispatchBeforeCommit
     TerminalConsistency
+    FenceGuardsOpenTicket
 PROPERTY
     RefusalPreservesDurability
     RepeatedRefusalPreservesState
@@ -408,7 +409,7 @@ PROPERTIES
 CONSTRAINT StateConstraint
 CFG
 
-check_model RegisteredDelivery 113 69 vb_runtime/tests/fixtures/registered_delivery.txt <<'CFG'
+check_model RegisteredDelivery 127 82 vb_runtime/tests/fixtures/registered_delivery.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     MaxCommands = 2
@@ -417,9 +418,11 @@ INVARIANTS
     HistoryBounded
     CompletionState
     ColdCustody
+    OutcomeHasItsEffect
     NoDuplicateEnvelope
 PROPERTY
     RefusalPreservesDurability
+    DoneAtMostOnce
     EventuallySettled
 CONSTRAINT
     StateConstraint
@@ -464,6 +467,14 @@ check_model TimerCustody 36 32 vb_runtime/tests/fixtures/timer_custody.txt <<'CF
 SPECIFICATION Spec
 INVARIANTS TypeOK Custody
 PROPERTY FiniteProgress
+CFG
+
+check_model TimerGenerations 7373 2088 vb_runtime/tests/fixtures/timer_generations.txt <<'CFG'
+SPECIFICATION Spec
+CONSTANT Top = 3
+VIEW State
+INVARIANTS TypeOK OnlyLiveRunsHaveTimers RoomIsKept NoNumberReturns PickedNumbersStayLocal
+CHECK_DEADLOCK FALSE
 CFG
 
 check_model admission_header_before_ack 19 15 vb_runtime/tests/fixtures/admission_ack.txt "$root/specs" <<'CFG'
@@ -616,7 +627,7 @@ PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model WaitDeadline 4184 1672 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
+check_model WaitDeadline 5130 2050 vb_runtime/tests/fixtures/wait_deadline.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     Full = {0, 1, 3}
@@ -706,17 +717,24 @@ SPECIFICATION Spec
 INVARIANTS TypeOK WhatIsWrittenIsRead ActivatedRunsRecover NoDoubtfulRow
 CFG
 
-check_model AskLifecycle 713 705 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
+check_model AskLifecycle 1426 1410 vb_runtime/tests/fixtures/ask_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK OneOutcome AcknowledgedAnswerIsSettled OpenAskStaysAnswerable
-PROPERTY DueAskSettles
+PROPERTIES LateAnswerIsHarmless DueAskSettles
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model DelayedRetry 451 451 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
+check_model DelayedRetry 1192 1189 vb_runtime/tests/fixtures/delayed_retry.txt <<'CFG'
 SPECIFICATION Spec
-INVARIANTS TypeOK OneTicketPerResolution EveryDelayRunsOut GivesUpOnlyAtTheLimit EndsOnce
+INVARIANTS TypeOK OneTicketPerResolution FailuresAreWritten EveryDelayRunsOut ExpiredStaysDue GivesUpOnlyAtTheLimit EndsOnce ResultIsWrittenOnce
 PROPERTIES RefusedChangesNothing DueRetryRuns
+CHECK_DEADLOCK FALSE
+CFG
+
+check_model HandlerSchedule 1048 1048 vb_runtime/tests/fixtures/handler_schedule.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK HeldByItsRow HandedOverOnce ScheduleIsLed FailsOnlyOutOfRoom
+PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
@@ -883,7 +901,45 @@ check_mutant StepState OpenStepCanFinish 'a waiting step can never run again' \
 check_mutant AskLifecycle OneOutcome 'an answer queued before the timeout is applied after it' \
     '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF TRUE/'
 check_mutant AskLifecycle DueAskSettles 'a due ask is never served' \
-    's/ServeAnswer \\\/ ServeTimer \\\/ ServeNothing/ServeAnswer \\\/ (queued = 0 \/\\ UNCHANGED <<run, queued, due, rows>>)/'
+    "s/ServeAnswer \\\\\/ ServeTimer \\\\\/ ServeNothing/ServeAnswer \\\\\/ (queued = 0 \/\\\\ UNCHANGED <<run, queued, due, rows>> \/\\\\ reply' = \"Ok\")/"
+check_mutant AskLifecycle LateAnswerIsHarmless 'an answer that came too late over the socket is an error' \
+    "s/reply' = (IF door = \"told\" THEN \"Closed\" ELSE \"Ok\")/reply' = \"Closed\"/"
+check_mutant AskLifecycle AcknowledgedAnswerIsSettled 'an answer that is served at the deadline is dropped' \
+    '/^ServeAnswer/,/^ServeTimer/s/IF run = "Asking"/IF run = "Asking" \/\\ ~due/'
+check_mutant ActionBoundary FenceGuardsOpenTicket 'the token of a run that ended stays' \
+    "s/\/\\\\ fence' = refuse \/\\\\ UNCHANGED retries/\/\\\\ fence' = fence \/\\\\ UNCHANGED retries/"
+check_mutant ActionBoundary DispatchBeforeCommit 'a ticket is handed out without its row' \
+    's/IF refuse THEN header ELSE header \\o "S",/header,/'
+check_mutant ActionBoundary TerminalConsistency 'a failed run has no retry checkpoint' \
+    's/IF success THEN "C" ELSE "FK"/IF success THEN "C" ELSE "F"/'
+check_mutant ActionBoundary DispatchSafety 'a refused outcome drops the ticket' \
+    "s/pending' = refuse \/\\\\ fence/pending' = FALSE \/\\\\ fence/"
+check_mutant RegisteredDelivery DoneAtMostOnce 'a restart does an action that was already decided' \
+    "/^LostService ==/,/^Service ==/s/\/\\\\ UNCHANGED <<authority, receipt, effects>>/\/\\\\ effects' = (IF op = \"Barred\" THEN 1 ELSE effects) \/\\\\ UNCHANGED <<authority, receipt>>/"
+check_mutant RegisteredDelivery OutcomeHasItsEffect 'a missing receipt completes the action' \
+    '/^LostService ==/,/^Service ==/s/\[\] op = "Cancel" -> journal/[] op = "Missing" -> Append(journal, "ActionCompletedEnvelope") [] op = "Cancel" -> journal/'
+check_mutant TimerCustody Custody 'a command for a stale timer is queued' \
+    's/^Deliver(token) == IF token # Generation(2) THEN/Deliver(token) == IF FALSE THEN/'
+check_mutant TimerGenerations NoNumberReturns 'a dropped timer leaves no floor' \
+    's/^Gone(r) == LET after == Retired(own, r, gen\[r\])/Gone(r) == LET after == <<own, shared>>/'
+check_mutant TimerGenerations NoNumberReturns 'a shutdown forgets the numbers it dropped' \
+    "s/shared' = Max(shared, Highest)/UNCHANGED shared/"
+check_mutant TimerGenerations PickedNumbersStayLocal 'a picked number raises the floor of every run' \
+    's/raised == IF after\[1\]\[r\] > 0 \\\/ picked THEN/raised == IF after[1][r] > 0 THEN/'
+check_mutant TimerGenerations RoomIsKept 'a third run gets a floor of its own' \
+    's/IF full \/\\ \\A s \\in Runs \\ {r} : kept\[s\] > 0/IF FALSE/'
+check_mutant TimerGenerations OnlyLiveRunsHaveTimers 'a cancelled run keeps its timer' \
+    "s/^Swap == .*/Swap == \/\\\\ reply' = \"Ok\" \/\\\\ UNCHANGED <<gen, own, shared>> \/\\\\ other' = 5 - other/"
+check_mutant HandlerSchedule HandedOverOnce 'a second drive starts the handler again' \
+    's/^Handed == \[rows EXCEPT !.started = 1/Handed == [rows EXCEPT !.started = @ + 1/'
+check_mutant HandlerSchedule HeldByItsRow 'a refused schedule leaves its ticket or timer' \
+    "s/reply' = \"Refused\"\$/reply' = \"Refused\" \/\\\\ held' = TRUE/; s/UNCHANGED <<held, rows, ended>>/UNCHANGED <<rows, ended>>/"
+check_mutant HandlerSchedule ScheduleIsLed 'the schedule is written without the start of its step' \
+    's/!.started = 1, !.deadline/!.deadline/'
+check_mutant HandlerSchedule FailsOnlyOutOfRoom 'a restart after a resume does not find the handler' \
+    "s/^Drive == \/\\\\ Owed .*/Drive == \/\\\\ Owed \/\\\\ up' = TRUE \/\\\\ reply' = \"Ok\" \/\\\\ IF ~up \/\\\\ Times(\"refuse\") = 2 THEN held' = FALSE \/\\\\ ended' = \"Failed\" \/\\\\ rows' = [rows EXCEPT !.failed = 1] ELSE held' = TRUE \/\\\\ rows' = Handed \/\\\\ ended' = ended/"
+check_mutant HandlerSchedule Ends 'a refused run is never driven again' \
+    's/WF_vars(Drive \\\/ Reopen)/WF_vars(Reopen)/'
 check_mutant RunLifetime NoRunIsLost 'a refused RunFailed row loses the run' \
     "/^RefusedTick/,/^\$/s/UNCHANGED <<budget, clock, place, /place' = \"Absent\" \\/\\\\ UNCHANGED <<budget, clock, /"
 check_mutant RunLifetime OnlyAfterTheDeadline 'a run ends at its deadline, not after it' \
@@ -906,14 +962,32 @@ check_mutant AdmissionPrefix ActivatedRunsRecover 'activation takes an admission
     's/^Activate(r, kind) == .*/Activate(r, kind) == IF ~r.ok \\\/ kind = "S" THEN Refuse(r) ELSE IF kind \\in {"C", "T"} \\ r.seen THEN [r EXCEPT !.seen = @ \\cup {kind}] ELSE Common(r, kind)/'
 check_mutant WriterLease NoWriterAfterDoubt 'giving a lease back clears the doubt about its run' \
     "s/seated' = (IF r \\\\in doubt THEN seated ELSE/seated' = (IF FALSE THEN seated ELSE/"
-check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch uses up the due timer' \
-    "s/^Refuse(op, enabled) == \/\\\\ enabled/Refuse(op, enabled) == \/\\\\ enabled \/\\\\ due' = FALSE/; s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ UNCHANGED <<phase, attempt, rows>> \/\\\\ Step(op)/"
+check_mutant DelayedRetry RefusedChangesNothing 'a refused retry batch counts as an attempt' \
+    "s/\/\\\\ UNCHANGED <<phase, attempt, due, rows>> \/\\\\ Step(op)/\/\\\\ attempt' = 2 \/\\\\ UNCHANGED <<phase, due, rows>> \/\\\\ Step(op)/"
 check_mutant DelayedRetry EveryDelayRunsOut 'a restart fires the timer early' \
-    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = FALSE/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+    "s/^Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = due/Crash == \/\\\\ Calm \/\\\\ Times(\"crash\") = 0 \/\\\\ due' = (phase = \"Waiting\")/"
+check_mutant DelayedRetry ExpiredStaysDue 'a restart forgets that the timer was due' \
+    "s/due' = due\$/due' = FALSE/"
+check_mutant DelayedRetry OneTicketPerResolution 'a late report issues another ticket' \
+    "s/reply' = \"Late\" \/\\\\ UNCHANGED <<phase, attempt, due, rows>>/reply' = \"Late\" \/\\\\ rows' = [rows EXCEPT !.A = @ + 1] \/\\\\ UNCHANGED <<phase, attempt, due>>/"
+check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'the last attempt is never made' \
+    's/CASE attempt = MaxAttempts ->/CASE attempt >= MaxAttempts - 1 ->/'
+check_mutant DelayedRetry GivesUpOnlyAtTheLimit 'a restart after a resume does not find the step behind the action' \
+    "s/IF phase = \"Done\" THEN phase' = \"Finished\" \/\\\\ rows' = \[rows EXCEPT !.S = @ + 1\]/IF phase = \"Done\" THEN phase' = \"Failed\" \/\\\\ rows' = (IF Pokes > 0 \/\\\\ wait THEN [rows EXCEPT !.F = @ + 1] ELSE [rows EXCEPT !.S = @ + 1])/"
+check_mutant DelayedRetry FailuresAreWritten 'a delayed retry is journaled without the failure before it' \
+    's/!.X = @ + 1, !.T = @ + 1/!.T = @ + 1/'
+check_mutant DelayedRetry OneTicketPerResolution 'an immediate retry writes no ticket' \
+    's/!.X = @ + 1, !.A = @ + 1/!.X = @ + 1/'
+check_mutant DelayedRetry EndsOnce 'a run that ended is resumed to a second end' \
+    "s/^Resume == \/\\\\ phase = \"Done\" \/\\\\ reply' = \"Ok\" \/\\\\ phase' = \"Finished\"/Resume == \/\\\\ phase = \"Done\" \/\\\\ reply' = \"Ok\" \/\\\\ phase' = phase/"
+check_mutant DelayedRetry ResultIsWrittenOnce 'a resume completes the action again' \
+    's/\[rows EXCEPT !.S = @ + 1\] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/[rows EXCEPT !.O = @ + 1, !.S = @ + 1] \/\\ UNCHANGED <<attempt, due>> \/\\ Step("resume")/'
 check_mutant WaitDeadline DeadlineKept 'a restart waits the full length again' \
     's/ELSE Min(RowLeft + 1, full)/ELSE full/'
+check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes a retry wait longer' \
+    's/^Armed == IF ~dated THEN full/Armed == IF ~dated THEN full ELSE IF kind = "Retry" THEN Max(RowLeft, 0) + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
 check_mutant WaitDeadline NeverPastFullLength 'a clock set back makes the wait longer' \
-    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..full/arm \\in 0..(full + 3)/'
+    's/ELSE Min(RowLeft + 1, full)/ELSE RowLeft + 1/; s/arm \\in 0..Length/arm \\in 0..(Length + 3)/'
 check_mutant ActionCalls OneKeyOneCall 'the key of a handler call leaves out its step' \
     's/^Key(form, s, q) == .*/Key(form, s, q) == <<"step", 0, q>>/'
 check_mutant ActionCalls CostIsDispatches 'a retry costs nothing' \

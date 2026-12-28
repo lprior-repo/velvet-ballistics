@@ -65,22 +65,6 @@ impl Shard {
         Some(state)
     }
 
-    pub(crate) fn action_abi_digest_for_run_action(
-        &self,
-        run: RunId,
-        action: ActionId,
-    ) -> RuntimeResult<WorkflowDigest> {
-        let state = self.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
-        let contract = state
-            .action_contracts
-            .iter()
-            .find(|c| c.id == action)
-            .ok_or(RuntimeError::UnsupportedOperation {
-                operation: "action_contract_not_found",
-            })?;
-        crate::recovery::action_contract_abi_digest(contract)
-    }
-
     #[must_use]
     pub fn runtime_state_get(&self, run_id: RunId) -> Option<RuntimeState> {
         self.run_aggregate.runtime_state_get(run_id)

@@ -89,8 +89,8 @@ baseline crates/vb_runtime/src/shard/lifecycle/retry_delay_recovery.rs \
     runtime::tests::scenarios::retry_dst::retry_recovery_obeys_both_clocks '' \
     -p vb_runtime --lib
 check_mutant early_retry_recovery \
-    'let deadline = retry_deadline(timer.deadline_unix_ms)?;' \
-    'let deadline = retry_deadline(timer.deadline_unix_ms.saturating_sub(1))?;' \
+    '            timer.deadline_unix_ms,' \
+    '            timer.deadline_unix_ms.saturating_sub(1),' \
     'recovered retry due instant differs'
 
 baseline crates/vb_runtime/src/shard/timer_authority.rs \

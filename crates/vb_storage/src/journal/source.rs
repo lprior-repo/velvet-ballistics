@@ -79,13 +79,32 @@ impl FjallJournal {
         &self,
         source_digest: vb_core::WorkflowDigest,
     ) -> Result<Option<CompiledIrRecord>, JournalError> {
-        let mut scanned = 0usize;
-        for guard in self.compiled_ir.iter() {
-            if scanned >= MAX_COMPILED_IR_SOURCE_DIGEST_SCAN_RECORDS {
-                return Ok(None);
-            }
-            scanned = scanned.saturating_add(1);
+        self.compiled_ir_for_source(source_digest, None)
+    }
 
+    /// A workflow can be accepted under several policies, each with its own artifact. The
+    /// keys are hashes, so the first artifact of a workflow is no better than any other: this
+    /// returns the one accepted under `policy`. Without one it returns another artifact of
+    /// the workflow, so that the caller can say why it is refused.
+    pub fn compiled_ir_accepted_under(
+        &self,
+        source_digest: vb_core::WorkflowDigest,
+        policy: vb_core::RuntimePolicy,
+    ) -> Result<Option<CompiledIrRecord>, JournalError> {
+        self.compiled_ir_for_source(source_digest, Some(policy))
+    }
+
+    fn compiled_ir_for_source(
+        &self,
+        source_digest: vb_core::WorkflowDigest,
+        policy: Option<vb_core::RuntimePolicy>,
+    ) -> Result<Option<CompiledIrRecord>, JournalError> {
+        let mut other = None;
+        for guard in self
+            .compiled_ir
+            .iter()
+            .take(MAX_COMPILED_IR_SOURCE_DIGEST_SCAN_RECORDS)
+        {
             let (key, value) = guard.into_inner()?;
             let key_digest = compiled_ir_digest_from_key(key.as_ref())?;
             let (_, record) = decode_record::<CompiledIrRecord>(
@@ -94,26 +113,44 @@ impl FjallJournal {
                 MAX_COMPILED_IR_BYTES,
             )?;
             validate_compiled_ir_read(key_digest, &record)?;
-            let (artifact, trailing) = match postcard::take_from_bytes::<
-                crate::admission::AcceptedArtifact,
-            >(record.ir.as_slice())
-            {
-                Ok(decoded) => decoded,
-                Err(_) => continue,
-            };
-            if !trailing.is_empty() {
+            let Some(accepted) = bound_artifact(&record, source_digest)? else {
                 continue;
-            }
-            if artifact.source_digest == source_digest
-                && artifact.digest == record.digest
-                && artifact.verification.digest == record.digest
-                && crate::admission::accepted_artifact_digest(&artifact)? == record.digest
-            {
+            };
+            if policy.is_none() || accepted_under(&accepted.verification.evidence) == policy {
                 return Ok(Some(record));
             }
+            other = other.or(Some(record));
         }
-        Ok(None)
+        Ok(other)
     }
+}
+
+fn accepted_under(
+    evidence: &vb_core::artifact::ArtifactEvidence,
+) -> Option<vb_core::RuntimePolicy> {
+    use vb_core::artifact::ArtifactEvidence;
+    match evidence {
+        ArtifactEvidence::Verified(evidence) => Some(evidence.admission_policy),
+        ArtifactEvidence::Packed(evidence) => Some(evidence.base.admission_policy),
+        ArtifactEvidence::Unverified => None,
+    }
+}
+
+/// The artifact in `record`, if it is one of the workflow `source_digest` and bound to its key.
+fn bound_artifact(
+    record: &CompiledIrRecord,
+    source_digest: vb_core::WorkflowDigest,
+) -> Result<Option<crate::admission::AcceptedArtifact>, JournalError> {
+    let Ok((artifact, [])) =
+        postcard::take_from_bytes::<crate::admission::AcceptedArtifact>(record.ir.as_slice())
+    else {
+        return Ok(None);
+    };
+    let bound = artifact.source_digest == source_digest
+        && artifact.digest == record.digest
+        && artifact.verification.digest == record.digest
+        && crate::admission::accepted_artifact_digest(&artifact)? == record.digest;
+    Ok(bound.then_some(artifact))
 }
 
 fn validate_workflow_source_read(
@@ -267,6 +304,35 @@ mod tests {
             .map_err(|e| format!("compiled_ir_for_source_digest failed: {e}"))?;
         if found.as_ref() != Some(&record) {
             return Err(format!("expected bound artifact record, got {found:?}"));
+        }
+        Ok(())
+    }
+
+    /// Each round has another workflow, so the artifacts lie in another order by their keys.
+    #[test]
+    fn an_artifact_is_found_under_the_policy_it_was_accepted_with()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use vb_core::RuntimePolicy::{Journaled, Relaxed, Strict};
+        for round in 0..8_i64 {
+            let (_dir, journal) = open_temp_journal()?;
+            let workflow = crate::executor::issuance_test_support::constant_workflow(round)?;
+            let accepted = [Strict, Journaled].map(|policy| {
+                crate::submit_artifact_with_contracts(&journal, &workflow, policy, &[])
+            });
+            for (policy, accepted) in [Strict, Journaled].into_iter().zip(accepted) {
+                let found = journal
+                    .compiled_ir_accepted_under(workflow.digest(), policy)?
+                    .ok_or("the workflow has an artifact")?;
+                if postcard::from_bytes::<crate::AcceptedArtifact>(&found.ir)? != accepted? {
+                    return Err(format!("round {round}: {policy:?} got another artifact").into());
+                }
+            }
+            if journal
+                .compiled_ir_accepted_under(workflow.digest(), Relaxed)?
+                .is_none()
+            {
+                return Err("the caller has to see why the artifact is refused".into());
+            }
         }
         Ok(())
     }

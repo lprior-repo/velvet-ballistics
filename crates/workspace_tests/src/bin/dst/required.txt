@@ -237,6 +237,9 @@ runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tl
 runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path
 runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_path
 runtime::attempts::model::run_epoch_histories_are_judged_as_tlc_says
+runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path
+shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge
+runtime_parity::a_decision_without_its_effect_is_never_done_after_a_restart
 shard::action_calls_model::action_calls_replay_tlc_histories
 shard::lifecycle::tests::loop_limits_replay_tlc_runs
 shard::lifecycle::tests::wait_deadline_replays_every_tlc_restart

@@ -54,13 +54,10 @@ vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_driv
 vb_runtime/engine/jitter.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	1	dfbd463a2239fef4
 vb_runtime/engine/retry_math	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::retry_failure_model::retry_failure_model_replays_tlc_decisions, was measured and never enters these functions	3	758f0a1b311329ec
 vb_runtime/engine/types/	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	7	8c7b78a20eaf5d49
-vb_runtime/action.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects, was measured and never enters these functions	3	189555bea3302ff8
 vb_runtime/frame_pool.rs	uncovered	-	-	the replay that this row used to name, frame::reuse_model::frame_reuse_replays_tlc_edges, was measured and never enters these functions	4	56f04276e7097031
-vb_runtime/idempotency.rs	uncovered	-	-	no replay: the action boundary replay never names it	5	0377a1896df7ef8a
 vb_runtime/ipc_refinement.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration, was measured and never enters these functions	2	ce83b9fca85b585b
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	12	619cad033ef0779c
-vb_runtime/policy	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	1	22f4148b396b5df1
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
 vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	27	6a0ac6c2f5138c30
 vb_runtime/primitives/for_each	uncovered	-	-	the replay that this row used to name, engine::drive::tests::scalar_drive::scalar_drive_replays_tlc_edges, was measured and never enters these functions	8	8202bb5c72f04923
@@ -72,43 +69,43 @@ vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::paralle
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
 vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	14	e6f1ea2656d6a6da
 vb_runtime/run_continuation/	uncovered	-	-	no production caller, and the resume replay never names it	16	0b5ba3b12351bd45
-vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	5	bbbf866f21c6c4cb
+vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	3	70df3ec225f6eb09
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
 vb_runtime/runtime/construction.rs	uncovered	-	-	no model describes this: EmergencyDeny covers the deny switch and ShardReservations the reserved slots	1	6fc70486d4dcae67
 vb_runtime/runtime/quota_api.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	2	5e2dfdf43efb56be
 vb_runtime/runtime/recovery_	uncovered	-	-	the replay that this row used to name, recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification, was measured and never enters these functions	7	59990c07550cf21b
-vb_runtime/runtime/registered_executor	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts, was measured and never enters these functions	5	402ca84be7907bfb
+vb_runtime/runtime/registered_executor	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts, was measured and never enters these functions	2	d2067a4bb0ab4eae
 vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	a8eb1e9a65a35d0b
 vb_runtime/runtime/shutdown	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes, was measured and never enters these functions	2	dd3b49e0df59e3ed
 vb_runtime/runtime/submission.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands, was measured and never enters these functions	1	f99ea14d06ac02c2
 vb_runtime/runtime/tick.rs	uncovered	-	-	the replay that this row used to name, runtime::scheduler_model::scheduler_model_replays_tlc_queues, was measured and never enters these functions	11	ddbf57ef88c08372
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
-vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	b372a3810817384a
+vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
+vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	2	2ca6415834a5c97b
+vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
+vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	4	7d457c9d08cb0f5d
+vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	62	13ee2d36bb092d1f
 vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	5e5614b6cd1e3d5e
 vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	326a5e33857d223e
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	shard::action_calls_model::action_calls_replay_tlc_histories	-	1	24f80082a7f1e7b7
-vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	4	f9de72016bfcc6c2
-vb_runtime/shard/timer_wheel.rs	uncovered	-	-	the replay that this row used to name, runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration, was measured and never enters these functions	3	e64510205dd727ca
-vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	5	6c852d2a789b1a36
-vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	76	169c7733537ba3eb
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	323a450ed286ddb8
 vb_runtime/shard/impl_parts/chunk_001/resource_ledger.rs	uncovered	-	-	the replay that this row used to name, quota::quota_model::quota_model_replays_tlc_ledger, was measured and never enters these functions	8	a0a38b5d39486655
-vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	3	92ee68c808870b38
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	120	8771eae5a1267875
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	6ef08bec642b50a4
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	92	86561952564dbcce
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	3	0cfb4c200d1a0c74
 vb_runtime/shard/snapshot_chunks/	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	1	4899604a2ccb6546
-vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	16	44f10f0cf13b5de0
-vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	26	1061233494e2b8f6
+vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	6	fea8cbce90d64da2
+vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	16	2e4ab6a5940ff25d
 vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	16ff6795e6467203
 vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	17	ed863035899ffb3d
 vb_runtime/shard/types/introspection.rs	uncovered	-	-	the replay that this row used to name, shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation, was measured and never enters these functions	7	afe6615f1a811fd0
 vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	b6e34e74abb8cdaf
 vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	4	c86915af257aaae3
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
-vb_storage/events/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	2	b10ec80665a35975
 vb_storage/keys/	uncovered	-	-	the replay that this row used to name, codec::decode_model::journal_decode_replays_tlc_fault_pairs, was measured and never enters these functions	1	1992f5b385c1e76b
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/records/	uncovered	-	-	the replay that this row used to name, events::journal_projection_tests::journal_projection_replays_all_events, was measured and never enters these functions	1	414de4040e513729
+vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
 vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	4	a4ea8ed91868cc75
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
 vb_storage/process_lock.rs	uncovered	-	-	no model: QueueCrash has no lock or lease	1	62e4292712959ebc
@@ -131,12 +128,11 @@ velvet_ballistics/run_compiled_runtime/	uncovered	-	-	the replay that this row u
 velvet_ballistics/step_helpers.rs	uncovered	-	-	the replay that this row used to name, frame::slot_model::frame_slots_replay_tlc_edges, was measured and never enters these functions	1	b31ba391b4e3552d
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
 vb_ipc/ingress.rs	uncovered	-	-	no census replay: the queue is a crossbeam channel behind MemoryIngress	1	10353629db8c591a
-vb_runtime/action_queue/	uncovered	-	-	no model of the completion queue	4	1b3370da83e6fb4c
 vb_runtime/counters.rs	excluded	-	-	metrics that no decision reads	1	9117be55f022d12a
 vb_runtime/quota.rs	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	7	5134c03ef7d838ea
 vb_storage/blobs.rs	uncovered	-	-	no model: a direct write of one keyspace	2	d124a5f6b68c957e
 vb_storage/headers.rs	uncovered	-	-	no model: a direct write of one keyspace	1	9a65d424a87a4236
-vb_storage/indexes.rs	uncovered	-	-	no model: a direct write of one keyspace	4	6484ce24d3cccd12
+vb_storage/indexes.rs	uncovered	-	-	no model: a direct write of one keyspace	2	1699190fb661308b
 vb_storage/snapshots.rs	uncovered	-	-	no model: a direct write of one keyspace	1	14ba7cbd10f006db
 velvet_ballistics/commands_ai_context.rs	excluded	-	-	terminal and pipe output with no state transition	2	a794490a08c49b2d
 velvet_ballistics/deliver_sink.rs	excluded	-	-	terminal and pipe output with no state transition	1	784ad46d3d6bff76
@@ -217,6 +213,83 @@ vb_storage/journal/emergency_deny.rs	unmeasured	EmergencyDeny	runtime::tests::sc
 vb_storage/queue/writer.rs::JournalWriterQueue::pending_high_water_for_run	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	5c26171a572688d5
 vb_storage/queue/writer.rs::JournalWriterQueue::probe_accepting_writes	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	de369de1ec47d340
 vb_storage/queue/writer/shutdown.rs	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	3a7cd4f7006a00f2
+vb_runtime/policy/digest.rs::push_ticket_parts	excluded	-	-	feeds the fields of a ticket to a hash and changes nothing else; policy::ticket_field_variation_tests change each field	1	22f4148b396b5df1
+vb_runtime/runtime/actions.rs::Runtime::complete_action_from_ipc	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	f05366a0499d7c34
+vb_runtime/shard/fencing.rs::FencingTokens::remove	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	0245e32bcf476ddf
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_action_completion	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	0d2e188bffcf0462
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_activation	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	c97b16c6b37965e7
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_lifecycle	unmeasured	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	1	706830befd2aaba7
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_resolution	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	b3922c1c77f5adce
+vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_basic_submit	unmeasured	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	5c7342756b4ba67a
+vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_tenant_inputs	unmeasured	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	599e136538d4d768
+vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_tenant_submit	unmeasured	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	d542f15d651a8a10
+vb_runtime/shard/impl_parts/chunk_001/run_state.rs::Shard::reinject_pending_action	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	a39ddd38492a693b
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_completion	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	dd2efbc41dbb063d
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_completion_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	1ee3ef3b35b96227
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_failure_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	6429d5a6735070d3
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::finish_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	fa56ee5ec064fc0b
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::handle_action_completion	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	118037c175758655
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::handle_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	9725838e925bd8b5
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::record_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	17f9c6ce89231906
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::trace_action_completion	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	c47669dfe7a6c2c0
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::append_completion_journal	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	e35bc2947d096d51
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::fail_completion_journal_budget	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	51487fd3755aa0b6
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::finish_action_completion	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	e383a62ce624da4a
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::write_action_completion_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	f2a2981121c7fe4c
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::advance_completed_action_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	03387ed1fb52c9e6
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::commit_immediate_retry	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	db0a8d2cadf8cca3
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::prepare_immediate_retry	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	389f8b7c7a1d82b5
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::prepend_retry_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	468760afab92f3d7
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry_budget.rs::Shard::commit_immediate_retry_budget_failure	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	7952006e7f3d97dd
+vb_runtime/shard/lifecycle/registered_completion.rs::Shard::handle_registered_action_completion	unmeasured	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	1	bdf3fb6d50dd1e35
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_action_insert	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	41fced5e6725c358
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_action_remove	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	d02478e83ccd5bb3
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_pending_action_slot	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	94cc26e0c330ad32
+vb_storage/events/wire_serialize_action.rs::CompletedEnvelopeHead < '_ >::serialize_into	excluded	-	-	writes a journal row as bytes and changes nothing else; journal_projection_replays_all_events stores and reads every kind of row	1	548a26faf5c717e9
+vb_storage/events/wire_serialize_action.rs::CompletedEnvelopeTail < '_ >::serialize_into	excluded	-	-	writes a journal row as bytes and changes nothing else; journal_projection_replays_all_events stores and reads every kind of row	1	da4f1ab3ef9282c5
+vb_runtime/action.rs::ActionRegistry::ensure_slot_capacity	excluded	-	-	the command line builds a lookup table of action contracts and drops it, no server and no run holds one; action/tests.rs covers it	1	85031aeac31cae0f
+vb_runtime/action.rs::ActionRegistry::register	excluded	-	-	the command line builds a lookup table of action contracts and drops it, no server and no run holds one; action/tests.rs covers it	1	85d5f84bda111fab
+vb_runtime/action.rs::ActionRegistry::write_empty_slot	excluded	-	-	the command line builds a lookup table of action contracts and drops it, no server and no run holds one; action/tests.rs covers it	1	30eb41c11cd890dd
+vb_runtime/action_queue/queue.rs::BoundedActionCompletionQueue::backpressure_warning_outcome	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket passes through it; action_queue_dst.rs covers its bound and its warning	1	f3a59bbf455c1cc2
+vb_runtime/action_queue/queue.rs::BoundedActionCompletionQueue::dequeue	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket passes through it; action_queue_dst.rs covers its bound and its warning	1	2b732e8b058d6ea3
+vb_runtime/action_queue/queue.rs::BoundedActionCompletionQueue::enqueue_with_backpressure_warning_outcome	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket passes through it; action_queue_dst.rs covers its bound and its warning	1	ff803aa0b4d37c67
+vb_runtime/action_queue/queue.rs::BoundedActionCompletionQueue::len	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket passes through it; action_queue_dst.rs covers its bound and its warning	1	f454d5b3dc052f01
+vb_runtime/idempotency.rs::IdempotencyTracker::evict_if_full	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket depends on it; idempotency_order_recovery.rs covers order and eviction	1	65ba6cf14dd07668
+vb_runtime/idempotency.rs::IdempotencyTracker::mark_completed	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket depends on it; idempotency_order_recovery.rs covers order and eviction	1	d8987a4ba0d7ec25
+vb_runtime/idempotency.rs::IdempotencyTracker::mark_completed_for_policy	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket depends on it; idempotency_order_recovery.rs covers order and eviction	1	2714e8d8240d1749
+vb_runtime/idempotency.rs::IdempotencyTracker::record_at_least_once	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket depends on it; idempotency_order_recovery.rs covers order and eviction	1	44627ed5ed79adcb
+vb_runtime/idempotency.rs::IdempotencyTracker::track_for_policy	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket depends on it; idempotency_order_recovery.rs covers order and eviction	1	d1963a46d977c11b
+vb_runtime/runtime/actions.rs::Runtime::drain_trace_for_run	excluded	-	-	takes notes for the operator out of the trace ring and changes no run, row, timer or ticket; ipc_drain_trace.rs covers it	1	d2ac378913524226
+vb_runtime/runtime/registered_executor.rs::Runtime::enqueue_registered_completion	unmeasured	RegisteredDelivery	runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect	-	1	2420b8257817c716
+vb_runtime/runtime/registered_executor.rs::Runtime::execute_registered_action	unmeasured	RegisteredDelivery	runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect	-	1	683f5d1d7957a61a
+vb_runtime/runtime/registered_executor.rs::Runtime::reconcile_registered_action	unmeasured	RegisteredDelivery	runtime_parity::a_decision_without_its_effect_is_never_done_after_a_restart	-	1	9f95c7592ecdf75f
+vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::drop	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	15238cac054a925a
+vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::tick	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	acb5fb5a96d11ea0
+vb_storage/indexes.rs::FjallJournal::delete_action_index	excluded	-	-	unused, slice 2b: only tests write this index outside a batch; journal_side_index_contracts.rs covers it	1	91d4d6c991956039
+vb_storage/indexes.rs::FjallJournal::put_action_index	excluded	-	-	unused, slice 2b: only tests write this index outside a batch; journal_side_index_contracts.rs covers it	1	25af8a7e8548677e
+vb_runtime/shard/fixed_timers.rs::AdmittedTimers::clear	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	0c01e6117395864e
+vb_runtime/shard/helpers/timer.rs::advance_after_timer_fire	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	0b833954f687e166
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::clear_pending_timers	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	13b7f77c8cc7d981
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::install_scheduled_timer	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	4e63e234fe159205
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::pending_timer_insert	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	0ca24a42d8337c88
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::prepare_pending_timer	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	399791df9a4010af
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::drive_resolved_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	184965ccc64aaeec
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	edfb55ea5b6d7b7e
+vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	f1ae42c5ad7a2822
+vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_timer_plan	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	fe5ff553eab573f9
+vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::insert_pending_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	783a37bd84c1630f
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_timer_insert	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	766873fee48eb232
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_timer_remove	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	02c63ce70be58309
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::prepare_pending_timer	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	ec4e9a2af0de41ef
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_pending_timer_slot	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	c56c7b51e133a676
+vb_runtime/shard/types/timer_generations.rs::RunAggregate::retire_generation	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	e5f5f9f2e76b9b08
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::advance_clock_to	excluded	-	-	unused, slice 2b: sets a tick number that only tests set and read, timers use the monotonic clock; clock_advancement_test.rs covers it	1	9287a44e9aebde6c
+vb_runtime/shard/lifecycle/chunk_002.rs::Shard::handle_ask_answer	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	0733154b470e62be
+vb_runtime/shard/timer_wheel.rs::TimerWheel::cancel	excluded	-	-	unused, slice 2b: only tests build it, so no run has a timer in it, the shard keeps them in AdmittedTimers (TimerGenerations); timer_wheel_dst.rs covers it	1	be461fcc109d7f0e
+vb_runtime/shard/timer_wheel.rs::TimerWheel::fire_expired	excluded	-	-	unused, slice 2b: only tests build it, so no run has a timer in it, the shard keeps them in AdmittedTimers (TimerGenerations); timer_wheel_dst.rs covers it	1	bf3f946d99a590d4
+vb_runtime/shard/timer_wheel.rs::TimerWheel::insert	excluded	-	-	unused, slice 2b: only tests build it, so no run has a timer in it, the shard keeps them in AdmittedTimers (TimerGenerations); timer_wheel_dst.rs covers it	1	a83118d10998e722
+vb_runtime/shard/types/timer_generations.rs::RunAggregate::record_manual_generation	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	76f05d74fbe4148d
+vb_runtime/shard/types/timer_generations.rs::RunAggregate::reserve_manual_generation	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	7267cdc3d2bdc7c1
 vb_core/engine/error_routing.rs::abandon_together_scopes	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	86f89d6b17b6a507
 vb_core/engine/error_routing.rs::advance_to_handler	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	bd288af78aa1a4d1
 vb_core/engine/error_routing.rs::route_error_handler	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	1788ecc62d9c6846
@@ -294,7 +367,5 @@ vb_storage/journal/source.rs::FjallJournal::put_workflow_source	unmeasured	Submi
 vb_storage/queue/batch.rs::BatchBuilder::push	excluded	-	-	no production caller: a bounded list of events in memory; queue/tests.rs covers its limit	1	a185b4f2aa41bec6
 vb_storage/queue/writer.rs::JournalWriterQueue::free_event_room	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	e60ba4949113f9b1
 vb_storage/queue/writer.rs::JournalWriterQueue::shutdown	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	ed9be846969f29f9
-vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
-vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
 vb_storage/journal/injection.rs	excluded	-	-	fault injection that only tests call; StartupDiscovery binds the reader of what it damages	3	567c7b7389cdc753
 vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit_locked	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	e054c070f9e830de

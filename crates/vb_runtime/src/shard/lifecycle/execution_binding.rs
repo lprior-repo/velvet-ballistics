@@ -19,7 +19,7 @@ pub(super) fn validate(
         }
     }
     let digest = workflow.digest();
-    let artifact = load_artifact(store, digest)?;
+    let artifact = load_artifact(store, digest, policy)?;
     crate::admission::verify_stored_artifact(store, &artifact, Some(policy))
         .map_err(|_| RuntimeError::AdmissionArtifactInvalid { digest })?;
     crate::admission::check_artifact_ir_version(&artifact)
@@ -30,9 +30,10 @@ pub(super) fn validate(
 fn load_artifact(
     store: &dyn AcceptedArtifactStore,
     digest: WorkflowDigest,
+    policy: RuntimePolicy,
 ) -> RuntimeResult<AcceptedArtifact> {
     store
-        .load_accepted_artifact(digest)
+        .load_artifact_for_admission(digest, policy)
         .map_err(|error| match error {
             ArtifactEnvelopeError::ArtifactNotFound { digest } => {
                 RuntimeError::AdmissionArtifactNotFound { digest }

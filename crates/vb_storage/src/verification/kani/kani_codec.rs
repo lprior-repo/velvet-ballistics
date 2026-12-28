@@ -66,38 +66,32 @@ fn kani_wrong_magic_any_value() {
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_future_schema_version() {
-    let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    header[0..4].copy_from_slice(&EXPECTED_MAGIC.to_le_bytes());
-    let future_version = CURRENT_SCHEMA_VERSION.saturating_add(1);
-    header[4..6].copy_from_slice(&future_version.to_le_bytes());
-    header[6..8].copy_from_slice(&10u16.to_le_bytes());
-    header[8..12].copy_from_slice(&60u32.to_le_bytes());
-    header[12..16].copy_from_slice(&0u32.to_le_bytes());
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(
-        result,
-        Err(JournalError::UnsupportedSchemaVersion { .. })
-    ));
+    let version: u16 = kani::any();
+    if version > CURRENT_SCHEMA_VERSION {
+        let result = core::mem::ManuallyDrop::new(
+            crate::codec::validation::validate_schema_version(version),
+        );
+        assert!(matches!(
+            &*result,
+            Err(JournalError::UnsupportedSchemaVersion { version: found }) if *found == version
+        ));
+    }
 }
 
 #[kani::proof]
 #[kani::unwind(1)]
 fn kani_past_schema_version() {
-    let mut header: [u8; RECORD_HEADER_BYTES] = kani::any();
-    header[0..4].copy_from_slice(&EXPECTED_MAGIC.to_le_bytes());
-    let past_version: u16 = kani::any();
-    if past_version >= CURRENT_SCHEMA_VERSION {
-        return;
+    let version: u16 = kani::any();
+    if version < CURRENT_SCHEMA_VERSION {
+        let result = core::mem::ManuallyDrop::new(
+            crate::codec::validation::validate_schema_version(version),
+        );
+        assert!(matches!(
+            &*result,
+            Err(JournalError::MigrationRequired { from, to: CURRENT_SCHEMA_VERSION })
+                if *from == version
+        ));
     }
-    header[4..6].copy_from_slice(&past_version.to_le_bytes());
-    header[6..8].copy_from_slice(&10u16.to_le_bytes());
-    header[8..12].copy_from_slice(&60u32.to_le_bytes());
-    header[12..16].copy_from_slice(&0u32.to_le_bytes());
-    let result = decode_record_header(&header, EXPECTED_MAGIC, MAX_PAYLOAD_LEN);
-    assert!(matches!(
-        result,
-        Err(JournalError::MigrationRequired { .. })
-    ));
 }
 
 // Kani #2 cannot execute CPUID inline assembly. Advertise no optional
@@ -155,7 +149,7 @@ fn kani_arbitrary_header_60_bytes() {
             assert_eq!(decoded.schema_version, CURRENT_SCHEMA_VERSION);
             assert_eq!(decoded.header_len, crate::constants::RECORD_HEADER_LEN);
             assert!(decoded.payload_len <= MAX_PAYLOAD_LEN);
-            assert!(matches!(decoded.record_kind, 10..=29 | 31..=39 | 41 | 43..=49 | 51 | 54..=56));
+            assert!(matches!(decoded.record_kind, 10..=29 | 31..=39 | 41 | 43..=49 | 51 | 54..=57));
             kani::cover!(true, "decode succeeded");
         }
         Err(JournalError::UnexpectedEof) => panic!("full header rejected as truncated"),

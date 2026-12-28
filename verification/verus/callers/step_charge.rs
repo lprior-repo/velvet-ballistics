@@ -87,11 +87,9 @@ impl Ledger {
 
 }
 fn is_routed_handler_start(events: &[E], plan: &CompiledWorkflow, started: StepIdx) -> bool {
-    let [
-        ..,
-        E::ActionFailedEvent { step: failed, .. },
-        E::StepStarted { step, .. },
-    ] = events
+    let mut rows = events.iter().rev().filter(|event| !keeps_position(event));
+    let (Some(E::StepStarted { step, .. }), Some(E::ActionFailedEvent { step: failed, .. })) =
+        (rows.next(), rows.next())
     else {
         return false;
     };
