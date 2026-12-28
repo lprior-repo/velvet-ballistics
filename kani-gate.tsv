@@ -2,7 +2,7 @@ crate	harness	seconds	stubbing	solver
 vb_compile	idempotency_gate_parity::idempotency_gate_parity	52.495	no	default
 vb_core	action::retry::retry_boundaries	319.96	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_add_budget_overflow	2.142	no	default
-vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_sub_budget_underflow	203.92	no	default
+vb_core	budget::tests_and_verification::kani_overflow::kani_aggregate_sub_budget_underflow	10.749	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_max_times_two_overflow	301.44	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_no_overflow_small_values	517.53	no	default
 vb_core	budget::tests_and_verification::kani_overflow::kani_nested_mul_overflow_u64_max	253.66	no	default
@@ -143,7 +143,7 @@ vb_core	kani_resource_budget_bounded::kani_resource_add_max_values	2.269	no	defa
 vb_core	kani_resource_budget_bounded::kani_resource_add_overflow	2.084	no	default
 vb_core	kani_resource_budget_bounded::kani_resource_add_small_values	1.901	no	default
 vb_core	kani_resource_budget_bounded::kani_resource_sub_exact_match	163.49	no	default
-vb_core	kani_resource_budget_bounded::kani_resource_sub_underflow	127.62	no	default
+vb_core	kani_resource_budget_bounded::kani_resource_sub_underflow	2.72	no	default
 vb_core	kani_step_budget::kani_add_dim_half_plus_half_no_overflow	0.119	no	default
 vb_core	kani_step_budget::kani_add_dim_max_minus_one_plus_one	0.152	no	default
 vb_core	kani_step_budget::kani_add_dim_max_plus_max_overflow	0.088	no	default
