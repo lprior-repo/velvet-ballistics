@@ -1,4 +1,6 @@
 #[kani::proof]
+// Frame construction and teardown visit at most 16 cells plus the loop exit.
+#[kani::unwind(17)]
 fn read_slot_no_panic() {
     // These accessors use only cells[slot]. Padding a shorter frame to 16
     // preserves every valid index and the initial state of its selected cell.
@@ -21,6 +23,8 @@ fn read_slot_no_panic() {
 }
 
 #[kani::proof]
+// Frame construction and teardown visit at most 16 cells plus the loop exit.
+#[kani::unwind(17)]
 fn write_slot_no_panic() {
     // These accessors use only cells[slot]. Padding a shorter frame to 16
     // preserves every valid index and the initial state of its selected cell.
@@ -34,4 +38,5 @@ fn write_slot_no_panic() {
 
     let result = frame.write_slot(slot, SlotValue::Null);
     kani::assert(result.is_ok(), "write_slot with valid idx returns Ok");
+    assert!(matches!(frame.read_slot(slot), Ok(SlotValue::Null)));
 }
