@@ -251,9 +251,11 @@ impl Server {
         } else if !admission.is_empty() {
             db.append_strict_batch(admission)?;
         }
-        if !driven.is_empty() {
-            db.append_strict_batch(driven)?;
+        // A damaged history has a hole that the journal itself refuses.
+        for row in driven {
+            db.insert_event_unchecked(row)?;
         }
+        db.persist_strict()?;
         drop(db);
         Self::open(&self.plan, dir)
     }
