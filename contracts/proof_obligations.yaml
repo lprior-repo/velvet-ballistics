@@ -1234,6 +1234,11 @@ verus_registry:
     verus: verification/verus/admission_binding.rs
     production: crates/vb_storage/src/inputs/admission_binding.rs
 
+  - id: PO-VERUS-203
+    description: "Live upgrades and downgrades stop at the first major boundary, returning the exact refusal even when migration and replay are both requested"
+    verus: verification/verus/schema_transition.rs
+    production: crates/vb_storage/src/compat/schema_transition.rs
+
   - id: PO-VERUS-096
     description: "Of a frame whose payload is above the limit a connection reads the header at most, and the length of an admitted frame never wraps"
     verus: verification/verus/frame_size.rs
