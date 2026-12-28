@@ -47,46 +47,40 @@ impl GateOutcomeRecord {
         if !decision_matches {
             return false;
         }
-        let approver_ok = match self.outcome {
-            GateOutcome::Escalated => self.approver.is_none() && self.approver_role.is_none(),
-            _ => {
-                self.approver.as_ref().is_some_and(ApproverId::is_valid)
-                    && self
-                        .approver_role
-                        .as_ref()
-                        .is_some_and(ApproverRole::is_valid)
-            }
-        };
-        if !approver_ok {
-            return false;
-        }
-        let receipt_ok = match self.outcome {
-            GateOutcome::Approved | GateOutcome::BreakGlassApproved => self
-                .receipt
+        let escalated = self.outcome == GateOutcome::Escalated;
+        let approving = matches!(
+            self.outcome,
+            GateOutcome::Approved | GateOutcome::BreakGlassApproved
+        );
+        let emergency = self.outcome == GateOutcome::BreakGlassApproved;
+        super::receipt_shape::field(
+            !escalated,
+            self.approver.is_some(),
+            self.approver.as_ref().is_some_and(ApproverId::is_valid),
+        ) && super::receipt_shape::field(
+            !escalated,
+            self.approver_role.is_some(),
+            self.approver_role
+                .as_ref()
+                .is_some_and(ApproverRole::is_valid),
+        ) && super::receipt_shape::field(
+            approving,
+            self.receipt.is_some(),
+            self.receipt
                 .as_ref()
                 .is_some_and(|receipt| self.receipt_matches(receipt)),
-            _ => self.receipt.is_none(),
-        };
-        if !receipt_ok {
-            return false;
-        }
-        let delegation_ok = match self.outcome {
-            GateOutcome::Delegated => self.delegated_to.as_ref().is_some_and(ApproverId::is_valid),
-            _ => self.delegated_to.is_none(),
-        };
-        if !delegation_ok {
-            return false;
-        }
-        match self.outcome {
-            GateOutcome::BreakGlassApproved => {
-                self.break_glass
-                    && self
-                        .break_glass_justification
-                        .as_ref()
-                        .is_some_and(|text| !text.trim().is_empty())
-            }
-            _ => !self.break_glass && self.break_glass_justification.is_none(),
-        }
+        ) && super::receipt_shape::field(
+            self.outcome == GateOutcome::Delegated,
+            self.delegated_to.is_some(),
+            self.delegated_to.as_ref().is_some_and(ApproverId::is_valid),
+        ) && self.break_glass == emergency
+            && super::receipt_shape::field(
+                emergency,
+                self.break_glass_justification.is_some(),
+                self.break_glass_justification
+                    .as_ref()
+                    .is_some_and(|text| !text.trim().is_empty()),
+            )
     }
 
     fn receipt_matches(&self, receipt: &ApprovalReceipt) -> bool {

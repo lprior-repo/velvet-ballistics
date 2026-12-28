@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel receipt_shape vb_core/src/manual_gate.rs vb_core/src/manual_gate/receipt_shape.rs \
+    receipt_shape::issuable receipt_shape::field receipt_shape::bound issue_and_bind replay_shape
 verify_kernel gate_identity vb_core/src/manual_gate.rs vb_core/src/manual_gate/gate_identity.rs \
     gate_identity::text gate_identity::display gate_identity::identified gate_identity::binding bound_request raise_risk
 verify_kernel loop_width vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/loop_width.rs \

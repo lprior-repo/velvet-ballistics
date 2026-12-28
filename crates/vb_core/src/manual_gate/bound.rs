@@ -75,18 +75,15 @@ impl BoundGateOutcomeRecord {
             super::GateOutcome::Approved | super::GateOutcome::BreakGlassApproved
         );
         let escalated = self.record.outcome == super::GateOutcome::Escalated;
-        if escalated {
-            if self.operator_trust.is_some() || self.bound_receipt.is_some() {
-                return false;
-            }
-        } else if self.operator_trust.is_none() {
-            return false;
-        }
-        match (&self.bound_receipt, approval) {
-            (Some(bound), true) => self.bound_receipt_matches(bound),
-            (None, false) => true,
-            _ => false,
-        }
+        super::receipt_shape::bound(
+            escalated,
+            approval,
+            self.operator_trust.is_some(),
+            self.bound_receipt.is_some(),
+        ) && self
+            .bound_receipt
+            .as_ref()
+            .is_none_or(|bound| self.bound_receipt_matches(bound))
     }
 
     fn bound_receipt_matches(&self, bound: &BoundApprovalReceipt) -> bool {

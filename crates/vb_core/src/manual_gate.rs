@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod receipt_shape;
 mod gate_identity;
 mod approver;
 mod authorization;
