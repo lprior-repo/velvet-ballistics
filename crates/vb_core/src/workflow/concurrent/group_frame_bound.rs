@@ -59,7 +59,10 @@ fn foreach_peak(
         return Err(FrameBoundError::InvalidShape { owner });
     }
     check_fanout(owner, u64::from(at_once.get()), max)?;
-    let effective = u64::from(limit.get().min(u32::from(at_once.get())));
+    let effective = u64::from(super::peak_policy::effective(
+        limit.get(),
+        u32::from(at_once.get()),
+    ));
     let product = effective
         .checked_mul(u64::from(child))
         .ok_or(overflow(owner))?;

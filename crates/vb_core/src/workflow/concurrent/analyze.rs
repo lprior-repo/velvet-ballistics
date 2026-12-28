@@ -13,7 +13,7 @@ use crate::workflow::{
 type RegionAnalysis = (Box<[ConcurrentGroupRegion]>, Option<(StepIdx, StepIdx)>);
 
 fn foreach_capacity(limit: u32, cap: u16) -> Result<u16, WorkflowError> {
-    let value = limit.min(u32::from(cap));
+    let value = super::peak_policy::effective(limit, u32::from(cap));
     u16::try_from(value).map_err(|_| WorkflowError::ResourceContractExceeded {
         resource: ContractResource::Fanout,
     })

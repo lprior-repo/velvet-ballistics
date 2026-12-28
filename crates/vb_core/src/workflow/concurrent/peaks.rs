@@ -114,12 +114,8 @@ fn lane_peak(
     };
     for child_owner in lane.children.iter() {
         let child_req = child_peak(current_owner, *child_owner, registry, peaks, seen)?;
-        if child_req.frames > result.frames {
-            result.frames = child_req.frames;
-        }
-        if child_req.groups > result.groups {
-            result.groups = child_req.groups;
-        }
+        result.frames = super::peak_policy::peak(result.frames, child_req.frames);
+        result.groups = super::peak_policy::peak(result.groups, child_req.groups);
     }
     Ok(result)
 }
@@ -197,12 +193,8 @@ fn roots(
     };
     for region in regions {
         if let Some(req) = root_peak(region, peaks, seen)? {
-            if req.frames > result.frames {
-                result.frames = req.frames;
-            }
-            if req.groups > result.groups {
-                result.groups = req.groups;
-            }
+            result.frames = super::peak_policy::peak(result.frames, req.frames);
+            result.groups = super::peak_policy::peak(result.groups, req.groups);
         }
     }
     Ok(result)
@@ -217,7 +209,7 @@ fn root_peak(
     let idx = owner.as_usize();
     let s = seen.get(idx).ok_or(PeakError::InvalidLayout)?;
     let expected_seen = region.parent.is_some();
-    if *s != expected_seen {
+    if !super::peak_policy::accounted(*s, expected_seen) {
         return Err(PeakError::InvalidLayout);
     }
     let peak = peaks

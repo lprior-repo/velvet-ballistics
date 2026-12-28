@@ -116,7 +116,7 @@ fn validate_foreach(
     if first.entry != body {
         return Err(PeakError::InvalidLayout);
     }
-    let cap = u32::from(at_once.get()).min(limit.get());
+    let cap = super::super::peak_policy::effective(limit.get(), u32::from(at_once.get()));
     let capacity = u16::try_from(cap).map_err(|_| PeakError::InvalidLayout)?;
     if g.capacity != capacity {
         return Err(PeakError::InvalidLayout);
