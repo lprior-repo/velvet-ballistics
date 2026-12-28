@@ -496,8 +496,8 @@ vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_snapshot_di
 vb_storage	recovery::kani::kani_harnesses::hydrate_run_frame_precond_tail_run_mismatch	139.42	no	default
 vb_validate	verification::gate_07_stack::kani_gate_07_depth_bounded	8.656	no	default
 vb_validate	verification::gate_07_stack::kani_gate_07_no_overflow	17.481	no	default
-vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	59.24	no	default
-vb_validate	verification::gate_12_14_15::kani_gate_12_do_to_contract	195.87	no	default
+vb_validate	verification::gate_12_14_15::kani_gate_12_contract_to_do	2.563	no	default
+vb_validate	verification::gate_12_14_15::kani_gate_12_do_to_contract	10.644	no	default
 vb_validate	verification::kani_capability::capability_name_length_boundary_is_ordered	0.457	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_field_symbol_oob_rejected	6.794	no	default
 vb_validate	verification::kani_gate_08_accessor::kani_gate_08_index_u32_max_rejected	1.408	no	default
