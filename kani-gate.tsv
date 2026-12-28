@@ -442,7 +442,7 @@ vb_storage	kani_record_kind::check_replay_duplicate_detection	7.08	no	default
 vb_storage	kani_record_kind::check_replay_sequence_gap_detection	43.665	no	default
 vb_storage	kani_record_kind::check_runkilled_fields_preserved	0.488	no	default
 vb_storage	kani_record_kind::check_runkilled_zero_attempt_invalid	0.45	no	default
-vb_storage	kani_record_kind::check_runkilled_zero_run_invalid	201.46	no	default
+vb_storage	kani_record_kind::check_runkilled_zero_run_invalid	0.683	no	default
 vb_storage	kani_record_kind::check_unknown_kind_rejected	33.166	no	default
 vb_storage	kani_record_kind::check_wait_resolved_kind_id	0.031	no	default
 vb_storage	kani_record_magic::kani_record_magic_accepts_correct_magic	3.933	no	default
