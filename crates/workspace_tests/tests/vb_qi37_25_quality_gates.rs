@@ -51,10 +51,12 @@ fn workspace() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
         source_root.join("scripts/check_workspace_assertions_driver.rs"),
         root.join("scripts/check_workspace_assertions_driver.rs"),
     )?;
-    fs::copy(
-        source_root.join("scripts/cargo_manifest.rs"),
-        root.join("scripts/cargo_manifest.rs"),
-    )?;
+    for name in ["shipped_packages.rs", "shipped_packages_cases.rs"] {
+        fs::copy(
+            source_root.join("scripts").join(name),
+            root.join("scripts").join(name),
+        )?;
+    }
     fs::copy(
         source_root.join("scripts/check-workspace-assertions.sh"),
         root.join("scripts/check-workspace-assertions.sh"),
@@ -69,6 +71,8 @@ fn workspace() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
     )?;
     for &(member, package_name) in MEMBERS {
         write_manifest(root, member, package_name)?;
+        write_file(&root.join(member).join("src/lib.rs"), "")?;
+        write_file(&root.join(member).join("src/main.rs"), "fn main() {}\n")?;
     }
     Ok(dir)
 }

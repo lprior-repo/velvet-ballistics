@@ -204,8 +204,9 @@ fn read_manifest(root: &Path, member_path: &str, failures: &mut Vec<String>) -> 
     }
 }
 
-mod cargo_manifest;
 mod check_workspace_assertions_driver;
+mod shipped_packages;
+mod shipped_packages_cases;
 
 fn main() {
     std::process::exit(check_workspace_assertions_driver::run());
