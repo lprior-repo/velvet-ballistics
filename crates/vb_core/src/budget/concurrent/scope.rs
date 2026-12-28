@@ -58,9 +58,12 @@ mod header;
 mod legacy;
 
 pub(super) fn dependencies(node: &CompiledNode, boundary: Boundary, active: bool) -> Vec<Key> {
-    let active = active
-        && !matches!(node.kind,
-        crate::workflow::CompiledNodeKind::ForEachConcurrentStart { limit, .. } if limit.get() == 0);
+    let active = match node.kind {
+        crate::workflow::CompiledNodeKind::ForEachConcurrentStart { limit, .. } => {
+            super::loop_width::active(active, u64::from(limit.get()))
+        }
+        _ => active,
+    };
     dependencies::build(node, boundary)
         .into_iter()
         .map(|key| Key { active, ..key })

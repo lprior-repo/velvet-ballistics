@@ -154,6 +154,8 @@ kernel_mutant graph_domain vb_core/src/budget/graph_domain.rs \
     '    entry < count' '    entry <= count' 'accept end index'
 kernel_mutant lane_bounds vb_core/src/budget/concurrent/lane_bounds.rs \
     '!(lane && (empty || hits_join))' '!(lane && empty)' 'ordinary jump skips lane end'
+kernel_mutant loop_width vb_core/src/budget/concurrent/loop_width.rs \
+    'if count < slots' 'if count > slots' 'oversubscribe children'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
     'AcceptOutcome::Failed => AcceptStep::Later' 'AcceptOutcome::Failed => AcceptStep::Stop' 'no free descriptor stops the listener'
 kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
@@ -393,6 +395,8 @@ caller_mutant vb_core/src/budget/compute.rs \
     'graph_domain::in_range(entry.as_usize(), node_count)' 'graph_domain::in_range(0, node_count)' compute_budget_local 'skip entry check'
 caller_mutant vb_core/src/budget/concurrent/header.rs \
     'lane_bounds::nonempty(branches.len())' 'lane_bounds::nonempty(1)' validate_new_start 'empty group admitted'
+caller_mutant vb_core/src/budget/concurrent/compose.rs \
+    'loop_width::passes(iterations)' 'loop_width::passes(1)' composed 'forget repeated body'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'

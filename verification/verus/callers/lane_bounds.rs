@@ -205,6 +205,25 @@ pub(super) fn targets(
 ) -> Result<Vec<StepIdx>, BudgetTraversalError> {
     edges::targets(nodes, node, boundary)
 }
+
+pub(super) fn stops(
+    nodes: &[CompiledNode],
+    boundary: Boundary,
+    step: StepIdx,
+) -> Result<bool, BudgetTraversalError> {
+    if !boundary.stops(step) {
+        return Ok(false);
+    }
+    if let Boundary::Lane { owner, .. } = boundary
+        && !matches!(
+            node_at(nodes, owner)?.kind,
+            crate::workflow::CompiledNodeKind::TogetherStart { .. }
+        )
+    {
+        return Err(BudgetTraversalError::StepOutOfBounds { step });
+    }
+    Ok(true)
+}
 }
 
 #[path = "crates/vb_core/src/budget/concurrent/legacy.rs"]
