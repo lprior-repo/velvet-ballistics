@@ -261,6 +261,10 @@ kernel_mutant ticket_authority vb_runtime/src/shard/ticket_kernel.rs \
         AttemptVerdict::StaleAttempt
 ' 'the attempt before the last is taken'
 kernel_mutant queue_room vb_storage/src/queue/writer/pending_room.rs \
+    'Some(total) if total > limit' 'Some(total) if total >= limit' 'deny an exact byte fit'
+kernel_mutant queue_room vb_storage/src/queue/writer/pending_room.rs \
+    'pending.checked_sub(written)' 'Some(pending.saturating_sub(written))' 'excess retirement goes unnoticed'
+kernel_mutant queue_room vb_storage/src/queue/writer/pending_room.rs \
     'Some(free) if wanted > free => Places::Full,' 'Some(0) => Places::Full,' 'a group passes the queue capacity'
 kernel_mutant gate_window vb_runtime/src/manual_gate/window.rs \
     'Some(deadline) if at > deadline' 'Some(deadline) if at >= deadline' 'the deadline itself is late'
@@ -447,6 +451,10 @@ caller_mutant vb_runtime/src/quota.rs 'checks::require_limit(max_tenant, tenant_
     set_limits 'a tenant keeps more than its new limit'
 caller_mutant vb_runtime/src/shard/helpers/action.rs 'AttemptVerdict::Unknown => Err(RuntimeError::InvalidActionCompletion)' \
     'AttemptVerdict::Unknown => Ok(())' validate_ticket_attempt 'a result of an attempt that never started is taken'
+caller_mutant vb_storage/src/queue/writer.rs 'pending_room::hold(pending_bytes, record_bytes, max_pending_bytes)' 'pending_room::hold(0, record_bytes, max_pending_bytes)' \
+    reserve_pending_bytes 'forget previously queued bytes'
+caller_mutant vb_storage/src/queue/writer/flush.rs 'pending_room::retire(state.pending_bytes, retired_bytes)' 'pending_room::retire(state.pending_bytes, 0)' \
+    pending_bytes_after_retirement 'durable bytes stay pending'
 caller_mutant vb_storage/src/queue/writer/group.rs 'super::require_places(state.pending.len(), event_count.get(), self.capacity)?;' \
     'super::require_places(state.pending.len(), 1, self.capacity)?;' checked_batch_bytes 'a group counts as one entry'
 caller_mutant vb_runtime/src/manual_gate/bound_open.rs 'Moment::InTime | Moment::BeforeOpen => Err(GateError::NotTimedOut)' \
