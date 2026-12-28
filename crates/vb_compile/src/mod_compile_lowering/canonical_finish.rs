@@ -12,7 +12,7 @@ pub(in crate::mod_compile_lowering) fn extend_step_names_for_generated(
     }
 }
 
-pub(crate) fn lower_canonical_finish_scoped(
+pub(in crate::mod_compile_lowering) fn lower_canonical_finish_scoped(
     index: usize,
     last: usize,
     id: StepIdx,
