@@ -1279,6 +1279,11 @@ verus_registry:
     verus: verification/verus/event_route.rs
     production: crates/vb_storage/src/event_route.rs
 
+  - id: PO-VERUS-294
+    description: "Journal decode prefixes prefer stable exact tags, exclude carriers and allow only schema-one legacy fallback"
+    verus: verification/verus/decode_path.rs
+    production: crates/vb_storage/src/decode_path.rs
+
   - id: PO-VERUS-200
     description: "Reissuing cannot accept stale input or evidence identities or change the submission context"
     verus: verification/verus/submission_identity.rs

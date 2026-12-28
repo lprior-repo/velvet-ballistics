@@ -31,6 +31,7 @@ pub use continuation_carrier::{
     OwnedContinuationCarrierView, decode_owned_continuation, encode_owned_continuation,
 };
 mod admission_layout;
+mod decode_path;
 mod digest_binding;
 pub mod error;
 mod event_parity;
