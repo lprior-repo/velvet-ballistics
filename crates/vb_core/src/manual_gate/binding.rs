@@ -12,10 +12,12 @@ pub struct GateBinding {
 impl GateBinding {
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        !self.is_zero_digest(self.artifact_digest)
-            && !self.is_zero_digest(self.policy_digest)
-            && !self.is_zero_digest(self.input_digest)
-            && self.attempt != 0
+        super::gate_identity::binding(
+            self.is_zero_digest(self.artifact_digest),
+            self.is_zero_digest(self.policy_digest),
+            self.is_zero_digest(self.input_digest),
+            self.attempt != 0,
+        )
     }
 
     fn is_zero_digest(&self, digest: GateDigest) -> bool {

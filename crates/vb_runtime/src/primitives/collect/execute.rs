@@ -155,7 +155,7 @@ pub(crate) fn collect_next_with_policy<P: super::body_entry::BodyEntryPolicy>(
 ) -> Result<vb_core::EngineSignal, EngineError> {
     let current_id = expect_list(*run.read_slot(collector_slot)?)?;
     let current = store.list(current_id)?;
-    if current.is_empty() {
+    if !page_kernel::progresses(current.len()) {
         return accept_empty_collect_page(run, states, collector_slot, current_id, done);
     }
     let plan = build_collect_next_plan(run, store, states, collector_slot, current_id)?;
@@ -199,7 +199,7 @@ fn accept_empty_collect_page(
 ) -> Result<vb_core::EngineSignal, EngineError> {
     if states.capture_state(run.run_id(), collector_slot).is_some() {
         let state = states.require_current_page(run.run_id(), collector_slot, current_id)?;
-        if state.cursor < state.item_count {
+        if !page_kernel::within(state.item_count, state.cursor) {
             return Err(EngineError::InvalidCompiledWorkflow {
                 reason: "collect empty page before terminal cursor",
             });
@@ -230,7 +230,7 @@ fn build_collect_next_plan(
     let source_items = store.list(state.source)?;
     validate_collect_state(&state, source_items.len())?;
     validate_cursor_in_source(&state, source_items.len())?;
-    if state.cursor >= state.item_count {
+    if page_kernel::within(state.item_count, state.cursor) {
         return Ok(None);
     }
     let page = copy_page_range(source_items, state.cursor, state.page_size)?;
@@ -242,7 +242,7 @@ fn validate_cursor_in_source(
     state: &CollectPaginationState,
     source_len: usize,
 ) -> Result<(), EngineError> {
-    if state.cursor > source_len {
+    if !page_kernel::within(state.cursor, source_len) {
         return Err(EngineError::InternalInvariantViolation {
             reason: "collect cursor beyond source items".into(),
         });

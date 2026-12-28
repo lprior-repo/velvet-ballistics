@@ -26,7 +26,7 @@ pub(crate) struct ArtifactIndex {
 
 impl ArtifactIndex {
     fn add(&mut self, record: &CompiledIrRecord) -> Result<(), JournalError> {
-        let Some(artifact) = super::source::bound_artifact(record)? else {
+        let Some(artifact) = super::source::bound_artifact(record, None)? else {
             return Ok(());
         };
         let held = self.by_workflow.entry(artifact.source_digest).or_default();

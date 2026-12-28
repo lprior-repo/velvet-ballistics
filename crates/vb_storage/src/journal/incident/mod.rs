@@ -175,18 +175,20 @@ pub fn latest_lifecycle_event(events: &[JournalEvent]) -> Option<&JournalEvent> 
 // A retry checkpoint stands behind the row that failed its run and starts nothing by itself.
 #[inline]
 fn is_lifecycle_affecting(event: &JournalEvent) -> bool {
-    !matches!(
-        event,
-        JournalEvent::PolicyDecisionEvent { .. }
-            | JournalEvent::GateDecisionEvent { .. }
-            | JournalEvent::GateOpenedEvent { .. }
-            | JournalEvent::GateOpenedBoundEvent { .. }
-            | JournalEvent::GateDecisionBoundEvent { .. }
-            | JournalEvent::CompatibilityDecisionEvent { .. }
-            | JournalEvent::TenantAdmissionEvent { .. }
-            | JournalEvent::SuspensionDeadlineEvent { .. }
-            | JournalEvent::RunContinuation { .. }
-            | JournalEvent::RetryCheckpoint { .. }
+    crate::event_route::affects_state(
+        matches!(
+            event,
+            JournalEvent::PolicyDecisionEvent { .. }
+                | JournalEvent::GateDecisionEvent { .. }
+                | JournalEvent::GateOpenedEvent { .. }
+                | JournalEvent::GateOpenedBoundEvent { .. }
+                | JournalEvent::GateDecisionBoundEvent { .. }
+                | JournalEvent::CompatibilityDecisionEvent { .. }
+                | JournalEvent::RetryCheckpoint { .. }
+        ),
+        matches!(event, JournalEvent::SuspensionDeadlineEvent { .. }),
+        matches!(event, JournalEvent::TenantAdmissionEvent { .. }),
+        matches!(event, JournalEvent::RunContinuation { .. }),
     )
 }
 

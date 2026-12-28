@@ -88,15 +88,15 @@ pub(super) fn boundary(
     if !starts.contains(&entry) {
         return Err(WorkflowError::LoopRegionUnpaired { control: owner });
     }
-    Ok(starts
-        .iter()
-        .copied()
-        .filter(|s| *s > entry)
-        .fold(join, |bound, step| bound.min(step)))
+    Ok(StepIdx::new(
+        starts.iter().fold(join.get(), |bound, step| {
+            super::lane_order::tighten(entry.get(), bound, step.get())
+        }),
+    ))
 }
 
 fn enqueue(w: &mut Walk<'_>, from: StepIdx, target: StepIdx) -> Result<(), WorkflowError> {
-    if target < w.entry || target >= w.bound {
+    if !super::lane_order::in_lane(w.entry.get(), target.get(), w.bound.get()) {
         return Err(WorkflowError::LoopRegionCrossing {
             control: w.owner,
             from,

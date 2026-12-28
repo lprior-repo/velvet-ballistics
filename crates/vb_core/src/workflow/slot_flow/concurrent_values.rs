@@ -11,7 +11,7 @@ pub(super) fn lane_result(node: &CompiledNode, input: &[Fact], checking: bool) -
                 .get(slot.as_usize())
                 .copied()
                 .ok_or_else(|| failure(node.id, Some(*slot), InvalidReference))?;
-            if checking && fact.absent {
+            if !super::super::fact_policy::readable(checking, fact.absent) {
                 return Err(failure(node.id, Some(*slot), UninitializedRead));
             }
             Ok(fact)

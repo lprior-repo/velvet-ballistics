@@ -303,3 +303,8 @@ fn a_shutdown_that_loses_an_accepted_command_is_no_clean_end() -> TestResult {
     check_condition!(matches!(end, Err(IpcServiceError::ShutdownUnfinished)));
     Ok(())
 }
+
+#[path = "ipc_serve_tests/prepare_runtime.rs"]
+mod prepare_runtime;
+#[path = "ipc_serve_tests/serve_turn.rs"]
+mod serve_turn;

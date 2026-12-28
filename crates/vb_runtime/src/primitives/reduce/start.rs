@@ -39,7 +39,7 @@ pub(super) fn reduce_start_with_request(
     let (list_id, input_taint) = bounded_input(run, store, request.input, request.limit)?;
     let init_value = get_initial_value(plan, request.initial)?;
     let items = store.list(list_id)?;
-    if items.is_empty() {
+    if !crate::primitives::iteration_bounds::has_item(0, items.len()) {
         return finish_empty_reduce(run, request.accumulator, init_value, request.done);
     }
     let iter_output = require_output(request.output, run.pc())?;

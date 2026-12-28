@@ -124,16 +124,16 @@ fn checked_index(offset: usize, id: u64, count: u64) -> Result<usize, OwnedRootB
 }
 
 fn node_from_index(layout: &Layout, index: usize) -> Result<ArenaNode, OwnedRootBundleError> {
-    if index >= layout.total {
+    if !super::super::bundle_limits::before(index, layout.total) {
         return Err(invariant());
     }
-    if index < layout.list_offset {
+    if super::super::bundle_limits::before(index, layout.list_offset) {
         return node_symbol(index);
     }
-    if index < layout.object_offset {
+    if super::super::bundle_limits::before(index, layout.object_offset) {
         return node_list(relative(index, layout.list_offset)?);
     }
-    if index < layout.blob_offset {
+    if super::super::bundle_limits::before(index, layout.blob_offset) {
         return node_object(relative(index, layout.object_offset)?);
     }
     node_blob(relative(index, layout.blob_offset)?)
@@ -195,3 +195,6 @@ fn at(offset: usize, id: u32, count: u32) -> Result<usize, OwnedRootBundleError>
 fn relative(index: usize, offset: usize) -> Result<usize, OwnedRootBundleError> {
     index.checked_sub(offset).ok_or_else(invariant)
 }
+
+#[cfg(test)]
+mod coordinate_tests;

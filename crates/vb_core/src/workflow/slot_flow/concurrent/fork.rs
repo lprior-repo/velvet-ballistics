@@ -77,7 +77,7 @@ fn seed(
         Some(o) => o,
         None => return Err(invalid(node.id)),
     };
-    if owner_id != node.id {
+    if !crate::workflow::scope_policy::belongs(owner_id.get(), node.id.get()) {
         return Err(invalid(node.id));
     }
 

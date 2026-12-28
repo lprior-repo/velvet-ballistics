@@ -1,0 +1,4 @@
+FALSE|missing|FALSE|FALSE
+FALSE|present|TRUE|FALSE
+TRUE|missing|TRUE|FALSE
+TRUE|present|TRUE|FALSE

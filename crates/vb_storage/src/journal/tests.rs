@@ -78,3 +78,5 @@ include!("tests/snapshot_corrupt_bdd_tests.rs");
 include!("tests/snapshot_corruption_property_tests.rs");
 include!("tests/snapshot_corrupt_persist_reopen_tests.rs");
 include!("tests/durability_close_and_replay.rs");
+
+mod journal_snapshot;

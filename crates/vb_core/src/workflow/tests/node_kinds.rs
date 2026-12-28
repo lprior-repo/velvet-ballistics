@@ -762,3 +762,62 @@ fn compiled_workflow_node_count_returns_correct_count() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn only_collect_pairs_without_an_output() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::ids::FanoutLimit;
+    use crate::workflow::{
+        loop_regions::shapes::{control_shape, start_shape},
+        node,
+    };
+    let body = StepIdx::new(1);
+    let done = StepIdx::new(3);
+    let source = SlotIdx::new(7);
+    let output = SlotIdx::new(8);
+    let limit = FanoutLimit::new(2);
+    let collect = |slot| {
+        node(
+            StepIdx::new(0),
+            CompiledNodeKind::CollectStart {
+                source,
+                limit,
+                page_size: 1,
+                body,
+                done,
+            },
+            slot,
+            None,
+        )
+    };
+    let control = |collector_slot| {
+        node(
+            StepIdx::new(2),
+            CompiledNodeKind::CollectNext {
+                collector_slot,
+                body,
+                done,
+            },
+            None,
+            None,
+        )
+    };
+    let fallback = start_shape(&collect(None)).ok_or("missing collect fallback")?;
+    let explicit = start_shape(&collect(Some(output))).ok_or("missing collect output")?;
+    check_condition!(Some(fallback) == control_shape(&control(source)));
+    check_condition!(Some(explicit) == control_shape(&control(output)));
+    check_condition!(fallback != explicit);
+    let each = node(
+        StepIdx::new(0),
+        CompiledNodeKind::ForEachStart {
+            input: source,
+            item_slot: output,
+            limit,
+            body,
+            done,
+        },
+        None,
+        None,
+    );
+    check_condition!(start_shape(&each).is_none());
+    Ok(())
+}

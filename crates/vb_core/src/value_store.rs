@@ -27,6 +27,7 @@ mod objects;
 mod resolve;
 mod symbols;
 mod usage;
+pub(crate) mod value_bounds;
 pub(crate) use blobs::validate_blob_len;
 #[cfg(test)]
 pub(crate) use blobs::{blob_index, next_blob_id};
@@ -179,3 +180,17 @@ include!("value_store/tests_and_verification.rs");
 #[cfg(test)]
 #[path = "value_store/tests.rs"]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn next_ids_do_not_truncate(length: usize, small: u16) {
+        for n in [length, usize::from(small), usize::MAX] {
+            let wide = n as u128;
+            proptest::prop_assert_eq!(lists::next_list_id(n).ok().map(|id| u128::from(id.get())),
+                (wide < (1_u128 << 32)).then_some(wide));
+            proptest::prop_assert_eq!(blobs::next_blob_id(n).ok().map(|id| u128::from(id.get())),
+                (wide < (1_u128 << 64)).then_some(wide));
+        }
+    }
+}

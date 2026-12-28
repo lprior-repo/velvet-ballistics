@@ -109,3 +109,60 @@ impl FjallJournal {
         }
     }
 }
+
+#[test]
+fn optional_record_validation_order() -> Result<(), Box<dyn std::error::Error>> {
+    use crate::constants::{MAGIC_BLOB, MAGIC_WORKFLOW_SOURCE};
+    use crate::records::{RecordKind, WorkflowSourceRecord};
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    for size in [0, 1, 127, 128, 255] {
+        let source = vec![1u8; size];
+        let digest = vb_core::WorkflowDigest::from_bytes(blake3::hash(&source).into());
+        let row = WorkflowSourceRecord { digest, source };
+        let key = crate::keys::workflow_source_key(digest.as_bytes())?;
+        let payload = postcard::to_allocvec(&row)?;
+        let limit = u32::try_from(payload.len())?;
+        let calls = std::cell::Cell::new(0);
+        let read = |magic, max, accept| {
+            journal.decode_optional_with(
+                &journal.workflow_source,
+                &key,
+                magic,
+                max,
+                |_, _: &WorkflowSourceRecord| {
+                    calls.set(calls.get() + 1);
+                    if accept {
+                        Ok(())
+                    } else {
+                        Err(JournalError::InvalidEvent)
+                    }
+                },
+            )
+        };
+        if read(MAGIC_WORKFLOW_SOURCE, limit, true)?.is_some() {
+            return Err("unexpected row".into());
+        }
+        let bytes = encode_record(
+            MAGIC_WORKFLOW_SOURCE,
+            RecordKind::WorkflowSource,
+            0,
+            &row,
+            limit,
+        )?;
+        journal.workflow_source.insert(key.to_vec(), bytes)?;
+        if read(MAGIC_BLOB, limit, true).is_ok()
+            || read(MAGIC_WORKFLOW_SOURCE, limit - 1, true).is_ok()
+            || calls.get() != 0
+            || !matches!(
+                read(MAGIC_WORKFLOW_SOURCE, limit, false),
+                Err(JournalError::InvalidEvent)
+            )
+            || read(MAGIC_WORKFLOW_SOURCE, limit, true)? != Some(row)
+            || calls.get() != 2
+        {
+            return Err("optional decode or validation order".into());
+        }
+    }
+    Ok(())
+}

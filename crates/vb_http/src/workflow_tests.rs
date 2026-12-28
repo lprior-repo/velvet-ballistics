@@ -169,3 +169,56 @@ fn workflow_count_digest_binds_destination_and_each_resource_limit()
     }
     Ok(())
 }
+
+proptest::proptest! {
+    #[test]
+    fn escaped_count_wire(n in proptest::prelude::any::<u64>(), negative in proptest::prelude::any::<bool>(),
+                          duplicate in proptest::prelude::any::<bool>(), short in proptest::prelude::any::<bool>()) {
+        let sign = if negative { "-" } else { "" };
+        let extra = if duplicate { r#", "total_count":0"# } else { "" };
+        let input = format!(r#"{{"\u0074otal_count":{sign}{n}{extra}}}"#);
+        let budget = input.len().saturating_sub(usize::from(short));
+        let limits = crate::DecodeLimits::new(budget, 8, 32, 128)?;
+        let expected = if short {
+            Err(crate::DecodeError::BodyLimit)
+        } else if duplicate {
+            Err(crate::DecodeError::DuplicateWorkflowCount)
+        } else if negative {
+            Err(crate::DecodeError::WorkflowCountOutOfRange)
+        } else {
+            i64::try_from(n).map_err(|_| crate::DecodeError::WorkflowCountOutOfRange)
+        };
+        let observed = crate::decode_workflow_count_body(input.as_bytes(), limits);
+        proptest::prop_assert_eq!(observed.map(crate::WorkflowCount::get), expected);
+    }
+}
+
+proptest::proptest! {
+    #[test]
+    fn request_digest_wire(port in 1u16..=u16::MAX, body in 1usize..65536, depth in 1usize..65) {
+        let address = SocketAddr::from(([127, 0, 0, 1], port));
+        let action = WorkflowCountAction::fixture(
+            crate::PinnedGet::fixture(address)?,
+            HttpLimits::new(body, 2048, Duration::from_secs(2))?,
+            DecodeLimits::new(8192, depth, 64, 512)?,
+        );
+        // Build the wire record independently of serde's structure/tuple traversal.
+        let mut bytes = vec![1];
+        for field in ["github.actions.workflow-count", "application/vnd.github+json", "velvet-ballistics/0.1"] {
+            bytes.push(u8::try_from(field.len())?);
+            bytes.extend(field.as_bytes());
+        }
+        bytes.push(1); // Some(api_version)
+        let peer = format!("127.0.0.1:{port}");
+        for field in ["2026-03-10", "github-workflow-count-i64-v1", "http://fixture.invalid/observed", &peer] {
+            bytes.push(u8::try_from(field.len())?);
+            bytes.extend(field.as_bytes());
+        }
+        // Media variant, HTTP sizes, seconds/nanos, and four decoder bounds.
+        for n in [0, body, 2048, 2, 0, 8192, depth, 64, 512] {
+            bytes.extend(postcard::to_allocvec(&n)?);
+        }
+        let hash = vb_core::WorkflowDigest::from_bytes(blake3::hash(&bytes).into());
+        proptest::prop_assert_eq!(action.request_digest()?, vb_core::action_pack::RequestDigest::from_digest(hash));
+    }
+}

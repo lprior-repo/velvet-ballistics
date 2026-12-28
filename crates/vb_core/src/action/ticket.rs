@@ -33,14 +33,20 @@ pub struct NewActionTicket {
 impl ActionTicket {
     #[must_use]
     pub fn same_invocation(&self, other: &Self) -> bool {
-        self.run == other.run
-            && self.step == other.step
-            && self.seq == other.seq
-            && self.action == other.action
-            && self.run_attempt == other.run_attempt
-            && self.attempt == other.attempt
-            && self.idempotency_key == other.idempotency_key
-            && self.capacity == other.capacity
+        super::ticket_match::same(self.invocation(), other.invocation())
+    }
+
+    fn invocation(&self) -> super::ticket_match::Invocation {
+        (
+            self.run.get(),
+            self.step.get(),
+            self.seq.get(),
+            self.action.get(),
+            self.run_attempt,
+            self.attempt,
+            self.idempotency_key,
+            self.capacity,
+        )
     }
 }
 
@@ -90,8 +96,11 @@ pub fn action_ticket_has_valid_key(ticket: ActionTicket) -> bool {
         idempotency_key: key,
         ..
     } = ticket;
-    key == compute_step_action_key(run, run_attempt, step, seq, action)
-        || key == compute_action_idempotency_key(run, run_attempt, seq, action)
+    super::ticket_match::valid_key(
+        key,
+        compute_step_action_key(run, run_attempt, step, seq, action),
+        compute_action_idempotency_key(run, run_attempt, seq, action),
+    )
 }
 
 pub fn issue_action_ticket(spec: NewActionTicket) -> ActionTicket {

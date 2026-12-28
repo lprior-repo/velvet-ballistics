@@ -2,6 +2,7 @@ use crate::errors::{CoreError, CoreResult};
 use crate::ids::{ObjectId, SymbolId};
 use crate::limits::MAX_OBJECT_FIELDS_PER_VALUE;
 use crate::value::{SlotValue, Taint};
+use crate::value_store::value_bounds;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ObjectField {
@@ -35,7 +36,7 @@ pub(crate) fn next_object_id(len: usize) -> CoreResult<ObjectId> {
 }
 
 pub(crate) fn validate_object_len(len: usize) -> CoreResult<()> {
-    if len > MAX_OBJECT_FIELDS_PER_VALUE {
+    if !value_bounds::within(len, MAX_OBJECT_FIELDS_PER_VALUE) {
         Err(CoreError::ResourceLimitExceeded {
             resource: "object_fields",
         })

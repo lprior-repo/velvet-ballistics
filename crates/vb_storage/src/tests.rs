@@ -52,3 +52,6 @@ mod cases {
 
     include!("tests/envelope_atomicity_locks.rs");
 }
+
+mod blob_custody;
+mod header_commit;

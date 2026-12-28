@@ -28,3 +28,5 @@ mod cat_nested_activation;
 
 mod cat_for_each_alias;
 mod concurrent_foreach_scheduler;
+
+mod slot_emission;

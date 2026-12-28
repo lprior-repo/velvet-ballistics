@@ -1,0 +1,9 @@
+0|0|Invalid|0
+0|1|Ok|1
+0|2|Ok|2
+1|0|Invalid|1
+1|1|Ok|1
+1|2|Ok|2
+2|0|Invalid|2
+2|1|Ok|1
+2|2|Ok|2

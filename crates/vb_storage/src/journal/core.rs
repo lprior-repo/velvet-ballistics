@@ -13,10 +13,10 @@ impl EventReplayLimit {
     pub const DEFAULT: Self = Self { max_events: 65_536 };
     #[must_use]
     pub const fn new(max_events: usize) -> Option<Self> {
-        if max_events == 0 {
-            None
-        } else {
-            Some(Self { max_events })
+        use super::replay::ReplayPushLimitDecision;
+        match super::replay::push_limit::push(0, max_events) {
+            ReplayPushLimitDecision::Accept { .. } => Some(Self { max_events }),
+            ReplayPushLimitDecision::TooMany { .. } => None,
         }
     }
     #[must_use]

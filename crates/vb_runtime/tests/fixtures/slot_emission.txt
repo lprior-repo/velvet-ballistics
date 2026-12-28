@@ -1,0 +1,8 @@
+collect|FALSE||1|FALSE
+collect|TRUE|A|0|FALSE
+distinct|FALSE|B|1|FALSE
+distinct|TRUE|AB|0|FALSE
+error|FALSE||0|TRUE
+error|TRUE|A|0|FALSE
+same|FALSE||1|FALSE
+same|TRUE|A|0|FALSE

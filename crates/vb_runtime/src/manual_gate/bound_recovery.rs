@@ -164,8 +164,10 @@ impl BoundLedger {
     ) -> Result<(), GateError> {
         match &existing.delegated_to {
             Some(delegate)
-                if record.record.outcome != GateOutcome::Escalated
-                    && record.record.approver.as_ref() != Some(delegate) =>
+                if !super::gate_replay::delegated(
+                    record.record.outcome == GateOutcome::Escalated,
+                    record.record.approver.as_ref() == Some(delegate),
+                ) =>
             {
                 Err(GateError::ReplayWrongDelegate { gate: gate_id })
             }
@@ -201,7 +203,7 @@ fn check_delegation_target(record: &BoundGateOutcomeRecord) -> Result<(), GateEr
     if !target.is_valid() {
         return Err(GateError::InvalidApprover);
     }
-    if record.record.approver.as_ref() == Some(target) {
+    if !super::gate_replay::distinct(record.record.approver.as_ref() == Some(target)) {
         return Err(GateError::DelegateTargetIsApprover);
     }
     Ok(())
@@ -222,12 +224,13 @@ fn apply_bound_outcome(
 }
 
 fn bound_outcome_is_terminal(outcome: GateOutcome) -> bool {
-    matches!(
-        outcome,
-        GateOutcome::Approved
-            | GateOutcome::BreakGlassApproved
-            | GateOutcome::Denied
-            | GateOutcome::Escalated
+    super::gate_replay::terminal(
+        matches!(
+            outcome,
+            GateOutcome::Approved | GateOutcome::BreakGlassApproved
+        ),
+        outcome == GateOutcome::Denied,
+        outcome == GateOutcome::Escalated,
     )
 }
 

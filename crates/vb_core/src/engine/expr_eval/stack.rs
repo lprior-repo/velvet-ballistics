@@ -14,7 +14,7 @@ pub(super) struct ExprStack {
 
 impl ExprStack {
     pub(super) fn new(capacity: u8) -> Result<Self, EngineError> {
-        if usize::from(capacity) <= MAX_EXPRESSION_STACK_USIZE {
+        if super::operand_bounds::fits(usize::from(capacity), MAX_EXPRESSION_STACK_USIZE) {
             Ok(Self {
                 values: [SlotValue::Null; MAX_EXPRESSION_STACK_USIZE],
                 len: 0,
@@ -31,8 +31,7 @@ impl ExprStack {
     }
 
     pub(super) fn result_taint(&self) -> Result<Taint, EngineError> {
-        self.len
-            .checked_sub(1)
+        super::operand_bounds::top(self.len)
             .and_then(|index| self.taints.peek(usize::from(index)))
             .ok_or(EngineError::InternalInvariantViolation {
                 reason: "expression result taint missing".into(),
@@ -62,7 +61,7 @@ impl ExprStack {
         value: SlotValue,
         taint: Taint,
     ) -> Result<(), EngineError> {
-        if self.len >= self.capacity {
+        if !super::operand_bounds::room(self.len, self.capacity) {
             return Err(EngineError::ExpressionStackOverflow { max: self.capacity });
         }
         let index = usize::from(self.len);

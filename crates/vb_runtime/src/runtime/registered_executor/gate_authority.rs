@@ -294,3 +294,7 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "gate_authority/pending_replay.rs"]
+mod pending_replay;

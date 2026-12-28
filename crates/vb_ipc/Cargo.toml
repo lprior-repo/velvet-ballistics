@@ -11,6 +11,9 @@ keywords.workspace = true
 categories.workspace = true
 exclude = ["proptest-regressions/", "src/**/proptest-regressions/", "/verification/"]
 
+[features]
+test-util = []
+
 [dependencies]
 arrayvec.workspace = true
 byteorder.workspace = true

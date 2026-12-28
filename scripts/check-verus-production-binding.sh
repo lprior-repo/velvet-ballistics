@@ -157,6 +157,90 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel encoding_policy vb_http/src/transport.rs vb_http/src/transport/encoding_policy.rs encoding_policy::identity headers
+verify_kernel poll_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/poll_policy.rs poll_policy::mode poll_policy::earlier poll_policy::replace earliest turn
+verify_kernel submission_identity vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submission_identity.rs submission_identity::matches_digest retries
+verify_kernel submit_policy vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submit_policy.rs submit_policy::accepts stages
+verify_kernel answer_ticket vb_ipc/src/server/mod.rs vb_ipc/src/server/answer_ticket.rs answer_ticket::valid answer_ticket::step answer_ticket::decode no_alias
+verify_kernel projection_policy vb_http/src/lib.rs vb_http/src/projection_policy.rs projection_policy::select first_json projection_policy::countable project
+verify_kernel limit_policy vb_http/src/lib.rs vb_http/src/limit_policy.rs limit_policy::bounded limit_policy::deadline configuration limit_policy::on_time expiry limit_policy::fits capture
+verify_kernel origin_policy vb_http/src/transport.rs vb_http/src/transport/origin_policy.rs origin_policy::permits retries
+verify_kernel flag_policy vb_ipc/src/lib.rs vb_ipc/src/flag_policy.rs flag_policy::classify accepted_prefix
+verify_kernel status_byte vb_storage/src/lib.rs vb_storage/src/status_byte.rs status_byte::header_status status_byte::index_status_allowed overlap
+verify_kernel key_guard vb_storage/src/keys/mod.rs vb_storage/src/keys/key_guard.rs key_guard::usable_run valid_batch
+verify_kernel retained_identity vb_storage/src/inputs/mod.rs vb_storage/src/inputs/retained_identity.rs retained_identity::retained compare
+verify_kernel payload_bound vb_storage/src/lib.rs vb_storage/src/payload_bound.rs payload_bound::fits_payload readable_prefix
+verify_kernel event_parity vb_storage/src/lib.rs vb_storage/src/event_parity.rs event_parity::parity event_parity::valid_event decode_prefix
+verify_kernel receipt_guard vb_storage/src/lib.rs vb_storage/src/receipt_guard.rs receipt_guard::room receipt_guard::bounded receipt_guard::intact receipt_guard::reusable replayable
+verify_kernel stage_limit vb_storage/src/lib.rs vb_storage/src/stage_limit.rs stage_limit::within stage_limit::accumulate stage_limit::visible stage
+verify_kernel input_projection vb_storage/src/lib.rs vb_storage/src/input_projection.rs input_projection::projection input_projection::bundle_status input_projection::intact input_projection::owner_matches restore_prefix
+verify_kernel ticket_guard vb_storage/src/lib.rs vb_storage/src/ticket_guard.rs ticket_guard::in_capacity ticket_guard::successor ticket_guard::timely ticket_guard::attested retry_chain
+verify_kernel policy_owner vb_storage/src/lib.rs vb_storage/src/policy_owner.rs policy_owner::matches_owner forward
+verify_kernel admission_layout vb_storage/src/lib.rs vb_storage/src/admission_layout.rs admission_layout::layout admission_layout::fields reencode
+verify_kernel event_route vb_storage/src/lib.rs vb_storage/src/event_route.rs event_route::legacy_route event_route::route event_route::affects_state latest
+verify_kernel decode_path vb_storage/src/lib.rs vb_storage/src/decode_path.rs decode_path::ordinary decode_path::stable decode_path::legacy prefix
+verify_kernel register_policy vb_storage/src/lib.rs vb_storage/src/register_policy.rs register_policy::shape register_policy::contract register_policy::identity register_policy::evidence register_policy::recovery register_policy::scoped grants
+verify_kernel pack_list vb_storage/src/lib.rs vb_storage/src/pack_list.rs pack_list::populated pack_list::ordered pack_list::complete pack_list::envelope unique
+verify_kernel submission_policy vb_storage/src/lib.rs vb_storage/src/submission_policy.rs submission_policy::exact_grants submission_policy::requirement authorize_prefix
+verify_kernel row_binding vb_storage/src/lib.rs vb_storage/src/row_binding.rs row_binding::bound verify_chain
+verify_kernel magic_owner vb_storage/src/lib.rs vb_storage/src/magic_owner.rs magic_owner::accepts family_prefix
+verify_kernel digest_binding vb_storage/src/lib.rs vb_storage/src/digest_binding.rs digest_binding::newer digest_binding::candidate digest_binding::bound_artifact newest
+verify_kernel index_identity vb_storage/src/lib.rs vb_storage/src/index_identity.rs index_identity::same_owner index_identity::same_field index_identity::identify consistent_prefix
+verify_kernel trim_scope vb_storage/src/keys/mod.rs vb_storage/src/keys/trim_scope.rs trim_scope::owns_key trim_scope::before_snapshot trim_scope::count_event scan
+verify_kernel batch_shape vb_storage/src/queue/writer/group.rs vb_storage/src/queue/writer/group/batch_shape.rs batch_shape::admission batch_shape::batch_head batch_shape::group_at batch_shape::singleton stage
+verify_kernel schema_transition vb_storage/src/compat.rs vb_storage/src/compat/schema_transition.rs schema_transition::transition schema_transition::live_refusal live_chain
+verify_kernel admission_binding vb_storage/src/inputs/mod.rs vb_storage/src/inputs/admission_binding.rs admission_binding::matches_record scan
+verify_kernel submission_origin vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/submission_origin.rs submission_origin::has_started first_eligible
+verify_kernel storage_submission_identity vb_storage/src/inputs/submission.rs vb_storage/src/inputs/submission/storage_submission_identity.rs storage_submission_identity::coherent reissue
+verify_kernel workflow_progress vb_core/src/workflow/forward_edges.rs vb_core/src/workflow/forward_edges/progress.rs progress::advances accepts_path
+verify_kernel workflow_intervals vb_core/src/workflow/loop_regions.rs vb_core/src/workflow/loop_regions/interval.rs interval::covers interval::compatible shared_step nested_chain
+verify_kernel workflow_limits vb_core/src/workflow/mod.rs vb_core/src/workflow/compile_limits.rs compile_limits::fits_count compile_limits::fits_amount compile_limits::positive contract_chain budget_chain
+verify_kernel workflow_bundle vb_core/src/root_bundle.rs vb_core/src/root_bundle/bundle_limits.rs bundle_limits::bound_to bundle_limits::blob_cap bundle_limits::admits restore revalidate bundle_limits::before partition
+verify_kernel workflow_lanes vb_core/src/workflow/mod.rs vb_core/src/workflow/lane_order.rs lane_order::interior lane_order::tighten lane_order::in_lane sibling_scan order_independent
+verify_kernel workflow_input_bounds vb_core/src/workflow/mod.rs vb_core/src/workflow/input_bounds.rs input_bounds::accepts input_bounds::empty input_bounds::negative endpoints lengths
+verify_kernel workflow_facts vb_core/src/workflow/slot_flow/mod.rs vb_core/src/workflow/slot_flow/fact_policy.rs fact_policy::readable fact_policy::compatible_kinds fact_policy::conflicts merged_read constant_chain
+verify_kernel workflow_lifecycle vb_core/src/workflow/mod.rs vb_core/src/workflow/lifecycle_policy.rs lifecycle_policy::permits terminal_commands retry_excludes_cancel
+verify_kernel workflow_peaks vb_core/src/workflow/mod.rs vb_core/src/workflow/peak_policy.rs peak_policy::effective peak_policy::peak peak_policy::accounted capacity_chain sibling_order root_once peak_policy::accumulate parent_charge
+verify_kernel workflow_loops vb_core/src/workflow/mod.rs vb_core/src/workflow/loop_policy.rs loop_policy::paired loop_policy::enters loop_policy::exits loop_policy::supported repeat_endpoints error_detour loop_policy::owns nesting
+verify_kernel workflow_profile vb_core/src/workflow/mod.rs vb_core/src/workflow/profile_policy.rs profile_policy::needs_analysis profile_policy::detect profile_scan
+verify_kernel workflow_source vb_core/src/workflow/mod.rs vb_core/src/workflow/source_policy.rs source_policy::accommodates source_policy::consistent source_policy::ordered ordered_names table_capacity one_declaration
+verify_kernel workflow_targets vb_core/src/workflow/mod.rs vb_core/src/workflow/target_policy.rs target_policy::available target_policy::routed target_policy::distinct continuation split fallback_only
+verify_kernel workflow_visit vb_core/src/root_bundle/graph.rs vb_core/src/root_bundle/graph/visit_policy.rs visit_policy::classify revisit
+verify_kernel workflow_scope vb_core/src/workflow/mod.rs vb_core/src/workflow/scope_policy.rs scope_policy::same_lane scope_policy::belongs scope_policy::covered scope_policy::ready same_owner join_ready scope_policy::needs_backedge ordinary_path first_wrapper
+verify_kernel workflow_schema vb_core/src/workflow/mod.rs vb_core/src/workflow/schema_policy.rs schema_policy::omittable schema_policy::unambiguous schema_policy::applicable default_choice keyword_chain
+verify_kernel workflow_secrets vb_core/src/workflow/mod.rs vb_core/src/workflow/secret_policy.rs secret_policy::untouched secret_policy::root_valid root_phases protected_writes secret_policy::changes secret_policy::moves round_trip
+verify_kernel workflow_pair vb_core/src/workflow/mod.rs vb_core/src/workflow/pair_policy.rs pair_policy::plain pair_policy::linked before_join
+verify_kernel workflow_stack vb_core/src/workflow/mod.rs vb_core/src/workflow/stack_policy.rs stack_policy::observe stack_policy::exact exact_peak
+verify_kernel choice_peak vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/choice_peak.rs \
+    choice_peak::peak choice_peak::shape arbitrary_choice shape_reordered
+verify_kernel record_binding vb_core/src/manual_gate.rs vb_core/src/manual_gate/record_binding.rs \
+    record_binding::same_gate record_binding::paired record_binding::extend compare no_repair
+verify_kernel evidence_check vb_storage/src/admission/verification.rs vb_storage/src/admission/verification/evidence_check.rs \
+    evidence_check::supported evidence_check::checksum evidence_check::bindings reconstruct_then_compare recheck_strict
+verify_kernel submission_tag vb_storage/src/admission.rs vb_storage/src/admission/submission_tag.rs \
+    submission_tag::current submission_tag::publish classify_then_submit
+verify_kernel policy_layer vb_runtime/src/policy.rs vb_runtime/src/policy/policy_layer.rs \
+    policy_layer::select reconfigure
+verify_kernel admission_route vb_runtime/src/admission.rs vb_runtime/src/admission/admission_route.rs \
+    admission_route::required budget_then_artifact
+verify_kernel receipt_check vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/receipt_check.rs \
+    receipt_check::plain receipt_check::bound rebind wrong_run
+verify_kernel participants vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/participants.rs \
+    participants::check participants::submitted open_then_decide
+verify_kernel gate_replay vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/gate_replay.rs \
+    gate_replay::opening gate_replay::separated gate_replay::delegated gate_replay::distinct gate_replay::terminal delegate_then_approve timeout_after_delegation
+verify_kernel receipt_shape vb_core/src/manual_gate.rs vb_core/src/manual_gate/receipt_shape.rs \
+    receipt_shape::issuable receipt_shape::field receipt_shape::bound issue_and_bind replay_shape
+verify_kernel gate_identity vb_core/src/manual_gate.rs vb_core/src/manual_gate/gate_identity.rs \
+    gate_identity::text gate_identity::display gate_identity::identified gate_identity::binding bound_request raise_risk
+verify_kernel loop_width vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/loop_width.rs \
+    loop_width::width loop_width::passes loop_width::active nested legacy_child
+verify_kernel lane_bounds vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/lane_bounds.rs \
+    lane_bounds::forward lane_bounds::inside lane_bounds::nonempty lane_bounds::stops lane_bounds::end lane_bounds::ordinary lane_path finish_lane
+verify_kernel graph_domain vb_core/src/budget.rs vb_core/src/budget/graph_domain.rs \
+    graph_domain::in_range graph_domain::compose_gathers append_node
+verify_kernel budget_bounds vb_core/src/budget.rs vb_core/src/budget/budget_bounds.rs \
+    budget_bounds::within budget_bounds::positive tighten two_ceilings
 verify_kernel delivery_settlement vb_runtime/src/shard/mod.rs vb_runtime/src/shard/delivery.rs \
     delivery::settle delivery::cancel_request drain torn_refusal_stops cancel_flood
 verify_kernel listener_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/listener_policy.rs \
@@ -221,7 +305,7 @@ verify_kernel action_record vb_storage/src/recovery/types/replay.rs vb_storage/s
 verify_kernel run_frame_invariant vb_core/src/frame.rs vb_core/src/frame/dimensions.rs \
     dimensions::fresh dimensions::reuse serve
 verify_kernel replay_push_limit vb_storage/src/journal/replay.rs vb_storage/src/journal/replay/push_limit.rs \
-    push_limit::push read_rows
+    push_limit::push push_limit::has_place read_rows
 verify_kernel batch_bytes vb_storage/src/batch/mod.rs vb_storage/src/batch/stage_guard.rs stage_guard::grow stage
 # default_lifetime_seconds also fills a constant of the default policy; no pin covers that.
 verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.rs \
@@ -232,7 +316,7 @@ verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account
 verify_kernel ticket_authority vb_runtime/src/shard/mod.rs vb_runtime/src/shard/ticket_kernel.rs \
     ticket_kernel::judge_attempt ticket_kernel::in_bounds ticket_kernel::scheduled_attempt ticket_kernel::recorded_attempt ticket_kernel::from_earlier_run_attempt ticket_kernel::from_earlier_action_attempt ticket_kernel::closes_step serve close_once stale_is_behind
 verify_kernel queue_room vb_storage/src/queue/writer.rs vb_storage/src/queue/writer/pending_room.rs \
-    pending_room::hold pending_room::retire pending_room::places serve
+    pending_room::hold pending_room::retire pending_room::places pending_room::charge_batch serve reserve
 verify_kernel gate_window vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/window.rs \
     window::moment one_outcome no_deadline_no_decision
 verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/engine/retry_math/backoff.rs \
@@ -273,8 +357,48 @@ verify_kernel history_room vb_runtime/src/shard/mod.rs vb_runtime/src/shard/hist
     history_room::may_serve serve
 verify_kernel replay_attempt vb_storage/src/recovery/replay/mod.rs vb_storage/src/recovery/replay/attempt_kernel.rs \
     attempt_kernel::or_first attempt_kernel::is_stale attempt_kernel::steps_back replay
+verify_kernel collect_identity vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_identity.rs \
+    page_identity::same_run page_identity::same_slot page_identity::same_page replay_prefix
+verify_kernel iteration_bounds vb_runtime/src/primitives/mod.rs vb_runtime/src/primitives/iteration_bounds.rs \
+    iteration_bounds::admits iteration_bounds::has_item suffix
+verify_kernel lane_limits vb_runtime/src/engine/execute/mod.rs vb_runtime/src/engine/execute/lane_limits.rs \
+    lane_limits::fits lane_limits::pending lane_limits::smaller drain
+verify_kernel loop_guards vb_runtime/src/engine/drive/mod.rs vb_runtime/src/engine/drive/loop_guards.rs \
+    loop_guards::ordered loop_guards::backedge loop_guards::contains loop_guards::completed loop_guards::may_enter loop_guards::consistent reset_range nested together
+verify_kernel evidence_route vb_runtime/src/engine/drive/mod.rs vb_runtime/src/engine/drive/evidence_route.rs \
+    evidence_route::iteration evidence_route::emit evidence_route::local emissions body_prefix
+verify_kernel action_bounds vb_core/src/action.rs vb_core/src/action/action_bounds.rs \
+    action_bounds::payload action_bounds::declared action_bounds::addressable action_bounds::reported action_bounds::incrementable batch
+verify_kernel dispatch_guard vb_runtime/src/action.rs vb_runtime/src/action/dispatch_guard.rs \
+    dispatch_guard::input_fits dispatch_guard::identity dispatch_guard::another dispatch_guard::permits chain
+verify_kernel value_bounds vb_core/src/value_store.rs vb_core/src/value_store/value_bounds.rs \
+    value_bounds::within value_bounds::paired value_bounds::exists value_bounds::budget value_bounds::valid_cell scan
+verify_kernel ticket_match vb_core/src/action.rs vb_core/src/action/ticket_match.rs \
+    ticket_match::permitted ticket_match::at ticket_match::valid_key ticket_match::same refence
+verify_kernel name_rules vb_core/src/action.rs vb_core/src/action/name_rules.rs \
+    name_rules::bounded name_rules::nonempty names
+verify_kernel branch_bounds vb_runtime/src/primitives/mod.rs vb_runtime/src/primitives/branch_bounds.rs \
+    branch_bounds::valid branch_bounds::has_previous branch_bounds::append_last accumulated
+verify_kernel operand_bounds vb_core/src/engine/expr_eval/mod.rs vb_core/src/engine/expr_eval/operand_bounds.rs \
+    operand_bounds::fits operand_bounds::room operand_bounds::empty operand_bounds::same_key operand_bounds::top stack first
+verify_kernel operand_policy vb_core/src/engine.rs vb_core/src/engine/operand_policy.rs \
+    operand_policy::remaining operand_policy::numeric operand_policy::prompt operand_policy::selected choose suspend
+verify_kernel lane_owner vb_runtime/src/engine/mod.rs vb_runtime/src/engine/lane_owner.rs \
+    lane_owner::prefer lane_owner::owns lane_owner::active lane_owner::ordinary select
+verify_kernel step_route vb_runtime/src/engine/mod.rs vb_runtime/src/engine/step_route.rs \
+    step_route::contracted step_route::route_error step_route::success step_route::retry stop
+verify_kernel action_secrecy vb_core/src/action.rs vb_core/src/action/action_secrecy.rs \
+    action_secrecy::derive propagate
+verify_kernel taint_read vb_core/src/frame.rs vb_core/src/frame/taint_read.rs \
+    taint_read::classify policy
+verify_kernel finite_bits vb_core/src/value.rs vb_core/src/value/finite_bits.rs \
+    finite_bits::accepted magnitude prefix
+verify_kernel nested_bounds vb_core/src/engine/validate.rs vb_core/src/engine/validate/nested_bounds.rs \
+    nested_bounds::eligible nested_bounds::possible nested_bounds::endpoints nested_bounds::inner first
+verify_kernel transport_guard vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/transport_guard.rs \
+    transport_guard::clear clear_suffix
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
-    page_kernel::page_end page_kernel::within collect
+    page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
     origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
 verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
@@ -305,7 +429,7 @@ verify_kernel generation_floor vb_runtime/src/shard/mod.rs vb_runtime/src/shard/
 verify_kernel parallel_capacity vb_core/src/frame.rs vb_core/src/frame/parallel_capacity.rs \
     parallel_capacity::within_limit parallel_capacity::enter parallel_capacity::leave serve not_negative
 verify_kernel frame_size vb_ipc/src/lib.rs vb_ipc/src/frame_size.rs \
-    frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps
+    frame_size::admitted frame_size::total frame_size::missing read_frame never_wraps permitted_commands frame_size::complete unique_cut
 verify_kernel retry_rows vb_storage/src/recovery/complete_scalar.rs vb_storage/src/recovery/complete_scalar/retry_rows.rs \
     retry_rows::after retry_rows::at_end retry_rows::outcome retry_rows::outcome_at_end decided_at ends settles cut_behind_a_failure
 verify_kernel run_ending vb_runtime/src/recovery/readers/ending.rs vb_runtime/src/recovery/readers/ending_kernel.rs \

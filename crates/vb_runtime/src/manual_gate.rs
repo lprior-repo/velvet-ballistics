@@ -6,7 +6,10 @@ mod bound_receipt;
 mod bound_recovery;
 mod errors;
 mod evaluate;
+mod gate_replay;
+mod participants;
 mod receipt;
+mod receipt_check;
 mod replay;
 mod window;
 

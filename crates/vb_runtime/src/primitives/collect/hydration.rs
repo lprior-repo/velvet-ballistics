@@ -26,7 +26,7 @@ fn validate_hydrated_run(
     collector_slot: SlotIdx,
     event_seq: Option<EventSeq>,
 ) -> Result<(), EngineError> {
-    if state.run_id != run_id {
+    if !page_identity::same_run(state.run_id.get(), run_id.get()) {
         return Err(EngineError::CollectExtraHydrationFailed {
             kind: CollectExtraHydrationFailureKind::RunMismatch {
                 expected: run_id,
@@ -46,7 +46,7 @@ fn validate_hydrated_slot(
     collector_slot: SlotIdx,
     event_seq: Option<EventSeq>,
 ) -> Result<(), EngineError> {
-    if state.collector_slot != collector_slot {
+    if !page_identity::same_slot(state.collector_slot.get(), collector_slot.get()) {
         return Err(EngineError::CollectExtraHydrationFailed {
             kind: CollectExtraHydrationFailureKind::SlotMismatch {
                 expected: collector_slot,
@@ -67,7 +67,7 @@ fn validate_hydrated_page(
     event_seq: Option<EventSeq>,
     expected: ListId,
 ) -> Result<(), EngineError> {
-    if state.current_page != expected {
+    if !page_identity::same_page(state.current_page.get(), expected.get()) {
         return Err(EngineError::CollectExtraHydrationFailed {
             kind: CollectExtraHydrationFailureKind::CurrentPageMismatch {
                 expected,

@@ -946,3 +946,5 @@ fn collect_slot_extra_capacity_one_returns_capacity_error_and_preserves_existing
     );
     Ok(())
 }
+
+mod evidence_buffer;
