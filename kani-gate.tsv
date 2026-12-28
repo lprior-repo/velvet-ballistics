@@ -572,7 +572,7 @@ vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempot
 vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	54.93	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_single_error::verify_idempotency_single_error	106.58	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_time_in_key::verify_idempotency_time_in_key	157.66	no	default
-vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	42.93	no	default
+vb_runtime	verification::kani::kani_retry_math::kani_retry_cursor_bounds	2.64	no	default
 vb_storage	kani_vbjpq733_proofs::vbjpq733_unsupported_union_all_combos	42.32	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_bounded	0.19	no	default
 vb_runtime	verification::kani::kani_sxkz6_shard_for_run::kani_sxkz6_shard_index_determinism	0.19	no	default
