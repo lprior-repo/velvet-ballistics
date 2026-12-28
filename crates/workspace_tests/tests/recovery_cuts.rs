@@ -12,6 +12,8 @@ use vb_core::RunId;
 use vb_storage::JournalEvent as E;
 use vb_storage::recovery::complete_scalar::keeps_position;
 
+#[path = "shipping_open_wait_reentry/plan.rs"]
+mod open_wait;
 #[path = "recovery_cuts/plans.rs"]
 mod plans;
 #[path = "recovery_cuts/server.rs"]
@@ -261,6 +263,39 @@ impl Walk<'_> {
     }
 }
 
+fn shape(path: &str) -> &str {
+    path.split_once('-').map_or(path, |(shape, _)| shape)
+}
+
+/// Walks every path over plans of one shape and returns the disagreements.
+fn walk_shape(model: &Model<'_>, wanted: &str) -> Vec<String> {
+    let mut died = BTreeSet::new();
+    let mut plans = BTreeMap::new();
+    let mut wrong = Vec::new();
+    for path in model.walks.iter().filter(|path| shape(path) == wanted) {
+        let case = path.split_once(':').map_or(*path, |(case, _)| case);
+        let plan = match plans.get(case) {
+            Some(plan) => Arc::clone(plan),
+            None => match Plan::new(case) {
+                Ok(plan) => Arc::clone(plans.entry(case).or_insert(Arc::new(plan))),
+                Err(error) => return vec![format!("{case}: {error}")],
+            },
+        };
+        if let Err(error) = walk(model, &plan, path, &mut died) {
+            wrong.push(format!("{path}\n  {error}"));
+        }
+    }
+    let deaths = model
+        .seen
+        .keys()
+        .filter_map(|path| path.strip_suffix("crash"));
+    let deaths = deaths.filter(|path| shape(path) == wanted && !path.contains("crash"));
+    if deaths.count() != died.len() {
+        wrong.push(format!("{wanted}: {} crashes were replayed", died.len()));
+    }
+    wrong
+}
+
 fn walk(
     model: &Model<'_>,
     plan: &Arc<Plan>,
@@ -292,32 +327,25 @@ fn walk(
 #[test]
 fn recovery_cuts_replay_every_tlc_path() -> TestResult {
     let model = Model::read(include_str!("fixtures/recovery_cuts.txt"))?;
-    let mut died = BTreeSet::new();
-    let mut plans = BTreeMap::new();
+    let shapes: BTreeSet<&str> = model.walks.iter().map(|path| shape(path)).collect();
     let mut wrong = Vec::new();
-    for path in &model.walks {
-        let case = path.split_once(':').map_or(*path, |(case, _)| case);
-        if !plans.contains_key(case) {
-            plans.insert(case, Arc::new(Plan::new(case)?));
+    std::thread::scope(|scope| {
+        let walks = shapes
+            .iter()
+            .map(|shape| scope.spawn(|| walk_shape(&model, shape)));
+        for walked in walks.collect::<Vec<_>>() {
+            match walked.join() {
+                Ok(found) => wrong.extend(found),
+                Err(_) => wrong.push("a walk panicked".to_owned()),
+            }
         }
-        let plan = plans.get(case).ok_or("plan")?;
-        if let Err(error) = walk(&model, plan, path, &mut died) {
-            wrong.push(format!("{path}\n  {error}"));
-        }
-    }
-    let first_deaths = model
-        .seen
-        .keys()
-        .filter_map(|path| path.strip_suffix("crash"));
-    let first_deaths = first_deaths.filter(|path| !path.contains("crash")).count();
+    });
     assert!(
         wrong.is_empty(),
-        "{} of {}:\n{}",
+        "{} disagree:\n{}",
         wrong.len(),
-        model.walks.len(),
         wrong.join("\n")
     );
-    assert_eq!(died.len(), first_deaths, "every crash was replayed");
     Ok(())
 }
 

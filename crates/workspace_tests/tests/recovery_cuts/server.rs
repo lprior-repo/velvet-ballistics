@@ -293,6 +293,7 @@ impl Server {
         let timer = self.runtime.capture_timer_entry(RUN).ok();
         let acts = !self.plan.contracts.is_empty();
         let ask = self.runtime.current_pending_ask_ticket(RUN);
+        let waits = state.frame.step_state(self.plan.mid) == Ok(vb_core::StepState::Waiting);
         let phase = match (self.ticket(), timer.map(|timer| timer.kind), ask) {
             _ if self.runtime.occupancy().gates > 0 => "Gate".to_owned(),
             (Some(ticket), None, None) => format!("Ticket{}", ticket.attempt),
@@ -301,6 +302,8 @@ impl Server {
             (None, Some(PendingTimerKind::Ask), Some(_)) => {
                 if self.plan.late { "Late" } else { "Ask" }.to_owned()
             }
+            (None, None, Some(_)) => "Ask".to_owned(),
+            (None, None, None) if waits => "Open".to_owned(),
             (None, None, None) => "None".to_owned(),
             other => return Err(format!("the run waits for {other:?}").into()),
         };

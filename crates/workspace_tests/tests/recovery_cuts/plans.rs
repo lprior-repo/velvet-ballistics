@@ -1,6 +1,6 @@
 //! The plans of `specs/tla/RecoveryCuts.tla`, compiled from their sources.
 
-use super::{RUN, TestResult};
+use super::{RUN, TestResult, open_wait};
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::root_bundle::OwnedRootBundle;
 use vb_core::{
@@ -28,15 +28,20 @@ fn indent(body: &str, spaces: usize) -> String {
     body.lines().map(|line| format!("{pad}{line}\n")).collect()
 }
 
-fn mid(kind: &str, handler: Option<&str>) -> TestResult<String> {
+fn mid(shape: &str, kind: &str, handler: Option<&str>) -> TestResult<String> {
     let act = "do: {action: '0', input: '$vars.one'}";
     let body = match kind {
         "Act" => act.to_owned(),
         "Now" => format!("try_again: {{max_attempts: 2}}\n{act}"),
         "Later" => format!("try_again: {{max_attempts: 2, delay: '1ms'}}\n{act}"),
+        // Half of the questions have no timer.
+        "Ask" if matches!(shape, "loop" | "lanes") => "ask: {prompt: '$vars.prompt'}".to_owned(),
         "Ask" => "ask: {prompt: '$vars.prompt', timeout: '$vars.hour'}".to_owned(),
         "Late" => "ask: {prompt: '$vars.prompt', timeout: '$vars.soon'}".to_owned(),
         "Wait" => "wait: {event: '$vars.one', timeout: '$vars.one'}".to_owned(),
+        // The event stands in for a timeout, which the stored plan then does not have.
+        "Open" => "wait: {event: '$vars.one', timeout: '$vars.one'}".to_owned(),
+        "Break" => "set: {output: broken, value: '1 / ($vars.one - 1)'}".to_owned(),
         other => return Err(format!("unknown kind {other}").into()),
     };
     let Some(handler) = handler else {
@@ -51,7 +56,7 @@ fn mid(kind: &str, handler: Option<&str>) -> TestResult<String> {
 fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
     let tail = "- id: tail\n  set: {output: tail, value: '3'}\n";
     let inner = (handled && shape != "lanes").then_some("handler");
-    let body = mid(kind, inner)? + tail;
+    let body = mid(shape, kind, inner)? + tail;
     let steps = match shape {
         "line" => body,
         "loop" => format!(
@@ -162,14 +167,19 @@ impl Plan {
             _ => return Err(format!("unknown case {case}").into()),
         };
         let text = source(shape, kind, handled)?;
-        let workflow = vb_compile::compile_workflow(text.as_bytes())
+        let mut workflow = vb_compile::compile_workflow(text.as_bytes())
             .map_err(|error| format!("{case}: {error:?}"))?;
+        if kind == "Open" {
+            workflow = open_wait::without_wait_timeout(&workflow)?;
+        }
         let waits = |kind: &K| matches!(kind, K::Do { .. } | K::Ask { .. } | K::WaitEvent { .. });
         let nodes = workflow.to_parts().nodes;
+        let handled = |node: &&vb_core::CompiledNode| node.routing.error.handler().is_some();
         let mid = nodes
             .iter()
             .find(|node| waits(&node.kind))
-            .ok_or("no step that waits")?;
+            .or_else(|| nodes.iter().find(handled))
+            .ok_or("no middle step")?;
         let contracts = contracts(&workflow)?;
         let digest = WorkflowDigest::from_bytes(blake3::hash(text.as_bytes()).into());
         Ok(Self {

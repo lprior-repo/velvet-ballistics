@@ -16,7 +16,10 @@ Lead(c) == CASE c[1] = "line" -> 2 [] c[1] = "lanes" -> 4 [] OTHER -> 3
 More(c) == (IF c[3] /\ c[1] # "lanes" THEN 1 ELSE 0) + (IF c[2] \in {"Ask", "Late"} THEN 1 ELSE 0)
 Turn(c) == (CASE c[1] = "loop" -> 3 [] OTHER -> 2) + More(c)
 Rest(c) == (CASE c[1] = "line" -> 1 [] c[1] = "loop" -> 4 [] c[1] = "lanes" -> 7 [] OTHER -> 3) + More(c)
-Passes(c) == IF c[1] \in {"loop", "pages"} THEN 2 ELSE 1
+\* A step that breaks by itself waits for nothing: it costs its unit and the handler is next.
+Breaks(c) == c[2] = "Break"
+Passes(c) == IF Breaks(c) THEN 0 ELSE IF c[1] \in {"loop", "pages"} THEN 2 ELSE 1
+Whole(c) == CASE c[1] = "loop" -> 14 [] c[1] = "pages" -> 12 [] c[1] = "lanes" -> 6 [] OTHER -> 5
 \* The handler of a group stands behind the group: the rest of it is given up.
 Leaves(c) == c[1] = "lanes"
 Tries(c) == IF c[2] \in {"Now", "Later"} THEN 2 ELSE 1
@@ -31,7 +34,9 @@ Cases == {
     <<"pages", "Ask", FALSE, "all">>, <<"pages", "Wait", FALSE, "all">>,
     <<"lanes", "Act", TRUE, "step">>, <<"lanes", "Now", TRUE, "all">>, <<"lanes", "Later", TRUE, "all">>,
     <<"lanes", "Ask", FALSE, "step">>, <<"lanes", "Wait", FALSE, "all">>, <<"lanes", "Later", FALSE, "all">>,
-    <<"line", "Late", FALSE, "step">>, <<"pages", "Late", FALSE, "all">>}
+    <<"line", "Late", FALSE, "step">>, <<"pages", "Late", FALSE, "all">>,
+    <<"line", "Break", TRUE, "step">>, <<"loop", "Break", TRUE, "step">>, <<"pages", "Break", TRUE, "all">>,
+    <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>}
 
 VARIABLES case, journal, run, up, stuck, log, reply
 vars == <<case, journal, run, up, stuck, log, reply>>
@@ -46,7 +51,8 @@ Plain == Row("U", 0, 0)
 Units(n) == [i \in 1..n |-> Plain]
 
 Goal(c, settled, routed) ==
-    IF settled = 0 THEN Lead(c)
+    IF Breaks(c) THEN Whole(c)
+    ELSE IF settled = 0 THEN Lead(c)
     ELSE IF settled < Passes(c) THEN Lead(c) + settled * Turn(c)
     ELSE IF Leaves(c) /\ routed > 0 THEN Lead(c) + 1
     ELSE Lead(c) + (settled - 1) * Turn(c) + Rest(c)
@@ -55,6 +61,7 @@ Goal(c, settled, routed) ==
 \* The lanes of a group open with its first step and close with its last but one, the join.
 LanesAfter(c, s, units) ==
     IF c[1] # "lanes" \/ units < 3 THEN 0
+    ELSE IF Breaks(c) THEN IF units > Lead(c) THEN 0 ELSE 2
     ELSE IF s.routed > 0 \/ units >= Lead(c) + Rest(c) - 1 THEN 0 ELSE 2
 Walk(c, s, n) == [s EXCEPT !.units = @ + n, !.charge = @ + n, !.lanes = LanesAfter(c, s, s.units + n)]
 \* The tries of a step count for the whole run: a second pass goes on from the last one.
@@ -63,7 +70,7 @@ Hold(c, s) ==
     IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(@), !.fence = @ + 1]
     ELSE [s EXCEPT !.hold = c[2], !.charge = @ + 1]
 HoldRows(c, s) == IF Acts(c) THEN <<Row("T", Again(s.try), s.fence + 1)>>
-                  ELSE <<Row(IF c[2] = "Wait" THEN "W" ELSE "Q", 0, 0)>>
+                  ELSE <<Row(CASE c[2] = "Wait" -> "W" [] c[2] = "Open" -> "B" [] OTHER -> "Q", 0, 0)>>
 Left(c, s) == Goal(c, s.settled, s.routed) - s.units
 \* What the next drive does: one step, or everything up to the next wait or the end.
 Pace(c, s) == IF c[4] = "step" /\ Left(c, s) > 0 THEN 1 ELSE Left(c, s)
@@ -99,14 +106,14 @@ Rebuild(c) ==
         last == IF s = <<>> THEN "-" ELSE s[Len(s)].k
         settled == Of("O") + Of("A") + Of("V") - Of("D") + (IF last = "D" THEN 1 ELSE 0) + Finals
         hold == CASE last = "T" -> "Ticket" [] last = "D" -> "Timer" [] last = "W" -> "Wait"
-                  [] last = "Q" -> c[2] [] OTHER -> "None"
+                  [] last \in {"Q", "B"} -> c[2] [] OTHER -> "None"
         gates == SelectSeq(journal, LAMBDA r : r.k \in {"G", "H"})
     IN IF Undecided(c) THEN Aside
        ELSE [units |-> Of("U"), settled |-> settled, routed |-> Finals,
-             charge |-> Of("U") + settled - Finals + (IF hold \in {"Wait", "Ask", "Late"} THEN 1 ELSE 0),
+             charge |-> Of("U") + settled - Finals + (IF hold \in {"Wait", "Ask", "Late", "Open"} THEN 1 ELSE 0),
              hold |-> hold, try |-> LastTicket.try,
              fence |-> LastTicket.fence, out |-> LastResult,
-             lanes |-> IF c[1] = "lanes" /\ Of("U") \in 3..(Lead(c) + Rest(c) - 2) /\ Finals = 0 THEN 2 ELSE 0,
+             lanes |-> IF c[1] = "lanes" /\ Of("U") \in 3..(IF Breaks(c) THEN Lead(c) ELSE Lead(c) + Rest(c) - 2) /\ Finals = 0 THEN 2 ELSE 0,
              gate |-> gates # <<>> /\ gates[Len(gates)].k = "G", attempt |-> 1 + Of("N"),
              end |-> CASE last = "F" -> "Finished" [] last = "N" -> "Failed" [] OTHER -> "No"]
 
@@ -196,7 +203,7 @@ Default == Done \/ Answer \/ Expire \/ Go \/ Resume \/ Approve
 Next == Default \/ Retry \/ Fail \/ GiveUp \/ Poke \/ OpenGate \/ Crash
 Spec == Init /\ [][Next]_vars /\ WF_vars(Default)
 
-TypeOK == /\ run.hold \in {"None", "Ticket", "Timer", "Wait", "Ask", "Late"} /\ run.lanes \in {0, 2}
+TypeOK == /\ run.hold \in {"None", "Ticket", "Timer", "Wait", "Ask", "Late", "Open"} /\ run.lanes \in {0, 2}
           /\ run.end \in {"No", "Finished", "Failed", "Aside"} /\ up \in BOOLEAN /\ stuck \in BOOLEAN
 \* What a server that starts now would hold is what this one holds.
 RecoveredIsLive == run.end \in {"No", "Finished"} /\ ~Undecided(case) => Rebuild(case) = run
@@ -216,5 +223,6 @@ GateHolds == \A i, j \in DOMAIN journal :
 \* failure whose retry may still be owed.
 SetAside == run.end = "Aside" =>
     /\ case[2] = "Now" /\ journal[Len(journal)].k = "X" /\ journal[Len(journal)].try < Tries(case)
-Ends == <>(run.end # "No")
+\* Only a wait of an old plan that no event and no timer ends goes on.
+Ends == <>(run.end # "No" \/ run.hold = "Open")
 ====
