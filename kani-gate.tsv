@@ -310,12 +310,12 @@ vb_runtime	primitives::collect::kani_collect_verification::collect_page_bound_in
 vb_runtime	primitives::collect::kani_collect_verification::collect_page_pagination_bounds	3.05	no	default
 vb_runtime	primitives::reentry_proofs::reentry_harnesses::collect_page_reentry	55.05	no	default
 vb_runtime	shard::lifecycle::completion_taint_checks::completion_taint_guard_exact_typed_domain	112.29	no	default
-vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	122.04	no	default
+vb_runtime	shard::tests::kani_proofs::verify_command_queue_capacity_never_exceeded	4.11	no	default
 vb_runtime	shard::tests::kani_proofs::verify_is_valid_command_queue_capacity_within_domain	30.96	no	default
 vb_runtime	shard::tests::kani_proofs::verify_pending_timer_matches_authority_with_matching_fields	80.42	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_event_terminal_state_produces_correct_classification	61.42	no	default
 vb_runtime	shard::tests::kani_proofs::verify_runtime_state_transitions_produce_valid_states	60.79	no	default
-vb_runtime	shard::tests::kani_proofs::verify_shard_config_new_zero_capacity_always_rejected	66.02	no	default
+vb_runtime	shard::tests::kani_proofs::verify_shard_config_new_zero_capacity_always_rejected	2.20	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_conversion	5.28	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_error_path_coverage	0.47	no	default
 vb_runtime	verification::kani::kani_admission_ordering::kani_admission_run_submitted_before_insert	68.23	no	default
