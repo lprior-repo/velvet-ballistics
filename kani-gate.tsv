@@ -26,7 +26,7 @@ vb_core	engine::expr_eval::kani_stack::harness_new_valid_capacity	141.29	no	defa
 vb_core	engine::expr_eval::kani_stack::harness_pop_empty_returns_underflow	239.75	no	default
 vb_core	engine::expr_eval::kani_stack::harness_pop_pair_underflow	499.13	no	default
 vb_core	engine::expr_eval::kani_stack::harness_pop_with_items	466.17	no	default
-vb_core	engine::expr_eval::kani_stack::harness_push_overflow_returns_error	218.4	no	default
+vb_core	engine::expr_eval::kani_stack::harness_push_overflow_returns_error	5.330	no	default
 vb_core	engine::expr_eval::kani_stack::harness_push_with_room	366.07	no	default
 vb_core	engine::expr_eval::kani_stack_bounds::expr_stack_rejects_oversized_capacity	3.955	no	default
 vb_core	engine::expr_eval::taints::kani_harnesses::kani_operand_taints_put_peek_preserve_other_entries_and_pending	280.24	no	default

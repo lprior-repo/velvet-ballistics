@@ -116,7 +116,7 @@ vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_new
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_empty_returns_underflow	ExprStack::pop	pass	239.75	637.4	return Null on empty stack	yes	caught by harness_pop_empty_returns_underflow
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_pair_underflow	stack::pop_value	pass	499.13	825.0	always report underflow	yes	caught by harness_pop_pair_underflow
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_pop_with_items	ExprStack::pop	pass	466.17	1611.3	return Null on empty stack	yes	caught by harness_pop_empty_returns_underflow
-vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_overflow_returns_error	ExprStack::push	pass	218.4	637.1	skip push	yes	caught by harness_push_with_room
+vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_overflow_returns_error	ExprStack::push	pass	5.330		allow a push at exact capacity	yes	caught by engine::expr_eval::kani_stack::harness_push_overflow_returns_error (post_core_stack04 / post_core_stackbug04)
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_pop_roundtrip	ExprStack::pop_value	out of memory	1235.96	7095.3			CBMC reported out of memory on 1800s retry.
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_to_capacity_then_overflow	ExprStack::push	timeout	1818.46				600s timeout; retry with 1800s limit
 vb_core	crates/vb_core/src/verification/kani/expr_eval_kani_stack.rs	harness_push_with_room	ExprStack::push	pass	366.07	1324.1	skip push	yes	caught by harness_push_with_room
