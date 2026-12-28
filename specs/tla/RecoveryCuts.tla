@@ -13,15 +13,17 @@ CONSTANT Crashes
 \* `mid`, between two of them, and behind the last one:
 \* The handler of a group stands behind the group. A failure gives up the rest of the
 \* group, six steps. `chain` is such a group with one more action behind it, `pair` two steps
-\* that wait. Only the first of the two can have a handler.
+\* that wait. Only the first of the two can have a handler. `after` is a wait behind one that
+\* breaks at once, whose handler and a plain step stand in between.
 Leaves(c) == c[1] \in {"lanes", "chain"}
 GivenUp(c, routed) == IF Leaves(c) THEN 6 * routed ELSE 0
 \* A handler stands right behind its step, and a question has a step that takes the answer.
-Lead(c) == CASE c[1] \in {"line", "pair"} -> 2 [] c[1] \in {"lanes", "chain"} -> 4 [] OTHER -> 3
+Lead(c) == CASE c[1] \in {"line", "pair"} -> 2 [] c[1] \in {"lanes", "chain"} -> 4
+             [] c[1] = "after" -> 5 [] OTHER -> 3
 More(c) == (IF c[3] /\ ~Leaves(c) THEN 1 ELSE 0) + (IF c[2] \in {"Ask", "Late"} THEN 1 ELSE 0)
 Turn(c) == (CASE c[1] = "loop" -> 3 [] c[1] = "pair" -> 1 [] c[1] = "chain" -> 7 [] OTHER -> 2) + More(c)
-Rest(c) == CASE c[1] = "pair" -> IF c[2] = "Ask" THEN 2 ELSE 1
-             [] c[1] \in {"line", "chain"} -> 1 + More(c)
+Rest(c) == CASE c[1] = "pair" -> IF c[2] \in {"Ask", "Late"} THEN 2 ELSE 1
+             [] c[1] \in {"line", "chain", "after"} -> 1 + More(c)
              [] c[1] = "loop" -> 4 + More(c)
              [] c[1] = "lanes" -> 7 + More(c)
              [] OTHER -> 3 + More(c)
@@ -46,7 +48,8 @@ Cases == {
     <<"lanes", "Break", TRUE, "step">>, <<"line", "Open", FALSE, "step">>, <<"pages", "Open", FALSE, "all">>,
     <<"chain", "Later", TRUE, "all">>,
     <<"pair", "Wait", FALSE, "all">>, <<"pair", "Ask", FALSE, "all">>, <<"pair", "Act", TRUE, "all">>,
-    <<"pair", "Now", TRUE, "all">>, <<"pair", "Later", TRUE, "all">>}
+    <<"pair", "Now", TRUE, "all">>, <<"pair", "Later", TRUE, "all">>, <<"pair", "Late", FALSE, "all">>,
+    <<"after", "Wait", FALSE, "step">>}
 
 VARIABLES case, journal, run, up, stuck, log, reply
 vars == <<case, journal, run, up, stuck, log, reply>>

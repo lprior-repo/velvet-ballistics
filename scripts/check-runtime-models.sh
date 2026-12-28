@@ -679,7 +679,7 @@ INVARIANTS
 PROPERTY Progress
 CFG
 
-check_model RecoveryCuts 9993 9993 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
+check_model RecoveryCuts 10236 10236 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
 INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside RecoveredIsLive

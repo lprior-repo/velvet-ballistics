@@ -218,7 +218,7 @@ impl Server {
             server.runtime.activate_owned_submission(RUN, plan.source)?;
         } else {
             let inputs = plan.workflow.input_slots().iter();
-            let inputs = inputs.map(|input| (input.slot, SlotValue::I64(19)));
+            let inputs = inputs.map(|input| (input.slot, plan.input));
             server
                 .runtime
                 .submit_direct_with_tenant_inputs_grants_and_contracts(
