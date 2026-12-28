@@ -374,3 +374,44 @@ fn a_run_is_judged_by_its_own_rows_alone() {
         assert_eq!(judge(damaged, over, fits, admitted), expected);
     }
 }
+
+/// Regression: every start read and decoded every row of every run that ever ended. What
+/// lies between the ends of such a history is not read, so damage there is not found.
+#[test]
+fn the_middle_of_a_run_that_is_over_is_not_read() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    append_admitted(&journal, 1)?;
+    for seq in 2..40 {
+        journal.append_strict(&step(1, seq))?;
+    }
+    let broken = run_event_key(RunId::new(1), EventSeq::new(20))?;
+    journal.events.insert(broken, [0u8; 4])?;
+    let live = visit(&journal, 100, 1 << 20)?;
+    check_condition!(matches!(
+        live.as_slice(),
+        [StartupRun { state: StartupRunState::Damaged(_), .. }]
+    ));
+    journal.append_strict(&JournalEvent::RunFinished {
+        run: RunId::new(1),
+        seq: EventSeq::new(40),
+        result: SlotIdx::new(0),
+        attempt: 1,
+    })?;
+    let over = visit(&journal, 100, 1 << 20)?;
+    check_condition!(matches!(
+        over.as_slice(),
+        [StartupRun { state: StartupRunState::Over, admission: Some(admission), .. }]
+            if admission.policy == RuntimePolicy::Strict
+    ));
+    Ok(())
+}
+
+fn step(id: u64, seq: u64) -> JournalEvent {
+    JournalEvent::StepStarted {
+        run: RunId::new(id),
+        seq: EventSeq::new(seq),
+        step: StepIdx::ZERO,
+        attempt: 1,
+    }
+}

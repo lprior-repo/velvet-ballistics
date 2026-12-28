@@ -7,6 +7,8 @@
 \*   "F" finished, "G" finished with more rows than one run may have,
 \*   "R" failed, keeping its retry checkpoint: over, although the last row ends nothing,
 \*   "D" live with one row that does not decode, "X" the same and then finished.
+\* The last rows of a run are read first. The rest of a run that is over is not read, so its
+\* damage is not seen and names nothing.
 \* badKey is a row whose key names no run. It is the first row of its keyspace.
 \* Rule "old" reads everything first. It stops at a damaged row, and when the live rows of all
 \* runs together exceed the limit. Rule "new" judges one run at a time.
@@ -32,8 +34,8 @@ Intact(k) == k \notin {"D", "X"}
 Admitted(k) == k \notin {"H", "A"}
 Over(k) == k \in {"F", "G", "R", "X"}
 
-Verdict(k) == IF ~Intact(k) THEN "D"
-              ELSE IF Over(k) THEN "O"
+Verdict(k) == IF Over(k) THEN "O"
+              ELSE IF ~Intact(k) THEN "D"
               ELSE IF Rows(k) > MaxRows THEN "B"
               ELSE IF Admitted(k) THEN "L" ELSE "N"
 
@@ -89,8 +91,8 @@ StopNamesNoRun == end = "S" => badKey
 
 \* Every other run is reported too, and for what is wrong with itself.
 EveryRunIsNamed == end = "K" => \A r \in Runs :
-    /\ (report[r] = "D") = (kinds[r] \in {"D", "X"})
-    /\ (report[r] = "O") = (kinds[r] \in {"F", "G", "R"})
+    /\ (report[r] = "D") = (kinds[r] = "D")
+    /\ (report[r] = "O") = (kinds[r] \in {"F", "G", "R", "X"})
     /\ (report[r] = "B") = (kinds[r] = "B")
     /\ (report[r] = "N") = (kinds[r] \in {"H", "A"})
 

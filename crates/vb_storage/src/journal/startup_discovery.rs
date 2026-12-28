@@ -6,7 +6,7 @@ use crate::{
     },
     headers::{decode_header_of, run_from_header_key},
     journal::FjallJournal,
-    keys::decode_storage_key,
+    keys::{decode_storage_key, run_event_key, run_prefix_key},
     types::{EventSeq, StorageKey},
 };
 use decision::{RowsVerdict, judge};
@@ -63,7 +63,8 @@ impl FjallJournal {
     /// Visits every run that has a header or event row once, in run order.
     ///
     /// The limits hold for one run at a time, never for a sum over runs, and
-    /// memory is one row plus one summary. The scan ends early only when a
+    /// memory is one row plus one summary. Of a run that is over only its ending and its
+    /// admission are read, so its length costs nothing. The scan ends early only when a
     /// keyspace cannot be read, a key names no run, or the visitor fails.
     pub fn try_for_each_startup_run_bounded<E, F>(
         &self,
@@ -87,30 +88,40 @@ impl FjallJournal {
     }
 }
 
-/// The header and event keyspaces of one snapshot. Both are sorted by run id,
-/// so the rows of a run are adjacent and no run list is buffered.
-struct RunScan {
+/// How far behind the newest row the row that ends a run may stand: a failed run keeps
+/// one checkpoint for an operator retry behind it.
+const ENDING_DEPTH: usize = 2;
+
+/// An admission batch starts its history, so an admission is among the first rows.
+const ADMISSION_DEPTH: usize = 8;
+
+/// The header and event keyspaces of one snapshot. Both are sorted by run id, so no run
+/// list is buffered. Of a run that is over only the ends of its history are read.
+struct RunScan<'j> {
+    events: &'j fjall::Keyspace,
+    view: fjall::Snapshot,
     headers: fjall::Iter,
-    events: fjall::Iter,
     next_header: Option<Row>,
-    next_event: Option<Row>,
+    next_history: Option<RunId>,
 }
 
-impl RunScan {
-    fn new(journal: &FjallJournal) -> Result<Self, JournalError> {
-        let snapshot = journal.database.snapshot();
-        let mut headers = snapshot.iter(&journal.run_header);
-        let mut events = snapshot.iter(&journal.events);
+impl<'j> RunScan<'j> {
+    fn new(journal: &'j FjallJournal) -> Result<Self, JournalError> {
+        let view = journal.database.snapshot();
+        let mut headers = view.iter(&journal.run_header);
+        let first = view.iter(&journal.events).next();
         Ok(Self {
             next_header: next_header(&mut headers)?,
-            next_event: next_event(&mut events)?,
+            next_history: first.map(event_row).transpose()?.map(|row| row.run),
             headers,
-            events,
+            view,
+            events: &journal.events,
         })
     }
 
     fn next_run(&mut self) -> Result<Option<RunRows>, JournalError> {
-        let Some(run) = lowest_run(self.next_header.as_ref(), self.next_event.as_ref()) else {
+        let header = self.next_header.as_ref().map(|row| row.run);
+        let Some(run) = lowest_run(header, self.next_history) else {
             return Ok(None);
         };
         let mut rows = RunRows::new(run);
@@ -118,11 +129,62 @@ impl RunScan {
             rows.absorb(row);
             self.next_header = next_header(&mut self.headers)?;
         }
-        while let Some(row) = self.next_event.take_if(|row| row.run == run) {
-            rows.absorb(row);
-            self.next_event = next_event(&mut self.events)?;
+        if self.next_history == Some(run) {
+            self.read_history(run, &mut rows)?;
+            self.next_history = self.history_behind(run)?;
         }
         Ok(Some(rows))
+    }
+
+    fn read_history(&self, run: RunId, rows: &mut RunRows) -> Result<(), JournalError> {
+        if self.is_over(run)? {
+            rows.over = true;
+            rows.admission = self.first_admission(run)?;
+            return Ok(());
+        }
+        for item in self.view.prefix(self.events, run_prefix_key(run)?) {
+            rows.absorb(event_row(item)?);
+        }
+        Ok(())
+    }
+
+    /// Whether the newest row that says so ends the run. A row that does not decode says
+    /// nothing, and the whole history is read then.
+    fn is_over(&self, run: RunId) -> Result<bool, JournalError> {
+        let newest = self.view.prefix(self.events, run_prefix_key(run)?).rev();
+        for item in newest.take(ENDING_DEPTH) {
+            match event_row(item)?.meaning {
+                Ok(RowMeaning::Event {
+                    over: Some(over), ..
+                }) => return Ok(over),
+                Ok(_) => {}
+                Err(_) => return Ok(false),
+            }
+        }
+        Ok(false)
+    }
+
+    fn first_admission(&self, run: RunId) -> Result<Option<StartupAdmission>, JournalError> {
+        let oldest = self.view.prefix(self.events, run_prefix_key(run)?);
+        for item in oldest.take(ADMISSION_DEPTH) {
+            if let Ok(RowMeaning::Event {
+                admission: Some(admission),
+                ..
+            }) = event_row(item)?.meaning
+            {
+                return Ok(Some(admission));
+            }
+        }
+        Ok(None)
+    }
+
+    fn history_behind(&self, run: RunId) -> Result<Option<RunId>, JournalError> {
+        let Some(next) = run.get().checked_add(1).map(RunId::new) else {
+            return Ok(None);
+        };
+        let start = run_event_key(next, EventSeq::ZERO)?;
+        let first = self.view.range(self.events, start..).next();
+        Ok(first.map(event_row).transpose()?.map(|row| row.run))
     }
 }
 
@@ -214,11 +276,10 @@ enum RowMeaning {
     },
 }
 
-fn lowest_run(header: Option<&Row>, event: Option<&Row>) -> Option<RunId> {
-    match (header, event) {
-        (Some(header), Some(event)) => Some(header.run.min(event.run)),
-        (Some(row), None) | (None, Some(row)) => Some(row.run),
-        (None, None) => None,
+fn lowest_run(header: Option<RunId>, history: Option<RunId>) -> Option<RunId> {
+    match (header, history) {
+        (Some(header), Some(history)) => Some(header.min(history)),
+        (one, other) => one.or(other),
     }
 }
 
@@ -235,10 +296,7 @@ fn next_header(rows: &mut fjall::Iter) -> Result<Option<Row>, JournalError> {
     }))
 }
 
-fn next_event(rows: &mut fjall::Iter) -> Result<Option<Row>, JournalError> {
-    let Some(item) = rows.next() else {
-        return Ok(None);
-    };
+fn event_row(item: fjall::Guard) -> Result<Row, JournalError> {
     let (key, value) = item.into_inner()?;
     let Ok(StorageKey::RunEvent { run, seq }) = decode_storage_key(key.as_ref()) else {
         return Err(JournalError::MalformedKeyspaceRow {
@@ -247,11 +305,11 @@ fn next_event(rows: &mut fjall::Iter) -> Result<Option<Row>, JournalError> {
             actual_len: key.len(),
         });
     };
-    Ok(Some(Row {
+    Ok(Row {
         run,
         encoded_bytes: value.len(),
         meaning: decode_event_of(run, seq, value.as_ref()),
-    }))
+    })
 }
 
 fn decode_event_of(run: RunId, seq: EventSeq, value: &[u8]) -> Result<RowMeaning, JournalError> {
