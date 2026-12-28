@@ -257,7 +257,7 @@ vb_core	kani_workflow_budget_harnesses::budget_generators::compute_partition::ca
 vb_core	kani_index_access::value_store_handles::invalid_blob_handle_never_panics	187.59	no	default
 vb_core	workflow::lifecycle::workflow_commands	155.55	no	default
 vb_expr	expr_proofs::bytecode::verify_const_fold_literal_never_panics	0.20	no	default
-vb_expr	expr_proofs::bytecode::verify_push_constant_never_panics	187.2	no	default
+vb_expr	expr_proofs::bytecode::verify_push_constant_never_panics	9.83	no	default
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_nonzero_finite_succeeds	146.59	no	default
 vb_expr	expr_proofs::f64_div::kani_f64_div_by_zero_returns_non_finite_float	287.35	no	default
 vb_expr	expr_proofs::f64_div::kani_i64_div_by_zero_returns_division_by_zero	22.47	no	default
