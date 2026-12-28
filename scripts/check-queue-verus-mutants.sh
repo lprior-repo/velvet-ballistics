@@ -158,6 +158,9 @@ kernel_mutant workflow_bundle vb_core/src/root_bundle/bundle_limits.rs '    used
 kernel_mutant workflow_lanes vb_core/src/workflow/lane_order.rs '    owner < step && step < join' '    owner <= step && step < join' 'owner_as_entry'
 kernel_mutant workflow_lanes vb_core/src/workflow/lane_order.rs 'if candidate > entry && candidate < bound' 'if candidate >= entry && candidate < bound' 'self_boundary'
 kernel_mutant workflow_lanes vb_core/src/workflow/lane_order.rs '    entry <= target && target < bound' '    entry <= target && target <= bound' 'sibling_jump'
+kernel_mutant workflow_input_bounds vb_core/src/workflow/input_bounds.rs '    lower <= value && value <= upper' '    lower < value && value <= upper' 'exclude_lower'
+kernel_mutant workflow_input_bounds vb_core/src/workflow/input_bounds.rs '    upper < lower' '    upper <= lower' 'empty_singleton'
+kernel_mutant workflow_input_bounds vb_core/src/workflow/input_bounds.rs '    length < 0' '    length <= 0' 'negative_zero'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -395,6 +398,7 @@ caller_mutant() {
 caller_mutant vb_core/src/workflow/resource_limits.rs 'fits_count(actual, declared)' 'fits_count(declared, actual)' check_actual_within_declared 'reversed declaration'
 caller_mutant vb_core/src/root_bundle/validation.rs 'admits(blob_len, limit)' 'admits(limit, blob_len)' validate_blob 'reverse blob check'
 caller_mutant vb_core/src/workflow/concurrent/lane_walk.rs 'tighten(entry.get(), bound, step.get())' 'tighten(entry.get(), bound, entry.get())' boundary 'ignore sibling'
+caller_mutant vb_core/src/workflow/constraints.rs 'accepts(lower, upper, value)' 'accepts(lower, upper, lower)' contains 'ignore input'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"

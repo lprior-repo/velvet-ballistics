@@ -95,11 +95,11 @@ pub(super) fn validate_input_constraint(
     if constraint
         .length_bound()
         .lower()
-        .is_some_and(|bound| bound < 0)
+        .is_some_and(super::input_bounds::negative)
         || constraint
             .length_bound()
             .upper()
-            .is_some_and(|bound| bound < 0)
+            .is_some_and(super::input_bounds::negative)
     {
         return Err(inconsistent(InputConstraintIssue::NegativeLengthBound));
     }

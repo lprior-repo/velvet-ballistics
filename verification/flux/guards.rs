@@ -52,3 +52,5 @@ mod compile_limits;
 mod bundle_limits;
 #[path = "../../crates/vb_core/src/workflow/lane_order.rs"]
 mod lane_order;
+#[path = "../../crates/vb_core/src/workflow/input_bounds.rs"]
+mod input_bounds;

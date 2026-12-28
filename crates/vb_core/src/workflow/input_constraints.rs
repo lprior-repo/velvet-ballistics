@@ -80,7 +80,7 @@ fn validate_kind(kind: InputSlotKind, schema: &CompiledInputConstraint) -> Resul
         && [schema.min, schema.max]
             .into_iter()
             .flatten()
-            .any(|bound| bound < 0)
+            .any(super::input_bounds::negative)
     {
         return Err(Issue::NegativeLengthBound);
     }

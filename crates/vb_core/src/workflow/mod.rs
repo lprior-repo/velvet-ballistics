@@ -73,6 +73,7 @@ mod expr_program;
 pub use expr_program::{ExprOp, ExprProgram, check_expr_stack_bound};
 
 mod forward_edges;
+mod input_bounds;
 mod input_constraint;
 pub use input_constraint::{CompiledInputConstraint, InputConstraintIssue};
 
