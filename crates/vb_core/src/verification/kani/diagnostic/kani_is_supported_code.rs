@@ -26,12 +26,7 @@ mod harnesses {
     #[kani::unwind(286)]
     fn kani_is_supported_code_matches_registry() {
         let raw: u16 = kani::any();
-        let mut found = false;
-        for entry in CODE_REGISTRY {
-            if entry.numeric == raw {
-                found = true;
-            }
-        }
+        let found = super::super::registered(raw);
         assert_eq!(
             is_supported_code(raw),
             found,
