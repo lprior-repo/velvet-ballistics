@@ -213,6 +213,12 @@ impl IpcServer {
         self.poll_once_with_resolver(runtime, timeout, None)
     }
 
+    /// Whether a client was told that the shutdown finished every accepted command.
+    #[must_use]
+    pub const fn shutdown_acknowledged(&self) -> bool {
+        self.shutdown_requested
+    }
+
     pub fn poll_once_with_resolver(
         &mut self,
         runtime: &mut Runtime,

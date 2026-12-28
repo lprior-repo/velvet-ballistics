@@ -174,7 +174,7 @@ fn failed_owned_shutdown_reports_wire_error_and_typed_storage_failure() -> TestR
         Some(std::time::Duration::ZERO)
     )?);
     let run = vb_core::RunId::new(505);
-    service.journal.append_journaled(&event(run, 64, 9))?;
+    service.journal.insert_event_unchecked(&event(run, 64, 9))?;
     for seq in 0..65 {
         service.queue.enqueue_journaled(event(run, seq, 7))?;
     }
@@ -253,5 +253,53 @@ fn a_turn_waits_for_the_next_work_of_the_engine_at_most() -> TestResult {
     check_assert_eq!(turn_wait(limit, later, Some(now)), Duration::ZERO);
     check_assert_eq!(turn_wait(limit, now, after(30)), Duration::from_millis(30));
     check_assert_eq!(turn_wait(limit, now, after(500)), limit);
+    Ok(())
+}
+
+/// Regression: the client was told that the shutdown failed, and the server then
+/// reported a clean end although accepted commands were lost.
+#[test]
+fn a_shutdown_that_loses_an_accepted_command_is_no_clean_end() -> TestResult {
+    use std::io::{Read, Write};
+    let dir = tempfile::tempdir()?;
+    let service = service(&dir)?;
+    let socket = dir.path().join("s");
+    let mut server = vb_ipc::server::IpcServer::bind(&socket)?;
+    let mut client = std::os::unix::net::UnixStream::connect(&socket)?;
+    client.set_read_timeout(Some(std::time::Duration::from_millis(200)))?;
+    let mut runtime = vb_runtime::runtime::Runtime::new_for_tests_and_benchmarks_only(
+        NonZeroUsize::MIN,
+        vb_runtime::shard::ShardConfig::default(),
+    )?;
+    let mut resolver = StorageWorkflowResolver {
+        journal: Arc::clone(&service.journal),
+        available_names: Default::default(),
+    };
+    let limit = Some(std::time::Duration::from_millis(10));
+    check_condition!(service.turn(&mut server, &mut runtime, &mut resolver, limit)?);
+    // Two commands of a run that does not exist: the first one stops the drain.
+    for _ in 0..2 {
+        runtime.kill_run(vb_core::RunId::new(77))?;
+    }
+    client.write_all(
+        &vb_ipc::IpcFrameHeader::new(vb_ipc::IpcCommand::Shutdown, 0, 503, 0).encode()?,
+    )?;
+    let mut end = Ok(true);
+    for _ in 0..3 {
+        end = service.turn(&mut server, &mut runtime, &mut resolver, limit);
+        if !matches!(end, Ok(true)) {
+            break;
+        }
+    }
+    let mut bytes = [0; vb_ipc::IPC_HEADER_LEN];
+    client.read_exact(&mut bytes)?;
+    let header = vb_ipc::IpcFrameHeader::decode(&bytes, vb_ipc::MaxPayloadBytes::DEFAULT)?;
+    let mut payload = vec![0; usize::try_from(header.payload_len)?];
+    client.read_exact(&mut payload)?;
+    check_condition!(matches!(
+        postcard::from_bytes::<vb_ipc::server::IpcResponse>(&payload)?,
+        vb_ipc::server::IpcResponse::RuntimeError { .. }
+    ));
+    check_condition!(matches!(end, Err(IpcServiceError::ShutdownUnfinished)));
     Ok(())
 }

@@ -9,8 +9,7 @@ use vb_storage::journal::startup_discovery::{StartupDiscoveryError, StartupRun, 
 mod startup_policy;
 #[path = "startup_waiting.rs"]
 mod startup_waiting;
-pub(super) use startup_waiting::WaitingRuns;
-use startup_waiting::{StoredRun, WAITING_RUN_LIMIT};
+pub(super) use startup_waiting::{StoredRun, WAITING_RUN_LIMIT, WaitingRuns};
 
 /// The most encoded bytes that one stored run may have to be resumed. There is no
 /// limit for all runs together, because they are read one by one.
@@ -66,11 +65,70 @@ pub(super) struct Recovery<'a> {
     pub(super) names: &'a mut AvailableNames,
 }
 
-pub(super) fn recover_startup(
+/// What one pass over the store found. A run that is over is in no list: nothing is left
+/// to do for it.
+pub(super) struct StoredRuns {
+    /// The durability policy for new submissions over the socket: that of the runs which
+    /// are still live, or else of the others, and strict when they differ. A stored run
+    /// does not depend on it, each keeps the policy it was admitted under.
+    pub(super) policy: RuntimePolicy,
+    unfinished: Vec<StartupRun>,
+}
+
+impl StoredRuns {
+    /// Forgets the runs behind `last`, as a server does that dies there.
+    #[cfg(test)]
+    pub(super) fn keep_until(&mut self, last: RunId) {
+        self.unfinished.retain(|found| found.run <= last);
+    }
+}
+
+pub(super) fn find_stored_runs(
+    journal: &vb_storage::FjallJournal,
+    max_rows_per_run: usize,
+) -> Result<StoredRuns, vb_storage::JournalError> {
+    let (mut live, mut others) = (None, None);
+    let mut unfinished = Vec::new();
+    let scan = journal.try_for_each_startup_run_bounded(
+        NonZeroUsize::new(max_rows_per_run).unwrap_or(NonZeroUsize::MIN),
+        NonZeroUsize::new(RUN_ENCODED_BYTE_LIMIT).unwrap_or(NonZeroUsize::MIN),
+        |found| {
+            let seen = match found.state {
+                StartupRunState::Live => &mut live,
+                _ => &mut others,
+            };
+            *seen = shared_policy(*seen, found.admission.map(|admission| admission.policy));
+            if !matches!(found.state, StartupRunState::Over) {
+                unfinished.push(found);
+            }
+            Ok::<(), std::convert::Infallible>(())
+        },
+    );
+    match scan {
+        Ok(()) => Ok(StoredRuns {
+            policy: live.or(others).unwrap_or(RuntimePolicy::Strict),
+            unfinished,
+        }),
+        Err(StartupDiscoveryError::Storage(error)) => Err(error),
+        Err(StartupDiscoveryError::Visitor(never)) => match never {},
+    }
+}
+
+fn shared_policy(
+    one: Option<RuntimePolicy>,
+    other: Option<RuntimePolicy>,
+) -> Option<RuntimePolicy> {
+    match (one, other) {
+        (Some(one), Some(other)) if one != other => Some(RuntimePolicy::Strict),
+        (one, other) => one.or(other),
+    }
+}
+
+pub(super) fn recover_stored_runs(
     service: &IpcJournalService,
     runtime: &mut vb_runtime::runtime::Runtime,
-    max_rows_per_run: usize,
-) -> Result<StartupReport, StartupDiscoveryError<RuntimeError>> {
+    stored: StoredRuns,
+) -> Result<StartupReport, RuntimeError> {
     let mut report = StartupReport::default();
     let mut names = AvailableNames::default();
     let mut recovery = Recovery {
@@ -78,14 +136,23 @@ pub(super) fn recover_startup(
         runtime,
         names: &mut names,
     };
-    service.journal.try_for_each_startup_run_bounded(
-        NonZeroUsize::new(max_rows_per_run).unwrap_or(NonZeroUsize::MIN),
-        NonZeroUsize::new(RUN_ENCODED_BYTE_LIMIT).unwrap_or(NonZeroUsize::MIN),
-        |found| recovery.recover_found(found, &mut report),
-    )?;
+    for found in stored.unfinished {
+        recovery.recover_found(found, &mut report)?;
+    }
     report.waiting.watch(recovery.runtime.occupancy());
     report.available_names = names;
     Ok(report)
+}
+
+/// Both halves of a start, for tests that bring their own runtime.
+#[cfg(test)]
+pub(super) fn recover_startup(
+    service: &IpcJournalService,
+    runtime: &mut vb_runtime::runtime::Runtime,
+    max_rows_per_run: usize,
+) -> Result<StartupReport, RuntimeError> {
+    let stored = find_stored_runs(&service.journal, max_rows_per_run)?;
+    recover_stored_runs(service, runtime, stored)
 }
 
 impl Recovery<'_> {
@@ -113,7 +180,7 @@ impl Recovery<'_> {
 
     /// Recovers one run and settles whatever that comes to. An error means that
     /// the store or the engine is unusable, whichever run is asked for.
-    fn recover_one(
+    pub(super) fn recover_one(
         &mut self,
         stored: StoredRun,
         report: &mut StartupReport,

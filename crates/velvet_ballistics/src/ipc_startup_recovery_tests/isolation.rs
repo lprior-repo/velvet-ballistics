@@ -67,12 +67,14 @@ fn a_damaged_input_row_sets_only_that_run_aside() -> TestResult {
 fn a_sequence_gap_sets_only_that_run_aside() -> TestResult {
     check_only_that_run_is_set_aside(|service, run| {
         let gap = next_seq(service, run)?.get() + 3;
-        service.journal.append_strict(&JournalEvent::StepStarted {
-            run,
-            seq: EventSeq::new(gap),
-            step: StepIdx::ZERO,
-            attempt: 1,
-        })?;
+        service
+            .journal
+            .insert_event_unchecked(&JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(gap),
+                step: StepIdx::ZERO,
+                attempt: 1,
+            })?;
         Ok(())
     })
 }
@@ -401,7 +403,7 @@ fn a_run_over_the_gate_cap_gets_the_place_that_frees() -> TestResult {
 fn one_oversized_run_is_named_and_the_others_are_served() -> TestResult {
     check_only_that_run_is_set_aside(|service, run| {
         let first = next_seq(service, run)?.get();
-        let rows: Vec<_> = (first..first + 65_536)
+        let rows: Vec<_> = (first..vb_storage::MAX_RUN_EVENTS)
             .map(|seq| JournalEvent::StepStarted {
                 run,
                 seq: EventSeq::new(seq),
