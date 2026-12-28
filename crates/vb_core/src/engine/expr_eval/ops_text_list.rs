@@ -259,3 +259,19 @@ pub(super) fn eval_unique(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn list_length_and_count(count in 0u16..256) {
+        let mut store = ValueStore::new();
+        let id = store.insert_list(vec![SlotValue::Null; usize::from(count)].into_boxed_slice())?;
+        for (value, expected) in [(SlotValue::List(id), count), (SlotValue::Null, 0)] {
+            let mut stack = ExprStack::new(1)?;
+            stack.push(value)?;
+            eval_count(&mut stack, &store)?;
+            proptest::prop_assert_eq!(stack.pop()?, SlotValue::I64(i64::from(expected)));
+            proptest::prop_assert_eq!(length_of_value(value, &store)?, usize::from(expected));
+        }
+    }
+}
