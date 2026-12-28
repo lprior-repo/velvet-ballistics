@@ -50,12 +50,9 @@ fn validate_join(parts: &WorkflowParts, owner: StepIdx, join: StepIdx) -> Result
         .nodes
         .get(join.as_usize())
         .ok_or(PeakError::InvalidLayout)?;
-    if join_node.id != join {
-        return Err(PeakError::InvalidLayout);
-    }
     match &join_node.kind {
         K::ConcurrentGroupJoin { owner: o, .. } => {
-            if *o != owner {
+            if !super::super::pair_policy::linked(*o == owner, join_node.id == join) {
                 return Err(PeakError::InvalidLayout);
             }
         }

@@ -6,13 +6,11 @@ pub(super) fn validate_concurrent_pair(
     start: StepIdx,
 ) -> Result<(), WorkflowError> {
     let src = at(parts, start)?;
-    if src.output.slot().is_some() {
-        return Err(WorkflowError::LoopRegionUnpaired { control: start });
-    }
-    if src.routing.next.step().is_some() {
-        return Err(WorkflowError::LoopRegionUnpaired { control: start });
-    }
-    if src.retry.is_some() {
+    if !super::pair_policy::plain(
+        src.output.slot().is_some(),
+        src.retry.is_some(),
+        src.routing.next.step().is_some(),
+    ) {
         return Err(WorkflowError::LoopRegionUnpaired { control: start });
     }
     let join = match src.kind {

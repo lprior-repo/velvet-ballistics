@@ -45,7 +45,7 @@ fn check_slot(parts: &WorkflowParts, result: Option<SlotIdx>) -> Result<(), Work
 pub(super) fn validate(parts: &WorkflowParts, end: &CompiledNode) -> Result<(), WorkflowError> {
     let owner = match end.kind {
         K::ConcurrentLaneEnd { owner, result } => {
-            if end.output.slot().is_some() || end.retry.is_some() {
+            if !super::pair_policy::plain(end.output.slot().is_some(), end.retry.is_some(), false) {
                 return Err(WorkflowError::LoopRegionUnpaired { control: end.id });
             }
             validate_concurrent_pair(parts, owner)?;

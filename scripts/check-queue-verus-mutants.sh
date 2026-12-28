@@ -190,6 +190,8 @@ kernel_mutant workflow_schema vb_core/src/workflow/schema_policy.rs '    !inline
 kernel_mutant workflow_schema vb_core/src/workflow/schema_policy.rs '    !present || supported' '    !present && supported' 'reject valid keyword'
 kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs '        expected && secret' '        expected' 'accept public root'
 kernel_mutant workflow_secrets vb_core/src/workflow/secret_policy.rs '    !output && !error' '    !output' 'ignore error writes'
+kernel_mutant workflow_pair vb_core/src/workflow/pair_policy.rs '    !output && !retry && !direct_next' '    !output && !direct_next' 'permit retry'
+kernel_mutant workflow_pair vb_core/src/workflow/pair_policy.rs '    right_owner && right_join' '    right_owner' 'ignore join id'
 kernel_mutant delivery_settlement vb_runtime/src/shard/delivery.rs \
     'refusal && before == after {' 'refusal {' 'a torn refusal is dropped'
 kernel_mutant listener_policy vb_ipc/src/server/listener_policy.rs \
@@ -525,6 +527,7 @@ caller_mutant vb_core/src/root_bundle/graph/walk.rs 'child_state.color == Color:
 caller_mutant vb_core/src/workflow/slot_flow/concurrent/fork.rs 'belongs(owner_id.get(), node.id.get())' 'belongs(owner_id.get(), owner_id.get())' seed 'foreign seed'
 caller_mutant vb_core/src/workflow/input_constraint.rs 'self.presence.is_required(),' 'false,' requires_value 'all optional'
 caller_mutant vb_core/src/workflow/source_metadata/secrets.rs '            runtime,' '            false,' check_roots 'allow missing runtime secret'
+caller_mutant vb_core/src/workflow/concurrent/pair.rs 'src.retry.is_some(),' 'false,' validate_concurrent_pair 'discard start retry'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
 caller_mutant vb_core/src/workflow/forward_edges.rs "progress::advances(ci, target.as_usize())" "progress::advances(0, target.as_usize())" validate_forward_target "nonzero backwards jump passes"
 caller_mutant vb_core/src/workflow/loop_regions/pairing.rs "first.control.get()," "first.body.get()," disjoint_or_nested "first loop has no span"

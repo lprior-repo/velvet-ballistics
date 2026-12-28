@@ -86,6 +86,7 @@ pub use input_slot::{
 mod lane_order;
 mod schema_policy;
 mod secret_policy;
+mod pair_policy;
 mod lifecycle;
 mod lifecycle_policy;
 mod loop_policy;

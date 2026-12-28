@@ -1204,6 +1204,11 @@ verus_registry:
     verus: verification/verus/workflow_secrets.rs
     production: crates/vb_core/src/workflow/secret_policy.rs
 
+  - id: PO-VERUS-228
+    description: "A concurrent start and lane end cannot retry or publish an ordinary output before a linked join"
+    verus: verification/verus/workflow_pair.rs
+    production: crates/vb_core/src/workflow/pair_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs
