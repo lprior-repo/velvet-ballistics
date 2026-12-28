@@ -46,6 +46,7 @@ RetryGrant	AuthorizeRetry
 RunIsolation	Send
 RunLifetime	Tick
 ScalarDrive	Transition
+SecretFrame	SecretRequirementSlot
 ShardOwnership	AssignShard
 ShardScheduler	NormalTick
 SharedQuota	Reserve
