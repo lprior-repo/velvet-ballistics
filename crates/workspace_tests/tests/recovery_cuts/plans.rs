@@ -77,6 +77,10 @@ fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
             indent(&body, 6)
         ),
         "lanes" => group(&body),
+        "pair" => {
+            let more = mid(shape, kind, None)? + tail;
+            body + &more.replace("mid", "next").replace("tail", "end")
+        }
         "chain" => {
             let more = mid(shape, kind, None)? + tail;
             group(&body) + &more.replace("mid", "next").replace("tail", "end")
@@ -89,7 +93,7 @@ fn source(shape: &str, kind: &str, handled: bool) -> TestResult<String> {
     };
     let inputs = match shape {
         "pages" => "inputs: {items: {is: list, of: number, max: 2, secret: true}}\n",
-        "line" => "inputs: {payload: {is: number, secret: true}}\n",
+        "line" | "pair" => "inputs: {payload: {is: number, secret: true}}\n",
         _ => "",
     };
     let vars = match kind {
