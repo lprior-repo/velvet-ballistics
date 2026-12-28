@@ -107,6 +107,9 @@ vb_core	kani::kani_span_try_new::harnesses::kani_span_new_unchanged	0.034	no	def
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_error_carries_operands	0.044	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_is_empty_consistent	0.066	no	default
 vb_core	kani::kani_span_try_new::harnesses::kani_span_try_new_returns_ok_or_err	172.57	no	default
+vb_core	kani::kani_symbolic_code_validation::harnesses::kani_arbitrary_symbolic_code_registered	0.632	no	default
+vb_core	kani::kani_symbolic_code_validation::harnesses::kani_from_static_rejects_unknown	0.631	no	default
+vb_core	kani::kani_symbolic_code_validation::harnesses::kani_from_static_validation	0.679	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_add_word_matches_rust_checked_add_for_all_u64	1.931	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_budget_field_widths_match_rust_domains	0.097	no	default
 vb_core	kani_budget_arithmetic_refinement::tla_sub_word_matches_rust_checked_sub_for_all_u64	3.248	no	default
