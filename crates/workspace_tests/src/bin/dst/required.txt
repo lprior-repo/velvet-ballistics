@@ -255,3 +255,4 @@ shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_
 recovery_cuts_replay_every_tlc_path
 runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges
 engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges
+journal::tests::journal_snapshot::journal_snapshot_replays_tlc_edges

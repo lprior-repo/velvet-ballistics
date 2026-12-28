@@ -49,6 +49,11 @@ SPECIFICATION Spec
 INVARIANTS TypeOK Ordered FullIntact TakenOnce
 CFG
 
+check_model JournalSnapshot 160 38 vb_storage/tests/fixtures/journal_snapshot.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Published Isolated RefusalAtomic
+CFG
+
 check_model GateLifecycle 152 122 vb_runtime/tests/fixtures/gate_lifecycle.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -899,6 +904,9 @@ check_mutant InspectMailbox SingleTake 'return the same reply twice' "s/pending'
 check_mutant EvidenceBuffer Ordered 'prepend instead of appending' 's/ELSE rows \\o k/ELSE k \\o rows/'
 check_mutant EvidenceBuffer FullIntact 'discard rows on refusal' 's/THEN rows ELSE/THEN "" ELSE/'
 check_mutant EvidenceBuffer TakenOnce 'retain drained rows' "s/rows' = \"\"/rows' = rows/"
+check_mutant JournalSnapshot Published 'lose the committed snapshot on restart' 's/!\[k\] = p/![k] = 0/'
+check_mutant JournalSnapshot Isolated 'truncate the other key on update' 's/\[durable EXCEPT/[<<0,0>> EXCEPT/'
+check_mutant JournalSnapshot RefusalAtomic 'clear the old row before refusing' 's/THEN durable ELSE/THEN [durable EXCEPT ![k] = 0] ELSE/'
 check_mutant GateAuthorization AcceptIsEarned 'approval without the required role' \
     's/IF ~roleMatches THEN "WrongRole"/IF FALSE THEN "WrongRole"/'
 check_mutant GateAuthorization AcceptIsEarned 'evidence is never required' \
