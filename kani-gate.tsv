@@ -36,7 +36,7 @@ vb_core	engine::run_loop::bounded_step_dispatch	472.85	no	default
 vb_core	engine::signals::step_budget_transition	1.23	no	default
 vb_core	frame::checked_frame_write	248.6	no	default
 vb_core	frame::checked_pc_assignment	32.446	no	default
-vb_core	frame::execution_charge	161.32	no	default
+vb_core	frame::execution_charge	11.346	no	default
 vb_core	frame::parallel_in_flight_kani::add_parallel_in_flight_no_panic	412.73	no	default
 vb_core	frame::parallel_in_flight_kani::sub_parallel_in_flight_no_panic	301.68	no	default
 vb_core	frame::read_slot_no_panic	49.45	no	default
