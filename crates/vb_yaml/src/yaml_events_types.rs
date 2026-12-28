@@ -28,6 +28,8 @@ pub struct EventSpan {
     pub end: usize,
     pub line: usize,
     pub column: usize,
+    pub end_line: usize,
+    pub end_column: usize,
 }
 
 impl EventSpan {
@@ -37,6 +39,8 @@ impl EventSpan {
             end: span.end.index(),
             line: span.start.line(),
             column: span.start.col(),
+            end_line: span.end.line(),
+            end_column: span.end.col(),
         }
     }
 }
