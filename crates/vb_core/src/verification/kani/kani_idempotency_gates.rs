@@ -171,6 +171,17 @@ fn validate_action_outcome_symbolic_completion_matrix() {
     };
 
     let result = validate_action_outcome(&contract, &outcome);
+    // This matrix always declares at least one output. Both terminal
+    // variants must fit the output budget, while suspension is not terminal.
+    let accepted = match &outcome {
+        ActionOutcome::Ready(output) => output.encoded_len <= contract.max_output_bytes,
+        ActionOutcome::Failed(failure) => failure.encoded_len <= contract.max_output_bytes,
+        ActionOutcome::Suspended(_) => false,
+    };
+    kani::assert(
+        result.is_ok() == accepted,
+        "completion disposition follows terminal payload size",
+    );
     kani::cover!(
         matches!(outcome, ActionOutcome::Ready(_)),
         "success certificate covered"

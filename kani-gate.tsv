@@ -128,9 +128,9 @@ vb_core	kani_expr_bound::harness_single_loadaccessor_returns_one	3.577	no	defaul
 vb_core	kani_expr_bound::harness_single_loadconst_returns_one	3.192	no	default
 vb_core	kani_expr_bound::harness_single_loadslot_returns_one	3.828	no	default
 vb_core	kani_expr_bound::harness_unary_op_tracks_depth_correctly	5.269	no	default
-vb_core	kani_idempotency_gates::validate_action_outcome_certificate_rejects_undeclared_output	267.69	no	default
+vb_core	kani_idempotency_gates::validate_action_outcome_certificate_rejects_undeclared_output	0.498	no	default
 vb_core	kani_idempotency_gates::validate_action_outcome_certificate_stale_nonterminal	143.24	no	default
-vb_core	kani_idempotency_gates::validate_action_outcome_symbolic_completion_matrix	200.1	no	default
+vb_core	kani_idempotency_gates::validate_action_outcome_symbolic_completion_matrix	1.484	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_all_clean::verify_idempotency_all_clean	7.487	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_random_in_key::verify_idempotency_random_in_key	6.095	no	default
 vb_core	kani_idempotency_gates::verify_idempotency_secret_in_key::verify_idempotency_secret_in_key	7.386	no	default
