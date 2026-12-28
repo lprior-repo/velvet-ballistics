@@ -22,7 +22,7 @@ standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_pipeline_deterministic	non
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_pipeline_gate_order	none	deleted					Only a kani::skip template
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_resource_contract_exceeded	none	deleted					Only a kani::skip template
 standalone	kani/vb-qi37.7.3/validation_proofs.rs	kani_resource_contract_too_large	none	deleted					Only a kani::skip template
-vb_compile	crates/vb_compile/src/idempotency_gate_parity.rs	idempotency_gate_parity	check_idempotency_gates + is_statically_idempotent_contract	pass	499.39	2875.2	invert the compiler acceptance predicate in check_idempotency_gates	yes	Compiler and validator agree over all 45 policy combinations
+vb_compile	crates/vb_compile/src/idempotency_gate_parity.rs	idempotency_gate_parity	check_idempotency_gates + is_statically_idempotent_contract	pass	52.495	2862.1	reject KeyRequired retries for side-effecting IdempotentExternal actions in compiler	yes	All 45 policy combinations. Assertion caught by idempotency_gate_parity
 vb_core	crates/vb_core/src/action/retry.rs	retry_boundaries	action::retry::{valid_ticket,can_advance,next_attempt}	pass	319.96	655.3	exclude limit, permit advance at limit, take min (separate runs)	yes	—
 vb_core	crates/vb_core/src/budget/kani_overflow.rs	kani_aggregate_add_budget_overflow	AggregateResourceUsage::try_add_budget	pass	226.78	670.4	replace current steps with 1	yes	caught by kani_aggregate_usage_zero
 vb_core	crates/vb_core/src/budget/kani_overflow.rs	kani_aggregate_sub_budget_underflow	AggregateResourceUsage::try_subtract_budget	pass	203.92	670.5	add steps instead of subtracting	yes	—
