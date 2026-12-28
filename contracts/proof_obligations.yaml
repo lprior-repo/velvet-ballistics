@@ -1199,6 +1199,11 @@ verus_registry:
     verus: verification/verus/workflow_schema.rs
     production: crates/vb_core/src/workflow/schema_policy.rs
 
+  - id: PO-VERUS-227
+    description: "Runtime secret acceptance implies pre-default acceptance and excludes missing, public and mismatched roots"
+    verus: verification/verus/workflow_secrets.rs
+    production: crates/vb_core/src/workflow/secret_policy.rs
+
   - id: PO-VERUS-098
     description: "Two calls of one run attempt with one sequence number get different keys when their step or action differs"
     verus: verification/verus/action_key.rs
