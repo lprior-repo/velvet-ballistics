@@ -35,6 +35,8 @@ Open by original reason: 11 unfinished, 0 without evidence, 0 caught by a differ
 
 **Census remeasurement.** At `4a44e996b` the 70 distinct named tests all passed in instrumented batches. LLVM observed 684 replay/function pairs and confirmed all 357 listed ones after replacing stale collect/reduce names. We did not add the other 327 incidental hits. LoopDrive entered all three iteration functions and five of six for-each functions, not `for_each_next`. All 89 `dst` tests passed. The census, handler, engine and decoder outputs matched their checked-in files byte for byte.
 
+**Verifier source review.** The workspace detected a stale source pin after the workflow and validation helper extractions. Reviewed the step/index and region checks, accessor and slot bounds, node dispatch, loop spans, capability checks and conflict mapping. The rules, first-error order and payloads are unchanged. An old/new comparison of Gate 10 on 288 `ReduceStart` cases matched exact results and diagnostics, including constant 5 with only 3 constants. Only `REVIEWED_SOURCE` changed, not the artifact rules identifier.
+
 **Open selectors (not counted).** Use the exact names below to locate the rows in the ledger.
 
 - vb_runtime: verify_is_queue_full_consistent_with_length
