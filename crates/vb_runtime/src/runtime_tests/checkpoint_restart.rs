@@ -87,7 +87,7 @@ fn stored_branch_failure_releases_both_lanes_before_handler_pause() -> Check {
     assert_eq!(history.says(&restarted)??.frame.parallel_in_flight(), 2);
     for row in &history.rows[before..after] { restarted.push(row); }
     let resumed = history.says(&restarted);
-    same(&resumed, &history.from_all_rows(&history.rows[..after]), "handler pause");
+    same(&resumed, &history.replay_all_rows(&history.rows[..after]), "handler pause");
     assert_eq!(resumed??.frame.parallel_in_flight(), 0);
     servers_agree(case)
 }

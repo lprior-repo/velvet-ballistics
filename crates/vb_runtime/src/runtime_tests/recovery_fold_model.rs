@@ -83,7 +83,7 @@ impl<'a> FoldPath<'a> {
     fn check_image(&self, source: &Story, image: RunImage, path: &str) -> Check {
         assert_eq!(self.fold.checkpoint_pause(false)?, None, "{path}");
         let prefix = &source.rows[..self.read];
-        let full = source.from_all_rows(prefix);
+        let full = source.replay_all_rows(prefix);
         assert!(
             matches!(full, Ok(Ok(_))),
             "{path}: expected resumable prefix"

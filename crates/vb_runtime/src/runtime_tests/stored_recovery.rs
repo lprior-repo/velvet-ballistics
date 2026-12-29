@@ -61,7 +61,7 @@ impl Story {
         timed(self.world.clock, act)
     }
 
-    fn from_all_rows(&self, rows: &[J]) -> Outcome {
+    fn replay_all_rows(&self, rows: &[J]) -> Outcome {
         let policy = PolicyAuthority::Runtime;
         let (runtime, db) = (&self.world.runtime, self.world.db.clone());
         let product = self.at(|| runtime.recover_product_from(RUN, rows.to_vec(), db, policy));
@@ -96,12 +96,12 @@ fn stores_and_goes_on(story: &Story) -> Check<Gaps> {
         fold.push(row);
         said.push(story.says(&fold));
         images.push(fold.image());
-        let whole = story.from_all_rows(&rows[..=at]);
+        let whole = story.replay_all_rows(&rows[..=at]);
         match (&said[at + 1], whole) {
             (Ok(fold), Ok(whole)) => same(fold, &whole, &format!("behind row {at}")),
-            (Err(_), Err(_)) => assert!(images[at + 1].is_none(), "behind row {at}"),
+            (Err(_), Err(_)) => check_condition!(images[at + 1].is_none(), "behind row {at}"),
             (Err(less), Ok(whole)) => {
-                assert!(images[at + 1].is_none(), "behind row {at}");
+                check_condition!(images[at + 1].is_none(), "behind row {at}");
                 let less = less.rsplit(": ").next().unwrap_or(less);
                 let all_rows = if whole.is_ok() {
                     "resume"
@@ -110,14 +110,17 @@ fn stores_and_goes_on(story: &Story) -> Check<Gaps> {
                 };
                 gaps.insert(format!("{less} | all rows {all_rows}"));
             }
-            (Ok(more), Err(whole)) => panic!(
-                "behind row {at}: more than all rows, which say {whole}; {:.90}",
-                format!("{more:?}")
-            ),
+            (Ok(more), Err(whole)) => {
+                return Err(format!(
+                    "behind row {at}: more than all rows, which say {whole}; {:.90}",
+                    format!("{more:?}")
+                )
+                .into());
+            }
         }
     }
     for pause in &story.pauses {
-        assert!(
+        check_condition!(
             images[*pause].is_some(),
             "no image at the pause behind {pause}"
         );
@@ -125,8 +128,8 @@ fn stores_and_goes_on(story: &Story) -> Check<Gaps> {
     for (from, image) in images.iter().enumerate() {
         let Some(image) = image else { continue };
         let read = RunImage::load(&image.store()?)?;
-        assert_eq!(&read, image);
-        assert_eq!(read.covers().last.get() + 1, u64::try_from(from)?);
+        check_assert_eq!(&read, image);
+        check_assert_eq!(read.covers().last.get() + 1, u64::try_from(from)?);
         let mut fold = RecoveryFold::from_image(&story.known, read)?;
         same(&story.says(&fold), &said[from], &format!("at {from}"));
         for (to, row) in rows.iter().enumerate().skip(from) {
@@ -158,7 +161,7 @@ fn a_stored_recovery_goes_on_as_if_it_had_never_stopped() -> Check {
         }
         Ok(())
     })?;
-    assert_eq!(Vec::from_iter(gaps.iter().map(String::as_str)), LESS);
+    check_assert_eq!(Vec::from_iter(gaps.iter().map(String::as_str)), LESS);
     Ok(())
 }
 
@@ -186,33 +189,61 @@ fn a_run_of_the_older_release_is_stored_and_goes_on_the_same() -> Check {
     for (name, rows) in OLDER {
         let mut story = story(find(name)?)?;
         let rows = rows.lines().map(row_of).collect::<Check<Vec<_>>>()?;
-        let Some(J::RunAdmissionBudget { artifact_digest, .. }) = rows.get(1) else {
+        let Some(J::RunAdmissionBudget {
+            artifact_digest, ..
+        }) = rows.get(1)
+        else {
             return Err("missing historical admission".into());
         };
-        assert_eq!(*artifact_digest, retained.digest, "{name}: wrong retained artifact");
+        check_assert_eq!(
+            *artifact_digest,
+            retained.digest,
+            "{name}: wrong retained artifact"
+        );
         // Inputs are bound to the admitted artifact too. Recreate the original
         // submission in an empty run journal, never mixing in today's run record.
         let plan = &story.known.recovered.workflow;
-        let current = story.world.db.run_inputs(RUN)?.ok_or("missing fixture inputs")?;
+        let current = story
+            .world
+            .db
+            .run_inputs(RUN)?
+            .ok_or("missing fixture inputs")?;
         let inputs = RunInputsRecord::new(
-            RUN, retained.digest, current.source_digest(), plan, current.inputs().into(),
+            RUN,
+            retained.digest,
+            current.source_digest(),
+            plan,
+            current.inputs().into(),
         )?;
         let historical = world(plan, story.world.clock)?;
         historical.db.put_compiled_ir(&retained)?;
         historical.db.append_runtime_admission_batch(
-            &rows[..ADMISSION_ROWS], &inputs, vb_storage::DurabilityProfile::Strict,
+            &rows[..ADMISSION_ROWS],
+            &inputs,
+            vb_storage::DurabilityProfile::Strict,
         )?;
         historical.db.append_strict_batch(&rows[ADMISSION_ROWS..])?;
-        assert_eq!(historical.db.events_for_run_full(RUN)?, rows);
+        check_assert_eq!(historical.db.events_for_run_full(RUN)?, rows);
         story.world = historical;
-        assert_ne!(rows, story.rows, "{name} is written as before");
-        story.pauses = story.pauses.iter().copied().filter(|at| rows.get(..*at) == story.rows.get(..*at)).collect();
-        let older = rows.iter().zip(&story.rows).position(|(older, new)| older != new);
+        check_assert_ne!(rows, story.rows, "{name} is written as before");
+        story.pauses = story
+            .pauses
+            .iter()
+            .copied()
+            .filter(|at| rows.get(..*at) == story.rows.get(..*at))
+            .collect();
+        let older = rows
+            .iter()
+            .zip(&story.rows)
+            .position(|(older, new)| older != new);
         // The older journal, not a fresh submission, owns the admission in every image.
         let head = read(HeadRows::default(), &rows);
         story.known = story.world.runtime.run_knowledge(RUN, &head)?;
         story.rows = rows;
-        assert!(Some(last_image(&story)?.0) > older, "{name}: no image holds an older row");
+        check_condition!(
+            Some(last_image(&story)?.0) > older,
+            "{name}: no image holds an older row"
+        );
         stores_and_goes_on(&story)?;
     }
     Ok(())
@@ -257,8 +288,8 @@ fn a_damaged_or_foreign_image_is_refused_by_name() -> Check {
     for at in 0..bytes.len() {
         let mut damaged = bytes.clone();
         damaged[at] ^= 0x10;
-        assert!(RunImage::load(&damaged).is_err(), "byte {at} may change");
-        assert!(
+        check_condition!(RunImage::load(&damaged).is_err(), "byte {at} may change");
+        check_condition!(
             RunImage::load(&bytes[..at]).is_err(),
             "{at} bytes are enough"
         );
@@ -268,26 +299,26 @@ fn a_damaged_or_foreign_image_is_refused_by_name() -> Check {
         damaged[at] ^= 1;
         RunImage::load(&damaged).err()
     };
-    assert_eq!(changed(0), Some(ImageRefusal::Foreign));
-    assert_eq!(changed(FORMAT_AT), Some(ImageRefusal::Format));
-    assert_eq!(changed(RULES_AT), Some(ImageRefusal::Rules));
-    assert_eq!(changed(20), Some(ImageRefusal::Digest));
-    assert_eq!(changed(bytes.len() - 1), Some(ImageRefusal::Digest));
+    check_assert_eq!(changed(0), Some(ImageRefusal::Foreign));
+    check_assert_eq!(changed(FORMAT_AT), Some(ImageRefusal::Format));
+    check_assert_eq!(changed(RULES_AT), Some(ImageRefusal::Rules));
+    check_assert_eq!(changed(20), Some(ImageRefusal::Digest));
+    check_assert_eq!(changed(bytes.len() - 1), Some(ImageRefusal::Digest));
     let longer = [bytes.as_slice(), &[0]].concat();
-    assert_eq!(RunImage::load(&longer).err(), Some(ImageRefusal::Length));
+    check_assert_eq!(RunImage::load(&longer).err(), Some(ImageRefusal::Length));
     let body = image::open(&bytes)?;
     let longer = image::seal(&[body, &[0]].concat())?;
     let unread = Some(ImageRefusal::Body { part: "body" });
-    assert_eq!(RunImage::load(&longer).err(), unread);
+    check_assert_eq!(RunImage::load(&longer).err(), unread);
     let largest = image::MAX_IMAGE_BYTES - (bytes.len() - body.len());
-    assert!(image::open(&image::seal(&vec![0; largest])?).is_ok());
-    assert_eq!(
+    check_condition!(image::open(&image::seal(&vec![0; largest])?).is_ok());
+    check_assert_eq!(
         image::seal(&vec![0; largest + 1]).err(),
         Some(ImageRefusal::TooLarge)
     );
     let too_large = vec![0; image::MAX_IMAGE_BYTES + 1];
     let too_large = [&bytes[..14], &too_large].concat();
-    assert_eq!(image::open(&too_large).err(), Some(ImageRefusal::TooLarge));
+    check_assert_eq!(image::open(&too_large).err(), Some(ImageRefusal::TooLarge));
     Ok(())
 }
 
@@ -300,29 +331,47 @@ fn an_image_of_another_run_or_plan_is_refused() -> Check {
     let runtime = &here.world.runtime;
     let foreign = RunId::new(1);
     let covered_digest = RunImage::rows_digest(&here.rows[..rows])?;
-    let refused = here.at(|| runtime.recover_product_from_image(foreign, image.clone(), &here.rows[..rows], covered_digest, &[]));
+    let refused = here.at(|| {
+        runtime.recover_product_from_image(
+            foreign,
+            image.clone(),
+            &here.rows[..rows],
+            covered_digest,
+            &[],
+        )
+    });
     let refusal = ImageRefusal::Run {
         expected: foreign,
         found: RUN,
     };
-    assert_eq!(
+    check_assert_eq!(
         refused.map_err(|error| error.to_string()).err(),
         Some(format!("durable recovery failed: {refusal}"))
     );
-    assert_eq!(
+    check_assert_eq!(
         RecoveryFold::from_image(&there.known, image.clone()).err(),
         Some(ImageRefusal::Plan)
     );
     // The way that a start will take: the image and the rows behind it.
     let behind = &here.rows[rows..];
     let covered_digest = RunImage::rows_digest(&here.rows[..rows])?;
-    let product = here.at(|| runtime.recover_product_from_image(RUN, image.clone(), &here.rows[..rows], covered_digest, behind));
+    let product = here.at(|| {
+        runtime.recover_product_from_image(
+            RUN,
+            image.clone(),
+            &here.rows[..rows],
+            covered_digest,
+            behind,
+        )
+    });
     let over = "durable recovery failed: only all rows can tell: the run is over";
-    assert_eq!(outcome(product), Err(over.to_owned()));
-    let product = here.at(|| runtime.recover_product_from_image(RUN, image, &here.rows[..rows], covered_digest, &[]));
-    assert_eq!(outcome(product), here.from_all_rows(&here.rows[..rows]));
+    check_assert_eq!(outcome(product), Err(over.to_owned()));
+    let product = here.at(|| {
+        runtime.recover_product_from_image(RUN, image, &here.rows[..rows], covered_digest, &[])
+    });
+    check_assert_eq!(outcome(product), here.replay_all_rows(&here.rows[..rows]));
     let stored = here.at(|| runtime.image_of_rows(RUN, &here.rows[..rows]))?;
-    assert_eq!(stored, Some(last_image(&here)?.1));
+    check_assert_eq!(stored, Some(last_image(&here)?.1));
     Ok(())
 }
 
@@ -352,7 +401,7 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
         std::fs::write(IMAGES, &found)?;
     }
     let golden = std::fs::read_to_string(IMAGES)?;
-    assert!(found == golden, "the bytes of an image changed");
+    check_condition!(found == golden, "the bytes of an image changed");
     Ok(())
 }
 
@@ -417,7 +466,7 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
         hasher.update(&std::fs::read(path)?);
     }
     let source = hasher.finalize().to_hex().to_string();
-    assert_eq!((image::RULES_VERSION, source.as_str()), REVIEWED_RULES);
+    check_assert_eq!((image::RULES_VERSION, source.as_str()), REVIEWED_RULES);
     Ok(())
 }
 
@@ -427,9 +476,17 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
 fn damaged_rows_behind_an_image_refuse_open_retry_recovery() -> Check {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
     let story = story(find("retry_later")?)?;
-    let timer = story.rows.iter().position(|row| matches!(row, J::RetryTimerScheduled { .. }))
+    let timer = story
+        .rows
+        .iter()
+        .position(|row| matches!(row, J::RetryTimerScheduled { .. }))
         .ok_or("no delayed retry")?;
-    let end = story.pauses.iter().copied().find(|&cut| cut > timer).ok_or("no retry pause")?;
+    let end = story
+        .pauses
+        .iter()
+        .copied()
+        .find(|&cut| cut > timer)
+        .ok_or("no retry pause")?;
     let mut fold = RecoveryFold::new(&story.known);
     let mut before = None;
     for (index, row) in story.rows[..timer].iter().enumerate() {
@@ -441,26 +498,45 @@ fn damaged_rows_behind_an_image_refuse_open_retry_recovery() -> Check {
     let (covered, image) = before.ok_or("no image before retry timer")?;
     let head = &story.rows[..covered];
     let digest = RunImage::rows_digest(head)?;
-    let recover = |tail: &[J]| story.at(|| {
-        story.world.runtime.recover_product_from_image(RUN, image.clone(), head, digest, tail)
-    });
+    let recover = |tail: &[J]| {
+        story.at(|| {
+            story
+                .world
+                .runtime
+                .recover_product_from_image(RUN, image.clone(), head, digest, tail)
+        })
+    };
     // End at the open retry, not run completion (which alone refuses image replay).
     let tail = &story.rows[covered..end];
     let RuntimeRecoveryProduct::Resumable(clean) = recover(tail)? else {
         return Err("clean retry tail was not resumable".into());
     };
-    assert!(clean.into_recover_command().boundary.retry_timer().is_some());
+    check_condition!(
+        clean
+            .into_recover_command()
+            .boundary
+            .retry_timer()
+            .is_some()
+    );
     // Repeat a real serialized row across the image boundary. Changing a postcard
     // discriminant can fail decoding before the recovery code sees any damage.
     let bytes = postcard::to_allocvec(head.last().ok_or("empty image")?)?;
     let duplicate: J = postcard::from_bytes(&bytes)?;
-    assert_eq!(duplicate.seq(), image.covers().last);
+    check_assert_eq!(duplicate.seq(), image.covers().last);
     let mut damaged = vec![duplicate];
     damaged.extend_from_slice(tail);
     let result = recover(&damaged);
-    assert!(result.is_err(), "damaged retry tail was accepted from an image");
+    check_condition!(
+        result.is_err(),
+        "damaged retry tail was accepted from an image"
+    );
     let error = result.err().ok_or("missing sequence refusal")?;
-    assert!(error.to_string().contains("incomplete bound event sequence"), "{error:?}");
+    check_condition!(
+        error
+            .to_string()
+            .contains("incomplete bound event sequence"),
+        "{error:?}"
+    );
     Ok(())
 }
 
@@ -474,11 +550,17 @@ fn damaged_final_retry_tail_is_refused_from_the_last_image() -> Check {
     let mut damaged = tail.to_vec();
     let row = damaged.first_mut().ok_or("image has no tail")?;
     *row = head.last().ok_or("empty image")?.clone();
-    assert_ne!(damaged, tail);
+    check_assert_ne!(damaged, tail);
     let result = story.at(|| {
-        story.world.runtime.recover_product_from_image(RUN, image, head, digest, &damaged)
+        story
+            .world
+            .runtime
+            .recover_product_from_image(RUN, image, head, digest, &damaged)
     });
-    assert!(result.is_err(), "damaged final retry tail was accepted from an image");
+    check_condition!(
+        result.is_err(),
+        "damaged final retry tail was accepted from an image"
+    );
     Ok(())
 }
 
@@ -498,7 +580,7 @@ fn inconsistent_image_parts_are_refused_before_replay() -> Check {
             &story.rows[covered..],
         )
     });
-    assert!(result.is_err(), "inconsistent image parts were accepted");
+    check_condition!(result.is_err(), "inconsistent image parts were accepted");
     Ok(())
 }
 
@@ -528,7 +610,7 @@ fn an_image_with_a_wrong_part_never_panics() -> Check {
             }
         }
     }
-    assert!(read_wrong > 100, "only {read_wrong} wrong images were read");
+    check_condition!(read_wrong > 100, "only {read_wrong} wrong images were read");
     Ok(())
 }
 
@@ -540,11 +622,16 @@ fn full_pause_product_names_the_exact_source_store_without_test_normalization() 
     let rows = &story.rows[..cut];
     let runtime = &story.world.runtime;
     let full = story.at(|| {
-        runtime.recover_product_from(RUN, rows.to_vec(), story.world.db.clone(), PolicyAuthority::Runtime)
+        runtime.recover_product_from(
+            RUN,
+            rows.to_vec(),
+            story.world.db.clone(),
+            PolicyAuthority::Runtime,
+        )
     })?;
     let digest = RunImage::rows_digest(rows)?;
     let resumed = story.at(|| runtime.recover_product_from_image(RUN, image, rows, digest, &[]))?;
-    assert_eq!(full, resumed);
+    check_assert_eq!(full, resumed);
     let RuntimeRecoveryProduct::Resumable(product) = full else {
         return Err("wait pause did not resume".into());
     };
@@ -553,7 +640,10 @@ fn full_pause_product_names_the_exact_source_store_without_test_normalization() 
     if let Some(metadata) = plan.source_metadata() {
         vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut expected)?;
     }
-    assert_eq!(product.into_recover_command().restored_store, Some(expected.checkpoint_v1()));
+    check_assert_eq!(
+        product.into_recover_command().restored_store,
+        Some(expected.checkpoint_v1())
+    );
     Ok(())
 }
 
@@ -565,7 +655,7 @@ fn raw_question_pause_keeps_nonempty_source_symbols_and_capacity() -> Check {
     let rows = &here.rows[..cut];
     let plan = &here.known.recovered.workflow;
     let symbols = plan.source_metadata().ok_or("missing source")?.symbols();
-    assert!(symbols.iter().any(|symbol| symbol.as_ref() == "go on?"));
+    check_condition!(symbols.iter().any(|symbol| symbol.as_ref() == "go on?"));
     let runtime = &here.world.runtime;
     let full = here.at(|| {
         runtime.recover_product_from(
@@ -577,17 +667,23 @@ fn raw_question_pause_keeps_nonempty_source_symbols_and_capacity() -> Check {
     })?;
     let digest = RunImage::rows_digest(rows)?;
     let resumed = here.at(|| runtime.recover_product_from_image(RUN, image, rows, digest, &[]))?;
-    assert_eq!(full, resumed);
+    check_assert_eq!(full, resumed);
     let RuntimeRecoveryProduct::Resumable(mut product) = full else {
         return Err("question pause did not resume".into());
     };
     let original = product.clone();
     // A second application must leave even a store unlike the supplied source intact.
     product.materialize_source_store(&load(find("wait")?.hex)?)?;
-    assert_eq!(product, original);
-    let values = product.into_recover_command().restored_store.ok_or("no values")?;
-    assert_eq!(values.symbols.as_slice(), symbols);
-    assert_eq!(values.max_arena_entries, u64::from(plan.resource_contract().max_slots));
+    check_assert_eq!(product, original);
+    let values = product
+        .into_recover_command()
+        .restored_store
+        .ok_or("no values")?;
+    check_assert_eq!(values.symbols.as_slice(), symbols);
+    check_assert_eq!(
+        values.max_arena_entries,
+        u64::from(plan.resource_contract().max_slots)
+    );
     Ok(())
 }
 
@@ -601,7 +697,12 @@ fn rules_two_and_old_format_images_fall_back_to_complete_replay() -> Check {
     let (cut, image) = last_image(&story)?;
     let rows = &story.rows[..cut];
     let inputs = story.world.db.run_inputs(RUN)?.ok_or("missing inputs")?;
-    let paused = restarted(&story.known.recovered.workflow, rows, &inputs, story.world.clock)?;
+    let paused = restarted(
+        &story.known.recovered.workflow,
+        rows,
+        &inputs,
+        story.world.clock,
+    )?;
     let seq = image.covers().last;
     let bytes = image.store()?;
     let mut previous = bytes.clone();
@@ -610,25 +711,40 @@ fn rules_two_and_old_format_images_fall_back_to_complete_replay() -> Check {
     legacy[FORMAT_AT..RULES_AT].copy_from_slice(&0u16.to_le_bytes());
     story.at(|| -> Check {
         let mut report = CheckpointReport::default();
-        let on = CheckpointStartup::On { max_bytes: image::MAX_IMAGE_BYTES };
+        let on = CheckpointStartup::On {
+            max_bytes: image::MAX_IMAGE_BYTES,
+        };
         let runtime = &paused.runtime;
-        let full = runtime.recover_stored_product_with_checkpoint(RUN, CheckpointStartup::Off, &mut report)?;
-        assert!(matches!(full, RuntimeRecoveryProduct::Resumable(_)));
-        for (mut old, reason) in [(previous, ImageRefusal::Rules), (legacy, ImageRefusal::Format)] {
+        let full = runtime.recover_stored_product_with_checkpoint(
+            RUN,
+            CheckpointStartup::Off,
+            &mut report,
+        )?;
+        check_condition!(matches!(full, RuntimeRecoveryProduct::Resumable(_)));
+        for (mut old, reason) in [
+            (previous, ImageRefusal::Rules),
+            (legacy, ImageRefusal::Format),
+        ] {
             let end = old.len().checked_sub(32).ok_or("short image")?;
             let (sealed, digest) = old.split_at_mut(end);
             digest.copy_from_slice(blake3::hash(sealed).as_bytes());
-            assert_eq!(RunImage::load(&old).err(), Some(reason.clone()));
+            check_assert_eq!(RunImage::load(&old).err(), Some(reason.clone()));
             paused.db.put_checkpoint(RUN, seq, &old)?;
-            assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?, full);
-            assert_eq!(report.selected, None);
-            assert_eq!(report.rejected, [CheckpointRejection::Image(reason)]);
+            check_assert_eq!(
+                runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?,
+                full
+            );
+            check_assert_eq!(report.selected, None);
+            check_assert_eq!(report.rejected, [CheckpointRejection::Image(reason)]);
         }
         paused.db.put_checkpoint(RUN, seq, &bytes)?;
-        assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?, full);
-        assert_eq!(report.selected, Some(seq));
-        assert!(report.rejected.is_empty());
-        assert_eq!(paused.db.events_for_run_full(RUN)?, rows);
+        check_assert_eq!(
+            runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?,
+            full
+        );
+        check_assert_eq!(report.selected, Some(seq));
+        check_condition!(report.rejected.is_empty());
+        check_assert_eq!(paused.db.events_for_run_full(RUN)?, rows);
         Ok(())
     })
 }
