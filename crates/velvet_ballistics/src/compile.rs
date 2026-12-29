@@ -218,3 +218,7 @@ mod atomic_tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "compile/publication_tests.rs"]
+mod publication_tests;
