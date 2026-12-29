@@ -38,17 +38,25 @@ fn row(run: RunId, seq: u64) -> JournalEvent {
 }
 
 fn send(store: &mut Store<'_>, op: &str) -> Check<&'static str> {
-    let next = row(store.run, store.accepted);
-    let (rows, result) = match op {
-        "put" => (1, store.queue.enqueue_journaled(next)),
-        "sure" => (1, store.queue.enqueue_strict(next)),
+    let rows = match op {
+        "put" | "sure" => 1,
+        "pair" => 2,
+        _ => 3,
+    };
+    let end = store
+        .accepted
+        .checked_add(rows)
+        .ok_or("sequence overflow")?;
+    let result = match op {
+        "put" => store
+            .queue
+            .enqueue_journaled(row(store.run, store.accepted)),
+        "sure" => store.queue.enqueue_strict(row(store.run, store.accepted)),
         _ => {
-            let rows = if op == "pair" { 2 } else { 3 };
-            let group = (store.accepted..store.accepted + rows).map(|seq| row(store.run, seq));
-            (rows, store.queue.enqueue_journaled_batch(group.collect()))
+            let group = (store.accepted..end).map(|seq| row(store.run, seq));
+            store.queue.enqueue_journaled_batch(group.collect())
         }
     };
-    let end = store.accepted + rows;
     match result {
         Ok(()) => {
             store.accepted = end;
@@ -74,7 +82,7 @@ fn serve(store: &Store<'_>, op: &str) -> Check<&'static str> {
     };
     match result {
         Ok(report) => {
-            assert_eq!(report.written, report.drained);
+            check_assert_eq!(report.written, report.drained);
             Ok(if op.starts_with("flush") {
                 "Wrote"
             } else {
@@ -92,11 +100,22 @@ fn step<'a>(mut store: Store<'a>, op: &str) -> Check<(Store<'a>, String)> {
         _ => serve(&store, op)?,
     };
     let counts = store.queue.pending_profile_counts()?;
-    let pending = counts.journaled + counts.strict;
-    let last = (pending > 0).then(|| EventSeq::new(store.accepted - 1));
-    assert_eq!(store.queue.pending_high_water_for_run(store.run)?, last);
+    let pending = counts
+        .journaled
+        .checked_add(counts.strict)
+        .ok_or("pending count overflow")?;
+    let last = if pending == 0 {
+        None
+    } else {
+        let seq = store
+            .accepted
+            .checked_sub(1)
+            .ok_or("pending rows without acceptance")?;
+        Some(EventSeq::new(seq))
+    };
+    check_assert_eq!(store.queue.pending_high_water_for_run(store.run)?, last);
     let disk = store.journal.events_for_run(store.run)?;
-    assert!(
+    check_condition!(
         disk.iter()
             .zip(0..)
             .all(|(found, seq)| *found == row(store.run, seq))
@@ -121,11 +140,11 @@ fn journal_queue_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../../tests/fixtures/journal_queue.txt");
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
-    let paths = std::cell::Cell::new(0);
+    let paths = std::cell::Cell::new(0_u64);
     let start = || {
-        paths.set(paths.get() + 1);
+        paths.set(paths.get().checked_add(1).ok_or("path count overflow")?);
         store(&journal, paths.get())
     };
-    assert_eq!(replay(rows, start, step)?, 4603);
+    check_assert_eq!(replay(rows, start, step)?, 4603);
     Ok(())
 }
