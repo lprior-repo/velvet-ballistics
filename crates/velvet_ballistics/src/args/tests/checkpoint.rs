@@ -1,0 +1,55 @@
+use super::{Command, args, parse_args};
+use crate::checkpoint_config::{CheckpointConfig, CheckpointMode};
+
+fn config(extra: &[&str]) -> Result<CheckpointConfig, String> {
+    let mut argv = args(&["vb", "ipc-serve", "--db", "db", "--socket", "sock"]);
+    argv.extend(args(extra));
+    match parse_args(&argv) {
+        Ok(Command::IpcServe { checkpoint, .. }) => Ok(checkpoint),
+        other => Err(format!("{other:?}")),
+    }
+}
+
+#[test]
+fn checkpoint_default_off_and_zero_overrides_explicit_mode() -> Result<(), String> {
+    assert_eq!(config(&[])?, CheckpointConfig::default());
+    for mode in ["shadow", "on"] {
+        let off = config(&["--checkpoint-mode", mode, "--checkpoint-every-rows=0"])?;
+        assert!(!off.enabled());
+        assert_eq!(off.every_rows(), 0);
+    }
+    assert!(!config(&["--checkpoint-max-bytes=128"])?.enabled());
+    Ok(())
+}
+
+#[test]
+fn checkpoint_explicit_options_and_design_defaults() -> Result<(), String> {
+    let on = config(&["--checkpoint-mode=on"])?;
+    assert!(on.enabled());
+    assert_eq!(on.mode(), CheckpointMode::On);
+    assert_eq!(on.every_rows(), 4096);
+    assert_eq!(on.max_bytes(), 1_048_576);
+    let shadow = config(&["--checkpoint-every-rows", "1", "--checkpoint-max-bytes=1"])?;
+    assert!(shadow.enabled());
+    assert_eq!(shadow.mode(), CheckpointMode::Shadow);
+    assert_eq!(shadow.every_rows(), 1);
+    assert_eq!(shadow.max_bytes(), 1);
+    Ok(())
+}
+
+#[test]
+fn checkpoint_rejects_invalid_flags_even_when_disabled() {
+    for flag in [
+        "--checkpoint-mode=off",
+        "--checkpoint-mode=",
+        "--checkpoint-every-rows=-1",
+        "--checkpoint-every-rows=18446744073709551616",
+        "--checkpoint-max-bytes=0",
+        "--checkpoint-max-bytes=1048577",
+        "--checkpoint-max-bytes=NaN",
+        "--checkpoint-mode",
+    ] {
+        assert!(config(&[flag]).is_err(), "accepted {flag}");
+    }
+    assert!(config(&["--checkpoint-mode=shadow", "--checkpoint-mode=on"]).is_err());
+}
