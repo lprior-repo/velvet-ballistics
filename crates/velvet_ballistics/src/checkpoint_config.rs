@@ -88,29 +88,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn checkpoint_disabled_unless_requested() -> Result<(), &'static str> {
+    fn checkpoint_disabled_unless_requested() -> Result<(), String> {
         let off = CheckpointConfig::default();
-        assert!(!off.enabled());
-        assert_eq!(off.every_rows(), 0);
-        assert_eq!(off.max_bytes(), 1_048_576);
-        assert_eq!(off.mode(), CheckpointMode::Shadow);
-        assert_eq!(CheckpointConfig::parse(None, None, None)?, off);
-        assert!(!CheckpointConfig::parse(Some("0"), None, Some("on"))?.enabled());
+        check_condition!(!off.enabled());
+        check_assert_eq!(off.every_rows(), 0);
+        check_assert_eq!(off.max_bytes(), 1_048_576);
+        check_assert_eq!(off.mode(), CheckpointMode::Shadow);
+        check_assert_eq!(CheckpointConfig::parse(None, None, None)?, off);
+        check_condition!(!CheckpointConfig::parse(Some("0"), None, Some("on"))?.enabled());
         Ok(())
     }
 
     #[test]
-    fn checkpoint_size_is_bounded_in_every_mode() -> Result<(), &'static str> {
+    fn checkpoint_size_is_bounded_in_every_mode() -> Result<(), String> {
         for mode in [CheckpointMode::On, CheckpointMode::Shadow] {
             for rows in [0, 1, u64::MAX] {
                 for bytes in [0, 1_048_577, usize::MAX] {
-                    assert!(CheckpointConfig::new(rows, bytes, mode).is_err());
+                    check_condition!(CheckpointConfig::new(rows, bytes, mode).is_err());
                 }
                 for bytes in [1, 1_048_576] {
                     let cfg = CheckpointConfig::new(rows, bytes, mode)?;
-                    assert_eq!(cfg.enabled(), rows != 0);
-                    assert_eq!(cfg.max_bytes(), bytes);
-                    assert_eq!(cfg.mode(), mode);
+                    check_assert_eq!(cfg.enabled(), rows != 0);
+                    check_assert_eq!(cfg.max_bytes(), bytes);
+                    check_assert_eq!(cfg.mode(), mode);
                 }
             }
         }

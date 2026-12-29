@@ -59,13 +59,21 @@ fn replay(seed: u8, path: &str, pending: [u64; 6], emitted: [u64; 6]) -> Check {
             _ => return Err("unknown stats action".into()),
         }
     }
-    assert_eq!(lines, expected(emitted), "emitted seed={seed} path={path}");
-    assert_eq!(
-        stats.take_lines(),
-        expected(pending),
-        "pending seed={seed} path={path}"
-    );
-    assert!(stats.take_lines().is_empty(), "duplicate drain");
+    // This replay also runs standalone in check-checkpoint-stats.sh.
+    for (stage, actual, counters) in [
+        ("emitted", lines, emitted),
+        ("pending", stats.take_lines(), pending),
+    ] {
+        let wanted = expected(counters);
+        if actual != wanted {
+            return Err(
+                format!("{stage} seed={seed} path={path}: {actual:?} != {wanted:?}").into(),
+            );
+        }
+    }
+    if !stats.take_lines().is_empty() {
+        return Err(format!("duplicate drain seed={seed} path={path}").into());
+    }
     Ok(())
 }
 
@@ -77,8 +85,12 @@ fn all_checkpoint_stats_prefixes() -> Check {
         let mut fields = row.split('\t');
         let seed = fields.next().ok_or("missing seed")?.parse::<u8>()?;
         let path = fields.next().ok_or("missing path")?;
-        assert!(seed <= 2 && (1..=3).contains(&path.len()));
-        assert!(seen.insert((seed, path)));
+        if seed > 2 || !(1..=3).contains(&path.len()) {
+            return Err(format!("invalid prefix seed={seed} path={path}").into());
+        }
+        if !seen.insert((seed, path)) {
+            return Err(format!("duplicate prefix seed={seed} path={path}").into());
+        }
         let values = fields
             .map(str::parse::<u8>)
             .collect::<Result<Vec<_>, _>>()?;
@@ -88,6 +100,8 @@ fn all_checkpoint_stats_prefixes() -> Check {
         replay(seed, path, pending.map(expand), emitted.map(expand))?;
     }
     // Three starting states, five operations, all paths of length 1, 2 and 3.
-    assert_eq!(seen.len(), 465);
+    if seen.len() != 465 {
+        return Err(format!("expected 465 checkpoint prefixes, got {}", seen.len()).into());
+    }
     Ok(())
 }
