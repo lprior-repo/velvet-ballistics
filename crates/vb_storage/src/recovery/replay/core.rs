@@ -198,6 +198,7 @@ fn replay_events_in_order(
             continue;
         }
         last_step = dispatch_replay_event(
+            prefix,
             event,
             tracker,
             require_schedule,
@@ -211,6 +212,7 @@ fn replay_events_in_order(
 }
 
 fn dispatch_replay_event(
+    prefix: &[JournalEvent],
     event: &JournalEvent,
     tracker: &mut ActionReplayTracker,
     require_schedule: bool,
@@ -220,7 +222,7 @@ fn dispatch_replay_event(
 ) -> RecoveryResult<Option<StepIdx>> {
     match event {
         JournalEvent::StepStarted { step, .. } => {
-            replay_step_started_event(*step, last_step, order)
+            replay_step_started_event(*step, last_step, order, prefix, event)
         }
         JournalEvent::ActionCompletedEnvelope { .. } => {
             replay_action_completed_envelope_event(
@@ -246,6 +248,8 @@ fn replay_step_started_event(
     step: StepIdx,
     last_step: Option<StepIdx>,
     order: StepOrder<'_>,
+    prefix: &[JournalEvent],
+    event: &JournalEvent,
 ) -> RecoveryResult<Option<StepIdx>> {
     let diverges = match (order, last_step) {
         (StepOrder::Monotonic, None) => false,
@@ -253,6 +257,7 @@ fn replay_step_started_event(
         (StepOrder::Monotonic, Some(_)) => replay_step_order_diverges(last_step, step),
         (StepOrder::Plan(plan), Some(previous)) => {
             !plan_step_transition_allowed(plan, previous, step)
+                && !super::fallback::allows(plan, previous, prefix, event)
         }
     };
     if diverges {

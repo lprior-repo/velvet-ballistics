@@ -3,6 +3,7 @@
 pub mod attempt;
 mod attempt_kernel;
 pub mod core;
+mod fallback;
 pub mod owned_for_each;
 mod owned_for_each_summary;
 #[cfg(test)]
