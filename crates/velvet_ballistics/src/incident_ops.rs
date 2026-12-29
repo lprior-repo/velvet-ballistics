@@ -103,6 +103,9 @@ pub(crate) fn cmd_diff(
 pub(crate) fn print_diff_entry(diff: &serde_json::Value) {
     let kind = str_field(diff, "kind", "unknown");
     match kind {
+        "missing_run" => {
+            outln!("  run is missing from both event streams");
+        }
         "only_in_a" => {
             let idx = u64_field(diff, "index");
             outln!("  [{idx}] - only in run A");
