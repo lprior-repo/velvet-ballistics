@@ -1,21 +1,20 @@
 #[cfg(kani)]
-impl super::WholeWorkflowBudget {
-    // Full traversal can succeed even if the small graph constructor stops
-    // recognizing a focused kind. Check eligibility independently of success.
-    pub(crate) fn assert_small_graph_eligible(nodes: &[crate::workflow::CompiledNode]) {
-        assert!(
-            super::small_linear::SmallLinearGraph::new(nodes).is_some(),
-            "focused nonempty graph must qualify for the small linear route"
-        );
-    }
-}
-
-#[cfg(kani)]
 mod kani_harnesses {
     use crate::budget::{
         AggregateBudgetError, AggregateResourceBudget, AggregateResourceCapacity,
         AggregateResourceUsage, add_dim, sub_dim,
     };
+
+    impl super::super::WholeWorkflowBudget {
+        // Full traversal can succeed even if the small graph constructor stops
+        // recognizing a focused kind. Check eligibility independently of success.
+        pub(crate) fn assert_small_graph_eligible(nodes: &[crate::workflow::CompiledNode]) {
+            assert!(
+                super::super::small_linear::SmallLinearGraph::new(nodes).is_some(),
+                "focused nonempty graph must qualify for the small linear route"
+            );
+        }
+    }
 
     fn same_static_str(left: &'static str, right: &'static str) -> bool {
         left.len() == right.len() && core::ptr::eq(left.as_ptr(), right.as_ptr())
