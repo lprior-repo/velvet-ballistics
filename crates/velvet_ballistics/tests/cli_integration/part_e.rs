@@ -213,7 +213,7 @@ fn public_kill_cli_is_restart_safe_across_suspended_and_terminal_states()
     let dir = cli_tempdir()?;
     let workflow = WorkflowDigest::from_bytes([43; 32]);
     let cases = [
-        ("active", vec![]),
+        ("active", vec![], true),
         (
             "ask-suspended",
             vec![JournalEvent::AskScheduledEvent {
@@ -222,6 +222,7 @@ fn public_kill_cli_is_restart_safe_across_suspended_and_terminal_states()
                 step: StepIdx::new(3),
                 attempt: 1,
             }],
+            true,
         ),
         (
             "wait-suspended",
@@ -231,6 +232,7 @@ fn public_kill_cli_is_restart_safe_across_suspended_and_terminal_states()
                 step: StepIdx::new(4),
                 attempt: 1,
             }],
+            true,
         ),
         (
             "finished",
@@ -240,10 +242,11 @@ fn public_kill_cli_is_restart_safe_across_suspended_and_terminal_states()
                 result: SlotIdx::ZERO,
                 attempt: 1,
             }],
+            false,
         ),
     ];
 
-    for (name, suffix) in cases {
+    for (name, suffix, killable) in cases {
         let db = dir.path().join(format!("kill-{name}.db"));
         let run = RunId::new(18);
         let accepted = JournalEvent::RunAccepted {
@@ -288,10 +291,18 @@ fn public_kill_cli_is_restart_safe_across_suspended_and_terminal_states()
         expected.extend(suffix);
         FjallJournal::open(&db, None)?.append_strict_batch(&expected)?;
 
-        for (status, detail) in [
-            ("killed", "killed"),
-            ("already_terminal", "already terminal (idempotent no-op)"),
-        ] {
+        let outcomes = if killable {
+            [
+                ("killed", "killed"),
+                ("already_terminal", "already terminal (idempotent no-op)"),
+            ]
+        } else {
+            [
+                ("already_terminal", "already terminal (idempotent no-op)"),
+                ("already_terminal", "already terminal (idempotent no-op)"),
+            ]
+        };
+        for (status, detail) in outcomes {
             let output = run_cli(&[
                 "kill".as_ref(),
                 "18".as_ref(),
