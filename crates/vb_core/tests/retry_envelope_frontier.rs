@@ -7,8 +7,8 @@ mod retry_envelope;
 // when a zero-byte batch would hide an unrepresentable number of events.
 fn wide_counts(steps: u64, retries: u16, batch: u32) -> Option<(u64, u64)> {
     let first = u128::from(steps);
-    let events = first + first * u128::from(retries);
-    let bytes = events * u128::from(batch);
+    let events = first.checked_add(first.checked_mul(u128::from(retries))?)?;
+    let bytes = events.checked_mul(u128::from(batch))?;
     Some((u64::try_from(events).ok()?, u64::try_from(bytes).ok()?))
 }
 
