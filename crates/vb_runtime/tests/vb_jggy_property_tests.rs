@@ -33,6 +33,14 @@ fn make_run_state(step_count: u16, action_attempts: &[u16]) -> Result<RunState, 
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let finish = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(1),
+        },
         None,
         None,
     );
@@ -41,11 +49,11 @@ fn make_run_state(step_count: u16, action_attempts: &[u16]) -> Result<RunState, 
         source_metadata: None,
         name: Box::from("prop_test"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 1,
+        slot_count: 2,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -58,16 +66,16 @@ fn make_run_state(step_count: u16, action_attempts: &[u16]) -> Result<RunState, 
     };
     let workflow = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
         .map_err(|e| format!("workflow construction failed: {}", e))?;
-    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1)
+    let frame_steps = step_count.max(2);
+    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, frame_steps, 2)
         .map_err(|e| format!("frame construction failed: {}", e))?;
     let store = ValueStore::new();
 
-    let mut attempts = new_action_attempts(step_count);
-    for (i, &a) in action_attempts.iter().enumerate() {
-        if i < attempts.len() {
-            attempts[i] = a;
-        }
-    }
+    let mut attempts = new_action_attempts(frame_steps);
+    attempts
+        .get_mut(..action_attempts.len())
+        .ok_or("fixture has more attempts than steps")?
+        .copy_from_slice(action_attempts);
 
     Ok(RunState {
         run_attempt: core::num::NonZeroU16::MIN,
@@ -98,6 +106,32 @@ fn make_ticket(step: StepIdx, attempt: u16, capacity: u16) -> ActionTicket {
     }
 }
 
+fn first_attempt(state: &RunState) -> Result<u16, TestCaseError> {
+    state
+        .action_attempts
+        .first()
+        .copied()
+        .ok_or_else(|| TestCaseError::fail("missing action attempt"))
+}
+
+fn expected_completion(current: u16, attempt: u16, capacity: u16) -> Result<(), RuntimeError> {
+    if attempt > capacity {
+        Err(RuntimeError::AttemptBeyondMax {
+            attempt,
+            max: capacity,
+        })
+    } else if attempt < current {
+        Err(RuntimeError::StaleAttempt {
+            incoming: attempt,
+            current,
+        })
+    } else if attempt > current {
+        Err(RuntimeError::InvalidActionCompletion)
+    } else {
+        Ok(())
+    }
+}
+
 proptest! {
     #[test]
     fn record_scheduled_attempt_never_decreases(
@@ -112,10 +146,12 @@ proptest! {
         };
         let ticket = make_ticket(step, ticket_attempt, 10);
 
-        let before = *state.action_attempts.get(0).unwrap_or(&0);
+        prop_assert_eq!(state.action_attempts.first().copied(), Some(initial_attempt));
+        let before = first_attempt(&state)?;
         record_scheduled_attempt(&mut state, ticket);
-        let after = *state.action_attempts.get(0).unwrap_or(&0);
+        let after = first_attempt(&state)?;
 
+        prop_assert_eq!(after, initial_attempt.max(ticket_attempt));
         prop_assert!(
             after >= before,
             "action_attempts[0] went from {before} to {after} (should never decrease)"
@@ -138,12 +174,13 @@ proptest! {
         for ticket_attempt in attempts {
             let ticket = make_ticket(step, ticket_attempt, 10);
             record_scheduled_attempt(&mut state, ticket);
-            let curr = *state.action_attempts.get(0).unwrap_or(&0);
+            let curr = first_attempt(&state)?;
             prop_assert!(
                 curr >= prev,
                 "Monotonicity violated: {} -> {}",
                 prev, curr
             );
+            prop_assert_eq!(curr, prev.max(ticket_attempt));
             prev = curr;
         }
     }
@@ -157,15 +194,7 @@ proptest! {
         let mut state = make_run_state(1, &[current]).map_err(TestCaseError::fail)?;
         prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
         let ticket = make_ticket(StepIdx::ZERO, ticket_attempt, capacity);
-        let expected = if ticket_attempt > capacity {
-            Err(RuntimeError::AttemptBeyondMax { attempt: ticket_attempt, max: capacity })
-        } else if ticket_attempt < current {
-            Err(RuntimeError::StaleAttempt { incoming: ticket_attempt, current })
-        } else if ticket_attempt > current {
-            Err(RuntimeError::InvalidActionCompletion)
-        } else {
-            Ok(())
-        };
+        let expected = expected_completion(current, ticket_attempt, capacity);
         let result = vb_runtime::shard::helpers::validate_action_completion(&state, ticket);
         prop_assert_eq!(result, expected);
     }
@@ -182,7 +211,7 @@ proptest! {
             Ok(s) => s,
             Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
-        state.frame.mark_running(StepIdx::ZERO).ok();
+        prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
 
         let ticket = make_ticket(StepIdx::ZERO, ticket_attempt, 10);
         let result = vb_runtime::shard::helpers::validate_action_completion(&state, ticket);
@@ -219,11 +248,13 @@ proptest! {
             Ok(s) => s,
             Err(error) => return Err(TestCaseError::fail(format!("{error:?}"))),
         };
-        state.frame.mark_running(StepIdx::ZERO).ok();
+        prop_assert_eq!(state.frame.mark_running(StepIdx::ZERO), Ok(()));
 
         let ticket = make_ticket(StepIdx::ZERO, attempt, capacity);
         let result = vb_runtime::shard::helpers::validate_action_completion(&state, ticket);
 
+        let expected = expected_completion(current, attempt, capacity);
+        prop_assert_eq!(&result, &expected);
         match result {
             Ok(()) => {
                 prop_assert!(
@@ -273,6 +304,13 @@ proptest! {
 
         let result = normalize_scheduled_ticket(&state, ticket);
 
+        let expected_attempt = current.max(ticket_attempt).max(1);
+        let expected = if expected_attempt > capacity {
+            Err(RuntimeError::AttemptBeyondMax { attempt: expected_attempt, max: capacity })
+        } else {
+            Ok(ActionTicket { attempt: expected_attempt, ..ticket })
+        };
+        prop_assert_eq!(&result, &expected);
         match result {
             Ok(normalized) => {
                 prop_assert!(
@@ -308,7 +346,7 @@ proptest! {
         let ticket = make_ticket(step, 1, 3);
         record_scheduled_attempt(&mut state, ticket);
 
-        let after = *state.action_attempts.get(0).unwrap_or(&0);
+        let after = first_attempt(&state)?;
         prop_assert!(
             after >= 1,
             "action_attempts[0] should be >= 1 after first dispatch, got {}",

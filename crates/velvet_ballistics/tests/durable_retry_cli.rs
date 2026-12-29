@@ -317,6 +317,16 @@ fn cli_retry_rejects_wrong_step_without_mutation() -> Result<(), String> {
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
     ])?;
+    check_assert_eq!(
+        output.status.code(),
+        Some(9),
+        "expected lifecycle refusal: {output:?}"
+    );
+    let reason = String::from_utf8_lossy(&output.stderr);
+    check_condition!(
+        reason.contains("run 91002 failed at observed step 0; requested step 7 is stale"),
+        "wrong refusal: {reason}"
+    );
     check_condition!(
         !output.status.success(),
         "retry with a stale step must fail"
@@ -343,6 +353,16 @@ fn cli_retry_rejects_non_failed_run_without_mutation() -> Result<(), String> {
         std::ffi::OsStr::new("--db"),
         path.as_os_str(),
     ])?;
+    check_assert_eq!(
+        output.status.code(),
+        Some(9),
+        "expected lifecycle refusal: {output:?}"
+    );
+    let reason = String::from_utf8_lossy(&output.stderr);
+    check_condition!(
+        reason.contains("run 91003: completed:") && reason.contains("use retry --from-start"),
+        "wrong refusal: {reason}"
+    );
     check_condition!(
         !output.status.success(),
         "retry on a completed run must fail"
@@ -432,6 +452,7 @@ fn completed_retry_explains_start_over() -> Result<(), String> {
         "--db".as_ref(),
         dir.path().as_os_str(),
     ])?;
+    check_assert_eq!(output.status.code(), Some(9));
     let reason = String::from_utf8_lossy(&output.stderr);
     check_condition!(
         !output.status.success() && reason.contains("completed") && reason.contains("--from-start"),

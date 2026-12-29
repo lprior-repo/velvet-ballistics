@@ -80,14 +80,22 @@ fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     vb_core::workflow::CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+fn suspended_workflow() -> Result<vb_core::workflow::CompiledWorkflow, Box<dyn std::error::Error>> {
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        Some(SlotIdx::ZERO),
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let finish = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(1),
+        },
+        None,
         None,
     );
     let parts = WorkflowParts {
@@ -100,17 +108,17 @@ fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
         }]),
         name: Box::from("suspended"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 1,
+        slot_count: 2,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
         resource_contract: ResourceContract::DEFAULT,
     };
-    vb_core::workflow::CompiledWorkflow::try_from_parts(parts).ok()
+    Ok(vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?)
 }
 
 #[allow(dead_code)]
@@ -158,12 +166,8 @@ fn ipc_commands_route_to_correct_shard_by_run_id() -> Result<(), Box<dyn std::er
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    let Some(wf1) = suspended_workflow() else {
-        return Err("the test could not be set up".into());
-    };
-    let Some(wf2) = suspended_workflow() else {
-        return Err("the test could not be set up".into());
-    };
+    let wf1 = suspended_workflow()?;
+    let wf2 = suspended_workflow()?;
 
     let run1 = RunId::new(1);
     let run2 = RunId::new(2);
@@ -221,9 +225,7 @@ fn ipc_queue_full_does_not_corrupt_other_runs() -> Result<(), Box<dyn std::error
     let Some(wf1) = finished_workflow() else {
         return Err("the test could not be set up".into());
     };
-    let Some(wf2) = suspended_workflow() else {
-        return Err("the test could not be set up".into());
-    };
+    let wf2 = suspended_workflow()?;
 
     try_assert_eq!(runtime.submit_direct(RunId::new(1), wf1), Ok(()))?;
     try_assert_eq!(runtime.tick_all(), Ok(true))?;
@@ -290,9 +292,7 @@ fn ipc_cancel_after_submit_processed_in_order() -> Result<(), Box<dyn std::error
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    let Some(wf) = suspended_workflow() else {
-        return Err("the test could not be set up".into());
-    };
+    let wf = suspended_workflow()?;
     let run = RunId::new(20);
 
     try_assert_eq!(submit_suspended(&runtime, run, wf), Ok(()))?;
@@ -338,7 +338,7 @@ fn ipc_ask_answer_enqueues_for_unknown_run() -> Result<(), Box<dyn std::error::E
 }
 
 #[test]
-fn ipc_action_completion_enqueues_for_nonexistent_run() -> Result<(), Box<dyn std::error::Error>> {
+fn ipc_action_completion_rejects_nonexistent_run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return Err("the test could not be set up".into());
     };
@@ -362,7 +362,16 @@ fn ipc_action_completion_enqueues_for_nonexistent_run() -> Result<(), Box<dyn st
         encoded_len: 8,
     };
 
-    try_assert_eq!(runtime.complete_action_with_output(ticket, output), Ok(()))?;
+    try_assert_eq!(
+        runtime.complete_action_with_output(ticket, output),
+        Err(RuntimeError::RunNotFound)
+    )?;
+    try_assert_eq!(
+        runtime.complete_action_from_ipc(ticket, output),
+        Err(RuntimeError::RunNotFound)
+    )?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
+    try_assert_eq!(runtime.counters_snapshot().runs_submitted, 0)?;
     Ok(())
 }
 
@@ -481,7 +490,7 @@ fn resource_command_queue_fifo_ordering() -> Result<(), Box<dyn std::error::Erro
     try_assert_eq!(
         queue.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: run1,
-            workflow: suspended_workflow().ok_or("suspended_workflow should build")?,
+            workflow: suspended_workflow()?,
             caps: CapabilitySet::empty(),
         }),
         Ok(())
@@ -489,7 +498,7 @@ fn resource_command_queue_fifo_ordering() -> Result<(), Box<dyn std::error::Erro
     try_assert_eq!(
         queue.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: run2,
-            workflow: suspended_workflow().ok_or("suspended_workflow should build")?,
+            workflow: suspended_workflow()?,
             caps: CapabilitySet::empty(),
         }),
         Ok(())
@@ -497,7 +506,7 @@ fn resource_command_queue_fifo_ordering() -> Result<(), Box<dyn std::error::Erro
     try_assert_eq!(
         queue.enqueue(vb_runtime::shard::ShardCommand::Submit {
             run: run3,
-            workflow: suspended_workflow().ok_or("suspended_workflow should build")?,
+            workflow: suspended_workflow()?,
             caps: CapabilitySet::empty(),
         }),
         Ok(())
@@ -845,8 +854,7 @@ fn resource_runs_submitted_count_includes_all_submissions() -> Result<(), Box<dy
 }
 
 #[test]
-fn resource_action_failure_enqueues_for_nonexistent_run() -> Result<(), Box<dyn std::error::Error>>
-{
+fn resource_action_failure_rejects_nonexistent_run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return Err("the test could not be set up".into());
     };
@@ -871,13 +879,16 @@ fn resource_action_failure_enqueues_for_nonexistent_run() -> Result<(), Box<dyn 
         encoded_len: 0,
     };
 
-    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
+    try_assert_eq!(
+        runtime.fail_action(ticket, failure),
+        Err(RuntimeError::RunNotFound)
+    )?;
     Ok(())
 }
 
 #[test]
-fn resource_action_failure_enqueued_for_nonexistent_run() -> Result<(), Box<dyn std::error::Error>>
-{
+fn resource_action_failure_from_ipc_rejects_nonexistent_run()
+-> Result<(), Box<dyn std::error::Error>> {
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return Err("the test could not be set up".into());
     };
@@ -902,7 +913,14 @@ fn resource_action_failure_enqueued_for_nonexistent_run() -> Result<(), Box<dyn 
         encoded_len: 0,
     };
 
-    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
+    try_assert_eq!(
+        runtime.fail_action(ticket, failure.clone()),
+        Err(RuntimeError::RunNotFound)
+    )?;
+    try_assert_eq!(
+        runtime.fail_action_from_ipc(ticket, failure),
+        Err(RuntimeError::RunNotFound)
+    )?;
     Ok(())
 }
 
@@ -939,9 +957,7 @@ fn edge_submit_after_shutdown_enqueues_but_does_not_process()
     };
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, test_config())?;
 
-    let Some(wf) = suspended_workflow() else {
-        return Err("the test could not be set up".into());
-    };
+    let wf = suspended_workflow()?;
 
     try_assert_eq!(runtime.shutdown_graceful().map(|_report| ()), Ok(()))?;
 
