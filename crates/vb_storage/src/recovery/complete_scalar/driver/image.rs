@@ -56,6 +56,16 @@ enum WaitsFor {
     Question(StepIdx),
 }
 
+impl ReplayImage {
+    pub const fn last_seq(&self) -> u64 {
+        self.last_seq
+    }
+
+    pub const fn run(&self) -> RunId {
+        self.run
+    }
+}
+
 impl<'a> RunReplay<'a> {
     pub fn new(
         plan: &'a CompiledWorkflow,

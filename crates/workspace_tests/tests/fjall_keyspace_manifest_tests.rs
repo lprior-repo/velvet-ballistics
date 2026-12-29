@@ -9,7 +9,7 @@ use vb_storage::keys::{
     blob_key, compiled_ir_key, index_action_key, run_event_key, run_header_key, workflow_source_key,
 };
 
-const VALID_PREFIXES: &[u8] = &[0x01, 0x02, 0x10, 0x11, 0x12, 0x20, 0x30, 0x31, 0x32];
+const VALID_PREFIXES: &[u8] = &[0x01, 0x02, 0x10, 0x11, 0x12, 0x13, 0x20, 0x30, 0x31, 0x32];
 
 const DIGEST_KEY_BYTES: usize = 33;
 const JOURNAL_KEY_BYTES: usize = 17;
@@ -20,7 +20,7 @@ const INDEX_ACTION_KEY_BYTES: usize = 13;
 
 proptest! {
     #[test]
-    fn prefix_distinctness(ix in 0usize..9_usize, jx in 0usize..9_usize) {
+    fn prefix_distinctness(ix in 0usize..10_usize, jx in 0usize..10_usize) {
         prop_assume!(ix != jx, "must select two different indices");
         let a = *VALID_PREFIXES.get(ix).ok_or_else(|| TestCaseError::fail("prefix index"))?;
         let b = *VALID_PREFIXES.get(jx).ok_or_else(|| TestCaseError::fail("prefix index"))?;
@@ -30,7 +30,7 @@ proptest! {
 
 #[test]
 fn all_prefixes_distinct_unit() {
-    let prefixes = [0x01u8, 0x02, 0x10, 0x11, 0x12, 0x20, 0x30, 0x31, 0x32];
+    let prefixes = [0x01u8, 0x02, 0x10, 0x11, 0x12, 0x13, 0x20, 0x30, 0x31, 0x32];
 
     for (i, left) in prefixes.iter().enumerate() {
         for (offset, right) in prefixes.iter().skip(i.saturating_add(1)).enumerate() {
@@ -121,8 +121,8 @@ fn declared_keyspaces_count() {
     let keyspaces = FjallJournal::declared_keyspaces();
     assert_eq!(
         keyspaces.len(),
-        12,
-        "declared_keyspaces must return exactly 12 entries"
+        13,
+        "declared_keyspaces must return exactly 13 entries"
     );
 }
 
@@ -136,6 +136,7 @@ fn declared_keyspaces_contains_required_names() {
         "run_inputs",
         "run_event",
         "run_snapshot",
+        "run_checkpoint",
         "blob",
         "index_status",
         "index_workflow",
@@ -370,8 +371,8 @@ proptest! {
 fn smoke_test_module_loads() {
     assert_eq!(
         VALID_PREFIXES.len(),
-        9,
-        "must have exactly 9 valid prefixes"
+        10,
+        "must have exactly 10 valid prefixes"
     );
     assert_eq!(DIGEST_KEY_BYTES, 33, "DIGEST_KEY_BYTES must be 33");
     assert_eq!(JOURNAL_KEY_BYTES, 17, "JOURNAL_KEY_BYTES must be 17");

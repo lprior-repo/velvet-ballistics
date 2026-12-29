@@ -26,7 +26,7 @@ impl ReadOnlyJournal {
     }
 
     #[must_use]
-    pub const fn declared_keyspaces() -> [&'static str; 12] {
+    pub const fn declared_keyspaces() -> [&'static str; 13] {
         FjallJournal::declared_keyspaces()
     }
 

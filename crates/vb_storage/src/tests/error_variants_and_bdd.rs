@@ -1003,21 +1003,22 @@
     }
 
     #[test]
-    fn declared_keyspaces_returns_twelve_entries() {
+    fn declared_keyspaces_returns_thirteen_entries() {
         let keyspaces = FjallJournal::declared_keyspaces();
-        assert_eq!(keyspaces.len(), 12);
+        assert_eq!(keyspaces.len(), 13);
         assert_eq!(keyspaces[0], "workflow_source");
         assert_eq!(keyspaces[1], "compiled_ir");
         assert_eq!(keyspaces[2], "run_header");
         assert_eq!(keyspaces[3], "run_event");
         assert_eq!(keyspaces[4], "run_snapshot");
-        assert_eq!(keyspaces[5], "blob");
-        assert_eq!(keyspaces[6], "index_status");
-        assert_eq!(keyspaces[7], "index_workflow");
-        assert_eq!(keyspaces[8], "index_action");
-        assert_eq!(keyspaces.get(9), Some(&"run_inputs"));
-        assert_eq!(keyspaces.get(10), Some(&"emergency_deny"));
-        assert_eq!(keyspaces.get(11), Some(&"artifact_acceptance"));
+        assert_eq!(keyspaces[5], "run_checkpoint");
+        assert_eq!(keyspaces[6], "blob");
+        assert_eq!(keyspaces[7], "index_status");
+        assert_eq!(keyspaces[8], "index_workflow");
+        assert_eq!(keyspaces[9], "index_action");
+        assert_eq!(keyspaces.get(10), Some(&"run_inputs"));
+        assert_eq!(keyspaces.get(11), Some(&"emergency_deny"));
+        assert_eq!(keyspaces.get(12), Some(&"artifact_acceptance"));
     }
 
     #[test]

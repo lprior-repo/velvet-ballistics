@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod checkpoint;
 mod index;
 #[cfg(test)]
 mod snapshot;

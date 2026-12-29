@@ -261,6 +261,8 @@ impl Runtime {
         &self,
         run: RunId,
         image: RunImage,
+        journal_head: &[JournalEvent],
+        covered_digest: [u8; 32],
         behind: &[JournalEvent],
     ) -> RuntimeResult<crate::recovery::RuntimeRecoveryProduct> {
         let refused = |refusal: ImageRefusal| RuntimeError::Recovery {
@@ -272,7 +274,19 @@ impl Runtime {
                 found: image.run,
             }));
         }
-        let known = self.run_knowledge(run, &image.head)?;
+        let journal_head = read(HeadRows::default(), journal_head);
+        let known = self.run_knowledge(run, &journal_head)?;
+        if image.covers().rows_digest != covered_digest {
+            return Err(refused(ImageRefusal::Digest));
+        }
+        if image.last != image.rows.counts().summary().last_seq
+            || image.last.get() != image.replay.last_seq()
+            || image.last != image.head.read.last().ok_or_else(|| refused(ImageRefusal::Plan))?
+            || image.run != image.replay.run()
+            || image.run != image.rows.counts().summary().run
+        {
+            return Err(refused(ImageRefusal::Body { part: "inconsistent" }));
+        }
         let mut fold = RecoveryFold::from_image(&known, image).map_err(refused)?;
         for row in behind {
             fold.push(row);

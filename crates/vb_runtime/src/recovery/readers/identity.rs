@@ -19,6 +19,10 @@ impl RowsRead {
             .ok_or_else(|| cannot_resume("workflow_digest_missing_from_recovery_summary"))
     }
 
+    pub(crate) const fn last(self) -> Option<EventSeq> {
+        self.last
+    }
+
     pub(crate) fn next_seq(self) -> RuntimeResult<EventSeq> {
         self.last
             .ok_or_else(|| cannot_resume("recovery_events_missing"))?

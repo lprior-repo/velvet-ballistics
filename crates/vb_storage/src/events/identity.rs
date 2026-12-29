@@ -92,6 +92,17 @@ impl JournalEvent {
     }
 
     #[must_use]
+    pub const fn is_terminal(&self) -> bool {
+        matches!(
+            self,
+            Self::RunCancelled { .. }
+                | Self::RunKilled { .. }
+                | Self::RunFinished { .. }
+                | Self::RunFailedEvent { .. }
+        )
+    }
+
+    #[must_use]
     pub const fn record_kind(&self) -> RecordKind {
         match self {
             Self::RunContinuation { carrier: _ } => RecordKind::RunContinuation,

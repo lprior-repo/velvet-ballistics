@@ -18,10 +18,12 @@ fn servers_agree(case: Case) -> Check {
         let bytes = image.ok_or("no image at a pause")?.store()?;
         timed(kept.clock, || -> Check {
             let image = RunImage::load(&bytes)?;
-            let behind = &rows[stored.rows..];
-            let product = kept
+            let journal_head = &rows[..stored.rows];
+        let covered_digest = RunImage::rows_digest(journal_head)?;
+        let behind = &rows[stored.rows..];
+        let product = kept
                 .runtime
-                .recover_product_from_image(RUN, image, behind)?;
+                .recover_product_from_image(RUN, image, journal_head, covered_digest, behind)?;
             let RuntimeRecoveryProduct::Resumable(product) = product else {
                 return Err("not resumable".into());
             };

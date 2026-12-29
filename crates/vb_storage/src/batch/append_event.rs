@@ -42,6 +42,9 @@ impl<'j> JournalWriteBatch<'j> {
 
         let encoded_len = u64::try_from(value.len()).map_err(|_| JournalError::SequenceOverflow)?;
         let next_staged_bytes = self.staged_bytes_with(encoded_len)?;
+        if event.is_terminal() {
+            self.delete_checkpoints(event.run_id())?;
+        }
 
         self.journal
             .stage_recovery_index_ops(&mut self.inner, event)?;
@@ -135,6 +138,60 @@ mod append_event_accounting_tests {
                 batch.staged_event_bytes(),
                 batch.len(),
                 batch.is_aborted()
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn appending_terminal_event_deletes_checkpoints_in_same_batch() -> Result<(), String> {
+        let dir = tempfile::tempdir().map_err(|e| format!("tempdir failed: {e}"))?;
+        let journal =
+            FjallJournal::open(dir.path(), None).map_err(|e| format!("open failed: {e}"))?;
+        let run = RunId::new(83);
+        let other = RunId::new(84);
+        journal
+            .put_checkpoint(run, EventSeq::new(1), b"run")
+            .map_err(|e| format!("put run checkpoint failed: {e}"))?;
+        journal
+            .put_checkpoint(other, EventSeq::new(1), b"other")
+            .map_err(|e| format!("put other checkpoint failed: {e}"))?;
+        let event = JournalEvent::RunKilled {
+            run,
+            seq: EventSeq::new(0),
+            attempt: 1,
+        };
+        let mut batch = JournalWriteBatch::new(&journal);
+        batch
+            .append_event(&event)
+            .map_err(|e| format!("append terminal event failed: {e}"))?;
+        batch.commit().map_err(|e| format!("commit failed: {e}"))?;
+        if !journal
+            .checkpoints(run)
+            .map_err(|e| format!("read run checkpoints failed: {e}"))?
+            .is_empty()
+        {
+            return Err(String::from(
+                "terminal append left checkpoints for the finished run",
+            ));
+        }
+        if journal
+            .checkpoints(other)
+            .map_err(|e| format!("read other checkpoints failed: {e}"))?
+            != vec![(EventSeq::new(1), b"other".to_vec())]
+        {
+            return Err(String::from(
+                "terminal append changed another run's checkpoints",
+            ));
+        }
+        if journal
+            .events_for_run(run)
+            .map_err(|e| format!("read events failed: {e}"))?
+            .len()
+            != 1
+        {
+            return Err(String::from(
+                "terminal event was not committed with checkpoint deletion",
             ));
         }
         Ok(())

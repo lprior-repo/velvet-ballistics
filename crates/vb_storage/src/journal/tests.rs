@@ -5,7 +5,8 @@ use crate::{
 };
 use vb_core::{RunId, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 
-fn temp_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, FjallJournal)> {
+pub(super) fn temp_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, FjallJournal)>
+{
     let temp = tempfile::tempdir()?;
     let journal = FjallJournal::open(temp.path(), None)?;
     Ok((temp, journal))

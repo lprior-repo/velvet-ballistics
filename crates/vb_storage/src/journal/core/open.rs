@@ -3,8 +3,9 @@ use super::FjallJournal;
 use crate::{
     constants::{
         KEYSPACE_ARTIFACT_ACCEPTANCE, KEYSPACE_BLOB, KEYSPACE_COMPILED_IR, KEYSPACE_EMERGENCY_DENY,
-        KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS, KEYSPACE_INDEX_WORKFLOW, KEYSPACE_RUN_EVENT,
-        KEYSPACE_RUN_HEADER, KEYSPACE_RUN_INPUTS, KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
+        KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS, KEYSPACE_INDEX_WORKFLOW,
+        KEYSPACE_RUN_CHECKPOINT, KEYSPACE_RUN_EVENT, KEYSPACE_RUN_HEADER, KEYSPACE_RUN_INPUTS,
+        KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
     },
     error::JournalError,
     process_lock::ProcessLock,
@@ -53,6 +54,9 @@ impl FjallJournal {
         let run_snapshot = database.keyspace(KEYSPACE_RUN_SNAPSHOT, || {
             crate::types::keyspace_options_for(KeyspaceProfile::Cold)
         })?;
+        let run_checkpoint = database.keyspace(KEYSPACE_RUN_CHECKPOINT, || {
+            crate::types::keyspace_options_for(KeyspaceProfile::Cold)
+        })?;
         let blob = database.keyspace(KEYSPACE_BLOB, || {
             crate::types::keyspace_options_for(KeyspaceProfile::Blob)
         })?;
@@ -80,6 +84,7 @@ impl FjallJournal {
             run_inputs,
             events,
             run_snapshot,
+            run_checkpoint,
             blob,
             index_status,
             index_workflow,
@@ -100,13 +105,14 @@ impl FjallJournal {
     }
 
     #[must_use]
-    pub const fn declared_keyspaces() -> [&'static str; 12] {
+    pub const fn declared_keyspaces() -> [&'static str; 13] {
         [
             KEYSPACE_WORKFLOW_SOURCE,
             KEYSPACE_COMPILED_IR,
             KEYSPACE_RUN_HEADER,
             KEYSPACE_RUN_EVENT,
             KEYSPACE_RUN_SNAPSHOT,
+            KEYSPACE_RUN_CHECKPOINT,
             KEYSPACE_BLOB,
             KEYSPACE_INDEX_STATUS,
             KEYSPACE_INDEX_WORKFLOW,
