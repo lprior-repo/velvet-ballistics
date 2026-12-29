@@ -13,6 +13,7 @@ PROOFS = ROOT / 'verification/kani'
 DRIVER = Path(os.getenv('KANI_BIN', Path.home() / '.kani/kani-0.69.0/bin'))
 GUARDS = PROOFS / 'decision_guards.rs'
 RETRY = PROOFS / 'retry_composition.rs'
+CHECKPOINT = PROOFS / 'checkpoint_composition.rs'
 
 
 def check(condition, message):
@@ -22,7 +23,7 @@ def check(condition, message):
 
 def run(work, path, names, covers, *, mutant=False):
     args = [str(DRIVER / 'kani-driver'), '--output-format', 'terse']
-    if path.name == RETRY.name:
+    if path.name != GUARDS.name:
         for name in names:
             args.extend(['--harness', name])
     result = subprocess.run([*args, str(path)], cwd=work, stdout=subprocess.PIPE,
@@ -82,15 +83,30 @@ def plant_guards(work, rows):
     return proof
 
 
-def plant_retry(work):
-    proof, sources = copy_sources(work, RETRY)
-    for module, old, new in [('dispatch', 'attempt < cap\n', 'attempt <= cap\n'),
-                             ('shard', '\n    if run_attempt != current_run {', '\n    if false {')]:
+def plant_decisions(work, target, mutations):
+    proof, sources = copy_sources(work, target)
+    for module, old, new in mutations:
         path = sources[module]
         text = path.read_text()
-        check(text.count(old) == 1, f'{module} mutation site changed')
+        check(text.count(old) == 1, f'{module} mutation site changed: {old}')
         path.write_text(text.replace(old, new))
     return proof
+
+
+def plant_checkpoint(work):
+    return plant_decisions(work, CHECKPOINT, [
+        ('clock', 'next.saturating_add(256)', 'next.saturating_add(255)'),
+        ('clock', 'rows.saturating_sub(last) >= every', 'rows.saturating_sub(last) > every'),
+        ('fit', 'key == journal_last && same_digest\n', 'key == journal_last\n'),
+        ('choice', 'refused && clean\n', 'refused\n'),
+    ])
+
+
+def plant_retry(work):
+    return plant_decisions(work, RETRY, [
+        ('dispatch', 'attempt < cap\n', 'attempt <= cap\n'),
+        ('shard', '\n    if run_attempt != current_run {', '\n    if false {'),
+    ])
 
 
 def main():
@@ -103,9 +119,17 @@ def main():
     check(len(names) == len(guards) == 80, 'Missing or duplicate decision guards')
     retry = {'retry_successor_survives_journal_and_dispatch': 'dispatch and retry disagree',
              'redrive_invalidates_even_matching_attempt_one': 'run identity before action attempt'}
+    checkpoint = {
+        'checkpoint_turns_respect_sync': 'first durable slice',
+        'checkpoint_restarts_interval_only_after_save': 'first pause interval',
+        'checkpoint_selection_requires_matching_cut': 'prefix identity',
+        'checkpoint_retry_requires_clean_install_refusal': 'cleanup authority',
+    }
     (ROOT / 'target').mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=ROOT / 'target', prefix='decision-kani-') as directory:
         work = Path(directory)
+        run(work, CHECKPOINT, checkpoint, 3)
+        run(work, plant_checkpoint(work), checkpoint, 3, mutant=True)
         run(work, RETRY, retry, 3)
         run(work, plant_retry(work), retry, 3, mutant=True)
         run(work, GUARDS, names, 2)
