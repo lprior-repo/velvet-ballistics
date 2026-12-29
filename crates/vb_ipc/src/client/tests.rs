@@ -317,8 +317,8 @@ fn list_events_with_stats_uses_real_ipc_and_reports_drops_with_monotonic_sequenc
     };
     proptest::prop_assert!(dropped > 0, "small trace ring should report dropped events");
     proptest::prop_assert!(!events.is_empty(), "query should return retained events");
-    for pair in events.windows(2) {
-        proptest::prop_assert!(pair[0].sequence < pair[1].sequence);
+    for [earlier, later] in events.array_windows() {
+        proptest::prop_assert!(earlier.sequence < later.sequence);
     }
     Ok(())
 }

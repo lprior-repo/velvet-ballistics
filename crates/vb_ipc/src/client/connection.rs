@@ -229,7 +229,7 @@ mod query_compatibility {
             client.stream.shutdown(std::net::Shutdown::Write)?;
             let mut request = Vec::new();
             old.read_to_end(&mut request)?;
-            assert_eq!(
+            check_assert_eq!(
                 request,
                 [
                     84, 76, 66, 86, 1, 0, id, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0,
@@ -242,7 +242,7 @@ mod query_compatibility {
             ])?;
             drop(old);
             let result = client.recv_query_response(command, 9);
-            assert!(
+            check_condition!(
                 matches!(result, Err(IpcClientError::QueryRefused { command: refused }) if refused == command)
             );
         }

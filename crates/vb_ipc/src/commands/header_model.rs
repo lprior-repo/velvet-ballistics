@@ -23,14 +23,14 @@ fn header_model_replays_tlc_precedence() -> Result<(), Box<dyn std::error::Error
         let tag = tag.parse::<u16>()?;
         let faults = faults.parse::<u8>()?;
         let flags = flags.parse::<u16>()?;
-        assert!(seen.insert((tag, faults, flags)), "{row}");
+        check_condition!(seen.insert((tag, faults, flags)), "{row}");
         let command = IpcCommand::from_u16(tag)?;
         if name == "UnknownCommand" {
-            assert_eq!(command, IpcCommand::UnknownCommand(tag));
+            check_assert_eq!(command, IpcCommand::UnknownCommand(tag));
         } else {
-            assert_eq!(format!("{command:?}"), name);
+            check_assert_eq!(format!("{command:?}"), name);
         }
-        assert_eq!(CommandFlags::valid_mask(command), mask.parse::<u16>()?);
+        check_assert_eq!(CommandFlags::valid_mask(command), mask.parse::<u16>()?);
         let length = if faults & 8 == 0 { 7u32 } else { 8 };
         let correlation = 0x123456789abcdef0u64;
         let mut bytes = [0u8; 24];
@@ -63,11 +63,11 @@ fn header_model_replays_tlc_precedence() -> Result<(), Box<dyn std::error::Error
             _ => return Err(format!("unknown decode outcome: {row}").into()),
         };
         let actual = IpcFrameHeader::decode(&bytes, limit);
-        assert_eq!(actual, expected, "{row}");
+        check_assert_eq!(actual, expected, "{row}");
         if let Ok(header) = actual {
-            assert_eq!(header.encode()?, bytes, "{row}");
+            check_assert_eq!(header.encode()?, bytes, "{row}");
         }
     }
-    assert_eq!(seen.len(), 17 * 9 + 15 * 3);
+    check_assert_eq!(seen.len(), 17 * 9 + 15 * 3);
     Ok(())
 }
