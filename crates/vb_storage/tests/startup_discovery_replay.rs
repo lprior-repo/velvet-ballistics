@@ -85,7 +85,7 @@ fn build_live(journal: &FjallJournal, id: u64, steps: u64) -> TestResult {
     journal.put_run_header(&header(id))?;
     journal.append_strict(&accepted(id))?;
     journal.append_strict(&admission(id))?;
-    for seq in 2..2 + steps {
+    for seq in 2..steps.checked_add(2).ok_or("step sequence overflow")? {
         journal.append_strict(&step(id, seq, 1))?;
     }
     Ok(())
@@ -185,11 +185,16 @@ fn replay_row(kinds: &str, bad_key: &str, reported: &str, end: &str) -> TestResu
         NonZeroUsize::new(MAX_ROWS).ok_or("row limit must be nonzero")?,
         NonZeroUsize::new(BYTE_LIMIT).ok_or("byte limit must be nonzero")?,
         |found| {
-            let place = usize::try_from(found.run.get() - 1).unwrap_or(usize::MAX);
+            let index = found
+                .run
+                .get()
+                .checked_sub(1)
+                .ok_or_else(|| std::io::Error::other("unexpected zero run ID"))?;
+            let place = usize::try_from(index).unwrap_or(usize::MAX);
             if let Some(slot) = seen.get_mut(place) {
                 *slot = letter(&found.state);
             }
-            Ok::<(), JournalError>(())
+            Ok::<(), std::io::Error>(())
         },
     );
     let actual_end = match result {
