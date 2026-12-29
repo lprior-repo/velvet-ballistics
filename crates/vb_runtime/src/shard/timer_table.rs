@@ -168,3 +168,7 @@ pub(super) const fn may_set(has_timer: bool, used: usize, capacity: usize, place
 #[cfg(test)]
 #[path = "timer_table_tests.rs"]
 mod tests;
+
+#[cfg(all(test, not(kani)))]
+#[path = "timer_place_tests.rs"]
+mod place_tests;
