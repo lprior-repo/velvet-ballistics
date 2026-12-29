@@ -8,6 +8,8 @@ mod compat;
 mod policy;
 #[path = "wire_deserialize_run.rs"]
 mod run;
+#[path = "stable_ticket_gate.rs"]
+mod stable_ticket_gate;
 #[path = "wire_deserialize_step.rs"]
 mod step;
 #[path = "wire_deserialize_wait_ask.rs"]
@@ -111,19 +113,10 @@ fn decode_stable_tag_legacy_action_ticket<'payload>(
     envelope: &RecordEnvelope,
     payload: &'payload [u8],
 ) -> Option<Result<(JournalEvent, &'payload [u8]), JournalError>> {
-    let kind = RecordKind::from_id(envelope.record_kind)?;
-    if !matches!(
-        kind,
-        RecordKind::ActionAbandoned
-            | RecordKind::ActionScheduledTicket
-            | RecordKind::ActionCompletedEnvelope
-    ) {
-        return None;
-    }
     let Ok((tag, _)) = postcard::take_from_bytes::<u16>(payload) else {
         return None;
     };
-    if tag != kind.id() {
+    if !stable_ticket_gate::eligible(envelope.record_kind, tag) {
         return None;
     }
     let decoded = postcard::take_from_bytes::<StableTagLegacyActionEvent>(payload)
