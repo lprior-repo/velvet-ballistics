@@ -96,7 +96,8 @@ impl Runtime {
         ) {
             return Err(Reject::PrefixMismatch);
         }
-        let (head, tail) = rows.split_at(index + 1);
+        let cut = fit::boundary(index, rows.len()).ok_or(Reject::OutsideJournal)?;
+        let (head, tail) = rows.split_at_checked(cut).ok_or(Reject::OutsideJournal)?;
         let product = self
             .recover_product_from_image(run, image, head, covered.rows_digest, tail)
             .map_err(|_| Reject::Replay)?;
@@ -161,5 +162,53 @@ impl Runtime {
         report.shadow_match =
             candidate.map(|image| full.as_ref().is_ok_and(|reference| reference == &image));
         full
+    }
+
+    pub fn recover_stored_run_with_checkpoint(
+        &mut self,
+        run: RunId,
+        mode: CheckpointStartup,
+        report: &mut CheckpointReport,
+    ) -> RuntimeResult<()> {
+        *report = CheckpointReport::default();
+        if self.shard_for(run)?.knows_run(run) {
+            return Err(crate::RuntimeError::RunAlreadyExists);
+        }
+        let product = self.recover_stored_product_with_checkpoint(run, mode, report)?;
+        let attempt = self.install_stored_product(run, product);
+        if choice::retry_full(
+            matches!(mode, CheckpointStartup::On { .. }),
+            report.selected.is_some(),
+            matches!(attempt, Ok(Err(_))),
+            attempt.is_ok(),
+        ) {
+            report.rejected.push(CheckpointRejection::Install);
+            report.selected = None;
+            let full = self.recover_product_under(run, PolicyAuthority::Admission)?;
+            return self.install_stored_product(run, full)?;
+        }
+        attempt?
+    }
+
+    // Only a clean refusal can be retried. A cleanup failure must propagate
+    // immediately rather than installing a second command over partial state.
+    fn install_stored_product(
+        &mut self,
+        run: RunId,
+        product: crate::recovery::RuntimeRecoveryProduct,
+    ) -> RuntimeResult<RuntimeResult<()>> {
+        let crate::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
+            return Ok(Err(Self::rejected_recovery_product_error(product)));
+        };
+        let command = match self.recover_command(*product, PolicyAuthority::Admission) {
+            Ok(command) => command,
+            Err(error) => return Ok(Err(error)),
+        };
+        let shard = self.shard_for_mut(run)?;
+        let recovered = shard.handle_recover(command);
+        if recovered.is_err() {
+            shard.forget_refused_run(run)?;
+        }
+        Ok(recovered)
     }
 }

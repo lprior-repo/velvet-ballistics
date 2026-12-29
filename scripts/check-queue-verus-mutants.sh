@@ -520,6 +520,14 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     'None => previous,
     }' 'None => None,
     }' 'the last body value is lost'
+kernel_mutant checkpoint_fit vb_runtime/src/runtime/checkpoint_startup/fit.rs \
+    '    same_run && key == covered && key == journal_last && same_digest' '    same_run && key == covered && key == journal_last' 'accept a different past'
+kernel_mutant checkpoint_fit vb_runtime/src/runtime/checkpoint_startup/fit.rs \
+    'index.checked_add(1)' 'Some(index)' 'replay the last covered row twice'
+kernel_mutant checkpoint_choice vb_runtime/src/runtime/checkpoint_startup/choice.rs \
+    '    enabled && !shadow && selected' '    enabled && selected' 'make shadow authoritative'
+kernel_mutant checkpoint_choice vb_runtime/src/runtime/checkpoint_startup/choice.rs \
+    '    on && selected && refused && clean' '    on && selected && refused' 'retry after failed cleanup'
 kernel_mutant scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
     'last.checked_add(1) == Some(seq)' 'last.wrapping_add(1) == seq' 'wrap a scalar sequence at MAX'
 kernel_mutant scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
@@ -1196,6 +1204,11 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_tab
     'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
 caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'digest == Some(image.digest)' 'true' checked_candidate 'trust the image digest'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'cuts(rows, entries).into_iter().rev()' 'cuts(rows, entries).into_iter()' select_checkpoint 'try the oldest first'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'shadow, candidate.is_some()' 'false, candidate.is_some()' recover_stored_product_with_checkpoint 'ignore shadow mode'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'matches!(attempt, Ok(Err(_)))' 'true' recover_stored_run_with_checkpoint 'retry after successful install'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'shard.forget_refused_run(run)?;' 'let _ = shard.forget_refused_run(run);' install_stored_product 'ignore a failed cleanup'
 caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'event.run_id() == self.run_id' 'true' \
     validate_sequence 'allow another run into scalar replay'
 caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'prefix_barrier::after_row(self.admission_prefix_closed, header)' 'prefix_barrier::after_row(false, header)' \

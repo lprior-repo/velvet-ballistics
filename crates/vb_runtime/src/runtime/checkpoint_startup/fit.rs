@@ -13,3 +13,15 @@ pub(super) fn fits(
 ) -> bool {
     same_run && key == covered && key == journal_last && same_digest
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(cut => ensures
+    index < len ==> cut == Some((index + 1) as usize),
+    index >= len ==> cut.is_none(),
+))]
+pub(super) fn boundary(index: usize, len: usize) -> Option<usize> {
+    if index < len {
+        index.checked_add(1)
+    } else {
+        None
+    }
+}
