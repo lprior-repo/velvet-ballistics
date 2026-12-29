@@ -682,6 +682,12 @@ INVARIANT PrefixReceipts
 INVARIANT HandlerAuthority
 CFG
 
+check_model RepeatActionOrder 30 23 velvet_ballistics/tests/fixtures/repeat_action_order.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS NoPhantomCall RealLoop Completes
+PROPERTY Progress
+CFG
+
 check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Agree
@@ -1227,6 +1233,10 @@ check_mutant ReplayHistory TraceOrder "repeat first lane" '/s\[3\] = "s\[\]" ->/
 check_mutant ReplayHistory RearmAuthority "rearm without owner" 's/"PS" -> Refuse/"PS" -> [x EXCEPT !.marks = "PP"]/'
 check_mutant ReplayHistory PrefixReceipts "charge the unresolved wait" 's/tick = 3 -> x/tick = 3 -> Go(3)/'
 check_mutant ReplayHistory HandlerAuthority "leak abandoned reservation" 's/!.flight = @-1/!.flight = @/'
+check_mutant RepeatActionOrder NoPhantomCall 'a success with no check start permits another call' \
+    's/IF settled \/\\ ~crossed THEN/IF settled \/\\ ~crossed \/\\ ~forged THEN/'
+check_mutant RepeatActionOrder RealLoop 'a real back edge never rearms the action' \
+    's/crossed\x27 = TRUE/crossed\x27 = FALSE/'
 check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
     's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
 check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \
