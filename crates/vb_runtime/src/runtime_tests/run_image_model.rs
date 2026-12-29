@@ -16,11 +16,11 @@ impl Probe {
         self.head.push(row);
         self.digest.push(row)?;
         self.count += 1;
-        assert_eq!(
+        check_assert_eq!(
             self.head.read.workflow()?,
             source.known.recovered.workflow.digest()
         );
-        assert_eq!(self.head.read.last(), Some(row.seq()));
+        check_assert_eq!(self.head.read.last(), Some(row.seq()));
         self.check_binding(&source.rows[..self.count])?;
         let admission = self.head.admissions.admission();
         let origin = match &admission {
@@ -44,13 +44,13 @@ impl Probe {
 
     fn check_binding(&self, rows: &[J]) -> Check {
         let digest = RunImage::rows_digest(rows)?;
-        assert_eq!(postcard::to_allocvec(&self.digest)?, digest);
-        assert_ne!(digest, [0; 32]);
+        check_assert_eq!(postcard::to_allocvec(&self.digest)?, digest);
+        check_assert_ne!(digest, [0; 32]);
         // Each prior row must still matter after the latest append.
         for position in 0..rows.len() {
             let mut shorter = rows.to_vec();
             shorter.remove(position);
-            assert_ne!(RunImage::rows_digest(&shorter)?, digest);
+            check_assert_ne!(RunImage::rows_digest(&shorter)?, digest);
         }
         Ok(())
     }
@@ -61,11 +61,11 @@ impl Probe {
             .at(|| source.world.runtime.image_of_rows(RUN, rows))?
             .ok_or("missing image at successful step")?;
         let cover = image.covers();
-        assert_eq!(cover.run, RUN);
-        assert_eq!(Some(cover.last), self.head.read.last());
-        assert_eq!(cover.rows_digest, RunImage::rows_digest(rows)?);
-        assert_eq!(image.head, self.head);
-        assert_eq!(image.digest, self.digest);
+        check_assert_eq!(cover.run, RUN);
+        check_assert_eq!(Some(cover.last), self.head.read.last());
+        check_assert_eq!(cover.rows_digest, RunImage::rows_digest(rows)?);
+        check_assert_eq!(image.head, self.head);
+        check_assert_eq!(image.digest, self.digest);
         let bytes = image.store()?;
         self.stored = Some((image, bytes));
         Ok(self.count.to_string())
@@ -89,7 +89,7 @@ impl Probe {
         }
         Ok(match RunImage::load(&bytes) {
             Ok(loaded) => {
-                assert_eq!(loaded, original);
+                check_assert_eq!(loaded, original);
                 "Loaded"
             }
             Err(ImageRefusal::Body { part: "body" }) => "Body",
@@ -111,7 +111,7 @@ fn run_image_paths_match_tlc() -> Check {
             .ok_or("missing wait")?,
     )?;
     let rows = include_str!("../../tests/fixtures/checkpoint/run_image.rows");
-    assert_eq!(rows.lines().count(), 22);
+    check_assert_eq!(rows.lines().count(), 22);
     let paths = tlc_paths::replay(
         rows,
         || Ok(Probe::default()),
@@ -124,6 +124,6 @@ fn run_image_paths_match_tlc() -> Check {
             Ok((probe, observed))
         },
     )?;
-    assert_eq!(paths, 10);
+    check_assert_eq!(paths, 10);
     Ok(())
 }

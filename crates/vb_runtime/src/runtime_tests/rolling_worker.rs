@@ -53,7 +53,7 @@ fn rolling_images(live: &World, run: RunId, base: usize, saved: usize) -> Check 
             timed(live.clock, || live.runtime.image_of_rows(run, prefix))?.ok_or("gate pause")?;
         expected.push((image.covers().last, image.store()?));
     }
-    assert_eq!(
+    check_assert_eq!(
         live.db.checkpoints(run)?,
         expected,
         "run {run:?} saved {saved}"
@@ -75,12 +75,12 @@ fn rolling_turn(
                 .get(slot.checked_sub(1).ok_or("zero read")?)
                 .ok_or("slot")?;
             let size = live.db.events_for_run_full(run)?.len();
-            assert_eq!(outcome, CheckpointTurn::Replayed(u64::try_from(size)?));
+            check_assert_eq!(outcome, CheckpointTurn::Replayed(u64::try_from(size)?));
             rolling_grow(live, run)?;
-            assert_eq!(live.db.events_for_run_full(run)?.len(), size + 1);
+            check_assert_eq!(live.db.events_for_run_full(run)?.len(), size + 1);
         }
-        "Store" if (1..=3).contains(&slot) => assert_eq!(outcome, CheckpointTurn::Stored),
-        "Idle" if slot == 0 => assert_eq!(outcome, CheckpointTurn::Idle),
+        "Store" if (1..=3).contains(&slot) => check_assert_eq!(outcome, CheckpointTurn::Stored),
+        "Idle" if slot == 0 => check_assert_eq!(outcome, CheckpointTurn::Idle),
         _ => return Err("unknown worker action".into()),
     }
     Ok(())
@@ -101,14 +101,14 @@ fn worker_round_robin_replays_rolling_turns() -> Check {
             return Err("rolling row".into());
         };
         turns += 1;
-        assert_eq!(turn.parse::<usize>()?, turns);
+        check_assert_eq!(turn.parse::<usize>()?, turns);
         rolling_turn(&mut live, &mut worker, runs, action, slot.parse()?)?;
         for ((run, size), saved) in runs.into_iter().zip(base).zip([a, b, c]) {
             rolling_images(&live, run, size, saved.parse()?)?;
         }
     }
-    assert_eq!(turns, 21);
-    assert_eq!((worker.oversized(), worker.failures()), (0, 0));
+    check_assert_eq!(turns, 21);
+    check_assert_eq!((worker.oversized(), worker.failures()), (0, 0));
     replay_rolling_pressure()?;
     Ok(())
 }
@@ -122,7 +122,7 @@ fn pressure_world() -> Check<(World, [RunId; 3])> {
         for _ in initial..target {
             rolling_grow(&mut live, run)?;
         }
-        assert_eq!(live.db.events_for_run_full(run)?.len(), target);
+        check_assert_eq!(live.db.events_for_run_full(run)?.len(), target);
     }
     Ok((live, runs))
 }
@@ -145,9 +145,9 @@ fn pressure_row(
         rolling_grow(live, runs[0])?;
     }
     for run in runs {
-        assert!(live.db.checkpoints(run)?.is_empty());
+        check_condition!(live.db.checkpoints(run)?.is_empty());
     }
-    assert_eq!(worker.failures(), 0);
+    check_assert_eq!(worker.failures(), 0);
     let head = live.db.events_for_run_full(runs[0])?.len();
     Ok(format!(
         "{turn}|{action}|{count}|{}|{head}",
@@ -159,13 +159,13 @@ fn replay_rolling_pressure() -> Check {
     let (mut live, runs) = pressure_world()?;
     let mut worker = CheckpointWorker::new(2, 1);
     let rows = include_str!("fixtures/rolling_pressure.rows");
-    assert_eq!(rows.lines().count(), 15);
+    check_assert_eq!(rows.lines().count(), 15);
     for (index, expected) in rows.lines().enumerate() {
-        assert_eq!(
+        check_assert_eq!(
             pressure_row(&mut worker, &mut live, runs, index + 1)?,
             expected
         );
     }
-    assert_eq!((worker.oversized(), worker.failures()), (4, 0));
+    check_assert_eq!((worker.oversized(), worker.failures()), (4, 0));
     Ok(())
 }
