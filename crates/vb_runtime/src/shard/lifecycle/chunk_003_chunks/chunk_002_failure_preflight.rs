@@ -68,14 +68,26 @@ fn preflight_retry_outcome(
         return Ok(None);
     };
     validate_retry_apply(state, ticket.step)?;
-    Ok(Some(ActionFailurePreflight {
+    Ok(Some(retry_now_preflight(
+        ticket,
+        next_attempt,
+        policy.base_delay_ms,
+    )))
+}
+
+fn retry_now_preflight(
+    ticket: ActionTicket,
+    next_attempt: u16,
+    delay_ms: u64,
+) -> ActionFailurePreflight {
+    ActionFailurePreflight {
         ticket,
         outcome: ActionFailureOutcome::RetryNow,
         next_attempt,
-        delay_ms: policy.base_delay_ms,
+        delay_ms,
         handler_pc: None,
         error_slot: None,
-    }))
+    }
 }
 
 fn validate_retry_attempt(ticket: ActionTicket, max: u16) -> RuntimeResult<()> {

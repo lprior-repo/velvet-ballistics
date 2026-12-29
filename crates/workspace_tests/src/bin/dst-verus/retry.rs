@@ -149,14 +149,25 @@ pub(super) fn check(caller: &Path, proof: &str) -> Check {
                 return Ok(None);
             };
             validate_retry_apply(state, ticket.step)?;
-            Ok(Some(ActionFailurePreflight {
+            Ok(Some(retry_now_preflight(
+                ticket,
+                next_attempt,
+                policy.base_delay_ms,
+            )))
+        }),
+    )?;
+    body(
+        &preflight,
+        "retry_now_preflight",
+        parse_quote!({
+            ActionFailurePreflight {
                 ticket,
                 outcome: ActionFailureOutcome::RetryNow,
                 next_attempt,
-                delay_ms: policy.base_delay_ms,
+                delay_ms,
                 handler_pc: None,
                 error_slot: None,
-            }))
+            }
         }),
     )?;
     body(
