@@ -259,3 +259,27 @@ fn gate_15_accepts_do_nop_do_sequence() {
     );
     assert_eq!(validate_gate_15_determinism_proof(&parts), Ok(()));
 }
+
+#[test]
+fn gate_12_reports_the_first_repeated_pair_through_contract_validation() {
+    use vb_core::capability::Capability;
+    let parts = make_parts(vec![do_node(0, 7, 0), finish_node(1, 0)], 1);
+    for (names, first_index, duplicate_index) in [
+        (["a", "a", "b"], 0, 1),
+        (["a", "b", "a"], 0, 2),
+        (["a", "b", "b"], 1, 2),
+        (["a", "a", "a"], 0, 1),
+    ] {
+        let mut contract = make_contract(7);
+        contract.required_capabilities = Box::new(names.map(|s| Capability::new(Box::from(s), contract.id)));
+        assert_eq!(
+            validate_gate_12_action_contract_completeness(&parts, &[contract]),
+            Err(ValidationError::CapabilityDuplicate {
+                action_id: 7,
+                first_index,
+                duplicate_index,
+                name: names[first_index].to_owned(),
+            })
+        );
+    }
+}

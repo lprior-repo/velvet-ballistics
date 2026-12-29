@@ -229,3 +229,21 @@ fn workflow_doc_has_field_consistent() {
     assert!(!doc.has_field("missing"));
     std::mem::forget(doc);
 }
+
+#[kani::proof]
+// The header is the only varying part of the valid single-finish document.
+// The 20-byte version and all trigger names fit the existing comparison bound.
+#[kani::unwind(32)]
+fn header_decision_is_deterministic() {
+    let token = version();
+    let kind = trigger();
+    let mapping = [(kind.to_owned(), FieldValue::Empty)];
+    let validate = || crate::schema::validate_header(Some(token), Some(&mapping));
+    let result = validate();
+    assert_eq!(result, validate());
+    assert_eq!(
+        result.is_ok(),
+        token == VERSION && matches!(kind, "manual" | "webhook")
+    );
+    std::mem::forget(mapping);
+}

@@ -85,7 +85,22 @@ fn validate_capability_name(
     capability_index: usize,
     name: &str,
 ) -> ValidationResult<()> {
-    let len = name.len();
+    validate_capability_length(action_id, capability_index, name.len())?;
+    if !is_capability_name_grammar_valid(name) {
+        return Err(ValidationError::CapabilityNameInvalid {
+            action_id: usize::from(action_id.get()),
+            capability_index,
+            name: name.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_capability_length(
+    action_id: ActionId,
+    capability_index: usize,
+    len: usize,
+) -> ValidationResult<()> {
     if len == 0 {
         return Err(ValidationError::CapabilityNameEmpty {
             action_id: usize::from(action_id.get()),
@@ -98,13 +113,6 @@ fn validate_capability_name(
             capability_index,
             len,
             max: MAX_CAPABILITY_NAME_BYTES,
-        });
-    }
-    if !is_capability_name_grammar_valid(name) {
-        return Err(ValidationError::CapabilityNameInvalid {
-            action_id: usize::from(action_id.get()),
-            capability_index,
-            name: name.to_owned(),
         });
     }
     Ok(())
@@ -121,7 +129,7 @@ fn is_capability_name_grammar_valid(name: &str) -> bool {
         == Some(false)
 }
 
-fn validate_no_duplicate_capability_requirements(
+pub(crate) fn validate_no_duplicate_capability_requirements(
     contract: &ActionContract,
 ) -> ValidationResult<()> {
     contract

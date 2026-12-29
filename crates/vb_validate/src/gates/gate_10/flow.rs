@@ -2,7 +2,6 @@
 
 use super::{Limits, ensure_below};
 use crate::ValidationResult;
-use vb_core::ids::{SlotIdx, StepIdx};
 use vb_core::workflow::{BranchContinuation, CompiledNodeKind, ExprBranch, SlotBranch};
 
 pub(super) fn check_flow(
@@ -19,16 +18,6 @@ pub(super) fn check_flow(
             branches,
             otherwise,
         } => check_slot_branches(node_index, branches, otherwise, limits),
-        CompiledNodeKind::ForEachStart {
-            input,
-            item_slot,
-            body,
-            done,
-            ..
-        } => check_for_each(node_index, input, item_slot, body, done, limits),
-        CompiledNodeKind::TogetherStart { branches, join } => {
-            check_together(node_index, branches, join, limits)
-        }
         _ => Ok(()),
     }
 }
@@ -99,66 +88,4 @@ fn check_otherwise(
         ),
         None => Ok(()),
     }
-}
-
-fn check_for_each(
-    node_index: usize,
-    input: &SlotIdx,
-    item_slot: &SlotIdx,
-    body: &StepIdx,
-    done: &StepIdx,
-    limits: Limits,
-) -> ValidationResult<()> {
-    ensure_below(
-        node_index,
-        input.as_usize(),
-        limits.slots,
-        format_args!("ForEachStart input slot"),
-        "slot_count",
-    )?;
-    ensure_below(
-        node_index,
-        item_slot.as_usize(),
-        limits.slots,
-        format_args!("ForEachStart item_slot"),
-        "slot_count",
-    )?;
-    ensure_below(
-        node_index,
-        body.as_usize(),
-        limits.nodes,
-        format_args!("ForEachStart body step"),
-        "node_count",
-    )?;
-    ensure_below(
-        node_index,
-        done.as_usize(),
-        limits.nodes,
-        format_args!("ForEachStart done step"),
-        "node_count",
-    )
-}
-
-fn check_together(
-    node_index: usize,
-    branches: &[StepIdx],
-    join: &StepIdx,
-    limits: Limits,
-) -> ValidationResult<()> {
-    for (branch_index, branch) in branches.iter().enumerate() {
-        ensure_below(
-            node_index,
-            branch.as_usize(),
-            limits.nodes,
-            format_args!("TogetherStart branch {branch_index} step"),
-            "node_count",
-        )?;
-    }
-    ensure_below(
-        node_index,
-        join.as_usize(),
-        limits.nodes,
-        format_args!("TogetherStart join step"),
-        "node_count",
-    )
 }

@@ -25,13 +25,6 @@ pub(super) fn check_values(
             format_args!("SetConst value index"),
             "const_count",
         ),
-        CompiledNodeKind::ReduceStart { initial, .. } => ensure_below(
-            node_index,
-            initial.as_usize(),
-            limits.consts,
-            format_args!("ReduceStart initial const index"),
-            "const_count",
-        ),
         CompiledNodeKind::EvalExpr { expr } => ensure_below(
             node_index,
             expr.as_usize(),
@@ -66,6 +59,10 @@ fn check_do(
         format_args!("Do input slot"),
         "slot_count",
     )?;
+    check_action_id(node_index, *action)
+}
+
+pub(crate) fn check_action_id(node_index: usize, action: ActionId) -> ValidationResult<()> {
     if action.get() == u16::MAX {
         return Err(ValidationError::NodeKindConstraintViolation {
             node_index,

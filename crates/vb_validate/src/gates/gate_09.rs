@@ -7,7 +7,7 @@ use vb_core::workflow::{CompiledNode, CompiledNodeKind, ExprOp, ExprProgram, Wor
 pub fn validate_gate_09_slot_references(parts: &WorkflowParts) -> ValidationResult<()> {
     let slot_count = usize::from(parts.slot_count);
     for (node_index, node) in parts.nodes.iter().enumerate() {
-        validate_node_slots(node, node_index, slot_count)?;
+        validate_node_slots(node, node_index, slot_count).map_err(ValidationError::from)?;
     }
     for (expr_index, expr) in parts.expressions.iter().enumerate() {
         validate_expr_slots(expr, expr_index, slot_count)?;
@@ -24,11 +24,41 @@ pub fn validate_gate_09_slot_references(parts: &WorkflowParts) -> ValidationResu
     Ok(())
 }
 
-fn validate_node_slots(
+pub(crate) enum NodeSlotError {
+    SlotReferenceOutOfRange {
+        slot: usize,
+        slot_count: usize,
+        node_index: usize,
+    },
+    Unsupported {
+        node_index: usize,
+    },
+}
+impl From<NodeSlotError> for ValidationError {
+    fn from(error: NodeSlotError) -> Self {
+        match error {
+            NodeSlotError::SlotReferenceOutOfRange {
+                slot,
+                slot_count,
+                node_index,
+            } => Self::SlotReferenceOutOfRange {
+                slot,
+                slot_count,
+                context: format!("node {node_index}"),
+            },
+            NodeSlotError::Unsupported { node_index } => Self::NodeKindConstraintViolation {
+                node_index,
+                detail: "unsupported node kind".to_string(),
+            },
+        }
+    }
+}
+
+pub(crate) fn validate_node_slots(
     node: &CompiledNode,
     node_index: usize,
     slot_count: usize,
-) -> ValidationResult<()> {
+) -> Result<(), NodeSlotError> {
     if let Some(output) = node.output.slot() {
         check_slot(output, node_index, slot_count)?;
     }
@@ -163,10 +193,7 @@ fn validate_node_slots(
         }
         CompiledNodeKind::Jump { .. } => {}
         _ => {
-            return Err(ValidationError::NodeKindConstraintViolation {
-                node_index,
-                detail: "unsupported node kind".to_string(),
-            });
+            return Err(NodeSlotError::Unsupported { node_index });
         }
     }
     Ok(())
@@ -192,12 +219,12 @@ fn validate_expr_slots(
     Ok(())
 }
 
-fn check_slot(slot: SlotIdx, node_index: usize, slot_count: usize) -> ValidationResult<()> {
+fn check_slot(slot: SlotIdx, node_index: usize, slot_count: usize) -> Result<(), NodeSlotError> {
     if slot.as_usize() >= slot_count {
-        return Err(ValidationError::SlotReferenceOutOfRange {
+        return Err(NodeSlotError::SlotReferenceOutOfRange {
             slot: slot.as_usize(),
             slot_count,
-            context: format!("node {node_index}"),
+            node_index,
         });
     }
     Ok(())
