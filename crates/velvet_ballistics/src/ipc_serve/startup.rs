@@ -11,8 +11,7 @@ mod startup_policy;
 mod startup_waiting;
 pub(super) use startup_waiting::{StoredRun, WAITING_RUN_LIMIT, WaitingRuns};
 
-/// The most encoded bytes that one stored run may have to be resumed. There is no
-/// limit for all runs together, because they are read one by one.
+/// Per-run encoded byte limit. Startup reads one run at a time.
 const RUN_ENCODED_BYTE_LIMIT: usize = 67_108_864;
 
 /// A run left in the journal exactly as it is because it cannot be resumed.
@@ -37,6 +36,7 @@ impl SetAsideRun {
 
 #[derive(Default)]
 pub(super) struct StartupReport {
+    pub(super) checkpoints: checkpoints::Checkpoints,
     pub(super) available_names: AvailableNames,
     pub(super) set_aside: Vec<SetAsideRun>,
     pub(super) expired: Vec<RunId>,
@@ -65,8 +65,7 @@ pub(super) struct Recovery<'a> {
     pub(super) names: &'a mut AvailableNames,
 }
 
-/// What one pass over the store found. A run that is over is in no list: nothing is left
-/// to do for it.
+/// One scan of the store, excluding finished runs.
 pub(super) struct StoredRuns {
     /// The durability policy for new submissions over the socket: that of the runs which
     /// are still live, or else of the others, and strict when they differ. A stored run
@@ -124,12 +123,25 @@ fn shared_policy(
     }
 }
 
+#[cfg(test)]
 pub(super) fn recover_stored_runs(
     service: &IpcJournalService,
     runtime: &mut vb_runtime::runtime::Runtime,
     stored: StoredRuns,
 ) -> Result<StartupReport, RuntimeError> {
-    let mut report = StartupReport::default();
+    recover_configured(service, runtime, stored, Default::default())
+}
+
+pub(super) fn recover_configured(
+    service: &IpcJournalService,
+    runtime: &mut vb_runtime::runtime::Runtime,
+    stored: StoredRuns,
+    config: crate::checkpoint_config::CheckpointConfig,
+) -> Result<StartupReport, RuntimeError> {
+    let mut report = StartupReport {
+        checkpoints: checkpoints::Checkpoints::new(config),
+        ..StartupReport::default()
+    };
     let mut names = AvailableNames::default();
     let mut recovery = Recovery {
         service,
@@ -178,14 +190,13 @@ impl Recovery<'_> {
         Ok(())
     }
 
-    /// Recovers one run and settles whatever that comes to. An error means that
-    /// the store or the engine is unusable, whichever run is asked for.
+    /// Only a store or engine failure stops recovery of other runs.
     pub(super) fn recover_one(
         &mut self,
         stored: StoredRun,
         report: &mut StartupReport,
     ) -> Result<(), RuntimeError> {
-        let result = self.try_recover(stored);
+        let result = self.try_recover(stored, &mut report.checkpoints);
         // What the run wrote is durable before the next run needs the queue.
         self.service.flush_startup_journal()?;
         let can_wait = report.waiting.len() < WAITING_RUN_LIMIT;
@@ -211,7 +222,11 @@ impl Recovery<'_> {
         Ok(())
     }
 
-    fn try_recover(&mut self, stored: StoredRun) -> Result<(), RuntimeError> {
+    fn try_recover(
+        &mut self,
+        stored: StoredRun,
+        checkpoints: &mut checkpoints::Checkpoints,
+    ) -> Result<(), RuntimeError> {
         if !self.runtime.has_place_for(stored.run)? {
             return Err(RuntimeError::ActiveRunCapacityExceeded {
                 capacity: self.runtime.occupancy().runs,
@@ -221,7 +236,7 @@ impl Recovery<'_> {
             let journal = Arc::clone(&self.service.journal);
             self.names.install_stored(self.runtime, journal, artifact);
         }
-        self.runtime.recover_stored_run(stored.run)
+        checkpoints.recover(self.runtime, stored.run)
     }
 
     /// Tries to give one waiting run a place. The serve loop calls this every turn.
