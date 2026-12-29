@@ -120,7 +120,7 @@ fn replay(row: &str) -> TestResult {
         }
     );
     drop(session);
-    let journal = vb_storage::FjallJournal::open(&dir.path().join("db"), None)?;
+    let journal = vb_storage::FjallJournal::open(dir.path().join("db"), None)?;
     let events = journal.events_for_run_full(RUN)?;
     let cancelled = events
         .iter()

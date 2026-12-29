@@ -524,7 +524,8 @@ fn seed_expired_pending_run(service: &IpcJournalService, run: RunId) -> TestResu
             _ => None,
         })
         .ok_or("pending run must have a budget origin")?;
-    let (admission, tail) = history.split_at(origin + 1);
+    let (admission, tail) =
+        history.split_at(origin.checked_add(1).ok_or("budget origin overflow")?);
     let inputs = source.journal.run_inputs(run)?.ok_or("missing inputs")?;
     let header = source.journal.run_header(run)?.ok_or("missing header")?;
     service

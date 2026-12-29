@@ -79,7 +79,7 @@ fn pending_action(session: &mut RestartSession, run: RunId) -> TestResult<(Actio
         &session.service.journal,
         &workflow,
         vb_core::RuntimePolicy::Strict,
-        &*contracts,
+        &contracts,
     )?;
     session
         .runtime
@@ -264,7 +264,15 @@ fn replay_result(
     let mut outcome = "None";
     for (index, event) in suffix.iter().enumerate() {
         check_assert_eq!(event.run_id(), run);
-        check_assert_eq!(event.seq().get(), u64::try_from(prefix.len() + index)?);
+        check_assert_eq!(
+            event.seq().get(),
+            u64::try_from(
+                prefix
+                    .len()
+                    .checked_add(index)
+                    .ok_or("effect sequence overflow")?
+            )?
+        );
         let effect = observed
             .get_mut(index)
             .ok_or("unexpected extra durable effect")?;

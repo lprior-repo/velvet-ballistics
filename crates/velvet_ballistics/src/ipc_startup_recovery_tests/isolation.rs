@@ -6,7 +6,9 @@ use vb_storage::{EventSeq, JournalEvent, RecordKind};
 fn next_seq(service: &IpcJournalService, run: RunId) -> TestResult<EventSeq> {
     let events = service.journal.events_for_run_full(run)?;
     let last = events.last().ok_or("a seeded run has rows")?.seq().get();
-    Ok(EventSeq::new(last + 1))
+    Ok(EventSeq::new(
+        last.checked_add(1).ok_or("event sequence overflow")?,
+    ))
 }
 
 fn start(
@@ -206,7 +208,7 @@ fn restamp(
     for (index, event) in history.iter_mut().enumerate() {
         if let JournalEvent::RunBudgetOriginEvent { started_millis, .. } = event {
             *started_millis = started;
-            origin = Some(index + 1);
+            origin = Some(index.checked_add(1).ok_or("budget origin overflow")?);
         }
     }
     let (admission, tail) = history.split_at(origin.ok_or("a run has a budget origin")?);

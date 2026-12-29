@@ -7,12 +7,14 @@ use vb_storage::{EventSeq, JournalEvent};
 /// The rows of a sound seeded run with its header, and the rows that make it too long.
 const ROW_LIMIT: usize = 16;
 
-const fn run(id: u64) -> RunId {
-    RunId::new(600 + id)
+fn run(id: u64) -> TestResult<RunId> {
+    Ok(RunId::new(
+        id.checked_add(600).ok_or("startup run id overflow")?,
+    ))
 }
 
 fn store_run(service: &IpcJournalService, id: u64, kind: char) -> TestResult {
-    let run = run(id);
+    let run = run(id)?;
     match kind {
         'L' => drop(seed_startup_run(service, run, true)?),
         'O' => drop(seed_startup_run(service, run, false)?),
@@ -27,7 +29,8 @@ fn store_run(service: &IpcJournalService, id: u64, kind: char) -> TestResult {
                     .journal
                     .inject_raw_event(run, EventSeq::new(1), kind, &[0; 40])?;
             } else {
-                let rows: Vec<_> = (first..first + 16).map(|seq| step(run, seq)).collect();
+                let end = first.checked_add(16).ok_or("step sequence overflow")?;
+                let rows: Vec<_> = (first..end).map(|seq| step(run, seq)).collect();
                 service.journal.append_strict_batch(&rows)?;
             }
         }
@@ -49,15 +52,16 @@ fn step(run: RunId, seq: u64) -> JournalEvent {
 fn start_until(service: &IpcJournalService, settled: Option<u64>) -> TestResult<String> {
     let mut stored = startup::find_stored_runs(&service.journal, ROW_LIMIT)?;
     if let Some(settled) = settled {
-        stored.keep_until(run(settled));
+        stored.keep_until(run(settled)?);
     }
     let mut runtime = one_place(service, stored.policy)?;
     let report = startup::recover_stored_runs(service, &mut runtime, stored)?;
     let mut held = String::new();
     for id in 1..=2 {
-        let active = runtime.lookup_pending_action_ticket(run(id), 0).is_some();
-        let waits = report.waiting.first() == Some(run(id));
-        let aside = report.set_aside.iter().any(|left| left.run == run(id));
+        let target = run(id)?;
+        let active = runtime.lookup_pending_action_ticket(target, 0).is_some();
+        let waits = report.waiting.first() == Some(target);
+        let aside = report.set_aside.iter().any(|left| left.run == target);
         held.push(match (active, waits, aside) {
             (true, false, false) => 'a',
             (false, true, false) => 'w',
