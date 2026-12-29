@@ -24,6 +24,7 @@ DelayedRetry	Tick
 DeliverySettlement	Deliver
 DriveBudget	Consume
 DriveCommit	Drive
+DroppedCommand	Step
 EmergencyDeny	Answer
 EmptyPage	Advance
 EmptyTerminal	Commit

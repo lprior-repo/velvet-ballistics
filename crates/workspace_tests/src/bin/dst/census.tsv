@@ -1,4 +1,4 @@
-name:fmt	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	38	80590e9a6f667ef0
+name:fmt	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	38	f532d455f3057c40
 name:expecting	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	2	ff98f4e59d68adac
 name:write_fraction	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	1	dac0a540975be2fc
 vb_runtime/error/	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	11	70e5d184b5fe082f
@@ -46,7 +46,7 @@ vb_runtime/engine/helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_driv
 vb_runtime/journal/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	65f4eb31c5e34649
 vb_runtime/manual_gate/	bound	GateLifecycle	runtime::tests::scenarios::gate_lifecycle_model::gate_lifecycle_model_replays_tlc_decisions	-	7	94086115403788ec
 vb_runtime/quota/	bound	SharedQuota	quota::quota_model::quota_model_replays_tlc_ledger	-	1	1ce928ab1ad498c3
-vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	18	13948b0c7817e9a3
+vb_runtime/primitives/collect/	bound	CollectDrive	engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	-	19	4943f5e95b99277c
 vb_runtime/primitives/reduce	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	8	36fe39d2ef04038b
 vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	4	be4f4d5fdfecfdb4
 vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
@@ -74,7 +74,7 @@ vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::con
 vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	9	c51855c70400487a
 vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	2	9e62530fd5cd305a
 vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	12	354ae3a5e4dda183
-vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	5	3a63c5c42bb99c14
+vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	8bf244be37e3eea2
 vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	5	8dfb2f0c1fc95e0d
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
@@ -113,8 +113,8 @@ vb_runtime/shard/lifecycle/timer_resolution.rs::Shard::fail_	unmeasured	Terminal
 vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::retire_failed_run	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	9990585991784369
 vb_runtime/shard/impl_parts/chunk_001/dispatch_delivery.rs	unmeasured	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	2	e289519af7661d9d
 vb_runtime/shard/impl_parts/chunk_001/dispatch_gates.rs::Shard::deliver_bound_gate_decision	unmeasured	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	1	e301564b5b57440f
-vb_runtime/trace.rs::TraceRing::record_dropped_command	unmeasured	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	2	b4caae42497c1b49
-vb_runtime/trace.rs::TraceRing::take_dropped_command	unmeasured	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	1	ece220a4ae62d522
+vb_runtime/trace.rs::TraceRing::record_dropped_command	unmeasured	DroppedCommand	trace::dropped_model::replay_dropped_command	-	2	b4caae42497c1b49
+vb_runtime/trace.rs::TraceRing::take_dropped_command	unmeasured	DroppedCommand	trace::dropped_model::replay_dropped_command	-	1	ece220a4ae62d522
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::tick_inner	unmeasured	TickTurns	runtime::tests::scenarios::tick_turns::tick_turns_replay_every_tlc_tick_on_a_real_shard	-	1	1ca757efd840a6e1
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::serve_	unmeasured	TickTurns	runtime::tests::scenarios::tick_turns::tick_turns_replay_every_tlc_tick_on_a_real_shard	-	2	6ba59b1cc7c98ef7
 vb_runtime/shard/impl_parts/chunk_002.rs::Shard::drain_queued_commands	unmeasured	ShutdownDrain	runtime::shutdown_tests::failure_tests::drain_model::shutdown_drain_replays_every_tlc_ending	-	1	ff68b603eee5c320
@@ -939,3 +939,11 @@ vb_storage/recovery/types/replay/resolution.rs::record	unmeasured	InvocationRepl
 velvet_ballistics/ipc_serve/diagnostics.rs	unmeasured	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	4	2c8d5b75df2b29b7
 velvet_ballistics/ipc_serve.rs::drain_service	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	bb4ed82fac168118
 vb_core/replay/mod.rs::record_together_progress	unmeasured	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6da2bdceadff2d4a
+velvet_ballistics/replay/pristine_resume/cleanup.rs::shutdown	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	711356dbcbd345e1
+velvet_ballistics/replay/pristine_resume/cleanup.rs::close_journal	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	853821bacf6ac7bb
+velvet_ballistics/ipc_serve/launch.rs::Session::poll	uncovered	-	-	The service turn replay does not drive the enclosing session poll.	1	bfbbea68e971908b
+velvet_ballistics/ipc_serve/launch.rs::Session::resume_waiting	uncovered	-	-	The checkpoint server replay calls waiting recovery without the session wrapper.	1	974d989fba371f4b
+velvet_ballistics/ipc_serve/launch.rs::maintain	uncovered	-	-	The rolling worker test drives turns directly, not CLI worker maintenance.	1	d17d78ca2b3fd54a
+velvet_ballistics/ipc_serve/launch.rs::recover	uncovered	-	-	The startup replay does not exercise session initialization.	1	e80a4e11b3be4790
+velvet_ballistics/replay/pristine_resume.rs::install_secrets	uncovered	-	-	The pristine replay calls recovery directly after secret installation would occur.	1	394a7294906ad00e
+vb_runtime/trace.rs::TraceRing::restore_pending	uncovered	-	-	IPC dispatch does not replay FIFO restoration after per-run trace draining.	1	058e8a46a2ab8067
