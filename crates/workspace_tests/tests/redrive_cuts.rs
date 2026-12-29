@@ -246,3 +246,5 @@ mod support {
 }
 #[path = "redrive_cuts/invocations.rs"]
 mod invocations;
+#[path = "redrive_cuts/operator.rs"]
+mod operator;
