@@ -49,6 +49,11 @@ impl<'a> StepReferenceResolver<'a> {
             let Some(prefix) = reference.get(..index) else {
                 continue;
             };
+            // A qualified name must bind inside its namespace. Never retry
+            // its bare root as an unrelated output or local binding.
+            if matches!(prefix, "$input" | "$vars" | "$secrets" | "$step" | "$steps") {
+                break;
+            }
             if let Ok(slot) = self.resolve_direct(prefix) {
                 let start = index
                     .checked_add(1)
