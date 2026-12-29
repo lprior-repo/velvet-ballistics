@@ -56,6 +56,45 @@ mod tests {
     use super::*;
 
     #[test]
+    fn attempted_prefix_does_not_charge_another_interval() {
+        let mut progress = Progress::default();
+        progress.oversized(200);
+        progress.started(300);
+        assert!(progress.ready(455, 255));
+    }
+
+    #[test]
+    fn stale_publication_cannot_shorten_oversize_backoff() {
+        let mut progress = Progress::default();
+        progress.published(100);
+        progress.oversized(200);
+        progress.published(50);
+        assert_eq!(progress.saved, 100);
+        assert!(!progress.ready(456, 257));
+        assert!(progress.ready(457, 257));
+    }
+
+    #[test]
+    fn wide_interval_after_duplicate_attempt_keeps_exact_boundary() {
+        let mut progress = Progress::default();
+        let interval = 1_u64 << 32;
+        progress.published(interval);
+        progress.oversized(u64::from(u32::MAX));
+        progress.started(interval);
+        progress.started(interval);
+        assert!(progress.ready(1_u64 << 33, interval));
+    }
+
+    #[test]
+    fn maximum_interval_fits_only_before_the_first_nonzero_cut() {
+        let mut progress = Progress::default();
+        assert!(progress.ready(u64::MAX, u64::MAX));
+        progress.oversized(10);
+        progress.published(8);
+        assert!(!progress.ready(u64::MAX, u64::MAX));
+    }
+
+    #[test]
     fn stale_updates_preserve_each_watermark_at_the_last_interval() {
         let mut progress = Progress::default();
         progress.started(u64::MAX - 1);
