@@ -86,7 +86,10 @@ impl IpcServer {
     fn evict_idle_clients(&mut self, now: Instant) {
         let mut expired = ArrayVec::<usize, MAX_CLIENTS>::new();
         for (&token, client) in &self.clients {
-            if now.saturating_duration_since(client.last_activity) >= self.idle_timeout
+            // After Shutdown no read will consume a hang-up. Retain only
+            // pending replies, including a backpressured shutdown ACK.
+            let retired = self.shutdown_requested && client.write_buffer.is_empty();
+            if (retired || now.saturating_duration_since(client.last_activity) >= self.idle_timeout)
                 && expired.try_push(token).is_err()
             {
                 break;

@@ -199,6 +199,9 @@ fn shutdown_poll_waits_until_pending_acknowledgement_is_written()
         }
     }
     proptest::prop_assert!(blocked, "establish real outgoing socket backpressure");
+    let leaving = UnixStream::connect(&path)?;
+    poll(&mut server, &mut runtime, 1)?;
+    proptest::prop_assert_eq!(server.client_count(), 2);
     let shutdown = IpcFrameHeader::new(IpcCommand::Shutdown, 0, 88, 0);
     client.write_all(&shutdown.encode()?)?;
     proptest::prop_assert!(server.poll_once(&mut runtime, Some(Duration::from_millis(1)))?);
@@ -209,6 +212,15 @@ fn shutdown_poll_waits_until_pending_acknowledgement_is_written()
             .ok_or_else(|| proptest::test_runner::TestCaseError::fail("connection retained"))?
             .write_buffer
             .is_empty()
+    );
+    drop(leaving);
+    for _ in 0..3 {
+        proptest::prop_assert!(server.poll_once(&mut runtime, Some(Duration::from_millis(5)))?);
+    }
+    proptest::prop_assert_eq!(
+        server.client_count(),
+        1,
+        "hung-up peer retained while ACK blocked"
     );
     let mut discarded = vec![0; filled];
     client.read_exact(&mut discarded)?;
@@ -301,5 +313,38 @@ fn bind_reclaims_stale_socket_and_preserves_active_listener()
         "expected BindFailed"
     );
     drop(server);
+    Ok(())
+}
+
+#[test]
+fn vb180_refused_shutdown_names_request_without_stopping() -> TestResult {
+    for offset in [8, 10, 4] {
+        let path = temp_socket_path("vb180-refused");
+        let mut server = IpcServer::bind(&path)?;
+        let mut runtime = runtime()?;
+        let mut client = UnixStream::connect(&path)?;
+        let correlation = 0xfedc_ba98_7654_3210;
+        let mut request = IpcFrameHeader::new(IpcCommand::Shutdown, 0, correlation, 0).encode()?;
+        *request
+            .get_mut(offset)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("header"))? = 0xff;
+        client.write_all(&request)?;
+        poll(&mut server, &mut runtime, 3)?;
+        let (header, reply) = response(&mut client)?;
+        // Only v1 defines the layout. Other versions must remain anonymous.
+        let expected = if offset == 4 {
+            (IpcCommand::Health, 0)
+        } else {
+            (IpcCommand::Shutdown, correlation)
+        };
+        proptest::prop_assert_eq!((header.command, header.correlation), expected);
+        proptest::prop_assert!(
+            matches!(reply, IpcResponse::FrameError { .. }),
+            "not a frame refusal"
+        );
+        proptest::prop_assert!(!server.shutdown_acknowledged());
+        proptest::prop_assert_eq!(server.client_count(), 0);
+        std::fs::remove_file(path)?;
+    }
     Ok(())
 }
