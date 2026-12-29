@@ -14,7 +14,9 @@ pub fn validate_evidence_reference_bytes(
     evidence_reference_from_text(text)
 }
 
-pub(crate) fn parse_evidence_reference(text: &str) -> Result<EvidenceReference, BoundaryInventoryError> {
+pub(crate) fn parse_evidence_reference(
+    text: &str,
+) -> Result<EvidenceReference, BoundaryInventoryError> {
     evidence_reference_from_text(text)
 }
 

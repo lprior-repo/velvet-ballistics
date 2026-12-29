@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use super::inventory::BoundaryInventory;
-use super::record::{BoundaryRecord, BoundaryRecordParts, FieldState};
+use super::record::{BoundaryRecord, BoundaryRecordParts};
 use super::types::{BoundaryClass, BoundaryInventoryError, FreshnessMarker, ReviewStatus};
 use super::validation::parse_evidence_reference;
 
