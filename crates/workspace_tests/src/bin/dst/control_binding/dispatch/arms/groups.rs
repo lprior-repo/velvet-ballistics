@@ -148,8 +148,10 @@ fn classify(classifier: &ImplItemFn, mut handlers: Cases) -> Result<Cases, Strin
 mod tests {
     use super::*;
 
-    fn checked(source: &str) -> Result<Cases, String> {
-        let file = syn::parse_file(source).expect("valid mutant syntax");
+    // Parse and lookup failures must not count as rejected route mutations.
+    fn checked(source: &str) -> Result<Result<Cases, String>, String> {
+        let file =
+            syn::parse_file(source).map_err(|error| format!("invalid mutant syntax: {error}"))?;
         for item in &file.items {
             let syn::Item::Impl(block) = item else {
                 continue;
@@ -158,21 +160,21 @@ mod tests {
                 if let syn::ImplItem::Fn(method) = item
                     && method.sig.ident == "dispatch_command"
                 {
-                    return super::super::cases(&file, method, "dispatch_command");
+                    return Ok(super::super::cases(&file, method, "dispatch_command"));
                 }
             }
         }
-        panic!("missing dispatch_command");
+        Err("missing dispatch_command".into())
     }
 
     #[test]
-    fn both_hops_preserve_routes_and_payloads() {
+    fn both_hops_preserve_routes_and_payloads() -> Result<(), String> {
         let root = crate::runner::root().join("crates/vb_runtime");
         let source =
             std::fs::read_to_string(root.join("src/shard/impl_parts/chunk_001/dispatch.rs"))
-                .expect("production dispatch");
+                .map_err(|error| format!("production dispatch: {error}"))?;
         let fixture = std::fs::read_to_string(root.join("tests/fixtures/shard_dispatch.tsv"))
-            .expect("TLC routes");
+            .map_err(|error| format!("TLC routes: {error}"))?;
         let expected: Cases = fixture
             .lines()
             .filter_map(|line| {
@@ -180,7 +182,12 @@ mod tests {
                 Some((fields.next()?.into(), vec![fields.next()?.into()]))
             })
             .collect();
-        assert_eq!(checked(&source), Ok(expected.clone()));
+        let actual = checked(&source)??;
+        if actual != expected {
+            return Err(format!(
+                "production routes {actual:?} differ from TLC {expected:?}"
+            ));
+        }
         for (from, to) in [
             ("IpcCancel { .. } =>", "IpcCancel { .. } if true =>"),
             ("IpcCancel { .. } =>", "_ =>"),
@@ -201,12 +208,13 @@ mod tests {
             ("dispatch_ipc_delivery(cmd)", "dispatch_activation(cmd)"),
         ] {
             let mutant = source.replacen(from, to, 1);
-            assert_ne!(mutant, source, "stale mutation {from}");
-            assert_ne!(
-                checked(&mutant).as_ref().ok(),
-                Some(&expected),
-                "escaped {to}"
-            );
+            if mutant == source {
+                return Err(format!("stale mutation {from}"));
+            }
+            if checked(&mutant)?.as_ref().ok() == Some(&expected) {
+                return Err(format!("escaped {to}"));
+            }
         }
+        Ok(())
     }
 }

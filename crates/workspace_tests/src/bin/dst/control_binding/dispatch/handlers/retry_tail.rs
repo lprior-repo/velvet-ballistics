@@ -68,37 +68,41 @@ fn retry_tail_preserves_budget_capture_and_rejects_rebinding() -> Result<(), Str
             (TAIL.to_owned(), checked(&parse(second)?)?),
         ]);
         link(&mut methods)?;
-        Ok(methods[CALLER].controls.clone())
+        Ok(methods
+            .get(CALLER)
+            .ok_or("missing linked caller")?
+            .controls
+            .clone())
     };
     let expected = compose(caller, tail)?;
-    assert_eq!(
-        expected,
-        "as_ref__append_retryable_action_failure__try__if__var_budget_exceeded__then__fail_command_run_on_journal_budget__return__end__finish_action_failure"
-    );
+    if expected
+        != "as_ref__append_retryable_action_failure__try__if__var_budget_exceeded__then__fail_command_run_on_journal_budget__return__end__finish_action_failure"
+    {
+        return Err(format!("unexpected retry controls: {expected}"));
+    }
     let wrong_run = caller.replace("(run,", "(other,");
-    assert_eq!(
-        compose(&wrong_run, tail).unwrap_err(),
-        "unbound retry tail delegation"
-    );
     let owned = tail.replace("&ActionFailurePreflight", "ActionFailurePreflight");
-    assert_eq!(
-        compose(caller, &owned).unwrap_err(),
-        "unbound retry tail inputs"
-    );
     let twice = caller.replace(
         "self.commit",
         "self.commit_retryable_action_failure(run, &preflight, code)?; self.commit",
     );
-    assert_eq!(
-        compose(&twice, tail).unwrap_err(),
-        "ambiguous retry tail call"
-    );
+    for (actual, reason) in [
+        (compose(&wrong_run, tail), "unbound retry tail delegation"),
+        (compose(caller, &owned), "unbound retry tail inputs"),
+        (compose(&twice, tail), "ambiguous retry tail call"),
+    ] {
+        if actual != Err(reason.into()) {
+            return Err(format!("expected {reason}, got {actual:?}"));
+        }
+    }
     for changed in [
         tail.replace("run, preflight,", "run, &preflight,"),
         tail.replace("retry_timer.as_ref()", "other.as_ref()"),
         tail.replace("if budget_exceeded", "if false"),
     ] {
-        assert_ne!(compose(caller, &changed)?, expected);
+        if compose(caller, &changed)? == expected {
+            return Err(format!("escaped retry mutation: {changed}"));
+        }
     }
     Ok(())
 }
