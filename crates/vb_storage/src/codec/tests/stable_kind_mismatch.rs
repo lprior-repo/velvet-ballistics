@@ -128,10 +128,26 @@ fn action_ticket_kinds_have_pinned_wire_payloads() -> crate::test_assertions::Te
         (RecordKind::ActionCompletedEnvelope, completed),
     ] {
         let actual = postcard::to_allocvec(&event)?;
+        let expected = match kind {
+            RecordKind::ActionAbandoned => &[
+                32, 250, 3, 5, 7, 12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ][..],
+            RecordKind::ActionScheduledTicket => &[
+                34, 250, 3, 5, 7, 12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ][..],
+            RecordKind::ActionCompletedEnvelope => &[
+                35, 250, 3, 5, 7, 12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            ][..],
+            _ => unreachable!(),
+        };
         check_assert_eq!(kind.id(), event.record_kind().id());
-        let (decoded, remainder) = postcard::take_from_bytes::<JournalEvent>(&actual)?;
-        check_assert_eq!(decoded.record_kind().id(), kind.id());
-        check_assert_eq!(remainder, &[] as &[u8]);
+        check_assert_eq!(actual.as_slice(), expected);
     }
     Ok(())
 }
