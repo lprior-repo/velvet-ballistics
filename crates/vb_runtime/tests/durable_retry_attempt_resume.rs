@@ -3,6 +3,10 @@
 //! Drives a two-action run through every history of the TLA+ module
 //! RetryAttemptRecovery: operator retries and a crash between any two writes.
 
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::path::Path;
 use std::sync::Arc;
@@ -185,15 +189,15 @@ impl Process {
 }
 
 fn two_actions() -> TestResult<CompiledWorkflow> {
-    let action = |step: u16| {
+    let action = |step: u16, next: u16| {
         node(
             StepIdx::new(step),
             CompiledNodeKind::Do {
                 action: ActionId::new(0),
                 input: SlotIdx::new(step),
             },
-            Some(SlotIdx::new(step + 1)),
-            Some(StepIdx::new(step + 1)),
+            Some(SlotIdx::new(next)),
+            Some(StepIdx::new(next)),
         )
     };
     let finish = CompiledNodeKind::Finish {
@@ -205,8 +209,8 @@ fn two_actions() -> TestResult<CompiledWorkflow> {
         name: Box::from("retry-attempt-resume"),
         digest: WorkflowDigest::from_bytes([0; 32]),
         nodes: Box::from([
-            action(0),
-            action(1),
+            action(0, 1),
+            action(1, 2),
             node(StepIdx::new(2), finish, None, None),
         ]),
         expressions: Box::from([]),
@@ -245,13 +249,19 @@ fn action_contract() -> TestResult<ActionContract> {
 }
 
 /// The writes of a history in the letters of the model.
+fn step_number(step: StepIdx) -> u32 {
+    u32::from(step.get()).saturating_add(1)
+}
+
 fn letters(events: &[JournalEvent]) -> Vec<String> {
     events
         .iter()
         .filter_map(|event| match event {
-            JournalEvent::ActionScheduledTicket { ticket, .. } => {
-                Some(format!("D{}@{}", ticket.step.get() + 1, ticket.run_attempt))
-            }
+            JournalEvent::ActionScheduledTicket { ticket, .. } => Some(format!(
+                "D{}@{}",
+                step_number(ticket.step),
+                ticket.run_attempt
+            )),
             JournalEvent::ActionCompletedEnvelope { .. } => Some("C".into()),
             JournalEvent::RunFailedEvent { .. } => Some("F".into()),
             JournalEvent::RetryCheckpoint { .. } => Some("K".into()),
@@ -266,15 +276,18 @@ fn is_write(letter: &str) -> bool {
 
 /// Writes this process commits before it dies, or no limit if it lives on.
 fn writes_before_crash(rest: &[&str]) -> usize {
-    let end = rest.iter().position(|letter| ["X", "R"].contains(letter));
-    match end {
-        // A failure and its checkpoint are one write.
-        Some(end) if rest[end] == "X" => rest[..end]
-            .iter()
-            .filter(|l| is_write(l) && **l != "K")
-            .count(),
-        _ => usize::MAX,
+    let mut writes = 0_usize;
+    for &letter in rest {
+        match letter {
+            "X" => return writes,
+            "R" => break,
+            // A failure and its checkpoint are one write.
+            "K" => (),
+            _ if is_write(letter) => writes = writes.saturating_add(1),
+            _ => (),
+        }
     }
+    usize::MAX
 }
 
 struct Replayed {
@@ -315,7 +328,7 @@ impl Replayed {
             "K" => Ok(()),
             "X" => self.crash(path.get(..index).ok_or("index")?),
             "R" => {
-                let after = path.get(index + 1..).ok_or("index")?;
+                let after = rest.get(1..).ok_or("index")?;
                 let process = self.reopen()?;
                 refuse_terminal(process)?;
                 process.retry()?;
@@ -339,7 +352,13 @@ impl Replayed {
             let value = SlotValue::I64(42);
             let encoded_len = u32::try_from(postcard::to_allocvec(&value)?.len())?;
             let output = ActionOutputReady {
-                output_slot: SlotIdx::new(ticket.step.get() + 1),
+                output_slot: SlotIdx::new(
+                    ticket
+                        .step
+                        .get()
+                        .checked_add(1)
+                        .ok_or("output slot overflow")?,
+                ),
                 value,
                 taint: Taint::Clean,
                 encoded_len,
@@ -363,7 +382,7 @@ impl Replayed {
         let process = self.process()?;
         let ticket = process.pending().ok_or("nothing was dispatched")?;
         let state = process.runtime.inspect_run_state(RUN)?;
-        let found = format!("D{}@{}", state.frame.pc().get() + 1, state.run_attempt);
+        let found = format!("D{}@{}", step_number(state.frame.pc()), state.run_attempt);
         if found != letter || ticket.run_attempt != state.run_attempt.get() {
             return Err(format!("dispatched {found}, expected {letter}").into());
         }
@@ -395,7 +414,7 @@ impl Replayed {
         let sign = if pending.is_some() { '+' } else { '-' };
         let found = format!(
             "V{}@{}{sign}",
-            state.frame.pc().get() + 1,
+            step_number(state.frame.pc()),
             state.run_attempt
         );
         if found != letter {
@@ -452,10 +471,10 @@ fn replay(row: &str) -> TestResult {
         .writes
         .store(writes_before_crash(&path), Ordering::SeqCst);
     replayed.tick(writes_before_crash(&path) != usize::MAX)?;
-    for index in 0..path.len() {
+    for (index, number) in (1..=path.len()).enumerate() {
         replayed
             .apply(&path, index)
-            .map_err(|error| format!("letter {}: {error}", index + 1))?;
+            .map_err(|error| format!("letter {number}: {error}"))?;
     }
     replayed.finish(&path, phase)
 }
