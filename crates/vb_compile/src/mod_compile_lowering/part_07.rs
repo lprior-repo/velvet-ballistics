@@ -146,6 +146,8 @@ pub struct SlotCompiler {
     pub(super) secret_requirements:
         Vec<vb_core::workflow::source_metadata::CompiledSecretRequirement>,
     pub(super) resource_contract: ResourceContract,
+    pub(super) numeric_literals: std::collections::HashMap<Box<str>, SlotIdx>,
+    pub(super) source_literals: bool,
 }
 
 impl Default for SlotCompiler {
@@ -163,6 +165,8 @@ impl Default for SlotCompiler {
             input_slots: Vec::new(),
             secret_requirements: Vec::new(),
             resource_contract: ResourceContract::DEFAULT,
+            numeric_literals: std::collections::HashMap::new(),
+            source_literals: false,
         }
     }
 }

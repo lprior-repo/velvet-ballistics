@@ -1,0 +1,8 @@
+checkpoint_due-due fn(u64[rows], u64[last], u64[every], bool[paused]) -> bool[((paused && (every > 0)) && ((last + every) <= rows))]
+checkpoint_due-end fn(u64[next], u64[synced]) -> u64[(if (synced <= (next + 256)) { synced } else { (next + 256) })]
+progress-high_water fn(u64[left], u64[right]) -> u64[(if (left > right) { left } else { right })]
+progress-interval_base fn(Self[{ s, l, a }]) -> u64[(if (s > l) { s } else { l })]
+progress-oversized fn(&strg <self: Self[{ s, l, a }]>, u64[rows]) -> (); [self: Self[{ s, (if (rows > l) { rows } else { l }), a }]]
+progress-published fn(&strg <self: Self[{ s, l, a }]>, u64[rows]) -> (); [self: Self[{ (if (rows > s) { rows } else { s }), l, a }]]
+progress-ready fn(Self[{ s, l, a }], u64[rows], u64[every]) -> bool[((((rows > a) && (every > 0)) && ((s + every) <= rows)) && ((l + every) <= rows))]
+progress-started fn(&strg <self: Self[{ s, l, a }]>, u64[rows]) -> (); [self: Self[{ s, l, (if (rows > a) { rows } else { a }) }]]

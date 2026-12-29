@@ -12,14 +12,19 @@ commands:
   compile    <workflow.yaml> --emit <ir|yaml|postcard> --out <file>
   run        <workflow.yaml> --input-bin <file> --durability <mode> [--db <path>] [--emit text|yaml|postcard]
   run-compiled <workflow.vbir> --input-bin <file> --durability <mode> [--db <path>] [--emit text|yaml|postcard]
-  ipc-serve  --socket <path> --db <path>
+  ipc-serve  --socket <path> --db <path> [--checkpoint-mode shadow|on] [--checkpoint-every-rows <n>] [--checkpoint-max-bytes <1..1048576>]
+             Off by default. Mode alone uses 4096 rows. A positive interval alone
+             selects shadow. Zero rows disables reads and writes even with a mode.
+             Shadow compares with full replay. On uses a valid checkpoint.
+             The byte cap defaults to 1048576 and does not enable checkpoints.
   inspect    <run_id> --db <path> [--emit text|yaml|postcard]
   events     <run_id> --db <path> [--emit text|yaml|postcard]
   replay     <run_id> --db <path> [--emit text|yaml|postcard]
   trace      <run_id> --db <path> [--emit text|yaml|postcard]
   retry      <run_id> [--step <u16>] [--from-start] --db <path> [--emit text|yaml|postcard]
   resume     <run_id> --db <path> [--emit text|yaml|postcard]
-  cancel     <run_id> --db <path> [--reason <text>] [--emit text|yaml|postcard]
+  cancel     <run_id> --db <path> [--socket <path>] [--reason <text>] [--emit text|yaml|postcard]
+  kill       <run_id> --db <path> [--emit text|yaml|postcard]
   action     <list|inspect <action_name>> [--registry <registered|empty|uninitialized>] [--emit text|yaml|postcard]
   bench-run  <workflow.yaml> [--emit text|yaml|postcard]
   doctor     [--db <path>] [--emit text|yaml|postcard]

@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::{File, OpenOptions, hard_link, remove_file, symlink_metadata};
+use std::fs::{File, hard_link, remove_file, symlink_metadata};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
@@ -126,22 +126,67 @@ fn is_blocked_root(path: &Path) -> bool {
 
 fn write_json_line_to_new_file(path: &Path, value: &Value) -> Result<(), DeliverSinkError> {
     validate_new_file_path(path)?;
-    let temp_path = temporary_path(path)?;
-    write_json_line_to_temp_file(&temp_path, value)?;
-    persist_temp_file(&temp_path, path)
+    // A legacy stage has no ownership marker. Never reclaim an arbitrary
+    // sibling (even a dangling symlink) based solely on its spelling.
+    match symlink_metadata(temporary_path(path)?) {
+        Ok(_) => return Err(DeliverSinkError::ExistingFile),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(to_io_error(error)),
+    }
+    let parent = path.parent().ok_or(DeliverSinkError::MissingParent)?;
+    #[cfg(target_os = "linux")]
+    if publish_anonymous(parent, path, value)? {
+        return Ok(());
+    }
+    publish_named(parent, path, value)
 }
 
-fn write_json_line_to_temp_file(path: &Path, value: &Value) -> Result<(), DeliverSinkError> {
-    let mut file = create_new_file(path)?;
-    let write_result = write_json_line_to_writer(&mut file, value)
-        .and_then(|()| file.sync_all().map_err(to_io_error));
-    match write_result {
-        Ok(()) => Ok(()),
-        Err(write_error) => match remove_file(path).map_err(to_io_error) {
-            Ok(()) => Err(write_error),
-            Err(cleanup_error) => Err(cleanup_error),
+fn write_stage(file: &mut File, value: &Value) -> Result<(), DeliverSinkError> {
+    write_json_line_to_writer(&mut *file, value)?;
+    file.sync_all().map_err(to_io_error)
+}
+
+// The kernel reclaims an unpublished inode on last close, even on SIGKILL.
+#[cfg(target_os = "linux")]
+fn anonymous_stage(parent: &Path) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags, open};
+    let flags = OFlags::TMPFILE | OFlags::WRONLY | OFlags::CLOEXEC;
+    Ok(open(parent, flags, Mode::RUSR | Mode::WUSR)?.into())
+}
+
+#[cfg(target_os = "linux")]
+fn publish_anonymous(parent: &Path, path: &Path, value: &Value) -> Result<bool, DeliverSinkError> {
+    use rustix::fs::{AtFlags, CWD, linkat};
+    use rustix::io::Errno;
+    let mut file = match anonymous_stage(parent) {
+        Ok(file) => file,
+        Err(error) => match Errno::from_io_error(&error) {
+            Some(Errno::OPNOTSUPP | Errno::ISDIR | Errno::NOENT | Errno::INVAL) => {
+                return Ok(false);
+            }
+            _ => return Err(to_io_error(error)),
         },
+    };
+    write_stage(&mut file, value)?;
+    match linkat(&file, "", CWD, path, AtFlags::EMPTY_PATH) {
+        Ok(()) => Ok(true),
+        Err(Errno::EXIST) => Err(DeliverSinkError::ExistingFile),
+        // Older kernels may not permit unprivileged AT_EMPTY_PATH.
+        Err(Errno::PERM | Errno::NOENT | Errno::INVAL | Errno::OPNOTSUPP) => Ok(false),
+        Err(error) => Err(to_io_error(error.into())),
     }
+}
+
+// On filesystems without anonymous publication, random exclusive siblings
+// prevent an interrupted delivery from reserving the destination forever.
+fn publish_named(parent: &Path, path: &Path, value: &Value) -> Result<(), DeliverSinkError> {
+    let mut stage = tempfile::Builder::new()
+        .prefix(".vb-deliver-")
+        .tempfile_in(parent)
+        .map_err(to_io_error)?;
+    write_stage(stage.as_file_mut(), value)?;
+    let (_file, owned) = stage.keep().map_err(|error| to_io_error(error.error))?;
+    persist_temp_file(&owned, path)
 }
 
 fn persist_temp_file(temp_path: &Path, path: &Path) -> Result<(), DeliverSinkError> {
@@ -178,17 +223,6 @@ fn temporary_path(path: &Path) -> Result<PathBuf, DeliverSinkError> {
         .into();
     }
     Ok(parent.join(temp_name))
-}
-
-fn create_new_file(path: &Path) -> Result<File, DeliverSinkError> {
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)
-        .map_err(|error| match error.kind() {
-            io::ErrorKind::AlreadyExists => DeliverSinkError::ExistingFile,
-            kind => DeliverSinkError::Io(kind),
-        })
 }
 
 fn write_json_line_to_writer<W: Write>(

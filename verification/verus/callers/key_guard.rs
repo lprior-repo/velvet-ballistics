@@ -125,7 +125,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
                 run: RunId::new(run_val),
             })
         }
-        KeyPrefix::RunEvent | KeyPrefix::RunSnapshot => {
+        KeyPrefix::RunEvent | KeyPrefix::RunSnapshot | KeyPrefix::RunCheckpoint => {
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 1..9)?);
             if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
@@ -138,7 +138,8 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
             let seq = EventSeq::new(seq_val);
             match prefix {
                 KeyPrefix::RunEvent => Ok(StorageKey::RunEvent { run, seq }),
-                _ => Ok(StorageKey::RunSnapshot { run, seq }),
+                KeyPrefix::RunSnapshot => Ok(StorageKey::RunSnapshot { run, seq }),
+                _ => Ok(StorageKey::RunCheckpoint { run, seq }),
             }
         }
         KeyPrefix::IndexStatus => {

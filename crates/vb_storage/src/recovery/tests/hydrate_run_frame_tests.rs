@@ -108,3 +108,12 @@ fn snapshot_with_slots(
 
 include!("hydrate_a.rs");
 include!("hydrate_b.rs");
+
+#[path = "tail_replay.rs"]
+mod tail_replay;
+
+#[path = "hydration_accounting_model.rs"]
+mod hydration_accounting_model;
+
+#[path = "hydration_envelope_model.rs"]
+mod hydration_envelope_model;

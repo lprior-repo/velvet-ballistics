@@ -13,6 +13,9 @@ use crate::admission::RunAdmission;
 use crate::primitives::collect::{CollectStates, CollectStatesCheckpointV1};
 use crate::shard::types::RunState;
 
+mod admission_owner;
+mod image_identity;
+mod retry_guard;
 #[path = "run_checkpoint/support.rs"]
 mod support;
 
@@ -170,13 +173,16 @@ fn validate_admission(
     run_id: RunId,
     artifact_digest: WorkflowDigest,
 ) -> Result<(), RunCheckpointV1Error> {
-    if admission.run_id() != run_id {
-        return Err(RunCheckpointV1Error::AdmissionRunMismatch);
+    use admission_owner::Owner;
+    match admission_owner::bind(
+        admission.run_id().get(),
+        run_id.get(),
+        admission.artifact_digest() == artifact_digest,
+    ) {
+        Owner::ForeignRun => Err(RunCheckpointV1Error::AdmissionRunMismatch),
+        Owner::ForeignArtifact => Err(RunCheckpointV1Error::ArtifactIdentityMismatch),
+        Owner::Bound => Ok(()),
     }
-    if admission.artifact_digest() != artifact_digest {
-        return Err(RunCheckpointV1Error::ArtifactIdentityMismatch);
-    }
-    Ok(())
 }
 
 pub fn decode_checkpoint_payload(payload: &[u8]) -> Result<RunCheckpointV1, RunCheckpointV1Error> {

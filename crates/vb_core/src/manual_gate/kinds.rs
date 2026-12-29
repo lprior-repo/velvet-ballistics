@@ -1,3 +1,4 @@
+use super::GateDecision;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,16 +21,6 @@ pub enum SeparationOfDuties {
 pub enum OperatorTrust {
     LocalSocketClaim = 0,
     InProcessCaller = 1,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[repr(u8)]
-pub enum GateDecision {
-    Approve = 0,
-    Deny = 1,
-    RequestMoreEvidence = 2,
-    Delegate = 3,
-    BreakGlass = 4,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

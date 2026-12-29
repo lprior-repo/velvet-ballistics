@@ -341,6 +341,7 @@ fn check_the_second_run_waits_for_a_place(
     config: vb_runtime::shard::ShardConfig,
     [first, second]: [RunId; 2],
 ) -> TestResult {
+    let reporter = IpcReporter::new()?;
     let mut runtime = small_runtime(service, config)?;
     let mut report = recover_startup(service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
     let mut resolver = StorageWorkflowResolver {
@@ -355,13 +356,13 @@ fn check_the_second_run_waits_for_a_place(
         active.iter().map(|summary| summary.run_id).collect()
     };
     for _ in 0..3 {
-        service.serve_waiting(&mut runtime, &mut resolver, &mut report)?;
+        service.serve_waiting(&mut runtime, &mut resolver, &mut report, &reporter)?;
     }
     check_assert_eq!(held(&runtime), [first]);
     runtime.cancel_run(first)?;
     runtime.tick_all()?;
     for _ in 0..3 {
-        service.serve_waiting(&mut runtime, &mut resolver, &mut report)?;
+        service.serve_waiting(&mut runtime, &mut resolver, &mut report, &reporter)?;
     }
     check_assert_eq!(held(&runtime), [second]);
     check_assert_eq!(report.waiting.len(), 0);

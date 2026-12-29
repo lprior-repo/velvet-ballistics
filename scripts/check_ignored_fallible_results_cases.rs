@@ -19,6 +19,58 @@ const fn case(
 
 const CASES: &[Case] = &[
     case(
+        "journal-wildcard-and-drop",
+        &[(
+            LIB,
+            "fn f() {\n let _ = self.journal.put_blob(record);\n drop(journal.events_for_run(run));\n _ = journal.put_blob(record);\n}",
+        )],
+        &["DISCARD-002:2", "DISCARD-005:3", "DISCARD-002:4"],
+    ),
+    case(
+        "nested-journal-discards",
+        &[(
+            LIB,
+            r#"fn persist() -> Result<(), E> {
+    if ready() {
+        prepare();
+        queue.flush_batch_durable(journal()?);
+        journal.append_strict(row);
+        { prepare(); queue.flush_batch_durable(&journal) };
+        self.journal.put_blob(record).map_err(convert);
+        match mode { A => journal.append(row), B => journal.commit() };
+    }
+    Ok(())
+}"#,
+        )],
+        &[
+            "DISCARD-001:4",
+            "DISCARD-001:5",
+            "DISCARD-001:6",
+            "DISCARD-001:7",
+            "DISCARD-001:8",
+            "DISCARD-001:8",
+        ],
+    ),
+    case(
+        "nested-journal-handled",
+        &[(
+            LIB,
+            r#"fn persist() -> Result<(), E> {
+    if ready() {
+        prepare();
+        queue.flush_batch_durable(journal()?)?;
+        journal.append_strict(row)?;
+        report(queue.flush_batch_durable(&journal));
+        entries.append(&mut other);
+        self.journal.put_blob(record).map_err(convert)?;
+        let _ = journal.events_for_run(run)?;
+    }
+    queue.flush_batch_durable(&journal)
+}"#,
+        )],
+        &[],
+    ),
+    case(
         "propagated",
         &[(
             LIB,
@@ -33,7 +85,10 @@ const CASES: &[Case] = &[
     ),
     case(
         "discarded-journal-call",
-        &[(LIB, "pub fn flush() { queue.flush_batch_durable(&journal); }")],
+        &[(
+            LIB,
+            "pub fn flush() { queue.flush_batch_durable(&journal); }",
+        )],
         &["DISCARD-001:1"],
     ),
     case(
@@ -188,7 +243,7 @@ const CASES: &[Case] = &[
 
 fn scan(root: &Path) -> Result<Vec<String>, String> {
     let graph = production_graph::load(root)?;
-    Ok(rows(&graph)
+    Ok(rows(&graph)?
         .iter()
         .map(|[_, class, line, _]| format!("{class}:{line}"))
         .collect())

@@ -104,20 +104,62 @@ fn consume(runtime: &Runtime) -> Check<String> {
 
 #[test]
 fn ownership_model_replays_tlc_transfers() -> Check {
-    let fixture = include_str!("../../tests/fixtures/shard_ownership.txt");
+    replay_ownership(OWNERSHIP)
+}
+
+const EXPECTED_ROWS: usize = 553;
+const OWNERSHIP: &str = include_str!("../../tests/fixtures/shard_ownership.txt");
+
+#[test]
+fn ownership_model_rejects_missing_self_loop() -> Check {
+    let row = OWNERSHIP
+        .lines()
+        .find(|row| row.contains("|B1|"))
+        .ok_or("missing abort")?;
+    let missing = OWNERSHIP.replacen(&format!("{row}\n"), "", 1);
+    let error = replay_ownership(&missing)
+        .err()
+        .ok_or("accepted missing abort")?;
+    assert_eq!(error.to_string(), "ownership rows: expected 553, got 552");
+    Ok(())
+}
+
+#[test]
+fn ownership_model_rejects_duplicate_edge() -> Check {
+    let mut rows = OWNERSHIP.lines();
+    let first = rows.next().ok_or("first edge")?;
+    let second = rows.next().ok_or("second edge")?;
+    let duplicate = OWNERSHIP.replacen(second, first, 1);
+    let error = replay_ownership(&duplicate)
+        .err()
+        .ok_or("accepted duplicate edge")?;
+    assert_eq!(
+        error.to_string(),
+        format!("duplicate ownership edge: {first}")
+    );
+    Ok(())
+}
+
+fn replay_ownership(fixture: &str) -> Check {
     let expected_rows = fixture.lines().count();
+    if expected_rows != EXPECTED_ROWS {
+        return Err(
+            format!("ownership rows: expected {EXPECTED_ROWS}, got {expected_rows}").into(),
+        );
+    }
     let mut processed_rows = 0;
     let mut edges = BTreeMap::new();
     for row in fixture.lines() {
         let (before, rest) = row.split_once('|').ok_or(row)?;
         let (op, after) = rest.split_once('|').ok_or(row)?;
-        assert!(
-            edges
-                .entry(before)
-                .or_insert_with(BTreeMap::new)
-                .insert(op, after)
-                .is_none()
-        );
+        if edges
+            .entry(before)
+            .or_insert_with(BTreeMap::new)
+            .insert(op, after)
+            .is_some()
+        {
+            return Err(format!("duplicate ownership edge: {row}").into());
+        }
     }
     let initial = "-:-:---";
     let mut work = VecDeque::from([(initial, Vec::new())]);

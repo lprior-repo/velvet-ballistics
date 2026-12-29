@@ -56,6 +56,19 @@ pub(crate) fn apply_action_scheduled_ticket(
         *action_abi_digest,
         expected_action_abi_digests,
     )?;
+    // Only an unresolved, already-held schedule can be a no-cost duplicate.
+    // Check capacity before the tracker records a new schedule or consumes a retry.
+    if frame.parallel_with(1).is_err()
+        && (tracker.is_resolved(ticket.action, ticket.step)
+            || tracker
+                .scheduled_slots(ticket.action, ticket.step)
+                .is_none())
+    {
+        return Err(RecoveryError::ReplayDivergence {
+            step: ticket.step,
+            detail: "parallel_in_flight overflow".to_owned(),
+        });
+    }
     let effect =
         tracker.mark_scheduled_ticket_effect(*ticket, *input, *output, *action_abi_digest)?;
     if effect == ActionReplayEffect::Duplicate {
@@ -84,8 +97,8 @@ pub(crate) fn apply_action_completed_event(
             step: *step,
         });
     }
-    tracker.mark_completed(*action, *step);
     sub_tail_parallel_in_flight(frame, *step)?;
+    tracker.mark_completed(*action, *step);
     Ok(ApplyOutcome::Executed)
 }
 
@@ -123,6 +136,7 @@ pub(crate) fn apply_action_completed_envelope(
         *action_abi_digest,
         expected_action_abi_digests,
     )?;
+    tracker.require_scheduled_ticket(*ticket, *output, *action_abi_digest)?;
     let effect = tracker.mark_completed_envelope_effect(
         *ticket,
         *output,
@@ -175,7 +189,7 @@ pub(crate) fn apply_action_failed(
             step: *step,
         });
     }
-    tracker.mark_failed(*action, *step);
     sub_tail_parallel_in_flight(frame, *step)?;
+    tracker.mark_failed(*action, *step);
     Ok(ApplyOutcome::Executed)
 }

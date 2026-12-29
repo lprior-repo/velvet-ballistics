@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::check_idempotency_gates;
+use crate::{CompileError, check_idempotency_gates};
 use vb_validate::idempotency_contract::is_statically_idempotent_contract;
 use vb_validate::verification::kani_idempotency_contract::contract;
 
@@ -17,8 +17,14 @@ fn idempotency_gate_parity() {
         compile_result.is_ok(),
         "compiler and validator must agree on all 45 combinations"
     );
-    // The parity property concerns acceptance. Drop glue for unrelated
-    // CompileError variants would otherwise expand every error payload.
+    if let Err(errors) = &compile_result {
+        assert!(matches!(
+            errors.0.as_slice(),
+            [CompileError::IdempotencyViolation { action, side_effect, .. }]
+                if *action == input.id && *side_effect == input.side_effect
+        ));
+    }
+    // Dropping unrelated CompileError variants expands every error payload.
     std::mem::forget(compile_result);
     std::mem::forget(input);
 }

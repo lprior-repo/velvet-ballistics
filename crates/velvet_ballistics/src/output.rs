@@ -38,7 +38,12 @@ impl std::fmt::Display for OutputError {
 
 pub(crate) fn output_error_exit(error: &OutputError) -> ExitCode {
     write_stderr_line(format_args!("output failed: {error}"));
-    CliExitCode::StorageError.into()
+    match error {
+        OutputError::PostcardFrame(cli_postcard::PostcardError::PayloadTooLarge) => {
+            CliExitCode::ValidationFailed.into()
+        }
+        _ => CliExitCode::StorageError.into(),
+    }
 }
 
 pub(crate) fn json_out_exit(value: &serde_json::Value, output: OutputFormat) -> ExitCode {
@@ -171,4 +176,28 @@ fn write_stderr_bytes(bytes: &[u8]) -> io::Result<()> {
     let stderr = io::stderr();
     let mut handle = stderr.lock();
     handle.write_all(bytes)
+}
+
+#[cfg(test)]
+mod postcard_limit_tests {
+    use super::*;
+
+    #[test]
+    fn vb121_postcard_limit_includes_encoded_metadata() -> Result<(), String> {
+        // Two JSON quotes plus schema, kind, content type and a 3-byte length.
+        let fits = serde_json::Value::String("x".repeat(65_528));
+        let frame = encode_postcard_json_frame(&fits).map_err(|e| e.to_string())?;
+        check_assert_eq!(frame.len(), 65_588);
+        for len in [65_529, 65_537] {
+            let value = serde_json::Value::String("x".repeat(len));
+            let error = encode_postcard_json_frame(&value)
+                .err()
+                .ok_or("oversized payload accepted")?;
+            check_condition!(error.to_string().contains("65536"));
+            check_assert_eq!(output_error_exit(&error), ExitCode::from(2));
+        }
+        let io = OutputError::Stdout(io::ErrorKind::BrokenPipe.into());
+        check_assert_eq!(output_error_exit(&io), ExitCode::from(5));
+        Ok(())
+    }
 }

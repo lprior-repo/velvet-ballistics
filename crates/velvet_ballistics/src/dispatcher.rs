@@ -77,7 +77,11 @@ pub(crate) fn run_from_env() -> ExitCode {
             db.as_deref(),
             output,
         ),
-        Ok(Command::IpcServe { socket, db }) => crate::ipc_serve::cmd_ipc_serve(&socket, &db),
+        Ok(Command::IpcServe {
+            socket,
+            db,
+            checkpoint,
+        }) => crate::ipc_serve::cmd_ipc_serve(&socket, &db, checkpoint),
         Ok(Command::Inspect { run_id, db, output }) => {
             crate::inspect::cmd_inspect(&run_id, &db, output)
         }
@@ -188,6 +192,9 @@ pub(crate) fn run_from_env() -> ExitCode {
             reason,
             output,
         }) => crate::run_cancel_ops::cmd_cancel(&run_id, &db, socket.as_deref(), reason, output),
+        Ok(Command::Kill { run_id, db, output }) => {
+            crate::run_cancel_ops::cmd_kill(&run_id, &db, output)
+        }
         Err(e) => exit_from_io(
             &write_parse_error_stderr(&e, parse_output_format(&args)),
             CliExitCode::ValidationFailed.into(),

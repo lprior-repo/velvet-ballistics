@@ -52,6 +52,9 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             _ => None,
         }),
         "ipc-serve" => match token {
+            "--checkpoint-every-rows" => Some(FlagSpec::Value("--checkpoint-every-rows")),
+            "--checkpoint-max-bytes" => Some(FlagSpec::Value("--checkpoint-max-bytes")),
+            "--checkpoint-mode" => Some(FlagSpec::Value("--checkpoint-mode")),
             "--socket" => Some(FlagSpec::Value("--socket")),
             "--db" => Some(FlagSpec::Value("--db")),
             _ => None,
@@ -76,6 +79,10 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             "--db" => Some(FlagSpec::Value("--db")),
             "--socket" => Some(FlagSpec::Value("--socket")),
             "--reason" => Some(FlagSpec::Value("--reason")),
+            _ => None,
+        }),
+        "kill" => output_flag_spec(token).or(match token {
+            "--db" => Some(FlagSpec::Value("--db")),
             _ => None,
         }),
         "doctor" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),

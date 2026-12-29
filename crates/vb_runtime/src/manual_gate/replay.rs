@@ -7,7 +7,6 @@ use vb_core::ids::RunId;
 use vb_core::manual_gate::{
     ApproverId, AuthorizationInput, AuthorizationKind, AuthorizationRefusal, GateDecision,
     GateDigest, GateOutcome, GateOutcomeRecord, ManualGate, RiskClass, SeparationOfDuties,
-    authorize,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -167,41 +166,37 @@ fn insert_open_gate(
     Ok(())
 }
 
-fn authorize_recovered_decision(
+pub(super) fn authorize_recovered_decision(
     gate: &ManualGate,
     requester: &ApproverId,
     record: &GateOutcomeRecord,
 ) -> Result<(), GateError> {
     let decision = record.decision.ok_or(GateError::InvalidRecord)?;
-    let kind = match decision {
-        GateDecision::Approve => AuthorizationKind::Approve,
-        GateDecision::BreakGlass => AuthorizationKind::BreakGlass,
-        GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => {
-            AuthorizationKind::RoleOnly
-        }
-    };
-    authorize(AuthorizationInput {
-        kind,
-        high_risk: matches!(gate.risk, RiskClass::High),
-        separation_distinct: matches!(
-            gate.separation_of_duties,
-            SeparationOfDuties::DistinctFromRequester
-        ),
-        requester_is_approver: record.approver.as_ref() == Some(requester),
-        role_matches: record.approver_role.as_ref() == Some(&gate.required_role),
-        break_glass_allowed: gate.break_glass_allowed,
-        has_justification: record
-            .break_glass_justification
-            .as_ref()
-            .is_some_and(|text| !text.trim().is_empty()),
-        evidence_shown: record.evidence_shown,
-        evidence_required: gate.evidence_display_required(),
-        has_reason: record
-            .reason
-            .as_ref()
-            .is_some_and(|text| !text.trim().is_empty()),
-        reason_required: gate.approval_reason_required,
-    })
+    super::recovery_authorization::authorize_recovered(
+        decision,
+        AuthorizationInput {
+            kind: AuthorizationKind::RoleOnly,
+            high_risk: matches!(gate.risk, RiskClass::High),
+            separation_distinct: matches!(
+                gate.separation_of_duties,
+                SeparationOfDuties::DistinctFromRequester
+            ),
+            requester_is_approver: record.approver.as_ref() == Some(requester),
+            role_matches: record.approver_role.as_ref() == Some(&gate.required_role),
+            break_glass_allowed: gate.break_glass_allowed,
+            has_justification: record
+                .break_glass_justification
+                .as_ref()
+                .is_some_and(|text| !text.trim().is_empty()),
+            evidence_shown: record.evidence_shown,
+            evidence_required: gate.evidence_display_required(),
+            has_reason: record
+                .reason
+                .as_ref()
+                .is_some_and(|text| !text.trim().is_empty()),
+            reason_required: gate.approval_reason_required,
+        },
+    )
     .map_err(|refusal| match refusal {
         AuthorizationRefusal::WrongRole => GateError::WrongRole {
             required: gate.required_role.name().to_string(),
@@ -220,6 +215,23 @@ fn authorize_recovered_decision(
     })
 }
 
+fn authorize_record(existing: &OpenGate, record: &GateOutcomeRecord) -> Result<(), GateError> {
+    if record.outcome == GateOutcome::Escalated {
+        // A timeout has no human decision. Bind it to this opening and its clock.
+        if !record.matches_gate(&existing.gate) || record.opened_at_ms != existing.opened_at_ms {
+            return Err(GateError::RecordGateMismatch);
+        }
+        super::bound_open::check_escalation_window(
+            &existing.gate,
+            existing.opened_at_ms,
+            record.decided_at_ms,
+        )?;
+    } else {
+        authorize_recovered_decision(&existing.gate, &existing.requester, record)?;
+    }
+    Ok(())
+}
+
 fn apply_recovery_decision(
     open: &mut IndexMap<vb_core::manual_gate::GateId, OpenGate>,
     record: &GateOutcomeRecord,
@@ -234,7 +246,7 @@ fn apply_recovery_decision(
             record.outcome,
             record.approver.as_ref(),
         )?;
-        authorize_recovered_decision(&existing.gate, &existing.requester, record)?;
+        authorize_record(existing, record)?;
         if let Some(receipt) = &record.receipt
             && !verify_receipt(receipt, &existing.gate)?
         {

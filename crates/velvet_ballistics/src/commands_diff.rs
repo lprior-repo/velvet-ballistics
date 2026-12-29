@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use vb_core::SlotValue;
 use vb_storage::events::JournalEvent;
 
+mod event_diff;
 mod summary;
 
 pub use summary::{diff_event_summary, event_name};
@@ -15,6 +16,19 @@ pub struct DiffResult {
     pub diffs: Vec<serde_json::Value>,
 }
 
+/// A diff needs a recorded run on each side. Read the lifecycle, not just
+/// the suffix after a snapshot, before selecting the current attempt.
+pub fn diff_run_events(
+    journal: &vb_storage::FjallJournal,
+    run: vb_core::RunId,
+) -> Result<Option<Vec<JournalEvent>>, vb_storage::JournalError> {
+    let history = journal.lifecycle_events(run)?;
+    let events = vb_storage::recovery::current_attempt_events(&history);
+    Ok((!events.is_empty()).then_some(events))
+}
+
+/// Compare arbitrary slices, including unequal prefixes. CLI callers must
+/// first establish that both runs exist with `diff_run_events`.
 pub fn compute_diff(events_a: &[JournalEvent], events_b: &[JournalEvent]) -> DiffResult {
     let len_a = events_a.len();
     let len_b = events_b.len();
@@ -129,164 +143,7 @@ pub fn compute_diff(events_a: &[JournalEvent], events_b: &[JournalEvent]) -> Dif
     }
 }
 
-pub fn events_differ(a: &JournalEvent, b: &JournalEvent) -> bool {
-    match (a, b) {
-        (
-            JournalEvent::StepSucceeded {
-                step: sa,
-                output: oa,
-                ..
-            },
-            JournalEvent::StepSucceeded {
-                step: sb,
-                output: ob,
-                ..
-            },
-        ) => sa != sb || oa != ob,
-        (
-            JournalEvent::StepStarted { step: sa, .. },
-            JournalEvent::StepStarted { step: sb, .. },
-        ) => sa != sb,
-        (
-            JournalEvent::ActionScheduled {
-                step: sa,
-                action: aa,
-                ..
-            },
-            JournalEvent::ActionScheduled {
-                step: sb,
-                action: ab,
-                ..
-            },
-        ) => sa != sb || aa != ab,
-        (
-            JournalEvent::ActionCompletedEvent {
-                step: sa,
-                action: aa,
-                ..
-            },
-            JournalEvent::ActionCompletedEvent {
-                step: sb,
-                action: ab,
-                ..
-            },
-        ) => sa != sb || aa != ab,
-        (
-            JournalEvent::ActionFailedEvent {
-                step: sa,
-                action: aa,
-                ..
-            },
-            JournalEvent::ActionFailedEvent {
-                step: sb,
-                action: ab,
-                ..
-            },
-        ) => sa != sb || aa != ab,
-        (
-            JournalEvent::SlotWrittenEvent {
-                slot: sa,
-                value: va,
-                ..
-            },
-            JournalEvent::SlotWrittenEvent {
-                slot: sb,
-                value: vb,
-                ..
-            },
-        ) => sa != sb || va != vb,
-        (
-            JournalEvent::RunFinished {
-                result: ra,
-                attempt: aa,
-                ..
-            },
-            JournalEvent::RunFinished {
-                result: rb,
-                attempt: ab,
-                ..
-            },
-        ) => ra != rb || aa != ab,
-
-        (
-            JournalEvent::RunCancelled { reason: ra, .. },
-            JournalEvent::RunCancelled { reason: rb, .. },
-        ) => ra != rb,
-
-        (
-            JournalEvent::RunFailedEvent { attempt: aa, .. },
-            JournalEvent::RunFailedEvent { attempt: ab, .. },
-        ) => aa != ab,
-        (
-            JournalEvent::RunKilled { attempt: aa, .. },
-            JournalEvent::RunKilled { attempt: ab, .. },
-        ) => aa != ab,
-
-        (
-            JournalEvent::StepFailed {
-                step: sa,
-                attempt: aa,
-                ..
-            },
-            JournalEvent::StepFailed {
-                step: sb,
-                attempt: ab,
-                ..
-            },
-        ) => sa != sb || aa != ab,
-        (
-            JournalEvent::RetryTimerScheduled {
-                step: sa,
-                attempt: aa,
-                timer: ta,
-                ..
-            },
-            JournalEvent::RetryTimerScheduled {
-                step: sb,
-                attempt: ab,
-                timer: tb,
-                ..
-            },
-        ) => sa != sb || aa != ab || ta != tb,
-        (
-            JournalEvent::WaitScheduledEvent {
-                step: sa,
-                attempt: aa,
-                ..
-            },
-            JournalEvent::WaitScheduledEvent {
-                step: sb,
-                attempt: ab,
-                ..
-            },
-        ) => sa != sb || aa != ab,
-        (
-            JournalEvent::AskScheduledEvent {
-                step: sa,
-                attempt: aa,
-                ..
-            },
-            JournalEvent::AskScheduledEvent {
-                step: sb,
-                attempt: ab,
-                ..
-            },
-        ) => sa != sb || aa != ab,
-        (
-            JournalEvent::AskTimedOutEvent {
-                step: sa,
-                attempt: aa,
-                ..
-            },
-            JournalEvent::AskTimedOutEvent {
-                step: sb,
-                attempt: ab,
-                ..
-            },
-        ) => sa != sb || aa != ab,
-        _ => event_name(a) != event_name(b),
-    }
-}
+pub use event_diff::events_differ;
 
 pub fn collect_step_outcomes(events: &[JournalEvent]) -> HashMap<u16, String> {
     let mut outcomes = HashMap::new();

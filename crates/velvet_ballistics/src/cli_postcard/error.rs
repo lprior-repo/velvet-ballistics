@@ -18,7 +18,11 @@ impl std::fmt::Display for PostcardError {
         match self {
             Self::InvalidMagic => write!(f, "invalid magic bytes in postcard header"),
             Self::InvalidHeaderLength => write!(f, "invalid header length in postcard"),
-            Self::PayloadTooLarge => write!(f, "payload length exceeds maximum"),
+            Self::PayloadTooLarge => write!(
+                f,
+                "encoded postcard payload exceeds the {} byte limit (64 KiB); use --emit yaml for larger output",
+                super::MAX_PAYLOAD
+            ),
             Self::VersionTooOld => write!(f, "postcard schema version is too old"),
             Self::VersionTooNew => write!(f, "postcard schema version is too new"),
             Self::WrongKind => write!(f, "postcard kind is not supported"),

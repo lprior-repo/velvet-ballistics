@@ -140,11 +140,17 @@ pub(crate) mod scenarios {
     mod checkpoint_differential {
         use super::*;
         include!("runtime_tests/checkpoint_differential.rs");
+        include!("runtime_tests/checkpoint_worker.rs");
         include!("runtime_tests/checkpoint_histories.rs");
         include!("runtime_tests/recovery_recording.rs");
         include!("runtime_tests/reader_agreement.rs");
         include!("runtime_tests/stored_recovery.rs");
         include!("runtime_tests/checkpoint_restart.rs");
+        mod run_image_model {
+            include!("runtime_tests/run_image_model.rs");
+        }
+        include!("runtime_tests/checkpoint_model.rs");
+        include!("runtime_tests/recovery_fold_model.rs");
     }
 
     mod handler_schedule_model {

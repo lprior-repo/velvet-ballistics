@@ -101,31 +101,72 @@ fn validate_scenario(
         (Some(_), Some(_)) => Err(CatalogValidationError::ConflictingEvidenceDisposition {
             scenario_id: scenario.id.to_owned(),
         }),
-        (Some(target), None) => validate_executable_target(scenario.id, target),
+        (Some(target), None) => validate_executable_target(scenario, target),
         (None, Some(bead)) => validate_deferred_follow_up(scenario, bead),
     }
 }
 
 fn validate_executable_target(
-    scenario_id: &'static str,
+    scenario: Scenario,
     target: &'static str,
 ) -> Result<(), CatalogValidationError> {
-    let rust_test_target =
-        target.starts_with("crates/workspace_tests/tests/") && target.ends_with(".rs");
-    let evidence_target = target.starts_with(".evidence/") && target.ends_with(".md");
-    if rust_test_target || evidence_target {
-        let workspace_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        if !workspace_root.join(target).is_file() {
-            return Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
-                scenario_id: scenario_id.to_owned(),
-            });
-        }
-        Ok(())
-    } else {
-        Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
-            scenario_id: scenario_id.to_owned(),
-        })
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let path = root.join(target);
+    let rust_test = target.starts_with("crates/workspace_tests/tests/") && target.ends_with(".rs");
+    let report = target.starts_with(".evidence/") && target.ends_with(".md");
+    if !target
+        .split('/')
+        .any(|part| matches!(part, "" | "." | ".."))
+        && path.is_file()
+        && (rust_test
+            || report
+                && std::fs::read_to_string(path)
+                    .is_ok_and(|body| evidence_matches(scenario, target, &body)))
+    {
+        return Ok(());
     }
+    Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
+        scenario_id: scenario.id.to_owned(),
+    })
+}
+
+fn evidence_matches(row: Scenario, target: &str, body: &str) -> bool {
+    if row.id == "BDD-KYYF-007" {
+        let prefix = format!(
+            "| {} | {} | {} | {} | {} | {target} | bead {} / ",
+            row.id, row.given, row.when, row.then, row.public_surface, row.related_bead
+        );
+        return body.lines().any(|line| line.starts_with(&prefix));
+    }
+    let Some((headers, observations)) = body.split_once("\nraw_observation_summary:\n") else {
+        return false;
+    };
+    !observations.trim().is_empty() && headers_match(row, target, headers)
+}
+
+fn headers_match(row: Scenario, target: &str, headers: &str) -> bool {
+    let result = match row.id {
+        "BDD-KYYF-001" => "normalized digest",
+        "BDD-KYYF-002" => "normalized replay digest",
+        "BDD-KYYF-003" => "ReplayPolicyBlocked",
+        "BDD-KYYF-004" => "ReplayDigestMismatch",
+        _ => return false,
+    };
+    [
+        ("then: ", result),
+        ("normalized_digest_or_mismatch: ", result),
+        ("bead: ", row.related_bead),
+        ("scenario_id: ", row.id),
+        ("public_surface: ", row.public_surface),
+        ("evidence_artifact: ", target),
+    ]
+    .into_iter()
+    .all(|(key, value)| {
+        headers
+            .lines()
+            .filter_map(|line| line.strip_prefix(key))
+            .eq([value])
+    })
 }
 
 fn validate_deferred_follow_up(
@@ -223,5 +264,27 @@ mod tests {
                 scenario_id: "CAT-MISS-ASSERT".to_owned(),
             })
         );
+    }
+
+    #[test]
+    fn incomplete_observations_cannot_close_a_scenario() -> Result<(), String> {
+        let row = *catalog()
+            .iter()
+            .find(|row| row.id == "BDD-KYYF-001")
+            .ok_or("scenario")?;
+        let target = row.executable_evidence_target.ok_or("target")?;
+        let body = format!(
+            "bead: vb-kyyf\nscenario_id: BDD-KYYF-001\npublic_surface: vb_runtime public API\nevidence_artifact: {target}\nthen: normalized digest\nnormalized_digest_or_mismatch: normalized digest\nraw_observation_summary:\n"
+        );
+        assert!(!evidence_matches(row, target, "catalog evidence fixture\n"));
+        assert!(!evidence_matches(row, target, &body));
+        let complete = format!("{body}comparison=Ok\n");
+        assert!(evidence_matches(row, target, &complete));
+        assert!(!evidence_matches(
+            row,
+            target,
+            &complete.replace("normalized digest", "ReplayPolicyBlocked")
+        ));
+        Ok(())
     }
 }

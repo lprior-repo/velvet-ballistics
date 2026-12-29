@@ -394,6 +394,52 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
 /// A digest does not help against an image that was written wrong. Whatever its parts say,
 /// reading it and going on from it ends in a recovery or in a refusal.
 #[test]
+fn damaged_rows_behind_an_image_refuse_open_retry_recovery() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("retry_later")?)?;
+    let (covered, image) = last_image(&story)?;
+    let mut damaged = story.rows[covered..].to_vec();
+    let row = damaged.first_mut().ok_or("image has no tail")?;
+    let bytes = postcard::to_allocvec(row)?;
+    let mut changed = bytes;
+    let byte = changed.first_mut().ok_or("row has no bytes")?;
+    *byte ^= 1;
+    *row = postcard::from_bytes(&changed)?;
+    let digest = RunImage::rows_digest(&story.rows[..covered])?;
+    let result = story.at(|| {
+        story.world.runtime.recover_product_from_image(
+            RUN,
+            image,
+            &story.rows[..covered],
+            digest,
+            &damaged,
+        )
+    });
+    assert!(result.is_err(), "damaged retry tail was accepted from an image");
+    Ok(())
+}
+
+#[test]
+fn inconsistent_image_parts_are_refused_before_replay() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("wait")?)?;
+    let (covered, mut image) = last_image(&story)?;
+    image.last = vb_storage::EventSeq::new(image.last.get().saturating_sub(1));
+    let digest = RunImage::rows_digest(&story.rows[..covered])?;
+    let result = story.at(|| {
+        story.world.runtime.recover_product_from_image(
+            RUN,
+            image,
+            &story.rows[..covered],
+            digest,
+            &story.rows[covered..],
+        )
+    });
+    assert!(result.is_err(), "inconsistent image parts were accepted");
+    Ok(())
+}
+
+#[test]
 fn an_image_with_a_wrong_part_never_panics() -> Check {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
     let mut read_wrong = 0;
@@ -420,5 +466,64 @@ fn an_image_with_a_wrong_part_never_panics() -> Check {
         }
     }
     assert!(read_wrong > 100, "only {read_wrong} wrong images were read");
+    Ok(())
+}
+
+#[test]
+fn full_pause_product_names_the_exact_source_store_without_test_normalization() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("wait")?)?;
+    let (cut, image) = last_image(&story)?;
+    let rows = &story.rows[..cut];
+    let runtime = &story.world.runtime;
+    let full = story.at(|| {
+        runtime.recover_product_from(RUN, rows.to_vec(), story.world.db.clone(), PolicyAuthority::Runtime)
+    })?;
+    let digest = RunImage::rows_digest(rows)?;
+    let resumed = story.at(|| runtime.recover_product_from_image(RUN, image, rows, digest, &[]))?;
+    assert_eq!(full, resumed);
+    let RuntimeRecoveryProduct::Resumable(product) = full else {
+        return Err("wait pause did not resume".into());
+    };
+    let plan = &story.known.recovered.workflow;
+    let mut expected = vb_core::ValueStore::with_max_slots(plan.resource_contract().max_slots);
+    if let Some(metadata) = plan.source_metadata() {
+        vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut expected)?;
+    }
+    assert_eq!(product.into_recover_command().restored_store, Some(expected.checkpoint_v1()));
+    Ok(())
+}
+
+#[test]
+fn raw_question_pause_keeps_nonempty_source_symbols_and_capacity() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let here = story(find("question")?)?;
+    let (cut, image) = last_image(&here)?;
+    let rows = &here.rows[..cut];
+    let plan = &here.known.recovered.workflow;
+    let symbols = plan.source_metadata().ok_or("missing source")?.symbols();
+    assert!(symbols.iter().any(|symbol| symbol.as_ref() == "go on?"));
+    let runtime = &here.world.runtime;
+    let full = here.at(|| {
+        runtime.recover_product_from(
+            RUN,
+            rows.to_vec(),
+            here.world.db.clone(),
+            PolicyAuthority::Runtime,
+        )
+    })?;
+    let digest = RunImage::rows_digest(rows)?;
+    let resumed = here.at(|| runtime.recover_product_from_image(RUN, image, rows, digest, &[]))?;
+    assert_eq!(full, resumed);
+    let RuntimeRecoveryProduct::Resumable(mut product) = full else {
+        return Err("question pause did not resume".into());
+    };
+    let original = product.clone();
+    // A second application must leave even a store unlike the supplied source intact.
+    product.materialize_source_store(&load(find("wait")?.hex)?)?;
+    assert_eq!(product, original);
+    let values = product.into_recover_command().restored_store.ok_or("no values")?;
+    assert_eq!(values.symbols.as_slice(), symbols);
+    assert_eq!(values.max_arena_entries, u64::from(plan.resource_contract().max_slots));
     Ok(())
 }

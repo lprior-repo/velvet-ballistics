@@ -27,6 +27,16 @@ pub(super) const fn comes_before(deadline: Ordering, other: u64, run: u64) -> bo
         _ => None,
     }),
 ))]
+// Each index carries its own predicate, tagged true for an existing slot
+// and false for the append position. Keep mismatches separate so Flux sees
+// which presence bit is false at each return.
+#[cfg_attr(flux, flux_rs::sig(fn[hrn e: (int, bool) -> bool, hrn s: (int, bool) -> bool](
+    Option<usize{v: e(v, true)}>[@has_entry], Option<usize{v: s(v, true)}>[@has_step], len: usize)
+    -> Option<(usize{v: e(v, has_entry) && (has_entry || v == len)},
+               usize{v: s(v, has_step) && (has_step || v == len)},
+               usize[if has_entry { len } else { len + 1 }])>
+        [(has_entry && has_step) || (!has_entry && !has_step && len < usize::MAX)]
+    requires e(len, false) && s(len, false)))]
 pub(super) const fn places(
     entry: Option<usize>,
     step: Option<usize>,
@@ -38,8 +48,59 @@ pub(super) const fn places(
             Some(more) => Some((len, len, more)),
             None => None,
         },
-        _ => None,
+        (None, Some(_)) => None,
+        (Some(_), None) => None,
     }
+}
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out =>
+    requires at < old(entries)@.len(),
+    ensures out == old(entries)@[at as int],
+        final(entries)@ =~= old(entries)@.update(at as int, value),
+))]
+fn replace_slot<T>(entries: &mut [Option<T>], at: usize, value: Option<T>) -> Option<T> {
+    if at >= entries.len() {
+        return None;
+    }
+    let (_, rest) = entries.split_at_mut(at);
+    let slot = rest.first_mut()?;
+    let previous = slot.take();
+    *slot = value;
+    previous
+}
+
+/// Slide a single vacant slot toward the destination, preserving neighbor order.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (from < old(entries)@.len() && to < old(entries)@.len()),
+    final(entries)@ =~= (if out {
+        old(entries)@.remove(from as int).insert(to as int, value)
+    } else { old(entries)@ }),
+))]
+fn move_slot<T>(entries: &mut [Option<T>], from: usize, to: usize, value: Option<T>) -> bool {
+    if from >= entries.len() || to >= entries.len() {
+        return false;
+    }
+    replace_slot(entries, from, None);
+    let mut gap = from;
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        invariant
+            from < old(entries)@.len(), to < entries@.len(), gap < entries@.len(),
+            entries@.len() == old(entries)@.len(),
+            entries@ =~= old(entries)@.remove(from as int).insert(gap as int, None),
+        decreases if gap < to { to - gap } else { gap - to },
+    ))]
+    while gap != to {
+        let next = if gap < to {
+            gap.saturating_add(1)
+        } else {
+            gap.saturating_sub(1)
+        };
+        let neighbor = replace_slot(entries, next, None);
+        replace_slot(entries, gap, neighbor);
+        gap = next;
+    }
+    replace_slot(entries, to, value);
+    true
 }
 
 /// Takes what stands at `from` out, puts the entry at `to`, and moves what
@@ -53,24 +114,7 @@ pub(super) const fn places(
     }),
 ))]
 pub(super) fn put<T>(entries: &mut [Option<T>], from: usize, to: usize, entry: T) -> bool {
-    let (first, last) = if from < to { (from, to) } else { (to, from) };
-    if last >= entries.len() {
-        return false;
-    }
-    let Some(moved) = entries.get_mut(first..last.saturating_add(1)) else {
-        return false;
-    };
-    let place = if from < to {
-        moved.rotate_left(1);
-        moved.last_mut()
-    } else {
-        moved.rotate_right(1);
-        moved.first_mut()
-    };
-    if let Some(place) = place {
-        *place = Some(entry);
-    }
-    true
+    move_slot(entries, from, to, Some(entry))
 }
 
 /// Takes the entry at `at` out of the first `len` and closes the gap.
@@ -83,17 +127,10 @@ pub(super) fn put<T>(entries: &mut [Option<T>], from: usize, to: usize, entry: T
     }),
 ))]
 pub(super) fn take<T>(entries: &mut [Option<T>], at: usize, len: usize) -> bool {
-    if at >= len {
+    if at >= len || len > entries.len() {
         return false;
     }
-    let Some(moved) = entries.get_mut(at..len) else {
-        return false;
-    };
-    moved.rotate_left(1);
-    if let Some(slot) = moved.last_mut() {
-        *slot = None;
-    }
-    true
+    move_slot(entries, at, len.saturating_sub(1), None)
 }
 
 /// Takes the entry at `at` out of the first `len`. The last one takes its
@@ -107,15 +144,13 @@ pub(super) fn take<T>(entries: &mut [Option<T>], at: usize, len: usize) -> bool 
     }),
 ))]
 pub(super) fn take_unordered<T>(entries: &mut [Option<T>], at: usize, len: usize) -> bool {
-    if at >= len {
+    if at >= len || len > entries.len() {
         return false;
     }
-    let Some(moved) = entries.get_mut(at..len) else {
-        return false;
-    };
-    moved.swap(0, len.saturating_sub(at).saturating_sub(1));
-    if let Some(slot) = moved.last_mut() {
-        *slot = None;
+    let last = len.saturating_sub(1);
+    let tail = replace_slot(entries, last, None);
+    if at != last {
+        replace_slot(entries, at, tail);
     }
     true
 }
@@ -125,6 +160,11 @@ pub(super) fn take_unordered<T>(entries: &mut [Option<T>], at: usize, len: usize
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (has_timer || (used < capacity && used < places)),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(has_timer: bool, used: usize, capacity: usize, places: usize) -> bool[has_timer || (used < capacity && used < places)]))]
 pub(super) const fn may_set(has_timer: bool, used: usize, capacity: usize, places: usize) -> bool {
     has_timer || (used < capacity && used < places)
 }
+
+#[cfg(test)]
+#[path = "timer_table_tests.rs"]
+mod tests;

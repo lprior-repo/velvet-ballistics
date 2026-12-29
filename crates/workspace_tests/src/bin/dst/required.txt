@@ -277,3 +277,14 @@ runtime::shutdown_tests::inspect_mailbox::inspect_mailbox_replays_tlc_edges
 engine::types::tests::evidence_buffer::evidence_buffer_replays_tlc_edges
 journal::tests::journal_snapshot::journal_snapshot_replays_tlc_edges
 engine::drive::tests::slot_emission::slot_emission_replays_tlc_edges
+engine::drive::tests::parallel_drive::lane_scope::concurrent_lane_scope_replays_tlc_edges
+shard::lifecycle::owned_activation::failure_model::owned_drive_failure_replays_tlc_edges
+recovery::complete_scalar::driver::events::barrier_tests::scalar_replay::scalar_barriers_replay_every_tlc_transition
+recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut
+invocations::nested_and_legacy_invocation_replay
+recovery::hydrate::from_events::seed_transitions::hydration_seed_model::hydration_seed_model_replays_tlc_seeds
+recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds
+recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds
+replay_query_windows
+runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match_tlc
+recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds

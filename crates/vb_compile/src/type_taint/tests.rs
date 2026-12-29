@@ -159,7 +159,7 @@ steps:
       value: true
   - id: route
     choose:
-      condition: 0
+      condition: true
       on_true: 2
       on_false: 2
   - id: done
@@ -305,7 +305,7 @@ fn ensure_slot_index_out_of_range(error: CompileError) -> Result<(), String> {
 
 fn initialized_slot_condition_source(value: &str) -> Vec<u8> {
     format!(
-        "version: velvet-ballistics/v1\nname: choose_case\nwhen:\n  manual: {{}}\nsteps:\n  - id: captured\n    save:\n      value: {value}\n  - id: route\n    choose:\n      condition: 0\n      on_true: 2\n      on_false: 2\n  - id: done\n    finish:\n      result: null\n"
+        "version: velvet-ballistics/v1\nname: choose_case\nwhen:\n  manual: {{}}\nsteps:\n  - id: captured\n    save:\n      value: {value}\n  - id: route\n    choose:\n      condition: true\n      on_true: 2\n      on_false: 2\n  - id: done\n    finish:\n      result: null\n"
     )
     .into_bytes()
 }
@@ -542,15 +542,34 @@ steps:
     ensure_pair(source, ensure_choose_type_mismatch)
 }
 
-#[test]
-fn parse_ast_accepts_initialized_boolean_slot_choose_condition() -> Result<(), String> {
-    let source = initialized_boolean_slot_choose_source();
+fn with_choose_slot(source: &[u8], slot: u16) -> Result<WorkflowAst, String> {
+    let mut ast = parse_workflow(source)?;
+    for step in &mut ast.steps {
+        if let StepKindAst::Choose { condition, .. } = &mut step.kind {
+            *condition = AstExpression::Slot(SlotIdx::new(slot));
+            return Ok(ast);
+        }
+    }
+    Err("expected a choose step".to_owned())
+}
 
-    ensure_expression(
-        choose_expression(source)?,
-        AstExpression::Slot(vb_core::SlotIdx::new(0)),
-        "initialized boolean slot AST condition mismatch",
-    )
+fn choose_slot_error(source: &[u8], slot: u16) -> Result<CompileError, String> {
+    let ast = with_choose_slot(source, slot)?;
+    validate_workflow_ast(&ast)
+        .err()
+        .and_then(|errors| errors.0.into_iter().next())
+        .ok_or_else(|| "expected an explicit choose slot error".to_owned())
+}
+
+#[test]
+fn validator_accepts_initialized_boolean_slot_choose_condition() -> Result<(), String> {
+    let source = initialized_boolean_slot_choose_source();
+    let numeric = std::str::from_utf8(source)
+        .map_err(|error| error.to_string())?
+        .replace("condition: true", "condition: 0");
+    ensure_pair(numeric.as_bytes(), ensure_choose_type_mismatch)?;
+    let ast = with_choose_slot(source, 0)?;
+    validate_workflow_ast(&ast).map_err(|e| format!("{e}"))
 }
 
 #[test]
@@ -565,7 +584,7 @@ fn parse_ast_accepts_boolean_literal_choose_condition() -> Result<(), String> {
 }
 
 #[test]
-fn compile_and_parse_ast_reject_uninitialized_choose_slot() -> Result<(), String> {
+fn validator_rejects_uninitialized_choose_slot() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
 name: choose_case
 when:
@@ -581,11 +600,15 @@ steps:
       result: 0
 "#;
 
-    ensure_pair(source, ensure_unknown_choose_slot)
+    ensure_pair(source, ensure_choose_type_mismatch)?;
+    ensure_unknown_choose_slot(choose_slot_error(
+        &literal_choose_condition_source(" true"),
+        1,
+    )?)
 }
 
 #[test]
-fn compile_and_parse_ast_reject_choose_slot_index_out_of_range_exactly() -> Result<(), String> {
+fn parse_ast_rejects_numeric_condition_but_bounds_output_slots() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
 name: choose_case
 when:
@@ -601,26 +624,42 @@ steps:
       result: null
 "#;
 
+    ensure_pair(source, ensure_choose_type_mismatch)?;
+    let source = b"version: velvet-ballistics/v1\nname: answer_bound\nwhen:\n  manual: {}\nsteps:\n  - id: ask_step\n    ask: {prompt: 0, answer: 65536}\n  - id: done\n    finish: {result: 0}\n";
     ensure_pair(source, ensure_slot_index_out_of_range)
 }
 
-#[test]
-fn compile_and_parse_ast_reject_missing_finish_slot() -> Result<(), String> {
-    let source = br#"version: velvet-ballistics/v1
-name: finish_case
-when:
-  manual: {}
-steps:
-  - id: done
-    finish:
-      result: 0
-"#;
+// First verify source semantics, then exercise legacy explicit slots on the same AST.
+fn with_finish_slot(source: &[u8], slot: u16) -> Result<WorkflowAst, String> {
+    let mut ast = parse_workflow(source)?;
+    let Some(StepKindAst::Finish { result }) = ast.steps.last_mut().map(|step| &mut step.kind)
+    else {
+        return Err("missing final finish".to_owned());
+    };
+    ensure_expression(
+        result.clone(),
+        AstExpression::Literal(AstValue::I64(i64::from(slot))),
+        "source number was not a literal",
+    )?;
+    *result = AstExpression::Slot(SlotIdx::new(slot));
+    Ok(ast)
+}
 
-    ensure_pair(source, ensure_unknown_finish_slot)
+fn missing_slot_error(source: &[u8], slot: u16) -> Result<CompileError, String> {
+    let ast = with_finish_slot(source, slot)?;
+    validate_workflow_ast(&ast)
+        .err()
+        .and_then(|errors| errors.0.into_iter().next())
+        .ok_or_else(|| "expected an explicit slot error".to_owned())
 }
 
 #[test]
-fn parse_ast_rejects_finish_slot_index_out_of_range_exactly() -> Result<(), String> {
+fn validator_rejects_missing_explicit_finish_slot() -> Result<(), String> {
+    ensure_unknown_finish_slot(missing_slot_error(&finish_literal_source("0"), 0)?)
+}
+
+#[test]
+fn parse_ast_retains_large_finish_integer_even_at_matching_step_index() -> Result<(), String> {
     let source = large_finish_slot_source();
     let compiler = YamlCompiler::new(YamlLimits {
         max_source_bytes: 4_000_000,
@@ -631,13 +670,16 @@ fn parse_ast_rejects_finish_slot_index_out_of_range_exactly() -> Result<(), Stri
         max_scalar_bytes: 65_536,
     });
 
-    match compiler.parse_ast(&source) {
-        Ok(ast) => Err(format!("parse_ast unexpectedly succeeded: {ast:?}")),
-        Err(errors) => match errors.0.into_iter().next() {
-            Some(error) => ensure_slot_index_out_of_range(error),
-            None => Err("parse_ast returned empty CompileErrors".to_owned()),
-        },
-    }
+    let ast = compiler.parse_ast(&source).map_err(|e| format!("{e}"))?;
+    ensure(
+        matches!(
+            ast.steps.last().map(|step| &step.kind),
+            Some(StepKindAst::Finish {
+                result: AstExpression::Literal(AstValue::I64(65536))
+            })
+        ),
+        "large finish integer changed",
+    )
 }
 
 #[test]
@@ -664,7 +706,7 @@ steps:
 }
 
 #[test]
-fn compile_and_parse_ast_accept_secret_slot_finish_result_exactly() -> Result<(), String> {
+fn validator_accepts_secret_slot_finish_result_exactly() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
 name: taint_case
 when:
@@ -680,13 +722,15 @@ steps:
       result: 0
 "#;
 
-    parse_ast_valid(source)
+    validate_workflow_ast(&with_finish_slot(source, 0)?).map_err(|e| format!("{e}"))
 }
 
 #[test]
-fn compile_and_parse_ast_accept_nested_secret_slot_finish_results() -> Result<(), String> {
-    parse_ast_valid(nested_secret_list_finish_source())?;
-    parse_ast_valid(nested_secret_object_finish_source())
+fn validator_accepts_nested_secret_slot_finish_results() -> Result<(), String> {
+    validate_workflow_ast(&with_finish_slot(nested_secret_list_finish_source(), 0)?)
+        .map_err(|e| format!("{e}"))?;
+    validate_workflow_ast(&with_finish_slot(nested_secret_object_finish_source(), 0)?)
+        .map_err(|e| format!("{e}"))
 }
 
 #[test]
@@ -715,16 +759,16 @@ fn compile_and_parse_ast_reject_non_boolean_literal_choose_conditions() -> Resul
 }
 
 #[test]
-fn compile_and_parse_ast_reject_initialized_non_boolean_slot_conditions() -> Result<(), String> {
+fn validator_rejects_initialized_non_boolean_slot_conditions() -> Result<(), String> {
     let text_source = initialized_slot_condition_source("public");
     let null_source = initialized_slot_condition_source("null");
     let list_source = initialized_slot_condition_source("[true]");
     let object_source = initialized_slot_condition_source("{ value: true }");
 
-    ensure_choose_rejects_type(&text_source, "text")?;
-    ensure_choose_rejects_type(&null_source, "null")?;
-    ensure_choose_rejects_type(&list_source, "list")?;
-    ensure_choose_rejects_type(&object_source, "object")
+    ensure_choose_type_found(choose_slot_error(&text_source, 0)?, "text")?;
+    ensure_choose_type_found(choose_slot_error(&null_source, 0)?, "null")?;
+    ensure_choose_type_found(choose_slot_error(&list_source, 0)?, "list")?;
+    ensure_choose_type_found(choose_slot_error(&object_source, 0)?, "object")
 }
 
 #[test]
@@ -746,8 +790,8 @@ steps:
 }
 
 #[test]
-fn compile_and_parse_ast_reject_uninitialized_forward_finish_slot() -> Result<(), String> {
-    ensure_pair(forward_finish_slot_source(), ensure_forward_finish_slot)
+fn validator_rejects_explicit_forward_finish_slot() -> Result<(), String> {
+    ensure_forward_finish_slot(missing_slot_error(forward_finish_slot_source(), 1)?)
 }
 
 #[test]
@@ -780,10 +824,17 @@ fn compile_accepts_canonical_set_finish_integer_strings() -> Result<(), String> 
 }
 
 #[test]
-fn finish_result_zero_keeps_current_slot_zero_semantics() -> Result<(), String> {
-    let zero_source = finish_literal_source("0");
-
-    ensure_pair(&zero_source, ensure_unknown_finish_slot)
+fn numeric_finish_is_literal_even_when_a_slot_index_would_fit() -> Result<(), String> {
+    for number in [0, 1, -1, 65536, i64::MIN, i64::MAX] {
+        for token in [number.to_string(), format!("\"{number}\"")] {
+            ensure_supported_scalar_finish_ast(
+                &token,
+                AstValue::I64(number),
+                "numeric finish mismatch",
+            )?;
+        }
+    }
+    Ok(())
 }
 
 #[test]
@@ -915,7 +966,7 @@ fn taint_propagates_through_vars_run_foreach_collect_and_reduce() -> Result<(), 
                 primitive: StepPrimitiveAst::Run,
                 kind: StepKindAst::Run {
                     action: vb_core::ActionId::new(1),
-                    input: SlotIdx::new(0),
+                    input: crate::ast::StepInputAst::Slot(SlotIdx::new(0)),
                 },
                 mark: None,
             },
@@ -924,7 +975,7 @@ fn taint_propagates_through_vars_run_foreach_collect_and_reduce() -> Result<(), 
                 name: None,
                 primitive: StepPrimitiveAst::ForEach,
                 kind: StepKindAst::ForEach {
-                    input: SlotIdx::new(1),
+                    input: crate::ast::StepInputAst::Slot(SlotIdx::new(1)),
                     item: SlotIdx::new(3),
                     limit: 10,
                 },
@@ -935,7 +986,7 @@ fn taint_propagates_through_vars_run_foreach_collect_and_reduce() -> Result<(), 
                 name: None,
                 primitive: StepPrimitiveAst::Collect,
                 kind: StepKindAst::Collect {
-                    source: SlotIdx::new(2),
+                    source: crate::ast::StepInputAst::Slot(SlotIdx::new(2)),
                     limit: 10,
                     page_size: 5,
                 },
@@ -959,7 +1010,7 @@ fn taint_propagates_through_vars_run_foreach_collect_and_reduce() -> Result<(), 
                 name: None,
                 primitive: StepPrimitiveAst::Reduce,
                 kind: StepKindAst::Reduce {
-                    input: SlotIdx::new(4),
+                    input: crate::ast::StepInputAst::Slot(SlotIdx::new(4)),
                     accumulator: SlotIdx::new(5),
                     initial: AstValue::Reference("$secrets.token".into()),
                 },
@@ -1102,4 +1153,34 @@ fn deeply_nested_parsed_expression_rejected_by_type_taint_depth_limit() -> Resul
             "expected type-check depth limit error, got {other:?}"
         )),
     }
+}
+
+#[test]
+fn parse_ast_numeric_do_input_does_not_inherit_secret_slot_zero() -> Result<(), String> {
+    use vb_validate::type_taint::Taint;
+    let ast = parse_workflow(
+        br#"version: velvet-ballistics/v1
+name: numeric_input
+when:
+  manual: {}
+secrets:
+  token: TOKEN
+steps:
+  - id: capture
+    save: {value: $secrets.token}
+  - id: call
+    do: {action: 1, input: 0}
+  - id: done
+    finish: {result: 0}
+"#,
+    )?;
+    let taints = super::slot_taints_for_test(&ast).map_err(|e| format!("{e}"))?;
+    ensure(
+        taints.first() == Some(&Some(Taint::Secret)),
+        "seed slot should be secret",
+    )?;
+    ensure(
+        taints.get(1) == Some(&Some(Taint::Clean)),
+        "numeric zero inherited slot taint",
+    )
 }

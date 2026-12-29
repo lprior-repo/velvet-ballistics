@@ -6,8 +6,9 @@ pub(crate) use velvet_ballistics_workspace_tests::boundary_inventory::{
     BoundaryRecord, BoundaryRecordParts, BoundaryRisk, ClassifiedBoundary, ClassifiedBoundaryInput,
     EvidenceKind, EvidenceReference, EvidenceRequirement, FieldState, FreshnessMarker, Owner,
     ReviewStatus, ThreatStatement, UnsafeIsolationStatus, ValidatedBoundaryInventory,
-    WorkspaceRoot, classify_boundary, discover_boundaries, inventory_completion_status,
-    parse_inventory, required_evidence, validate_evidence_reference_bytes, validate_inventory,
+    WorkspaceRoot, classify_boundary, discover_boundaries, discover_boundaries_with_report,
+    inventory_completion_status, parse_inventory, required_evidence,
+    validate_evidence_reference_bytes, validate_inventory,
 };
 
 pub(crate) fn workspace(name: &str) -> WorkspaceRoot {

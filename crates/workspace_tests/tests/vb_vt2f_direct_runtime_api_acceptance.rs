@@ -187,6 +187,15 @@ fn action_output(value: SlotValue, taint: Taint) -> ActionOutputReady {
     }
 }
 
+fn absent_result_handles() -> [SlotValue; 4] {
+    [
+        SlotValue::List(vb_core::ListId::new(99)),
+        SlotValue::Object(vb_core::ObjectId::new(99)),
+        SlotValue::Blob(vb_core::BlobId::new(99)),
+        SlotValue::Symbol(vb_core::SymbolId::new(99)),
+    ]
+}
+
 fn ask_answer(ticket: AskTicket, value: SlotValue, taint: Taint) -> AskAnswer {
     AskAnswer {
         ticket,
@@ -428,6 +437,17 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or("suspended action must have a runtime-issued ticket")?;
+    for value in absent_result_handles() {
+        for submit in [
+            Runtime::complete_action_with_output,
+            Runtime::complete_action_from_ipc,
+        ] {
+            try_assert_eq!(
+                submit(&mut runtime, ticket, action_output(value, Taint::Clean)),
+                Err(RuntimeError::InvalidActionCompletion)
+            )?;
+        }
+    }
     try_assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(expected_value, expected_taint)),
         Ok(())
@@ -521,17 +541,17 @@ fn test_direct_api_action_failure_rejects_wrong_run_ticket_without_mutating_unre
         .map_err(|err| format!("valid test configuration: {err:?}"))?;
     let unrelated = RunId::new(2505);
     let absent = RunId::new(9505);
+    let mut parts =
+        action_then_finish_workflow("vt2f_action_then_finish", 0x22, ActionId::new(7), Some(1))?
+            .to_parts();
+    parts.nodes.first_mut().ok_or("missing action")?.retry =
+        Some(vb_core::workflow::CompiledRetryPolicy {
+            max_attempts: 2,
+            delay_ms: 0,
+        });
+    let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|e| format!("{e:?}"))?;
     try_assert_eq!(
-        submit_action_workflow(
-            &runtime,
-            unrelated,
-            action_then_finish_workflow(
-                "vt2f_action_then_finish",
-                0x22,
-                ActionId::new(7),
-                Some(1)
-            )?
-        ),
+        submit_action_workflow(&runtime, unrelated, workflow),
         Ok(())
     )?;
     run_one_tick(&mut runtime)?;
@@ -546,9 +566,28 @@ fn test_direct_api_action_failure_rejects_wrong_run_ticket_without_mutating_unre
         encoded_len: 0,
     };
 
+    let issued = runtime
+        .lookup_pending_action_ticket(unrelated, 0)
+        .ok_or("missing issued ticket")?;
     try_assert_eq!(
-        runtime.fail_action(action_ticket(absent, ActionId::new(7)), failure),
-        Ok(())
+        runtime.fail_action(
+            ActionTicket {
+                run: absent,
+                ..issued
+            },
+            failure.clone()
+        ),
+        Err(RuntimeError::RunNotFound)
+    )?;
+    try_assert_eq!(
+        runtime.fail_action(
+            ActionTicket {
+                action: ActionId::new(99),
+                ..issued
+            },
+            failure.clone()
+        ),
+        Err(RuntimeError::InvalidActionCompletion)
     )?;
 
     let tick_result = runtime.tick_all();
@@ -564,7 +603,45 @@ fn test_direct_api_action_failure_rejects_wrong_run_ticket_without_mutating_unre
             .collect::<Vec<_>>(),
         vec![unrelated]
     )?;
-    try_assert_eq!(tick_result, Err(RuntimeError::InvalidActionCompletion))?;
+    try_assert_eq!(tick_result, Ok(true))?;
+    try_assert_eq!(
+        runtime.lookup_pending_action_ticket(unrelated, 0),
+        Some(issued)
+    )?;
+    try_assert_eq!(
+        runtime.fail_action(
+            issued,
+            ActionFailure {
+                retry_policy: RetryPolicy::Retryable,
+                ..failure.clone()
+            }
+        ),
+        Ok(())
+    )?;
+    run_one_tick(&mut runtime)?;
+    let next = runtime
+        .lookup_pending_action_ticket(unrelated, 0)
+        .ok_or("missing retry")?;
+    try_assert_eq!(next.attempt, 2)?;
+    let retry_before = runtime.snapshot_run(unrelated, 506);
+    let retry_events = trace_events(&runtime, unrelated)?;
+    try_assert_eq!(
+        runtime.fail_action(issued, failure.clone()),
+        Err(RuntimeError::StaleAttempt {
+            incoming: 1,
+            current: 2
+        })
+    )?;
+    run_one_tick(&mut runtime)?;
+    try_assert_eq!(runtime.snapshot_run(unrelated, 506), retry_before)?;
+    try_assert_eq!(trace_events(&runtime, unrelated)?, retry_events)?;
+    try_assert_eq!(
+        runtime.lookup_pending_action_ticket(unrelated, 0),
+        Some(next)
+    )?;
+    try_assert_eq!(runtime.fail_action(next, failure), Ok(()))?;
+    run_one_tick(&mut runtime)?;
+    try_assert_eq!(runtime.counters_snapshot().runs_failed, 1)?;
     Ok(())
 }
 
@@ -585,6 +662,16 @@ fn test_direct_api_answer_ask_resumes_suspended_run() -> Result<(), String> {
     let ticket = runtime
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
         .ok_or("suspended ask must have a runtime-issued ticket")?;
+    for value in absent_result_handles() {
+        let mut forged = ask_answer(ticket, value, Taint::Clean);
+        forged.encoded_len = u32::try_from(encoded(&value)?.len()).map_err(|e| e.to_string())?;
+        for submit in [Runtime::answer_ask, Runtime::answer_ask_from_ipc] {
+            try_assert_eq!(
+                submit(&runtime, forged),
+                Err(RuntimeError::InvalidActionCompletion)
+            )?;
+        }
+    }
     let answer = ask_answer(ticket, answer_value, answer_taint);
 
     try_assert_eq!(runtime.answer_ask(answer), Ok(()))?;

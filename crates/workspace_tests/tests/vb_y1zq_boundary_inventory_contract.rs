@@ -16,3 +16,5 @@ mod support;
 mod validation_core;
 #[path = "vb_y1zq_boundary_inventory_contract/validation_evidence_review.rs"]
 mod validation_evidence_review;
+#[path = "vb_y1zq_boundary_inventory_contract/parsed_validation.rs"]
+mod parsed_validation;

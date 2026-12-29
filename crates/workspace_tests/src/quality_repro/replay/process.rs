@@ -176,6 +176,32 @@ pub(super) fn tail(text: &str) -> String {
 mod tests {
     use super::tail;
 
+    #[cfg(unix)]
+    #[test]
+    fn replay_matches_only_complete_failure_signatures_before_long_output() -> Result<(), String> {
+        let dir = tempfile::tempdir().map_err(|err| err.to_string())?;
+        let log = dir.path().join("replay.log");
+        for (diagnostic, status, expected) in [
+            ("failure: step 42", "1", true),
+            ("failure: step 4", "1", false),
+            ("failure: step 42", "0", false),
+        ] {
+            let script = r#"printf '%s\n' "$1" >&2; printf '%016384d' 0; exit "$2""#;
+            let args = ["-c", script, "replay", diagnostic, status];
+            let captured = super::run_bounded("sh", args, dir.path(), &log)?;
+            let raw = std::fs::read_to_string(&log).map_err(|err| err.to_string())?;
+            assert_eq!(raw, format!("{diagnostic}\n{}", "0".repeat(16_384)));
+            assert_eq!(captured.output, raw);
+            let attempt = super::Attempt::from(captured, "failure: step 42");
+            assert_eq!(attempt.reproduced, expected);
+            assert_eq!(
+                attempt.json().get("output_tail"),
+                Some(&serde_json::json!(raw))
+            );
+        }
+        Ok(())
+    }
+
     #[test]
     fn preserves_signature_before_eight_kibibytes() {
         let text = format!("signature\n{}", "x".repeat(8_192));

@@ -10,11 +10,16 @@ specs=$root/specs/tla
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-run-checkpoint-model.sh" "$@"
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-reduce-each-model.sh"
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-query-window.sh"
+
 check_model() (
     local name=$1 generated=$2 distinct=$3 fixture=${4:-} source=${5:-$specs}
     mkdir "$work/$name"
     cd "$work/$name"
     cp "$source/$name.tla" "$source/$name.cfg" .
+    if [[ $name == CompletionRetry ]]; then cp "$source/CompletionWatermark.tla" .; fi
     awk 'NF {$1=$1; print}' "$name.cfg" > actual
     awk 'NF {$1=$1; print}' > expected
     diff -u expected actual
@@ -29,6 +34,18 @@ check_model() (
     fi
     [[ -n $fixture ]] || exit 0
     awk -f "$root/scripts/tlc-replay-rows.awk" tlc.log | LC_ALL=C sort -u > rows
+    if [[ $name == CompletionRetry ]]; then
+        # Check the entire imported machine before staging the additional edges.
+        grep -Fv '|retry|' rows > inherited
+        base=vb_runtime/tests/fixtures/completion_watermark.txt
+        if [[ $mode == --update-fixture ]]; then
+            diff -u "$work/fixtures/$base" inherited
+        else
+            diff -u "$root/crates/$base" inherited
+        fi
+        grep -F '|retry|' rows > retry
+        mv retry rows
+    fi
     echo "$name: $(wc -l < rows) distinct replay rows"
     if [[ $mode == --update-fixture ]]; then
         mkdir -p "$work/fixtures/$(dirname "$fixture")"
@@ -38,11 +55,21 @@ check_model() (
     fi
 )
 
+recovery_staging=()
+if [[ $mode == --update-fixture ]]; then
+    recovery_staging=(--stage-fixture "$work/fixtures")
+fi
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-receipt-rollback.sh" "${recovery_staging[@]}"
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-scalar-barriers.sh" "${recovery_staging[@]}"
+for runner in check-checkpoint-cleanup-model check-run-image-model check-checkpoint-stats; do
+    TLA2TOOLS_JAR="$jar" bash "$root/scripts/$runner.sh" "${recovery_staging[@]}"
+done
+
 check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Retire
 CFG
-check_model QueryBounds 16 8 "" <<'CFG'
+check_model QueryBounds 21 8 "" <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
   MaxSetAside = 1
@@ -100,6 +127,10 @@ SPECIFICATION Spec
 INVARIANTS TypeOK Ordered FullIntact TakenOnce
 CFG
 
+check_model JournalReplay 201 134 vb_storage/tests/fixtures/journal_replay.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS ExactSuffix FullRefusal
+CFG
 check_model JournalSnapshot 160 38 vb_storage/tests/fixtures/journal_snapshot.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Published Isolated RefusalAtomic
@@ -182,6 +213,12 @@ INVARIANTS
     EveryItemVisited
 PROPERTY
     FiniteProgress
+CFG
+
+check_model ConcurrentLaneScope 64 52 vb_runtime/tests/fixtures/concurrent_lane_scope.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Scoped Balanced Outcome
+PROPERTY Progress
 CFG
 
 check_model ParallelDrive 55 48 vb_runtime/tests/fixtures/parallel_drive.txt <<'CFG'
@@ -404,6 +441,26 @@ PROPERTY
     HistoryFills
 CFG
 
+check_model HydrationEnvelope 504 270 vb_storage/tests/fixtures/hydration_envelope.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Identity Integrity Materialization ExactReplay ReleasedOnce Published
+CFG
+
+check_model HydrationSeed 421 217 vb_storage/tests/fixtures/hydration_seed.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK StepRule SlotRule PcRule
+CFG
+
+check_model HydrationAccounting 73 40 vb_storage/tests/fixtures/hydration_accounting.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK InitialRows DuplicateFree TicketIdentity Capacity Settled
+CFG
+
+check_model HydrationSignals 456 64 vb_storage/tests/fixtures/hydration_signals.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RefusalAtomic WaitRule AskRule TimeoutRule MissingTarget Unrelated
+CFG
+
 check_model RecoveryFrameHydration 61 46 vb_storage/tests/fixtures/frame_hydration.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -460,6 +517,8 @@ INVARIANT InputSnapshot
 INVARIANT DecisionCorrectness
 INVARIANT RefusalAtomicity
 INVARIANT SuccessExactness
+INVARIANT HandlerScopeRespected
+INVARIANT RearmNeedsLoopEntryPC
 INVARIANT RearmOnlyASettledLoop
 PROPERTY Progress
 CFG
@@ -474,6 +533,11 @@ INVARIANT OutcomeCoherent
 PROPERTY FiniteProgress
 CFG
 
+check_model OwnedDriveFailure 30 25 vb_runtime/tests/fixtures/owned_drive_failure.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Rollback Retain Release
+PROPERTY Progress
+CFG
 check_model OwnedActivation 28 26 vb_runtime/tests/fixtures/owned_activation.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS
@@ -639,6 +703,12 @@ INVARIANT PrefixReceipts
 INVARIANT HandlerAuthority
 CFG
 
+check_model RepeatActionOrder 30 23 velvet_ballistics/tests/fixtures/repeat_action_order.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS NoPhantomCall RealLoop Completes
+PROPERTY Progress
+CFG
+
 check_model ReplayOrder 7826 4180 velvet_ballistics/tests/fixtures/replay_order.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Agree
@@ -797,7 +867,19 @@ INVARIANTS
 PROPERTY Progress
 CFG
 
-check_model RecoveryCuts 13691 13522 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-redrive-cuts.sh"
+check_model OperatorIdentity 56 42 workspace_tests/tests/fixtures/operator_identity.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANT OnlyFailedIdentity
+CFG
+check_model InvocationReplay 44 22 workspace_tests/tests/fixtures/invocation_replay.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANTS OldCompletion LoopAuthority StaleReason
+CFG
+
+check_model RecoveryCuts 14197 14028 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
 INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside FailureIsFollowed RecoveredIsLive
@@ -805,7 +887,7 @@ PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model TerminalCommit 7358 4244 vb_runtime/tests/fixtures/terminal_commit.txt <<'CFG'
+check_model TerminalCommit 11414 6636 vb_runtime/tests/fixtures/terminal_commit.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     MaxFence = 3
@@ -952,6 +1034,11 @@ SPECIFICATION Spec
 INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
 CFG
 
+check_model CompletionRetry 586 39 vb_runtime/tests/fixtures/completion_retry.txt <<'CFG'
+SPECIFICATION RetrySpec
+INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
+CFG
+
 check_model AdmissionCommit 1809 190 vb_storage/tests/fixtures/admission_commit.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Together PromisesSurvive PromisesAreSynced
@@ -1020,6 +1107,7 @@ check_mutant() (
     local name=$1 property=$2 bug=$3 edit=$4 source=${5:-$specs} dir status=0
     dir=$(mktemp -d "$work/mutant-$name-XXXX")
     cp "$source/$name.cfg" "$dir/"
+    if [[ $name == CompletionRetry ]]; then cp "$source/CompletionWatermark.tla" "$dir/"; fi
     sed "$edit" "$source/$name.tla" > "$dir/$name.tla"
     cd "$dir"
     if cmp -s "$source/$name.tla" "$name.tla"; then
@@ -1037,14 +1125,32 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_model ReplayImage 335 228 vb_storage/tests/fixtures/replay_image.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS NoReadmission RoundTrip FailClosed
+CFG
+check_mutant ReplayImage RoundTrip 'reject exact step budget' '/^Fits/s/<= 3/< 3/'
+check_mutant ReplayImage RoundTrip 'drop pending work on restore' '/held.*IF Fits/s/THEN kind/THEN "Idle"/'
+check_mutant ReplayImage FailClosed 'accept extra executed step' '/^Fits/s/<= 3/<= 4/'
+check_mutant ReplayImage FailClosed 'ignore frame shape' '/fault .*notin Shape/s/fault/"Exact"/'
+check_mutant ReplayImage FailClosed 'skip checkpoint integrity' '/fault .*notin Checkpoint/s/fault/"Exact"/'
+check_mutant ReplayImage FailClosed 'skip suspension authority' '/fault .*notin Site/s/fault/"Exact"/'
+check_mutant ReplayImage FailClosed 'skip action identity' '/fault .*notin Binding/s/fault/"Exact"/'
+check_mutant ReplayImage NoReadmission 'reopen admission prefix' '/prefixClosed.* = Fits/s/= Fits/= FALSE/'
+check_mutant CompletionRetry NothingLost 'keep uncommitted receipts after dropping pending slots' 's/= 1[.][.]boundary/= reported/'
 check_mutant FrameAccounting LaneAccounting 'limit write lost' 's/!\.limit = n/!.limit = @/'
 check_mutant FrameAccounting LaneAccounting 'admission does not reserve lanes' 's/!\.active = @ + n/!.active = @/'
 check_mutant FrameAccounting LaneAccounting 'departure does not release lanes' 's/!\.active = @ - n/!.active = @/'
+check_mutant ConcurrentLaneScope Scoped 'enter loses the enclosing lane' 's/saved\x27 = active/saved\x27 = "none"/'
+check_mutant ConcurrentLaneScope Balanced 'error leaks the active lane' 's/active\x27 = saved/active\x27 = IF result = "error" THEN active ELSE saved/'
 check_mutant DriveBudget Accounting 'grant does not consume budget' 's/THEN remaining - 1 ELSE/THEN remaining ELSE/'
 check_mutant CollectRestore Retained 'finalization leaves the collector live' 's/(op\x27 # "Finish")/TRUE/'
 check_mutant CollectRestore CountOnce 'restore loses the page count' 's/pages\x27 = 1/pages\x27 = 0/'
 check_mutant CollectRestore Refusal 'accept a mismatched page' 's/{"Duplicate", "Finish"}/{"Duplicate", "Finish", "WrongPage"}/'
 check_mutant CollectRestore Progress 'restore cycles without reaching a successor' 's/op\x27 = "Restore"/op\x27 = "Seed"/;s/live\x27 = TRUE/live\x27 = FALSE/'
+check_mutant OwnedDriveFailure Release 'an unowned run leaks its quota' 's/IF Owned THEN cost ELSE 3/cost/'
+check_mutant OwnedDriveFailure Release 'an unowned run leaks its sequence' 's/IF Owned THEN seq ELSE 0/seq/'
+check_mutant OwnedDriveFailure Retain 'a checked-out run loses its quota' 's/IF Owned THEN cost/IF held THEN cost/'
 check_mutant CoreResume Publication 'completion skips the output' "s/value' = 99/value' = 0/"
 check_mutant CoreResume Journal 'failure returns a completion' "s/event' = \"Failed\"/event' = \"Completed\"/"
 check_mutant EmptyPage Retire 'accept an early empty page' '/IF seed = "Early" THEN.*result/s/IF seed = "Early"/IF FALSE/'
@@ -1102,6 +1208,14 @@ check_mutant InspectMailbox SingleTake 'return the same reply twice' "s/pending'
 check_mutant EvidenceBuffer Ordered 'prepend instead of appending' 's/ELSE rows \\o k/ELSE k \\o rows/'
 check_mutant EvidenceBuffer FullIntact 'discard rows on refusal' 's/THEN rows ELSE/THEN "" ELSE/'
 check_mutant EvidenceBuffer TakenOnce 'retain drained rows' "s/rows' = \"\"/rows' = rows/"
+check_mutant JournalReplay ExactSuffix 'accept a tail from another run' \
+    's/c \\notin {"F","G"}/TRUE/'
+check_mutant JournalReplay ExactSuffix 'skip a row after the snapshot' \
+    's/Number(c) = count + 2/Number(c) >= count + 2/'
+check_mutant JournalReplay FullRefusal 'trust an unverified admission' \
+    's/path # "Pinned"/path = "Accepted"/'
+check_mutant JournalReplay FullRefusal 'ignore the missing action schedule' \
+    's/ELSE IF abi = "Required"/ELSE IF FALSE/'
 check_mutant JournalSnapshot Published 'lose the committed snapshot on restart' 's/!\[k\] = p/![k] = 0/'
 check_mutant JournalSnapshot Isolated 'truncate the other key on update' 's/\[durable EXCEPT/[<<0,0>> EXCEPT/'
 check_mutant JournalSnapshot RefusalAtomic 'clear the old row before refusing' 's/THEN durable ELSE/THEN [durable EXCEPT ![k] = 0] ELSE/'
@@ -1117,14 +1231,48 @@ check_mutant GateLifecycle ApprovalMatchesTheGate 'approve ignores the binding' 
     's/^\( *\/\\ IF \)(kind = "Bound" \/\\ ~bindingOk)$/\1(FALSE)/'
 check_mutant GateLifecycle LateDecisionRefused 'a late decision reports success' \
     's/\[\] op = "ExpiredApprove" -> "DecisionAfterTimeout"/[] op = "ExpiredApprove" -> "Ok"/'
-check_mutant HandlerRearm RearmOnlyASettledLoop 'a handler outside the loop counts' \
+check_mutant HandlerRearm HandlerScopeRespected 'a handler outside the loop counts' \
     's/handler <= failed \\\/ handler > Control/handler <= failed/'
-check_mutant HandlerRearm RearmOnlyASettledLoop 'the program counter is not checked' \
+check_mutant HandlerRearm RearmNeedsLoopEntryPC 'the program counter is not checked' \
     's/^    \/\\ pcValue = Body$/    \/\\ TRUE/'
 check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer ends the run' \
     's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
 check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant HydrationEnvelope Identity 'ignore output slot identity' '/^Check/,/^Complete/s/{"Output", "Fence"}/{"Fence"}/'
+check_mutant HydrationEnvelope Integrity 'accept forged payload digest' '/^Check/s/, "Digest"//'
+check_mutant HydrationEnvelope Materialization 'accept a trailing byte' '/a = "Suffix"/s/"Decode"/"Ok"/'
+check_mutant HydrationEnvelope Materialization 'accept an out-of-range slot' '/a = "Outside"/s/-> "Outside"/-> "Ok"/'
+check_mutant HydrationEnvelope ExactReplay 'ignore changed taint' '/THEN "Ok" ELSE "Conflict"/s/= "Repeat"/ # "ChangedValue"/'
+check_mutant HydrationEnvelope ExactReplay 'ignore changed payload' '/THEN "Ok" ELSE "Conflict"/s/= "Repeat"/ # "ChangedTaint"/'
+check_mutant HydrationEnvelope ReleasedOnce 'release a lane on invalid evidence' '/THEN 0 ELSE live/s/ELSE live/ELSE 0/'
+check_mutant HydrationEnvelope Published 'lose the original payload' '/THEN .* = input/s/= input/= "Null"/'
+check_mutant HydrationEnvelope Published 'clear secret taint' '/THEN .* = input/s/= label/= "Clean"/'
+check_mutant HydrationSeed StepRule 'accept one-past-end step' '/ELSE "StepRefused"/s/< 2/<= 2/'
+check_mutant HydrationSeed StepRule 'reopen a cancelled step' '/^CanRun/s/"Asking"/"Asking", "Cancelled"/'
+check_mutant HydrationSeed StepRule 'skip the running bridge from waiting' '/^CanRun/s/"Waiting", //'
+check_mutant HydrationSeed StepRule 'failed transition changes the mark' '/^Step ==/,/^Slot ==/s/ELSE source/ELSE "Failed"/'
+check_mutant HydrationSeed SlotRule 'accept a slot outside the frame' '/ELSE "SlotRefused"/s/< Width/<= Width/'
+check_mutant HydrationSeed SlotRule 'drop taint when publishing a value' '/^Slot ==/,/^Pc ==/s/THEN wanted./THEN "Clean"/'
+check_mutant HydrationSeed SlotRule 'publish a refused slot' '/^Slot ==/,/^Pc ==/s/ELSE "Unchanged"/ELSE "Secret"/'
+check_mutant HydrationSeed PcRule 'move PC one past the last step' '/ELSE "PcRefused"/s/< 2/<= 2/'
+check_mutant HydrationSeed PcRule 'reset PC on refusal' '/^Pc ==/,/^Apply ==/s/ELSE source/ELSE "0"/'
+check_mutant HydrationAccounting DuplicateFree 'duplicate refused at capacity' '/^Verdict/s/-> "Ok"/-> IF live = limit THEN "Full" ELSE "Ok"/'
+check_mutant HydrationAccounting TicketIdentity 'changed fence misreported as capacity' '/WrongSchedule" ->/s/"Divergent"/"Full"/'
+check_mutant HydrationAccounting TicketIdentity 'wrong completion releases a lane' '/WrongComplete" ->/s/"Mismatch"/"Ok"/'
+check_mutant HydrationAccounting InitialRows 'missing ticket is treated as full' '/evidence # "Held"/s/"Missing"/"Full"/'
+check_mutant HydrationAccounting Capacity 'legacy schedule loses the second lane' '/live >= limit/s@live >= limit@(live >= limit \\/ (a = "Legacy" /\\ live = 1))@'
+check_mutant HydrationAccounting Settled 'legacy failure leaks the lane' '/THEN live + 1/s/ELSE live - 1/ELSE IF a = "Fail" THEN live ELSE live - 1/'
+check_mutant HydrationAccounting Settled 'completion loses evidence' '/a = "Complete" -> "Done"/s/"Done"/"None"/'
+check_mutant HydrationAccounting InitialRows 'count the first accepted row twice' '/executed + 1/s/executed + 1/executed + 2/'
+check_mutant HydrationSignals WaitRule 'wait cannot start from pending' '/a = "Wait" -> IF/s/Ready(s)/s/'
+check_mutant HydrationSignals AskRule 'ask replaces a live wait' '/a = "Ask" -> IF/s/"Asking"}/"Asking", "Waiting"}/'
+check_mutant HydrationSignals TimeoutRule 'timeout succeeds instead of failing' '/^Target/s/"Failed"/"Succeeded"/'
+check_mutant HydrationSignals TimeoutRule 'timeout reopens a terminal step' '/OTHER -> IF s/s/THEN TimeoutError/THEN "Executed"/'
+check_mutant HydrationSignals MissingTarget 'bad step loses read failure' '/BadWait"} -> ReadError/s/ReadError/WaitError/'
+check_mutant HydrationSignals MissingTarget 'timeout ignores missing step' '/a = "BadTimeout"/s/TimeoutError/"NotApplicable"/'
+check_mutant HydrationSignals RefusalAtomic 'refusal changes a step' '/THEN Target/s/ELSE mark/ELSE "Running"/'
+check_mutant HydrationSignals Unrelated 'unrelated event counts as a signal' '/CASE a = "Other"/s/"NotApplicable"/"Executed"/'
 check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is restored as Clean' \
     's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
 check_mutant ReplayHistory ScalarHistory "copy loses secret" 's/Put(2,2,s\[1\])/Put(2,2,"cT")/'
@@ -1139,6 +1287,10 @@ check_mutant ReplayHistory TraceOrder "repeat first lane" '/s\[3\] = "s\[\]" ->/
 check_mutant ReplayHistory RearmAuthority "rearm without owner" 's/"PS" -> Refuse/"PS" -> [x EXCEPT !.marks = "PP"]/'
 check_mutant ReplayHistory PrefixReceipts "charge the unresolved wait" 's/tick = 3 -> x/tick = 3 -> Go(3)/'
 check_mutant ReplayHistory HandlerAuthority "leak abandoned reservation" 's/!.flight = @-1/!.flight = @/'
+check_mutant RepeatActionOrder NoPhantomCall 'a success with no check start permits another call' \
+    's/IF settled \/\\ ~crossed THEN/IF settled \/\\ ~crossed \/\\ ~forged THEN/'
+check_mutant RepeatActionOrder RealLoop 'a real back edge never rearms the action' \
+    's/crossed\x27 = TRUE/crossed\x27 = FALSE/'
 check_mutant ReplayOrder SchedulesReplay 'the plan loses its back edge' \
     's/\[\] s = 4 -> {2, 5}/[] s = 4 -> {5}/'
 check_mutant RecoveryInventory BoundarySafe 'a missing ask boundary is not reported' \
@@ -1367,6 +1519,26 @@ check_mutant TerminalCommands StoppedStaysStopped 'a restart takes a stopped run
 check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
     's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 
+check_mutant OperatorIdentity OnlyFailedIdentity 'an approved reset can change the ABI' \
+    's/fault # "abi"/TRUE/'
+check_mutant OperatorIdentity OnlyFailedIdentity 'operator restarts a finished invocation' \
+    's/phase = "failed"/TRUE/'
+check_mutant OperatorIdentity OnlyFailedIdentity 'skip a run epoch' \
+    's/Schedule.epoch = Prior.epoch + 1/Schedule.epoch > Prior.epoch/'
+check_mutant OperatorIdentity OnlyFailedIdentity 'confuse invocation order with consecutive journal positions' \
+    's/Schedule.sequence > Prior.sequence/Schedule.sequence = Prior.sequence + 1/'
+check_mutant InvocationReplay OldCompletion 'the old completion row no longer resolves the invocation' \
+    's/(completed \\\/ n = 1)/completed/'
+check_mutant InvocationReplay LoopAuthority 'renew a call without an adjacent start' \
+    's/== adjacent \/\\ crossed/== crossed/'
+check_mutant InvocationReplay LoopAuthority 'renew a call without a loop backedge' \
+    's/== adjacent \/\\ crossed/== adjacent/'
+check_mutant InvocationReplay LoopAuthority 'allow the previous call sequence' \
+    's/crossed \/\\ later$/crossed/'
+check_mutant InvocationReplay StaleReason 'report the action number for a previous run' \
+    's/IF epoch > 1 THEN epoch ELSE attempt/attempt/'
+check_mutant InvocationReplay StaleReason 'report the run number for an earlier action' \
+    's/IF epoch > 1 THEN epoch ELSE attempt/epoch/'
 check_mutant RecoveryCuts RecoveredIsLive 'a failure that the handler took is charged as a step' \
     's/charge |-> n("U") + settled - FinalsOf(j) +/charge |-> n("U") + settled +/'
 check_mutant RecoveryCuts SetAside 'the last failure of a retried action looks like a retry that is owed' \
@@ -1416,6 +1588,8 @@ check_mutant StartupIsolation SetAsideRunsAreUntouched 'a refusal that changed t
     's/^    \/\\ kind'"'"' = IF step = "FailRun" THEN/    \/\\ kind'"'"' = IF step \\in {"FailRun", "SetAside"} THEN/'
 check_mutant ReactorLifecycle SweepLeavesNoIdleClient 'a client is kept at the exact deadline' \
     's/^Overdue == .*/Overdue == now - lastActivity > IdleLimit/'
+check_mutant JournalProjection RunOutcomeEndsTheRun 'an answer completes a run without Finish' \
+    's/v = "RunFinished" -> "Completed"/v \\in {"RunFinished", "RunAnswered"} -> "Completed"/'
 check_mutant JournalProjection ACheckpointKeepsTheEnding 'a retry checkpoint makes a failed run active' \
     's/"SuspensionDeadlineEvent", "RetryCheckpoint"}/"SuspensionDeadlineEvent"}/'
 

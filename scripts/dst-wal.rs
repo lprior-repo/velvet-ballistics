@@ -37,7 +37,10 @@ fn syscall<'a>(line: &'a str, descriptor: &str) -> Option<(&'a str, &'a str)> {
     let (pid, call) = line.trim_end().split_once(char::is_whitespace)?;
     let (op, args) = call.trim_start().split_once('(')?;
     let (fd, rest) = args.split_once(descriptor)?;
-    let (_, status) = rest.rsplit_once(')')?;
+    let (remaining_args, status) = rest.rsplit_once(')')?;
+    if matches!(op, "fsync" | "fdatasync") && !remaining_args.is_empty() {
+        return None;
+    }
     let result = status.trim_start().strip_prefix("= ")?;
     (digits(pid)
         && digits(fd)
@@ -144,6 +147,16 @@ mod tests {
             );
         }
         assert_eq!(inspect(SYNC, AFTER), Err("Expected successful fsync at byte 5 before the buffered batch, observed 17/11 WAL bytes, synced=True".into()));
+    }
+
+    #[test]
+    fn malformed_sync_cannot_certify_the_prefix() {
+        for bad in ["1 fsync(7</wal>, 9) = 0\n", "1 fsync(7</wal>)) = 0\n"] {
+            assert_eq!(
+                inspect(bad, ""),
+                Err(format!("Failed or incomplete WAL syscall: {bad}"))
+            );
+        }
     }
 
     #[test]

@@ -2,8 +2,11 @@ mod events;
 mod held_kernel;
 #[cfg(test)]
 mod lookup;
+mod pending_authority;
 mod rows;
 mod validate;
+
+use vb_core::action::retry;
 
 #[cfg(test)]
 use lookup::pending_action_ticket_from_events;
@@ -171,6 +174,43 @@ mod tests {
                     proptest::test_runner::TestCaseError::fail("expected recovered pending ticket")
                 })?;
         proptest::prop_assert_eq!(recovered.ticket(), expected_ticket);
+        Ok(())
+    }
+
+    #[test]
+    fn pending_action_recovers_only_issued_attempts() -> Result<(), Box<dyn std::error::Error>> {
+        let action = ActionId::new(1);
+        let workflow = do_workflow(action)?;
+        let abi = WorkflowDigest::from_bytes([0x55; 32]);
+        let run = RunId::new(10);
+        let seed = seed_for_pending(run, action);
+        for (attempt, capacity, valid) in [
+            (0, 2, false),
+            (1, 0, false),
+            (2, 2, true),
+            (3, 2, false),
+            (u16::MAX, u16::MAX, true),
+        ] {
+            let ticket = ticket(run, action, 1, attempt, capacity);
+            let events = [vb_storage::JournalEvent::ActionScheduledTicket {
+                run,
+                seq: EventSeq::new(2),
+                ticket,
+                input: SlotIdx::ZERO,
+                output: SlotIdx::new(1),
+                action_abi_digest: abi,
+            }];
+            let result =
+                pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)]);
+            if valid {
+                assert_eq!(result?.map(|held| held.ticket()), Some(ticket));
+            } else {
+                assert_eq!(
+                    result,
+                    Err(super::validate::cannot_resume_error("pending_actions"))
+                );
+            }
+        }
         Ok(())
     }
 

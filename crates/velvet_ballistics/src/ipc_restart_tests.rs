@@ -604,3 +604,6 @@ fn socket_submitted_scalar_ask_survives_graceful_close_and_fjall_reopen() -> Tes
     check_assert_eq!(session.service.journal.events_for_run(run)?, completed);
     Ok(())
 }
+
+#[path = "ipc_restart_tests/shutdown_drain.rs"]
+mod shutdown_drain;

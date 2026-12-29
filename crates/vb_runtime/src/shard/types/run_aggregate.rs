@@ -63,17 +63,19 @@ impl RunAggregate {
         state: RuntimeState,
         capacity: usize,
     ) -> RuntimeResult<Option<RuntimeState>> {
-        if state == RuntimeState::Failed {
-            return Err(crate::RuntimeError::UnsupportedOperation {
+        use aggregate_admission::Rejected;
+        aggregate_admission::runtime_write(
+            state,
+            || self.terminal_contains(run),
+            || runs.contains_key(&run) || self.checked_out_contains(run),
+        )
+        .map_err(|reason| match reason {
+            Rejected::Failed => crate::RuntimeError::UnsupportedOperation {
                 operation: "runtime_state_failed_terminal_split",
-            });
-        }
-        if self.terminal_contains(run) {
-            return Err(crate::RuntimeError::RunAlreadyExists);
-        }
-        if !runs.contains_key(&run) && !self.checked_out_contains(run) {
-            return Err(crate::RuntimeError::RunNotFound);
-        }
+            },
+            Rejected::Terminal => crate::RuntimeError::RunAlreadyExists,
+            Rejected::Missing => crate::RuntimeError::RunNotFound,
+        })?;
         self.reserve_runtime_state_slot(run, capacity)?;
         Ok(self.runtime_states.insert(run, state))
     }

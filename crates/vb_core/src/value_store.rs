@@ -169,7 +169,8 @@ impl ValueStore {
 }
 
 fn validate_label(claimed: Taint, stored: Taint) -> CoreResult<()> {
-    if covers_taint(claimed, stored) {
+    // Each stored label is a minimum the outer claim must cover.
+    if covers_taint(stored, claimed) {
         Ok(())
     } else {
         Err(CoreError::InternalInvariantViolation {
@@ -181,6 +182,10 @@ fn validate_label(claimed: Taint, stored: Taint) -> CoreResult<()> {
 fn checked_len_to_u64(len: usize) -> u64 {
     u64::try_from(len).unwrap_or(u64::MAX)
 }
+
+#[cfg(kani)]
+#[path = "verification/kani/stored_labels.rs"]
+mod stored_labels;
 
 #[cfg(kani)]
 mod kani_harnesses {

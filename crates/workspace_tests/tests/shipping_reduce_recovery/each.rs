@@ -181,6 +181,18 @@ fn reduce_each_recovers_mid_body_after_restart() -> TestResult {
     Ok(())
 }
 
+const HELPER_SOURCE: &str = r#"version: velvet-ballistics/v1
+name: shipping_sum_helper
+when: {manual: {}}
+inputs:
+  items: {is: list, of: number, max: 8}
+steps:
+  - id: summed
+    set: {output: helper_total, value: "sum($input.items)"}
+  - id: done
+    finish: {result: "$steps.summed"}
+"#;
+
 proptest! {
     #[test]
     fn proptest_reduce_each_equals_sum(values in prop::collection::vec(-100_i64..=100, 0..=8)) {
@@ -189,5 +201,89 @@ proptest! {
             .map_err(|error| TestCaseError::fail(error.to_string()))?;
         prop_assert_eq!(actual, SlotValue::I64(expected));
         prop_assert_eq!(taint, Taint::Clean);
+        let helper = run(HELPER_SOURCE, &values, &[])
+            .map_err(|error| TestCaseError::fail(error.to_string()))?;
+        prop_assert_eq!(helper, (SlotValue::I64(expected), Taint::Clean));
     }
 }
+
+#[test]
+fn inner_each_cannot_capture_an_enclosing_binding() -> TestResult {
+    for binding in ["outer_total", "outer_price"] {
+        let source = NESTED_SOURCE.replace("inner_price", binding);
+        let errors = vb_compile::compile_workflow(source.as_bytes())
+            .err()
+            .ok_or("nested each shadowed an enclosing binding")?;
+        ensure!(errors.0.iter().any(|error| matches!(error,
+            vb_compile::CompileError::DuplicateOutputName { name } if name.as_ref() == binding
+        )))?;
+    }
+    Ok(())
+}
+
+#[test]
+fn inner_body_reads_both_items_and_preserves_late_secret() -> TestResult {
+    let source = NESTED_SOURCE.replace(
+        "$inner_total + $inner_price",
+        "$inner_total + $inner_price * $outer_price",
+    );
+    // Outer sum plus the Cartesian product sum: 7 + 7².
+    let (value, taint) = run(&source, &[2, 5], &[Taint::Clean, Taint::Secret])?;
+    try_assert_eq!(value, SlotValue::I64(56))?;
+    try_assert_eq!(taint, Taint::Secret)?;
+    Ok(())
+}
+
+#[test]
+fn restart_between_body_sets_keeps_second_item_and_secret() -> TestResult {
+    let source = SUM_SOURCE
+        .replace(
+            "        - id: add",
+            r#"        - id: double
+          set:
+            output: twice
+            value: "$price + $price"
+        - id: add"#,
+        )
+        .replace("$total + $price", "$total + $steps.double + $price");
+    let workflow = compile(&source)?;
+    let input = workflow.input_slots().first().ok_or("missing items")?.slot;
+    let (mut frame, mut store, _) = bind(
+        &workflow,
+        input,
+        &[SlotValue::I64(4), SlotValue::I64(9)],
+        Taint::Clean,
+        &[Taint::Clean, Taint::Secret],
+    )?;
+    // Copy, start, double, add, accumulator copy, next, double.
+    let signal = drive(
+        &workflow,
+        &mut frame,
+        &mut store,
+        7,
+        &mut EvidenceCollector::new(),
+    )?;
+    ensure!(matches!(signal, RuntimeSignal::StepBudgetExhausted))?;
+    try_assert_eq!(frame.pc(), vb_core::StepIdx::new(3))?;
+    let mut reopened = restore_frame(frame.checkpoint_v1())?;
+    let mut reopened_store = restore_store(store.checkpoint_v1())?;
+    let result = drive(
+        &workflow,
+        &mut reopened,
+        &mut reopened_store,
+        32,
+        &mut EvidenceCollector::new(),
+    )?;
+    ensure!(matches!(
+        result,
+        RuntimeSignal::Finished(SlotValue::I64(39))
+    ))?;
+    try_assert_eq!(
+        reopened.read_taint(finish_result(&workflow)?)?,
+        Taint::Secret
+    )?;
+    Ok(())
+}
+
+#[path = "each/controls.rs"]
+mod controls;

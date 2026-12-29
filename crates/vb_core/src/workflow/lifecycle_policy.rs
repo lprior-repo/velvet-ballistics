@@ -29,7 +29,7 @@ pub enum LifecycleCommand {
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (match cmd {
         LifecycleCommand::Cancel => matches!(state, LifecycleState::Active | LifecycleState::WaitingAnswer),
-        LifecycleCommand::Resume => matches!(state, LifecycleState::Active),
+        LifecycleCommand::Resume => false,
         LifecycleCommand::Answer => matches!(state, LifecycleState::WaitingAnswer),
         LifecycleCommand::Retry => matches!(state, LifecycleState::Failed),
     }),

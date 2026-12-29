@@ -1,0 +1,14 @@
+abi|blocked
+already-completed|blocked
+capacity|blocked
+input|blocked
+output|blocked
+repeat-sequence|blocked
+row-gap|blocked
+run|wrong-run
+same-epoch|blocked
+skipped-epoch|blocked
+spent|blocked
+start-epoch|blocked
+start-step|blocked
+valid|accepted

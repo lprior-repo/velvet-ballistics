@@ -42,6 +42,11 @@ if [ -n "${VERUS_PROOF_REGISTRY:-}" ]; then
     exit "$status"
   fi
 else
+  fallback_registry="$ROOT/contracts/proof_obligations.yaml"
+  if [ ! -s "$fallback_registry" ]; then
+    printf 'Verus proof registry is required when VERUS_PROOF_REGISTRY is unset: %s\n' "$fallback_registry" >&2
+    exit 1
+  fi
   mapfile -t targets < <(find "$ROOT/verification/verus" -maxdepth 1 -type f -name '*.rs' -print | LC_ALL=C sort)
 fi
 

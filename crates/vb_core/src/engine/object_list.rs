@@ -138,3 +138,59 @@ proptest::proptest! {
         }
     }
 }
+
+#[cfg(kani)]
+#[kani::proof]
+#[kani::unwind(48)]
+fn list_slot_and_index_boundaries() {
+    use crate::errors::InvariantKind;
+    let index: usize = kani::any();
+    let items = [SlotIdx::new(kani::any()), SlotIdx::new(kani::any())];
+    let len = usize::from(kani::any::<u8>() % 3);
+    let lookup = list_item_slot(&items[..len], index);
+    let correct = match lookup {
+        Ok(slot) => index < len && slot == if index == 0 { items[0] } else { items[1] },
+        Err(EngineError::InternalInvariantViolation {
+            reason: InvariantKind::ListItemIndexCheckedByLoopBound,
+        }) => index >= len,
+        _ => false,
+    };
+    kani::assert(
+        correct,
+        "list lookup preserves slot or rejects invalid index",
+    );
+    let list = next_list_item_index(index);
+    let object = next_object_field_index(index);
+    if index == usize::MAX {
+        kani::assert(
+            matches!(
+                list,
+                Err(EngineError::InternalInvariantViolation {
+                    reason: InvariantKind::ListItemIndexOverflow
+                })
+            ),
+            "list overflow",
+        );
+        kani::assert(
+            matches!(
+                object,
+                Err(EngineError::InternalInvariantViolation {
+                    reason: InvariantKind::ObjectFieldIndexOverflow
+                })
+            ),
+            "object overflow",
+        );
+    } else {
+        kani::assert(matches!(list, Ok(n) if n == index + 1), "list successor");
+        kani::assert(
+            matches!(object, Ok(n) if n == index + 1),
+            "object successor",
+        );
+    }
+    kani::cover!(
+        index == 1 && len == 2 && items[0] != items[1],
+        "second slot"
+    );
+    kani::cover!(index == len, "one past end");
+    kani::cover!(index == usize::MAX, "overflow");
+}

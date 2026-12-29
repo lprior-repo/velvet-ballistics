@@ -8,15 +8,33 @@ pub(super) use super::flag_validation::validate_known_flags;
 use super::types::OutputFormat;
 
 pub(crate) fn parse_output_format(args: &[OsString]) -> OutputFormat {
-    match named_flag(args, "--emit").as_deref() {
-        Some("yaml") => OutputFormat::Yaml,
-        Some("postcard") => OutputFormat::Postcard,
-        Some("text") | Some(_) | None => OutputFormat::Text,
+    // Compile owns --emit for its file artifact, including on parse failure.
+    if args.get(1).is_some_and(|command| command == "compile") {
+        return OutputFormat::Text;
     }
+    // On parse failure a malformed --emit may precede a valid one. Peek
+    // rather than consume the next token: it may itself be an option.
+    let mut tokens = args.iter().take_while(|arg| *arg != "--").peekable();
+    while let Some(token) = tokens.next() {
+        let value = if token == "--emit" {
+            tokens.peek().and_then(|next| next.to_str())
+        } else {
+            token.to_str().and_then(|s| s.strip_prefix("--emit="))
+        };
+        if let Some(format) = value.and_then(output_mode) {
+            return format;
+        }
+    }
+    OutputFormat::Text
 }
 
-pub(super) fn parse_compile_output_format(args: &[OsString]) -> OutputFormat {
-    parse_output_format(args)
+pub(super) fn output_mode(value: &str) -> Option<OutputFormat> {
+    match value {
+        "text" => Some(OutputFormat::Text),
+        "yaml" => Some(OutputFormat::Yaml),
+        "postcard" => Some(OutputFormat::Postcard),
+        _ => None,
+    }
 }
 
 pub(super) fn strip_flag_value(token: &str) -> &str {
@@ -102,7 +120,7 @@ pub(super) fn has_subcommand_help(args: &[OsString]) -> bool {
 }
 
 fn reject_legacy_json_flags(args: &[OsString]) -> Result<(), ParseError> {
-    for arg in args.iter().skip(2) {
+    for arg in args.iter().skip(2).take_while(|arg| *arg != "--") {
         let Some(token) = arg.to_str() else {
             continue;
         };
@@ -152,6 +170,7 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         | "simulate"
         | "submit"
         | "cancel"
+        | "kill"
         | "inspect-pending-ask"
         | "list-set-aside"
         | "command-outcome"
@@ -193,6 +212,7 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         "simulate" => super::workflow::parse_simulate(args),
         "submit" => super::workflow::parse_submit(args),
         "cancel" => super::run_ops::parse_cancel(args),
+        "kill" => super::run_ops::parse_kill(args),
         other => Err(ParseError::UnknownCommand(other.into())),
     }
 }

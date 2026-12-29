@@ -1,17 +1,27 @@
 use super::*;
 
+#[cfg(test)]
+#[path = "validation/authority_tests.rs"]
+mod authority_tests;
+#[path = "validation/derived_admission.rs"]
+mod derived_admission;
+#[path = "validation/durable_admission.rs"]
+mod durable_admission;
 #[path = "validation/reschedule_kernel.rs"]
 mod reschedule_kernel;
 #[path = "validation/retry_tail.rs"]
 mod retry_tail;
 #[path = "validation/tail_kernel.rs"]
 mod tail_kernel;
+#[path = "validation/timer_checks.rs"]
+mod timer_checks;
 use super::timer_rows::FailureRow;
 pub(super) use retry_tail::{ScheduledRetryAction, scheduled_action};
 use retry_tail::{
     scheduled_retry_action, validate_rescheduled_action, validate_rescheduled_ticket,
     validate_retry_tail,
 };
+use timer_checks::{validate_checkpoint_schedule, validate_failure_adjacency};
 
 /// The checkpoint of a retry timer, if it agrees with the admission, the plan and the rows
 /// in front of it.
@@ -97,17 +107,19 @@ fn validate_derived_admission(
     admission: &crate::admission::RunAdmission,
     artifact: &vb_storage::AcceptedArtifact,
 ) -> RuntimeResult<()> {
-    if matches!(
-        admission.policy(),
-        vb_core::RuntimePolicy::Strict | vb_core::RuntimePolicy::Journaled
-    ) && (admission.idempotency_attested()
-        != artifact.verification.idempotency_attested.as_ref()
-        || admission.ir_compat_decision()
-            != Some(
+    use vb_core::RuntimePolicy;
+    let stage = derived_admission::evidence(
+        admission.policy() == RuntimePolicy::Strict,
+        admission.policy() == RuntimePolicy::Journaled,
+        admission.idempotency_attested() == artifact.verification.idempotency_attested.as_ref(),
+    );
+    let same_decision = matches!(stage, derived_admission::Evidence::CheckCompatibility)
+        && admission.ir_compat_decision()
+            == Some(
                 crate::admission::check_artifact_ir_version(artifact)
                     .map_err(|_| invalid("artifact compatibility decision"))?,
-            ))
-    {
+            );
+    if !derived_admission::accepts(stage, same_decision) {
         return Err(invalid(
             "checkpoint derived admission authority differs from artifact",
         ));
@@ -120,61 +132,17 @@ fn validate_admission_matches_rows(
     facts: &CheckpointFacts<'_>,
 ) -> RuntimeResult<()> {
     let recorded = facts.run.admission;
-    if admission.artifact_digest() != recorded.artifact_digest()
-        || admission.policy() != recorded.policy()
-        || admission.policy_pin() != recorded.policy_pin()
-        || admission.budget() != recorded.budget()
-        || admission.granted_capabilities() != recorded.granted_capabilities()
-        || admission.tenant() != facts.tenant
-    {
+    if !durable_admission::agrees(durable_admission::Agreement {
+        artifact: admission.artifact_digest() == recorded.artifact_digest(),
+        policy: admission.policy() == recorded.policy(),
+        pin: admission.policy_pin() == recorded.policy_pin(),
+        budget: admission.budget() == recorded.budget(),
+        grants: admission.granted_capabilities() == recorded.granted_capabilities(),
+        tenant: admission.tenant() == facts.tenant,
+    }) {
         return Err(invalid(
             "checkpoint admission differs from durable admission",
         ));
-    }
-    Ok(())
-}
-
-fn validate_checkpoint_schedule(
-    checkpoint: &RunCheckpointV1,
-    run: RunId,
-    schedule: (vb_storage::EventSeq, vb_core::StepIdx, u16),
-    timer: &RetryTimerV1,
-    workflow: &CompiledWorkflow,
-) -> RuntimeResult<()> {
-    let (seq, step, attempt) = schedule;
-    let ticket = timer.failed_ticket;
-    let node = workflow.node(step).ok_or_else(|| invalid("step missing"))?;
-    let policy = node.retry.ok_or_else(|| invalid("policy missing"))?;
-    validate_checkpoint_ticket_fields(checkpoint, run, (seq, step, attempt), ticket, timer)?;
-    if ticket.capacity != policy.max_attempts
-        || timer.next_attempt > policy.max_attempts
-        || timer.deadline_unix_ms.checked_sub(timer.scheduled_unix_ms) != Some(policy.delay_ms)
-        || timer.generation != seq.get()
-        || !matches!(node.kind, vb_core::CompiledNodeKind::Do { action, .. } if action == ticket.action)
-    {
-        return Err(invalid("checkpoint/failure/policy identity mismatch"));
-    }
-    Ok(())
-}
-
-fn validate_checkpoint_ticket_fields(
-    checkpoint: &RunCheckpointV1,
-    run: RunId,
-    schedule: (vb_storage::EventSeq, vb_core::StepIdx, u16),
-    ticket: vb_core::ActionTicket,
-    timer: &RetryTimerV1,
-) -> RuntimeResult<()> {
-    let (seq, step, attempt) = schedule;
-    if checkpoint.run_id != run
-        || ticket.run != run
-        || ticket.step != step
-        || ticket.run_attempt != attempt
-        || checkpoint.run_attempt.get() != attempt
-        || checkpoint.retry_step != step
-        || checkpoint.prior_seq.checked_add(1) != Some(seq.get())
-        || checkpoint.action_attempts.get(step.as_usize()).copied() != Some(timer.next_attempt)
-    {
-        return Err(invalid("checkpoint/failure/policy identity mismatch"));
     }
     Ok(())
 }
@@ -194,22 +162,6 @@ fn validate_failed_prefix(
         .filter(|contract| contract.id == ticket.action)
         .ok_or_else(|| invalid("action contract"))?;
     validate_failed_schedule_identity(ticket, workflow, schedule, contract)
-}
-
-fn validate_failure_adjacency(
-    failure: Option<FailureRow>,
-    ticket: vb_core::ActionTicket,
-) -> RuntimeResult<()> {
-    let failed = FailureRow {
-        run: ticket.run,
-        step: ticket.step,
-        action: ticket.action,
-        attempt: ticket.attempt,
-    };
-    if failure != Some(failed) {
-        return Err(invalid("timer is not adjacent to the exact action failure"));
-    }
-    Ok(())
 }
 
 /// Only the last schedule of each step can be the one that failed.

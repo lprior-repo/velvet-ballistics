@@ -91,7 +91,8 @@ fn dispatch(command: &str, opts: Options) -> Result<Value, String> {
                 opts.crate_name.as_deref(),
                 opts.pattern.as_deref(),
             )?;
-            Ok(json!({"status": verdict(passed(&result)), "command": command, "result": result}))
+            let status = result.get("status").ok_or("scan missing status")?;
+            Ok(json!({"status": status, "command": command, "result": result}))
         }
         "invariants" => invariants(&opts),
         other => Err(format!("unknown command `{other}`; {USAGE}")),

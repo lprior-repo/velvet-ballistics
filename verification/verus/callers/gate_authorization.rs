@@ -84,3 +84,16 @@ fn receipt_respects_gate_policy(receipt: &BoundApprovalReceipt, gate: &BoundManu
 }
 
 }
+
+#[path = "crates/vb_runtime/src/manual_gate/recovery_authorization.rs"]
+mod recovered {
+pub(crate) const fn authorize_recovered(
+    decision: GateDecision,
+    input: AuthorizationInput,
+) -> Result<(), AuthorizationRefusal> {
+    authorize(AuthorizationInput {
+        kind: recovery_authorization_kind(decision),
+        ..input
+    })
+}
+}

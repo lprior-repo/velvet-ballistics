@@ -308,3 +308,7 @@ impl Driver<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "image_model.rs"]
+mod replay_image_model;

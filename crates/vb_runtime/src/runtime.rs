@@ -18,7 +18,10 @@ use crate::shard::{
 use crate::trace::TraceEvent;
 use crate::{RuntimeError, RuntimeQuotaUsage, RuntimeResult};
 
+mod checkpoint_worker;
+pub use checkpoint_worker::{CheckpointTurn, CheckpointWorker};
 pub mod completion_observation;
+mod home;
 mod owned_activation;
 mod shutdown;
 pub use shutdown::{ShutdownFailure, ShutdownPhase, ShutdownReport};
@@ -268,3 +271,6 @@ mod retry_recovery;
 #[cfg(test)]
 #[path = "runtime/audit_tests.rs"]
 mod audit_tests;
+
+#[cfg(test)]
+mod checkpoint_cleanup_tests;

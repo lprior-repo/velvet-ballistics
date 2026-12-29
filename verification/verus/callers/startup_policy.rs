@@ -8,7 +8,7 @@ impl Recovery<'_> {
         stored: StoredRun,
         report: &mut StartupReport,
     ) -> Result<(), RuntimeError> {
-        let result = self.try_recover(stored);
+        let result = self.try_recover(stored, &mut report.checkpoints);
         // What the run wrote is durable before the next run needs the queue.
         self.service.flush_startup_journal()?;
         let can_wait = report.waiting.len() < WAITING_RUN_LIMIT;
@@ -18,7 +18,16 @@ impl Recovery<'_> {
                 fail_expired(self.service, stored.run)?;
                 report.expired.push(stored.run);
             }
-            (StartupStep::Wait, _) => report.waiting.push(stored),
+            (StartupStep::Wait, Err(reason)) => {
+                self.runtime
+                    .register_waiting_run(stored.run, reason.to_string())?;
+                report.waiting.push(stored);
+            }
+            (StartupStep::Wait, Ok(())) => {
+                return Err(RuntimeError::UnsupportedOperation {
+                    operation: "waiting_without_capacity_error",
+                });
+            }
             (StartupStep::SetAside, Err(reason)) => report.set_aside(stored.run, reason),
             (StartupStep::Next | StartupStep::SetAside, _) => {}
         }

@@ -19,7 +19,7 @@ RetryTimerScheduled|WaitingAnswer|Current|No|Some|Durable|Unchanged|Ignore
 RunAccepted|Active|Current|No|None|Durable|Unchanged|Ignore
 RunAdmissionBudget|Active|Current|No|None|Durable|Unchanged|Ignore
 RunAdmission|Active|Current|No|None|Durable|Unchanged|Ignore
-RunAnswered|Completed|Current|No|None|Durable|Unchanged|Ignore
+RunAnswered|Active|Current|No|None|Durable|Unchanged|Ignore
 RunBudgetOriginEvent|Active|Current|No|None|Durable|Unchanged|Ignore
 RunCancelled|Cancelled|Current|Yes|Some|Durable|Unchanged|Ignore
 RunContinuation|Active|Previous|No|Some|InvalidEvent|Unchanged|Ignore

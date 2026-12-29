@@ -243,6 +243,16 @@ RearmOnlyASettledLoop ==
               /\ \A s \in Body..Control : states[s] = "Pending"
               /\ \A s \in Steps \ (Body..Control) : states[s] = beforeStates[s]
 
+(* Scope and entry checks are stated without calling CanRearm: a foreign
+   handler or a different program counter must never authorize a rearm. *)
+HandlerScopeRespected ==
+    phase = "Recorded" /\ outcome = "Success" =>
+        /\ \A s \in Body..Control :
+              beforeStates[s] = "Failed" => handlers[s] \in (s + 1)..Control
+
+RearmNeedsLoopEntryPC ==
+    phase = "Recorded" /\ outcome = "Success" => beforePc = Body
+
 RefusalAtomicity ==
     phase = "Recorded" /\ outcome = "Refusal" =>
         /\ pc = beforePc

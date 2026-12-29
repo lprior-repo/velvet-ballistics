@@ -222,3 +222,58 @@ fn deliver_boundary_dangling_symlink_target_is_rejected_parse_only() -> TestResu
     check_condition!(!missing_target.try_exists()?);
     Ok(())
 }
+
+#[cfg(target_os = "linux")]
+#[test]
+fn vb121_interrupted_delivery_leaves_no_reserved_name() -> TestResult {
+    use std::io::Write;
+    let dir = directory()?;
+    let path = dir.path().join("after-crash");
+    // A bare File has no pathname cleanup guard: drop only closes its FD,
+    // the same operation the kernel performs when a process dies.
+    let mut partial = super::anonymous_stage(dir.path())?;
+    partial.write_all(b"{\"partial\":")?;
+    partial.sync_all()?;
+    check_assert_eq!(fs::read_dir(dir.path())?.count(), 0);
+    drop(partial);
+    check_assert_eq!(fs::read_dir(dir.path())?.count(), 0);
+    check_assert_eq!(write_json_line(&target(&path)?, &json!(42)), Ok(()));
+    check_assert_eq!(fs::read(path)?, b"42\n");
+    check_assert_eq!(fs::read_dir(dir.path())?.count(), 1);
+    Ok(())
+}
+
+#[test]
+fn vb121_foreign_stage_symlink_is_never_followed_or_removed() -> TestResult {
+    let dir = directory()?;
+    let path = dir.path().join("out");
+    let victim = dir.path().join("untouched");
+    fs::write(&victim, b"user data")?;
+    let stage = temporary_path(&path).map_err(|error| error.to_string())?;
+    std::os::unix::fs::symlink(&victim, &stage)?;
+    check_assert_eq!(
+        write_json_line(&target(&path)?, &json!(42)),
+        Err(DeliverSinkError::ExistingFile)
+    );
+    check_assert_eq!(fs::read_link(stage)?, victim);
+    check_assert_eq!(fs::read(victim)?, b"user data");
+    check_condition!(!path.try_exists()?);
+    Ok(())
+}
+
+#[test]
+fn vb121_named_fallback_preserves_unrelated_temporary_and_destination() -> TestResult {
+    let dir = directory()?;
+    let path = dir.path().join("out");
+    let other = dir.path().join(".vb-deliver-unrelated");
+    fs::write(&other, b"user data")?;
+    check_assert_eq!(super::publish_named(dir.path(), &path, &json!(42)), Ok(()));
+    check_assert_eq!(
+        super::publish_named(dir.path(), &path, &json!(43)),
+        Err(DeliverSinkError::ExistingFile)
+    );
+    check_assert_eq!(fs::read(path)?, b"42\n");
+    check_assert_eq!(fs::read(other)?, b"user data");
+    check_assert_eq!(fs::read_dir(dir.path())?.count(), 2);
+    Ok(())
+}

@@ -2,6 +2,7 @@
 
 #[path = "../action_record_kernel.rs"]
 mod action_record_kernel;
+mod resolution;
 
 use super::{RecoveryError, RecoveryResult};
 use crate::EventSeq;
@@ -127,7 +128,12 @@ impl ActionReplayTracker {
     }
 
     pub fn mark_completed(&mut self, action: ActionId, step: StepIdx) {
-        self.completed.insert((action, step));
+        resolution::record(
+            &mut self.completed,
+            &mut self.failed,
+            (action, step),
+            resolution::Outcome::Completed,
+        );
     }
     pub(crate) fn mark_completed_envelope_effect(
         &mut self,
@@ -210,7 +216,12 @@ impl ActionReplayTracker {
     }
 
     pub fn mark_failed(&mut self, action: ActionId, step: StepIdx) {
-        self.failed.insert((action, step));
+        resolution::record(
+            &mut self.completed,
+            &mut self.failed,
+            (action, step),
+            resolution::Outcome::Failed,
+        );
     }
 
     #[must_use]
@@ -225,7 +236,7 @@ impl ActionReplayTracker {
 
     #[must_use]
     pub fn is_resolved(&self, action: ActionId, step: StepIdx) -> bool {
-        self.completed.contains(&(action, step)) || self.failed.contains(&(action, step))
+        resolution::resolved(&self.completed, &self.failed, &(action, step))
     }
 }
 

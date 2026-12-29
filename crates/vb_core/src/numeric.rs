@@ -112,3 +112,7 @@ fn promote_i64(value: i64) -> Result<f64, NumericError> {
 #[cfg(test)]
 #[path = "numeric_tests.rs"]
 mod tests;
+
+#[cfg(kani)]
+#[path = "verification/kani/numeric_integer.rs"]
+mod integer_proofs;

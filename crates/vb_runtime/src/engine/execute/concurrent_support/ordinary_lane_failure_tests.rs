@@ -182,3 +182,18 @@ fn division_by_zero_outside_eval_node_is_fatal() -> proptest::test_runner::TestC
     ));
     Ok(())
 }
+
+#[test]
+fn integer_overflow_is_ordinary_only_at_eval_and_not_for_engine_counters()
+-> Result<(), Box<dyn std::error::Error>> {
+    let plan = checked_first_success_eval_plan()?;
+    for id in 0..=plan.node_count() {
+        let step = StepIdx::new(id);
+        let ordinary = |error| ordinary_lane_failure(&plan, step, &RuntimeEngineError::Core(error));
+        assert_eq!(ordinary(EngineError::IntegerOverflow), matches!(id, 1 | 3));
+        assert_eq!(ordinary(EngineError::IntegerOverflow), ordinary(EngineError::DivisionByZero));
+        assert!(!ordinary(EngineError::StepCounterOverflow));
+        assert!(!ordinary(EngineError::InvalidCompiledWorkflow { reason: "bad IR" }));
+    }
+    Ok(())
+}

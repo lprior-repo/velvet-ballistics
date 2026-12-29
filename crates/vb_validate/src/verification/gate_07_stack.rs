@@ -21,9 +21,15 @@ fn kani_gate_07_depth_bounded() {
     if (1..=64).contains(&limit) {
         assert!(result.is_ok());
     } else {
+        let expected = if limit == 0 {
+            (1, 0)
+        } else {
+            (usize::from(limit), 64)
+        };
         assert!(matches!(
             result,
-            Err(ValidationError::ExpressionStackExceeded { .. })
+            Err(ValidationError::ExpressionStackExceeded { declared, limit })
+                if (declared, limit) == expected
         ));
     }
     std::mem::forget(parts);
@@ -35,6 +41,14 @@ fn kani_gate_07_depth_bounded() {
 fn kani_gate_07_no_overflow() {
     let load = || ExprOp::LoadSlot(kani::any());
     assert_eq!(compute_stack_depth(&[load(), load(), load()]), Ok(3));
+    // Treating AppendIf as binary would silently accept a missing operand.
+    assert!(matches!(
+        compute_stack_depth(&[load(), load(), ExprOp::AppendIf]),
+        Err(ValidationError::ExpressionStackExceeded {
+            declared: 0,
+            limit: 64
+        })
+    ));
     // An operator with two operands must not wrap the depth at zero or one.
     assert!(matches!(
         compute_stack_depth(&[load(), ExprOp::Eq]),

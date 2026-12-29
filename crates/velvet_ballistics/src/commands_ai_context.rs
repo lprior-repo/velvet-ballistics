@@ -34,6 +34,11 @@ pub(crate) fn handle(run_id: &str, db: &std::path::Path, output: OutputFormat) -
     if let Err(code) = check_journal_dir(db, output) {
         return code;
     }
+    // Fjall creates a database when its version marker is absent. Preserve the
+    // existing missing-run response without creating a lock or any keyspaces.
+    if !db.join("version").is_file() || !db.join("keyspaces").is_dir() {
+        return report_run_not_found(run_id, output);
+    }
     let journal = match vb_storage::FjallJournal::open(db, None) {
         Ok(journal) => journal,
         Err(e) => {
@@ -49,6 +54,10 @@ pub(crate) fn handle(run_id: &str, db: &std::path::Path, output: OutputFormat) -
             return CliExitCode::StorageError.into();
         }
     };
+    let events = vb_storage::recovery::current_attempt_events(&events);
+    if events.is_empty() {
+        return report_run_not_found(run_id, output);
+    }
     let header = match journal.run_header(rid) {
         Ok(header) => header,
         Err(e) => {

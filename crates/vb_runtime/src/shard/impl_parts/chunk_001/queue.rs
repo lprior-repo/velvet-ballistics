@@ -1,5 +1,13 @@
 impl Shard {
     pub fn enqueue(&self, cmd: ShardCommand) -> RuntimeResult<()> {
+        self.enqueue_ticketed(cmd, None)
+    }
+
+    pub(crate) fn enqueue_ticketed(
+        &self,
+        cmd: ShardCommand,
+        ticket: Option<u64>,
+    ) -> RuntimeResult<()> {
         if self.control.shutting_down {
             return Err(RuntimeError::ShutdownInProgress);
         }
@@ -21,7 +29,7 @@ impl Shard {
             self.pending_submission_quota(&cmd)?
         };
         self.command_queue
-            .enqueue_with_reservation(cmd, limit, quota, Some(&self.quota))
+            .enqueue_ticketed(cmd, limit, quota, Some(&self.quota), ticket)
     }
 
     fn prepare_submission_inputs(&self, cmd: &ShardCommand) -> RuntimeResult<()> {

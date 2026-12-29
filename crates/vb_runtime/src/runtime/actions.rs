@@ -34,13 +34,17 @@ impl Runtime {
         ticket: ActionTicket,
         output: ActionOutputReady,
     ) -> RuntimeResult<()> {
+        let correlation = self.queries.ticket;
         let shard = self.shard_for_mut(ticket.run)?;
         shard.require_pending_action_ownership(ticket)?;
         shard.reject_unregistered_completion(ticket)?;
         if let Some(state) = shard.run_state_get(ticket.run) {
             crate::shard::lifecycle::preflight_action_completion(state, ticket, output)?;
         }
-        shard.enqueue(ShardCommand::IpcActionCompleted { ticket, output })
+        shard.enqueue_ticketed(
+            ShardCommand::IpcActionCompleted { ticket, output },
+            correlation,
+        )
     }
 
     pub fn fail_action(&self, ticket: ActionTicket, failure: ActionFailure) -> RuntimeResult<()> {
@@ -56,7 +60,10 @@ impl Runtime {
     ) -> RuntimeResult<()> {
         let shard = self.shard_for(ticket.run)?;
         shard.require_pending_action_ownership(ticket)?;
-        shard.enqueue(ShardCommand::IpcActionFailed { ticket, failure })
+        shard.enqueue_ticketed(
+            ShardCommand::IpcActionFailed { ticket, failure },
+            self.queries.ticket,
+        )
     }
 
     #[must_use]
@@ -122,6 +129,8 @@ impl Runtime {
         let run = answer.ticket.run();
         let shard = self.shard_for_run(run)?;
         shard.validate_pending_ask_answer(answer)?;
+        self.validate_slot_value(run, answer.value, answer.taint)
+            .map_err(|_| RuntimeError::InvalidActionCompletion)?;
         shard.enqueue(ShardCommand::AskAnswered { answer })
     }
 
@@ -130,7 +139,7 @@ impl Runtime {
         let shard = self.shard_for_run(run)?;
         shard.validate_pending_ask_answer(answer)?;
         shard.validate_ask_answer_request(answer)?;
-        shard.enqueue(ShardCommand::IpcAskAnswered { answer })
+        shard.enqueue_ticketed(ShardCommand::IpcAskAnswered { answer }, self.queries.ticket)
     }
 
     pub fn open_bound_gate(
@@ -204,11 +213,14 @@ impl Runtime {
         let shard = self.shard_for_run(run)?;
         shard.validate_open_bound_gate_decision(run, &input)?;
         shard.check_bound_gate_decision_fits(run, &input, operator_trust)?;
-        shard.enqueue(ShardCommand::SubmitBoundGateDecision {
-            run,
-            input,
-            operator_trust,
-        })
+        shard.enqueue_ticketed(
+            ShardCommand::SubmitBoundGateDecision {
+                run,
+                input,
+                operator_trust,
+            },
+            self.queries.ticket,
+        )
     }
 
     pub fn timer_fired(&self, run: RunId) -> RuntimeResult<()> {

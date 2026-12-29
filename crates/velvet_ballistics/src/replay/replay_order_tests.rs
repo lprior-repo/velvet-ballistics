@@ -180,6 +180,87 @@ fn finished_action_run() -> TestResult<(tempfile::TempDir, Arc<FjallJournal>, Ru
     Ok((dir, journal, run))
 }
 
+/// `repeat` whose body holds the one action. A run of it schedules the same
+/// action step on each pass, so replay must read the plan's back edge rather
+/// than refuse the second schedule as an action that is already resolved.
+const REPEAT_ACTION: &str = "version: velvet-ballistics/v1\nname: replay_repeat_action\nwhen: {manual: {}}\nsteps:\n  - id: first\n    set: {output: seed, value: '1'}\n  - id: bounded_repeat\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: act\n          do: {action: '0', input: '$step.first'}\n  - id: done\n    finish: {result: seed}\n";
+
+/// Drives a repeat-with-action run to its end, serving the action each time it
+/// is scheduled, and returns the journal it wrote.
+fn finished_repeat_action_run() -> TestResult<(tempfile::TempDir, Arc<FjallJournal>, RunId)> {
+    let dir = tempfile::tempdir()?;
+    let journal = open(dir.path())?;
+    let workflow = compile(REPEAT_ACTION)?;
+    let action = (0..workflow.node_count())
+        .filter_map(|index| workflow.node(StepIdx::new(index)))
+        .find(|node| matches!(node.kind, CompiledNodeKind::Do { .. }))
+        .ok_or("no compiled repeat action")?;
+    let step = u64::from(action.id.get());
+    let output_slot = action.output.slot().ok_or("repeat action discards output")?;
+    let contracts = Box::<[ActionContract]>::from([action_contract()?]);
+    vb_storage::submit_artifact_with_contracts(
+        &journal,
+        &workflow,
+        RuntimePolicy::Strict,
+        &contracts,
+    )?;
+    let run = RunId::new(21);
+    let mut runtime = Runtime::new(
+        NonZeroUsize::MIN,
+        ShardConfig::default(),
+        StorageRuntimeJournal::shared_journaled(journal.clone()),
+    )
+    .map_err(|e| e.to_string())?;
+    runtime
+        .submit_direct_with_inputs_grants_and_contracts(
+            run,
+            workflow,
+            Box::default(),
+            CapabilitySet::empty(),
+            contracts,
+        )
+        .map_err(|e| e.to_string())?;
+    runtime.tick_all().map_err(|e| e.to_string())?;
+    for _ in 0..2 {
+        let ticket = runtime
+            .lookup_pending_action_ticket(run, step)
+            .ok_or("missing repeat action ticket")?;
+        runtime
+            .complete_action_from_ipc(
+                ticket,
+                ActionOutputReady {
+                    output_slot,
+                    value: SlotValue::I64(6),
+                    taint: Taint::Clean,
+                    encoded_len: 2,
+                },
+            )
+            .map_err(|e| e.to_string())?;
+        runtime.tick_all().map_err(|e| e.to_string())?;
+    }
+    if runtime.lookup_pending_action_ticket(run, step).is_some() {
+        return Err("repeat exceeded its two-action limit".into());
+    }
+    if !journal
+        .events_for_run(run)?
+        .iter()
+        .any(|event| matches!(event, JournalEvent::RunFinished { .. }))
+    {
+        return Err("run did not reach RunFinished".into());
+    }
+    Ok((dir, journal, run))
+}
+
+#[test]
+fn a_loop_that_reaches_its_action_twice_replays_through_the_plan() -> TestResult {
+    let (_dir, journal, run) = finished_repeat_action_run()?;
+    let recovered = replay(&journal, run).map_err(|e| e.to_string())?;
+    if recovered == 0 {
+        return Err("loop action replay recovered no events".into());
+    }
+    Ok(())
+}
+
 fn replay(journal: &FjallJournal, run: RunId) -> Result<usize, RecoveryError> {
     let mut tracker = ActionReplayTracker::new();
     recover_run_for_plan(journal, run, &mut tracker).map(|events| events.len())
@@ -522,3 +603,5 @@ fn seeded_inputs(workflow: &CompiledWorkflow) -> Box<[(SlotIdx, SlotValue)]> {
         Box::from([(SlotIdx::ZERO, SlotValue::I64(5))])
     }
 }
+
+mod repeat_action_model;

@@ -275,3 +275,6 @@ fn zero_budget_resumes_collect() -> Result<(), String> {
     try_assert_eq!(before, after2)?;
     Ok(())
 }
+
+#[path = "vb_f1_collect/default_bounds.rs"]
+mod default_bounds;

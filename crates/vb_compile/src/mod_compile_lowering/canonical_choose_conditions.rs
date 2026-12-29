@@ -17,8 +17,11 @@ pub(super) fn choose_node(
             .iter()
             .zip(targets)
             .map(|(branch, target)| {
-                let condition =
-                    slot_from_text(&branch.when, id.as_usize(), "choose.branches[].when")?;
+                let condition = builder.numeric_literal_slot(
+                    &branch.when,
+                    id.as_usize(),
+                    "choose.branches[].when",
+                )?;
                 require_boolean_type(scope.get_type(condition))?;
                 Ok(SlotBranch {
                     condition,
@@ -53,7 +56,7 @@ fn choose_condition(
     builder: &mut SlotCompiler,
 ) -> Result<vb_core::ExprIdx, CompileErrors> {
     if value.parse::<i64>().is_ok() {
-        let slot = slot_from_text(value, 0, "choose.branches[].when")?;
+        let slot = builder.numeric_literal_slot(value, 0, "choose.branches[].when")?;
         require_boolean_type(scope.get_type(slot))?;
         builder.record_slot(slot);
         let program = vb_core::ExprProgram::try_from_ops(

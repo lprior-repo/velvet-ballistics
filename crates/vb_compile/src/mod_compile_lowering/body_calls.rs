@@ -33,29 +33,19 @@ impl BranchBindings<'_> {
 
     pub(super) fn lower_do(
         &self,
-        action: &str,
-        input: &str,
+        action: ActionId,
+        input: SlotIdx,
         target: BodyTarget,
         builder: &mut SlotCompiler,
-    ) -> Result<(), CompileErrors> {
-        let action = action.parse::<u16>().map_err(|_| {
-            CompileErrors(vec![CompileError::StepFieldShape {
-                step: target.id.as_usize(),
-                field: "action",
-                expected: "numeric action ID (u16)",
-            }])
-        })?;
-        let input = resolve_slot_reference_scoped(input, self.view())
-            .map_err(|e| CompileErrors(vec![e]))?;
+    ) {
         let node = lower_do(
             target.id,
-            ActionId::new(action),
+            action,
             input,
             Some(target.slot),
             Some(target.next),
             builder,
         );
         builder.push_node(node);
-        Ok(())
     }
 }

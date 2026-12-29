@@ -45,7 +45,7 @@ pub(crate) fn cmd_list_set_aside(
             0,
             &IpcPayload::ListSetAside { from_run, limit },
         )?;
-        client.recv_response(vb_ipc::MaxPayloadBytes::DEFAULT)
+        client.recv_query_response(IpcCommand::ListSetAside, 0)
     })();
     match response {
         Ok((
@@ -96,7 +96,7 @@ pub(crate) fn cmd_command_outcome(
             0,
             &IpcPayload::CommandOutcome { run_id, ticket },
         )?;
-        client.recv_response(vb_ipc::MaxPayloadBytes::DEFAULT)
+        client.recv_query_response(IpcCommand::CommandOutcome, 0)
     })();
     match response {
         Ok((header, IpcResponse::CommandOutcome { outcome }))
@@ -141,7 +141,7 @@ pub(crate) fn cmd_events_with_stats(
                 from_sequence,
             },
         )?;
-        client.recv_response(vb_ipc::MaxPayloadBytes::DEFAULT)
+        client.recv_query_response(IpcCommand::ListEventsWithStats, 0)
     })();
     match response {
         Ok((header, IpcResponse::EventsWithStats { events, dropped }))

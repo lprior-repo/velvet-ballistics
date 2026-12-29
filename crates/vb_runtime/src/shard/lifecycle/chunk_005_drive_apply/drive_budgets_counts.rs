@@ -7,16 +7,9 @@ impl Shard {
             return Ok(());
         };
         let limit = budget.max_retries_per_action;
-        for (step, attempts) in state.action_attempts.iter().enumerate() {
-            let redrive_reset = state.run_attempt.get() > 1
-                && *attempts == 1
-                && state
-                    .frame
-                    .step_state(vb_core::ids::StepIdx::new(u16::try_from(step).unwrap_or(u16::MAX)))
-                    == Ok(vb_core::frame::StepState::Running);
-            if !redrive_reset {
-                require_retries_within(*attempts, limit)?;
-            }
+        // A reset to attempt one consumes zero retries, even on a redrive.
+        for attempts in state.action_attempts.iter() {
+            require_retries_within(*attempts, limit)?;
         }
         if let RuntimeSignal::AwaitingAction(ticket) = signal {
             require_retries_within(ticket.attempt, limit)?;

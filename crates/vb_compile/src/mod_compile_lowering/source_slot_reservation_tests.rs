@@ -72,25 +72,25 @@ fn positional_outputs_preserve_holes_and_ignore_literals() -> TestResult {
 }
 
 #[test]
-fn numeric_read_fields_reserve_but_non_slot_numbers_do_not() -> TestResult {
+fn numbers_never_reserve_slots_but_do_outputs_do() -> TestResult {
     let cases = [
-        ("    do: {action: \"65535\", input: \"7\"}\n", 8),
+        ("    do: {action: \"65535\", input: \"7\"}\n", 1),
         (
             "    for_each: {variable: item, input: \"8\", at_once: 9000, steps: []}\n",
-            9,
+            0,
         ),
         (
             "    collect: {variable: page, source: \"9\", pages: 9000, items: 8000, steps: []}\n",
-            10,
+            0,
         ),
         (
             "    reduce: {variable: total, input: \"10\", initial: \"65535\", steps: []}\n",
-            11,
+            0,
         ),
-        ("    wait: {event: \"11\", timeout: \"12\"}\n", 13),
-        ("    ask: {prompt: \"13\", timeout: \"14\"}\n", 15),
-        ("    finish: {result: 15}\n", 16),
-        ("    choose: {branches: [{when: \"16\", steps: []}]}\n", 17),
+        ("    wait: {event: \"11\", timeout: \"12\"}\n", 0),
+        ("    ask: {prompt: \"13\", timeout: \"14\"}\n", 0),
+        ("    finish: {result: 15}\n", 0),
+        ("    choose: {branches: [{when: \"16\", steps: []}]}\n", 0),
         ("    finish: {result: \"65535\"}\n", 0),
         ("    repeat: {max_attempts: 65535, steps: []}\n", 0),
     ];
@@ -104,13 +104,13 @@ fn numeric_read_fields_reserve_but_non_slot_numbers_do_not() -> TestResult {
 }
 
 #[test]
-fn nested_branch_and_loop_reads_are_reserved_before_scratch() -> TestResult {
+fn nested_branch_and_loop_numbers_leave_scratch_free() -> TestResult {
     let source = source(
         "  - id: group\n    together:\n      branches:\n        - label: branch\n          steps:\n            - id: retry\n              repeat:\n                max_attempts: 2\n                steps:\n                  - id: choice\n                    choose:\n                      branches:\n                        - when: \"40\"\n                          steps:\n                            - id: action\n                              do: {action: \"65535\", input: \"63\"}\n  - id: done\n    finish: {result: 0}\n",
     )?;
     let mut builder = SlotCompiler::new();
     reserve_source_slots(&source, &mut builder)?;
-    check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(64));
+    check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(0));
     Ok(())
 }
 
@@ -130,35 +130,101 @@ fn each_scoped_body_is_walked_without_reserving_its_set_literals() -> TestResult
         let source = source(&format!("  - id: scope\n    {primitive}\n"))?;
         let mut builder = SlotCompiler::new();
         reserve_source_slots(&source, &mut builder)?;
-        check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(32));
+        check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(0));
     }
     Ok(())
 }
 
 #[test]
-fn invalid_late_reference_leaves_previous_reservation_unchanged() -> TestResult {
-    for value in ["-1", "65535", "65536"] {
+fn numeric_late_prompt_leaves_previous_reservation_unchanged() -> TestResult {
+    for value in [
+        "0",
+        "-1",
+        "65535",
+        "65536",
+        "-9223372036854775808",
+        "9223372036854775807",
+    ] {
         let source = source(&format!(
             "  - id: first\n    set: {{output: answer, value: \"42\"}}\n  - id: external\n    ask: {{prompt: \"{value}\"}}\n"
         ))?;
         let mut builder = SlotCompiler::new();
         builder.reserve_slots(3)?;
-        check_condition!(matches!(
-            reserve_source_slots(&source, &mut builder),
-            Err(CompileError::SlotIndexOutOfRange { .. })
-        ));
+        check_assert_eq!(reserve_source_slots(&source, &mut builder), Ok(()));
         check_assert_eq!(builder.slot_count()?, 3);
     }
     Ok(())
 }
 
 #[test]
-fn highest_valid_reference_is_reserved_without_wrapping() -> TestResult {
-    let source = source("  - id: done\n    finish: {result: 65534}\n")?;
+fn finish_numbers_leave_first_slot_free() -> TestResult {
+    for value in [
+        "0",
+        "\"0\"",
+        "-1",
+        "65534",
+        "65535",
+        "65536",
+        "-9223372036854775808",
+        "9223372036854775807",
+    ] {
+        let source = source(&format!("  - id: done\n    finish: {{result: {value}}}\n"))?;
+        let mut builder = SlotCompiler::new();
+        reserve_source_slots(&source, &mut builder)?;
+        check_assert_eq!(builder.slot_count()?, 0, "{value}");
+        check_assert_eq!(builder.allocate_slot()?, SlotIdx::new(0));
+    }
+    Ok(())
+}
+
+#[test]
+fn highest_positional_output_is_reserved_without_wrapping() -> TestResult {
+    let source = full_source(false)?;
     let mut builder = SlotCompiler::new();
     reserve_source_slots(&source, &mut builder)?;
     check_assert_eq!(builder.slot_count()?, u16::MAX);
     check_condition!(builder.allocate_slot().is_err());
     check_assert_eq!(builder.slot_count()?, u16::MAX);
+    Ok(())
+}
+
+// Exercise the reservation bound independently of YAML document size limits.
+fn full_source(nested: bool) -> Result<WorkflowSource, Box<dyn std::error::Error>> {
+    let first = if nested {
+        "  - id: scope\n    repeat: {max_attempts: 2, steps: [{id: nested, finish: {result: 0}}]}\n"
+    } else {
+        "  - id: leaf\n    finish: {result: 0}\n"
+    };
+    let sample = source(&format!(
+        "{first}  - id: output\n    set: {{output: answer, value: \"0\"}}\n"
+    ))?;
+    let [first, output] = sample.steps() else {
+        return Err("expected two steps".into());
+    };
+    let mut steps = vec![first.clone()];
+    steps.resize(MAX_SOURCE_STEPS, output.clone());
+    Ok(WorkflowSource::new(crate::WorkflowSourceParts {
+        version: sample.version().to_owned(),
+        name: sample.name().to_owned(),
+        trigger: sample.trigger().clone(),
+        inputs: vec![],
+        vars: vec![],
+        secrets: vec![],
+        steps,
+        result: None,
+        examples: vec![],
+    }))
+}
+
+#[test]
+fn nested_step_over_limit_rejects_before_reserving_outputs() -> TestResult {
+    let source = full_source(true)?;
+    let mut builder = SlotCompiler::new();
+    builder.reserve_slots(3)?;
+    check_assert_eq!(
+        reserve_source_slots(&source, &mut builder),
+        Err(source_step_limit())
+    );
+    check_assert_eq!(builder.slot_count()?, 3);
     Ok(())
 }

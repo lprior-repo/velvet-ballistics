@@ -1,3 +1,6 @@
+#[path = "checkpoint_startup.rs"]
+mod checkpoint_startup;
+pub use checkpoint_startup::{CheckpointRejection, CheckpointReport, CheckpointStartup};
 use vb_core::RuntimePolicy;
 
 /// Whose durability policy a stored run is recovered under.
@@ -30,20 +33,11 @@ impl Runtime {
     /// error can only concern this run. A refused run leaves nothing behind in
     /// the engine. The run keeps the durability policy it was admitted under.
     pub fn recover_stored_run(&mut self, run: RunId) -> RuntimeResult<()> {
-        if self.shard_for(run)?.knows_run(run) {
-            return Err(RuntimeError::RunAlreadyExists);
-        }
-        let product = self.recover_product_under(run, PolicyAuthority::Admission)?;
-        let crate::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
-            return Err(Self::rejected_recovery_product_error(product));
-        };
-        let command = self.recover_command(*product, PolicyAuthority::Admission)?;
-        let shard = self.shard_for_mut(run)?;
-        let recovered = shard.handle_recover(command);
-        if recovered.is_err() {
-            shard.forget_refused_run(run)?;
-        }
-        recovered
+        self.recover_stored_run_with_checkpoint(
+            run,
+            CheckpointStartup::Off,
+            &mut CheckpointReport::default(),
+        )
     }
 
     /// Whether the shard of this run can hold one more run.

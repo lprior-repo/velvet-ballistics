@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use crate::ast::{AstMapEntry, AstValue, StepKindAst, WorkflowAst};
+use crate::ast::{AstMapEntry, AstValue, StepInputAst, StepKindAst, WorkflowAst};
 use crate::{CompileError, CompileErrors};
 
 use vb_validate::type_taint::Taint;
@@ -29,18 +29,30 @@ pub(crate) fn slot_taints_for_test(ast: &WorkflowAst) -> Result<Vec<Option<Taint
 mod facts;
 use facts::{Facts, ValueFact, ValueType};
 
+fn input_taint(
+    input: StepInputAst,
+    facts: &Facts<'_>,
+    field: &'static str,
+    errors: &mut Vec<CompileError>,
+) -> Taint {
+    match input {
+        StepInputAst::Integer(_) => Taint::Clean,
+        StepInputAst::Slot(slot) => match facts.read_slot(slot.as_usize(), field) {
+            Ok(fact) => fact.taint,
+            Err(error) => {
+                errors.push(error);
+                Taint::Clean
+            }
+        },
+    }
+}
+
 fn validate_steps(ast: &WorkflowAst, facts: &mut Facts<'_>) -> Result<(), CompileErrors> {
     let mut errors = Vec::new();
     for (index, step) in ast.steps.iter().enumerate() {
         match &step.kind {
             StepKindAst::Run { input, .. } => {
-                let taint = match facts.read_slot(input.as_usize(), "run.input") {
-                    Ok(fact) => fact.taint,
-                    Err(e) => {
-                        errors.push(e);
-                        Taint::Clean
-                    }
-                };
+                let taint = input_taint(*input, facts, "run.input", &mut errors);
                 facts.write_slot(
                     index,
                     ValueFact {
@@ -56,13 +68,7 @@ fn validate_steps(ast: &WorkflowAst, facts: &mut Facts<'_>) -> Result<(), Compil
                 }
             }
             StepKindAst::ForEach { input, item, .. } => {
-                let taint = match facts.read_slot(input.as_usize(), "for_each.input") {
-                    Ok(fact) => fact.taint,
-                    Err(e) => {
-                        errors.push(e);
-                        Taint::Clean
-                    }
-                };
+                let taint = input_taint(*input, facts, "for_each.input", &mut errors);
                 let propagated = ValueFact {
                     value_type: ValueType::Any,
                     taint,
@@ -74,13 +80,7 @@ fn validate_steps(ast: &WorkflowAst, facts: &mut Facts<'_>) -> Result<(), Compil
                 facts.write_slot(index, ValueFact::clean(ValueType::Any));
             }
             StepKindAst::Collect { source, .. } => {
-                let taint = match facts.read_slot(source.as_usize(), "collect.source") {
-                    Ok(fact) => fact.taint,
-                    Err(e) => {
-                        errors.push(e);
-                        Taint::Clean
-                    }
-                };
+                let taint = input_taint(*source, facts, "collect.source", &mut errors);
                 facts.write_slot(
                     index,
                     ValueFact {
@@ -94,13 +94,7 @@ fn validate_steps(ast: &WorkflowAst, facts: &mut Facts<'_>) -> Result<(), Compil
                 accumulator,
                 initial,
             } => {
-                let input_taint = match facts.read_slot(input.as_usize(), "reduce.input") {
-                    Ok(fact) => fact.taint,
-                    Err(e) => {
-                        errors.push(e);
-                        Taint::Clean
-                    }
-                };
+                let input_taint = input_taint(*input, facts, "reduce.input", &mut errors);
                 let initial_taint = value_fact(initial, Some(facts)).taint;
                 let propagated = ValueFact {
                     value_type: ValueType::Any,

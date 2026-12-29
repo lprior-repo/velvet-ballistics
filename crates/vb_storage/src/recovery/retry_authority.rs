@@ -41,18 +41,23 @@ impl ActionReplayTracker {
         let Some(old) = self.scheduled_tickets.get(&key) else {
             return;
         };
+        let (continues, reset) =
+            continues_schedule(old, prefix.last(), event, self.failed.contains(&key));
         if invocation_kernel::may_issue_again(
             self.is_settled(key, old.ticket),
-            continues_schedule(old, prefix.last(), event),
+            continues || reset,
             dispatches(plan, *ticket, old),
-            crossed_loop(prefix, plan, old.ticket)
-                || ticket.run_attempt > old.ticket.run_attempt && ticket.attempt == 1,
+            reset || crossed_loop(prefix, plan, old.ticket),
         ) {
             self.completed.remove(&key);
             self.failed.remove(&key);
             self.completed_envelopes.remove(&key);
             self.scheduled_tickets.remove(&key);
         }
+    }
+
+    pub(crate) fn scalar_redrive(epoch: u16, ticket: ActionTicket, last: u16, call: u64) -> bool {
+        invocation_kernel::scalar_reset(epoch, schedule(ticket), last, call)
     }
 
     /// Whether a ticket that no retry was selected for may stand at the attempt `offered`,
@@ -134,7 +139,8 @@ fn continues_schedule(
     old: &ActionScheduleEvidence,
     previous: Option<&crate::JournalEvent>,
     event: &crate::JournalEvent,
-) -> bool {
+    failed: bool,
+) -> (bool, bool) {
     let (
         Some(crate::JournalEvent::StepStarted {
             run,
@@ -152,34 +158,25 @@ fn continues_schedule(
         },
     ) = (previous, event)
     else {
-        return false;
+        return (false, false);
     };
-    let same_payload = *scheduled_run == *run
+    let same_payload = ticket.action == old.ticket.action
+        && *scheduled_run == *run
         && old.input == *input
         && old.output == *output
         && old.action_abi_digest == *action_abi_digest;
-    let operator_redrive = *attempt > old.ticket.run_attempt
-        && ticket.run_attempt == *attempt
-        && ticket.attempt == 1
-        && ticket.step == old.ticket.step
-        && ticket.action == old.ticket.action
-        && ticket.capacity == old.ticket.capacity
-        && ticket.seq > old.ticket.seq;
-    invocation_kernel::continues(
-        invocation_kernel::Start {
-            run: run.get(),
-            step: step.get(),
-            run_attempt: *attempt,
-            row: start.get(),
-        },
-        seq.get(),
-        schedule(*ticket),
-        schedule(old.ticket),
-        same_payload,
-    ) || (operator_redrive
-        && start.get().checked_add(1) == Some(seq.get())
-        && *scheduled_run == *run
-        && *step == old.ticket.step)
+    let start = invocation_kernel::Start {
+        run: run.get(),
+        step: step.get(),
+        run_attempt: *attempt,
+        row: start.get(),
+    };
+    let offered = schedule(*ticket);
+    let old = schedule(old.ticket);
+    (
+        invocation_kernel::continues(start, seq.get(), offered, old, same_payload),
+        invocation_kernel::operator_reset(start, seq.get(), offered, old, same_payload, failed),
+    )
 }
 
 fn schedule(ticket: ActionTicket) -> invocation_kernel::Schedule {
@@ -223,10 +220,12 @@ fn crossed_loop(
         crossed: false,
         next_start: None,
     };
-    for event in history.iter().rev() {
+    let mut prefix = history;
+    while let Some((event, before)) = prefix.split_last() {
+        prefix = before;
         match invocation_kernel::look_back(
             search,
-            row(event, plan, previous),
+            row(event, before, plan, previous),
             previous.step.get(),
             previous.run_attempt,
         ) {
@@ -239,6 +238,7 @@ fn crossed_loop(
 
 fn row(
     event: &crate::JournalEvent,
+    before: &[crate::JournalEvent],
     plan: &vb_core::CompiledWorkflow,
     previous: ActionTicket,
 ) -> invocation_kernel::Row {
@@ -255,15 +255,69 @@ fn row(
             step: step.get(),
             run_attempt: *attempt,
         },
-        E::StepSucceeded { step, .. } => {
-            plan.loop_region(*step)
-                .map_or(Row::Other, |region| Row::LoopControl {
-                    body: region.body().get(),
-                    control: region.control().get(),
-                })
+        E::StepSucceeded { run, step, .. } if *run == previous.run => {
+            let Some(region) = plan.loop_region(*step) else {
+                return Row::Other;
+            };
+            // Repeat success alone cannot distinguish exit from a back edge.
+            if let Some(vb_core::CompiledNodeKind::RepeatCheck { attempt_slot, .. }) =
+                plan.node(*step).map(|node| &node.kind)
+            {
+                let Some(vb_core::CompiledNodeKind::RepeatStart { max_attempts, .. }) =
+                    plan.node(region.start()).map(|node| &node.kind)
+                else {
+                    return Row::Other;
+                };
+                if !repeat_continues(before, previous, *step, *attempt_slot, max_attempts.get()) {
+                    return Row::Other;
+                }
+            }
+            Row::LoopControl {
+                body: region.body().get(),
+                control: region.control().get(),
+            }
         }
         _ => Row::Other,
     }
+}
+
+fn repeat_continues(
+    before: &[crate::JournalEvent],
+    previous: ActionTicket,
+    control: StepIdx,
+    counter: SlotIdx,
+    bound: u16,
+) -> bool {
+    use crate::JournalEvent as E;
+    let [
+        ..,
+        E::StepStarted {
+            run, step, attempt, ..
+        },
+        write @ E::SlotWrittenEvent {
+            run: owner,
+            slot,
+            attempt: epoch,
+            ..
+        },
+    ] = before
+    else {
+        return false;
+    };
+    if *run != previous.run
+        || owner != run
+        || *step != control
+        || *slot != counter
+        || *attempt != previous.run_attempt
+        || attempt != epoch
+    {
+        return false;
+    }
+    let Ok(Some(vb_core::SlotValue::I64(packed))) = write.slot_value() else {
+        return false;
+    };
+    matches!(vb_core::engine::repeat::decode_repeat_state(packed),
+        Ok((max, following)) if max == bound && following > 0 && following < max)
 }
 
 fn invalid(ticket: ActionTicket) -> RecoveryError {

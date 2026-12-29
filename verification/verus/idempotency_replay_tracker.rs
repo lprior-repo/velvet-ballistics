@@ -140,7 +140,7 @@ struct Last {
     completed_this_ticket: bool,
 }
 
-/// The whole rule, as `observe_new_invocation` applies it. A second dispatch
+/// Loop reissue within one attempt. A second dispatch
 /// never overtakes an unfinished one or an owed retry, never reuses a sequence
 /// number, and never leaves the run attempt.
 fn issued_again(
@@ -169,6 +169,49 @@ fn issued_again(
         invocation::dispatches(dispatched, dispatched, dispatched, dispatched),
         crossed_loop(history, old.step, old.run_attempt),
     )
+}
+
+/// Unlike a loop, an operator reset needs a failed ticket and the next epoch.
+/// It still cannot overtake an owed retry, change payload, or repeat a sequence.
+fn reissued_after_failure(
+    last: Last, start: Start, row: u64, offered: Schedule, old: Schedule,
+    same_payload: bool, dispatched: bool,
+) -> (again: bool)
+    ensures
+        again ==> last.failed && !last.completed && !last.retry_owed,
+        again ==> offered.sequence > old.sequence && offered.run == old.run,
+        again ==> offered.run_attempt == old.run_attempt + 1 && offered.attempt == 1,
+        again ==> offered.step == old.step && offered.step == start.step && row == start.row + 1,
+        again ==> same_payload && dispatched && offered.capacity == old.capacity,
+{
+    let reset = invocation::operator_reset(start, row, offered, old, same_payload, last.failed);
+    invocation::may_issue_again(
+        invocation::settled(last.failed, last.completed, last.retry_owed, last.completed_this_ticket),
+        reset,
+        invocation::dispatches(dispatched, dispatched, dispatched, dispatched),
+        reset,
+    )
+}
+
+/// The two scalar acceptance paths together. An unchanged call sequence can
+/// only move backwards under an exhausted post-checkpoint reset. A retained
+/// higher attempt at that same sequence remains readable in older journals.
+fn scalar_reissue(
+    epoch: u16, offered: Schedule, last: u16, call: u64, executed: u64,
+) -> (accepted: bool)
+    ensures
+        accepted && offered.attempt < last ==> offered.attempt == 1,
+        accepted && offered.attempt < last ==> (
+            (offered.sequence > call && offered.sequence == executed)
+            || (epoch > 1 && epoch == offered.run_attempt && offered.sequence == call
+                && last == offered.capacity)),
+        last > 0 && offered.attempt == last ==> accepted,
+        epoch > 1 && epoch == offered.run_attempt && offered.sequence == call
+            && last == offered.capacity && last > 0 && offered.attempt == 1 ==> accepted,
+{
+    let new_call = offered.sequence > call && offered.sequence == executed;
+    invocation::attempt_follows(last, offered.attempt, new_call)
+        || invocation::scalar_reset(epoch, offered, last, call)
 }
 
 /// One step of a run, ticket by ticket, as the full replay judges it: the sequence number and

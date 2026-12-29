@@ -8,7 +8,8 @@ work=$(cd "$work" && pwd)
 trap 'rm -rf -- "$work"' EXIT
 rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 audit="$PWD/scripts/check-verus-production-binding.sh"
-manifest="$PWD/Cargo.toml"
+source scripts/build-dst-verus.sh
+build_dst_verus "$PWD/Cargo.toml" "$work"
 queue=crates/vb_storage/src/queue
 group=crates/vb_storage/src/queue/writer/group
 proof=verification/verus/queue_crash.rs
@@ -53,28 +54,33 @@ cp -R verification/verus "$work/verification/verus"
 cd "$work"
 
 gate() {
-    cargo run --quiet --locked --manifest-path "$manifest" \
-        -p velvet-ballistics-workspace-tests --bin dst-verus -- "$@"
+    "$work/dst-verus" "$@"
+}
+
+# A separate shell preserves errexit even when a caller expects failure.
+audit_binding() {
+    bash -c 'binding_checker=$1; audit=$2; shift 2; source "$audit" "$@"' \
+        vb-mutation-audit "$work/dst-verus" "$audit" "$@"
 }
 
 replace_once() {
     ./replace-once "$1" "$1" "$2" "$3"
 }
 
-bash "$audit" "$PWD"
+audit_binding "$PWD"
 echo 'Baseline passed'
 
 unbound=verification/verus/unbound.rs
 printf 'use vstd::prelude::*;\nverus! {\npub(crate) proof fn orphan(n: nat) ensures n + 1 > n {}\n}\n' > "$unbound"
 verus --no-cheating --crate-type=lib "$unbound"
-if bash "$audit" "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq "Unbound proof: $unbound" audit.log; then
+if audit_binding "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq "Unbound proof: $unbound" audit.log; then
     cat audit.log >&2
     exit 1
 fi
 echo 'Killed: unbound restricted proof'
 mkdir -p verification/verus/production_inner
 mv "$unbound" "verification/verus/production_inner/unbound.rs"
-if bash "$audit" "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq 'Unbound proof: verification/verus/production_inner/unbound.rs' audit.log; then
+if audit_binding "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq 'Unbound proof: verification/verus/production_inner/unbound.rs' audit.log; then
     cat audit.log >&2
     exit 1
 fi
@@ -219,6 +225,7 @@ kernel_mutant workflow_input_bounds vb_core/src/workflow/input_bounds.rs '    le
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    !(checking && absent)' '    !checking' 'reject_present'
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    !checking || kinds & !allowed & !dynamic == 0' '    !checking || kinds & !allowed == 0' 'reject_dynamic'
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    prior != 0 && prior != next' '    prior != next' 'reject_first_write'
+kernel_mutant workflow_lifecycle vb_core/src/workflow/lifecycle_policy.rs '(LifecycleState::Active, LifecycleCommand::Cancel)' '(LifecycleState::Active, LifecycleCommand::Cancel | LifecycleCommand::Resume)' 'resume an already active run'
 kernel_mutant workflow_lifecycle vb_core/src/workflow/lifecycle_policy.rs '(LifecycleState::Failed, LifecycleCommand::Retry)' '(LifecycleState::Completed, LifecycleCommand::Retry)' 'retry after completion'
 kernel_mutant workflow_peaks vb_core/src/workflow/peak_policy.rs 'if items < lanes' 'if items > lanes' 'oversubscribe'
 kernel_mutant workflow_peaks vb_core/src/workflow/peak_policy.rs 'if child > prior' 'if child < prior' 'lose_peak'
@@ -267,6 +274,8 @@ kernel_mutant loop_width vb_core/src/budget/concurrent/loop_width.rs \
     'if count < slots' 'if count > slots' 'oversubscribe children'
 kernel_mutant gate_identity vb_core/src/manual_gate/gate_identity.rs \
     'attempt && !(artifact_zero || policy_zero || input_zero)' 'attempt && !(artifact_zero || policy_zero)' 'ignore input digest'
+kernel_mutant gate_identity vb_core/src/manual_gate/gate_identity.rs \
+    'bytes == trimmed && text(' 'bytes >= trimmed && text(' 'padded identity admitted'
 kernel_mutant receipt_shape vb_core/src/manual_gate/receipt_shape.rs \
     'required == present && (!present || valid)' 'required == present' 'invalid field accepted'
 kernel_mutant gate_replay vb_runtime/src/manual_gate/gate_replay.rs \
@@ -293,6 +302,12 @@ kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
     'RunOutcome::NoPlace if can_wait =>' 'RunOutcome::NoPlace =>' 'the waiting line has no end'
 kernel_mutant parallel_ledger vb_runtime/src/recovery/full/parallel_ledger.rs \
     'current.checked_sub(count)' 'Some(current.saturating_sub(count))' 'a history that closes too much passes'
+kernel_mutant recovery_authorization vb_runtime/src/manual_gate/recovery_authorization.rs \
+    'GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => {' \
+    'GateDecision::Delegate => AuthorizationKind::Approve, GateDecision::Deny | GateDecision::RequestMoreEvidence => {' \
+    'delegation incorrectly uses approval authorization'
+kernel_mutant recovery_authorization vb_runtime/src/manual_gate/recovery_authorization.rs \
+    'kind: recovery_authorization_kind(decision),' 'kind: input.kind,' 'trust provisional authorization kind'
 kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
     '    high_risk || separation_distinct
 }' '    high_risk
@@ -341,6 +356,23 @@ kernel_mutant capability_artifact_model vb_runtime/src/admission/decision.rs \
     '    required == granted
 }' '    required <= granted
 }' 'an extra capability is granted'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '    epoch > 1
+        && offered.run_attempt == epoch' '    epoch >= 1
+        && offered.run_attempt == epoch' 'the first run permits an exhausted same-sequence reset'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && offered.attempt == 1
+        && offered.sequence == call' '        && offered.attempt >= 1
+        && offered.sequence == call' 'the scalar reset accepts a later attempt'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && same_payload
+        && start.row.checked_add(1)' '        && start.row.checked_add(1)' 'operator redrive changes the ABI or payload'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && old.run_attempt.checked_add(1) == Some(offered.run_attempt)' '        && old.run_attempt < offered.run_attempt' 'operator redrive skips a run attempt'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && offered.attempt == 1
+        && offered.capacity == old.capacity' '        && offered.attempt > 0
+        && offered.capacity == old.capacity' 'operator redrive keeps a spent attempt'
 kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
     '        !completed && !retry_owed' '        !completed' 'a retry that is owed is overtaken'
 kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
@@ -415,6 +447,11 @@ kernel_mutant retry_backoff vb_runtime/src/engine/retry_math/backoff.rs \
     'Some(next) if left > 1 =>' 'Some(next) if left > 0 =>' 'one attempt too many'
 kernel_mutant journal_ledger vb_runtime/src/shard/journal_ledger.rs \
     'Some(limit) => bytes > limit,' 'Some(limit) => bytes > limit.saturating_add(1),' 'one byte over the journal budget'
+kernel_mutant checkpoint_due vb_runtime/src/shard/checkpoint_due.rs 'paused && every != 0' 'paused || every != 0' 'ignore checkpoint pause or disabled interval'
+kernel_mutant checkpoint_due vb_runtime/src/shard/checkpoint_due.rs 'rows.saturating_sub(last) >= every' 'rows.saturating_sub(last) > every' 'miss exact checkpoint threshold'
+kernel_mutant checkpoint_due vb_runtime/src/shard/checkpoint_due.rs 'next.saturating_add(256)' 'next.saturating_add(257)' 'advance one extra row per turn'
+kernel_mutant run_limits vb_runtime/src/shard/run_limits.rs \
+    'attempt.saturating_sub(1) <= retries' 'attempt <= retries' 'charge the first attempt as a retry'
 kernel_mutant run_limits vb_runtime/src/shard/run_limits.rs \
     '        Some(left) => Some(left),' '        Some(_) => Some(tick),' 'the last tick takes a full budget'
 kernel_mutant migration_merge vb_runtime/src/shard/types/migration/merge_kernel.rs \
@@ -468,7 +505,7 @@ kernel_mutant evidence_route vb_runtime/src/engine/drive/evidence_route.rs \
 kernel_mutant action_bounds vb_core/src/action/action_bounds.rs \
     '    size <= limit' '    size < limit' 'boundary violation in payload'
 kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs \
-    'if limit > MAX_SET_ASIDE_PAGE' 'if limit >= MAX_SET_ASIDE_PAGE' 'boundary page limit rejected'
+    '        MAX_SET_ASIDE_PAGE' '        MAX_SET_ASIDE_PAGE - 1' 'shorten oversized pages by one'
 kernel_mutant dispatch_guard vb_runtime/src/action/dispatch_guard.rs \
     '    actual <= limit' '    actual < limit' 'boundary violation in input_fits'
 kernel_mutant value_bounds vb_core/src/value_store/value_bounds.rs \
@@ -515,6 +552,32 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     'None => previous,
     }' 'None => None,
     }' 'the last body value is lost'
+kernel_mutant source_store vb_runtime/src/recovery/full/product/source_store.rs \
+    '    !has_store && !retry' '    !retry' 'replace retained or replayed values'
+kernel_mutant source_store vb_runtime/src/recovery/full/product/source_store.rs \
+    '    !has_store && !retry' '    !has_store' 'give retry a second store'
+kernel_mutant source_store vb_runtime/src/recovery/full/product/source_store.rs \
+    '    !has_store && !retry' '    false' 'omit the implicit source store'
+kernel_mutant checkpoint_fit vb_runtime/src/runtime/checkpoint_startup/fit.rs \
+    '    same_run && key == covered && key == journal_last && same_digest' '    same_run && key == covered && key == journal_last' 'accept a different past'
+kernel_mutant checkpoint_fit vb_runtime/src/runtime/checkpoint_startup/fit.rs \
+    'index.checked_add(1)' 'Some(index)' 'replay the last covered row twice'
+kernel_mutant checkpoint_choice vb_runtime/src/runtime/checkpoint_startup/choice.rs \
+    '    enabled && !shadow && selected' '    enabled && selected' 'make shadow authoritative'
+kernel_mutant checkpoint_choice vb_runtime/src/runtime/checkpoint_startup/choice.rs \
+    '    on && selected && refused && clean' '    on && selected && refused' 'retry after failed cleanup'
+kernel_mutant scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
+    'last.checked_add(1) == Some(seq)' 'last.wrapping_add(1) == seq' 'wrap a scalar sequence at MAX'
+kernel_mutant scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
+    '            None => true,' '            None => seq == 0,' 'reject a nonzero suffix start'
+kernel_mutant scalar_prefix vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs \
+    'was_closed || !header' '!header' 'reopen a closed admission prefix'
+kernel_mutant recovered_evidence vb_runtime/src/recovery/full/admission/evidence.rs \
+    'else if !input {' 'else if !policy {' 'accept a missing input when pinned'
+kernel_mutant recovered_evidence vb_runtime/src/recovery/full/admission/evidence.rs \
+    'Some(false) => Err(PolicyError::Mismatch),' 'Some(false) => Ok(()),' 'accept a mismatched policy'
+kernel_mutant replay_ending vb_storage/src/recovery/replay/core/full/terminal/ending.rs \
+    'terminal && row == current' 'terminal && row <= current' 'take a stale ending'
 kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.rs \
     '    if recorded.run_time == 0 || recorded.run_time > needed.run_time {' '    if recorded.run_time > needed.run_time {' 'a run without a run time goes on'
 kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
@@ -538,9 +601,14 @@ kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.
 }' '    failed >= wrapper || failed == body
 }' 'a handler answers for every later step'
 kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
-    '    moved.rotate_left(1);
-    if let Some(slot)' '    moved.rotate_right(1);
-    if let Some(slot)' 'the timers lose their order when one goes'
+    'move_slot(entries, at, len.saturating_sub(1), None)' 'move_slot(entries, at, at, None)' \
+    'a removed timer leaves a gap instead of moving its successors'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    'move_slot(entries, from, to, Some(entry))' 'move_slot(entries, to, from, Some(entry))' \
+    'a timer moves in the wrong direction'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    'replace_slot(entries, at, tail);' 'replace_slot(entries, last, tail);' \
+    'the final owner does not fill the removed slot'
 kernel_mutant succession vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
     '        && failed.attempt.checked_add(1) == Some(next.attempt)' '        && failed.attempt < next.attempt' 'a retry leaves attempts out'
 kernel_mutant reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \
@@ -631,7 +699,7 @@ kernel_mutant image_envelope vb_runtime/src/recovery/image/envelope.rs \
     'Some(whole) if whole == total => Ok(end),' 'Some(whole) if whole <= total => Ok(end),' 'bytes behind an image are ignored'
 
 expect_rejected_binding() {
-    if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
+    if audit_binding "$PWD" wiring > audit.log 2>&1; then
         echo "Survived: $1" >&2
         exit 1
     fi
@@ -661,6 +729,38 @@ kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
     '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
 kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant timer_position vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs \
+    'prior.checked_add(1)' 'prior.checked_add(2)' 'accept a sequence gap'
+kernel_mutant timer_position vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs \
+    '        && indexed == Some(next)' '        && indexed.is_some()' 'wrong next action attempt'
+kernel_mutant timer_policy vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs \
+    's.deadline.checked_sub(s.start)' 's.start.checked_sub(s.deadline)' 'reverse timer clock'
+kernel_mutant timer_policy vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs \
+    '        && s.next <= limit' '        && s.next < limit' 'reject final attempt'
+kernel_mutant adjacent_failure vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs \
+    'None => false,' 'None => true,' 'allow absent failure'
+kernel_mutant adjacent_failure vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs \
+    '&& row.3 == ticket.3' '&& row.3 <= ticket.3' 'accept earlier action failure'
+kernel_mutant durable_admission vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
+    '    a.artifact && a.policy && a.pin' '    a.artifact && a.policy' 'different policy pin accepted'
+kernel_mutant durable_admission vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
+    '    a.artifact && a.policy && a.pin && a.budget && a.grants && a.tenant' '    a.artifact && a.policy && a.pin && a.budget && a.grants' 'ignore tenant row'
+kernel_mutant derived_admission vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs \
+    'if !strict && !journaled {' 'if !strict {' 'journaled policy skips evidence'
+kernel_mutant derived_admission vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs \
+    'Evidence::CheckCompatibility => same_decision,' 'Evidence::CheckCompatibility => true,' 'ignore compatibility mismatch'
+kernel_mutant admission_owner vb_runtime/src/run_checkpoint/admission_owner.rs \
+    'if admitted != run {' 'if admitted > run {' 'accept smaller foreign run'
+kernel_mutant admission_owner vb_runtime/src/run_checkpoint/admission_owner.rs \
+    'else if !same_artifact {' 'else if same_artifact {' 'invert artifact comparison'
+kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
+    'else if !workflow {' 'else if !workflow && artifact {' 'artifact error masks workflow mismatch'
+kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
+    'frame.1 != plan.1 {' 'usize::from(frame.1 as u16) != plan.1 {' 'oversized slot count wraps to fit'
+kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
+    'if !pending || pc != retry {' 'if !pending && pc != retry {' 'single retry step mismatch admitted'
+kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
+    'else if attempts != states {' 'else if attempts < states {' 'extra attempt accepted'
 kernel_mutant checkpoint_place vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
     'if record.head != Some(record.at) {' 'if record.head.is_none() {' 'a spent checkpoint starts a second retry'
 kernel_mutant gate_answer vb_runtime/src/shard/helpers/gate_answer.rs \
@@ -719,6 +819,22 @@ kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
     'if reply.secret && !room.secrets {' 'if reply.secret && room.secrets {' 'a secret answer goes where no secret may'
 kernel_mutant completion_view vb_runtime/src/runtime/completion_observation/shown.rs \
     'Some(false) => Shown::Restricted' 'Some(false) => Shown::Value' 'a watcher sees a secret result'
+kernel_mutant pending_authority vb_runtime/src/recovery/full/pending/pending_authority.rs \
+    'row == ticket && run_attempt' 'row == expected && run_attempt' 'recover a foreign pending ticket'
+kernel_mutant pending_authority vb_runtime/src/recovery/full/pending/pending_authority.rs \
+    'run_attempt != 0 && issued' 'run_attempt != 0 || issued' 'ignore exhausted ticket capacity'
+kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
+    'seq < first' 'seq <= first' 'exclude the first retained row'
+kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
+    'seq > last' 'false' 'accept a row beyond the seed'
+kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
+    'None => prior,' 'None => false,' 'erase an earlier refusal without evidence'
+kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    'legacy.saturating_add(bound)' 'legacy.saturating_add(0)' 'bound gates spend no slots'
+kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    'else if staged >= slots' 'else if staged > slots' 'one gate beyond capacity'
+kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    'if registered || repeated' 'if registered && repeated' 'miss a single conflict'
 kernel_mutant gate_binding vb_runtime/src/shard/helpers/gate_binding.rs \
     '} else if compared.bound_attempt != compared.run_attempt {' '} else if compared.bound_attempt > compared.run_attempt {' 'an approval outlives a retry'
 caller_mutant() {
@@ -729,6 +845,23 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs '    if limit > MAX_SET_ASIDE_PAGE {' '    if limit < MAX_SET_ASIDE_PAGE {' 'reverse the set-aside limit'
+caller_mutant vb_ipc/src/server/handlers/queries.rs 'vb_runtime::queries::clamp_set_aside_limit(limit)' 'limit' handle_list_set_aside 'allow an unbounded set-aside page'
+caller_mutant vb_storage/src/keys/decode.rs 'Ok(StorageKey::RunCheckpoint { run, seq })' 'Ok(StorageKey::RunSnapshot { run, seq })' decode_storage_key 'confuse checkpoint with legacy snapshot'
+caller_mutant vb_runtime/src/recovery/readers/ending.rs 'ending_kernel::is_over(self.0)' 'false' is_over 'ignore that the run ended'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker/progress.rs 'high_water(self.saved, self.too_large)' 'self.saved' interval_base 'retry oversized checkpoints on every row'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker/progress.rs 'due(rows, self.interval_base(), every, true)' 'due(rows, self.attempted, every, true)' ready 'count a mid-step attempt as a published pause'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'outcome == CheckpointTurn::Stored' 'outcome != CheckpointTurn::Stored' step 'publish failed checkpoint progress'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'Arc::ptr_eq(&self.db, &db)' 'true' live 'allow another storage instance'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'db.persist_strict()?;' 'let _ = ();' begin 'omit the sync fence'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'checkpoint_due::end(start, self.target.rows)' 'self.target.rows' advance 'replay all remaining rows at once'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'self.every, image.is_some()' 'self.every, true' push 'forget the last safe pause'
+caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'bytes.len() <= cap' 'bytes.len() >= cap' write 'publish an oversized checkpoint'
+caller_mutant vb_runtime/src/recovery/full/pending/validate.rs '        event.ticket.capacity,' '        event.ticket.attempt,' validate_pending_action_ticket_event 'ignore pending ticket capacity'
+caller_mutant vb_runtime/src/recovery/full.rs 'state.pending_asks, ask, first, last' 'state.pending_asks, timer, first, last' mark_pending_action_range 'use timer evidence for an ask'
+caller_mutant vb_runtime/src/shard/lifecycle/recovery_store.rs 'checkpoint.is_some(), is_retry' 'checkpoint.is_some(), false' restore 'ignore retry hydration conflict'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'shard.bound_open_gates.len(),' '0,' new 'ignore occupied bound gates'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'self.ids.contains(&gate.id),' 'false,' validate 'ignore duplicate in recovery batch'
 caller_mutant vb_core/src/workflow/resource_limits.rs 'fits_count(actual, declared)' 'fits_count(declared, actual)' check_actual_within_declared 'reversed declaration'
 caller_mutant vb_core/src/root_bundle/validation.rs 'admits(blob_len, limit)' 'admits(limit, blob_len)' validate_blob 'reverse blob check'
 caller_mutant vb_core/src/workflow/concurrent/lane_walk.rs 'tighten(entry.get(), bound, step.get())' 'tighten(entry.get(), bound, entry.get())' boundary 'ignore sibling'
@@ -747,8 +880,24 @@ caller_mutant vb_core/src/workflow/source_metadata/secrets.rs '            runti
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'src.retry.is_some(),' 'false,' validate_concurrent_pair 'discard start retry'
 caller_mutant vb_core/src/workflow/expr_program.rs 'observe(required, depth)' 'observe(0, depth)' check_expr_stack_bound 'forget earlier peak'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs \
+    'pin: admission.policy_pin() == recorded.policy_pin(),' 'pin: true,' validate_admission_matches_rows 'trust checkpoint policy pin'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs \
+    'admission.policy() == RuntimePolicy::Journaled,' 'false,' validate_derived_admission 'skip journaled authority'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    'checkpoint.retry_step.get(),' 'step.get(),' validate_checkpoint_ticket_fields 'ignore checkpoint retry step'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    'generation: timer.generation,' 'generation: seq,' validate_timer_policy 'trust schedule generation'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    '        ticket.attempt,' '        ticket.run_attempt,' validate_failure_adjacency 'confuse run and action attempts'
+caller_mutant vb_runtime/src/run_checkpoint.rs 'admission.run_id().get(),' 'run_id.get(),' validate_admission 'ignore foreign admission run'
+caller_mutant vb_runtime/src/run_checkpoint/support.rs \
+    '(workflow.node_count(), workflow.slot_count()),' '(workflow.slot_count(), workflow.node_count()),' validate_checkpoint_identity 'swap plan dimensions'
+caller_mutant vb_runtime/src/run_checkpoint/support.rs \
+    'checkpoint.frame.pc.get(),' 'checkpoint.retry_step.get(),' validate_checkpoint_retry_authority 'trust claimed retry instead of frame PC'
 caller_mutant vb_ipc/src/server/connection_io.rs 'Ok(ReadProgress::Incomplete) => Ok(false)' 'Ok(ReadProgress::Incomplete) => Ok(true)' handle_readable 'close partial frames'
-caller_mutant vb_ipc/src/server/dispatch.rs 'SubmitRun => handle_submit_run(header, payload, runtime, resolver)' 'SubmitRun => handle_submit_run(header, payload, runtime, None)' dispatch_command_with_resolver 'lose the named workflow resolver'
+caller_mutant vb_ipc/src/server/dispatch.rs 'SubmitRun => handle_submit_run(header, payload, runtime, resolver)' 'SubmitRun => handle_submit_run(header, payload, runtime, None)' dispatch_payload 'lose the named workflow resolver'
+caller_mutant vb_ipc/src/server/dispatch.rs '    dispatch_payload(header, payload, runtime, resolver)' '    dispatch_payload(header, payload, runtime, None)' dispatch_command_with_resolver 'drop resolver before dispatch'
 caller_mutant vb_ipc/src/server/handlers/runs.rs 'if !super::submission_identity::matches_digest' 'if super::submission_identity::matches_digest' resolve_submission 'invert workflow identity'
 caller_mutant vb_http/src/transport/body.rs 'b"identity", b"IDENTITY"' 'b"identity", b"identity"' check_encoding 'reject uppercase encoding'
 caller_mutant vb_ipc/src/server/reactor.rs 'WouldBlock => AcceptOutcome::WouldBlock' 'WouldBlock => AcceptOutcome::Broken' accept_outcome 'idle listener misclassified as broken'
@@ -770,6 +919,10 @@ caller_mutant vb_http/src/actions.rs 'observed.status(), observed.has_json_media
 caller_mutant vb_http/src/decode/limits.rs 'bounded(depth, MAX_DEPTH)' 'bounded(depth, MAX_INPUT_BYTES)' new 'use byte cap for nesting'
 caller_mutant vb_http/src/transport.rs 'uri.scheme() == self.uri.scheme(),' 'true,' resolve 'ignore scheme drift'
 caller_mutant vb_ipc/src/commands.rs 'classify(raw, reserved_mask,' 'classify(raw, 0,' validate 'ignore global mask'
+caller_mutant vb_storage/src/recovery/hydrate_support/apply_action.rs 'frame.parallel_with(1)' 'frame.parallel_with(0)' \
+    apply_action_scheduled_ticket 'record a ticket before checking its lane'
+caller_mutant vb_storage/src/recovery/hydrate_support/apply_action.rs '.is_none())' '.is_some())' \
+    apply_action_scheduled_ticket 'reject an already-held duplicate at capacity'
 caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(records, input_bytes)' 'charge_batch(records, 0)' \
     checked_batch_bytes 'retained inputs are free'
 caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(total, record_bytes)' 'charge_batch(Some(0), record_bytes)' \
@@ -853,6 +1006,9 @@ kernel_mutant decode_path vb_storage/src/decode_path.rs '    kind == decoded' ' 
 kernel_mutant decode_path vb_storage/src/decode_path.rs '    schema_one && (stable(kind, decoded) || shared)' '    stable(kind, decoded) || shared' 'ignore legacy schema'
 caller_mutant vb_storage/src/events/wire_deserialize.rs 'ordinary(envelope.record_kind,' 'ordinary(0,' decode_journal_event_payload_for_envelope 'skip carrier check'
 caller_mutant vb_storage/src/events/wire_deserialize.rs 'stable(envelope.record_kind,' 'stable(0,' decode_journal_event_payload_for_envelope 'skip stable match'
+caller_mutant vb_storage/src/events/wire_deserialize.rs 'return decoded;' 'return decode_legacy_or_decode_error(envelope, payload, error);' decode_journal_event_payload_for_envelope 'retry ordinal decoding after a matching stable ticket tag'
+caller_mutant vb_storage/src/events/wire_deserialize.rs 'if tag != kind.id() {' 'if tag == kind.id() {' decode_stable_tag_legacy_action_ticket 'admit foreign stable ticket tags'
+caller_mutant vb_storage/src/events/wire_deserialize.rs 'Ok(StableTagLegacyActionEvent(event))' 'Err(de::Error::custom("discard ticket"))' deserialize 'discard decoded stable legacy ticket'
 caller_mutant vb_storage/src/events/wire_legacy.rs 'is_schema_one_shared_envelope_compatible(envelope, &event),' 'true,' decode_legacy_journal_event_payload 'permit every legacy alias'
 kernel_mutant register_policy vb_storage/src/register_policy.rs 'timeout <= 60_000' 'timeout < 60_000' 'lose maximum timeout'
 kernel_mutant register_policy vb_storage/src/register_policy.rs '    writes && external && key' '    writes && external' 'ignore retry key'
@@ -927,6 +1083,18 @@ caller_mutant vb_core/src/budget/concurrent/compose.rs \
     'loop_width::passes(iterations)' 'loop_width::passes(1)' composed 'forget repeated body'
 caller_mutant vb_core/src/manual_gate/binding.rs \
     'self.is_zero_digest(self.policy_digest)' 'false' is_valid 'skip policy digest'
+caller_mutant vb_core/src/manual_gate/approver.rs \
+    'self.value.trim().len(),' 'self.value.len(),' is_valid 'padded identifier accepted'
+caller_mutant vb_core/src/manual_gate/approver.rs \
+    'let name = name.trim().to_owned();' 'let name = name.to_owned();' new 'role constructor retains padding'
+caller_mutant vb_runtime/src/manual_gate/replay.rs \
+    '&& !verify_receipt(receipt, &existing.gate)?' '&& verify_receipt(receipt, &existing.gate)?' apply_recovery_decision 'receipt rejection inverted during recovery'
+caller_mutant vb_runtime/src/manual_gate/replay.rs \
+    'evidence_shown: record.evidence_shown,' 'evidence_shown: true,' authorize_recovered_decision 'assume evidence shown'
+caller_mutant vb_runtime/src/manual_gate/replay.rs \
+    'if record.outcome == GateOutcome::Escalated {' 'if record.outcome == GateOutcome::Denied {' authorize_record 'deny treated as timeout'
+caller_mutant vb_runtime/src/manual_gate/recovery_authorization.rs \
+    'kind: recovery_authorization_kind(decision),' 'kind: input.kind,' authorize_recovered 'trust provisional role-only kind'
 caller_mutant vb_core/src/manual_gate/bound.rs \
     'self.operator_trust.is_some(),' 'true,' is_structurally_valid 'missing trust accepted'
 caller_mutant vb_runtime/src/manual_gate/bound_open.rs \
@@ -981,12 +1149,29 @@ caller_mutant vb_core/src/frame/parts/impl_003_slots_taints.rs 'classify(initial
     'classify(initialized, false)' read_taint_cell 'ignore live markers'
 caller_mutant vb_core/src/value_store/transport/cursor.rs 'accepted(u64::from_le_bytes(bytes))' \
     'accepted(u64::from_be_bytes(bytes))' value 'wrong endian float'
-caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, nodes.len())' \
-    'eligible(idx, idx, nodes.len())' visit_together_node 'walk never visits a start'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, parts.nodes.len())' \
+    'eligible(idx, idx, parts.nodes.len())' visit_together_node 'walk never visits a start'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'endpoints(entry_idx, join.as_usize(), parts.nodes.len())' \
+    'endpoints(entry_idx, entry_idx, parts.nodes.len())' find_nested_together_in_branch 'ignore join bounds'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'inner(step.get(), outer.get(), together_set.contains(&step))' \
+    'inner(step.get(), step.get(), together_set.contains(&step))' visit_together_node 'every start looks like the owner'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'control_successors_parts(parts, step)' \
+    'control_successors_parts(parts, outer)' visit_together_node 'walk only the outer successors'
+caller_mutant vb_core/src/workflow/plan_successors.rs 'targets.extend(node.routing.error.handler());' \
+    'targets.extend(node.routing.next.step());' push_node_successors 'miss nesting reached through a handler'
+caller_mutant vb_core/src/workflow/plan_successors.rs 'push_node_successors(owner_node, &mut targets);' \
+    'push_node_successors(node, &mut targets);' control_successors_parts 'omit lane owner successors'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())' \
     'transport_guard::clear(self.entries.is_empty(), true)' transport_tables_empty 'ignore retained lineage'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/resource_ledger.rs \
+    'self.ledger.aggregate_capacity.is_some(),' 'self.ledger.aggregate_capacity.is_none(),' \
+    handle_missing_budget 'invert configured capacity at missing-budget gate'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/resource_ledger.rs \
+    'if !crate::shard::handle_missing_budget_kernel::handle_missing_budget(' \
+    'if crate::shard::handle_missing_budget_kernel::handle_missing_budget(' \
+    handle_missing_budget 'accept missing budget when capacity is configured'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'
@@ -1016,8 +1201,18 @@ caller_mutant vb_storage/src/recovery/types/cannot_resume.rs 'Some(class) => pri
     'Some(_) => "resumable"' unsupported_reason 'a refused run is called resumable'
 caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'artifact.verification.digest == artifact.digest,' \
     'true,' verify_admission_digest 'the stored proof is not compared'
+caller_mutant vb_storage/src/recovery/retry_authority.rs 'event, self.failed.contains(&key)' 'event, true' \
+    observe_new_invocation 'treat a completed ticket as a failed redrive'
+caller_mutant vb_storage/src/recovery/retry_authority.rs 'old, same_payload, failed)' 'old, true, failed)' \
+    continues_schedule 'operator reset skips ABI and payload identity'
+caller_mutant vb_storage/src/recovery/complete_scalar/action_retry/authority.rs 'self.run_attempt(), ticket, *attempt, *call' 'ticket.run_attempt, ticket, *attempt, *call' \
+    is_operator_redrive 'let a ticket authorize its own epoch'
 caller_mutant vb_storage/src/recovery/retry_authority.rs 'same_ticket: *ticket == previous,' 'same_ticket: true,' \
     row 'any completion ends the invocation'
+caller_mutant vb_storage/src/recovery/retry_authority.rs 'following < max' 'following <= max' \
+    repeat_continues 'allow another invocation after repeat exhaustion'
+caller_mutant vb_storage/src/recovery/retry_authority.rs '*step != control' 'false' \
+    repeat_continues 'accept an unrelated start as the repeat check'
 caller_mutant vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
     'result = body_values::keep_last(result, candidate);' 'result = body_values::keep_last(None, candidate);' \
     emit_typed_body_inner 'a body forgets its earlier value'
@@ -1033,6 +1228,9 @@ caller_mutant vb_storage/src/journal/replay.rs 'push_limit::push(current_len, li
     'push_limit::push(0, limit.max_events())' classify_replay_push_len 'the replay limit never counts'
 caller_mutant vb_storage/src/batch/append_event.rs 'stage_guard::grow(self.staged_bytes,' \
     'stage_guard::grow(0,' staged_bytes_with 'a batch forgets what it holds'
+caller_mutant vb_storage/src/batch/append_event.rs 'let next_staged_bytes = self.staged_bytes_with(encoded_len)?;' \
+    'let next_staged_bytes = self.staged_bytes_with(if event.is_terminal() { 0 } else { encoded_len })?;' \
+    append_event 'terminal rows delete checkpoints without paying for the failure event'
 
 caller_mutant vb_core/src/frame/handled_failure_rearm.rs 'let mut current = failed;' 'return Ok(true); let mut current = failed;' \
     recovered_by_handler 'rearm accepts before inspecting handler'
@@ -1061,8 +1259,16 @@ caller_mutant vb_runtime/src/manual_gate/bound_open.rs 'Moment::InTime | Moment:
     'Moment::InTime | Moment::BeforeOpen => Ok(())' check_escalation_window 'a gate times out before its deadline'
 caller_mutant vb_runtime/src/engine/retry_math.rs 'backoff::tries(cursor.attempt, cursor.remaining, self.max_attempts)' \
     'backoff::tries(cursor.attempt, cursor.remaining, u16::MAX)' validate_cursor 'a cursor ignores the policy limit'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_helpers.rs 'sequence.map(vb_storage::EventSeq::get),' 'None,' \
+    record_timer_ask_boundary 'drop a present ask boundary before the verified decision'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_helpers.rs 'state.frame.pc(), boundary_seq);' 'state.frame.pc(), vb_storage::EventSeq::ZERO);' \
+    record_timer_ask_boundary 'record a different sequence after the verified decision'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs 'budget.map(|budget| budget.max_journal_bytes_total),' 'None,' \
     journal_bytes_exceeds_budget 'no run has a journal budget'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs \
+    'require_retries_within(*attempts, limit)?;' 'require_retries_within(1, limit)?;' check_retry_budget 'treat all prior attempts as a redrive reset'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs \
+    'require_retries_within(ticket.attempt, limit)?;' 'require_retries_within(1, limit)?;' check_retry_budget 'ignore the issued ticket attempt'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs 'if crate::shard::run_limits::within(used, limit) {' \
     'if crate::shard::run_limits::within(0, limit) {' require_within 'nothing counts against a budget'
 caller_mutant vb_runtime/src/shard/types/migration/index_plan.rs 'merge_kernel::queues_fit(target_len, source_len, target_capacity)' \
@@ -1093,6 +1299,30 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_tab
     'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
 caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'self.restored_store.is_some(),' 'false,' materialize_source_store 'hide the retained store'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'self.retry_checkpoint.is_some(),' 'false,' materialize_source_store 'hide the retry checkpoint'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'with_max_slots(workflow.resource_contract().max_slots)' 'with_max_slots(0)' materialize_source_store 'discard admitted capacity'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'seed_source_symbols(metadata, &mut store)?;' 'seed_source_symbols(metadata, &mut store.clone())?;' materialize_source_store 'seed a discarded copy'
+caller_mutant vb_runtime/src/runtime/recovery_product.rs 'resumable.materialize_source_store(&recovered.workflow)?;' 'let _ = resumable;' product_from_evidence 'bypass source materialization after classification'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'digest == Some(image.digest)' 'true' checked_candidate 'trust the image digest'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'cuts(rows, entries).into_iter().rev()' 'cuts(rows, entries).into_iter()' select_checkpoint 'try the oldest first'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'shadow, candidate.is_some()' 'false, candidate.is_some()' recover_stored_product_with_checkpoint 'ignore shadow mode'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'matches!(attempt, Ok(Err(_)))' 'true' recover_stored_run_with_checkpoint 'retry after successful install'
+caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'shard.forget_refused_run(run)?;' 'let _ = shard.forget_refused_run(run);' install_stored_product 'ignore a failed cleanup'
+caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'event.run_id() == self.run_id' 'true' \
+    validate_sequence 'allow another run into scalar replay'
+caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'prefix_barrier::after_row(self.admission_prefix_closed, header)' 'prefix_barrier::after_row(false, header)' \
+    close_admission_prefix 'discard previous admission prefix state'
+caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'self.validate_sequence(event)?;' 'self.previous_seq = Some(event.seq().get());' \
+    apply_row 'skip the sequence barrier before dispatch'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'admission.budget().is_some(),' 'true,' \
+    validate_current_admission 'forget the recorded budget'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'artifact.policy_digest == expected' 'artifact.policy_digest != expected' \
+    validate_recovered_policy_digest 'reverse the artifact comparison'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'Some(pin == artifact.policy_digest)' 'Some(true)' \
+    validate_recovered_policy_pin 'trust any pin'
+caller_mutant vb_storage/src/recovery/replay/core/full/terminal.rs '.rev()' '.skip(0)' \
+    extract_terminal 'select the first matching ending'
 caller_mutant vb_runtime/src/recovery/full/admission.rs 'budget_cover::judge(&limits(recorded), &limits(required))' \
     'budget_cover::judge(&limits(recorded), &limits(recorded))' validate_recorded_budget_limits 'the recorded budget is compared with itself'
 caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => Kind::OpenWait,' \

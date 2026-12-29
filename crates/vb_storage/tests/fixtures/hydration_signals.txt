@@ -1,0 +1,56 @@
+Asking|Ask|Asking|Executed
+Asking|BadAsk|Asking|step_state read failed
+Asking|BadTimeout|Asking|could not mark timed-out Ask failed
+Asking|BadWait|Asking|step_state read failed
+Asking|Other|Asking|NotApplicable
+Asking|Timeout|Failed|Executed
+Asking|Wait|Asking|mark_waiting failed
+Cancelled|Ask|Cancelled|mark_asking failed
+Cancelled|BadAsk|Cancelled|step_state read failed
+Cancelled|BadTimeout|Cancelled|could not mark timed-out Ask failed
+Cancelled|BadWait|Cancelled|step_state read failed
+Cancelled|Other|Cancelled|NotApplicable
+Cancelled|Timeout|Cancelled|could not mark timed-out Ask failed
+Cancelled|Wait|Cancelled|mark_waiting failed
+Failed|Ask|Failed|mark_asking failed
+Failed|BadAsk|Failed|step_state read failed
+Failed|BadTimeout|Failed|could not mark timed-out Ask failed
+Failed|BadWait|Failed|step_state read failed
+Failed|Other|Failed|NotApplicable
+Failed|Timeout|Failed|could not mark timed-out Ask failed
+Failed|Wait|Failed|mark_waiting failed
+Pending|Ask|Asking|Executed
+Pending|BadAsk|Pending|step_state read failed
+Pending|BadTimeout|Pending|could not mark timed-out Ask failed
+Pending|BadWait|Pending|step_state read failed
+Pending|Other|Pending|NotApplicable
+Pending|Timeout|Failed|Executed
+Pending|Wait|Waiting|Executed
+Running|Ask|Asking|Executed
+Running|BadAsk|Running|step_state read failed
+Running|BadTimeout|Running|could not mark timed-out Ask failed
+Running|BadWait|Running|step_state read failed
+Running|Other|Running|NotApplicable
+Running|Timeout|Failed|Executed
+Running|Wait|Waiting|Executed
+Skipped|Ask|Skipped|mark_asking failed
+Skipped|BadAsk|Skipped|step_state read failed
+Skipped|BadTimeout|Skipped|could not mark timed-out Ask failed
+Skipped|BadWait|Skipped|step_state read failed
+Skipped|Other|Skipped|NotApplicable
+Skipped|Timeout|Skipped|could not mark timed-out Ask failed
+Skipped|Wait|Skipped|mark_waiting failed
+Succeeded|Ask|Succeeded|mark_asking failed
+Succeeded|BadAsk|Succeeded|step_state read failed
+Succeeded|BadTimeout|Succeeded|could not mark timed-out Ask failed
+Succeeded|BadWait|Succeeded|step_state read failed
+Succeeded|Other|Succeeded|NotApplicable
+Succeeded|Timeout|Succeeded|could not mark timed-out Ask failed
+Succeeded|Wait|Succeeded|mark_waiting failed
+Waiting|Ask|Waiting|mark_asking failed
+Waiting|BadAsk|Waiting|step_state read failed
+Waiting|BadTimeout|Waiting|could not mark timed-out Ask failed
+Waiting|BadWait|Waiting|step_state read failed
+Waiting|Other|Waiting|NotApplicable
+Waiting|Timeout|Failed|Executed
+Waiting|Wait|Waiting|Executed

@@ -10,8 +10,9 @@ use super::parse_trigger::parse_trigger;
 use super::types::*;
 
 pub(super) use super::parse_helpers::{
-    MAX_AST_DEPTH, lookup, mapping, opt_control_str, opt_str, opt_u32, reject_unknown_fields,
-    require_scalar_in, require_str, require_str_in, require_u16, sequence,
+    MAX_AST_DEPTH, lookup, mapping, opt_control_str, opt_str, opt_u32, optional_scalar_text,
+    reject_unknown_fields, require_scalar_in, require_scalar_text_in, require_str, require_str_in,
+    require_u16, sequence,
 };
 
 pub(crate) fn parse_workflow_ast(text: &str) -> YamlResult<WorkflowSource> {

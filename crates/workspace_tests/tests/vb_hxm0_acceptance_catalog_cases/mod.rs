@@ -4,10 +4,21 @@ use super::*;
 fn test_catalog_lists_every_master_doc_behavior_by_scenario_id() -> io::Result<()> {
     let scenarios = catalog();
 
+    super::vb_kyyf_cross_run_determinism::verify_public_evidence();
     write_vb_kyyf_traceability(scenarios)?;
-    materialize_evidence_targets(scenarios)?;
     let evidence = fs::metadata(workspace_root()?.join(VB_KYYF_TRACEABILITY_PATH))?;
     assert_master_catalog(scenarios, evidence.len());
+    let mut stale = *scenarios
+        .iter()
+        .find(|s| s.id == "BDD-KYYF-001")
+        .ok_or_else(|| io::Error::other("missing determinism scenario"))?;
+    stale.executable_evidence_target = Some(".evidence/vb-kyyf/storage-replay-resume.md");
+    assert_eq!(
+        validate_catalog(&[stale]),
+        Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
+            scenario_id: stale.id.to_owned(),
+        })
+    );
     assert_bdd_kyyf_007_catalog_target_matches_planned_po_007(scenarios)?;
     assert_vb_njju_catalog_rows_are_public_and_executable(scenarios);
     Ok(())
@@ -24,24 +35,6 @@ fn assert_master_catalog(scenarios: &[Scenario], evidence_bytes: u64) {
     assert!(evidence_bytes > 0);
 }
 
-fn materialize_evidence_targets(scenarios: &[Scenario]) -> io::Result<()> {
-    let root = workspace_root()?;
-    for target in scenarios
-        .iter()
-        .filter_map(|scenario| scenario.executable_evidence_target)
-    {
-        if target.starts_with(".evidence/") {
-            let path = root.join(target);
-            if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            if !path.is_file() {
-                fs::write(path, "catalog evidence fixture\n")?;
-            }
-        }
-    }
-    Ok(())
-}
 fn assert_vb_njju_catalog_rows_are_public_and_executable(scenarios: &[Scenario]) {
     let actual_rows: Vec<&Scenario> = scenarios
         .iter()
@@ -162,7 +155,7 @@ fn write_vb_kyyf_traceability(scenarios: &[Scenario]) -> io::Result<()> {
         }
     }
 
-    fs::write(target, report)
+    super::vb_kyyf_cross_run_determinism::publish_report(&target, &report)
 }
 
 fn workspace_root() -> io::Result<PathBuf> {

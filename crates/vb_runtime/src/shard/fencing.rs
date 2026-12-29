@@ -267,3 +267,6 @@ mod tests {
         assert!(second > first, "removing a run must not rewind next");
     }
 }
+
+#[cfg(test)]
+mod restore_replay;

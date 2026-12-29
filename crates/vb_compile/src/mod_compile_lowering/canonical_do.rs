@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
 
-use super::CanonicalScope;
-use super::canonical_references::resolve_slot_reference_scoped;
 use super::part_11::slot_idx_for_step;
 use crate::CompileError;
 use crate::mod_compile_errors::CompileErrors;
@@ -12,15 +10,11 @@ use vb_core::{ActionId, SlotIdx, StepIdx};
 pub(super) fn lower_canonical_do(
     id: StepIdx,
     step_index: usize,
-    action: &str,
-    input_expr: &str,
+    action_id: ActionId,
+    input_slot: SlotIdx,
     next: Option<StepIdx>,
-    scope: CanonicalScope<'_>,
     builder: &mut SlotCompiler,
 ) -> Result<Option<SlotIdx>, CompileErrors> {
-    let action_id = resolve_action_id(action, step_index)?;
-
-    let input_slot = resolve_do_input(input_expr, scope)?;
     builder.record_slot(input_slot);
 
     let output_slot = Some(slot_idx_for_step(step_index).map_err(|e| CompileErrors(vec![e]))?);
@@ -34,7 +28,10 @@ pub(super) fn lower_canonical_do(
     Ok(output_slot)
 }
 
-fn resolve_action_id(action: &str, step_index: usize) -> Result<ActionId, CompileErrors> {
+pub(super) fn resolve_action_id(
+    action: &str,
+    step_index: usize,
+) -> Result<ActionId, CompileErrors> {
     let numeric = action.parse::<u16>().map_err(|_e| {
         CompileErrors(vec![CompileError::StepFieldShape {
             step: step_index,
@@ -43,8 +40,4 @@ fn resolve_action_id(action: &str, step_index: usize) -> Result<ActionId, Compil
         }])
     })?;
     Ok(ActionId::new(numeric))
-}
-
-fn resolve_do_input(input_expr: &str, scope: CanonicalScope<'_>) -> Result<SlotIdx, CompileErrors> {
-    resolve_slot_reference_scoped(input_expr, scope).map_err(|e| CompileErrors(vec![e]))
 }

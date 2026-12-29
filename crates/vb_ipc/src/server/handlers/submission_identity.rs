@@ -15,7 +15,9 @@ pub(crate) const fn matches_digest(resolved: &[u8; 32], requested: &[u8; 32]) ->
         decreases resolved.len() - i,
     ))]
     while i < resolved.len() {
-        if resolved[i] != requested[i] { return false; }
+        if resolved[i] != requested[i] {
+            return false;
+        }
         i += 1;
     }
     true

@@ -16,7 +16,7 @@ pub(crate) struct LegacyActionTicket {
 }
 
 impl LegacyActionTicket {
-    pub(super) const fn into_current(self) -> ActionTicket {
+    pub(crate) const fn into_current(self) -> ActionTicket {
         ActionTicket {
             run: self.run,
             step: self.step,

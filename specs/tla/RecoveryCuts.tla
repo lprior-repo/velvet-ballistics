@@ -294,4 +294,17 @@ SetAside == run.end = "Aside" => log[Len(log)] \in {"lose", "late"} \/
     /\ log[Len(log)] = "older" /\ case[2] = "Now" /\ moving[Len(moving)].try < Tries(case)
 \* Only a wait of an old plan that no event and no timer ends goes on.
 Ends == <>(run.end # "No" \/ run.hold = "Open")
+
+\* The attempt of a checkpoint is for the NEXT run. Only a step start makes
+\* that run durable in this immediate-retry slice (see RedriveCuts).
+LastSchedule(rows) ==
+    LET indices == {i \in DOMAIN rows : rows[i][1] = "S"}
+    IN IF indices = {} THEN <<1,0,0>>
+       ELSE rows[CHOOSE i \in indices : \A j \in indices : j <= i][2]
+CutState(rows) ==
+    LET ticket == LastSchedule(rows)
+        last == rows[Len(rows)][1]
+        epoch == IF \E i \in DOMAIN rows : rows[i] = <<"B",2>> THEN 2 ELSE 1
+    IN [ticket |-> ticket, pending |-> last = "S", epoch |-> epoch,
+        approval |-> IF epoch = 1 THEN 1 ELSE 0]
 ====
