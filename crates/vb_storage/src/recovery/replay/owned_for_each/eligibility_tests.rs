@@ -1,5 +1,6 @@
 use super::*;
 use crate::EventSeq;
+use crate::test_assertions::TestResult;
 use vb_core::ids::{ActionId, BlobId, ListId, ObjectId, RunId, SymbolId};
 
 #[test]
@@ -19,8 +20,7 @@ fn retained_handles_after_scalar_inputs_need_a_store() {
 }
 
 #[test]
-fn routed_failure_needs_supported_rows_and_retained_roots() -> Result<(), Box<dyn std::error::Error>>
-{
+fn routed_failure_needs_supported_rows_and_retained_roots() -> TestResult {
     let plan = crate::recovery::tests::deterministic_plan()?;
     let run = RunId::new(5);
     let step = StepIdx::ZERO;
@@ -32,10 +32,10 @@ fn routed_failure_needs_supported_rows_and_retained_roots() -> Result<(), Box<dy
     };
     let events = std::slice::from_ref(&failed);
     let roots = [(SlotIdx::ZERO, SlotValue::Blob(BlobId::new(1)), Taint::Clean)];
-    assert_eq!(eligibility(&plan), Some(false));
-    assert!(!can_replay_owned_trace(&[], &plan, &[], None));
-    assert!(can_replay_owned_trace(events, &plan, &[], None));
-    assert!(!can_replay_owned_trace(events, &plan, &roots, None));
+    check_assert_eq!(eligibility(&plan), Some(false));
+    check_condition!(!can_replay_owned_trace(&[], &plan, &[], None));
+    check_condition!(can_replay_owned_trace(events, &plan, &[], None));
+    check_condition!(!can_replay_owned_trace(events, &plan, &roots, None));
     let scheduled = JournalEvent::ActionScheduled {
         run,
         seq: EventSeq::new(1),
@@ -43,7 +43,7 @@ fn routed_failure_needs_supported_rows_and_retained_roots() -> Result<(), Box<dy
         action: ActionId::new(0),
         attempt: 1,
     };
-    assert!(!can_replay_owned_trace(
+    check_condition!(!can_replay_owned_trace(
         &[failed, scheduled],
         &plan,
         &[],
