@@ -14,7 +14,7 @@ fn validate_claim(
         current_commit,
         line_number,
     )?;
-    validate_raw_log(root, &claim.raw_log, line_number)?;
+    validate_raw_log(root, &claim.raw_log, line_number, claim.baseline_value, claim.result_value)?;
     validate_metric_claim(budget, claim, line_number)
 }
 
@@ -138,6 +138,8 @@ fn validate_raw_log(
     root: &Path,
     raw_log: &str,
     line_number: usize,
+    baseline_value: u64,
+    result_value: u64,
 ) -> crate::benchmark_policy::error::Result<()> {
     let path = PathBuf::from(raw_log);
     if path.is_absolute() {
@@ -153,6 +155,65 @@ fn validate_raw_log(
     let log_text = fs::read_to_string(&joined)
         .with_context(|| format!("read benchmark evidence raw log {}", joined.display()))?;
     validate_no_forbidden_markers(&log_text, line_number, "benchmark evidence raw log")?;
+    validate_raw_log_claim_values(
+        root,
+        raw_log,
+        baseline_value,
+        result_value,
+        line_number,
+    )?;
+    Ok(())
+}
+
+fn validate_raw_log_claim_values(
+    root: &Path,
+    raw_log: &str,
+    baseline_value: u64,
+    result_value: u64,
+    line_number: usize,
+) -> crate::benchmark_policy::error::Result<()> {
+    let path = root.join(raw_log);
+    let log_text = fs::read_to_string(&path)
+        .with_context(|| format!("read benchmark evidence raw log {}", path.display()))?;
+    let mut baseline = None;
+    let mut result = None;
+    for (index, line) in log_text.lines().enumerate() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let value = value.trim();
+        let parsed = match key.trim() {
+            "baseline_value" | "result_value" => value.parse::<u64>().with_context(|| {
+                format!(
+                    "parse benchmark evidence raw log {} line {} {} as u64",
+                    path.display(),
+                    index.saturating_add(1),
+                    key.trim()
+                )
+            })?,
+            _ => continue,
+        };
+        match key.trim() {
+            "baseline_value" if baseline.replace(parsed).is_some() => {
+                bail!("benchmark evidence line {line_number} raw log contains duplicate baseline_value")
+            }
+            "result_value" if result.replace(parsed).is_some() => {
+                bail!("benchmark evidence line {line_number} raw log contains duplicate result_value")
+            }
+            _ => {}
+        }
+    }
+    let raw_baseline = baseline.with_context(|| {
+        format!("benchmark evidence line {line_number} raw log is missing baseline_value")
+    })?;
+    let raw_result = result.with_context(|| {
+        format!("benchmark evidence line {line_number} raw log is missing result_value")
+    })?;
+    if raw_baseline != baseline_value || raw_result != result_value {
+        bail!(
+            "benchmark evidence line {line_number} raw log values do not match claim: baseline={baseline_value} result={result_value} raw_baseline={raw_baseline} raw_result={raw_result}"
+        );
+    }
     Ok(())
 }
 

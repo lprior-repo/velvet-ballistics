@@ -38,7 +38,11 @@ impl Fixture {
         )?;
         write(root, "contracts/perf-budget.yaml", BUDGET)?;
         write(root, "crates/vb_core/src/lib.rs", "pub fn stable() {}\n")?;
-        write(root, "evidence/raw.log", "benchmark run\n")?;
+        write(
+            root,
+            "evidence/raw.log",
+            "baseline_value=100\nresult_value=100\nbenchmark run\n",
+        )?;
         commit(root)?;
         let head = git(root, &["rev-parse", "HEAD"])?;
         write_evidence(root, &head)?;

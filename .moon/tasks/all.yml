@@ -226,6 +226,29 @@ tasks:
       cache: false
       runInCI: true
 
+  hotpath-scan:
+    command: 'bash scripts/hotpath-scan.sh'
+    inputs:
+      - 'crates/vb_core/src/**/*'
+      - 'crates/vb_runtime/src/**/*'
+      - 'crates/vb_storage/src/**/*'
+      - 'crates/vb_ipc/src/**/*'
+      - 'scripts/hotpath-scan.sh'
+      - 'scripts/hotpath-scan.allow'
+      - '.moon/tasks/all.yml'
+    options:
+      runInCI: true
+
+  check-doc-taint-consistency:
+    command: 'bash scripts/check-doc-taint-consistency.sh'
+    inputs:
+      - 'docs/**/*'
+      - 'crates/**/*'
+      - 'scripts/check-doc-taint-consistency.sh'
+      - '.moon/tasks/all.yml'
+    options:
+      runInCI: true
+
   workspace-assertions:
     command: 'bash scripts/check-workspace-assertions.sh'
     inputs:

@@ -131,13 +131,3 @@ fn encode_record_accepts_payload_at_exact_cap() -> crate::test_assertions::TestR
     );
     Ok(())
 }
-
-#[test]
-fn encode_record_failure_does_not_enter_write_batch() -> crate::test_assertions::TestResult {
-    let (_temp, _journal) = temp_journal()?;
-    let batch = JournalWriteBatch::new(&_journal);
-    let initial_len = batch.len();
-
-    check_assert_eq!(batch.len(), initial_len, "batch must be unchanged");
-    Ok(())
-}

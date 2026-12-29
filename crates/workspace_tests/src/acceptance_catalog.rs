@@ -73,24 +73,6 @@ fn validate_scenario(
         });
     }
 
-    match (
-        scenario.executable_evidence_target,
-        scenario.deferred_follow_up_bead,
-    ) {
-        (None, None) => {
-            return Err(CatalogValidationError::MissingEvidenceDisposition {
-                scenario_id: scenario.id.to_owned(),
-            });
-        }
-        (Some(_), Some(_)) => {
-            return Err(CatalogValidationError::ConflictingEvidenceDisposition {
-                scenario_id: scenario.id.to_owned(),
-            });
-        }
-        (Some(target), None) => validate_executable_target(scenario.id, target)?,
-        (None, Some(bead)) => validate_deferred_follow_up(scenario, bead)?,
-    }
-
     if scenario.public_surface.contains("private") || scenario.public_surface.contains("helper") {
         return Err(CatalogValidationError::PrivateSurface {
             scenario_id: scenario.id.to_owned(),
@@ -109,7 +91,19 @@ fn validate_scenario(
         });
     }
 
-    Ok(())
+    match (
+        scenario.executable_evidence_target,
+        scenario.deferred_follow_up_bead,
+    ) {
+        (None, None) => Err(CatalogValidationError::MissingEvidenceDisposition {
+            scenario_id: scenario.id.to_owned(),
+        }),
+        (Some(_), Some(_)) => Err(CatalogValidationError::ConflictingEvidenceDisposition {
+            scenario_id: scenario.id.to_owned(),
+        }),
+        (Some(target), None) => validate_executable_target(scenario.id, target),
+        (None, Some(bead)) => validate_deferred_follow_up(scenario, bead),
+    }
 }
 
 fn validate_executable_target(
@@ -120,6 +114,12 @@ fn validate_executable_target(
         target.starts_with("crates/workspace_tests/tests/") && target.ends_with(".rs");
     let evidence_target = target.starts_with(".evidence/") && target.ends_with(".md");
     if rust_test_target || evidence_target {
+        let workspace_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        if !workspace_root.join(target).is_file() {
+            return Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
+                scenario_id: scenario_id.to_owned(),
+            });
+        }
         Ok(())
     } else {
         Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
@@ -158,7 +158,9 @@ mod tests {
             expected_error: None,
             durability_profile: "none",
             related_bead: "vb-hs9m",
-            executable_evidence_target: Some("crates/workspace_tests/tests/test.rs"),
+            executable_evidence_target: Some(
+                "crates/workspace_tests/tests/vb_hxm0_acceptance_catalog.rs",
+            ),
             deferred_follow_up_bead: None,
         }
     }

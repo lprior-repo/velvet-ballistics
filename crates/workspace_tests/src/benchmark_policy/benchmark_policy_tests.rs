@@ -1,8 +1,14 @@
+use std::fs;
 use std::path::Path;
+
+use tempfile::tempdir;
 
 use super::BenchmarkEvidenceClaim;
 use super::validate_mode;
-use super::{result_exceeds_threshold, validate_evidence, validate_no_forbidden_markers};
+use super::{
+    result_exceeds_threshold, validate_evidence, validate_no_forbidden_markers,
+    validate_raw_log_claim_values,
+};
 use crate::benchmark_policy::benchmark_budget::{PerfBudget, parse_budget};
 use crate::benchmark_policy::benchmark_freshness::validate_commit_format;
 use crate::benchmark_policy::error::Result;
@@ -150,6 +156,25 @@ fn rejects_deferred_generated_budget() -> crate::benchmark_policy::error::Result
 fn detects_integer_regression_threshold() {
     assert!(!result_exceeds_threshold(103, 100, 3));
     assert!(result_exceeds_threshold(104, 100, 3));
+}
+
+#[test]
+fn rejects_claim_values_that_do_not_match_raw_log() -> crate::benchmark_policy::error::Result<()> {
+    let directory = tempdir()?;
+    let log = directory.path().join("benchmark.log");
+    fs::write(&log, "baseline_value=100\nresult_value=101\n")?;
+
+    let error = match validate_raw_log_claim_values(directory.path(), "benchmark.log", 100, 100, 1)
+    {
+        Ok(()) => crate::benchmark_policy::error::bail!(
+            "expected raw log values to reject mismatched claim values"
+        ),
+        Err(error) => error,
+    };
+    velvet_ballistics_workspace_tests::ensure!(error.to_string().contains(
+        "raw log values do not match claim: baseline=100 result=100 raw_baseline=100 raw_result=101"
+    ))?;
+    Ok(())
 }
 
 #[test]

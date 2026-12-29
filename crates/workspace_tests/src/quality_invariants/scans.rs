@@ -164,7 +164,30 @@ pub(super) fn scan(
     if !changed && checked == 0 {
         return Err("no source files in scan scope".into());
     }
-    Ok(
-        json!({"status":if violations.is_empty() {"pass"} else {"fail"}, "files":checked, "violations":violations}),
-    )
+    Ok(scan_report(changed, checked, violations))
+}
+
+fn scan_report(changed: bool, checked: usize, violations: Vec<Value>) -> Value {
+    let status = if changed && checked == 0 {
+        "nothing_scanned"
+    } else if violations.is_empty() {
+        "pass"
+    } else {
+        "fail"
+    };
+    json!({"status": status, "files": checked, "violations": violations})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scan_report;
+    use serde_json::json;
+
+    #[test]
+    fn changed_scan_with_no_files_reports_nothing_scanned() {
+        let report = scan_report(true, 0, Vec::new());
+
+        assert_eq!(report["status"], json!("nothing_scanned"));
+        assert_eq!(report["files"], json!(0));
+    }
 }
