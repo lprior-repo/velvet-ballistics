@@ -157,6 +157,18 @@ fn minimal_expr_plan() -> Result<crate::workflow::CompiledWorkflow, String> {
             .map_err(crate::WorkflowError::Expression)
             .map_err(|e| e.to_string())?;
 
+    let result = SlotIdx::new(0);
+    let finish = StepIdx::new(4);
+    let branch = |step, constant| {
+        node(
+            StepIdx::new(step),
+            CompiledNodeKind::SetConst {
+                value: ConstIdx::new(constant),
+            },
+            Some(result),
+            Some(finish),
+        )
+    };
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
@@ -183,9 +195,10 @@ fn minimal_expr_plan() -> Result<crate::workflow::CompiledWorkflow, String> {
                 None,
                 None,
             ),
-            node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
-            node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
-            node(StepIdx::new(3), CompiledNodeKind::Nop, None, None),
+            branch(1, 0),
+            branch(2, 1),
+            branch(3, 1),
+            node(finish, CompiledNodeKind::Finish { result }, None, None),
         ]
         .into_boxed_slice(),
         expressions: vec![expr_true, expr_false].into_boxed_slice(),
