@@ -7,8 +7,8 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    // Production lookups scan at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // Production lookups scan at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_zero_alloc_hot_path() {
         {
             // A symbolic index covers all registered entries without nested scans.

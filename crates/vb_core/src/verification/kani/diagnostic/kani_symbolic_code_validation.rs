@@ -9,8 +9,8 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    // Production lookups scan at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // Production lookups scan at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_from_static_validation() {
         {
             // A symbolic index covers all registered entries without nested scans.
@@ -29,8 +29,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    // Production lookups scan at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // Production lookups scan at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_from_static_rejects_unknown() {
         let result = SymbolicCode::from_static("__DEFINITELY_NOT_REGISTERED__");
         assert!(result.is_none(), "Unregistered string must return None");
@@ -48,8 +48,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    // Production lookups scan at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // Production lookups scan at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_arbitrary_symbolic_code_registered() {
         let code: SymbolicCode = kani::any();
         assert!(
@@ -59,8 +59,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    // Production lookups scan at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // Production lookups scan at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_arbitrary_diagnostic_code_agreement() {
         let raw: u16 = kani::any();
         let dc = DiagnosticCode::new(raw);

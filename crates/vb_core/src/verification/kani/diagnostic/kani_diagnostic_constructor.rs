@@ -8,8 +8,8 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    // A lookup scans at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // A lookup scans at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_diagnostic_constructor_consistency() {
         {
             // Every registered entry is reachable without a second registry traversal.
@@ -49,8 +49,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    // A lookup scans at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // A lookup scans at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_diagnostic_no_mismatch() {
         {
             // Every registered entry is reachable without a second registry traversal.

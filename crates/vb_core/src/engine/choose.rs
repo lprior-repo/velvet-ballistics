@@ -123,3 +123,31 @@ fn jump_to(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(kani)]
+#[kani::proof]
+fn slot_scan_decisions() {
+    use super::operand_policy::{remaining, selected};
+    let index: usize = kani::any();
+    let count: usize = kani::any();
+    let target: u16 = kani::any();
+    let condition = SlotValue::Bool(kani::any());
+    let scanning = remaining(index, count);
+    let next = scanning.then(|| index.checked_add(1)).flatten();
+    kani::assert(
+        next.is_some() == (index < count) && scanning == next.is_some(),
+        "scan advances exactly for an in-bounds branch without overflow",
+    );
+    let choice = selected(condition.is_true(), target);
+    kani::assert(
+        choice
+            == match condition {
+                SlotValue::Bool(true) => Some(target),
+                _ => None,
+            },
+        "only a true slot selects the unchanged target",
+    );
+    kani::cover!(index == count && !scanning, "scan stops at end");
+    kani::cover!(scanning && choice == Some(u16::MAX), "last target selected");
+    kani::cover!(scanning && choice.is_none(), "false branch skipped");
+}
