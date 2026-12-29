@@ -1396,7 +1396,7 @@ fn sum_overflow_is_ordinary_even_if_a_later_item_would_cancel_it()
             eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store);
         check_assert_eq!(result, Err(EngineError::IntegerOverflow));
         let error = result.err().ok_or("sum did not fail")?;
-        assert!(crate::engine::is_ordinary_expression_failure(&error));
+        check_condition!(crate::engine::is_ordinary_expression_failure(&error));
     }
     Ok(())
 }

@@ -247,10 +247,7 @@ fn replay_edge(
     match (outcome, result) {
         ("ok", Ok(())) => (),
         ("refuse", Err(CoreError::InternalInvariantViolation { reason }))
-            if reason == "unhandled failure inside a concurrent lane".into() =>
-        {
-            ()
-        }
+            if reason == "unhandled failure inside a concurrent lane".into() => {}
         ("invalid", Err(CoreError::InvalidProgramCounter { step })) if step.get() == end => (),
         other => return Err(format!("{row}: unexpected {other:?}").into()),
     }

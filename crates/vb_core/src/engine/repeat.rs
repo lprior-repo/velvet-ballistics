@@ -136,7 +136,9 @@ mod packed_properties {
         #[test]
         fn repeat_wire_fields(limit: u16, attempt: u16, raw: i64) {
             let base = 4_294_967_296_i64;
-            let packed = i64::from(limit) * base + i64::from(attempt);
+            let [limit_hi, limit_lo] = limit.to_be_bytes();
+            let [attempt_hi, attempt_lo] = attempt.to_be_bytes();
+            let packed = i64::from_be_bytes([0, 0, limit_hi, limit_lo, 0, 0, attempt_hi, attempt_lo]);
             let expected = (limit != 0 && attempt <= limit).then_some(packed);
             prop_assert_eq!(encode_repeat_state(limit, attempt).ok(), expected);
             for value in [packed, raw, packed | 65_536, base, 0] {
