@@ -43,7 +43,7 @@ fn execution_closes_the_prefix_and_late_origin_cannot_reopen_it() -> TestResult 
     let mut replay = driver(&plan, run)?;
     replay.apply_bound_event(&accepted(&plan, run))?;
     replay.apply_bound_event(&admission(&plan, run)?)?;
-    assert!(!replay.admission_prefix_closed);
+    check_condition!(!replay.admission_prefix_closed);
     let origin = |n| E::RunBudgetOriginEvent {
         run,
         seq: EventSeq::new(n),
@@ -51,17 +51,17 @@ fn execution_closes_the_prefix_and_late_origin_cannot_reopen_it() -> TestResult 
     };
     let mut control = replay.clone();
     control.apply_bound_event(&origin(2))?;
-    assert!(control.origin_seen && !control.admission_prefix_closed);
+    check_condition!(control.origin_seen && !control.admission_prefix_closed);
     replay.apply_bound_event(&E::StepStarted {
         run,
         seq: EventSeq::new(2),
         step: plan.entry(),
         attempt: 1,
     })?;
-    assert!(replay.admission_prefix_closed);
-    assert!(matches!(replay.apply_bound_event(&origin(3)),
+    check_condition!(replay.admission_prefix_closed);
+    check_condition!(matches!(replay.apply_bound_event(&origin(3)),
         Err(RecoveryError::ReplayDivergence { detail, .. }) if detail.starts_with("unsupported or out-of-order bound event")));
-    assert!(replay.admission_prefix_closed && !replay.origin_seen);
+    check_condition!(replay.admission_prefix_closed && !replay.origin_seen);
     Ok(())
 }
 
@@ -78,14 +78,14 @@ fn invalid_sequence_stops_before_prefix_or_position_changes() -> TestResult {
             step: plan.entry(),
             attempt: 1,
         };
-        assert!(matches!(replay.apply_bound_event(&row),
+        check_condition!(matches!(replay.apply_bound_event(&row),
             Err(RecoveryError::ReplayDivergence { step, detail })
                 if step == plan.entry() && detail == "incomplete bound event sequence"));
-        assert_eq!(replay.previous_seq, Some(0));
-        assert!(!replay.admission_prefix_closed && !replay.started);
+        check_assert_eq!(replay.previous_seq, Some(0));
+        check_condition!(!replay.admission_prefix_closed && !replay.started);
     }
     replay.apply_bound_event(&admission(&plan, run)?)?;
-    assert_eq!(replay.previous_seq, Some(1));
+    check_assert_eq!(replay.previous_seq, Some(1));
     Ok(())
 }
 
@@ -101,9 +101,9 @@ fn sequence_barrier_allows_nonzero_first_but_never_wraps() -> TestResult {
     };
     replay.validate_sequence(&row(EventSeq::new(u64::MAX - 1)))?;
     replay.validate_sequence(&row(EventSeq::MAX))?;
-    assert!(matches!(replay.validate_sequence(&row(EventSeq::ZERO)),
+    check_condition!(matches!(replay.validate_sequence(&row(EventSeq::ZERO)),
         Err(RecoveryError::ReplayDivergence { detail, .. }) if detail == "incomplete bound event sequence"));
-    assert_eq!(replay.previous_seq, Some(u64::MAX));
+    check_assert_eq!(replay.previous_seq, Some(u64::MAX));
     Ok(())
 }
 

@@ -34,11 +34,11 @@ fn inclusive_post_dispatch_limit() -> TestResult {
         if used <= limit {
             result?;
         } else {
-            assert!(
+            check_condition!(
                 matches!(result,Err(RecoveryError::ReplayDivergence{step,detail}) if step==plan.entry() && detail=="bound trace exceeds workflow step budget")
             );
         }
-        assert_eq!(replay.frame.executed(), used);
+        check_assert_eq!(replay.frame.executed(), used);
     }
     Ok(())
 }
@@ -72,13 +72,13 @@ fn dynamic_deadline_checked_before_schedule_but_not_resolution() -> TestResult {
     replay
         .frame
         .write_slot(SlotIdx::ZERO, SlotValue::Bool(false))?;
-    assert!(
+    check_condition!(
         matches!(replay.apply_wait_event(&schedule),Err(RecoveryError::ReplayDivergence{detail,..}) if detail.contains("deadline"))
     );
-    assert_eq!(replay.waiting, None);
+    check_assert_eq!(replay.waiting, None);
     replay.frame.write_slot(SlotIdx::ZERO, SlotValue::I64(42))?;
     replay.apply_wait_event(&schedule)?;
-    assert_eq!(replay.waiting, Some((step, 1)));
+    check_assert_eq!(replay.waiting, Some((step, 1)));
     replay
         .frame
         .write_slot(SlotIdx::ZERO, SlotValue::Bool(false))?;
@@ -88,7 +88,7 @@ fn dynamic_deadline_checked_before_schedule_but_not_resolution() -> TestResult {
         step,
         attempt: 1,
     })?;
-    assert_eq!(replay.waiting, None);
-    assert_eq!(replay.frame.pc(), StepIdx::new(2));
+    check_assert_eq!(replay.waiting, None);
+    check_assert_eq!(replay.frame.pc(), StepIdx::new(2));
     Ok(())
 }

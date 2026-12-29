@@ -19,9 +19,9 @@ fn optional_headers_and_origin_require_the_exact_open_position() -> TestResult {
     for expected in [0, 2, u64::MAX] {
         replay.next_admission_seq = expected;
         for seq in [0, 1, 2, 3, u64::MAX] {
-            assert_eq!(replay.valid_optional_admission(seq, true), seq == expected);
-            assert_eq!(replay.valid_optional_admission(seq, false), seq == expected);
-            assert_eq!(replay.valid_budget_origin(seq), seq == expected);
+            check_assert_eq!(replay.valid_optional_admission(seq, true), seq == expected);
+            check_assert_eq!(replay.valid_optional_admission(seq, false), seq == expected);
+            check_assert_eq!(replay.valid_budget_origin(seq), seq == expected);
         }
     }
     check_flags(&mut replay);
