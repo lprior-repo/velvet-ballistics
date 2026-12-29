@@ -82,3 +82,40 @@ fn assert_output(
 }
 
 mod hotpath_scan_cli_cases;
+
+#[test]
+fn every_missing_root_stops_before_any_classification() -> Result<(), Box<dyn std::error::Error>> {
+    for missing in ["vb_core", "vb_runtime", "vb_storage", "vb_ipc"] {
+        let fixture = Fixture::new("partial")?;
+        let path = fixture
+            .0
+            .canonicalize()?
+            .join(format!("crates/{missing}/src"));
+        fs::remove_dir(&path)?;
+        let other = if missing == "vb_core" {
+            "vb_ipc"
+        } else {
+            "vb_core"
+        };
+        fixture.file(&format!("crates/{other}/src/lib.rs"), b"HashMap")?;
+        let error = format!("HotpathScanInvalidPath: {}\n", path.display());
+        assert_output(fixture.run()?, 1, "", &error)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn stale_allowance_alone_fails_a_complete_scan() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new("unused-only")?;
+    let file = "crates/vb_core/src/lib.rs";
+    fixture.file(file, b"HashMap")?;
+    fixture.file(
+        "scripts/hotpath-scan.allow",
+        format!("{file}|HashMap|owner=core|reviewed_by=team|test=scan|reason=fixture\n").as_bytes(),
+    )?;
+    try_assert_eq!(fixture.run()?.status.code(), Some(0))?;
+    fixture.file(file, b"")?;
+    let expected =
+        format!("ClassifiedPath|hot|{file}\nUnusedAllowance|HashMap|{file}\n") + &summary(1, 1, 0);
+    assert_output(fixture.run()?, 2, &expected, "")
+}

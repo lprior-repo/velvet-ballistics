@@ -42,16 +42,12 @@ impl<'a, W: Write> Scanner<'a, W> {
     }
 
     pub(super) fn run(mut self, root: &Path) -> Result<u8, Failure> {
-        ROOTS
-            .iter()
-            .map(|dir| root.join(dir))
-            .filter(|dir| dir.is_dir())
-            .try_for_each(|dir| {
-                walk::sources(&dir)?
-                    .iter()
-                    .try_for_each(|file| self.scan_file(root, file))
-            })?;
         ensure_roots_present(root)?;
+        ROOTS.iter().map(|dir| root.join(dir)).try_for_each(|dir| {
+            walk::sources(&dir)?
+                .iter()
+                .try_for_each(|file| self.scan_file(root, file))
+        })?;
         self.finish()
     }
 
