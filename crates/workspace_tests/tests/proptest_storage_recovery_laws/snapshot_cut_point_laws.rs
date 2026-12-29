@@ -4,7 +4,8 @@ use vb_core::{RunId, SlotIdx, SlotValue, StepIdx, StepState, Taint};
 use vb_storage::recovery::{
     ActionReplayTracker, RecoveryError, RecoveryFrameSeed, RecoveryFrameSeedProduct, RunSnapshot,
     hydrate_run_frame, load_snapshot, recover_full_journal, recover_raw_runtime_frame_seed,
-    recover_runtime_frame_seed, recover_snapshot_plus_tail,
+    recover_raw_runtime_frame_seed_from_events, recover_runtime_frame_seed,
+    recover_runtime_frame_seed_from_events, recover_snapshot_plus_tail,
 };
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 
@@ -142,7 +143,11 @@ proptest! {
         combined_events.extend_from_slice(expected_prefix);
         combined_events.extend(replayed_tail);
 
-        prop_assert_eq!(combined_events, events);
+        prop_assert_eq!(&combined_events, &events);
+        let raw = recover_raw_runtime_frame_seed_from_events(&combined_events)?;
+        let product = recover_runtime_frame_seed_from_events(&combined_events)?;
+        prop_assert_eq!(&raw, &full_raw_seed);
+        prop_assert_eq!(&product, &full_product);
         prop_assert_eq!(full_raw_seed.summary, full_product.summary());
         prop_assert_eq!(full_raw_seed.summary.run, run);
         prop_assert_eq!(full_raw_seed.summary.workflow, Some(workflow));
