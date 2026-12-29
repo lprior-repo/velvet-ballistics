@@ -26,8 +26,18 @@ fn overlap(own: &str, other: &str) {
 #[test] fn third() {}
 #[test] fn failed() { panic!("planted failure"); }
 #[test] #[ignore] fn skipped() {}
+struct Live;
+struct Shadow;
+impl Live {
+    fn record(&self) { std::hint::black_box(self); }
+}
+impl Shadow {
+    fn record(&self) { std::hint::black_box(self); }
+}
+#[test] fn live_only() { Live.record(); }
+#[test] fn shadow_only() { Shadow.record(); }
 RS
-rustc --test -Cinstrument-coverage "$PWD/crates/demo/src/lib.rs" -o "$PWD/demo tests"
+rustc --test --crate-name demo -Cinstrument-coverage "$PWD/crates/demo/src/lib.rs" -o "$PWD/demo tests"
 cp 'demo tests' duplicate
 printf 'untouched\n' >original
 cp original "$ledger"
@@ -38,7 +48,12 @@ cat >cargo <<'SH'
 #!/usr/bin/env bash
 set -eu
 case $1 in
-    run) cat claims ;;
+    run)
+        case ${!#} in
+            census-claims) cat claims ;;
+            census-locations) cat locations ;;
+            *) exit 1 ;;
+        esac ;;
     test) cat inventory ;;
     *) exit 1 ;;
 esac
@@ -56,6 +71,7 @@ reject() {
 artifact 'demo tests' >inventory
 for replay in first second third; do claim "$replay"; done >good
 cp good claims
+awk '/^#\[test\] fn / { sub(/\(.*/, "", $3); print $3 "\tdemo/lib.rs::" $3 "\t" NR }' crates/demo/src/lib.rs >locations
 measure
 tail -n +2 "$ledger" | cmp good -
 cp "$ledger" serial
@@ -70,6 +86,22 @@ cp original "$ledger"
 CENSUS_REPLAY_JOBS=8 measure
 cmp serial "$ledger"
 cp original "$ledger"
+# Both owners are compiled. A count on one must not leak to the other.
+live=$(awk '/fn record/ {print NR; exit}' crates/demo/src/lib.rs)
+shadow=$(awk '/fn record/ {n=NR} END {print n}' crates/demo/src/lib.rs)
+printf 'live_only\tdemo/lib.rs::Live::record\n' >claims
+printf 'live_only\tdemo/lib.rs::Shadow::record\n' >>claims
+cp locations saved-locations
+paste claims <(printf '%s\n' "$live" "$shadow") >locations
+measure
+tail -n +2 "$ledger" | cmp - <(head -1 claims)
+cp original "$ledger"
+paste claims <(printf '%s\n' "$shadow" "$live") >locations
+reject 'no measured claims'
+: >locations
+reject 'no measured claims'
+mv saved-locations locations
+cp good claims
 export CENSUS_REPLAY_JOBS=3
 claim failed >>claims
 claim skipped >>claims

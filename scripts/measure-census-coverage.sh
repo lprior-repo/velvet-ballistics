@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs every replay that the census names, with coverage, and compares the
 # functions it enters with census_executed.tsv. With --write it replaces the
-# ledger instead. Needs the llvm-tools component of the pinned toolchain.
+# ledger instead. Requires GNU c++filt with Rust demangling and the pinned
+# toolchain's llvm-tools component.
 # Packages can be narrowed for a partial look: CENSUS_PACKAGES="vb_core".
 set -euo pipefail
 # `comm` must compare names using exactly the order used by `sort`.
@@ -21,6 +22,10 @@ if [[ ! $replay_jobs =~ ^[1-8]$ ]]; then
     exit 2
 fi
 revision=$(git rev-parse HEAD)
+if ! c++filt -s rust _RNvC4demo4test | grep -Eq '^demo(\[[[:xdigit:]]+\])?::test$'; then
+    echo 'census requires GNU c++filt with Rust v0 demangling' >&2
+    exit 2
+fi
 ledger=crates/workspace_tests/src/bin/dst/census_executed.tsv
 packages=${CENSUS_PACKAGES:-vb_core vb_runtime vb_storage vb_ipc vb_http velvet-ballistics}
 tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
@@ -39,6 +44,7 @@ export RUSTFLAGS='-Cinstrument-coverage'
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/census-coverage"
 export LLVM_PROFILE_FILE="$work/build-%p.profraw"
 cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin dst -- census-claims > "$work/claims"
+cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin dst -- census-locations > "$work/locations"
 cut -f1 "$work/claims" | LC_ALL=C sort -u > "$work/replays"
 
 build=()
@@ -106,12 +112,19 @@ measure_one() {
     "$tools/llvm-cov" export -format=lcov -instr-profile="$work/run.profdata" "$binary" |
         awk -v OFS='\t' -v replay="$replay" -v root="$root/crates/" '
             /^SF:/ { file = substr($0, 4); keep = index(file, root) == 1
-                file = substr(file, length(root) + 1); sub("/src/", "/", file); delete line; next }
+                file = substr(file, length(root) + 1)
+                keep = keep && file ~ /^[^/]+\/src\//
+                sub("/src/", "/", file); delete line; next }
             !keep { next }
             /^FN:/ { split(substr($0, 4), part, ","); at = part[1]
-                name = $0; sub(/.*,/, "", name); line[name] = at; next }
+                name = $0; sub(/.*,/, "", name)
+                if (at !~ /^[1-9][0-9]*$/ || (name in line && line[name] != at)) line[name] = 0
+                else line[name] = at
+                next }
             /^FNDA:/ { split(substr($0, 6), part, ","); name = part[2]
-                if (part[1] > 0 && (name in line)) print replay, file, line[name] }' > "$work/hits"
+                if (part[1] ~ /^[1-9][0-9]*$/ && line[name] > 0)
+                    print replay, file, line[name], name }' |
+        c++filt -s rust > "$work/hits"
     rm -f "$work/run.profraw" "$work/run.profdata"
     touch "$work/ok"
 }
@@ -143,7 +156,7 @@ fi
 for dir in "${outputs[@]}"; do
     cat "$dir/hits" >> "$work/hits"
 done
-awk -v root="$root" -f scripts/census-coverage-rows.awk "$work/claims" "$work/hits" | LC_ALL=C sort > "$work/rows"
+awk -v root="$root" -f scripts/census-coverage-rows.awk "$work/claims" "$work/locations" "$work/hits" | LC_ALL=C sort > "$work/rows"
 
 if [[ ${1:-} == --write ]]; then
     [[ -z $missing ]] || { echo 'a partial measurement cannot be written' >&2; exit 1; }
