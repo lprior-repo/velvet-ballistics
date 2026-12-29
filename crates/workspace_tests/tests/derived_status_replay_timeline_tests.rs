@@ -331,3 +331,96 @@ fn replay_timeline_entry_has_digest_for_run_accepted() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn replay_status_wait_yields_to_finish_and_uses_durable_boundary() -> TestResult {
+    use vb_core::workflow::LifecycleState;
+    use velvet_ballistics::status::{replay_explain, replay_explain_for_run};
+
+    let (_temp, journal) = temp_journal()?;
+    let run = make_run_id(87);
+    create_run_header(&journal, run)?;
+    let append = |event: JournalEvent| -> TestResult {
+        let mut batch = vb_storage::JournalWriteBatch::new(&journal);
+        batch.append_event(&event)?;
+        batch.commit()?;
+        Ok(())
+    };
+    append(JournalEvent::RunAccepted {
+        run,
+        seq: make_event_seq(0),
+        workflow: WorkflowDigest::from_bytes([0x42; 32]),
+    })?;
+    append(JournalEvent::WaitScheduledEvent {
+        run,
+        seq: make_event_seq(1),
+        step: make_step_idx(4),
+        attempt: 1,
+    })?;
+    let read = || replay_explain_for_run(&journal, run).map_err(|e| format!("{e:?}"));
+    let waiting = read()?;
+    try_assert_eq!(
+        waiting.lifecycle,
+        LifecycleState::WaitingAnswer,
+        "open wait"
+    )?;
+    try_assert_eq!(waiting.snapshot_seq, None, "first row is not a snapshot")?;
+    append(JournalEvent::WaitResolvedEvent {
+        run,
+        seq: make_event_seq(2),
+        step: make_step_idx(4),
+        attempt: 1,
+    })?;
+    let active = read()?;
+    let resolved = active
+        .entries
+        .iter()
+        .find(|e| e.seq == 2)
+        .ok_or("missing resolution")?;
+    try_assert_eq!(resolved.event_type, "WaitResolved", "event name")?;
+    try_assert_eq!(resolved.step, Some(4), "resolved step")?;
+    try_assert_eq!(
+        resolved.record_kind,
+        Some(vb_storage::RecordKind::WaitResolved),
+        "record identity"
+    )?;
+    for seq in [2, 1] {
+        journal.put_snapshot(&vb_storage::RunSnapshot {
+            run,
+            seq: make_event_seq(seq),
+            workflow: WorkflowDigest::from_bytes([0x42; 32]),
+            slots: vec![],
+            taint: vec![],
+        })?;
+    }
+    let at_boundary = read()?;
+    try_assert_eq!(
+        at_boundary.lifecycle,
+        LifecycleState::Active,
+        "empty replay tail still has state"
+    )?;
+    try_assert_eq!(at_boundary.entries.len(), 0, "exclude the snapshot row")?;
+    append(JournalEvent::RunFinished {
+        run,
+        seq: make_event_seq(3),
+        result: make_slot_idx(0),
+        attempt: 1,
+    })?;
+    let finished = read()?;
+    try_assert_eq!(
+        finished.lifecycle,
+        LifecycleState::Completed,
+        "terminal wins"
+    )?;
+    try_assert_eq!(finished.snapshot_seq, Some(2), "highest durable sequence")?;
+    try_assert_eq!(finished.entries.len(), 1, "only the replay tail")?;
+    let all = replay_explain(&journal).map_err(|e| format!("{e:?}"))?;
+    try_assert_eq!(
+        all,
+        ReplayTimeline::Valid {
+            runs: vec![finished]
+        },
+        "same projection"
+    )?;
+    Ok(())
+}
