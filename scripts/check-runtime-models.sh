@@ -13,6 +13,8 @@ trap 'rm -rf -- "$work"' EXIT
 TLA2TOOLS_JAR="$jar" "$root/scripts/check-run-checkpoint-model.sh" "$@"
 TLA2TOOLS_JAR="$jar" "$root/scripts/check-reduce-each-model.sh"
 TLA2TOOLS_JAR="$jar" "$root/scripts/check-query-window.sh"
+TLA2TOOLS_JAR="$jar" bash "$root/scripts/check-trace-pending.sh"
+TLA2TOOLS_JAR="$jar" bash "$root/scripts/check-ipc-launch.sh" --model-only
 
 check_model() (
     local name=$1 generated=$2 distinct=$3 fixture=${4:-} source=${5:-$specs}

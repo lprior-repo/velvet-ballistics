@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
-# Pass the built velvet-ballistics main.rs test binary. No Cargo rebuilds.
+# The DST model gate runs TLC only. Pass the CLI test binary to require Rust replay too.
 set -euo pipefail
-binary=$(realpath "${1:?expected CLI unit test binary}")
+if [[ $# != 1 ]]; then
+    echo "Usage: $0 --model-only | CLI_TEST_BINARY" >&2
+    exit 2
+fi
+binary=
+if [[ $1 != --model-only ]]; then
+    binary=$(realpath -e -- "$1")
+    [[ -f $binary && -x $binary ]] || exit 2
+fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d "${JCODE_SCRATCH_DIR:-${TMPDIR:-/tmp}}/launch.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
@@ -19,9 +27,11 @@ grep -Fx 'Model checking completed. No error has been found.' good
 grep -Fx '24 states generated, 20 distinct states found, 0 states left on queue.' good
 sed -n '/^<</{s/[<>,]//g;p;}' good | LC_ALL=C sort -k1,1n -k2,2n > actual
 diff -u "$model.rows" actual
-selector=ipc_serve::launch::tests::launch_replays_tlc
-"$binary" --exact "$selector" | tee replay
-grep -Fx "test $selector ... ok" replay
+if [[ -n $binary ]]; then
+    selector=ipc_serve::launch::tests::launch_replays_tlc
+    "$binary" --exact "$selector" | tee replay
+    grep -Fx "test $selector ... ok" replay
+fi
 mutant() {
     sed "$1" "$model.tla" > IpcLaunch.tla
     if check >bad 2>&1; then echo "survived: $1"; exit 1; fi

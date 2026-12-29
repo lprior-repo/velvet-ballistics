@@ -20,3 +20,11 @@ if check mutant.cfg > mutant.log; then
     exit 1
 fi
 grep -F 'Invariant KeepPrimary is violated' mutant.log
+
+# A receipt must not be authorized by installing a secret that was absent.
+sed -i "s/installed' = (binding = \"present\")/installed' = TRUE/" PristineResume.tla
+if check PristineResume.cfg > missing.log; then
+    echo 'Missing secret escaped detection' >&2
+    exit 1
+fi
+grep -F 'Invariant SecretGate is violated' missing.log
