@@ -404,6 +404,11 @@ PROPERTY
     HistoryFills
 CFG
 
+check_model HydrationSignals 456 64 vb_storage/tests/fixtures/hydration_signals.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RefusalAtomic WaitRule AskRule TimeoutRule MissingTarget Unrelated
+CFG
+
 check_model RecoveryFrameHydration 61 46 vb_storage/tests/fixtures/frame_hydration.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
@@ -1125,6 +1130,14 @@ check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer en
     's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
 check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant HydrationSignals WaitRule 'wait cannot start from pending' '/a = "Wait" -> IF/s/Ready(s)/s/'
+check_mutant HydrationSignals AskRule 'ask replaces a live wait' '/a = "Ask" -> IF/s/"Asking"}/"Asking", "Waiting"}/'
+check_mutant HydrationSignals TimeoutRule 'timeout succeeds instead of failing' '/^Target/s/"Failed"/"Succeeded"/'
+check_mutant HydrationSignals TimeoutRule 'timeout reopens a terminal step' '/OTHER -> IF s/s/THEN TimeoutError/THEN "Executed"/'
+check_mutant HydrationSignals MissingTarget 'bad step loses read failure' '/BadWait"} -> ReadError/s/ReadError/WaitError/'
+check_mutant HydrationSignals MissingTarget 'timeout ignores missing step' '/a = "BadTimeout"/s/TimeoutError/"NotApplicable"/'
+check_mutant HydrationSignals RefusalAtomic 'refusal changes a step' '/THEN Target/s/ELSE mark/ELSE "Running"/'
+check_mutant HydrationSignals Unrelated 'unrelated event counts as a signal' '/CASE a = "Other"/s/"NotApplicable"/"Executed"/'
 check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is restored as Clean' \
     's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
 check_mutant ReplayHistory ScalarHistory "copy loses secret" 's/Put(2,2,s\[1\])/Put(2,2,"cT")/'
