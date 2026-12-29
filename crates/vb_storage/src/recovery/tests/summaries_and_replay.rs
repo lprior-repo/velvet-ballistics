@@ -488,15 +488,25 @@ fn frame_seed_with_workflow_preserves_action_completed_envelope_output_slot_valu
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
         digest,
-        nodes: vec![node(
-            StepIdx::ZERO,
-            CompiledNodeKind::Do {
-                action,
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(1)),
-            None,
-        )]
+        nodes: vec![
+            node(
+                StepIdx::ZERO,
+                CompiledNodeKind::Do {
+                    action,
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(1)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(1),
+                },
+                None,
+                None,
+            ),
+        ]
         .into(),
         expressions: Vec::new().into(),
         accessors: Vec::new().into(),
