@@ -82,9 +82,9 @@ fn step<'a>(mut store: Store<'a>, op: &str) -> Check<(Store<'a>, String)> {
     let Store { journal, run, .. } = store;
     let key = crate::keys::index_action_key(ACTION, run, StepIdx::ZERO)?;
     let events = journal.events_for_run_full(run)?;
-    assert!(events.iter().all(|stored| *stored == event(run)));
+    check_condition!(events.iter().all(|stored| *stored == event(run)));
     let stored = journal.blob(blob(run).digest)?;
-    assert!(stored.as_ref().is_none_or(|stored| *stored == blob(run)));
+    check_condition!(stored.as_ref().is_none_or(|stored| *stored == blob(run)));
     let flag = |seen: bool, code| if seen { code } else { '-' };
     let seen = format!(
         "{reply}|{}{}{}",
@@ -119,6 +119,6 @@ fn write_batch_replays_every_tlc_path() -> Check {
             run: RunId::new(run.get()),
         })
     };
-    assert_eq!(replay(&rows, start, step)?, 1882);
+    check_assert_eq!(replay(&rows, start, step)?, 1882);
     Ok(())
 }
