@@ -107,3 +107,7 @@ mod worker_tests {
         assert_eq!(worker_notice((4, u64::MAX), (4, u64::MAX)), None);
     }
 }
+
+#[cfg(test)]
+#[path = "checkpoint_stats_replay.rs"]
+mod checkpoint_stats_replay;
