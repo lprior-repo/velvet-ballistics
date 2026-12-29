@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod journal_cut;
+
 use super::common::{cn, fin, mkr, mkwf};
 use crate::engine::drive::drive_deterministic_full;
 use crate::engine::types::{EvidenceCollector, EvidenceEvent, RetryPolicy, RuntimeSignal};
@@ -261,7 +263,7 @@ fn replay_target_edge(
     collect: &mut CollectStates,
     evidence: &mut EvidenceCollector,
     expected: &BTreeSet<String>,
-) -> Result<String, String> {
+) -> Result<(String, Vec<EvidenceEvent>), String> {
     let pc = run.pc();
     let node = wf
         .node(pc)
@@ -327,18 +329,19 @@ fn replay_target_edge(
             }
         }
     }
-    Ok(row)
+    Ok((row, events))
 }
 
 fn drive_case(case: &str, expected: &BTreeSet<String>) -> Result<BTreeSet<String>, String> {
     let (wf, mut run, mut store, mut collect, mut evidence) = initialize(case)?;
     let mut actual = BTreeSet::new();
+    let mut cut = journal_cut::PagedCut::default();
     for _ in 0..32 {
         let pc = run.pc();
         let node = wf
             .node(pc)
             .ok_or_else(|| format!("missing node at {pc:?}"))?;
-        let row = replay_target_edge(
+        let (row, events) = replay_target_edge(
             case,
             &wf,
             &mut run,
@@ -347,6 +350,14 @@ fn drive_case(case: &str, expected: &BTreeSet<String>) -> Result<BTreeSet<String
             &mut evidence,
             expected,
         )?;
+        if case == "Paged"
+            && !matches!(
+                node.kind,
+                CompiledNodeKind::CollectFinish { .. } | CompiledNodeKind::Finish { .. }
+            )
+        {
+            cut.check(run.run_id(), &events, &collect)?;
+        }
         if !actual.insert(row) {
             return Err(format!("duplicate {case} step at {pc:?}"));
         }
