@@ -751,6 +751,8 @@ caller_mutant vb_core/src/workflow/source_metadata/secrets.rs '            runti
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'src.retry.is_some(),' 'false,' validate_concurrent_pair 'discard start retry'
 caller_mutant vb_core/src/workflow/expr_program.rs 'observe(required, depth)' 'observe(0, depth)' check_expr_stack_bound 'forget earlier peak'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_runtime/src/run_checkpoint/support.rs \
+    'checkpoint.frame.pc.get(),' 'checkpoint.retry_step.get(),' validate_checkpoint_retry_authority 'trust claimed retry instead of frame PC'
 caller_mutant vb_ipc/src/server/connection_io.rs 'Ok(ReadProgress::Incomplete) => Ok(false)' 'Ok(ReadProgress::Incomplete) => Ok(true)' handle_readable 'close partial frames'
 caller_mutant vb_ipc/src/server/dispatch.rs 'SubmitRun => handle_submit_run(header, payload, runtime, resolver)' 'SubmitRun => handle_submit_run(header, payload, runtime, None)' dispatch_command_with_resolver 'lose the named workflow resolver'
 caller_mutant vb_ipc/src/server/handlers/runs.rs 'if !super::submission_identity::matches_digest' 'if super::submission_identity::matches_digest' resolve_submission 'invert workflow identity'
