@@ -195,15 +195,25 @@ fn ce_004_replay_jump_out_of_bounds_yields_typed_step_not_found() -> Result<(), 
 #[test]
 fn replay_do_suspends() -> Result<(), CoreError> {
     let plan = make_plan(
-        vec![crate::workflow::node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: ActionId::new(0),
-                input: SlotIdx::new(0),
-            },
-            None,
-            None,
-        )],
+        vec![
+            crate::workflow::node(
+                StepIdx::new(0),
+                CompiledNodeKind::Do {
+                    action: ActionId::new(0),
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(1)),
+                Some(StepIdx::new(1)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(1),
+                },
+                None,
+                None,
+            ),
+        ],
         vec![],
         vec![],
     )?;

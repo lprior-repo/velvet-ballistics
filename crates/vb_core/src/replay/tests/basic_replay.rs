@@ -170,7 +170,7 @@ fn replay_stops_at_action() -> Result<(), CoreError> {
                     action: crate::ids::ActionId::new(0),
                     input: SlotIdx::new(0),
                 },
-                None,
+                Some(SlotIdx::new(1)),
                 Some(StepIdx::new(2)),
             ),
             crate::workflow::node(
@@ -291,9 +291,16 @@ fn replay_engine_reports_exact_typed_suspension_variants() -> Result<(), Box<dyn
 
     cases.into_iter().try_for_each(
         |(node_kind, expected)| -> Result<(), Box<dyn std::error::Error>> {
+            let output =
+                matches!(node_kind, CompiledNodeKind::Do { .. }).then_some(SlotIdx::new(1));
             let plan = make_plan(
                 vec![
-                    crate::workflow::node(StepIdx::new(0), node_kind, None, Some(StepIdx::new(1))),
+                    crate::workflow::node(
+                        StepIdx::new(0),
+                        node_kind,
+                        output,
+                        Some(StepIdx::new(1)),
+                    ),
                     crate::workflow::node(
                         StepIdx::new(1),
                         CompiledNodeKind::Finish {
@@ -495,7 +502,9 @@ fn replay_step_not_found() -> Result<(), CoreError> {
     let plan = make_plan(
         vec![crate::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
             None,
             None,
         )],

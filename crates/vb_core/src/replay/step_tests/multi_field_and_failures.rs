@@ -133,8 +133,22 @@ fn replay_collect_next_reports_missing_source_list() -> Result<(), CoreError> {
                 None,
                 None,
             ),
-            crate::workflow::node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
-            crate::workflow::node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+            crate::workflow::node(
+                StepIdx::new(2),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ],
         vec![],
         vec![],

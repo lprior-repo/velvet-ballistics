@@ -11,12 +11,24 @@ fn constant_plan() -> Result<CompiledWorkflow, crate::WorkflowError> {
         digest: WorkflowDigest::from_bytes([0; 32]),
         semantic_source_identity: None,
         source_metadata: None,
-        nodes: Box::from([crate::workflow::node(
-            StepIdx::ZERO,
-            CompiledNodeKind::Nop,
-            None,
-            None,
-        )]),
+        nodes: Box::from([
+            crate::workflow::node(
+                StepIdx::ZERO,
+                CompiledNodeKind::SetConst {
+                    value: ConstIdx::new(0),
+                },
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(1)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: Box::from([ConstValue::I64(17)]),

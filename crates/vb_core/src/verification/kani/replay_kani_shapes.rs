@@ -142,7 +142,16 @@ impl Shape {
             None,
             None,
         );
-        let terminal = |id| node(StepIdx::new(id), CompiledNodeKind::Nop, None, None);
+        let terminal = |id| {
+            node(
+                StepIdx::new(id),
+                CompiledNodeKind::Finish {
+                    result: self.root(false),
+                },
+                None,
+                None,
+            )
+        };
         let nodes: Box<[crate::workflow::CompiledNode]> = match (self.two_branches, self.otherwise)
         {
             (false, false) => Box::new([choose, terminal(1)]),
