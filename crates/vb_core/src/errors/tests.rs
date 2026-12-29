@@ -8,6 +8,85 @@ use crate::ids::{
 };
 
 #[test]
+fn core_error_diagnostic_codes_are_unique() {
+    let codes = [
+        CoreError::INVALID_PROGRAM_COUNTER_CODE,
+        CoreError::MISSING_NEXT_STEP_CODE,
+        CoreError::SLOT_OUT_OF_BOUNDS_CODE,
+        CoreError::SLOT_UNINITIALIZED_CODE,
+        CoreError::EXPR_OUT_OF_BOUNDS_CODE,
+        CoreError::CONST_OUT_OF_BOUNDS_CODE,
+        CoreError::MISSING_OUTPUT_SLOT_CODE,
+        CoreError::STEP_STATE_OUT_OF_BOUNDS_CODE,
+        CoreError::TYPE_MISMATCH_CODE,
+        CoreError::NON_BOOL_CONDITION_CODE,
+        CoreError::NON_FINITE_NUMBER_CODE,
+        CoreError::DIVISION_BY_ZERO_CODE,
+        CoreError::INTEGER_OVERFLOW_CODE,
+        CoreError::STEP_BUDGET_EXHAUSTED_CODE,
+        CoreError::STEP_COUNTER_OVERFLOW_CODE,
+        CoreError::QUEUE_FULL_CODE,
+        CoreError::RESOURCE_LIMIT_EXCEEDED_CODE,
+        CoreError::ALLOCATION_FAILED_CODE,
+        CoreError::EXPRESSION_STACK_OVERFLOW_CODE,
+        CoreError::EXPRESSION_STACK_UNDERFLOW_CODE,
+        CoreError::INVALID_COMPILED_WORKFLOW_CODE,
+        CoreError::UNSUPPORTED_PRIMITIVE_CODE,
+        CoreError::UNSUPPORTED_ACCESSOR_TRAVERSAL_CODE,
+        CoreError::OBJECT_FIELD_NOT_FOUND_CODE,
+        CoreError::LIST_INDEX_OUT_OF_BOUNDS_CODE,
+        CoreError::INTERNAL_INVARIANT_CODE,
+        CoreError::SYMBOL_OUT_OF_BOUNDS_CODE,
+        CoreError::LIST_OUT_OF_BOUNDS_CODE,
+        CoreError::OBJECT_OUT_OF_BOUNDS_CODE,
+        CoreError::BLOB_OUT_OF_BOUNDS_CODE,
+        CoreError::ITERATION_LIMIT_EXCEEDED_CODE,
+        CoreError::REPEAT_EXHAUSTED_CODE,
+        CoreError::INVALID_REPEAT_STATE_CODE,
+        CoreError::COLLECT_PAGE_LIMIT_CODE,
+        CoreError::COLLECT_ITEM_LIMIT_CODE,
+        CoreError::COLLECT_TIME_LIMIT_CODE,
+        CoreError::TOGETHER_BRANCH_LIMIT_CODE,
+        CoreError::PARALLEL_LIMIT_EXCEEDED_CODE,
+        CoreError::CAPABILITY_DENIED_CODE,
+        CoreError::ACTION_FAILED_CODE,
+        CoreError::ACTION_RESUME_REJECTED_CODE,
+        CoreError::BUDGET_EXCEEDED_CODE,
+        CoreError::BUDGET_PARSE_CODE,
+        CoreError::COLLECT_PAGE_ORDER_VIOLATION_CODE,
+        CoreError::COLLECT_EXTRA_HYDRATION_FAILED_CODE,
+        CoreError::COLLECT_EVIDENCE_CAPACITY_EXCEEDED_CODE,
+        CoreError::EVIDENCE_CAPACITY_EXCEEDED_CODE,
+        CoreError::LIFECYCLE_STORAGE_UNAVAILABLE_CODE,
+        CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
+        CoreError::LIFECYCLE_STALE_REQUEST_CODE,
+        CoreError::LIFECYCLE_INVALID_TRANSITION_CODE,
+        CoreError::JOURNAL_WRITE_FAILURE_CODE,
+        CoreError::REPLAY_CORRUPTION_CODE,
+        CoreError::INVALID_SPAN_CODE,
+    ];
+    for (index, code) in codes.iter().enumerate() {
+        assert!(
+            !codes[..index].contains(code),
+            "duplicate CoreError code: {code}"
+        );
+    }
+}
+
+#[test]
+fn core_error_diagnostic_code_integer_overflow() {
+    let error = CoreError::IntegerOverflow;
+    assert_eq!(error.diagnostic_code(), DiagnosticCode::new(0x1106));
+    assert_eq!(
+        error
+            .diagnostic_code()
+            .symbolic_code()
+            .map(|code| code.as_str()),
+        Some("INTEGER_OVERFLOW")
+    );
+}
+
+#[test]
 fn core_error_diagnostic_code_invalid_program_counter() {
     let error = CoreError::InvalidProgramCounter {
         step: StepIdx::new(5),

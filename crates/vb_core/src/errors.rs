@@ -457,7 +457,7 @@ impl CoreError {
     pub const NON_BOOL_CONDITION_CODE: DiagnosticCode = DiagnosticCode::new(0x1104);
     pub const NON_FINITE_NUMBER_CODE: DiagnosticCode = DiagnosticCode::new(0x1102);
     pub const DIVISION_BY_ZERO_CODE: DiagnosticCode = DiagnosticCode::new(0x1103);
-    pub const INTEGER_OVERFLOW_CODE: DiagnosticCode = DiagnosticCode::new(0x1105);
+    pub const INTEGER_OVERFLOW_CODE: DiagnosticCode = DiagnosticCode::new(0x1106);
     pub const STEP_BUDGET_EXHAUSTED_CODE: DiagnosticCode = DiagnosticCode::new(0x1201);
     pub const STEP_COUNTER_OVERFLOW_CODE: DiagnosticCode = DiagnosticCode::new(0x1202);
     pub const QUEUE_FULL_CODE: DiagnosticCode = DiagnosticCode::new(0x1301);
