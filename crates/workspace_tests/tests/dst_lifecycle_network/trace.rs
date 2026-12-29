@@ -772,3 +772,74 @@ fn persisted_network_requires_correlated_effects_and_nonempty_steps() -> Result 
     ensure!(replay(&postcard::to_allocvec(&archive)?).is_err())?;
     Ok(())
 }
+
+#[test]
+fn persisted_reopen_cannot_cross_binding_generations() -> Result {
+    let mut archive = campaign(b'C', b'A', true)?;
+    let refused = archive.steps.get(10).ok_or("missing refusal")?;
+    try_assert_eq!(
+        refused.ordered_effects.as_slice(),
+        [
+            "journal.execute:Cancel",
+            "journal.append:AppendRunCancelled",
+            "journal.refuse:AppendRunCancelled"
+        ]
+    )?;
+    let stale = archive.steps.get(21).ok_or("missing stale decision")?;
+    try_assert_eq!(
+        stale.ordered_effects.as_slice(),
+        ["journal.execute:Answer", "journal.decision:Stale"]
+    )?;
+    let mut old = NETWORK_ACTION_BINDINGS.to_vec();
+    let reopen = old
+        .iter_mut()
+        .find(|b| b.action_id == "network.reopen")
+        .ok_or("missing binding")?;
+    reopen.tla_action = "Advance";
+    let current = archive.steps.clone();
+    let last = archive.steps.last_mut().ok_or("missing reopen")?;
+    try_assert_eq!(last.tla_action.as_str(), "Reopen")?;
+    last.tla_action = "Advance".into();
+    replay_exact::compare(TLA_MODEL, &old, &archive.steps, &archive.steps)?;
+    for (bindings, expected, actual) in [
+        (NETWORK_ACTION_BINDINGS, &current, &archive.steps),
+        (&old, &archive.steps, &current),
+    ] {
+        let error = replay_exact::compare(TLA_MODEL, bindings, expected, actual)
+            .err()
+            .ok_or("accepted stale binding")?;
+        ensure!(error.contains("TLA+ action mapping differs at step 25 for network.reopen"))?;
+    }
+    ensure!(replay(&postcard::to_allocvec(&archive)?).is_err())?;
+    Ok(())
+}
+
+#[test]
+fn recording_rejects_ambiguous_reopen_in_either_order() -> Result {
+    use replay_exact::ActionBinding;
+    for actions in [["Advance", "Reopen"], ["Reopen", "Advance"]] {
+        let bindings = actions.map(|tla_action| ActionBinding {
+            action_id: "network.reopen",
+            tla_action,
+        });
+        let seen = Observation {
+            order: 25,
+            action_id: "network.reopen",
+            pre_state: b"Cancelled",
+            post_state: b"Cancelled",
+            ordered_effects: vec!["journal.reopen".into()],
+            durable_outcome: "None",
+            virtual_time: DELAY,
+            rng_seed: SEED,
+            inputs: b"Reopen",
+            io_completions: vec!["fjall.reopen.completed".into()],
+        };
+        let expected = "duplicate replay action binding: network.reopen".to_owned();
+        try_assert_eq!(
+            replay_exact::check_bindings(TLA_MODEL, &bindings),
+            Err(expected.clone())
+        )?;
+        try_assert_eq!(replay_exact::record_step(&bindings, seen), Err(expected))?;
+    }
+    Ok(())
+}
