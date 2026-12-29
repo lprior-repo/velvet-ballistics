@@ -199,9 +199,7 @@ pub(super) fn derive_budget_dimensions(
     max_action_tickets: u32,
     contract: &ResourceContract,
 ) -> Result<DerivedBudgetDimensions, BudgetTraversalError> {
-    let retry_factor = u64::from(contract.max_retry_attempts)
-        .checked_add(1)
-        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
+    let retry_factor = super::retry_envelope::factor(contract.max_retry_attempts);
     let (max_transitions, max_journal_bytes_total) = super::retry_envelope::limits(
         max_total_steps,
         retry_factor,
