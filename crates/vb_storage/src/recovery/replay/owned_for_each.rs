@@ -367,3 +367,7 @@ fn recovered_slots(frame: &RunFrame) -> RecoveryResult<Vec<RecoveredSlotEntry>> 
                 .collect()
         })
 }
+
+#[cfg(test)]
+#[path = "owned_for_each/eligibility_tests.rs"]
+mod eligibility_tests;
