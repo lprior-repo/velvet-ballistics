@@ -81,9 +81,9 @@ LanesAfter(c, s, units) ==
     ELSE IF Breaks(c) THEN IF units > Lead(c) THEN 0 ELSE 2
     ELSE IF s.routed > 0 \/ units >= Join(c) THEN 0 ELSE 2
 Walk(c, s, n) == [s EXCEPT !.units = @ + n, !.charge = @ + n, !.lanes = LanesAfter(c, s, s.units + n)]
-\* Every pass is a new call with all its tries. A run that an operator starts again repeats the
-\* try that failed, right behind the end of the run.
-Again(s) == IF journal # <<>> /\ journal[Len(journal)].k = "N" THEN s.try ELSE 1
+\* A redrive is a new call of the failed step. It always starts at action attempt 1;
+\* the checkpoint restores the retry policy capacity separately.
+Again(s) == 1
 Hold(c, s) ==
     IF Acts(c) THEN [s EXCEPT !.hold = "Ticket", !.try = Again(s), !.fence = @ + 1]
     ELSE [s EXCEPT !.hold = c[2], !.charge = @ + 1]
@@ -209,7 +209,8 @@ Expire == /\ up
                           [run EXCEPT !.hold = "Ticket", !.try = @ + 1, !.fence = @ + 1])
              \/ /\ run.hold = "Late"
                 /\ Commit("expire", <<Row("N", 0, 0)>>, [Failed(run) EXCEPT !.charge = @ - 1])
-\* The operator starts a failed run again, on a new server.
+\* The operator redrives a failed run on a new server. The failed step is reopened
+\* with action attempt 1; finished steps remain settled in the checkpoint.
 Retry == /\ up /\ run.end = "Failed" /\ run.attempt = 1 /\ Times(Deaths) = 0
          /\ Commit("retry", <<>>, [run EXCEPT !.end = "No", !.attempt = 2])
 Go == /\ up /\ Free(run) /\ ~stuck /\ Commit("go", <<>>, run)
