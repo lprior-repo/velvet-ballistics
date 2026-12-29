@@ -5,6 +5,8 @@ Routes == [AnswerAsk |-> "handle_answer_ask", CancelRun |-> "handle_cancel_run",
            CompleteAction |-> "handle_complete_action", DrainTrace |-> "handle_drain_trace",
            FailAction |-> "handle_fail_action", Health |-> "handle_health",
            InspectPendingAsk |-> "handle_inspect_pending_ask", InspectRun |-> "handle_inspect_run",
+           ListSetAside |-> "handle_list_set_aside", CommandOutcome |-> "handle_command_outcome",
+           ListEventsWithStats |-> "handle_list_events_with_stats",
            ListEvents |-> "handle_list_events", Shutdown |-> "handle_shutdown",
            SubmitBoundGateDecision |-> "handle_submit_bound_gate_decision",
            SubmitRun |-> "handle_submit_run", SubmitRunInline |-> "handle_submit_run_inline",
@@ -30,7 +32,9 @@ Reply == CASE command = "Health" -> "Healthy"
            [] Cancel -> "AcceptedRun:41"
            [] command = "CancelRun" /\ scenario = "unknown" -> "RuntimeErrorRunNotFound"
            [] scenario = "valid" /\ command = "InspectPendingAsk" -> "NoPendingAsk"
-           [] scenario = "valid" /\ command \in {"InspectRun", "DrainTrace", "ListEvents", "SubmitBoundGateDecision"}
+           [] scenario = "valid" /\ command = "ListSetAside" -> "EmptySetAside"
+           [] scenario = "valid" /\ command = "CommandOutcome" -> "UnknownOutcome"
+           [] scenario = "valid" /\ command \in {"InspectRun", "ListEventsWithStats", "DrainTrace", "ListEvents", "SubmitBoundGateDecision"}
                 -> "RuntimeErrorRunNotFound"
            [] OTHER -> "BadRequest"
 Init == /\ command \in DOMAIN Routes /\ scenario \in Scenarios(command) /\ path \in {"direct", "socket"}
@@ -52,7 +56,7 @@ Next == Service \/ (pc = "Serviced" /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars /\ WF_vars(Service)
 TypeOK == /\ pc \in {"Receive","Dispatched","Serviced"} /\ queue \in 0..active /\ active \in 0..1
           /\ serve \in {"NA","Stopped","Continue"}
-RefusalNoOp == response \in {"BadRequest", "NoPendingAsk", "WorkflowResolutionRequired",
+RefusalNoOp == response \in {"BadRequest", "NoPendingAsk", "EmptySetAside", "UnknownOutcome", "WorkflowResolutionRequired",
                             "RuntimeErrorRunNotFound", "PayloadErrorDecode", "CommandPayloadMismatch"}
                => queue = 0 /\ active = InitialRuns /\ ~stopped
 CancelDrains == Cancel => /\ queue = (IF pc = "Dispatched" THEN 1 ELSE 0)
