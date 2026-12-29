@@ -164,10 +164,10 @@ impl Runtime {
         let rows = Self::load_recovery_events(journal.as_ref(), run)?;
         let candidate = self.select_checkpoint(&journal, run, &rows, max_bytes, report);
         let shadow = matches!(mode, CheckpointStartup::Shadow { .. });
-        if choice::use_image(mode != CheckpointStartup::Off, shadow, candidate.is_some()) {
-            if let Some(product) = candidate {
-                return Ok(product);
-            }
+        if choice::use_image(mode != CheckpointStartup::Off, shadow, candidate.is_some())
+            && let Some(product) = candidate
+        {
+            return Ok(product);
         }
         let full = self.recover_product_from(run, rows, journal, PolicyAuthority::Admission);
         report.shadow_match =
