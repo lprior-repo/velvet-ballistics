@@ -422,6 +422,27 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 }
 
 #[test]
+fn delayed_retry_keeps_its_attempt_across_both_restart_boundaries() -> Check {
+    let (server, _) = step(first_call(DELAY_MS, false)?, "complete")?;
+    let failed = pending(&server).ok_or("second pass missing")?;
+    let (server, _) = step(server, "fail")?;
+    let (server, waiting) = step(server, "crash")?;
+    assert_eq!(waiting, "Waiting|-|12|2|2");
+    let (server, fired) = step(server, "fire")?;
+    assert_eq!(fired, "Acting|1.1.2|122|2|3");
+    let retry = pending(&server).ok_or("delayed retry missing")?;
+    assert_eq!(retry.attempt, 2);
+    assert_eq!(retry.seq, failed.seq);
+    assert_eq!(retry.idempotency_key, failed.idempotency_key);
+    let (server, recovered) = step(server, "crash")?;
+    assert_eq!(recovered, fired);
+    assert_eq!(pending(&server), Some(retry));
+    let (_, done) = step(server, "complete")?;
+    assert_eq!(done, "Finished|-|122|-");
+    Ok(())
+}
+
+#[test]
 fn action_calls_replay_every_tlc_path() -> Check {
     let walked = replay(
         include_str!("../../tests/fixtures/action_calls.txt"),

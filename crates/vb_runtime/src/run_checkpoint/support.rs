@@ -82,19 +82,13 @@ pub(super) fn restore_checkpoint_state(
         .map_err(|_| RunCheckpointV1Error::InvalidNestedState)?;
     let collect_states = CollectStates::from_checkpoint_v1(checkpoint.collect_states)
         .map_err(|_| RunCheckpointV1Error::InvalidNestedState)?;
-    let mut action_attempts = checkpoint.action_attempts;
-    let retry_index = checkpoint.retry_step.as_usize();
-    let retry_attempt = action_attempts
-        .get_mut(retry_index)
-        .ok_or(RunCheckpointV1Error::ActionAttemptCountMismatch)?;
-    *retry_attempt = 0;
     Ok(RunState {
         registered_execution: crate::shard::types::RegisteredExecutionMode::ReconcileOnly,
         frame,
         run_attempt: checkpoint.run_attempt,
         workflow,
         store,
-        action_attempts,
+        action_attempts: checkpoint.action_attempts,
         admission: checkpoint.admission,
         run_started_millis: checkpoint.run_started_millis,
         collect_states,
