@@ -17,7 +17,7 @@ fn drive_state_at_timer_entry_limit_suspends_on_wait_until() -> Result<(), Strin
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    check_condition!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
     Ok(())
 }
 
@@ -40,7 +40,7 @@ fn drive_state_fails_when_ask_timer_exceeds_admitted_limit() -> Result<(), Strin
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "timer_entries",
@@ -61,7 +61,7 @@ fn drive_state_without_admitted_budget_ignores_timer_counts() -> Result<(), Stri
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    check_condition!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
     Ok(())
 }
 fn incident_budget(max_incident_emissions: u64) -> AggregateResourceBudget {
@@ -129,7 +129,7 @@ fn drive_state_within_incident_limit_issues_action() -> Result<(), String> {
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -143,7 +143,7 @@ fn drive_state_fails_when_executed_steps_exceed_incident_limit() -> Result<(), S
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "incident_emissions",
@@ -160,7 +160,7 @@ fn drive_state_fails_on_exceeded_incidents_without_new_steps() -> Result<(), Str
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 0, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "incident_emissions",
@@ -194,7 +194,7 @@ fn drive_state_ignores_incident_check_without_budget() -> Result<(), String> {
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -265,7 +265,7 @@ fn drive_state_first_attempt_within_zero_retry_limit_issues_action() -> Result<(
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -279,7 +279,7 @@ fn drive_state_at_retry_limit_issues_action() -> Result<(), String> {
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -293,7 +293,7 @@ fn drive_state_fails_when_recorded_retries_exceed_admitted_limit() -> Result<(),
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "retries_per_action",
@@ -310,7 +310,7 @@ fn drive_state_fails_on_recorded_retries_without_new_issue() -> Result<(), Strin
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 0, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "retries_per_action",
@@ -344,7 +344,7 @@ fn drive_state_ignores_retry_check_without_budget() -> Result<(), String> {
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -415,7 +415,7 @@ fn drive_state_fails_when_action_tickets_exceed_admitted_limit() -> Result<(), S
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "action_tickets",
@@ -432,7 +432,7 @@ fn drive_state_at_action_ticket_limit_issues_action() -> Result<(), String> {
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -446,7 +446,7 @@ fn drive_state_retry_of_same_action_does_not_count_again() -> Result<(), String>
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -460,7 +460,7 @@ fn drive_state_fails_on_recorded_tickets_without_new_issue() -> Result<(), Strin
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 0, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "action_tickets",
@@ -491,7 +491,7 @@ fn drive_state_ignores_ticket_check_without_budget() -> Result<(), String> {
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -562,7 +562,7 @@ fn drive_state_fails_when_cost_units_exceed_admitted_limit() -> Result<(), Strin
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "cost_units",
@@ -579,7 +579,7 @@ fn drive_state_at_cost_unit_limit_issues_action() -> Result<(), String> {
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket))
             if ticket.step == StepIdx::ZERO && ticket.attempt == 1
@@ -594,7 +594,7 @@ fn drive_state_fails_when_recorded_tickets_exceed_limit() -> Result<(), String> 
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "cost_units",
@@ -611,7 +611,7 @@ fn drive_state_at_cost_unit_limit_with_recorded_ticket_issues_action() -> Result
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket))
             if ticket.step == StepIdx::ZERO && ticket.attempt == 1
@@ -640,7 +640,7 @@ fn drive_state_ignores_cost_check_without_budget() -> Result<(), String> {
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Ok(RuntimeSignal::AwaitingAction(ticket)) if ticket.step == StepIdx::ZERO
     ));
@@ -754,7 +754,7 @@ fn drive_state_fails_when_open_gates_exceed_admitted_limit() -> Result<(), Strin
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "open_gates",
@@ -783,7 +783,7 @@ fn drive_state_at_open_gate_limit_suspends_on_ask() -> Result<(), String> {
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
+    check_condition!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
     Ok(())
 }
 
@@ -806,7 +806,7 @@ fn drive_state_fails_when_manual_gate_pushes_open_gates_over_limit() -> Result<(
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 1, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "open_gates",
@@ -835,7 +835,7 @@ fn drive_state_at_combined_open_gate_limit_suspends_on_ask() -> Result<(), Strin
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 1, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
+    check_condition!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
     Ok(())
 }
 
@@ -858,7 +858,7 @@ fn drive_state_fails_when_manual_gates_alone_exceed_limit() -> Result<(), String
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 1, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "open_gates",
@@ -887,7 +887,7 @@ fn drive_state_fails_when_signal_subscriptions_exceed_admitted_limit() -> Result
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "signal_subscriptions",
@@ -916,7 +916,7 @@ fn drive_state_at_signal_subscription_limit_suspends_on_wait_event() -> Result<(
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    check_condition!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
     Ok(())
 }
 
@@ -939,7 +939,7 @@ fn drive_state_timer_wait_is_not_a_signal_subscription() -> Result<(), String> {
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
+    check_condition!(matches!(result, Ok(RuntimeSignal::AwaitingWait)));
     Ok(())
 }
 
@@ -954,7 +954,7 @@ fn drive_state_without_admitted_budget_ignores_suspension_counts() -> Result<(),
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
+    check_condition!(matches!(result, Ok(RuntimeSignal::AwaitingAsk)));
     Ok(())
 }
 fn value_store_budget(max_value_store_entries: u64) -> AggregateResourceBudget {
@@ -1055,14 +1055,14 @@ fn drive_state_fails_when_value_store_entries_exceed_admitted_limit() -> Result<
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "value_store_entries",
             limit: 0,
         }))
     ));
-    assert_eq!(state.store.total_arena_count(), 1);
+    check_assert_eq!(state.store.total_arena_count(), 1);
     Ok(())
 }
 
@@ -1085,8 +1085,8 @@ fn drive_state_at_value_store_limit_drives_to_finish() -> Result<(), String> {
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::Finished(_))));
-    assert_eq!(state.store.total_arena_count(), 1);
+    check_condition!(matches!(result, Ok(RuntimeSignal::Finished(_))));
+    check_assert_eq!(state.store.total_arena_count(), 1);
     Ok(())
 }
 
@@ -1101,8 +1101,8 @@ fn drive_state_without_admitted_budget_ignores_value_store_count() -> Result<(),
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::Finished(_))));
-    assert_eq!(state.store.total_arena_count(), 1);
+    check_condition!(matches!(result, Ok(RuntimeSignal::Finished(_))));
+    check_assert_eq!(state.store.total_arena_count(), 1);
     Ok(())
 }
 fn gather_items_budget(max_gather_items: u32) -> AggregateResourceBudget {

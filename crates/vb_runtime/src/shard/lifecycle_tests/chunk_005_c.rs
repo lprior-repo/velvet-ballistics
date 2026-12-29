@@ -171,18 +171,18 @@ fn drive_state_caps_tick_at_admitted_total_transitions_and_fails_on_exhaustion()
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::StepBudgetExhausted)));
-    assert_eq!(state.frame.executed(), 3);
+    check_condition!(matches!(result, Ok(RuntimeSignal::StepBudgetExhausted)));
+    check_assert_eq!(state.frame.executed(), 3);
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "transitions",
             limit: 3,
         }))
     ));
-    assert_eq!(state.frame.executed(), 3);
+    check_assert_eq!(state.frame.executed(), 3);
     Ok(())
 }
 
@@ -197,8 +197,8 @@ fn drive_state_without_admitted_budget_drives_to_finish() -> Result<(), String> 
     };
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(result, Ok(RuntimeSignal::Finished(_))));
-    assert_eq!(state.frame.executed(), 11);
+    check_condition!(matches!(result, Ok(RuntimeSignal::Finished(_))));
+    check_assert_eq!(state.frame.executed(), 11);
     Ok(())
 }
 
