@@ -670,6 +670,10 @@ kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
     '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
 kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant admission_owner vb_runtime/src/run_checkpoint/admission_owner.rs \
+    'if admitted != run {' 'if admitted > run {' 'accept smaller foreign run'
+kernel_mutant admission_owner vb_runtime/src/run_checkpoint/admission_owner.rs \
+    'else if !same_artifact {' 'else if same_artifact {' 'invert artifact comparison'
 kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
     'else if !workflow {' 'else if !workflow && artifact {' 'artifact error masks workflow mismatch'
 kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
@@ -764,6 +768,7 @@ caller_mutant vb_core/src/workflow/source_metadata/secrets.rs '            runti
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'src.retry.is_some(),' 'false,' validate_concurrent_pair 'discard start retry'
 caller_mutant vb_core/src/workflow/expr_program.rs 'observe(required, depth)' 'observe(0, depth)' check_expr_stack_bound 'forget earlier peak'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_runtime/src/run_checkpoint.rs 'admission.run_id().get(),' 'run_id.get(),' validate_admission 'ignore foreign admission run'
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
     '(workflow.node_count(), workflow.slot_count()),' '(workflow.slot_count(), workflow.node_count()),' validate_checkpoint_identity 'swap plan dimensions'
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
