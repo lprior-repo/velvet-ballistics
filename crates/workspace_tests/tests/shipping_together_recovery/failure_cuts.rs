@@ -12,3 +12,6 @@ mod retry_damage;
 mod routing;
 #[path = "failure_cuts/support.rs"]
 mod support;
+
+#[path = "failure_cuts/retry_suffix.rs"]
+mod retry_suffix;
