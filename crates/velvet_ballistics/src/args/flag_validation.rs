@@ -168,7 +168,7 @@ fn validate_flag_value(
     }
 }
 
-fn validate_flag_value_domain(
+pub(super) fn validate_flag_value_domain(
     command: &'static str,
     name: &'static str,
     value: &str,
@@ -179,8 +179,7 @@ fn validate_flag_value_domain(
     if command == "compile" {
         return Ok(());
     }
-    let valid = matches!(value, "text" | "yaml" | "postcard");
-    if valid {
+    if super::shared::output_mode(value).is_some() {
         Ok(())
     } else {
         Err(ParseError::InvalidArgument(format!(

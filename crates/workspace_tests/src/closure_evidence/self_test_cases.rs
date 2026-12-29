@@ -16,6 +16,7 @@ pub(crate) fn build_cases(root: &str) -> Result<Vec<TestCase>, String> {
     fx::write_log_file(&raw_path, &fx::raw_log_text(&good))?;
     let mut cases = Vec::new();
     cases.push(valid_row_case(&good));
+    cases.extend(conflicting_logs(root)?);
     cases.extend(marker_cases(&good));
     cases.extend(self_test_shape_cases::shape_cases(root, &good)?);
     cases.push(split_linked_case(root)?);
@@ -178,4 +179,25 @@ fn fail_row(good: &serde_json::Value) -> serde_json::Value {
 
 fn mutate(row: &serde_json::Value, field: &str, value: &str) -> serde_json::Value {
     fx::mutate_row(row, field, serde_json::json!(value))
+}
+
+fn conflicting_logs(root: &str) -> Result<Vec<TestCase>, String> {
+    let mut cases = Vec::new();
+    for (name, extra, reason) in [
+        ("mixed", "# provenance binding exit_code: 1", "exit_code: 0"),
+        ("stale", "command: cargo check", "command: cargo test"),
+        ("partial", "timestamp:", "timestamp: 2026"),
+        ("revision", "commit_sha: ffffffe", "commit_sha: abcdef1"),
+        (
+            "failure",
+            "test result: FAILED. 0 passed; 1 failed",
+            "failed test result",
+        ),
+    ] {
+        let path = format!("{root}/.evidence/vb-jpq7.48/scratch/self-test/{name}.log");
+        let row = fx::make_good_row(root, &path);
+        fx::write_log_file(&path, &format!("{}{extra}\n", fx::raw_log_text(&row)))?;
+        cases.push(test_case(name, vec![row], 1, Some(reason)));
+    }
+    Ok(cases)
 }

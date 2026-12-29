@@ -86,6 +86,7 @@ fn complete_safe_label(
     behavior: BehaviorEvidence,
     cases: CaseEvidence,
 ) -> Result<Disposition, InventoryError> {
+    validate_case_evidence(&behavior, &cases)?;
     Ok(Disposition::SafeLabelingProven {
         behavior_evidence: behavior,
         case_evidence: cases,
@@ -177,6 +178,7 @@ fn count_single_disposition(
             finding_id: finding.id.as_str().to_owned(),
         }),
         [disposition] => {
+            validate_disposition_contract(disposition)?;
             count_disposition(disposition, counts);
             Ok(())
         }

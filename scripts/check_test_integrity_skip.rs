@@ -4,6 +4,7 @@ use super::check_test_integrity_paths::{has_ignore_or_skip, is_behavior_test_pat
 /// Answers whether the added line with this number switches a test off.
 pub(crate) struct SkipRule {
     whole_file: bool,
+    ignore_lines: Vec<usize>,
     pub(crate) attribute_only: bool,
     test_lines: Vec<std::ops::RangeInclusive<usize>>,
 }
@@ -19,7 +20,15 @@ impl SkipRule {
             .map(|scope| line(scope.start)..=line(scope.end))
             .collect();
         let whole_file = is_behavior_test_path(path);
+        let ignore_lines = super::check_test_ownership::lexer_tokens(text)
+            .windows(3)
+            .filter(|tokens| {
+                super::check_test_integrity_assertions::starts(tokens, &["#", "[", "ignore"])
+            })
+            .filter_map(|tokens| tokens.last().map(|token| line(token.start)))
+            .collect();
         Self {
+            ignore_lines,
             whole_file,
             attribute_only: !whole_file && is_test_path(path),
             test_lines,
@@ -34,7 +43,7 @@ impl SkipRule {
         if self.attribute_only {
             return text.contains("#[ignore");
         }
-        self.covers(line) && has_ignore_or_skip(text)
+        self.covers(line) && (has_ignore_or_skip(text) || self.ignore_lines.contains(&line))
     }
 }
 

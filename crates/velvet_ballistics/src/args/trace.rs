@@ -5,6 +5,7 @@ use std::ffi::OsString;
 use crate::commands_journal::{TraceFilters, TraceStatus};
 
 use super::error::ParseError;
+use super::flag_validation::validate_flag_value_domain;
 use super::run_ops::parse_run_db_args;
 use super::shared::named_flag;
 use super::types::Command;
@@ -112,27 +113,6 @@ fn validate_trace_args(args: &[OsString]) -> Result<(), ParseError> {
         index = index.saturating_add(1);
     }
     Ok(())
-}
-
-fn validate_flag_value_domain(
-    command: &'static str,
-    name: &'static str,
-    value: &str,
-) -> Result<(), ParseError> {
-    if name != "--emit" {
-        return Ok(());
-    }
-    if command == "compile" {
-        return Ok(());
-    }
-    let valid = matches!(value, "text" | "yaml" | "postcard");
-    if valid {
-        Ok(())
-    } else {
-        Err(ParseError::InvalidArgument(format!(
-            "unknown emit mode for {command}: {value}"
-        )))
-    }
 }
 
 fn parse_trace_filters(args: &[OsString]) -> Result<TraceFilters, ParseError> {

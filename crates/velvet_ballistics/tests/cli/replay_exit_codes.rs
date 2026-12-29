@@ -17,7 +17,7 @@ use vb_core::StepIdx;
 use vb_storage::recovery::{ActionReplayTracker, RecoveryError, recover_full_journal};
 use vb_storage::{EventSeq, FjallJournal, JournalError};
 
-const CLEAN_TEXT: &str = "recovered 4 event(s) for run 8921\n  seq=0: RunAccepted\n  Unknown\n  Unknown\n  Unknown\nterminal: none\nBDD-KYYF-002 command=replay run_id=8921 evidence=.evidence/vb-kyyf/storage-replay-resume.md digest=normalized-replay events=4\n";
+const CLEAN_TEXT: &str = "recovered 4 event(s) for run 8921\n  seq=0: RunAccepted\n  seq=1: RunAdmissionBudget run=8921\n  seq=2: CompatibilityDecisionEvent run=8921\n  seq=3: RunBudgetOriginEvent run=8921\nterminal: none\nBDD-KYYF-002 command=replay run_id=8921 evidence=.evidence/vb-kyyf/storage-replay-resume.md digest=normalized-replay events=4\n";
 
 fn replay(fixture: &Fixture, emit: &str) -> TestResult<Output> {
     Ok(Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))

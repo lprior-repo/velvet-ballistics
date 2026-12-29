@@ -138,159 +138,90 @@ fn emit_events<'a>(
     ExitCode::SUCCESS
 }
 
-pub(crate) fn print_event(event: &vb_storage::JournalEvent) {
+#[cfg(test)]
+#[path = "event_render_tests.rs"]
+mod rendering;
+
+pub(crate) fn print_event(event: &JournalEvent) {
+    outln!("{}", event_line(event));
+}
+
+// Never render a nested record with Debug: it can contain a whole checkpoint,
+// an operator's free text or credentials for completing an action.
+fn event_line(event: &JournalEvent) -> String {
+    use JournalEvent::*;
+    let seq = event.seq().get();
+    let run = event.run_id().get();
+    let step_line =
+        |name: &str, step: vb_core::StepIdx| format!("  seq={seq}: {name} step={}", step.get());
+    let action_line = |name: &str, step: vb_core::StepIdx, action: vb_core::ActionId| {
+        format!(
+            "  seq={seq}: {name} step={} action={}",
+            step.get(),
+            action.get()
+        )
+    };
     match event {
-        vb_storage::JournalEvent::RunAccepted { seq, .. } => {
-            outln!("  seq={}: RunAccepted", seq.get());
-        }
-        vb_storage::JournalEvent::RunAdmission { seq, policy, .. } => {
-            outln!("  seq={}: RunAdmission policy={policy:?}", seq.get());
-        }
-        vb_storage::JournalEvent::StepStarted { seq, step, .. } => {
-            outln!("  seq={}: StepStarted step={}", seq.get(), step.get());
-        }
-        vb_storage::JournalEvent::StepSucceeded {
-            seq, step, output, ..
-        } => {
-            outln!(
-                "  seq={}: StepSucceeded step={} output={}",
-                seq.get(),
-                step.get(),
-                output.get()
-            );
-        }
-        vb_storage::JournalEvent::StepFailed { seq, step, .. } => {
-            outln!("  seq={}: StepFailed step={}", seq.get(), step.get());
-        }
-        vb_storage::JournalEvent::ActionScheduled {
-            seq, step, action, ..
-        } => {
-            outln!(
-                "  seq={}: ActionScheduled step={} action={}",
-                seq.get(),
-                step.get(),
-                action.get()
-            );
-        }
-        vb_storage::JournalEvent::ActionCompletedEvent {
-            seq, step, action, ..
-        } => {
-            outln!(
-                "  seq={}: ActionCompleted step={} action={}",
-                seq.get(),
-                step.get(),
-                action.get()
-            );
-        }
-        vb_storage::JournalEvent::ActionFailedEvent {
-            seq, step, action, ..
-        } => {
-            outln!(
-                "  seq={}: ActionFailed step={} action={}",
-                seq.get(),
-                step.get(),
-                action.get()
-            );
-        }
-        vb_storage::JournalEvent::SlotWrittenEvent { seq, slot, .. } => {
-            outln!("  seq={}: SlotWritten slot={}", seq.get(), slot.get());
-        }
-        vb_storage::JournalEvent::SuspensionDeadlineEvent {
-            seq,
+        RunAccepted { .. } => format!("  seq={seq}: RunAccepted"),
+        RunAdmission { policy, .. } => format!("  seq={seq}: RunAdmission policy={policy:?}"),
+        StepStarted { step, .. } => step_line("StepStarted", *step),
+        StepSucceeded { step, output, .. } => format!(
+            "  seq={seq}: StepSucceeded step={} output={}",
+            step.get(),
+            output.get()
+        ),
+        StepFailed { step, .. } => step_line("StepFailed", *step),
+        ActionScheduled { step, action, .. } => action_line("ActionScheduled", *step, *action),
+        ActionCompletedEvent { step, action, .. } => action_line("ActionCompleted", *step, *action),
+        ActionFailedEvent { step, action, .. } => action_line("ActionFailed", *step, *action),
+        SlotWrittenEvent { slot, .. } => format!("  seq={seq}: SlotWritten slot={}", slot.get()),
+        SuspensionDeadlineEvent {
             step,
             deadline_unix_ms,
             ..
-        } => {
-            outln!(
-                "  seq={}: SuspensionDeadline step={} deadline_unix_ms={deadline_unix_ms}",
-                seq.get(),
-                step.get()
-            );
-        }
-        vb_storage::JournalEvent::WaitScheduledEvent { seq, step, .. } => {
-            outln!("  seq={}: WaitScheduled step={}", seq.get(), step.get());
-        }
-        vb_storage::JournalEvent::AskScheduledEvent { seq, step, .. } => {
-            outln!("  seq={}: AskScheduled step={}", seq.get(), step.get());
-        }
-        vb_storage::JournalEvent::AskAnsweredEvent { seq, step, .. } => {
-            outln!("  seq={}: AskAnswered step={}", seq.get(), step.get());
-        }
-        vb_storage::JournalEvent::AskTimedOutEvent { seq, step, .. } => {
-            outln!("  seq={}: AskTimedOut step={}", seq.get(), step.get());
-        }
-        vb_storage::JournalEvent::RetryScheduledEvent { seq, step, .. } => {
-            outln!("  seq={}: RetryScheduled step={}", seq.get(), step.get());
-        }
-        vb_storage::JournalEvent::RunCancelled { seq, .. } => {
-            outln!("  seq={}: RunCancelled", seq.get());
-        }
-        vb_storage::JournalEvent::RunFinished { seq, result, .. } => {
-            outln!("  seq={}: RunFinished result={}", seq.get(), result.get());
-        }
-        vb_storage::JournalEvent::RunFailedEvent { seq, .. } => {
-            outln!("  seq={}: RunFailed", seq.get());
-        }
-        vb_storage::JournalEvent::RunResumed { seq, run, .. } => {
-            outln!("  seq={}: RunResumed run={}", seq.get(), run.get());
-        }
-        vb_storage::JournalEvent::RunRetried { seq, run, .. } => {
-            outln!("  seq={}: RunRetried run={}", seq.get(), run.get());
-        }
-        vb_storage::JournalEvent::RunAnswered {
-            seq, run, slot_idx, ..
-        } => {
-            outln!(
-                "  seq={}: RunAnswered run={} slot={}",
-                seq.get(),
-                run.get(),
-                slot_idx.get()
-            );
-        }
-        vb_storage::JournalEvent::RetryTimerScheduled {
-            seq,
-            run,
-            step,
-            attempt,
-            timer,
-        } => outln!(
-            "  seq={} RetryTimerScheduled run={} step={} attempt={} timer={timer:?}",
-            seq.get(),
-            run.get(),
-            step.get(),
-            attempt
+        } => format!(
+            "  seq={seq}: SuspensionDeadline step={} deadline_unix_ms={deadline_unix_ms}",
+            step.get()
         ),
-        vb_storage::JournalEvent::RetryCheckpoint {
-            seq,
-            run,
+        WaitScheduledEvent { step, .. } => step_line("WaitScheduled", *step),
+        AskScheduledEvent { step, .. } => step_line("AskScheduled", *step),
+        AskAnsweredEvent { step, .. } => step_line("AskAnswered", *step),
+        AskTimedOutEvent { step, .. } => step_line("AskTimedOut", *step),
+        RetryScheduledEvent { step, .. } => step_line("RetryScheduled", *step),
+        RunCancelled { .. } => format!("  seq={seq}: RunCancelled"),
+        RunFinished { result, .. } => format!("  seq={seq}: RunFinished result={}", result.get()),
+        RunFailedEvent { .. } => format!("  seq={seq}: RunFailed"),
+        RunResumed { .. } => format!("  seq={seq}: RunResumed run={run}"),
+        RunRetried { .. } => format!("  seq={seq}: RunRetried run={run}"),
+        RunAnswered { slot_idx, .. } => {
+            format!("  seq={seq}: RunAnswered run={run} slot={}", slot_idx.get())
+        }
+        RetryTimerScheduled { step, attempt, .. } => format!(
+            "  seq={seq} RetryTimerScheduled run={run} step={} attempt={attempt} timer=[REDACTED]",
+            step.get()
+        ),
+        RetryCheckpoint {
             step,
             attempt,
             payload_digest,
             ..
-        } => outln!(
-            "  seq={} RetryCheckpoint run={} step={} attempt={} payload_digest={payload_digest:?}",
-            seq.get(),
-            run.get(),
-            step.get(),
-            attempt
+        } => format!(
+            "  seq={seq} RetryCheckpoint run={run} step={} attempt={attempt} payload_digest={payload_digest:?}",
+            step.get()
         ),
-        vb_storage::JournalEvent::ActionScheduledTicket {
-            seq,
-            run,
+        ActionScheduledTicket {
             ticket,
             input,
             output,
             action_abi_digest,
-        } => outln!(
-            "  seq={} ActionScheduledTicket run={} ticket={ticket:?} input={} output={} abi={action_abi_digest:?}",
-            seq.get(),
-            run.get(),
+            ..
+        } => format!(
+            "  seq={seq} ActionScheduledTicket run={run} ticket={} input={} output={} abi={action_abi_digest:?}",
+            ticket_summary(ticket),
             input.get(),
             output.get()
         ),
-        vb_storage::JournalEvent::ActionCompletedEnvelope {
-            seq,
-            run,
+        ActionCompletedEnvelope {
             ticket,
             output,
             outcome,
@@ -299,114 +230,67 @@ pub(crate) fn print_event(event: &vb_storage::JournalEvent) {
             value_digest,
             action_abi_digest,
             ..
-        } => outln!(
-            "  seq={} ActionCompletedEnvelope run={} ticket={ticket:?} output={} outcome={outcome:?} len={} taint={taint:?} digest={value_digest:?} abi={action_abi_digest:?}",
-            seq.get(),
-            run.get(),
-            output.get(),
-            encoded_len
+        } => format!(
+            "  seq={seq} ActionCompletedEnvelope run={run} ticket={} output={} outcome={outcome:?} len={encoded_len} taint={taint:?} digest={value_digest:?} abi={action_abi_digest:?}",
+            ticket_summary(ticket),
+            output.get()
         ),
-        vb_storage::JournalEvent::ActionAbandoned { seq, run, ticket } => outln!(
-            "  seq={} ActionAbandoned run={} ticket={ticket:?}",
-            seq.get(),
-            run.get()
+        ActionAbandoned { ticket, .. } => format!(
+            "  seq={seq} ActionAbandoned run={run} ticket={}",
+            ticket_summary(ticket)
         ),
-        vb_storage::JournalEvent::PolicyDecisionEvent { seq, run, decision } => outln!(
-            "  seq={} PolicyDecision run={} decision={decision:?}",
-            seq.get(),
-            run.get()
+        PolicyDecisionEvent { decision, .. } => format!(
+            "  seq={seq} PolicyDecision run={run} decision={:?}",
+            decision.outcome
         ),
-        vb_storage::JournalEvent::GateDecisionEvent { seq, run, record } => outln!(
-            "  seq={} GateDecision run={} record={record:?}",
-            seq.get(),
-            run.get()
+        GateDecisionEvent { record, .. } => format!(
+            "  seq={seq} GateDecision run={run} gate={} outcome={:?}",
+            record.gate.get(),
+            record.outcome
         ),
-        vb_storage::JournalEvent::CompatibilityDecisionEvent { seq, run, decision } => outln!(
-            "  seq={} CompatibilityDecision run={} decision={decision:?}",
-            seq.get(),
-            run.get()
+        CompatibilityDecisionEvent { .. } => {
+            format!("  seq={seq}: CompatibilityDecisionEvent run={run}")
+        }
+        RunAdmissionBudget { .. } => format!("  seq={seq}: RunAdmissionBudget run={run}"),
+        GateOpenedEvent {
+            gate, opened_at_ms, ..
+        } => format!(
+            "  seq={seq} GateOpened run={run} gate={} opened_at_ms={opened_at_ms}",
+            gate.id.get()
         ),
-        vb_storage::JournalEvent::RunAdmissionBudget {
-            seq,
-            run,
-            artifact_digest,
-            budget,
-            ..
-        } => outln!(
-            "  seq={} RunAdmissionBudget run={} artifact={artifact_digest:?} budget={budget:?}",
-            seq.get(),
-            run.get()
+        TenantAdmissionEvent {
+            tenant, cost_units, ..
+        } => format!(
+            "  seq={seq} TenantAdmission run={run} tenant={tenant:?} cost_units={cost_units}"
         ),
-        vb_storage::JournalEvent::GateOpenedEvent {
-            seq,
-            run,
-            gate,
-            opened_at_ms,
-            requester,
-        } => outln!(
-            "  seq={} GateOpened run={} gate={gate:?} opened_at_ms={} requester={requester:?}",
-            seq.get(),
-            run.get(),
-            opened_at_ms
+        GateOpenedBoundEvent {
+            gate, opened_at_ms, ..
+        } => format!(
+            "  seq={seq} GateOpenedBound run={run} gate={} opened_at_ms={opened_at_ms}",
+            gate.gate.id.get()
         ),
-        vb_storage::JournalEvent::TenantAdmissionEvent {
-            seq,
-            run,
-            tenant,
-            cost_units,
-        } => outln!(
-            "  seq={} TenantAdmission run={} tenant={tenant:?} cost_units={}",
-            seq.get(),
-            run.get(),
-            cost_units
+        GateDecisionBoundEvent { record, .. } => format!(
+            "  seq={seq} GateDecisionBound run={run} gate={} outcome={:?}",
+            record.record.gate.get(),
+            record.record.outcome
         ),
-        vb_storage::JournalEvent::GateOpenedBoundEvent {
-            seq,
-            run,
-            gate,
-            opened_at_ms,
-            requester,
-        } => outln!(
-            "  seq={} GateOpenedBound run={} gate={gate:?} opened_at_ms={} requester={requester:?}",
-            seq.get(),
-            run.get(),
-            opened_at_ms
+        RunBudgetOriginEvent { .. } => format!("  seq={seq}: RunBudgetOriginEvent run={run}"),
+        WaitResolvedEvent { step, attempt, .. } => format!(
+            "  seq={seq} WaitResolved run={run} step={} attempt={attempt}",
+            step.get()
         ),
-        vb_storage::JournalEvent::GateDecisionBoundEvent { seq, run, record } => outln!(
-            "  seq={} GateDecisionBound run={} record={record:?}",
-            seq.get(),
-            run.get()
-        ),
-        vb_storage::JournalEvent::RunBudgetOriginEvent {
-            seq,
-            run,
-            started_millis,
-        } => outln!(
-            "  seq={} RunBudgetOrigin run={} started_millis={}",
-            seq.get(),
-            run.get(),
-            started_millis
-        ),
-        vb_storage::JournalEvent::WaitResolvedEvent {
-            seq,
-            run,
-            step,
-            attempt,
-        } => outln!(
-            "  seq={} WaitResolved run={} step={} attempt={}",
-            seq.get(),
-            run.get(),
-            step.get(),
-            attempt
-        ),
-        vb_storage::JournalEvent::RunKilled { seq, run, attempt } => outln!(
-            "  seq={} RunKilled run={} attempt={}",
-            seq.get(),
-            run.get(),
-            attempt
-        ),
-        vb_storage::JournalEvent::RunContinuation { carrier } => {
-            outln!("  RunContinuation carrier={carrier:?}")
+        RunKilled { attempt, .. } => format!("  seq={seq} RunKilled run={run} attempt={attempt}"),
+        RunContinuation { .. } => {
+            format!("  seq={seq}: RunContinuation run={run} carrier=[REDACTED]")
         }
     }
+}
+
+pub(crate) fn ticket_summary(ticket: &vb_core::ActionTicket) -> String {
+    format!(
+        "step={} action={} attempt={}",
+        ticket.step.get(),
+        ticket.action.get(),
+        ticket.attempt
+    )
 }
