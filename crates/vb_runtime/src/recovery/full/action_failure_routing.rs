@@ -11,8 +11,11 @@ use vb_storage::{EventSeq, JournalEvent};
 use crate::shard::helpers::find_error_handler_for_failure;
 
 mod handled;
+#[cfg(test)]
+mod handler_prefix_tests;
 mod handler_reach;
 mod prefix;
+mod recovery_handler_prefix;
 #[cfg(test)]
 mod tests;
 pub(crate) use handled::mark_handled_failures;
@@ -70,20 +73,20 @@ fn is_handler_ask_prefix(tail: &[JournalEvent], route: HandlerRoute) -> bool {
     else {
         return false;
     };
-    (*step == route.handler || Some(*step) == route.handler_body)
-        && preceding.iter().all(|row| match row {
-            JournalEvent::StepStarted { step, .. } => {
-                *step == route.handler || Some(*step) == route.handler_body
-            }
-            JournalEvent::StepSucceeded { step, .. } => {
-                route.handler_body.is_some() && *step == route.handler
-            }
-            JournalEvent::SuspensionDeadlineEvent {
-                step: timed,
-                schedule_seq,
-                ..
-            } => timed == step && *schedule_seq == *seq,
-            row => keeps_position(row),
+    let handler = route.handler.get();
+    let body = route.handler_body.map(StepIdx::get);
+    recovery_handler_prefix::on_route(handler, body, step.get())
+        && preceding.iter().all(|row| {
+            use recovery_handler_prefix::BeforeAsk;
+            let evidence = match row {
+                JournalEvent::StepStarted { step, .. } => BeforeAsk::Started(step.get()),
+                JournalEvent::StepSucceeded { step, .. } => BeforeAsk::Succeeded(step.get()),
+                JournalEvent::SuspensionDeadlineEvent {
+                    step, schedule_seq, ..
+                } => BeforeAsk::Deadline(step.get(), schedule_seq.get()),
+                row => BeforeAsk::Other(keeps_position(row)),
+            };
+            recovery_handler_prefix::precedes_ask(handler, body, step.get(), seq.get(), evidence)
         })
 }
 
@@ -93,11 +96,17 @@ fn restorable_route(
     failed: StepIdx,
     action: ActionId,
 ) -> Option<HandlerRoute> {
-    if !matches!(
-        recovered_step_state(seed, failed),
-        Some(RecoveredStepState::Running | RecoveredStepState::Failed)
-    ) || !matches!(workflow.node(failed)?.kind, CompiledNodeKind::Do { action: expected, .. } if expected == action)
-    {
+    let state = recovered_step_state(seed, failed);
+    let expected = match workflow.node(failed)?.kind {
+        CompiledNodeKind::Do { action, .. } => Some(action.get()),
+        _ => None,
+    };
+    if !recovery_handler_prefix::restorable(
+        state == Some(RecoveredStepState::Running),
+        state == Some(RecoveredStepState::Failed),
+        expected,
+        action.get(),
+    ) {
         return None;
     }
     handler_route_for_failure(workflow, failed)
