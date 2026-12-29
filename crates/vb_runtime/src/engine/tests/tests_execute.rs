@@ -200,7 +200,7 @@ fn execute_do_without_contract_fails_closed_without_ticket() -> Result<(), Strin
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(
+    check_assert_eq!(
         run.write_slot(SlotIdx::new(0), vb_core::SlotValue::I64(0)),
         Ok(())
     );
@@ -213,7 +213,7 @@ fn execute_do_without_contract_fails_closed_without_ticket() -> Result<(), Strin
         &vb_core::capability::CapabilitySet::empty(),
         RetryPolicy::DEFAULT,
     );
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(vb_core::EngineError::CapabilityDenied { action, .. }))
             if action == ActionId::new(7)

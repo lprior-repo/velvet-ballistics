@@ -39,7 +39,7 @@ fn dispatch(parent: Option<StepIdx>, grant: u64, fail: bool) -> TestResult<Strin
     )?;
     let mut state = DriveState::new();
     if let Some(id) = parent {
-        assert_eq!(state.enter_concurrent_lane(id), None);
+        check_assert_eq!(state.enter_concurrent_lane(id), None);
     }
     let mut full = run.clone();
     let mut budget = StepBudget::new(grant + 1);
@@ -62,7 +62,7 @@ fn dispatch(parent: Option<StepIdx>, grant: u64, fail: bool) -> TestResult<Strin
     });
     let outcome = match result {
         Ok(RuntimeSignal::Continue) => {
-            assert_eq!(*run.read_slot(SlotIdx::new(2))?, SlotValue::I64(7));
+            check_assert_eq!(*run.read_slot(SlotIdx::new(2))?, SlotValue::I64(7));
             "value"
         }
         Ok(RuntimeSignal::StepBudgetExhausted) => "cut",
@@ -84,9 +84,9 @@ fn dispatch(parent: Option<StepIdx>, grant: u64, fail: bool) -> TestResult<Strin
             &CapabilitySet::empty(),
             1,
         )?;
-        assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
-        assert_eq!(full.pc(), run.pc());
-        assert_eq!(full.slots_snapshot(), run.slots_snapshot());
+        check_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+        check_assert_eq!(full.pc(), run.pc());
+        check_assert_eq!(full.slots_snapshot(), run.slots_snapshot());
     }
     Ok(format!(
         "Restore|{}|{grant}|{}|{outcome}|{}|{}|{}",
@@ -110,6 +110,6 @@ fn concurrent_lane_scope_replays_tlc_edges() -> TestResult<()> {
         }
     }
     rows.sort();
-    assert_eq!(rows.join("\n"), SCOPE_ROWS.trim_end());
+    check_assert_eq!(rows.join("\n"), SCOPE_ROWS.trim_end());
     Ok(())
 }

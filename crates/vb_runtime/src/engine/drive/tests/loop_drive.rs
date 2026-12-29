@@ -478,7 +478,7 @@ fn legacy_advance(replay: &Replay) -> Result<Option<(RunFrame, ValueStore)>, Str
         _ => return Ok(None),
     }
     .map_err(debug)?;
-    assert_eq!(signal, vb_core::EngineSignal::Continue);
+    check_assert_eq!(signal, vb_core::EngineSignal::Continue);
     let mut dispatched = replay.run.clone();
     let mut values = replay.store.clone();
     let result = crate::engine::execute_node_full(
@@ -493,11 +493,11 @@ fn legacy_advance(replay: &Replay) -> Result<Option<(RunFrame, ValueStore)>, Str
         1,
     )
     .map_err(debug)?;
-    assert!(matches!(result, RuntimeSignal::Continue));
-    assert_eq!(dispatched, run);
-    assert_eq!(values, store);
+    check_condition!(matches!(result, RuntimeSignal::Continue));
+    check_assert_eq!(dispatched, run);
+    check_assert_eq!(values, store);
     if run.pc() < step {
-        assert_eq!(run.step_state(run.pc()).map_err(debug)?, StepState::Pending);
+        check_assert_eq!(run.step_state(run.pc()).map_err(debug)?, StepState::Pending);
     }
     Ok(Some((run, store)))
 }
@@ -511,12 +511,12 @@ fn drive(name: &str, rows: &mut std::collections::BTreeSet<&str>) -> Result<(), 
         let legacy = legacy_advance(&replay)?;
         let result = replay.drive_one(&mut budget);
         if let Some((run, store)) = legacy {
-            assert_eq!(run.pc(), replay.run.pc());
-            assert_eq!(run.executed(), replay.run.executed());
-            assert_eq!(store, replay.store);
+            check_assert_eq!(run.pc(), replay.run.pc());
+            check_assert_eq!(run.executed(), replay.run.executed());
+            check_assert_eq!(store, replay.store);
             for slot in (0..7).map(SlotIdx::new) {
-                assert_eq!(run.read_slot(slot), replay.run.read_slot(slot));
-                assert_eq!(run.read_taint(slot), replay.run.read_taint(slot));
+                check_assert_eq!(run.read_slot(slot), replay.run.read_slot(slot));
+                check_assert_eq!(run.read_taint(slot), replay.run.read_taint(slot));
             }
         }
         if budget.remaining() != 0 {

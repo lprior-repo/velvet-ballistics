@@ -499,7 +499,9 @@ fn uninterrupted(case: &str) -> TestResult<()> {
         1,
     )?;
     let cursor = SlotIdx::new(2);
-    assert!(matches!(signal, RuntimeSignal::Finished(value) if value == *run.read_slot(cursor)?));
+    check_condition!(
+        matches!(signal, RuntimeSignal::Finished(value) if value == *run.read_slot(cursor)?)
+    );
     let prefix = format!("Finish|{case}|");
     let finish = ROWS
         .lines()
@@ -515,7 +517,7 @@ fn uninterrupted(case: &str) -> TestResult<()> {
         taints_code(&run),
         aggregate(&run, &store, cursor)?
     );
-    assert_eq!(
+    check_assert_eq!(
         finish
             .split('|')
             .skip(4)
@@ -539,9 +541,11 @@ fn uninterrupted(case: &str) -> TestResult<()> {
         &[],
         RetryPolicy::NEVER,
     )?;
-    assert!(matches!(outcome, RuntimeSignal::Finished(value) if value == *run.read_slot(cursor)?));
-    assert_eq!(wrapped, run);
-    assert_eq!(grant.remaining(), budget.remaining());
+    check_condition!(
+        matches!(outcome, RuntimeSignal::Finished(value) if value == *run.read_slot(cursor)?)
+    );
+    check_assert_eq!(wrapped, run);
+    check_assert_eq!(grant.remaining(), budget.remaining());
     Ok(())
 }
 
@@ -560,7 +564,7 @@ fn active_first_success_end() -> TestResult<()> {
     let plan = fixed_group(true, false, false)?;
     let mut run = RunFrame::new(RunId::new(1), pc, plan.node_count(), plan.slot_count())?;
     let mut drive = DriveState::new();
-    assert_eq!(drive.enter_concurrent_lane(StepIdx::ZERO), None);
+    check_assert_eq!(drive.enter_concurrent_lane(StepIdx::ZERO), None);
     let mut expected = run.clone();
     expected.set_pc(join)?;
     let result = execute_node_deferred(NodeDispatchContext {
@@ -577,9 +581,9 @@ fn active_first_success_end() -> TestResult<()> {
         evidence: None,
         drive_state: Some(&mut drive),
     })?;
-    assert!(matches!(result, RuntimeSignal::Continue));
-    assert_eq!(run, expected);
-    assert_eq!(drive.active_concurrent_lane(), Some(StepIdx::ZERO));
+    check_condition!(matches!(result, RuntimeSignal::Continue));
+    check_assert_eq!(run, expected);
+    check_assert_eq!(drive.active_concurrent_lane(), Some(StepIdx::ZERO));
     Ok(())
 }
 

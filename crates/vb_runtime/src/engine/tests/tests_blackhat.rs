@@ -153,7 +153,7 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() -> Resul
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(run.write_slot(SlotIdx::ZERO, SlotValue::I64(0)), Ok(()));
+    check_assert_eq!(run.write_slot(SlotIdx::ZERO, SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(0);
     let mut evidence = EvidenceCollector::new();
@@ -170,10 +170,10 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() -> Resul
         &vb_core::capability::CapabilitySet::empty(),
         1,
     );
-    assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
+    check_assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
 
     let events = evidence.drain();
-    assert!(
+    check_condition!(
         events.is_empty(),
         "budget exhaustion should produce zero evidence events, got {events:?}"
     );
@@ -220,7 +220,7 @@ fn bh_drive_single_nop_emits_started_then_succeeded() -> Result<(), String> {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
+    check_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(10);
     let mut evidence = EvidenceCollector::new();
@@ -237,7 +237,7 @@ fn bh_drive_single_nop_emits_started_then_succeeded() -> Result<(), String> {
         &vb_core::capability::CapabilitySet::empty(),
         1,
     );
-    assert!(result.is_ok(), "drive should succeed, got {result:?}");
+    check_condition!(result.is_ok(), "drive should succeed, got {result:?}");
 
     let events = evidence.drain();
     let started_count = events
@@ -248,11 +248,12 @@ fn bh_drive_single_nop_emits_started_then_succeeded() -> Result<(), String> {
         .iter()
         .filter(|e| matches!(e, EvidenceEvent::StepSucceeded { .. }))
         .count();
-    assert_eq!(
-        started_count, succeeded_count,
+    check_assert_eq!(
+        started_count,
+        succeeded_count,
         "every StepStarted must have a matching StepSucceeded"
     );
-    assert!(
+    check_condition!(
         started_count > 0,
         "at least one step should have been executed"
     );
@@ -294,7 +295,7 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() -> Result<
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
+    check_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(10);
     let mut evidence = EvidenceCollector::new();
@@ -311,7 +312,7 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() -> Result<
         &vb_core::capability::CapabilitySet::empty(),
         1,
     );
-    assert!(
+    check_condition!(
         matches!(result, Ok(RuntimeSignal::AwaitingAction(_))),
         "expected AwaitingAction, got {result:?}"
     );
@@ -325,12 +326,14 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() -> Result<
         .iter()
         .filter(|e| matches!(e, EvidenceEvent::StepSucceeded { .. }))
         .count();
-    assert_eq!(
-        started_count, 1,
+    check_assert_eq!(
+        started_count,
+        1,
         "exactly one StepStarted should be emitted for the Do node"
     );
-    assert_eq!(
-        succeeded_count, 0,
+    check_assert_eq!(
+        succeeded_count,
+        0,
         "StepSucceeded must NOT be emitted for AwaitingAction -- the step did not complete"
     );
     Ok(())

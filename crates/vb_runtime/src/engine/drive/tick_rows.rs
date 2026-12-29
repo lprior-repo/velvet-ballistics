@@ -96,23 +96,23 @@ mod tests {
             match *kind {
                 "Start" => {
                     seen[0] += 1;
-                    assert!(admitted, "production refuses a recorded unit: {row}");
-                    assert!(after > rows && after - rows <= ROWS_PER_UNIT, "{row}");
-                    assert!(
+                    check_condition!(admitted, "production refuses a recorded unit: {row}");
+                    check_condition!(after > rows && after - rows <= ROWS_PER_UNIT, "{row}");
+                    check_condition!(
                         after + TRAILER_ROWS <= room,
                         "no room for the trailer: {row}"
                     );
-                    assert!(after <= EVIDENCE_CAPACITY, "{row}");
+                    check_condition!(after <= EVIDENCE_CAPACITY, "{row}");
                 }
                 // The last field is the work left: a tick ends for want of room or of work.
                 "End" => {
                     seen[1] += 1;
-                    assert!(!admitted || after == 0, "production admits a unit: {row}");
+                    check_condition!(!admitted || after == 0, "production admits a unit: {row}");
                 }
                 other => return Err(format!("unknown tick row kind {other}")),
             }
         }
-        assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
+        check_condition!(seen.iter().all(|count| *count > 0), "{seen:?}");
         Ok(())
     }
 }

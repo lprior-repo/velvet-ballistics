@@ -431,7 +431,7 @@ fn replay_collect_drive_fixture() -> Result<(), String> {
 #[test]
 fn empty_page_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
     let fixture = include_str!("../../../../tests/fixtures/empty_page.txt");
-    assert_eq!(fixture.lines().count(), 3);
+    check_assert_eq!(fixture.lines().count(), 3);
     for row in fixture.lines() {
         let seed = row.split('|').next().ok_or("missing seed")?;
         let (_, mut run, mut store, mut states, _) = initialize("Empty")?;
@@ -468,8 +468,8 @@ fn empty_page_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
             Err(vb_core::EngineError::InvalidCompiledWorkflow {
                 reason: "collect empty page before terminal cursor",
             }) => {
-                assert_eq!(run, before);
-                assert_eq!(states, prior);
+                check_assert_eq!(run, before);
+                check_assert_eq!(states, prior);
                 "Refused"
             }
             other => return Err(format!("unexpected empty page: {other:?}").into()),
@@ -479,7 +479,7 @@ fn empty_page_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
         } else {
             "FALSE"
         };
-        assert_eq!(
+        check_assert_eq!(
             format!(
                 "{seed}|{verdict}|{live}|{}|{}",
                 run.pc().get(),
