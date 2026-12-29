@@ -19,3 +19,7 @@ pub(super) const fn covers(lo: u16, hi: u16, step: u16) -> bool {
 pub(super) const fn compatible(a: u16, b: u16, c: u16, d: u16) -> bool {
     b < c || d < a || (a < c && d < b) || (c < a && b < d)
 }
+
+#[cfg(test)]
+#[path = "interval_tests.rs"]
+mod tests;
