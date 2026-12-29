@@ -36,3 +36,7 @@ pub(crate) const fn on_release(
         _ => Keep::MakeRoom,
     }
 }
+
+#[cfg(test)]
+#[path = "keep/tests.rs"]
+mod tests;
