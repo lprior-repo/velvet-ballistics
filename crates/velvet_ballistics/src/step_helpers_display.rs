@@ -51,6 +51,7 @@ pub(crate) fn error_name(error: &vb_core::EngineError) -> &'static str {
         vb_core::EngineError::StepStateOutOfBounds { .. } => "step_state_out_of_bounds",
         vb_core::EngineError::TypeMismatch { .. } => "type_mismatch",
         vb_core::EngineError::DivisionByZero => "division_by_zero",
+        vb_core::EngineError::IntegerOverflow => "integer_overflow",
         vb_core::EngineError::NonFiniteNumber => "non_finite_number",
         vb_core::EngineError::ResourceLimitExceeded { .. } => "resource_limit_exceeded",
         vb_core::EngineError::BudgetParse { .. } => "budget_parse_error",

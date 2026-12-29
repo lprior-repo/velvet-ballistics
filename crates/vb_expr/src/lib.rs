@@ -100,6 +100,7 @@ impl From<vb_core::CoreError> for ExprError {
         match e {
             vb_core::CoreError::NonFiniteNumber => ExprError::NonFiniteFloat,
             vb_core::CoreError::DivisionByZero => ExprError::DivisionByZero,
+            vb_core::CoreError::IntegerOverflow => ExprError::IntegerOverflow,
             vb_core::CoreError::ExpressionStackUnderflow => ExprError::StackUnderflow,
             vb_core::CoreError::ExpressionStackOverflow { max } => ExprError::StackOverflow { max },
             vb_core::CoreError::TypeMismatch { expected, found } => ExprError::TypeMismatch {
