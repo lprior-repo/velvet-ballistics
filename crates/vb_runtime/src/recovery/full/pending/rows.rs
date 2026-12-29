@@ -178,3 +178,6 @@ impl ActionAbiRows {
         self.0.clone()
     }
 }
+
+#[cfg(test)]
+mod tests;
