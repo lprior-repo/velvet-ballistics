@@ -154,14 +154,14 @@ fn an_accepted_plan_can_finish_under_its_step_cap() -> Result<(), String> {
     Ok(())
 }
 
-fn repeated(max_attempts: u16) -> Vec<CompiledNode> {
+fn repeated(max_attempts: u16) -> Result<Vec<CompiledNode>, String> {
     let mut nodes = action_in_for_each(1, 0);
-    nodes[0].kind = CompiledNodeKind::RepeatStart {
+    nodes.first_mut().ok_or("missing repeat start")?.kind = CompiledNodeKind::RepeatStart {
         max_attempts: max_attempts.into(),
         body: StepIdx::new(1),
         done: StepIdx::new(3),
     };
-    nodes[2] = node(
+    *nodes.get_mut(2).ok_or("missing repeat control")? = node(
         StepIdx::new(2),
         CompiledNodeKind::RepeatCheck {
             attempt_slot: SlotIdx::new(2),
@@ -170,7 +170,7 @@ fn repeated(max_attempts: u16) -> Vec<CompiledNode> {
         None,
         Some(StepIdx::new(1)),
     );
-    nodes
+    Ok(nodes)
 }
 
 /// `repeat: {max_attempts: 30000}` is a "poll until", and older releases accepted it.
@@ -182,7 +182,7 @@ fn a_loop_past_the_ceiling_is_accepted_and_held_to_the_ceiling() -> Result<(), S
         (30_000, 30_000, 100_000),
         (65_535, 65_535, 100_000),
     ] {
-        let budget = whole(&repeated(passes))?;
+        let budget = whole(&repeated(passes)?)?;
         ensure_equal(budget.max_action_tickets, tickets)?;
         ensure_equal(budget.max_cost_units, cost)?;
         let trace = budget.max_total_steps + (cost - u64::from(tickets));
@@ -193,7 +193,7 @@ fn a_loop_past_the_ceiling_is_accepted_and_held_to_the_ceiling() -> Result<(), S
             .map_err(|error| error.to_string())?;
     }
     let mut nested = action_in_for_each(1_000, 0);
-    nested[1] = node(
+    *nested.get_mut(1).ok_or("missing action")? = node(
         StepIdx::new(1),
         CompiledNodeKind::Do {
             action: ActionId::new(0),
@@ -273,7 +273,7 @@ fn a_body_behind_its_control_is_counted() -> Result<(), String> {
     ];
     for control in controls {
         let mut nodes = action_in_for_each(5, 0);
-        nodes[3] = node(
+        *nodes.get_mut(3).ok_or("missing join")? = node(
             s(3),
             CompiledNodeKind::ForEachJoin { output: v(2) },
             Some(v(4)),
@@ -322,15 +322,15 @@ fn loop_limits_replay_tlc_ceilings() -> Result<(), Box<dyn std::error::Error>> {
             fields.try_into().map_err(|_| "short row")?;
         let once = limits(1, 4);
         let plan = held(once, limits(passes, passes * 4), limits(5, 5));
-        assert_eq!(plan, limits(passes.min(5), (passes * 4).min(5)), "{row}");
-        assert_eq!(
+        check_assert_eq!(plan, limits(passes.min(5), (passes * 4).min(5)), "{row}");
+        check_assert_eq!(
             actions(limits(tickets, cost), once, plan),
             limits(held_tickets, held_cost),
             "{row}"
         );
         replayed += 1;
     }
-    assert_eq!(replayed, 336);
+    check_assert_eq!(replayed, 336);
     Ok(())
 }
 

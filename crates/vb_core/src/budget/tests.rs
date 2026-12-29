@@ -49,11 +49,11 @@ proptest::proptest! {
         let owners = intervals.iter().map(|&(start, duration, width)| node(
             StepIdx::new(start), CompiledNodeKind::TogetherStart {
                 branches: vec![StepIdx::ZERO; width].into_boxed_slice(),
-                join: StepIdx::new(start + duration),
+                join: StepIdx::new(start.strict_add(duration)),
             }, None, None,
         )).collect::<Vec<_>>();
         let expected = (0..40).map(|at| intervals.iter()
-            .filter(|&&(start, duration, _)| (start..start + duration).contains(&at))
+            .filter(|&&(start, duration, _)| (start..start.strict_add(duration)).contains(&at))
             .map(|&(_,_,width)| width).sum::<usize>()).max().unwrap_or_default();
         proptest::prop_assert_eq!(crate::budget::compute_max_parallel_in_flight(&owners), Ok(u16::try_from(expected)?));
     }

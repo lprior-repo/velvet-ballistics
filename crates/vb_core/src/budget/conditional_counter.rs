@@ -146,7 +146,7 @@ mod tests {
     fn chain(depth: u16, tail: CompiledNodeKind) -> Vec<CompiledNode> {
         let mut nodes = Vec::new();
         for id in 0..depth {
-            let target = StepIdx::new(id + 1);
+            let target = StepIdx::new(id.strict_add(1));
             let kind = if id % 2 == 0 {
                 CompiledNodeKind::Choose {
                     branches: vec![ExprBranch {
