@@ -177,3 +177,31 @@ fn startup_scan_rejects_short_key_before_any_visitor() -> TestResult {
 fn startup_scan_rejects_wrong_prefix_after_valid_header_before_any_visitor() -> TestResult {
     assert_corrupt_key_prevents_visitors(vec![0xff; RUN_ONLY_KEY_BYTES])
 }
+
+#[test]
+fn header_reads_reject_run_inputs_kind_with_valid_header_payload() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    let row = header(2);
+    let bytes = crate::encode_record(
+        MAGIC_INDEX_RECORD,
+        crate::RecordKind::RunInputs,
+        row.run.get(),
+        &row,
+        crate::constants::MAX_RUN_HEADER_BYTES,
+    )?;
+    journal
+        .run_header
+        .insert(run_header_key(row.run)?.to_vec(), bytes)?;
+    for result in [
+        journal.run_header(row.run).map(|_| ()),
+        journal.run_headers().map(|_| ()),
+    ] {
+        check_condition!(matches!(result,
+            Err(JournalError::RecordKindPayloadMismatch { envelope_kind, payload_kind })
+                if envelope_kind == crate::RecordKind::RunInputs.id()
+                    && payload_kind == crate::RecordKind::RunHeader.id()
+        ));
+    }
+    Ok(())
+}
