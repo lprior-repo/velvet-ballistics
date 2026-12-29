@@ -93,26 +93,60 @@ fn nested_retry_rejects_duplicate_action_ticket_without_mutation() -> TestResult
     runtime.tick_all()?;
     let second = pending_action(&mut runtime, &journal, &case, step, bound)?;
     try_assert_ne!(second, ticket)?;
-    let before_duplicate_frame = runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();
-    let before_duplicate_store = runtime.inspect_run_state(RUN)?.store.checkpoint_v1();
-    let before_duplicate_events = journal.events_for_run_full(RUN)?;
-    try_assert_eq!(
-        runtime.complete_action_with_output(ticket, output_for(action_output(&case)?, 99)?),
-        Ok(())
-    )?;
-    try_assert_eq!(
-        runtime.tick_all(),
-        Err(RuntimeError::InvalidActionCompletion)
-    )?;
-    try_assert_eq!(
-        runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(),
-        before_duplicate_frame
-    )?;
-    try_assert_eq!(
-        runtime.inspect_run_state(RUN)?.store.checkpoint_v1(),
-        before_duplicate_store
-    )?;
-    try_assert_eq!(journal.events_for_run_full(RUN)?, before_duplicate_events)?;
+    // This is a new loop invocation, not another attempt of the same call.
+    try_assert_eq!(ticket.attempt, second.attempt)?;
+    try_assert_eq!(ticket.run_attempt, second.run_attempt)?;
+    ensure!(ticket.seq < second.seq && ticket.fencing_token < second.fencing_token)?;
+    let expected = RuntimeError::InvalidActionCompletion;
+    refuse_old_ticket(&case, &journal, &mut runtime, ticket, second, expected)
+}
+
+#[test]
+fn nested_retry_rejects_previous_attempt_without_mutation() -> TestResult {
+    use vb_core::action::{ActionFailure, ActionFailureCode};
+    let case = OwnedCase::new(RUN)?;
+    let step = action_step(&case)?;
+    let bound = usize::from(case.workflow.node_count())
+        .checked_mul(64)
+        .ok_or("drive bound")?;
+    let (journal, mut runtime) = case.activate()?;
+    let first = pending_action(&mut runtime, &journal, &case, step, bound)?;
+    runtime.fail_action(first, ActionFailure::from(ActionFailureCode::Timeout))?;
+    runtime.tick_all()?;
+    let timer = retry_timer(&journal.events_for_run_full(RUN)?, first)?;
+    let retry = wait_for_retry(&mut runtime, &journal, &case, step, &timer)?;
+    try_assert_eq!((first.attempt, retry.attempt), (1, 2))?;
+    let expected = RuntimeError::StaleAttempt {
+        incoming: 1,
+        current: 2,
+    };
+    refuse_old_ticket(&case, &journal, &mut runtime, first, retry, expected)
+}
+
+fn refuse_old_ticket(
+    case: &OwnedCase,
+    journal: &vb_storage::FjallJournal,
+    runtime: &mut vb_runtime::runtime::Runtime,
+    old: vb_core::ActionTicket,
+    live: vb_core::ActionTicket,
+    expected: RuntimeError,
+) -> TestResult {
+    let frame = runtime.inspect_run_state(RUN)?.frame.checkpoint_v1();
+    let store = runtime.inspect_run_state(RUN)?.store.checkpoint_v1();
+    let events = journal.events_for_run_full(RUN)?;
+    let output = output_for(action_output(case)?, 99)?;
+    // VB-254 checks ownership before enqueue. Nothing may be deferred to the tick.
+    let result = runtime.complete_action_with_output(old, output);
+    try_assert_eq!(result, Err(expected))?;
+    for after_tick in [false, true] {
+        if after_tick {
+            try_assert_eq!(runtime.tick_all(), Ok(true))?;
+        }
+        ensure!(runtime.is_pending_action_ticket(live))?;
+        try_assert_eq!(runtime.inspect_run_state(RUN)?.frame.checkpoint_v1(), frame)?;
+        try_assert_eq!(runtime.inspect_run_state(RUN)?.store.checkpoint_v1(), store)?;
+        try_assert_eq!(journal.events_for_run_full(RUN)?, events)?;
+    }
     Ok(())
 }
 
