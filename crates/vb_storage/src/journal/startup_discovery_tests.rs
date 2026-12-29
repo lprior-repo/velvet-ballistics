@@ -418,3 +418,6 @@ fn step(id: u64, seq: u64) -> JournalEvent {
         attempt: 1,
     }
 }
+
+#[path = "startup_ticket_tests.rs"]
+mod startup_ticket;
