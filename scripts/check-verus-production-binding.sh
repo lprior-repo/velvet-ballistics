@@ -157,6 +157,10 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel checkpoint_fit vb_runtime/src/runtime/checkpoint_startup.rs vb_runtime/src/runtime/checkpoint_startup/fit.rs \
+    fit::fits fit::boundary accepted_cut
+verify_kernel checkpoint_choice vb_runtime/src/runtime/checkpoint_startup.rs vb_runtime/src/runtime/checkpoint_startup/choice.rs \
+    choice::use_image choice::retry_full authoritative retry
 verify_kernel scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events.rs vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
     row_sequence::follows advance
 verify_kernel scalar_prefix vb_storage/src/recovery/complete_scalar/driver/events.rs vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs \
