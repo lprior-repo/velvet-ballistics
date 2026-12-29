@@ -361,10 +361,21 @@ fn queued_admission_bounds_and_staging_failures_preserve_rows_and_reservations()
 
     let invalid_seq = scalar_record(709, 33)?;
     let staging = JournalWriterQueue::new(2, 2, StorageLimits::DEFAULT)?;
-    staging.enqueue_journaled_admission_batch(
+    let rejected = staging.enqueue_journaled_admission_batch(
         vec![receipt(&invalid_seq, u64::MAX)?],
         invalid_seq.clone(),
+    );
+    require(
+        matches!(rejected, Err(JournalError::SequenceOverflow)),
+        format_args!("{rejected:?}"),
     )?;
+    assert!(staging.pending_events()?.is_empty());
+    staging.enqueue_journaled_admission_batch(
+        vec![receipt(&invalid_seq, u64::MAX - 1)?],
+        invalid_seq.clone(),
+    )?;
+    // The independent staging guard must still reject corruption after enqueue.
+    staging.corrupt_pending_admission_seq()?;
     let result = staging.flush_batch_durable(&journal);
     require(
         matches!(result, Err(JournalError::SequenceOverflow)),

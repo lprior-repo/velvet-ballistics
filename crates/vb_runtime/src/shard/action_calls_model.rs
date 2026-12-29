@@ -596,12 +596,32 @@ fn only_a_later_call_may_start_again() -> Check {
     Ok(())
 }
 
+// Measure the actual storage payloads independently of the shard's reservation decision.
+fn handler_batch_bytes() -> Check<u64> {
+    let (server, _) = step(first_call(0, false)?, "fail")?;
+    let before = server.db.events_for_run_full(RUN)?.len();
+    let (server, _) = step(server, "fail")?;
+    let rows = server.db.events_for_run_full(RUN)?;
+    let batch = &rows[before..];
+    assert!(matches!(
+        batch,
+        [J::ActionFailedEvent { .. }, J::StepStarted { step, .. }, J::ActionScheduledTicket { .. }]
+            if step.get() == FIRST + 1
+    ));
+    let mut bytes = 0_u64;
+    for row in batch {
+        bytes += u64::try_from(postcard::to_allocvec(row)?.len())?;
+    }
+    Ok(bytes)
+}
+
 /// A journal budget that cannot hold the failure and the start of the handler ends the run
 /// where the action failed. Whatever still fits, no journal ends with the failure alone.
 #[test]
 fn a_failure_without_room_for_its_handler_ends_the_run() -> Check {
     let mut ends = std::collections::BTreeSet::new();
-    for room in (0..500).step_by(20) {
+    let exact = handler_batch_bytes()?;
+    for room in (0..500).step_by(20).chain([exact - 1, exact]) {
         let (mut server, _) = step(first_call(0, false)?, "fail")?;
         let before = server.db.events_for_run_full(RUN)?.len();
         let shard = &mut server.runtime.shards[0];
@@ -631,6 +651,7 @@ fn a_failure_without_room_for_its_handler_ends_the_run() -> Check {
             })
             .collect();
         let acting = kinds == ["failure", "handler", "ticket"];
+        assert_eq!(acting, room >= exact, "room={room}, handler needs {exact}");
         assert_eq!(pending(&server).is_some(), acting);
         assert_eq!(server.runtime.shards[0].run_state_contains(RUN), acting);
         ends.insert(kinds.join(" "));
@@ -640,16 +661,22 @@ fn a_failure_without_room_for_its_handler_ends_the_run() -> Check {
         drop(runtime);
         power::lose(dir.path(), db)?;
         let (_db, runtime) = open(&dir)?;
-        let product = with_test_time(instant, Some(wall), || runtime.recover_product(RUN));
-        if kinds == ["end", "checkpoint"] {
-            // The run is over. Its reader does not take an end while an action is out.
-            assert!(matches!(product, Err(RuntimeError::Recovery { .. })));
-            continue;
-        }
-        let product = product?;
+        let product = with_test_time(instant, Some(wall), || runtime.recover_product(RUN))?;
         assert_eq!(product.is_resumable(), acting);
         if !acting {
+            // The immediate retry is valid even when the budget leaves room only
+            // for RunFailed and its checkpoint. Neither ending can be resumed.
+            assert_eq!(
+                product.summary().terminal,
+                Some(vb_storage::recovery::RecoveryTerminalState::Failed)
+            );
             assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
+            assert_eq!(
+                with_test_time(instant, Some(wall), || runtime.recover_and_resume(RUN)),
+                Err(RuntimeError::RecoveryCannotResume {
+                    reason: "terminal_state".to_owned(),
+                })
+            );
         }
     }
     let seen: Vec<&str> = ends.iter().map(String::as_str).collect();

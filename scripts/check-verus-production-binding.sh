@@ -563,7 +563,7 @@ verify_kernel contract_table vb_runtime/src/shard/contract_validation.rs \
     contract_table::is_in_place contract_table::may_bind check_table bind
 verify_kernel call_mode vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/call_mode.rs \
-    call_mode::after_restart call_mode::after_settled call_mode::may_make serve
+    call_mode::after_restart call_mode::after_settled call_mode::may_make call_mode::completion_fits serve
 verify_kernel ask_reply vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/ask_reply.rs \
     ask_reply::judge ask_reply::speaks_for converse

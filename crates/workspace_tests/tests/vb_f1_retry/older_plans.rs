@@ -34,6 +34,14 @@ fn today(event: JournalEvent) -> TestResult<JournalEvent> {
 }
 
 fn older_store(target: &Path, stored: &str) -> TestResult<vb_core::WorkflowDigest> {
+    older_store_with(target, stored, |_| {})
+}
+
+fn older_store_with(
+    target: &Path,
+    stored: &str,
+    change: impl Fn(&mut vb_core::AggregateResourceBudget),
+) -> TestResult<vb_core::WorkflowDigest> {
     let (mut inputs, mut artifact, mut events) = (None, None, Vec::new());
     for line in stored.lines() {
         let (kind, hex) = line.split_once(' ').ok_or("short line")?;
@@ -43,6 +51,11 @@ fn older_store(target: &Path, stored: &str) -> TestResult<vb_core::WorkflowDiges
             "inputs" => inputs = Some(postcard::from_bytes::<RunInputsRecord>(&bytes)?),
             "event" => events.push(today(postcard::from_bytes(&bytes)?)?),
             _ => return Err("unknown line".into()),
+        }
+    }
+    for event in &mut events {
+        if let JournalEvent::RunAdmissionBudget { budget, .. } = event {
+            change(budget);
         }
     }
     let artifact = artifact.ok_or("no artifact")?;
@@ -172,5 +185,74 @@ fn an_older_run_whose_lane_writes_a_slot_of_its_parent_is_refused_with_the_reaso
     )?;
     try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
     try_assert_eq!(runtime.occupancy(), Default::default())?;
+    Ok(())
+}
+
+fn recorded(events: &[JournalEvent]) -> TestResult<vb_core::AggregateResourceBudget> {
+    events
+        .iter()
+        .find_map(|event| match event {
+            JournalEvent::RunAdmissionBudget { budget, .. } => Some(*budget),
+            _ => None,
+        })
+        .ok_or_else(|| "missing admission".into())
+}
+
+#[test]
+fn restart_preserves_the_old_envelope_but_a_new_run_reserves_retries() -> TestResult {
+    let directory = tempfile::tempdir()?;
+    older_store(directory.path(), REPEAT)?;
+    let (journal, mut runtime) = open(directory.path())?;
+    let before = journal.events_for_run_full(RUN)?;
+    let old = recorded(&before)?;
+    try_assert_eq!(old.max_trace_events, 90_004)?;
+    try_assert_eq!(old.max_journal_bytes_total, 94_376_034_304)?;
+    try_assert_eq!(old.max_transitions, 360_016)?;
+    runtime.recover_stored_run(RUN)?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
+    let workflow = runtime.inspect_run_state(RUN)?.workflow.clone();
+    let required = vb_core::AggregateResourceBudget::from_workflow(&workflow)?;
+    let run = vb_core::RunId::new(32);
+    runtime.submit_direct_with_inputs_grants_and_contracts(
+        run,
+        workflow,
+        Box::new([]),
+        vb_core::CapabilitySet::empty(),
+        Box::from([contract()?]),
+    )?;
+    runtime.tick_all()?;
+    let fresh = recorded(&journal.events_for_run_full(run)?)?;
+    try_assert_eq!(fresh, required)?;
+    ensure!(fresh.max_trace_events > old.max_trace_events)?;
+    ensure!(fresh.max_journal_bytes_total > old.max_journal_bytes_total)?;
+    Ok(())
+}
+
+#[test]
+fn restart_rejects_partial_or_inconsistent_pre_retry_envelopes() -> TestResult {
+    type Change = fn(&mut vb_core::AggregateResourceBudget);
+    let changes: [Change; 7] = [
+        |b| b.max_trace_events = 90_003,
+        |b| b.max_trace_events = 90_005,
+        |b| b.max_journal_bytes_total = 94_376_034_303,
+        |b| b.max_journal_bytes_total = 94_376_034_305,
+        |b| b.max_transitions = 360_015,
+        |b| b.max_journal_batch_bytes = 1_048_575,
+        |b| b.max_cost_units = 3,
+    ];
+    for change in changes {
+        let directory = tempfile::tempdir()?;
+        older_store_with(directory.path(), REPEAT, change)?;
+        let (journal, mut runtime) = open(directory.path())?;
+        let before = journal.events_for_run_full(RUN)?;
+        try_assert_eq!(
+            runtime.recover_stored_run(RUN),
+            Err(RuntimeError::RecoveryCannotResume {
+                reason: "admission_budget_insufficient".into(),
+            })
+        )?;
+        try_assert_eq!(runtime.global_cost_usage(), 0)?;
+        try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
+    }
     Ok(())
 }
