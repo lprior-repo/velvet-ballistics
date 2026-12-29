@@ -235,7 +235,14 @@ impl ResumableRecoveryProduct {
         .with_recovered_issued(self.recovered_issued)
         .with_recovered_fencing_token(self.recovered_fencing_token)
         .with_run_attempt(self.run_attempt);
-        match self.retry_checkpoint {
+        Self::attach_retry_checkpoint(command, self.retry_checkpoint)
+    }
+
+    fn attach_retry_checkpoint(
+        command: crate::shard::types::RecoverRunCommand,
+        retry_checkpoint: Option<crate::run_checkpoint::RunCheckpointV1>,
+    ) -> crate::shard::types::RecoverRunCommand {
+        match retry_checkpoint {
             Some(checkpoint) => command.with_retry_checkpoint(checkpoint),
             None => command,
         }
