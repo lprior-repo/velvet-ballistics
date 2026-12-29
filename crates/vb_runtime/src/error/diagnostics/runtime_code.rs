@@ -32,10 +32,8 @@ impl RuntimeError {
             | Self::AdmissionDigestMismatch { .. } => {
                 Some(Self::ADMISSION_DURABILITY_ERROR_RUNTIME_CODE)
             }
-            Self::Core { source } => match source.as_ref() {
-                vb_core::errors::CoreError::QueueFull => Some(Self::QUEUE_FULL_RUNTIME_CODE),
-                _ => Some(Self::STORAGE_ERROR_RUNTIME_CODE),
-            },
+            Self::Core { source } => source.runtime_code(),
+            Self::Recovery { .. } => None,
             _ => None,
         }
     }

@@ -74,11 +74,8 @@ impl RuntimeError {
             Self::StorageJournalAppend { .. } => Some(Self::STORAGE_JOURNAL_APPEND_FAILED_CODE),
             Self::RollbackFailed { .. } => Some(Self::ROLLBACK_FAILED_CODE),
             Self::UnsupportedAsyncStrictAck => Some(Self::UNSUPPORTED_ASYNC_STRICT_ACK_CODE),
-            Self::Core { source } => Some(match source.as_ref() {
-                vb_core::errors::CoreError::QueueFull => Self::QUEUE_FULL_CODE,
-                _ => Self::STORAGE_JOURNAL_APPEND_FAILED_CODE,
-            }),
-            Self::Recovery { .. } => Some(Self::STORAGE_JOURNAL_APPEND_FAILED_CODE),
+            Self::Core { source } => Some(source.diagnostic_code()),
+            Self::Recovery { .. } => Some(vb_core::errors::CoreError::INTERNAL_INVARIANT_CODE),
             _ => None,
         }
     }

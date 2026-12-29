@@ -8,6 +8,34 @@ use vb_core::DiagnosticCode;
 mod proptest_vb_edvbj_diagnostic_code;
 
 #[test]
+fn wrapped_core_errors_keep_their_own_codes() {
+    let error = RuntimeError::from(vb_core::errors::CoreError::DivisionByZero);
+    assert_eq!(
+        error.diagnostic_code(),
+        vb_core::errors::CoreError::DIVISION_BY_ZERO_CODE
+    );
+    assert_eq!(error.runtime_code(), None);
+
+    let error = RuntimeError::from(vb_core::errors::CoreError::QueueFull);
+    assert_eq!(
+        error.diagnostic_code(),
+        vb_core::errors::CoreError::QUEUE_FULL_CODE
+    );
+    assert_eq!(error.runtime_code(), Some("QUEUE_FULL"));
+}
+
+#[test]
+fn recovery_errors_are_not_reported_as_storage_failures() {
+    let error = RuntimeError::Recovery {
+        error: "replay rejected".into(),
+    };
+    assert_eq!(
+        error.diagnostic_code(),
+        vb_core::errors::CoreError::INTERNAL_INVARIANT_CODE
+    );
+    assert_eq!(error.runtime_code(), None);
+}
+#[test]
 fn admission_durability_error_variants_are_exhaustive() {
     let admission_error = RuntimeError::AdmissionHeaderPersistenceFailed {
         source: Arc::new(vb_storage::JournalError::QueueFull),

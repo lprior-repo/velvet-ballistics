@@ -11,6 +11,10 @@ pub(crate) struct DotGraph {
     pub dot: String,
 }
 
+pub(crate) fn escape_dot_label(label: &str) -> String {
+    label.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
 pub(crate) fn generate_dot(workflow: &CompiledWorkflow) -> DotGraph {
     let node_count = usize::from(workflow.node_count());
     let mut dot_lines: Vec<String> = Vec::new();
@@ -32,7 +36,7 @@ pub(crate) fn generate_dot(workflow: &CompiledWorkflow) -> DotGraph {
                 format!("{i}: {kind_label}")
             }
         };
-        let escaped = label.replace('"', "\\\"");
+        let escaped = escape_dot_label(&label);
         dot_lines.push(format!("    node_{i} [label=\"{escaped}\"];"));
     }
 
@@ -53,7 +57,7 @@ pub(crate) fn generate_dot(workflow: &CompiledWorkflow) -> DotGraph {
             let edge_decl = if label.is_empty() {
                 format!("    node_{from} -> node_{to};")
             } else {
-                let escaped = label.replace('"', "\\\"");
+                let escaped = escape_dot_label(label);
                 format!("    node_{from} -> node_{to} [label=\"{escaped}\"];")
             };
             dot_lines.push(edge_decl);

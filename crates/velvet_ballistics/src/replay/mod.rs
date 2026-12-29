@@ -193,16 +193,42 @@ pub(crate) fn write_locked_read_surface(
                 "{command} run {run_id}: storage is held by an active writer; public CLI surface is available"
             );
             write_vb_kyyf_trace(command, run_id, 0);
-            ExitCode::SUCCESS
+            CliExitCode::ValidationFailed.into()
         }
-        OutputFormat::Yaml | OutputFormat::Postcard => json_out_exit(
-            &serde_json::json!({
+        OutputFormat::Yaml | OutputFormat::Postcard => {
+            let payload = serde_json::json!({
                 "run_id": run_id,
                 "command": command,
                 "status": "writer_lock_held",
                 "surface": "available"
-            }),
-            output,
-        ),
+            });
+            if let Err(error) = crate::output::json_out(&payload, output) {
+                return crate::output::output_error_exit(&error);
+            }
+            CliExitCode::ValidationFailed.into()
+        }
+    }
+}
+
+#[cfg(test)]
+mod locked_read_tests {
+    use super::write_locked_read_surface;
+    use crate::args::types::OutputFormat;
+    use crate::exit_code::CliExitCode;
+
+    #[test]
+    fn locked_read_text_is_nonzero() {
+        assert_eq!(
+            write_locked_read_surface("events", "7", OutputFormat::Text),
+            CliExitCode::ValidationFailed.into()
+        );
+    }
+
+    #[test]
+    fn locked_read_machine_output_is_nonzero() {
+        assert_eq!(
+            write_locked_read_surface("events", "7", OutputFormat::Yaml),
+            CliExitCode::ValidationFailed.into()
+        );
     }
 }

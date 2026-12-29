@@ -1,6 +1,9 @@
 #![forbid(unsafe_code)]
 
 mod dot;
+#[cfg(test)]
+#[path = "dot/tests.rs"]
+mod dot_tests;
 mod helpers;
 mod simulate;
 

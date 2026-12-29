@@ -41,7 +41,7 @@ fn temp_journal() -> TestResult<(tempfile::TempDir, FjallJournal)> {
 }
 
 #[test]
-fn replay_explain_prints_snapshot_boundary_then_journal_tail() -> TestResult {
+fn replay_explain_returns_journal_entries_in_order() -> TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = make_run_id(42);
     create_run_header(&journal, run)?;
@@ -81,22 +81,12 @@ fn replay_explain_prints_snapshot_boundary_then_journal_tail() -> TestResult {
             let run_timeline = runs
                 .first()
                 .ok_or("timeline must contain at least one run")?;
-            let boundary_seq = run_timeline
-                .snapshot_boundary
-                .as_ref()
-                .ok_or("run timeline must have snapshot_boundary marker")?
-                .seq;
             let first_entry_seq = run_timeline
                 .entries
                 .first()
                 .ok_or("run timeline must have journal tail entries")?
                 .seq;
-            ensure!(
-                boundary_seq <= first_entry_seq,
-                "snapshot boundary ({}) must be at or before first tail entry ({})",
-                boundary_seq,
-                first_entry_seq
-            )?;
+            try_assert_eq!(first_entry_seq, 0, "first journal entry must be preserved")?;
         }
         ReplayTimeline::Empty => {
             return Err("expected non-empty ReplayTimeline::Valid, got Empty"

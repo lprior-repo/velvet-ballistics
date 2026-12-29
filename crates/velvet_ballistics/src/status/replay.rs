@@ -1,7 +1,7 @@
 use vb_core::ids::RunId;
 use vb_storage::{FjallJournal, JournalEvent};
 
-use super::{ReplayExplainEntry, ReplayTimeline, RunReplayTimeline, SnapshotBoundary, StatusError};
+use super::{ReplayExplainEntry, ReplayTimeline, RunReplayTimeline, StatusError};
 
 pub fn replay_explain(journal: &FjallJournal) -> Result<ReplayTimeline, StatusError> {
     let headers = journal
@@ -55,25 +55,8 @@ pub fn replay_explain_for_run(
 }
 
 fn build_run_timeline(run_id: RunId, events: &[JournalEvent]) -> RunReplayTimeline {
-    let mut entries = Vec::new();
-    let mut snapshot_boundary: Option<SnapshotBoundary> = None;
-
-    for event in events {
-        let entry = build_explain_entry(event);
-        if snapshot_boundary.is_none() {
-            snapshot_boundary = Some(SnapshotBoundary {
-                seq: entry.seq,
-                run_id,
-            });
-        }
-        entries.push(entry);
-    }
-
-    RunReplayTimeline {
-        run_id,
-        snapshot_boundary,
-        entries,
-    }
+    let entries = events.iter().map(build_explain_entry).collect();
+    RunReplayTimeline { run_id, entries }
 }
 
 fn build_explain_entry(event: &JournalEvent) -> ReplayExplainEntry {
