@@ -10,7 +10,13 @@ fn authorize_recovered_decision(
     requester: &ApproverId,
     record: &GateOutcomeRecord,
 ) -> Result<(), GateError> {
-    let decision = record.decision.ok_or(GateError::InvalidRecord)?;
+    let Some(decision) = record.decision else {
+        return if record.outcome == GateOutcome::Escalated {
+            Ok(())
+        } else {
+            Err(GateError::InvalidRecord)
+        };
+    };
     super::recovery_authorization::authorize_recovered(decision, AuthorizationInput {
         high_risk: matches!(gate.risk, RiskClass::High),
         separation_distinct: matches!(
