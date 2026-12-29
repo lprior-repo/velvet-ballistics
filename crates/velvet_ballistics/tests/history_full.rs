@@ -88,6 +88,7 @@ fn history_full_is_visible_over_socket_and_after_closing_the_server() -> TestRes
     let mut runtime = exhaust(&db)?;
     inspect_socket(&dir.path().join("server.sock"), &mut runtime)?;
     drop(runtime);
+    check_redrive_refusal(&db)?;
     for args in [vec!["inspect", "5"], vec!["inspect", "5", "--emit", "yaml"]] {
         let output = Command::new(CLI).args(args).arg("--db").arg(&db).output()?;
         check_condition!(output.status.success(), "{output:?}");
@@ -97,5 +98,26 @@ fn history_full_is_visible_over_socket_and_after_closing_the_server() -> TestRes
             "{text}"
         );
     }
+    Ok(())
+}
+
+fn check_redrive_refusal(db: &Path) -> TestResult {
+    let before = FjallJournal::open(db, None)?.events_for_run_full(RUN)?;
+    check_condition!(matches!(
+        before.last(),
+        Some(vb_storage::JournalEvent::RunFailedEvent { .. })
+    ));
+    let output = Command::new(CLI)
+        .args(["retry", "5", "--step", "0", "--db"])
+        .arg(db)
+        .output()?;
+    check_condition!(!output.status.success(), "{output:?}");
+    let text = String::from_utf8(output.stderr)?;
+    check_condition!(
+        text.contains("history full") && text.contains("--from-start"),
+        "{text}"
+    );
+    let after = FjallJournal::open(db, None)?.events_for_run_full(RUN)?;
+    check_condition!(before == after, "redrive refusal changed history");
     Ok(())
 }
