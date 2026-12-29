@@ -279,7 +279,7 @@
     }
 
     #[test]
-    fn zero_division_operand_matrix() -> ExprResult<()> {
+    fn zero_division_operand_matrix() -> TestCaseResult {
         // Kani 0.69 checks intermediate NaNs before finite() can reject
         // them. Exercise all signed zeros, including mixed-type promotion.
         let zero = [
@@ -292,9 +292,9 @@
                 let result = eval_binary_op(BinaryOp::Div, left, right);
                 match (left, right) {
                     (SlotValue::I64(_), SlotValue::I64(_)) => {
-                        assert!(matches!(result, Err(ExprError::DivisionByZero)));
+                        prop_assert!(matches!(result, Err(ExprError::DivisionByZero)));
                     }
-                    _ => assert!(matches!(result, Err(ExprError::NonFiniteFloat))),
+                    _ => prop_assert!(matches!(result, Err(ExprError::NonFiniteFloat))),
                 }
             }
         }
