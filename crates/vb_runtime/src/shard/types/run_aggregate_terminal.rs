@@ -30,6 +30,17 @@ impl RunAggregate {
         let _removed = self.terminal_runs.shift_remove(&run);
     }
 
+    pub(super) fn terminal_position(&self, run: RunId) -> Option<usize> {
+        self.terminal_runs.get_index_of(&run)
+    }
+
+    // Recovery holds the shard exclusively. Removing this run freed its slot;
+    // putting it at the back instead would change which terminal id expires next.
+    pub(super) fn restore_terminal_position(&mut self, run: RunId, position: usize) {
+        let at = position.min(self.terminal_runs.len());
+        let _restored = self.terminal_runs.shift_insert(at, run);
+    }
+
     pub(crate) fn reserve_terminal_insert_slot(
         &mut self,
         run: RunId,

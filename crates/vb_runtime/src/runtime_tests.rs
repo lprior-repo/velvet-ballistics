@@ -135,6 +135,7 @@ pub(crate) mod scenarios {
     mod delayed_retry_model {
         use super::*;
         include!("runtime_tests/delayed_retry_model.rs");
+        include!("runtime_tests/terminal_retry_rejection.rs");
     }
 
     mod checkpoint_differential {
