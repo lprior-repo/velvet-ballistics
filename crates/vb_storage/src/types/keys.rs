@@ -103,6 +103,10 @@ pub enum StorageKey {
         run: RunId,
         seq: EventSeq,
     },
+    RunCheckpoint {
+        run: RunId,
+        seq: EventSeq,
+    },
     Blob {
         digest: [u8; crate::constants::DIGEST_BYTES],
     },

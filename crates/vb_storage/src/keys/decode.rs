@@ -8,8 +8,8 @@ use crate::{
     constants::{
         DIGEST_KEY_BYTES, INDEX_ACTION_KEY_BYTES, INDEX_STATUS_KEY_BYTES, INDEX_WORKFLOW_KEY_BYTES,
         JOURNAL_KEY_BYTES, PREFIX_BLOB, PREFIX_COMPILED_IR, PREFIX_INDEX_ACTION,
-        PREFIX_INDEX_STATUS, PREFIX_INDEX_WORKFLOW, PREFIX_RUN_EVENT, PREFIX_RUN_HEADER,
-        PREFIX_RUN_SNAPSHOT, PREFIX_WORKFLOW_SOURCE, RUN_ONLY_KEY_BYTES,
+        PREFIX_INDEX_STATUS, PREFIX_INDEX_WORKFLOW, PREFIX_RUN_CHECKPOINT, PREFIX_RUN_EVENT,
+        PREFIX_RUN_HEADER, PREFIX_RUN_SNAPSHOT, PREFIX_WORKFLOW_SOURCE, RUN_ONLY_KEY_BYTES,
     },
     error::KeyDecodeError,
     types::{EventSeq, IndexStatusState, StorageKey},
@@ -23,6 +23,7 @@ pub enum KeyPrefix {
     RunHeader,
     RunEvent,
     RunSnapshot,
+    RunCheckpoint,
     Blob,
     IndexStatus,
     IndexWorkflow,
@@ -38,6 +39,7 @@ impl KeyPrefix {
             Self::RunHeader => PREFIX_RUN_HEADER,
             Self::RunEvent => PREFIX_RUN_EVENT,
             Self::RunSnapshot => PREFIX_RUN_SNAPSHOT,
+            Self::RunCheckpoint => PREFIX_RUN_CHECKPOINT,
             Self::Blob => PREFIX_BLOB,
             Self::IndexStatus => PREFIX_INDEX_STATUS,
             Self::IndexWorkflow => PREFIX_INDEX_WORKFLOW,
@@ -51,6 +53,7 @@ impl KeyPrefix {
             Self::WorkflowSource | Self::CompiledIr | Self::Blob => DIGEST_KEY_BYTES,
             Self::RunHeader => RUN_ONLY_KEY_BYTES,
             Self::RunEvent | Self::RunSnapshot => JOURNAL_KEY_BYTES,
+            Self::RunCheckpoint => JOURNAL_KEY_BYTES,
             Self::IndexStatus => INDEX_STATUS_KEY_BYTES,
             Self::IndexWorkflow => INDEX_WORKFLOW_KEY_BYTES,
             Self::IndexAction => INDEX_ACTION_KEY_BYTES,
@@ -73,6 +76,7 @@ pub fn try_key_prefix(bytes: &[u8]) -> Result<KeyPrefix, KeyDecodeError> {
         PREFIX_RUN_HEADER => Ok(KeyPrefix::RunHeader),
         PREFIX_RUN_EVENT => Ok(KeyPrefix::RunEvent),
         PREFIX_RUN_SNAPSHOT => Ok(KeyPrefix::RunSnapshot),
+        PREFIX_RUN_CHECKPOINT => Ok(KeyPrefix::RunCheckpoint),
         PREFIX_BLOB => Ok(KeyPrefix::Blob),
         PREFIX_INDEX_STATUS => Ok(KeyPrefix::IndexStatus),
         PREFIX_INDEX_WORKFLOW => Ok(KeyPrefix::IndexWorkflow),
@@ -149,7 +153,7 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
                 run: RunId::new(run_val),
             })
         }
-        KeyPrefix::RunEvent | KeyPrefix::RunSnapshot => {
+        KeyPrefix::RunEvent | KeyPrefix::RunSnapshot | KeyPrefix::RunCheckpoint => {
             let run_val = u64::from_be_bytes(key_array::<8>(bytes, prefix, 1..9)?);
             if !super::key_guard::usable_run(run_val) {
                 return Err(KeyDecodeError::InvalidRunId);
@@ -162,7 +166,8 @@ pub fn decode_storage_key(bytes: &[u8]) -> Result<StorageKey, KeyDecodeError> {
             let seq = EventSeq::new(seq_val);
             match prefix {
                 KeyPrefix::RunEvent => Ok(StorageKey::RunEvent { run, seq }),
-                _ => Ok(StorageKey::RunSnapshot { run, seq }),
+                KeyPrefix::RunSnapshot => Ok(StorageKey::RunSnapshot { run, seq }),
+                _ => Ok(StorageKey::RunCheckpoint { run, seq }),
             }
         }
         KeyPrefix::IndexStatus => {

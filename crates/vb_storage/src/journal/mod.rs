@@ -12,6 +12,7 @@ pub(crate) mod batch;
 mod emergency_deny;
 pub use self::emergency_deny::EmergencyDenyState;
 pub(crate) use self::emergency_deny::{EMERGENCY_DENY_ACTIVE_MARKER, EMERGENCY_DENY_KEY};
+pub mod checkpoints;
 pub mod incident;
 pub(crate) mod injection;
 pub(crate) mod internal;
@@ -23,6 +24,8 @@ pub mod startup_discovery;
 
 #[cfg(test)]
 mod append_place_tests;
+#[cfg(test)]
+mod checkpoints_tests;
 #[cfg(test)]
 mod emergency_deny_tests;
 #[cfg(test)]

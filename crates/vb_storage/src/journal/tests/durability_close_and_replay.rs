@@ -128,6 +128,7 @@ fn all_declared_keyspaces_are_iterable_after_open() -> crate::test_assertions::T
     check_condition!(journal.run_header.iter().next().is_none());
     check_condition!(journal.events.iter().next().is_none());
     check_condition!(journal.run_snapshot.iter().next().is_none());
+    check_condition!(journal.run_checkpoint.iter().next().is_none());
     check_condition!(journal.blob.iter().next().is_none());
     check_condition!(journal.index_status.iter().next().is_none());
     check_condition!(journal.index_workflow.iter().next().is_none());

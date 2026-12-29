@@ -298,6 +298,7 @@ fn declared_keyspaces_match_the_exact_contract_and_open() -> crate::test_asserti
             "run_header",
             "run_event",
             "run_snapshot",
+            "run_checkpoint",
             "blob",
             "index_status",
             "index_workflow",

@@ -9,8 +9,8 @@ use crate::{
     constants::{
         DIGEST_KEY_BYTES, INDEX_ACTION_KEY_BYTES, INDEX_STATUS_KEY_BYTES, INDEX_WORKFLOW_KEY_BYTES,
         JOURNAL_KEY_BYTES, PREFIX_BLOB, PREFIX_COMPILED_IR, PREFIX_INDEX_ACTION,
-        PREFIX_INDEX_STATUS, PREFIX_INDEX_WORKFLOW, PREFIX_RUN_HEADER, PREFIX_RUN_SNAPSHOT,
-        PREFIX_WORKFLOW_SOURCE, RUN_ONLY_KEY_BYTES,
+        PREFIX_INDEX_STATUS, PREFIX_INDEX_WORKFLOW, PREFIX_RUN_CHECKPOINT, PREFIX_RUN_HEADER,
+        PREFIX_RUN_SNAPSHOT, PREFIX_WORKFLOW_SOURCE, RUN_ONLY_KEY_BYTES,
     },
     types::{EventSeq, StorageKey},
 };
@@ -47,6 +47,13 @@ pub fn run_snapshot_key(
     seq: EventSeq,
 ) -> Result<[u8; JOURNAL_KEY_BYTES], JournalError> {
     sequenced_run_key(PREFIX_RUN_SNAPSHOT, run, seq)
+}
+
+pub fn run_checkpoint_key(
+    run: RunId,
+    seq: EventSeq,
+) -> Result<[u8; JOURNAL_KEY_BYTES], JournalError> {
+    sequenced_run_key(PREFIX_RUN_CHECKPOINT, run, seq)
 }
 
 pub fn blob_key(
@@ -124,6 +131,9 @@ pub fn encode_key_into(key: &StorageKey, out: &mut Vec<u8>) -> Result<(), Journa
         }
         StorageKey::RunSnapshot { run, seq } => {
             out.extend_from_slice(&run_snapshot_key(*run, *seq)?);
+        }
+        StorageKey::RunCheckpoint { run, seq } => {
+            out.extend_from_slice(&run_checkpoint_key(*run, *seq)?);
         }
         StorageKey::Blob { digest } => {
             out.extend_from_slice(&blob_key(*digest)?);

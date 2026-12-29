@@ -33,6 +33,7 @@ pub struct FjallJournal {
     pub(crate) run_inputs: fjall::Keyspace,
     pub(crate) events: fjall::Keyspace,
     pub(crate) run_snapshot: fjall::Keyspace,
+    pub(crate) run_checkpoint: fjall::Keyspace,
     pub(crate) blob: fjall::Keyspace,
     pub(crate) index_status: fjall::Keyspace,
     pub(crate) index_workflow: fjall::Keyspace,
@@ -71,6 +72,7 @@ impl FjallJournal {
         let _ = self.run_inputs.contains_key(empty_key)?;
         let _ = self.events.contains_key(empty_key)?;
         let _ = self.run_snapshot.contains_key(empty_key)?;
+        let _ = self.run_checkpoint.contains_key(empty_key)?;
         let _ = self.blob.contains_key(empty_key)?;
         let _ = self.index_status.contains_key(empty_key)?;
         let _ = self.index_workflow.contains_key(empty_key)?;
@@ -124,8 +126,9 @@ mod keyspace_tests {
     use super::*;
     use crate::constants::{
         KEYSPACE_ARTIFACT_ACCEPTANCE, KEYSPACE_BLOB, KEYSPACE_COMPILED_IR, KEYSPACE_EMERGENCY_DENY,
-        KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS, KEYSPACE_INDEX_WORKFLOW, KEYSPACE_RUN_EVENT,
-        KEYSPACE_RUN_HEADER, KEYSPACE_RUN_INPUTS, KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
+        KEYSPACE_INDEX_ACTION, KEYSPACE_INDEX_STATUS, KEYSPACE_INDEX_WORKFLOW,
+        KEYSPACE_RUN_CHECKPOINT, KEYSPACE_RUN_EVENT, KEYSPACE_RUN_HEADER, KEYSPACE_RUN_INPUTS,
+        KEYSPACE_RUN_SNAPSHOT, KEYSPACE_WORKFLOW_SOURCE,
     };
     use crate::types::{KeyspaceProfile, keyspace_options_for};
     use tempfile::Builder;
@@ -149,6 +152,7 @@ mod keyspace_tests {
             (KEYSPACE_RUN_INPUTS, KeyspaceProfile::Cold),
             (KEYSPACE_RUN_EVENT, KeyspaceProfile::Hot),
             (KEYSPACE_RUN_SNAPSHOT, KeyspaceProfile::Cold),
+            (KEYSPACE_RUN_CHECKPOINT, KeyspaceProfile::Cold),
             (KEYSPACE_BLOB, KeyspaceProfile::Blob),
             (KEYSPACE_INDEX_STATUS, KeyspaceProfile::Hot),
             (KEYSPACE_INDEX_WORKFLOW, KeyspaceProfile::Hot),

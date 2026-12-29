@@ -446,9 +446,9 @@ fn readonly_journal_is_debug() {
 }
 
 #[test]
-fn readonly_journal_declared_keyspaces_returns_twelve() {
+fn readonly_journal_declared_keyspaces_returns_thirteen() {
     let spaces = ReadOnlyJournal::declared_keyspaces();
-    assert_eq!(spaces.len(), 12);
+    assert_eq!(spaces.len(), 13);
     for &name in &spaces {
         assert!(!name.is_empty(), "keyspace name must not be empty");
     }
