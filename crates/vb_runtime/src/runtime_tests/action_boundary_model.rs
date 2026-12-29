@@ -39,7 +39,11 @@ impl RuntimeJournal for Journal {
     }
 
     fn append_sequenced_batch(&self, events: &[E], seq: EventSeq) -> RuntimeResult<()> {
-        assert!(events.iter().all(|event| event.run_id() == RUN));
+        if !events.iter().all(|event| event.run_id() == RUN) {
+            return Err(RuntimeError::UnsupportedOperation {
+                operation: "unexpected_action_run",
+            });
+        }
         let failure_with_checkpoint = match events {
             [
                 E::ActionFailed {
@@ -195,7 +199,7 @@ fn replay<'a>(path: &'a str, model: &BTreeMap<&str, &str>, seen: &mut BTreeSet<&
         action_then_finish_workflow().ok_or("workflow")?,
     )?;
     for (index, op) in path.bytes().enumerate() {
-        let prefix = &path[..=index];
+        let prefix = path.get(..=index).ok_or("invalid action prefix boundary")?;
         let before = active_frame(&runtime, RUN);
         let old = runtime.lookup_pending_action_ticket(RUN, 0);
         let start = {
@@ -245,32 +249,35 @@ fn replay<'a>(path: &'a str, model: &BTreeMap<&str, &str>, seen: &mut BTreeSet<&
             _ => return Err(prefix.to_owned().into()),
         };
         let active = counters.runs_completed + counters.runs_failed == 0;
-        assert_eq!(
+        check_assert_eq!(
             shard.runtime_state_get(RUN),
             active.then_some(RuntimeState::Resumable),
             "{prefix}"
         );
-        assert_eq!(shard.run_state_contains(RUN), active, "{prefix}");
+        check_assert_eq!(shard.run_state_contains(RUN), active, "{prefix}");
         let fenced = !shard.fencing_tokens.accepts(RUN, u64::MAX);
         if index > 0 && !matches!(op, b'S' | b'Y') {
-            assert_eq!(ticket, old, "{prefix}");
-            assert_eq!(active_frame(&runtime, RUN), before, "{prefix}");
+            check_assert_eq!(ticket, old, "{prefix}");
+            check_assert_eq!(active_frame(&runtime, RUN), before, "{prefix}");
         }
         let history = journal.history.lock().map_err(|_| "history lock")?;
-        assert!(!history.refuse);
+        check_condition!(!history.refuse);
         if prefix.ends_with("Fx") {
-            assert_eq!(journal.inner.snapshot()?, durable, "{prefix}");
-            assert_eq!(history.refused_row, Some('K'), "{prefix}");
+            check_assert_eq!(journal.inner.snapshot()?, durable, "{prefix}");
+            check_assert_eq!(history.refused_row, Some('K'), "{prefix}");
         }
         let actual = format!(
             "{result}|{}|{}|{trace}|{phase}|{}|{queued}|{}|{}",
             history.offered,
-            &history.accepted[start..],
+            history
+                .accepted
+                .get(start..)
+                .ok_or("invalid accepted history boundary")?,
             u8::from(ticket.is_some()),
             u8::from(fenced),
             history.accepted
         );
-        assert_eq!(
+        check_assert_eq!(
             model.get(prefix).copied(),
             Some(actual.as_str()),
             "{prefix}"
@@ -285,13 +292,13 @@ fn action_boundary_model_replays_tlc_effects() -> Check {
     let mut model = BTreeMap::new();
     for row in include_str!("../../tests/fixtures/action_boundary.txt").lines() {
         let (path, outcome) = row.split_once('|').ok_or(row)?;
-        assert!(path.is_ascii() && model.insert(path, outcome).is_none());
+        check_condition!(path.is_ascii() && model.insert(path, outcome).is_none());
     }
     let mut seen = BTreeSet::new();
     for path in model.keys().filter(|path| path.ends_with('Y')) {
         replay(path, &model, &mut seen)?;
     }
-    assert_eq!(seen.len(), model.len());
-    assert_eq!(model.keys().filter(|path| path.ends_with('Y')).count(), 114);
+    check_assert_eq!(seen.len(), model.len());
+    check_assert_eq!(model.keys().filter(|path| path.ends_with('Y')).count(), 114);
     Ok(())
 }
