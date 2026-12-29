@@ -118,7 +118,7 @@ pub(super) fn startup_contract() -> TestResult<ActionContract> {
     })
 }
 
-fn seed_startup_run(
+pub(super) fn seed_startup_run(
     service: &IpcJournalService,
     run: RunId,
     pending: bool,
