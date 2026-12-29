@@ -328,7 +328,47 @@ impl Replay {
             path: path.to_owned(),
         };
         replay.approach()?;
+        if checkpoint == "history" {
+            replay.fill_history()?;
+        } else if checkpoint == "state" {
+            // Dispatch with valid authority, then present capture with another run's admission.
+            let state = replay
+                .shard
+                .run_state_get_mut(run)
+                .ok_or_else(|| TestCaseError::fail("missing live run"))?;
+            state.admission = Some(crate::admission::RunAdmission::new(
+                state.workflow.digest(),
+                RunId::new(1),
+                crate::shard::tests::test_fixtures::contract_capability_for(ACTION),
+                vb_core::RuntimePolicy::Relaxed,
+            ));
+        }
         Ok(replay)
+    }
+
+    // Keep the full Fjall reader's contiguous prefix. A seeded cursor alone
+    // would leave a gap between the dispatch and the terminal batch.
+    fn fill_history(&mut self) -> Case {
+        let run = self.run;
+        let mut next = self.shard.journal_sequence_for(run).get();
+        // Leave space for the complete drive evidence and failure, but not a new drive.
+        let held = vb_storage::MAX_RUN_EVENTS - 20;
+        while next < held {
+            let end = (next + 4096).min(held);
+            let rows: Vec<_> = (next..end)
+                .map(|seq| JournalEvent::StepStarted {
+                    run,
+                    seq: EventSeq::new(seq),
+                    step: StepIdx::ZERO,
+                    attempt: 1,
+                })
+                .collect();
+            self.db.append_strict_batch(&rows)?;
+            next = end;
+        }
+        self.shard.seed_journal_sequence(run, EventSeq::new(held))?;
+        prop_assert!(!self.shard.history_has_room(run));
+        Ok(())
     }
 
     fn approach(&mut self) -> Case {
@@ -713,6 +753,6 @@ fn terminal_commit_replays_tlc_commits() -> TestCaseResult {
             Ok(())
         },
     )?;
-    prop_assert_eq!((commits, mints), (90, 3));
+    prop_assert_eq!((commits, mints), (142, 3));
     Ok(())
 }
