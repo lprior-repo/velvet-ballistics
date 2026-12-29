@@ -34,7 +34,7 @@ fn cli_status_jsonl_succeeds() {
 }
 
 #[test]
-fn cli_system_status_legacy_json_flag_reports_degraded_text_when_no_backend_is_attached() {
+fn cli_system_status_rejects_legacy_json() {
     let output = run_cli(&[
         std::ffi::OsStr::new("system"),
         std::ffi::OsStr::new("status"),
@@ -49,7 +49,32 @@ fn cli_system_status_legacy_json_flag_reports_degraded_text_when_no_backend_is_a
         None => return,
     };
 
-    assert_cli_success(&output, "system status legacy --json");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        first_stderr_line(&output),
+        "invalid argument: --json and --jsonl are unsupported; use --emit text|yaml|postcard"
+    );
+}
+
+#[test]
+fn cli_system_status_emit_text_reports_degraded_no_backend() {
+    let output = run_cli(&[
+        std::ffi::OsStr::new("system"),
+        std::ffi::OsStr::new("status"),
+        std::ffi::OsStr::new("--profile"),
+        std::ffi::OsStr::new("quick"),
+        std::ffi::OsStr::new("--server"),
+        std::ffi::OsStr::new("none"),
+        std::ffi::OsStr::new("--emit"),
+        std::ffi::OsStr::new("text"),
+    ]);
+    let output = match output {
+        Some(output) => output,
+        None => return,
+    };
+
+    assert_cli_success(&output, "system status --emit text");
     assert_eq!(
         output_stderr(&output),
         "",
