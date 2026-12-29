@@ -159,10 +159,10 @@ mod recover_phases {
             Ok(())
         }
 
-        fn restore_and_resume_unowned_recovery(
+        fn restore_recovered_continuation(
             &mut self,
             mut command: RecoverRunCommand,
-        ) -> RuntimeResult<()> {
+        ) -> RuntimeResult<(Continuation, RunState)> {
             let verified = VerifiedWorkflow::load(self, &command)?;
             self.check_terminal_recovery(&command)?;
             let origin = verified.validate_authority(self, &command)?;
@@ -175,12 +175,20 @@ mod recover_phases {
                 &verified.workflow,
                 command.retry_checkpoint.is_some(),
             )?;
-            let next_seq = command.next_seq;
             let continuation = Continuation::take(&mut command, timer);
+            let state = verified.restore(self, command, origin, store)?;
+            Ok((continuation, state))
+        }
+
+        fn restore_and_resume_unowned_recovery(
+            &mut self,
+            command: RecoverRunCommand,
+        ) -> RuntimeResult<()> {
+            let next_seq = command.next_seq;
             let tenant = command.recovered_tenant;
             let issued = command.recovered_issued;
             let fencing_token = command.recovered_fencing_token;
-            let state = verified.restore(self, command, origin, store)?;
+            let (continuation, state) = self.restore_recovered_continuation(command)?;
             let attempt = state.run_attempt;
             self.admit_recovered_continuation(&continuation, state, tenant)?;
             self.publish_failed_ticket(continuation.boundary)?;
