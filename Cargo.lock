@@ -2036,6 +2036,7 @@ dependencies = [
  "tempfile",
  "thiserror",
  "vb_core",
+ "vb_storage",
  "vb_validate",
 ]
 

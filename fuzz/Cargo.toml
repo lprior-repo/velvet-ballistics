@@ -31,7 +31,7 @@ bytes = { version = "1", features = ["serde"] }
 tempfile = "3"
 arbitrary = { version = "1", features = ["derive"] }
 vb_core = { path = "../crates/vb_core" }
-vb_storage = { path = "../crates/vb_storage" }
+vb_storage = { path = "../crates/vb_storage", features = ["test-util"] }
 vb_runtime = { path = "../crates/vb_runtime" }
 vb_validate = { path = "../crates/vb_validate" }
 vb_compile = { path = "../crates/vb_compile", features = ["test-util"] }
