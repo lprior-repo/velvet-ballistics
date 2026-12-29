@@ -1874,6 +1874,11 @@ verus_registry:
     verus: verification/verus/boundary_range.rs
     production: crates/vb_runtime/src/recovery/full/boundary_range.rs
 
+  - id: PO-VERUS-192
+    description: "Pending recovery authority requires the row and ticket to belong to the expected run, a nonzero run attempt and an action attempt within 1 through capacity"
+    verus: verification/verus/pending_authority.rs
+    production: crates/vb_runtime/src/recovery/full/pending/pending_authority.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
