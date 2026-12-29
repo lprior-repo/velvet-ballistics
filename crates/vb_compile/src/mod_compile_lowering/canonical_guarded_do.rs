@@ -11,14 +11,16 @@ use vb_core::{CompiledNodeKind, ExprBranch, ExprIdx, SlotIdx, StepIdx};
 use vb_expr::expr_typecheck::ExprType;
 
 pub(super) fn lower_top_level_do(
-    step: &crate::StepAst,
+    control: &super::canonical_controls::PreparedControl,
     index: usize,
     id: StepIdx,
     next: Option<StepIdx>,
     scope: CanonicalScope<'_>,
     builder: &mut SlotCompiler,
 ) -> Result<Option<SlotIdx>, CompileErrors> {
+    let step = &control.step;
     let (action, input) = extract_do_fields(step, index)?;
+    let (action, input) = control.action_operands(index, action, input, scope, builder)?;
 
     if let Some(condition_expr) = &step.condition {
         let (expr_idx, inferred) = compile_canonical_expression(condition_expr, scope, builder)?;
@@ -27,10 +29,10 @@ pub(super) fn lower_top_level_do(
         let do_id = compute_next_step_id(id)?;
         emit_choose_node(id, expr_idx, do_id, next, builder);
 
-        return lower_canonical_do(do_id, index, action, input, next, scope, builder);
+        return lower_canonical_do(do_id, index, action, input, next, builder);
     }
 
-    lower_canonical_do(id, index, action, input, next, scope, builder)
+    lower_canonical_do(id, index, action, input, next, builder)
 }
 
 fn validate_condition_type(inferred: ExprType) -> Result<(), CompileErrors> {

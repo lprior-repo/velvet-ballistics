@@ -1,4 +1,3 @@
-
 fn reference_body(
     body: &[crate::StepAst],
     start: StepIdx,
@@ -36,7 +35,7 @@ fn reference_body(
             builder,
         )?;
         let success = control.next.ok_or_else(|| index_error(id.as_usize()))?;
-        if let Some(slot) = local.lower(&control.step, control.body, success, &names, builder)? {
+        if let Some(slot) = local.lower(&control, success, &names, builder)? {
             result = Some((slot, local.type_of(slot).unwrap_or(ExprType::Unknown)));
         }
         crate::mod_compile_lowering::part_02::canonical_controls::complete(&control, builder);

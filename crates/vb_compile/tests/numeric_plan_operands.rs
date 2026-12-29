@@ -101,3 +101,78 @@ fn wait_event_and_ask_read_distinct_value_and_timeout_initializers() -> Result<(
     }
     Ok(())
 }
+
+fn with_plan(step: &str) -> Result<CompiledWorkflow, String> {
+    let source = format!(
+        "version: velvet-ballistics/v1\nname: restart_action\nwhen: {{manual: {{}}}}\nsteps:\n  - id: invoke\n    {step}\n  - id: done\n    finish: {{result: '$step.invoke'}}\n"
+    );
+    compile_workflow(source.as_bytes()).map_err(|e| format!("{step}: {e:?}"))
+}
+
+fn assert_with_binding(workflow: &CompiledWorkflow, producer: u16) -> Result<(), String> {
+    assert!(workflow.input_slots().is_empty());
+    let slot = node(workflow, producer)?
+        .output
+        .slot()
+        .ok_or("missing with output")?;
+    let call = node(workflow, producer.checked_add(1).ok_or("overflow")?)?;
+    let CompiledNodeKind::Do { input, action } = &call.kind else {
+        return Err(format!("missing Do: {call:?}"));
+    };
+    assert_eq!(*action, ActionId::new(0));
+    assert_eq!(*input, slot);
+    assert_ne!(call.output.slot(), Some(slot));
+    Ok(())
+}
+
+#[test]
+fn action_with_integer_uses_its_emitted_slot() -> Result<(), String> {
+    for step in [
+        "do: {action: '0', with: 7}",
+        "run: {action: '0'}\n    with: 7",
+    ] {
+        let workflow = with_plan(step)?;
+        literal(&workflow, 0, 7)?;
+        assert_with_binding(&workflow, 0)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn action_with_object_consumes_the_object_not_a_numeric_literal() -> Result<(), String> {
+    let workflow = with_plan("do: {action: '0', with: {message: hello, enabled: true}}")?;
+    let CompiledNodeKind::BuildObject { fields } = &node(&workflow, 2)?.kind else {
+        return Err("missing object".into());
+    };
+    assert_eq!(fields.len(), 2);
+    assert_with_binding(&workflow, 2)
+}
+
+#[test]
+fn with_text_cannot_alias_a_prelude_key_matching_the_emitted_slot() -> Result<(), String> {
+    // Slot 0 is the action output, slot 1 holds the deadline, slot 2 holds text.
+    let workflow =
+        with_plan("do: {action: '0', with: hello}\n  - id: pause\n    wait: {timeout: 2}")?;
+    let deadline = literal(&workflow, 0, 2)?;
+    let text = node(&workflow, 1)?;
+    let CompiledNodeKind::SetConst { value } = &text.kind else {
+        return Err("missing text initializer".into());
+    };
+    let Some(ConstValue::Symbol(symbol)) = workflow.constant(*value) else {
+        return Err("missing symbol".into());
+    };
+    assert_eq!(
+        workflow.source_metadata().and_then(|m| m.symbol(*symbol)),
+        Some("hello")
+    );
+    assert_ne!(text.output.slot(), Some(deadline));
+    assert_with_binding(&workflow, 1)
+}
+
+#[test]
+fn nested_action_uses_its_local_with_value() -> Result<(), String> {
+    let workflow =
+        plan("repeat: {max_attempts: 2, steps: [{id: nested, do: {action: '0', with: 7}}]}")?;
+    literal(&workflow, 1, 7)?;
+    assert_with_binding(&workflow, 1)
+}

@@ -7,11 +7,36 @@ use vb_expr::expr_typecheck::ExprType;
 
 pub(in crate::mod_compile_lowering) struct PreparedControl {
     pub step: crate::StepAst,
+    with_input: Option<SlotIdx>,
     pub body: StepIdx,
     pub next: Option<StepIdx>,
     pub handler: Option<StepIdx>,
     pub first_node: usize,
     pub retry: Option<vb_core::workflow::CompiledRetryPolicy>,
+}
+
+impl PreparedControl {
+    pub(in crate::mod_compile_lowering) fn action_operands(
+        &self,
+        index: usize,
+        action: &str,
+        text: &str,
+        scope: CanonicalScope<'_>,
+        builder: &SlotCompiler,
+    ) -> Result<(vb_core::ActionId, SlotIdx), CompileErrors> {
+        let action = super::canonical_do::resolve_action_id(action, index)?;
+        // `with` has already emitted a value. Its slot is never source text.
+        let input = if let Some(slot) = self.with_input {
+            slot
+        } else if text.parse::<i64>().is_ok() {
+            builder
+                .numeric_literal_slot(text, index, "do.input")
+                .map_err(|e| CompileErrors(vec![e]))?
+        } else {
+            resolve_slot_reference_scoped(text, scope).map_err(|e| CompileErrors(vec![e]))?
+        };
+        Ok((action, input))
+    }
 }
 
 /// A guarded step on the last top-level step has no following step, so a false guard would end
@@ -76,23 +101,19 @@ pub(in crate::mod_compile_lowering) fn prepare(
         id
     };
     let mut plain = step.clone();
-    let body = if let Some(value) = &step.with {
-        let (input, _) = super::canonical_values::emit(value, true, scope, builder)?;
-        if let crate::StepPrimitive::Do {
-            input: reference, ..
-        } = &mut plain.primitive
-        {
-            *reference = input.get().to_string();
-        } else {
+    let (body, with_input) = if let Some(value) = &step.with {
+        if !matches!(plain.primitive, crate::StepPrimitive::Do { .. }) {
             return Err(CompileErrors(vec![CompileError::StepFieldShape {
                 step: id.as_usize(),
                 field: "with",
                 expected: "an action step",
             }]));
         }
-        step_idx(builder.nodes.len()).map_err(|e| CompileErrors(vec![e]))?
+        let (input, _) = super::canonical_values::emit(value, true, scope, builder)?;
+        let body = step_idx(builder.nodes.len()).map_err(|e| CompileErrors(vec![e]))?;
+        (body, Some(input))
     } else {
-        body
+        (body, None)
     };
     plain.with = None;
     plain.condition = None;
@@ -101,6 +122,7 @@ pub(in crate::mod_compile_lowering) fn prepare(
     plain.retry = None;
     Ok(PreparedControl {
         step: plain,
+        with_input,
         body,
         next: success,
         handler,
