@@ -41,6 +41,13 @@ rustc --test --crate-name demo -Cinstrument-coverage "$PWD/crates/demo/src/lib.r
 cp 'demo tests' duplicate
 printf 'untouched\n' >original
 cp original "$ledger"
+storage=terminal_checkpoint_batch_replays_tlc_cuts
+workspace=collect_checkpoint_replays_only_the_unconsumed_slot_evidence
+for name in "$storage" "$workspace"; do
+    printf '#[test] fn %s() {}\n#[test] fn %s_extra() {}\n' "$name" "$name" >"crates/demo/src/$name.rs"
+    rustc --test --crate-name demo -Cinstrument-coverage "$PWD/crates/demo/src/$name.rs" -o "$name"
+    printf '%s\tdemo/%s.rs::%s\t1\n' "$name" "$name" "$name" >>integration-locations
+done
 git init -q
 git add crates
 git -c user.name=fixture -c user.email=fixture@example.org -c commit.gpgSign=false commit -qm fixture
@@ -54,7 +61,14 @@ case $1 in
             census-locations) cat locations ;;
             *) exit 1 ;;
         esac ;;
-    test) cat inventory ;;
+    test)
+        cat inventory
+        if [[ -n ${CHECK_TARGETS:-} ]]; then
+            case " $* " in
+                *' -p vb_storage '*' --test terminal_checkpoint_batch '*) cat storage-inventory ;;
+                *' -p velvet-ballistics-workspace-tests '*' --test collect_checkpoint_replay '*) cat workspace-inventory ;;
+            esac
+        fi ;;
     *) exit 1 ;;
 esac
 SH
@@ -76,6 +90,24 @@ measure
 tail -n +2 "$ledger" | cmp good -
 cp "$ledger" serial
 cp original "$ledger"
+# Each integration executable appears only if requested from its own package.
+cp locations base-locations
+cp integration-locations locations
+cut -f1,2 locations >claims
+artifact "$storage" >storage-inventory
+artifact "$workspace" >workspace-inventory
+export CHECK_TARGETS=1
+measure
+tail -n +2 "$ledger" | cmp - <(LC_ALL=C sort claims)
+cp original "$ledger"
+: >storage-inventory
+reject "No test binary holds the census replay $storage"
+artifact "$storage" >storage-inventory
+: >workspace-inventory
+reject "No test binary holds the census replay $workspace"
+unset CHECK_TARGETS
+mv base-locations locations
+cp good claims
 for jobs in 0 9 01 '' bad; do CENSUS_REPLAY_JOBS=$jobs reject CENSUS_REPLAY_JOBS; done
 CENSUS_REPLAY_JOBS=1 measure
 cmp serial "$ledger"
