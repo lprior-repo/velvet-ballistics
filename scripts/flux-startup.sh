@@ -5,7 +5,14 @@ fit=$startup/fit.rs
 grep -Fxq '#[path = "checkpoint_startup/choice.rs"]' "$startup.rs"
 grep -Fxq '#[path = "checkpoint_startup/fit.rs"]' "$startup.rs"
 grep -Fxq '        let shadow = matches!(mode, CheckpointStartup::Shadow { .. });' "$startup.rs"
-grep -Fxq '        if choice::use_image(mode != CheckpointStartup::Off, shadow, candidate.is_some()) {' "$startup.rs"
+sed -n '/^        if choice::use_image(/,/^        }$/p' "$startup.rs" | cmp - <(cat <<'CALL'
+        if choice::use_image(mode != CheckpointStartup::Off, shadow, candidate.is_some())
+            && let Some(product) = candidate
+        {
+            return Ok(product);
+        }
+CALL
+)
 sed -n '/^        if !fit::fits($/,/^        ) {$/p' "$startup.rs" | cmp - <(cat <<'CALL'
         if !fit::fits(
             covered.run == run,
