@@ -71,6 +71,32 @@ pub enum IpcPayload {
     InspectPendingAsk {
         run_id: RunId,
     },
+    ListSetAside {
+        from_run: RunId,
+        limit: u32,
+    },
+    CommandOutcome {
+        run_id: RunId,
+        ticket: u64,
+    },
+    ListEventsWithStats {
+        run_id: RunId,
+        from_sequence: u64,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetAsideEntry {
+    pub run_id: RunId,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CommandOutcome {
+    Applied,
+    Dropped { reason: String },
+    Queued,
+    Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

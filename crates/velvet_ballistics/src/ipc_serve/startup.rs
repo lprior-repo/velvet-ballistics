@@ -195,7 +195,12 @@ impl Recovery<'_> {
                 fail_expired(self.service, stored.run)?;
                 report.expired.push(stored.run);
             }
-            (StartupStep::Wait, _) => report.waiting.push(stored),
+            (StartupStep::Wait, result) => {
+                if let Err(reason) = result {
+                    self.runtime.set_aside_run(stored.run, reason.to_string());
+                    report.waiting.push(stored);
+                }
+            }
             (StartupStep::SetAside, Err(reason)) => report.set_aside(stored.run, reason),
             (StartupStep::Next | StartupStep::SetAside, _) => {}
         }
@@ -228,7 +233,10 @@ impl Recovery<'_> {
             return Ok(());
         }
         match report.waiting.take_next() {
-            Some(stored) => self.recover_one(stored, report),
+            Some(stored) => {
+                self.runtime.remove_set_aside_run(stored.run);
+                self.recover_one(stored, report)
+            }
             None => Ok(()),
         }
     }

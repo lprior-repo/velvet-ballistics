@@ -1,5 +1,53 @@
 /// What a loop around the engine needs to know between two ticks.
 impl Runtime {
+    pub fn record_command_outcome(
+        &mut self,
+        run: RunId,
+        ticket: Option<u64>,
+        outcome: crate::queries::CommandOutcome,
+    ) {
+        self.queries
+            .outcomes
+            .record(crate::queries::OutcomeKey { run, ticket }, outcome);
+    }
+
+    #[must_use]
+    pub fn command_outcome(
+        &self,
+        run: RunId,
+        ticket: Option<u64>,
+    ) -> crate::queries::CommandOutcome {
+        self.queries
+            .outcomes
+            .lookup(crate::queries::OutcomeKey { run, ticket })
+    }
+
+    pub fn set_aside_run(&mut self, run: RunId, reason: String) {
+        self.queries.set_aside.record(run, reason);
+    }
+
+    pub fn remove_set_aside_run(&mut self, run: RunId) {
+        self.queries.set_aside.remove(run);
+    }
+
+    #[must_use]
+    pub fn list_set_aside(
+        &self,
+        from_run: RunId,
+        limit: u32,
+    ) -> (Vec<crate::queries::SetAsideRecord>, bool, u64) {
+        let (entries, more) = self.queries.set_aside.page(from_run, limit);
+        (entries, more, self.queries.set_aside.total())
+    }
+
+    #[must_use]
+    pub fn trace_dropped(&self) -> u64 {
+        self.shards
+            .iter()
+            .map(|shard| shard.trace_ring().dropped())
+            .fold(0, u64::saturating_add)
+    }
+
     /// The earliest moment a tick has something to do: `now` while a command or
     /// a run is ready, else the deadline of the next timer.
     #[must_use]

@@ -6,7 +6,7 @@ impl Shard {
                     Ok(()) => self.handle_action_completion(ticket, output)?,
                     Err(error) if error.is_action_ownership_refusal() => {
                         self.trace_ring
-                            .record_dropped_command(ticket.run, error.to_string());
+                            .record_dropped_command_with_ticket(ticket.run, Some(ticket.seq.get()), error.to_string());
                     }
                     Err(error) => return Err(error),
                 }
@@ -16,7 +16,7 @@ impl Shard {
                     Ok(()) => self.handle_action_failure(ticket, failure)?,
                     Err(error) if error.is_action_ownership_refusal() => {
                         self.trace_ring
-                            .record_dropped_command(ticket.run, error.to_string());
+                            .record_dropped_command_with_ticket(ticket.run, Some(ticket.seq.get()), error.to_string());
                     }
                     Err(error) => return Err(error),
                 }

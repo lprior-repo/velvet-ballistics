@@ -42,6 +42,14 @@ check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Retire
 CFG
+check_model QueryBounds 16 8 "" <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+  MaxSetAside = 1
+  MaxOutcomes = 1
+  MaxTrace = 1
+INVARIANT TypeOK
+CFG
 check_model CoreResume 7 4 vb_core/tests/fixtures/core_resume.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Publication Journal

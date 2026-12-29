@@ -146,6 +146,24 @@ pub(super) fn commands() -> Value {
         ),
         command("inspect-pending-ask", run_id_db_command("Ask slot/seq")),
         command(
+            "list-set-aside",
+            run_query_command("Set aside", serde_json::json!({"--limit": {"type": "u32"}})),
+        ),
+        command(
+            "command-outcome",
+            run_query_command(
+                "Command outcome",
+                serde_json::json!({"--ticket": {"type": "u64", "required": true}}),
+            ),
+        ),
+        command(
+            "events-with-stats",
+            run_query_command(
+                "Events with stats",
+                serde_json::json!({"--from-sequence": {"type": "u64"}}),
+            ),
+        ),
+        command(
             "answer",
             serde_json::json!({
                 "summary": "Answer Ask",

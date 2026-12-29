@@ -22,6 +22,9 @@ pub enum IpcCommand {
     SubmitBoundGateDecision = 18,
     UnknownCommand(u16) = 12,
     InspectPendingAsk = 19,
+    ListSetAside = 20,
+    CommandOutcome = 21,
+    ListEventsWithStats = 22,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -50,6 +53,9 @@ impl CommandFlags {
             | IpcCommand::Shutdown
             | IpcCommand::SubmitBoundGateDecision
             | IpcCommand::InspectPendingAsk
+            | IpcCommand::ListSetAside
+            | IpcCommand::CommandOutcome
+            | IpcCommand::ListEventsWithStats
             | IpcCommand::UnknownCommand(_) => 0x0000,
         }
     }
@@ -98,6 +104,9 @@ impl IpcCommand {
             11 => Ok(Self::Shutdown),
             18 => Ok(Self::SubmitBoundGateDecision),
             19 => Ok(Self::InspectPendingAsk),
+            20 => Ok(Self::ListSetAside),
+            21 => Ok(Self::CommandOutcome),
+            22 => Ok(Self::ListEventsWithStats),
             other => Ok(Self::UnknownCommand(other)),
         }
     }
@@ -118,6 +127,9 @@ impl IpcCommand {
             Self::Shutdown => 11,
             Self::SubmitBoundGateDecision => 18,
             Self::InspectPendingAsk => 19,
+            Self::ListSetAside => 20,
+            Self::CommandOutcome => 21,
+            Self::ListEventsWithStats => 22,
             Self::UnknownCommand(id) => id,
         }
     }

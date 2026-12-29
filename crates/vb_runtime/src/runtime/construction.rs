@@ -22,6 +22,7 @@ impl Runtime {
             policy: config.policy,
             live_policy: crate::policy::LivePolicy::new(),
             quota,
+            queries: crate::queries::RuntimeQueries::new(),
         })
     }
 

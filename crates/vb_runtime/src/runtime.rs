@@ -208,6 +208,7 @@ pub struct Runtime {
     policy: vb_core::policy::RuntimePolicy,
     live_policy: crate::policy::LivePolicy,
     quota: crate::quota::SharedQuotaLedger,
+    queries: crate::queries::RuntimeQueries,
 }
 
 #[cfg(test)]

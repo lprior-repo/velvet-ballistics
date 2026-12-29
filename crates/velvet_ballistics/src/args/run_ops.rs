@@ -164,6 +164,66 @@ pub(super) fn parse_inspect_pending_ask(args: &[OsString]) -> Result<Command, Pa
     })
 }
 
+fn parse_u64_flag(args: &[OsString], flag: &'static str) -> Result<u64, ParseError> {
+    let raw = named_flag(args, flag).ok_or(ParseError::MissingArgument(flag))?;
+    raw.parse::<u64>()
+        .map_err(|_| ParseError::InvalidArgument(format!("{flag} must be an unsigned integer")))
+}
+
+pub(super) fn parse_list_set_aside(args: &[OsString]) -> Result<Command, ParseError> {
+    validate_known_flags(args, "list-set-aside")?;
+    let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
+    let from_run = find_positional(args, 2)
+        .and_then(|path| path.to_str().map(String::from))
+        .ok_or(ParseError::MissingArgument("run_id"))?;
+    validate_run_id(&from_run)?;
+    let limit = named_flag(args, "--limit")
+        .map(|value| {
+            value.parse::<u32>().map_err(|_| {
+                ParseError::InvalidArgument("--limit must be an unsigned integer".into())
+            })
+        })
+        .transpose()?
+        .unwrap_or(256);
+    Ok(Command::ListSetAside {
+        from_run,
+        limit,
+        db: PathBuf::from(db),
+        output: parse_output_format(args),
+    })
+}
+
+pub(super) fn parse_command_outcome(args: &[OsString]) -> Result<Command, ParseError> {
+    validate_known_flags(args, "command-outcome")?;
+    let a = parse_run_db_args(args, "command-outcome")?;
+    let ticket = parse_u64_flag(args, "--ticket")?;
+    Ok(Command::QueryCommandOutcome {
+        run_id: a.run_id,
+        ticket,
+        db: a.db,
+        output: a.output,
+    })
+}
+
+pub(super) fn parse_events_with_stats(args: &[OsString]) -> Result<Command, ParseError> {
+    validate_known_flags(args, "events-with-stats")?;
+    let a = parse_run_db_args(args, "events-with-stats")?;
+    let from_sequence = named_flag(args, "--from-sequence")
+        .map(|value| {
+            value.parse::<u64>().map_err(|_| {
+                ParseError::InvalidArgument("--from-sequence must be an unsigned integer".into())
+            })
+        })
+        .transpose()?
+        .unwrap_or(0);
+    Ok(Command::EventsWithStats {
+        run_id: a.run_id,
+        from_sequence,
+        db: a.db,
+        output: a.output,
+    })
+}
+
 pub(super) fn parse_answer(args: &[OsString]) -> Result<Command, ParseError> {
     validate_known_flags(args, "answer")?;
     let run_id = run_id_argument(args)?;

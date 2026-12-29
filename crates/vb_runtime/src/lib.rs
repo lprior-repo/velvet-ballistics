@@ -83,6 +83,9 @@ pub mod kani_admission_store;
 #[cfg(loom)]
 pub mod models;
 pub mod policy;
+pub mod queries;
+#[path = "queries/query_bounds.rs"]
+pub mod query_bounds;
 mod quota;
 pub use quota::RuntimeQuotaUsage;
 pub mod primitives;

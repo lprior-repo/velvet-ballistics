@@ -116,6 +116,24 @@ pub(crate) fn run_from_env() -> ExitCode {
             socket,
             output,
         }) => crate::run_cancel::cmd_inspect_pending_ask(&run_id, &db, socket.as_deref(), output),
+        Ok(Command::ListSetAside {
+            from_run,
+            limit,
+            db,
+            output,
+        }) => crate::ipc_queries::cmd_list_set_aside(&from_run, limit, &db, output),
+        Ok(Command::QueryCommandOutcome {
+            run_id,
+            ticket,
+            db,
+            output,
+        }) => crate::ipc_queries::cmd_command_outcome(&run_id, ticket, &db, output),
+        Ok(Command::EventsWithStats {
+            run_id,
+            from_sequence,
+            db,
+            output,
+        }) => crate::ipc_queries::cmd_events_with_stats(&run_id, from_sequence, &db, output),
         Ok(Command::Answer {
             run_id,
             selector,

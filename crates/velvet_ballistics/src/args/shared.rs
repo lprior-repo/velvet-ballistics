@@ -153,6 +153,9 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         | "submit"
         | "cancel"
         | "inspect-pending-ask"
+        | "list-set-aside"
+        | "command-outcome"
+        | "events-with-stats"
             if has_subcommand_help(args) =>
         {
             Ok(super::types::Command::Help {
@@ -181,6 +184,9 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         "doctor" => super::other::parse_doctor(args),
         "answer" => super::run_ops::parse_answer(args),
         "inspect-pending-ask" => super::run_ops::parse_inspect_pending_ask(args),
+        "list-set-aside" => super::run_ops::parse_list_set_aside(args),
+        "command-outcome" => super::run_ops::parse_command_outcome(args),
+        "events-with-stats" => super::run_ops::parse_events_with_stats(args),
         "graph" => super::workflow::parse_graph(args),
         "diff" => super::other::parse_diff(args),
         "incident" => super::run_ops::parse_incident(args),
