@@ -470,6 +470,9 @@ verify_kernel checkpoint_place vb_runtime/src/runtime/retry_recovery.rs \
 verify_kernel gate_answer vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_answer.rs \
     gate_answer::find gate_answer::from_future gate_answer::may_answer decide a_bound_gate_needs_a_bound_answer
+verify_kernel gate_preflight vb_runtime/src/shard/lifecycle.rs \
+    vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    gate_preflight::remaining gate_preflight::decide admit
 verify_kernel gate_pause vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_pause.rs \
     gate_pause::may_open gate_pause::guards gate_pause::may_restore hold an_old_gate_guards_nothing

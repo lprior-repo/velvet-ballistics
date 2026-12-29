@@ -719,6 +719,12 @@ kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
     'if reply.secret && !room.secrets {' 'if reply.secret && room.secrets {' 'a secret answer goes where no secret may'
 kernel_mutant completion_view vb_runtime/src/runtime/completion_observation/shown.rs \
     'Some(false) => Shown::Restricted' 'Some(false) => Shown::Value' 'a watcher sees a secret result'
+kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    'legacy.saturating_add(bound)' 'legacy.saturating_add(0)' 'bound gates spend no slots'
+kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    'else if staged >= slots' 'else if staged > slots' 'one gate beyond capacity'
+kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    'if registered || repeated' 'if registered && repeated' 'miss a single conflict'
 kernel_mutant gate_binding vb_runtime/src/shard/helpers/gate_binding.rs \
     '} else if compared.bound_attempt != compared.run_attempt {' '} else if compared.bound_attempt > compared.run_attempt {' 'an approval outlives a retry'
 caller_mutant() {
@@ -729,6 +735,8 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'shard.bound_open_gates.len(),' '0,' new 'ignore occupied bound gates'
+caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'self.ids.contains(&gate.id),' 'false,' validate 'ignore duplicate in recovery batch'
 caller_mutant vb_core/src/workflow/resource_limits.rs 'fits_count(actual, declared)' 'fits_count(declared, actual)' check_actual_within_declared 'reversed declaration'
 caller_mutant vb_core/src/root_bundle/validation.rs 'admits(blob_len, limit)' 'admits(limit, blob_len)' validate_blob 'reverse blob check'
 caller_mutant vb_core/src/workflow/concurrent/lane_walk.rs 'tighten(entry.get(), bound, step.get())' 'tighten(entry.get(), bound, entry.get())' boundary 'ignore sibling'
