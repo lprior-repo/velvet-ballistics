@@ -19,6 +19,46 @@ fn timer_table_moves_match_sequence_operations() {
     }
 }
 
+// A second removal must only see the caller's prefix, even when the backing
+// slice contains occupied slots after a hole left by the first removal.
+#[test]
+fn timer_moves_preserve_inactive_suffix_across_mixed_removals() {
+    let mut slots = [Some(1), Some(2), Some(3)];
+    assert!(put(&mut slots, 0, 2, 100));
+    assert_eq!(slots, [Some(2), Some(3), Some(100)]);
+    assert!(take(&mut slots, 0, 3));
+    assert_eq!(slots, [Some(3), Some(100), None]);
+    assert!(take_unordered(&mut slots, 0, 2));
+    assert_eq!(slots, [Some(100), None, None]);
+
+    let mut slots = [
+        Some(1),
+        Some(2),
+        Some(3),
+        Some(4),
+        Some(5),
+        Some(6),
+        Some(7),
+        Some(8),
+    ];
+    assert!(put(&mut slots, 7, 7, 100));
+    assert!(take(&mut slots, 3, 4));
+    assert!(take_unordered(&mut slots, 5, 6));
+    assert_eq!(
+        slots,
+        [
+            Some(1),
+            Some(2),
+            Some(3),
+            None,
+            Some(5),
+            None,
+            Some(7),
+            Some(100)
+        ]
+    );
+}
+
 fn check_put(slots: &[Option<String>], at: usize, to: usize) {
     let mut expected = slots.to_vec();
     let mut actual = slots.to_vec();
