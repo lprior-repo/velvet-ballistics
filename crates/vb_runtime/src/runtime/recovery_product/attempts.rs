@@ -1,5 +1,11 @@
 #![forbid(unsafe_code)]
 
+#[path = "attempts/recovery_pending_capacity.rs"]
+mod recovery_pending_capacity;
+#[cfg(test)]
+#[path = "attempts/capacity_tests.rs"]
+mod capacity_tests;
+
 use super::attempt_kernel::{self, Attempt, AttemptRow};
 use crate::recovery::RecoveredRetainedInputs;
 use crate::recovery::RecoveredRunBoundary;
@@ -50,37 +56,27 @@ pub(super) fn validate_pending_action_capacity(
         return Ok(());
     };
     let ticket = pending.ticket();
-    let expected = expected_action_capacity(ticket.step, workflow, frame)?;
-    if ticket.capacity != expected {
+    let source = capacity_source(ticket.step, workflow, frame)?;
+    if !recovery_pending_capacity::permits(ticket.capacity, source) {
         return Err(action_capacity_mismatch());
     }
     Ok(())
 }
 
-fn expected_action_capacity(
+fn capacity_source(
     step: StepIdx,
     workflow: &CompiledWorkflow,
     frame: Option<&RunFrame>,
-) -> RuntimeResult<u16> {
+) -> RuntimeResult<recovery_pending_capacity::Source> {
+    use recovery_pending_capacity::Source;
     let node = workflow.node(step).ok_or_else(action_capacity_mismatch)?;
     if let Some(policy) = node.retry {
-        return Ok(policy.max_attempts);
+        return Ok(Source::Inline(policy.max_attempts));
     }
-    retry_check_capacity(node, workflow, frame)
-}
-
-fn retry_check_capacity(
-    node: &vb_core::workflow::CompiledNode,
-    workflow: &CompiledWorkflow,
-    frame: Option<&RunFrame>,
-) -> RuntimeResult<u16> {
-    let Some(value) = retry_policy_value(node, workflow, frame)? else {
-        return Ok(1);
-    };
-    u16::try_from(value)
-        .ok()
-        .filter(|capacity| *capacity > 0)
-        .ok_or_else(action_capacity_mismatch)
+    Ok(match retry_policy_value(node, workflow, frame)? {
+        Some(value) => Source::Slot(value),
+        None => Source::Default,
+    })
 }
 
 fn retry_policy_value(
