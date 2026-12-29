@@ -7,7 +7,7 @@ use vb_core::diagnostic::{CODE_REGISTRY, SymbolicCode};
 #[test]
 fn symbolic_code_serialize_produces_json_string_of_symbolic_name()
 -> Result<(), Box<dyn std::error::Error>> {
-    for entry in CODE_REGISTRY.iter().take(30) {
+    for entry in CODE_REGISTRY {
         let code = SymbolicCode::from_static(entry.symbolic).ok_or("registered")?;
         let json = serde_json::to_string(&code)?;
         let expected = format!("\"{}\"", entry.symbolic);
@@ -49,7 +49,7 @@ fn symbolic_code_deserialize_accepts_registered_name() -> Result<(), Box<dyn std
 #[test]
 fn symbolic_code_deserialize_accepts_all_registered_names_sample()
 -> Result<(), Box<dyn std::error::Error>> {
-    for entry in CODE_REGISTRY.iter().take(50) {
+    for entry in CODE_REGISTRY {
         let json = format!("\"{}\"", entry.symbolic);
         let result: SymbolicCode = serde_json::from_str(&json).map_err(|err| {
             format!(
