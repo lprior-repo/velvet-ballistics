@@ -797,7 +797,8 @@ INVARIANTS
 PROPERTY Progress
 CFG
 
-check_model RecoveryCuts 13691 13522 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-redrive-cuts.sh"
+check_model RecoveryCuts 14197 14028 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
 INVARIANTS TypeOK EveryStepOnce OneTicketPerTry FencesGrow GateHolds SetAside FailureIsFollowed RecoveredIsLive
