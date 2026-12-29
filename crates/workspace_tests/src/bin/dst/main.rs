@@ -19,6 +19,7 @@ use std::{
 
 const HELP: &str = "cargo dst [check|release|verify]
   check                    workspace simulations and boundary checks
+  replay-controls          run exact replay rejection controls (not release evidence)
   inventory                check dispatch and replay control and journal outcomes
   handler-graph            print production handler edges and ordered operations for review
   engine-graph             print compiled node handlers and production module identities
@@ -140,6 +141,7 @@ enum CampaignMode {
 fn run(args: &[&str]) -> Result<(), String> {
     match args {
         [] | ["check"] => runner::campaign(&plan(1, false, false)?, CampaignMode::Check),
+        ["replay-controls"] => runner::replay_controls(&[]),
         ["inventory"] => runner::inventory(),
         ["handler-graph"] => control_binding::print_graph(runner::root()),
         ["engine-graph"] => control_binding::print_engine(runner::root()),

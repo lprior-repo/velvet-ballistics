@@ -192,6 +192,26 @@ pub(crate) fn run_group(
     Ok(log)
 }
 
+fn check_replay_controls(log: &str) -> Result<(), String> {
+    let mut passed = Passed::default();
+    passed.record(log);
+    for name in [
+        "ipc::recover_requires_its_production_binding",
+        "ipc::drive_rejects_reordered_effects_with_unchanged_state",
+        "replay_rejects_effect_reordering_with_the_same_final_state",
+        "replay_rejects_a_dropped_tla_action_mapping",
+    ] {
+        passed.require_exact(name)?;
+    }
+    Ok(())
+}
+
+pub(super) fn replay_controls(env: &[(&str, String)]) -> Result<(), String> {
+    let log = run_group(WORKSPACE, &["--test=replay_exact_controls"], &[], env)?;
+    write!(std::io::stdout().lock(), "{log}").map_err(|e| e.to_string())?;
+    check_replay_controls(&log)
+}
+
 struct Campaign {
     seed: u64,
     cases: u64,
@@ -236,4 +256,21 @@ fn missing_ignored_and_lookalike_tests_fail_closed() {
     assert!(passed.require_exact("sentry").is_err());
     passed.record("test sentry ... ok");
     assert!(passed.require("sentry").is_ok());
+}
+
+#[test]
+fn replay_controls_require_all_four_exact_passes() -> Result<(), String> {
+    let names = [
+        "ipc::recover_requires_its_production_binding",
+        "ipc::drive_rejects_reordered_effects_with_unchanged_state",
+        "replay_rejects_effect_reordering_with_the_same_final_state",
+        "replay_rejects_a_dropped_tla_action_mapping",
+    ];
+    let log = names.map(|name| format!("test {name} ... ok\n")).concat();
+    check_replay_controls(&log)?;
+    for name in names {
+        let substitute = log.replace(name, &format!("other::{name}"));
+        assert!(check_replay_controls(&substitute).is_err(), "{name}");
+    }
+    Ok(())
 }
