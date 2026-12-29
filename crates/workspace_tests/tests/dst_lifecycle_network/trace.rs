@@ -4,7 +4,10 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use vb_core::ConstValue;
 use vb_storage::{EventSeq, derive_lifecycle_state_from_events};
-use velvet_ballistics_workspace_tests::replay_exact::{self, NETWORK_ACTION_BINDINGS, StepRecord};
+use velvet_ballistics_workspace_tests::ensure;
+use velvet_ballistics_workspace_tests::replay_exact::{
+    self, NETWORK_ACTION_BINDINGS, Observation, StepRecord,
+};
 
 const MODEL: &str = include_str!("../fixtures/lifecycle_network.tsv");
 const TLA_MODEL: &str = include_str!("../../../../specs/tla/LifecycleNetwork.tla");
@@ -25,7 +28,7 @@ pub(super) enum Event {
     Reply(String),
     Ack(Vec<u8>),
     Timeout,
-    WriteRefused(JournalEvent, Vec<JournalEvent>),
+    WriteRefused(Box<JournalEvent>, Vec<JournalEvent>),
 }
 
 impl Event {
@@ -311,34 +314,8 @@ fn step_input(op: &str, detail: &str) -> Vec<u8> {
     format!("{op}\t{detail}").into_bytes()
 }
 
-fn make_step(
-    order: u64,
-    action_id: &str,
-    pre_state: &[u8],
-    post_state: &[u8],
-    effects: Vec<String>,
-    durable_outcome: &str,
-    at: Duration,
-    seed: u64,
-    input: &[u8],
-    io_completions: Vec<String>,
-) -> Result<StepRecord> {
-    replay_exact::record_step(
-        NETWORK_ACTION_BINDINGS,
-        replay_exact::Observation {
-            order,
-            action_id,
-            pre_state,
-            post_state,
-            ordered_effects: effects,
-            durable_outcome,
-            virtual_time: at,
-            rng_seed: seed,
-            inputs: input,
-            io_completions,
-        },
-    )
-    .map_err(Into::into)
+fn make_step(observation: Observation<'_>) -> Result<StepRecord> {
+    replay_exact::record_step(NETWORK_ACTION_BINDINGS, observation).map_err(Into::into)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -500,7 +477,9 @@ impl Archive {
                                         timestamp,
                                         ..
                                     }),
-                                ) if timestamp == now && observed == &row => "WriteFailure",
+                                ) if timestamp == now && observed.as_ref() == &row => {
+                                    "WriteFailure"
+                                }
                                 _ => {
                                     return Err(
                                         format!("wrong append outcome at E{ordinal}").into()
@@ -551,30 +530,30 @@ impl Archive {
             let observed_post =
                 state_bytes(first, next_order, &after_label, &observed_net, refuse_first)?;
             let input = step_input(row.op, row.detail);
-            expected_steps.push(make_step(
+            expected_steps.push(make_step(Observation {
                 order,
-                model_action_id(row.op)?,
-                &model_pre,
-                &model_post,
-                model_effects(row.op, row.detail)?,
-                durable_outcome(row.op, row.detail),
-                *at,
-                self.seed,
-                &input,
-                model_io_completions(row.op, row.detail),
-            )?);
-            actual_steps.push(make_step(
+                action_id: model_action_id(row.op)?,
+                pre_state: &model_pre,
+                post_state: &model_post,
+                ordered_effects: model_effects(row.op, row.detail)?,
+                durable_outcome: durable_outcome(row.op, row.detail),
+                virtual_time: *at,
+                rng_seed: self.seed,
+                inputs: &input,
+                io_completions: model_io_completions(row.op, row.detail),
+            })?);
+            actual_steps.push(make_step(Observation {
                 order,
-                event.action_id(),
-                &observed_pre,
-                &observed_post,
-                observed_effects(event, detail),
-                durable_outcome(op, detail),
-                *at,
-                self.seed,
-                &input,
-                observed_io_completions(event, detail),
-            )?);
+                action_id: event.action_id(),
+                pre_state: &observed_pre,
+                post_state: &observed_post,
+                ordered_effects: observed_effects(event, detail),
+                durable_outcome: durable_outcome(op, detail),
+                virtual_time: *at,
+                rng_seed: self.seed,
+                inputs: &input,
+                io_completions: observed_io_completions(event, detail),
+            })?);
             previous = *at;
         }
         let final_state = derive_lifecycle_state_from_events(&history);
@@ -623,30 +602,30 @@ impl Archive {
         )?;
         let input = step_input(row.op, row.detail);
         let reopen_at = previous;
-        expected_steps.push(make_step(
-            reopen_order,
-            model_action_id(row.op)?,
-            &reopen_pre,
-            &reopen_post,
-            model_effects(row.op, row.detail)?,
-            durable_outcome(row.op, row.detail),
-            reopen_at,
-            self.seed,
-            &input,
-            model_io_completions(row.op, row.detail),
-        )?);
-        actual_steps.push(make_step(
-            reopen_order,
-            "network.reopen",
-            &observed_reopen_pre,
-            &observed_reopen_post,
-            model_effects(row.op, row.detail)?,
-            durable_outcome(row.op, row.detail),
-            reopen_at,
-            self.seed,
-            &input,
-            model_io_completions(row.op, row.detail),
-        )?);
+        expected_steps.push(make_step(Observation {
+            order: reopen_order,
+            action_id: model_action_id(row.op)?,
+            pre_state: &reopen_pre,
+            post_state: &reopen_post,
+            ordered_effects: model_effects(row.op, row.detail)?,
+            durable_outcome: durable_outcome(row.op, row.detail),
+            virtual_time: reopen_at,
+            rng_seed: self.seed,
+            inputs: &input,
+            io_completions: model_io_completions(row.op, row.detail),
+        })?);
+        actual_steps.push(make_step(Observation {
+            order: reopen_order,
+            action_id: "network.reopen",
+            pre_state: &observed_reopen_pre,
+            post_state: &observed_reopen_post,
+            ordered_effects: model_effects(row.op, row.detail)?,
+            durable_outcome: durable_outcome(row.op, row.detail),
+            virtual_time: reopen_at,
+            rng_seed: self.seed,
+            inputs: &input,
+            io_completions: model_io_completions(row.op, row.detail),
+        })?);
         Ok((expected_steps, actual_steps))
     }
 
@@ -655,10 +634,10 @@ impl Archive {
             return Err("missing retry decision".into());
         };
         let committed = durable.pop().ok_or("missing commit")?;
-        assert!(
+        ensure!(
             self.check().is_err(),
             "lost durable row masked by later reopen"
-        );
+        )?;
         let Some((_, Event::Apply(_, durable))) = self.timeline.get_mut(16) else {
             return Err("missing retry decision".into());
         };
@@ -668,10 +647,10 @@ impl Archive {
             return Err("missing retry result".into());
         };
         let expected = std::mem::replace(outcome, "Stale".into());
-        assert!(
+        ensure!(
             self.check().is_err(),
             "changed retry acknowledgement accepted"
-        );
+        )?;
         let Some((_, Event::Apply(outcome, _))) = self.timeline.get_mut(16) else {
             return Err("missing retry result".into());
         };
@@ -681,10 +660,10 @@ impl Archive {
             return Err("missing reply and ack".into());
         };
         std::mem::swap(reply, ack);
-        assert!(
+        ensure!(
             self.check().is_err(),
             "ack before reply with unchanged durability"
-        );
+        )?;
         Ok(())
     }
 }

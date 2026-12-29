@@ -13,6 +13,7 @@ use trace::{Archive, Event, Log};
 use vb_core::{RunId, UtcTimestamp, errors::CoreError};
 use vb_storage::{AcceptedArtifact, FjallJournal, JournalError, JournalEvent};
 use velvet_ballistics::lifecycle::{AnswerValue, JournalCommand};
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 const RUN: RunId = RunId::new(83);
 const SEED: u64 = 83;
@@ -86,7 +87,8 @@ async fn serve(
         let durable = journal.lifecycle_events(RUN)?;
         let outcome = match (result, refused) {
             (Err(CoreError::JournalWriteFailure { .. }), Some(event)) => {
-                log.borrow_mut().record(Event::WriteRefused(event, durable));
+                log.borrow_mut()
+                    .record(Event::WriteRefused(Box::new(event), durable));
                 "WriteFailure"
             }
             (result, None) => {
@@ -205,7 +207,7 @@ fn turmoil_lifecycle_replays_partition_delay_lost_ack_and_competition() -> Resul
     for (first, second) in [(b'A', b'C'), (b'C', b'A')] {
         for refuse_first in [false, true] {
             let archive = campaign(first, second, refuse_first)?;
-            assert_eq!(archive.write_refused(), refuse_first);
+            try_assert_eq!(archive.write_refused(), refuse_first)?;
         }
     }
     Ok(())
