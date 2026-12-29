@@ -200,3 +200,98 @@ fn dangling_arena_input_is_rejected_before_creating_database() -> TestResult {
     }
     Ok(())
 }
+
+#[path = "../../src/cli_postcard.rs"]
+mod cli_postcard;
+
+fn closed_pipe_submit(
+    db: &Path,
+    mode: &str,
+    emit: &str,
+) -> Result<std::process::Output, Box<dyn std::error::Error>> {
+    let root = db.parent().ok_or("missing fixture directory")?;
+    let yaml = root.join("workflow.yaml");
+    let input = root.join("input.bin");
+    fs::write(&yaml, INPUT_FINISH)?;
+    fs::write(&input, postcard::to_allocvec(&vec![SlotValue::I64(41)])?)?;
+    // Close before spawn: even a one-write child deterministically sees EPIPE.
+    let (reader, writer) = std::io::pipe()?;
+    drop(reader);
+    Ok(Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
+        .arg("submit")
+        .arg(yaml)
+        .arg("--input-bin")
+        .arg(input)
+        .arg("--db")
+        .arg(db)
+        .args(["--durability", mode, "--emit", emit])
+        .stdout(writer)
+        .output()?)
+}
+
+#[test]
+fn closed_pipe_after_commit_identifies_one_durable_run_without_storage_retry() -> TestResult {
+    let _guard = journal_guard::acquire()?;
+    for emit in ["yaml", "text", "postcard"] {
+        for mode in ["strict", "journaled"] {
+            let root = tempfile::tempdir()?;
+            let db = root.path().join("journal");
+            let output = closed_pipe_submit(&db, mode, emit)?;
+            let journal = FjallJournal::open(&db, None)?;
+            let headers = journal.run_headers()?;
+            let [header] = headers.as_slice() else {
+                return Err(format!(
+                    "{mode}/{emit}: expected exactly one committed run, got {}",
+                    headers.len()
+                )
+                .into());
+            };
+            check_condition!(journal.run_inputs(header.run)?.is_some());
+            check_assert_eq!(output.status.code(), Some(6), "{mode}/{emit}");
+            if emit == "text" {
+                let message = String::from_utf8(output.stderr)?;
+                check_condition!(message.contains(&format!("submitted run {}", header.run.get())));
+                check_condition!(message.contains("do not resubmit"));
+            } else {
+                let diagnostic: serde_json::Value = if emit == "yaml" {
+                    serde_saphyr::from_str(std::str::from_utf8(&output.stderr)?)?
+                } else {
+                    cli_postcard::decode_postcard_json(&output.stderr)?.1
+                };
+                check_assert_eq!(
+                    diagnostic.get("run_id").and_then(serde_json::Value::as_u64),
+                    Some(header.run.get())
+                );
+                check_assert_eq!(
+                    diagnostic.get("status").and_then(serde_json::Value::as_str),
+                    Some("submitted")
+                );
+                check_assert_eq!(
+                    diagnostic
+                        .get("retryable")
+                        .and_then(serde_json::Value::as_bool),
+                    Some(false)
+                );
+                check_assert_eq!(
+                    diagnostic.get("error").and_then(serde_json::Value::as_str),
+                    Some("submission_receipt_failed")
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn closed_pipe_before_commit_preserves_storage_failure() -> TestResult {
+    let _guard = journal_guard::acquire()?;
+    let root = tempfile::tempdir()?;
+    let db = root.path().join("not-a-directory");
+    fs::write(&db, b"blocked")?;
+    let output = closed_pipe_submit(&db, "strict", "yaml")?;
+    check_assert_eq!(output.status.code(), Some(5));
+    let message = String::from_utf8(output.stderr)?;
+    check_condition!(!message.contains("submitted"));
+    check_assert_eq!(fs::read(db)?, b"blocked");
+    Ok(())
+}
