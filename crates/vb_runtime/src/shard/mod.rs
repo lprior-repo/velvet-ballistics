@@ -4,6 +4,8 @@ pub(crate) mod checkpoint_due;
 
 mod ask_authority;
 mod await_deadline;
+#[cfg(test)]
+mod await_deadline_boundary;
 mod awaiting_kernel;
 pub(crate) mod boundary_kernel;
 pub mod completion_watermark;
