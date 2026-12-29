@@ -140,6 +140,12 @@ fn apply_recovery_decision(
             record.outcome,
             record.approver.as_ref(),
         )?;
+        authorize_recovered_decision(&existing.gate, &existing.requester, record)?;
+        if let Some(receipt) = &record.receipt
+            && !verify_receipt(receipt, &existing.gate)?
+        {
+            return Err(GateError::ReplayReceiptMismatch);
+        }
     }
     match record.outcome {
         GateOutcome::Approved

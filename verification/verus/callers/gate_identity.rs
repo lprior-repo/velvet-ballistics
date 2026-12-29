@@ -4,7 +4,8 @@ const CALLS: [&str; 4] = ["gate_identity::binding", "gate_identity::display", "g
 mod pin_approver {
 impl ApproverRole {
     pub fn new(name: String) -> Option<Self> {
-        if !super::gate_identity::text(name.trim().is_empty(), name.len(), MAX_APPROVER_TEXT_LEN) {
+        let name = name.trim().to_owned();
+        if !super::gate_identity::text(name.is_empty(), name.len(), MAX_APPROVER_TEXT_LEN) {
             None
         } else {
             Some(Self { name })
@@ -24,8 +25,8 @@ impl ApproverRole {
 
 impl ApproverId {
     pub fn new(value: String) -> Option<Self> {
-        if !super::gate_identity::text(value.trim().is_empty(), value.len(), MAX_APPROVER_TEXT_LEN)
-        {
+        let value = value.trim().to_owned();
+        if !super::gate_identity::text(value.is_empty(), value.len(), MAX_APPROVER_TEXT_LEN) {
             None
         } else {
             Some(Self { value })
