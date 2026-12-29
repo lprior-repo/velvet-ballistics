@@ -88,7 +88,7 @@ fn check(name: &str, accepted: &[(u64, bool)]) -> Check {
             }
             let other_contract = accepted.iter().any(|entry| entry.1 == strict);
             if seen.is_none() && other_contract {
-                assert!(
+                check_condition!(
                     matches!(
                         submitted,
                         Err(RuntimeError::AdmissionActionAbiDigestMismatch { .. })

@@ -17,21 +17,21 @@ fn worker_stores_only_the_synced_pause_and_never_changes_the_journal() -> Check 
         .ok_or("expected a wait pause")?;
     let cap = image::MAX_IMAGE_BYTES;
     let step = |worker: &mut CheckpointWorker| timed(world.clock, || worker.turn(&world.runtime));
-    assert_eq!(step(&mut CheckpointWorker::default()), CheckpointTurn::Idle);
-    assert_eq!(
+    check_assert_eq!(step(&mut CheckpointWorker::default()), CheckpointTurn::Idle);
+    check_assert_eq!(
         step(&mut CheckpointWorker::new(count + 1, cap)),
         CheckpointTurn::Idle
     );
     let mut worker = CheckpointWorker::new(count, cap);
-    assert_eq!(step(&mut worker), CheckpointTurn::Replayed(count));
-    assert!(world.db.checkpoints(RUN)?.is_empty());
-    assert_eq!(step(&mut worker), CheckpointTurn::Stored);
-    assert_eq!(step(&mut worker), CheckpointTurn::Idle);
-    assert_eq!(
+    check_assert_eq!(step(&mut worker), CheckpointTurn::Replayed(count));
+    check_condition!(world.db.checkpoints(RUN)?.is_empty());
+    check_assert_eq!(step(&mut worker), CheckpointTurn::Stored);
+    check_assert_eq!(step(&mut worker), CheckpointTurn::Idle);
+    check_assert_eq!(
         world.db.checkpoints(RUN)?,
         vec![(expected.covers().last, expected.store()?)]
     );
-    assert_eq!(world.db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(world.db.events_for_run_full(RUN)?, rows);
     Ok(())
 }
 
@@ -43,14 +43,14 @@ fn worker_defers_unsynced_rows_and_skips_oversize_until_next_interval() -> Check
     let mut worker = CheckpointWorker::new(1, 1);
     // Model the shard's cursor getting ahead of the durable queue.
     world.runtime.shards[0].seed_journal_sequence(RUN, vb_storage::EventSeq::new(count + 1))?;
-    assert_eq!(worker.turn(&world.runtime), CheckpointTurn::Idle);
+    check_assert_eq!(worker.turn(&world.runtime), CheckpointTurn::Idle);
     world.runtime.shards[0].seed_journal_sequence(RUN, vb_storage::EventSeq::new(count))?;
     let step = |worker: &mut CheckpointWorker| timed(world.clock, || worker.turn(&world.runtime));
-    assert_eq!(step(&mut worker), CheckpointTurn::Replayed(count));
-    assert_eq!(step(&mut worker), CheckpointTurn::TooLarge);
-    assert_eq!(step(&mut worker), CheckpointTurn::Idle);
-    assert_eq!((worker.oversized(), worker.failures()), (1, 0));
-    assert!(world.db.checkpoints(RUN)?.is_empty());
+    check_assert_eq!(step(&mut worker), CheckpointTurn::Replayed(count));
+    check_assert_eq!(step(&mut worker), CheckpointTurn::TooLarge);
+    check_assert_eq!(step(&mut worker), CheckpointTurn::Idle);
+    check_assert_eq!((worker.oversized(), worker.failures()), (1, 0));
+    check_condition!(world.db.checkpoints(RUN)?.is_empty());
     Ok(())
 }
 
@@ -59,7 +59,7 @@ fn worker_cannot_resurrect_a_checkpoint_after_completion() -> Check {
     let mut world = checkpoint_wait()?;
     let mut worker = CheckpointWorker::new(1, image::MAX_IMAGE_BYTES);
     let first = timed(world.clock, || worker.turn(&world.runtime));
-    assert!(matches!(first, CheckpointTurn::Replayed(_)));
+    check_condition!(matches!(first, CheckpointTurn::Replayed(_)));
     let plan = load(PLANS[0].1)?;
     for _ in 0..TURNS {
         if !world.runtime.shards[0].run_state_contains(RUN) {
@@ -67,9 +67,9 @@ fn worker_cannot_resurrect_a_checkpoint_after_completion() -> Check {
         }
         turn(&mut world, &plan, 0)?;
     }
-    assert!(!world.runtime.shards[0].run_state_contains(RUN));
-    assert_eq!(worker.turn(&world.runtime), CheckpointTurn::Discarded);
-    assert!(world.db.checkpoints(RUN)?.is_empty());
+    check_condition!(!world.runtime.shards[0].run_state_contains(RUN));
+    check_assert_eq!(worker.turn(&world.runtime), CheckpointTurn::Discarded);
+    check_condition!(world.db.checkpoints(RUN)?.is_empty());
     Ok(())
 }
 
@@ -111,13 +111,13 @@ fn worker_measure_restarts(mut world: World, cut: vb_storage::EventSeq) -> Check
             elapsed.saturating_sub(reopened).as_micros(),
             elapsed.as_micros()
         );
-        assert!(report.rejected.is_empty(), "{report:?}");
-        assert_eq!(report.selected, (mode != Off).then_some(cut));
-        assert_eq!(
+        check_condition!(report.rejected.is_empty(), "{report:?}");
+        check_assert_eq!(report.selected, (mode != Off).then_some(cut));
+        check_assert_eq!(
             report.shadow_match,
             matches!(mode, Shadow { .. }).then_some(true)
         );
-        assert!(world.runtime.shards[0].run_state_contains(RUN));
+        check_condition!(world.runtime.shards[0].run_state_contains(RUN));
         let installed = parts(&world);
         if let Some(reference) = &full {
             same(&installed, reference, "worker restart");
@@ -138,7 +138,7 @@ fn worker_stress_bounded_slices_while_live_gate_advances_then_restart() -> Check
     }
     let prefix = world.db.events_for_run_full(RUN)?;
     let rows = u64::try_from(prefix.len())?;
-    assert!(rows > 512);
+    check_condition!(rows > 512);
     let cut = prefix.last().ok_or("missing gate prefix")?.seq();
     let mut worker = CheckpointWorker::new(rows, image::MAX_IMAGE_BYTES);
     let mut remaining = rows;
@@ -151,16 +151,16 @@ fn worker_stress_bounded_slices_while_live_gate_advances_then_restart() -> Check
             started.elapsed().as_micros()
         );
         if remaining == 0 {
-            assert_eq!(outcome, CheckpointTurn::Stored);
+            check_assert_eq!(outcome, CheckpointTurn::Stored);
             break;
         }
         let slice = remaining.min(256);
-        assert_eq!(outcome, CheckpointTurn::Replayed(slice));
-        assert!(world.db.checkpoints(RUN)?.is_empty());
+        check_assert_eq!(outcome, CheckpointTurn::Replayed(slice));
+        check_condition!(world.db.checkpoints(RUN)?.is_empty());
         remaining -= slice;
         worker_more_evidence(&mut world)?;
         tail += 1;
-        assert_eq!(
+        check_assert_eq!(
             world.runtime.shards[0].journal_sequence_for(RUN).get(),
             rows + tail
         );
@@ -169,12 +169,12 @@ fn worker_stress_bounded_slices_while_live_gate_advances_then_restart() -> Check
     let [(key, bytes)] = stored.as_slice() else {
         return Err("expected one image".into());
     };
-    assert_eq!(*key, cut);
+    check_assert_eq!(*key, cut);
     let expected = timed(world.clock, || world.runtime.image_of_rows(RUN, &prefix))?
         .ok_or("missing gate pause")?;
-    assert_eq!(*bytes, expected.store()?);
-    assert_eq!((worker.oversized(), worker.failures()), (0, 0));
-    assert_eq!(worker.turn(&world.runtime), CheckpointTurn::Idle);
+    check_assert_eq!(*bytes, expected.store()?);
+    check_assert_eq!((worker.oversized(), worker.failures()), (0, 0));
+    check_assert_eq!(worker.turn(&world.runtime), CheckpointTurn::Idle);
     worker_measure_restarts(world, cut)
 }
 
@@ -222,7 +222,7 @@ fn worker_round_robin_skips_a_deferred_run_and_empty_shard_then_wraps() -> Check
         Ok(())
     })?;
     for (run, index) in [(first, 0), (peer, 0), (distant, 2)] {
-        assert!(live.runtime.shards[index].pending_timer_get(run).is_some());
+        check_condition!(live.runtime.shards[index].pending_timer_get(run).is_some());
     }
     let mut worker = CheckpointWorker::new(1, image::MAX_IMAGE_BYTES);
     // The first slot has an undrained row. It becomes eligible immediately
@@ -230,34 +230,34 @@ fn worker_round_robin_skips_a_deferred_run_and_empty_shard_then_wraps() -> Check
     let cursor = live.runtime.shards[0].journal_sequence_for(first);
     live.runtime.shards[0]
         .seed_journal_sequence(first, vb_storage::EventSeq::new(cursor.get() + 1))?;
-    assert_eq!(worker.turn(&live.runtime), CheckpointTurn::Idle);
+    check_assert_eq!(worker.turn(&live.runtime), CheckpointTurn::Idle);
     live.runtime.shards[0].seed_journal_sequence(first, cursor)?;
     let step = |worker: &mut CheckpointWorker| timed(live.clock, || worker.turn(&live.runtime));
     let mut stored = Vec::new();
     for run in [peer, distant, first] {
         if run == distant {
-            assert_eq!(step(&mut worker), CheckpointTurn::Idle, "empty shard");
+            check_assert_eq!(step(&mut worker), CheckpointTurn::Idle, "empty shard");
         }
         let rows = live.db.events_for_run_full(run)?;
         let count = u64::try_from(rows.len())?;
-        assert_eq!(step(&mut worker), CheckpointTurn::Replayed(count));
-        assert!(live.db.checkpoints(run)?.is_empty());
-        assert_eq!(step(&mut worker), CheckpointTurn::Stored);
+        check_assert_eq!(step(&mut worker), CheckpointTurn::Replayed(count));
+        check_condition!(live.db.checkpoints(run)?.is_empty());
+        check_assert_eq!(step(&mut worker), CheckpointTurn::Stored);
         stored.push(run);
         for id in runs {
             let images = live.db.checkpoints(id)?;
-            assert_eq!(images.len(), usize::from(stored.contains(&id)), "{id:?}");
+            check_assert_eq!(images.len(), usize::from(stored.contains(&id)), "{id:?}");
         }
         let image =
             timed(live.clock, || live.runtime.image_of_rows(run, &rows))?.ok_or("timer pause")?;
-        assert_eq!(
+        check_assert_eq!(
             live.db.checkpoints(run)?,
             vec![(image.covers().last, image.store()?)]
         );
     }
     for _ in 0..4 {
-        assert_eq!(step(&mut worker), CheckpointTurn::Idle);
+        check_assert_eq!(step(&mut worker), CheckpointTurn::Idle);
     }
-    assert_eq!((worker.oversized(), worker.failures()), (0, 0));
+    check_assert_eq!((worker.oversized(), worker.failures()), (0, 0));
     Ok(())
 }

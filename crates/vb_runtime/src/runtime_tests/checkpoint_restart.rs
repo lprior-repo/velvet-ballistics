@@ -33,12 +33,12 @@ fn servers_agree(case: Case) -> Check {
         })?;
         while kept.runtime.shards[0].run_state_get(RUN).is_some() {
             let apart = differing(&parts(&kept), &parts(&full));
-            assert!(apart.is_empty(), "behind {} rows: {apart:?}", here.rows);
+            check_condition!(apart.is_empty(), "behind {} rows: {apart:?}", here.rows);
             turn(&mut full, &plan, case.failures)?;
             turn(&mut kept, &plan, case.failures)?;
         }
         for server in [&full, &kept] {
-            assert!(server.db.events_for_run_full(RUN)? == all, "other rows");
+            check_condition!(server.db.events_for_run_full(RUN)? == all, "other rows");
         }
     }
     Ok(())
@@ -84,10 +84,10 @@ fn stored_branch_failure_releases_both_lanes_before_handler_pause() -> Check {
     for row in &history.rows[..before] { fold.push(row); }
     let bytes = fold.image().ok_or("no image with active lanes")?.store()?;
     let mut restarted = RecoveryFold::from_image(&history.known, RunImage::load(&bytes)?)?;
-    assert_eq!(history.says(&restarted)??.frame.parallel_in_flight(), 2);
+    check_assert_eq!(history.says(&restarted)??.frame.parallel_in_flight(), 2);
     for row in &history.rows[before..after] { restarted.push(row); }
     let resumed = history.says(&restarted);
     same(&resumed, &history.from_all_rows(&history.rows[..after]), "handler pause");
-    assert_eq!(resumed??.frame.parallel_in_flight(), 0);
+    check_assert_eq!(resumed??.frame.parallel_in_flight(), 0);
     servers_agree(case)
 }
