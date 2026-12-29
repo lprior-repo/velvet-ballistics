@@ -1,5 +1,11 @@
 #![forbid(unsafe_code)]
 
+#[path = "frame/seed_shape.rs"]
+mod seed_shape;
+#[cfg(test)]
+#[path = "frame/seed_shape_tests.rs"]
+mod seed_shape_tests;
+
 use vb_core::frame::{RunFrame, StepState};
 use vb_storage::recovery::{
     RecoveredPendingAction, RecoveredSlotEntry, RecoveredStepEntry, RecoveredStepState,
@@ -38,10 +44,7 @@ pub(super) fn hydrate_shape_checked_run_frame_with_inputs(
 }
 
 fn validate_seed_dimensions(seed: &RecoveryFrameSeed, step_count: usize) -> RuntimeResult<()> {
-    if step_count == 0
-        || seed.first_step.as_usize() >= step_count
-        || seed.pc.as_usize() >= step_count
-    {
+    if !seed_shape::dimensions(step_count, seed.first_step.as_usize(), seed.pc.as_usize()) {
         return Err(RuntimeError::InvalidRecoveryHydration);
     }
     Ok(())
@@ -52,10 +55,13 @@ fn validate_seed_entry_caps(
     step_count: usize,
     slot_count: usize,
 ) -> RuntimeResult<()> {
-    if seed.steps.len() > step_count
-        || seed.slots.len() > slot_count
-        || seed.pending_actions.len() > step_count
-    {
+    if !seed_shape::within_caps(
+        step_count,
+        slot_count,
+        seed.steps.len(),
+        seed.slots.len(),
+        seed.pending_actions.len(),
+    ) {
         return Err(RuntimeError::InvalidRecoveryHydration);
     }
     Ok(())
@@ -67,8 +73,10 @@ fn validate_recovered_step_entries(
 ) -> RuntimeResult<()> {
     if entries
         .iter()
-        .any(|entry| entry.step.as_usize() >= step_count)
-        || has_duplicate_by(entries, |left, right| left.step == right.step)
+        .any(|entry| !seed_shape::in_range(entry.step.as_usize(), step_count))
+        || has_duplicate_by(entries, |left, right| {
+            seed_shape::same_key(left.step.as_usize(), right.step.as_usize())
+        })
     {
         return Err(RuntimeError::InvalidRecoveryHydration);
     }
@@ -81,8 +89,10 @@ fn validate_recovered_slot_entries(
 ) -> RuntimeResult<()> {
     if entries
         .iter()
-        .any(|entry| entry.slot.as_usize() >= slot_count)
-        || has_duplicate_by(entries, |left, right| left.slot == right.slot)
+        .any(|entry| !seed_shape::in_range(entry.slot.as_usize(), slot_count))
+        || has_duplicate_by(entries, |left, right| {
+            seed_shape::same_key(left.slot.as_usize(), right.slot.as_usize())
+        })
     {
         return Err(RuntimeError::InvalidRecoveryHydration);
     }
@@ -95,8 +105,10 @@ fn validate_pending_action_entries(
 ) -> RuntimeResult<()> {
     if entries
         .iter()
-        .any(|entry| entry.step.as_usize() >= step_count)
-        || has_duplicate_by(entries, |left, right| left.step == right.step)
+        .any(|entry| !seed_shape::in_range(entry.step.as_usize(), step_count))
+        || has_duplicate_by(entries, |left, right| {
+            seed_shape::same_key(left.step.as_usize(), right.step.as_usize())
+        })
     {
         return Err(RuntimeError::InvalidRecoveryHydration);
     }
