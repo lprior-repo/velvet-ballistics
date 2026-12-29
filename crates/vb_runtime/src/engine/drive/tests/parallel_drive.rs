@@ -582,3 +582,5 @@ fn active_first_success_end() -> TestResult<()> {
     assert_eq!(drive.active_concurrent_lane(), Some(StepIdx::ZERO));
     Ok(())
 }
+
+mod lane_scope;
