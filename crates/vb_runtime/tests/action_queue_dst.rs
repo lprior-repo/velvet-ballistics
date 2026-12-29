@@ -163,12 +163,16 @@ fn seeded_queue_and_warning_schedules() {
     });
 }
 
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 // One shortest setup plus one edge per row, including self-loops. Replay twice
 // because enqueue hides the warning outcome but must still send the warning.
 #[test]
 fn action_queue_replays_tlc_edges() -> Result<(), String> {
     let rows = include_str!("action_queue_dst/ActionQueue.trace");
-    assert_eq!(rows.lines().count(), 10_355);
+    check_assert_eq!(rows.lines().count(), 10_355);
     for row in rows.lines() {
         let fields = row.split_whitespace().collect::<Vec<_>>();
         let [cap, mode, steps, result, items, warnings] = fields.as_slice() else {
@@ -181,11 +185,9 @@ fn action_queue_replays_tlc_edges() -> Result<(), String> {
             for step in steps.chars() {
                 reply = run.call(step, row)?;
             }
-            if !plain || !steps.ends_with('S') || *result == "QueueFull:NotSent" {
-                assert_eq!(reply, *result, "{row} plain={plain}");
-            } else {
-                assert_eq!(reply, "Ok", "{row}");
-            }
+            let hidden = plain && steps.ends_with('S') && *result != "QueueFull:NotSent";
+            let expected = if hidden { "Ok" } else { *result };
+            check_assert_eq!(reply, expected, "{row} plain={plain}");
             run.drain(items, warnings, row)?;
         }
     }
@@ -237,7 +239,7 @@ impl Replay {
                 })
             }
             Err(ActionQueueError::QueueFull { capacity }) => {
-                assert_eq!(capacity.get(), self.cap, "{row}");
+                check_assert_eq!(capacity.get(), self.cap, "{row}");
                 Ok(format!("QueueFull:{outcome:?}"))
             }
             Err(e) => Err(format!("{row}: {e:?}")),
@@ -249,18 +251,15 @@ impl Replay {
             'S' => self.submit(row),
             'C' => match self.queue.dequeue() {
                 Some(t) => {
-                    assert_eq!(
-                        t,
-                        ticket(u64::try_from(t.idempotency_key).map_err(|_| row)?),
-                        "{row}"
-                    );
+                    let seq = u64::try_from(t.idempotency_key).map_err(|_| row)?;
+                    check_assert_eq!(t, ticket(seq), "{row}");
                     Ok(t.idempotency_key.to_string())
                 }
                 None => Ok("Empty".to_owned()),
             },
             'R' => match self.rx.as_ref().ok_or(row)?.try_recv() {
                 Ok(w) => {
-                    assert_eq!(w.capacity, self.cap, "{row}");
+                    check_assert_eq!(w.capacity, self.cap, "{row}");
                     Ok(w.depth.to_string())
                 }
                 Err(TryRecvError::Empty) => Ok("Empty".to_owned()),
@@ -276,24 +275,24 @@ impl Replay {
 
     fn drain(&mut self, items: &str, warnings: &str, row: &str) -> Result<(), String> {
         let depth = items.split(',').filter(|s| *s != "-").count();
-        assert_eq!(self.queue.capacity(), self.cap, "{row}");
-        assert_eq!(self.queue.len(), depth, "{row}");
-        assert_eq!(
+        check_assert_eq!(self.queue.capacity(), self.cap, "{row}");
+        check_assert_eq!(self.queue.len(), depth, "{row}");
+        check_assert_eq!(
             self.queue.remaining_capacity(),
             self.cap.saturating_sub(depth),
             "{row}"
         );
-        assert_eq!(self.queue.is_full(), depth == self.cap, "{row}");
-        assert_eq!(self.queue.is_empty(), depth == 0, "{row}");
+        check_assert_eq!(self.queue.is_full(), depth == self.cap, "{row}");
+        check_assert_eq!(self.queue.is_empty(), depth == 0, "{row}");
         for (step, expected) in [('C', items), ('R', warnings)] {
             if step == 'R' && self.rx.is_none() {
-                assert_eq!(expected, "-", "{row}");
+                check_assert_eq!(expected, "-", "{row}");
                 continue;
             }
             for value in expected.split(',').filter(|s| *s != "-") {
-                assert_eq!(self.call(step, row)?, value, "{row}");
+                check_assert_eq!(self.call(step, row)?, value, "{row}");
             }
-            assert_eq!(self.call(step, row)?, "Empty", "{row}");
+            check_assert_eq!(self.call(step, row)?, "Empty", "{row}");
         }
         Ok(())
     }
