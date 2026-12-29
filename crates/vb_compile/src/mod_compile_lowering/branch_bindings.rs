@@ -51,12 +51,13 @@ impl<'a> BranchBindings<'a> {
 
     pub(super) fn lower(
         &mut self,
-        step: &crate::StepAst,
-        id: StepIdx,
+        control: &crate::mod_compile_lowering::part_02::canonical_controls::PreparedControl,
         next: StepIdx,
         names: &[Box<str>],
         builder: &mut SlotCompiler,
     ) -> Result<Option<SlotIdx>, CompileErrors> {
+        let step = &control.step;
+        let id = control.body;
         if !self.local_steps.insert(step.id.clone()) {
             return Err(CompileErrors(vec![CompileError::DuplicateStepId {
                 id: step.id.clone().into(),
@@ -77,7 +78,9 @@ impl<'a> BranchBindings<'a> {
                 self.lower_set(output, value, target, builder)?
             }
             crate::StepPrimitive::Do { action, input } => {
-                self.lower_do(action, input, target, builder)?
+                let (action, input) =
+                    control.action_operands(id.as_usize(), action, input, self.view(), builder)?;
+                self.lower_do(action, input, target, builder);
             }
             other => {
                 let name = canonical_primitive_name(other).map_err(|e| CompileErrors(vec![e]))?;

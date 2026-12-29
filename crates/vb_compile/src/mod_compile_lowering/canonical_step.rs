@@ -66,7 +66,7 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_step(
         }
         crate::StepPrimitive::Do { .. } => {
             let output_slot = lower_top_level_do(
-                step,
+                &control,
                 index,
                 id,
                 next,
