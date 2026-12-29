@@ -581,15 +581,21 @@ verify_kernel handle_missing_budget_kernel vb_runtime/src/shard/mod.rs \
     vb_runtime/src/shard/handle_missing_budget_kernel.rs \
     handle_missing_budget_kernel::handle_missing_budget \
     missing_capacity_is_allowed configured_capacity_is_rejected
-verify_kernel awaiting_kernel vb_runtime/src/shard/types/command_queue_migration.rs \
+verify_kernel awaiting_kernel vb_runtime/src/shard/mod.rs \
     vb_runtime/src/shard/awaiting_kernel.rs \
-    require_unfenced prepare_awaiting_schedule record_timer_ask_boundary
-verify_kernel open_gate_for_kernel vb_runtime/src/shard/lifecycle/gate_registry.rs \
+    awaiting_kernel::require_unfenced awaiting_kernel::prepare_awaiting_schedule \
+    awaiting_kernel::record_timer_ask_boundary unfenced_accepts fenced_rejects \
+    prepare_schedule_decision record_boundary
+verify_kernel open_gate_for_kernel vb_runtime/src/shard/mod.rs \
     vb_runtime/src/shard/open_gate_for_kernel.rs \
-    open_gate_for
-verify_kernel resume_helpers_kernels vb_runtime/src/shard/lifecycle/chunk_001/resume_helpers.rs \
+    open_gate_for_kernel::open_gate_for legacy_gate_wins
+check_binding source kernel "$REPO_ROOT/crates/vb_runtime/src/shard/mod.rs" \
+    "$VERIFICATION_DIR/resume_helpers_kernels.rs" \
+    "$REPO_ROOT/crates/vb_runtime/src/shard/validate_run_exists_kernel.rs"
+verify_kernel resume_helpers_kernels vb_runtime/src/shard/mod.rs \
     vb_runtime/src/shard/has_live_suspension_kernel.rs \
-    has_live_suspension validate_run_exists
+    has_live_suspension_kernel::has_live_suspension validate_run_exists_kernel::validate_run_exists \
+    suspension_is_present membership_is_preserved
 verify_kernel expression_failure vb_core/src/engine/expression_failure.rs \
     vb_core/src/engine/expression_failure/failure_kind.rs failure_kind::ordinary_expression classify signed_bounds quotient lane
 verify_kernel recovery_store vb_runtime/src/shard/lifecycle/recovery_store.rs \
