@@ -4,7 +4,7 @@ mod calls;
 mod controls;
 mod gate_sites;
 mod obligations;
-
+mod retry_tail;
 use super::super::source::{excluded, scan};
 use controls::{Controls, reject_changed_retry_capture};
 use obligations::{check_schedule, obligation};
@@ -33,6 +33,7 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
         helpers.collect(path, items, &mut methods)?;
         collect_methods(items, &mut methods)
     })?;
+    retry_tail::link(&mut methods)?;
     check_schedule(&methods)?;
     reject_changed_retry_capture()?;
     callbacks::check(&methods)?;
@@ -161,7 +162,7 @@ fn collect_methods(items: &[Item], methods: &mut BTreeMap<String, Method>) -> Re
                         return Err(format!("async shard method unhandled: {name}"));
                     }
                     if methods
-                        .insert(name.clone(), Method::from_fn(method))
+                        .insert(name.clone(), retry_tail::checked(method)?)
                         .is_some()
                     {
                         return Err(format!("ambiguous handler {name}"));
