@@ -10,7 +10,10 @@ pub(crate) use keep::{Keep, on_release};
 mod shapes;
 pub(crate) use shapes::FramePools;
 
-const MAX_POOL_CAPACITY: usize = 4_096;
+mod admission;
+#[cfg(test)]
+use admission::MAX_POOL_CAPACITY;
+use admission::{Admission, admit};
 const MAX_IDLE_FRAMES: usize = 16;
 
 /// Frames of one shape. `capacity` runs may hold a frame at the same time.
@@ -24,20 +27,31 @@ pub struct FramePool {
     available: usize,
 }
 
+fn idle_storage(count: usize) -> CoreResult<Vec<RunFrame>> {
+    let mut frames = Vec::new();
+    frames
+        .try_reserve_exact(count)
+        .map_err(|_| CoreError::AllocationFailed)?;
+    Ok(frames)
+}
+
 impl FramePool {
     pub fn new(step_count: u16, slot_count: u16, capacity: usize) -> CoreResult<Self> {
-        if capacity == 0 || capacity > MAX_POOL_CAPACITY {
-            return Err(CoreError::ResourceLimitExceeded {
-                resource: "frame_pool_capacity",
-            });
-        }
-        if step_count == 0 {
-            return Err(CoreError::InvalidCompiledWorkflow {
-                reason: "step_count_zero",
-            });
+        match admit(step_count, capacity) {
+            Admission::BadCapacity => {
+                return Err(CoreError::ResourceLimitExceeded {
+                    resource: "frame_pool_capacity",
+                });
+            }
+            Admission::NoSteps => {
+                return Err(CoreError::InvalidCompiledWorkflow {
+                    reason: "step_count_zero",
+                });
+            }
+            Admission::Ready => {}
         }
         Ok(Self {
-            frames: Vec::with_capacity(capacity.min(MAX_IDLE_FRAMES)),
+            frames: idle_storage(capacity.min(MAX_IDLE_FRAMES))?,
             step_count,
             slot_count,
             capacity,
