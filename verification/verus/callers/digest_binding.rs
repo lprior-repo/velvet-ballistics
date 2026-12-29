@@ -34,21 +34,36 @@ impl FjallJournal {
         fit: impl Fn(&crate::admission::AcceptedArtifact) -> Fit,
     ) -> Result<Option<CompiledIrRecord>, JournalError> {
         let mut best: Option<((Fit, EventSeq), CompiledIrRecord)> = None;
-        for digest in self.artifacts_of(source_digest)? {
+        let mut ambiguous = false;
+        let pins = self.artifacts_of(source_digest)?;
+        let contested = pins.len() > 1;
+        for digest in pins {
             let Some(record) = self.stored_compiled_ir(digest)? else {
                 continue;
             };
             let Some(artifact) = bound_artifact(&record, Some(source_digest))? else {
                 continue;
             };
-            let rank = (fit(&artifact), artifact.accepted_at_seq);
+            let mut suitability = fit(&artifact);
+            suitability.viable = !contested || viable_candidate(&artifact);
+            let rank = (suitability, artifact.accepted_at_seq);
             if best.as_ref().is_none_or(|(held, _)| {
                 held.0 < rank.0
                     || (held.0 == rank.0
                         && crate::digest_binding::newer(held.1.get(), rank.1.get()))
             }) {
                 best = Some((rank, record));
+                ambiguous = false;
+            } else if best
+                .as_ref()
+                .is_some_and(|(held, pin)| *held == rank && pin.digest != record.digest)
+            {
+                ambiguous = true;
             }
+        }
+        // A later, better match can resolve a tie among lower-ranked pins.
+        if ambiguous {
+            return Err(JournalError::ArtifactMalformed);
         }
         Ok(best.map(|(_, record)| record))
     }
