@@ -271,7 +271,8 @@ fn gate_12_reports_the_first_repeated_pair_through_contract_validation() {
         (["a", "a", "a"], 0, 1),
     ] {
         let mut contract = make_contract(7);
-        contract.required_capabilities = Box::new(names.map(|s| Capability::new(Box::from(s), contract.id)));
+        contract.required_capabilities =
+            Box::new(names.map(|s| Capability::new(Box::from(s), contract.id)));
         assert_eq!(
             validate_gate_12_action_contract_completeness(&parts, &[contract]),
             Err(ValidationError::CapabilityDuplicate {
