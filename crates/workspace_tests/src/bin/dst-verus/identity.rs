@@ -109,15 +109,16 @@ fn admission_guard_binds_the_adapter_and_each_refusal() -> Check {
         "workflow_digest_mismatch",
     ] {
         let wrong = original.replacen(target, "misrouted", 1);
-        assert_ne!(original, wrong, "mutation site missing: {target}");
+        if original == wrong {
+            return Err(format!("mutation site missing: {target}").into());
+        }
         fs::write(&caller, wrong)?;
         let error = check(&caller, &proof)
             .err()
             .ok_or("accepted a changed admission binding")?;
-        assert_eq!(
-            error.to_string(),
-            "ERROR: admission identity wiring mismatch"
-        );
+        if error.to_string() != "ERROR: admission identity wiring mismatch" {
+            return Err(format!("unexpected rejection for {target}: {error}").into());
+        }
     }
     Ok(())
 }
