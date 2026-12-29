@@ -30,6 +30,7 @@ pub mod boundary_inventory;
 pub mod boundary_target;
 pub mod bounded_cmd;
 pub mod byte_flip_mutation;
+mod checkpoint_replay;
 pub mod expression_target;
 pub mod ipc_target;
 pub mod journal_target;
@@ -92,6 +93,7 @@ pub use ipc_target::fuzz_ipc_decode;
 pub use ipc_target::fuzz_ipc_frame;
 pub use ipc_target::fuzz_ipc_frame_boundary;
 
+pub use checkpoint_replay::fuzz_checkpoint_replay;
 pub use reactor_target::fuzz_ipc_reactor;
 pub use recovery_image_target::fuzz_recovery_image;
 

@@ -850,3 +850,10 @@ path = "fuzz_targets/checkpoint_value_cursor.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "checkpoint_replay"
+path = "fuzz_targets/checkpoint_replay.rs"
+test = false
+doc = false
+bench = false

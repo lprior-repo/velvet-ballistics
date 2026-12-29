@@ -72,6 +72,7 @@ const BODIES: &[Body] = &[
         fuzz_lib::fuzz_readback_family_set,
     ),
     ("fuzz_recovery_decode", fuzz_lib::fuzz_recovery_decode),
+    ("fuzz_checkpoint_replay", fuzz_lib::fuzz_checkpoint_replay),
     ("fuzz_recovery_image", fuzz_lib::fuzz_recovery_image),
     ("fuzz_replay_events", fuzz_lib::fuzz_replay_events),
     ("fuzz_resource_budget", fuzz_lib::fuzz_resource_budget),
