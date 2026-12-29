@@ -145,3 +145,27 @@ fn vb096_replay_checks_later_steps_after_operator_retry() -> ResultOf {
     );
     Ok(())
 }
+
+#[test]
+fn vb096_operator_retry_cannot_restart_at_entry() -> ResultOf {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path();
+    failed_body(path)?;
+    let journal = FjallJournal::open(path, None)?;
+    let seq = EventSeq::new(journal.events_for_run_full(RUN)?.len().try_into()?);
+    journal.append_strict(&JournalEvent::StepStarted {
+        run: RUN,
+        seq,
+        step: vb_compile::compile_workflow(SOURCE.as_bytes())?.entry(),
+        attempt: 2,
+    })?;
+    drop(journal);
+    let output = cli(path, "replay")?;
+    check_condition!(
+        !output.status.success()
+            && String::from_utf8_lossy(&output.stderr)
+                .contains("retry start does not match the failed step and checkpoint"),
+        "{output:?}"
+    );
+    Ok(())
+}
