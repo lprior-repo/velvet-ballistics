@@ -1,5 +1,5 @@
 use super::SlotCompiler;
-use crate::{CompileError, ScalarValue, StepAst, StepPrimitive, WorkflowSource};
+use crate::{CompileError, StepAst, StepPrimitive, WorkflowSource};
 
 const MAX_SOURCE_STEPS: usize = 65_535;
 
@@ -10,6 +10,7 @@ pub(super) fn reserve_source_slots(
     let mut count = builder.slot_count()?;
     let mut pending = Vec::new();
     push_steps(&mut pending, source.steps())?;
+    // Only positional outputs reserve slots. Source numbers are values.
     for (index, step) in source.steps().iter().enumerate() {
         if matches!(
             step.primitive,
@@ -24,7 +25,7 @@ pub(super) fn reserve_source_slots(
         let Some(step) = pending.pop() else {
             return builder.reserve_slots(count);
         };
-        reserve_primitive(&step.primitive, &mut count, &mut pending)?;
+        push_nested_steps(&step.primitive, &mut pending)?;
     }
     if pending.is_empty() {
         builder.reserve_slots(count)
@@ -33,23 +34,15 @@ pub(super) fn reserve_source_slots(
     }
 }
 
-fn reserve_primitive<'a>(
+fn push_nested_steps<'a>(
     primitive: &'a StepPrimitive,
-    count: &mut u16,
     pending: &mut Vec<&'a StepAst>,
 ) -> Result<(), CompileError> {
     match primitive {
-        StepPrimitive::Do { input, .. } => reserve_numeric(count, input),
-        StepPrimitive::ForEach { input, body, .. }
-        | StepPrimitive::Aggregate { input, body, .. } => {
-            reserve_numeric(count, input)?;
-            push_steps(pending, body)
-        }
-        StepPrimitive::Collect { source, body, .. } => {
-            reserve_numeric(count, source)?;
-            push_steps(pending, body)
-        }
-        StepPrimitive::Repeat { body, .. } => push_steps(pending, body),
+        StepPrimitive::ForEach { body, .. }
+        | StepPrimitive::Aggregate { body, .. }
+        | StepPrimitive::Collect { body, .. }
+        | StepPrimitive::Repeat { body, .. } => push_steps(pending, body),
         StepPrimitive::Together { branches } => {
             for branch in branches {
                 push_steps(pending, &branch.steps)?;
@@ -58,49 +51,12 @@ fn reserve_primitive<'a>(
         }
         StepPrimitive::Choose { branches, .. } => {
             for branch in branches {
-                reserve_numeric(count, &branch.when)?;
                 push_steps(pending, &branch.steps)?;
             }
             Ok(())
         }
-        _ => reserve_leaf(primitive, count),
-    }
-}
-
-fn reserve_leaf(primitive: &StepPrimitive, count: &mut u16) -> Result<(), CompileError> {
-    match primitive {
-        StepPrimitive::Wait { event, timeout } => {
-            reserve_optional(count, event.as_deref())?;
-            reserve_optional(count, timeout.as_deref())
-        }
-        StepPrimitive::Ask { prompt, timeout } => {
-            reserve_numeric(count, prompt)?;
-            reserve_optional(count, timeout.as_deref())
-        }
-        StepPrimitive::Finish {
-            result: ScalarValue::Integer(value),
-        } => reserve_integer(count, *value),
         _ => Ok(()),
     }
-}
-
-fn reserve_optional(count: &mut u16, text: Option<&str>) -> Result<(), CompileError> {
-    if let Some(text) = text {
-        reserve_numeric(count, text)?;
-    }
-    Ok(())
-}
-
-fn reserve_numeric(count: &mut u16, text: &str) -> Result<(), CompileError> {
-    if let Ok(value) = text.parse::<i64>() {
-        reserve_integer(count, value)?;
-    }
-    Ok(())
-}
-
-fn reserve_integer(count: &mut u16, value: i64) -> Result<(), CompileError> {
-    let index = u16::try_from(value).map_err(|_| CompileError::SlotIndexOutOfRange { value })?;
-    reserve_index(count, index)
 }
 
 fn reserve_index(count: &mut u16, index: u16) -> Result<(), CompileError> {
