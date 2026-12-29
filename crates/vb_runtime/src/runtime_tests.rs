@@ -5,8 +5,8 @@ use crate::runtime::Runtime;
 use crate::shard::ShardConfig;
 use std::sync::{Arc, Mutex};
 use vb_core::action::{
-    ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionOutputReady, ActionTicket, Idempotency,
-    RetrySafety, SideEffect,
+    ActionContract, ActionFailure, ActionFailureCode, ActionName, ActionOutputReady, ActionTicket,
+    Idempotency, RetrySafety, SideEffect,
 };
 use vb_core::capability::{Capability, CapabilitySet};
 use vb_core::ids::{ActionId, ConstIdx, SeqNo, SlotIdx, StepIdx, WorkflowDigest};
