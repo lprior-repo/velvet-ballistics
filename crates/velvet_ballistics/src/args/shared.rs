@@ -7,7 +7,7 @@ use super::error::ParseError;
 pub(super) use super::flag_validation::validate_known_flags;
 use super::types::OutputFormat;
 
-pub(super) fn parse_output_format(args: &[OsString]) -> OutputFormat {
+pub(crate) fn parse_output_format(args: &[OsString]) -> OutputFormat {
     match named_flag(args, "--emit").as_deref() {
         Some("yaml") => OutputFormat::Yaml,
         Some("postcard") => OutputFormat::Postcard,
@@ -15,8 +15,8 @@ pub(super) fn parse_output_format(args: &[OsString]) -> OutputFormat {
     }
 }
 
-pub(super) fn parse_compile_output_format(_args: &[OsString]) -> OutputFormat {
-    OutputFormat::Text
+pub(super) fn parse_compile_output_format(args: &[OsString]) -> OutputFormat {
+    parse_output_format(args)
 }
 
 pub(super) fn strip_flag_value(token: &str) -> &str {
@@ -101,7 +101,22 @@ pub(super) fn has_subcommand_help(args: &[OsString]) -> bool {
     }
 }
 
+fn reject_legacy_json_flags(args: &[OsString]) -> Result<(), ParseError> {
+    for arg in args.iter().skip(2) {
+        let Some(token) = arg.to_str() else {
+            continue;
+        };
+        if token == "--json" || token == "--jsonl" {
+            return Err(ParseError::InvalidArgument(
+                "--json and --jsonl are unsupported; use --emit text|yaml|postcard".into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, ParseError> {
+    reject_legacy_json_flags(args)?;
     let raw_subcommand = args.get(1).ok_or(ParseError::NoCommand)?;
     let subcommand = raw_subcommand
         .to_str()

@@ -1,5 +1,7 @@
 use crate::app_impl::prelude::*;
 use vb_core::policy::RuntimePolicy;
+#[path = "ipc_serve/reporter.rs"]
+mod reporter;
 #[path = "ipc_serve/startup.rs"]
 mod startup;
 #[cfg(test)]
@@ -10,7 +12,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         Ok(j) => j,
         Err(e) => {
             errln!("error opening journal at {}: {e}", db.display());
-            return CliExitCode::IpcError.into();
+            return CliExitCode::StorageError.into();
         }
     };
     let journal = Arc::new(journal);
@@ -42,7 +44,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         Ok(stored) => stored,
         Err(error) => {
             errln!("error reading the stored runs: {error}");
-            return CliExitCode::IpcError.into();
+            return CliExitCode::StorageError.into();
         }
     };
     let config = vb_runtime::shard::ShardConfig {
@@ -80,21 +82,23 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
             return CliExitCode::IpcError.into();
         }
     };
+    let mut reporter = match reporter::IpcReporter::new() {
+        Ok(reporter) => reporter,
+        Err(error) => {
+            errln!("error starting IPC diagnostic reporter: {error}");
+            return CliExitCode::IpcError.into();
+        }
+    };
 
     outln!("ipc server listening on {}", socket.display());
 
     loop {
         let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
         if let Some(error) = server.take_client_error() {
-            errln!("ipc peer error: {error}");
+            reporter.client_error(error);
         }
         if let Some(dropped) = runtime.take_dropped_command() {
-            errln!(
-                "run {}: an accepted command was dropped: {} ({} since start)",
-                dropped.run.get(),
-                dropped.reason,
-                dropped.total
-            );
+            reporter.dropped_command(dropped);
         }
         match result {
             Ok(true) => {}

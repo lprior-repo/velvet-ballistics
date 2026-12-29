@@ -103,7 +103,7 @@ pub(crate) fn cmd_bench_run(workflow: &std::path::Path, output: OutputFormat) ->
     if output != OutputFormat::Text {
         emit_json_or_return!(
             &serde_json::json!({
-                "success": counters.runs_failed == 0,
+                "success": counters.runs_completed == 1,
                 "compile_us": compile_elapsed.as_micros(),
                 "execute_us": run_elapsed.as_micros(),
                 "total_us": total_us,
@@ -129,7 +129,7 @@ pub(crate) fn cmd_bench_run(workflow: &std::path::Path, output: OutputFormat) ->
         );
     }
 
-    if counters.runs_failed != 0 {
+    if counters.runs_completed != 1 || counters.runs_failed != 0 {
         return CliExitCode::RuntimeFailed.into();
     }
 

@@ -8,6 +8,12 @@ pub(crate) struct VerifyOk {
     pub node_count: u16,
     pub checks: Vec<&'static str>,
     pub warnings: Vec<String>,
+    pub replay: ReplayVerification,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReplayVerification {
+    NotPerformed,
 }
 
 #[allow(dead_code)]
@@ -99,6 +105,7 @@ pub(crate) fn run_verification(
         node_count: compiled.node_count(),
         checks,
         warnings,
+        replay: ReplayVerification::NotPerformed,
     })
 }
 

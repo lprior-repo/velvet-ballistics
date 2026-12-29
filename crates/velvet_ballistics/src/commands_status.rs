@@ -8,6 +8,7 @@ use crate::cli_envelope;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct CliStatus {
     pub(crate) health: &'static str,
+    pub(crate) connected: bool,
     pub(crate) running: bool,
     pub(crate) shutting_down: bool,
     pub(crate) command_queue_depth: usize,
@@ -30,6 +31,7 @@ pub(crate) fn build_status(options: StatusOptions) -> vb_runtime::RuntimeResult<
 fn from_shard_status(status: &ShardStatus, options: StatusOptions) -> CliStatus {
     CliStatus {
         health: health_name(status.health),
+        connected: false,
         running: status.running,
         shutting_down: status.shutting_down,
         command_queue_depth: match options.queue_depth {
@@ -91,6 +93,7 @@ fn print_status_yaml(status: &CliStatus) -> Result<(), crate::OutputError> {
     ))?;
     crate::write_stdout_line_checked(format_args!("kind: status"))?;
     crate::write_stdout_line_checked(format_args!("status: {}", status.health))?;
+    crate::write_stdout_line_checked(format_args!("connected: {}", status.connected))?;
     crate::write_stdout_line_checked(format_args!("running: {}", status.running))?;
     crate::write_stdout_line_checked(format_args!("shutting_down: {}", status.shutting_down))?;
     crate::write_stdout_line_checked(format_args!("command_queue:"))?;
@@ -117,6 +120,7 @@ fn print_status_yaml(status: &CliStatus) -> Result<(), crate::OutputError> {
 
 fn print_text(status: &CliStatus) {
     crate::write_stdout_line(format_args!("status: {}", status.health));
+    crate::write_stdout_line(format_args!("connected: {}", status.connected));
     crate::write_stdout_line(format_args!("running: {}", status.running));
     crate::write_stdout_line(format_args!("shutting_down: {}", status.shutting_down));
     crate::write_stdout_line(format_args!(
@@ -141,6 +145,7 @@ fn print_text(status: &CliStatus) {
 fn print_json(status: &CliStatus, output: OutputFormat) -> Result<(), crate::OutputError> {
     let payload = serde_json::json!({
         "status": status.health,
+        "connected": status.connected,
         "running": status.running,
         "shutting_down": status.shutting_down,
         "command_queue": {
@@ -170,6 +175,7 @@ mod tests {
     fn build_status_reports_default_no_runtime_shard() -> Result<(), Box<dyn std::error::Error>> {
         let status = build_status(StatusOptions::default())?;
         check_assert_eq!(status.health, "running");
+        check_condition!(!status.connected);
         check_condition!(status.running);
         check_condition!(!status.shutting_down);
         check_assert_eq!(status.command_queue_depth, 0);

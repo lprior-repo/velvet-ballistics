@@ -124,10 +124,10 @@ pub(crate) fn trace_ring_snapshot() -> Value {
 }
 
 pub(crate) fn run_status_from_events(events: &[vb_storage::JournalEvent]) -> RunStatus {
-    match events.last() {
-        Some(vb_storage::JournalEvent::RunFinished { .. }) => RunStatus::Finished,
-        Some(vb_storage::JournalEvent::RunFailedEvent { .. }) => RunStatus::Failed,
-        Some(vb_storage::JournalEvent::RunCancelled { .. }) => RunStatus::Cancelled,
+    match vb_storage::journal::incident::derive_lifecycle_state_from_events(events) {
+        vb_core::workflow::LifecycleState::Completed => RunStatus::Finished,
+        vb_core::workflow::LifecycleState::Failed => RunStatus::Failed,
+        vb_core::workflow::LifecycleState::Cancelled => RunStatus::Cancelled,
         _ => RunStatus::Running,
     }
 }

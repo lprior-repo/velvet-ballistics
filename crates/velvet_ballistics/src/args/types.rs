@@ -170,6 +170,7 @@ pub(crate) enum Command {
     InspectPendingAsk {
         run_id: String,
         db: PathBuf,
+        socket: Option<PathBuf>,
         output: OutputFormat,
     },
     Answer {
@@ -177,6 +178,7 @@ pub(crate) enum Command {
         selector: super::AnswerSelector,
         value_file: PathBuf,
         db: PathBuf,
+        socket: Option<PathBuf>,
         output: OutputFormat,
     },
     Graph {
@@ -214,6 +216,7 @@ pub(crate) enum Command {
     Cancel {
         run_id: String,
         db: PathBuf,
+        socket: Option<PathBuf>,
         reason: Option<String>,
         output: OutputFormat,
     },

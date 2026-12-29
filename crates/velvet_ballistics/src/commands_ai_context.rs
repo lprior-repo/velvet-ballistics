@@ -75,7 +75,7 @@ pub(crate) fn handle(run_id: &str, db: &std::path::Path, output: OutputFormat) -
         "journal_event_trail": ai_journal_events(&events, latest_snapshot.as_ref()),
         "action_contracts": ai_action_contracts(&events, workflow.get("referenced_actions")),
         "trace_ring_snapshot": trace_ring_snapshot(),
-        "suggested_next_cli_commands": suggested_ai_commands(run_id, db, status),
+        "suggested_next_cli_commands": suggested_ai_commands(run_id, db, status, &events),
     });
     let envelope =
         cli_envelope::serialize_with_version(&payload, cli_envelope::Kind::AiContextPacket);
@@ -208,6 +208,7 @@ pub(crate) fn suggested_ai_commands(
     run_id: &str,
     db: &std::path::Path,
     status: RunStatus,
+    events: &[vb_storage::JournalEvent],
 ) -> Vec<String> {
     let db_arg = db.display();
     let base = vec![
@@ -215,12 +216,19 @@ pub(crate) fn suggested_ai_commands(
         format!("velvet-ballistics events {run_id} --db {db_arg} --emit yaml"),
     ];
     match status {
-        RunStatus::Failed | RunStatus::Cancelled => base
+        // A retry names the observed failed step, because retry rejects a guess.
+        RunStatus::Failed => base
             .into_iter()
-            .chain([
-                format!("velvet-ballistics incident {run_id} --db {db_arg} --emit yaml"),
-                format!("velvet-ballistics retry {run_id} --db {db_arg} --emit yaml"),
-            ])
+            .chain([format!(
+                "velvet-ballistics incident {run_id} --db {db_arg} --emit yaml"
+            )])
+            .chain(retry_suggestion(run_id, &db_arg, events))
+            .collect(),
+        RunStatus::Cancelled => base
+            .into_iter()
+            .chain([format!(
+                "velvet-ballistics incident {run_id} --db {db_arg} --emit yaml"
+            )])
             .collect(),
         RunStatus::Running => base
             .into_iter()
@@ -236,6 +244,20 @@ pub(crate) fn suggested_ai_commands(
             )])
             .collect(),
     }
+}
+
+fn retry_suggestion(
+    run_id: &str,
+    db_arg: &std::path::Display<'_>,
+    events: &[vb_storage::JournalEvent],
+) -> Option<String> {
+    let analysis = crate::commands_journal::analyze_retry(events);
+    if !analysis.can_retry {
+        return None;
+    }
+    analysis.failed_at_step.map(|step| {
+        format!("velvet-ballistics retry {run_id} --db {db_arg} --step {step} --emit yaml")
+    })
 }
 
 fn json_error(value: &Value, format: OutputFormat) {

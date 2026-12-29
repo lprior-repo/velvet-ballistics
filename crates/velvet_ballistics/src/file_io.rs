@@ -161,10 +161,10 @@ pub(crate) fn check_journal_dir(
     db: &std::path::Path,
     output: OutputFormat,
 ) -> Result<(), ExitCode> {
-    if db.exists() {
+    if db.is_dir() {
         return Ok(());
     }
-    let msg = format!("journal directory does not exist: {}", db.display());
+    let msg = format!("journal path is not a directory: {}", db.display());
     if output != OutputFormat::Text {
         write_failure_message(&msg, output, CliExitCode::StorageError);
     } else {

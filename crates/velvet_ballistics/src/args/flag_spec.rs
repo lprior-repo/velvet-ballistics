@@ -32,7 +32,6 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             .or_else(|| value_flag_spec(token, "--step")),
         "verify" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--profile")),
         "compile" => match token {
-            "--json" | "--jsonl" => Some(FlagSpec::Switch),
             "--emit" => Some(FlagSpec::Value("--emit")),
             "--out" => Some(FlagSpec::Value("--out")),
             _ => None,
@@ -74,16 +73,22 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
         }),
         "cancel" => output_flag_spec(token).or(match token {
             "--db" => Some(FlagSpec::Value("--db")),
+            "--socket" => Some(FlagSpec::Value("--socket")),
             "--reason" => Some(FlagSpec::Value("--reason")),
             _ => None,
         }),
         "doctor" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),
-        "inspect-pending-ask" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),
+        "inspect-pending-ask" => output_flag_spec(token).or(match token {
+            "--db" => Some(FlagSpec::Value("--db")),
+            "--socket" => Some(FlagSpec::Value("--socket")),
+            _ => None,
+        }),
         "answer" => output_flag_spec(token).or(match token {
             "--slot" => Some(FlagSpec::Value("--slot")),
             "--boundary-seq" => Some(FlagSpec::Value("--boundary-seq")),
             "--value" => Some(FlagSpec::Value("--value")),
             "--db" => Some(FlagSpec::Value("--db")),
+            "--socket" => Some(FlagSpec::Value("--socket")),
             _ => None,
         }),
         "diff" => output_flag_spec(token).or(match token {
@@ -103,7 +108,6 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
 
 fn output_flag_spec(token: &str) -> Option<FlagSpec> {
     match token {
-        "--json" | "--jsonl" => Some(FlagSpec::Switch),
         "--emit" => Some(FlagSpec::Value("--emit")),
         _ => None,
     }

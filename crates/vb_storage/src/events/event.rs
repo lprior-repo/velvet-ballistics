@@ -15,7 +15,6 @@ pub enum DurableActionOutcome {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum JournalEvent {
     RetryTimerScheduled {
         run: RunId,

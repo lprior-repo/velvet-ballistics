@@ -3,6 +3,7 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
+use crate::args::shared::parse_output_format;
 use crate::args::{Command, parse_args};
 use crate::exit_code::CliExitCode;
 use crate::io_helpers::{
@@ -109,16 +110,27 @@ pub(crate) fn run_from_env() -> ExitCode {
             crate::bench_run::cmd_bench_run(&workflow, output)
         }
         Ok(Command::Doctor { db, output }) => crate::doctor::cmd_doctor(db.as_deref(), output),
-        Ok(Command::InspectPendingAsk { run_id, db, output }) => {
-            crate::run_cancel::cmd_inspect_pending_ask(&run_id, &db, output)
-        }
+        Ok(Command::InspectPendingAsk {
+            run_id,
+            db,
+            socket,
+            output,
+        }) => crate::run_cancel::cmd_inspect_pending_ask(&run_id, &db, socket.as_deref(), output),
         Ok(Command::Answer {
             run_id,
             selector,
             value_file,
             db,
+            socket,
             output,
-        }) => crate::run_cancel::cmd_answer(&run_id, selector, &value_file, &db, output),
+        }) => crate::run_cancel::cmd_answer(
+            &run_id,
+            selector,
+            &value_file,
+            &db,
+            socket.as_deref(),
+            output,
+        ),
         Ok(Command::Graph { workflow, output }) => crate::graph::cmd_graph(&workflow, output),
         Ok(Command::WorkflowDiff {
             workflow,
@@ -153,11 +165,12 @@ pub(crate) fn run_from_env() -> ExitCode {
         Ok(Command::Cancel {
             run_id,
             db,
+            socket,
             reason,
             output,
-        }) => crate::run_cancel_ops::cmd_cancel(&run_id, &db, reason, output),
+        }) => crate::run_cancel_ops::cmd_cancel(&run_id, &db, socket.as_deref(), reason, output),
         Err(e) => exit_from_io(
-            &write_parse_error_stderr(&e, crate::args::OutputFormat::Text),
+            &write_parse_error_stderr(&e, parse_output_format(&args)),
             CliExitCode::ValidationFailed.into(),
         ),
     }
