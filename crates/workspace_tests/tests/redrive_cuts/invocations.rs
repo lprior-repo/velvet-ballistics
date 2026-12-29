@@ -4,6 +4,7 @@ use vb_core::{ActionFailureCode, ActionId, ActionTicket, StepIdx};
 use vb_storage::EventSeq;
 use vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary;
 use vb_storage::recovery::{ActionReplayTracker, RecoveryError, replay_events};
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 #[path = "../shipping_nested_effects/repeat_retry_handler/owned.rs"]
 mod owned;
@@ -52,7 +53,7 @@ fn legacy(trace: &mut Vec<String>) -> TestResult {
         let mut tracker = ActionReplayTracker::new();
         let outcome = match replay_events(&rows, &mut tracker, &[]) {
             Ok(replayed) => {
-                assert_eq!(replayed, rows);
+                try_assert_eq!(replayed, rows)?;
                 "ok"
             }
             Err(RecoveryError::NonIdempotentActionBlocked { action: a, step: s })
@@ -67,7 +68,7 @@ fn legacy(trace: &mut Vec<String>) -> TestResult {
         } else {
             "open"
         };
-        assert!(!tracker.has_completed(action, StepIdx::new(5)));
+        ensure!(!tracker.has_completed(action, StepIdx::new(5)))?;
         trace.push(format!("legacy|{n}|{outcome}|{status}"));
     }
     Ok(())
@@ -128,7 +129,7 @@ fn invocation(
     ticket: ActionTicket,
 ) -> TestResult {
     let summary = recover_checkpoint_prefix_summary(rows, &case.workflow)?;
-    assert_eq!(summary.actions_scheduled, pass);
+    try_assert_eq!(summary.actions_scheduled, pass)?;
     trace.push(format!("nested|{pass}|{}|valid|ok", ticket.seq.get()));
     if pass > 1 {
         for fault in ["start", "edge", "sequence"] {
@@ -158,7 +159,7 @@ fn nested(trace: &mut Vec<String>) -> TestResult {
     let step = action_step(&case)?;
     for pass in 1..=4 {
         let ticket = pending_action(&mut runtime, &journal, &case, step, 64)?;
-        assert_eq!((ticket.attempt, ticket.run_attempt), (1, 1));
+        try_assert_eq!((ticket.attempt, ticket.run_attempt), (1, 1))?;
         invocation(
             trace,
             &case,
@@ -171,11 +172,11 @@ fn nested(trace: &mut Vec<String>) -> TestResult {
         } else {
             runtime.fail_action(ticket, ActionFailureCode::Timeout.into())?;
             let current = pending_action(&mut runtime, &journal, &case, step, 64)?;
-            assert_eq!(current.seq, ticket.seq);
-            assert_eq!(current.idempotency_key, ticket.idempotency_key);
+            try_assert_eq!(current.seq, ticket.seq)?;
+            try_assert_eq!(current.idempotency_key, ticket.idempotency_key)?;
             let before = journal.events_for_run_full(RUN)?;
             callback(trace, "action", &runtime, ticket, current)?;
-            assert_eq!(journal.events_for_run_full(RUN)?, before);
+            try_assert_eq!(journal.events_for_run_full(RUN)?, before)?;
         }
     }
     Ok(())
@@ -193,7 +194,7 @@ fn callback(
     else {
         return Err("wrong late callback classification".into());
     };
-    assert!(runtime.is_pending_action_ticket(pending));
+    ensure!(runtime.is_pending_action_ticket(pending))?;
     trace.push(format!(
         "late|{label}|{}|{}|{incoming}|{current}",
         pending.run_attempt, pending.attempt
@@ -216,11 +217,11 @@ fn nested_and_legacy_invocation_replay() -> TestResult {
     let pending = server.ticket().ok_or("redriven ticket")?;
     callback(&mut trace, "run", &server.runtime, old, pending)?;
     trace.sort();
-    assert_eq!(
+    try_assert_eq!(
         trace,
         include_str!("../fixtures/invocation_replay.txt")
             .lines()
             .collect::<Vec<_>>()
-    );
+    )?;
     Ok(())
 }
