@@ -92,11 +92,31 @@ mutant "$depth" '    used >= capacity' '    used > capacity' queue_full
 mutant "$depth" '        capacity - used' '        capacity' queue_remaining
 
 suite=guards
-check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
+# Flux automatically trusts macro spans. Keep the source check, then verify
+# *all* bodies again with rustc's derive expansions at root spans.
+check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/direct.log"
+(cd "$work" && flux --edition 2024 --crate-type lib --cfg flux -Fsummary=off \
+    -Zunpretty=expanded "$root/verification/flux/guards.rs") |
+    python3 scripts/flux-derives.py expand > "$work/expanded.rs"
+check "$work/expanded.rs" 2>&1 | tee "$work/baseline.log"
+python3 scripts/flux-derives.py audit "$work"
 sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
 jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits", "frame_size::admitted", "frame_size::complete", "answer_ticket::step", "answer_ticket::valid", "poll_policy::earlier", "receipt_guard::room", "receipt_guard::bounded", "stage_limit::within", "ticket_guard::in_capacity", "ticket_guard::next_fits", "ticket_guard::delay_fits", "ticket_guard::successor", "ticket_guard::timely", "register_policy::shape", "pack_list::populated", "pack_list::ordered", "pack_list::complete", "pack_list::envelope", "submission_policy::exact_grants", "payload_bound::fits_payload", "status_byte::index_status_allowed", "push_limit::has_place", "key_guard::usable_run", "digest_binding::newer", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "bundle_limits::before", "peak_policy::accumulate", "scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge", "stack_policy::observe", "stack_policy::exact", "loop_policy::owns", "progress::advances", "budget_bounds::within", "budget_bounds::positive", "graph_domain::in_range", "graph_domain::compose_gathers", "lane_bounds::forward", "lane_bounds::inside", "lane_bounds::nonempty", "lane_bounds::stops", "loop_width::width", "loop_width::passes", "loop_width::active", "gate_identity::text", "choice_peak::peak", "choice_peak::shape", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "loop_guards::ordered", "loop_guards::backedge", "loop_guards::contains", "action_bounds::payload", "action_bounds::declared", "action_bounds::addressable", "action_bounds::reported", "action_bounds::incrementable", "dispatch_guard::input_fits", "dispatch_guard::identity", "dispatch_guard::another", "value_bounds::within", "value_bounds::paired", "value_bounds::exists", "value_bounds::budget", "ticket_match::permitted", "ticket_match::at", "name_rules::bounded", "name_rules::nonempty", "branch_bounds::valid", "branch_bounds::has_previous", "branch_bounds::append_last", "operand_bounds::fits", "operand_bounds::room", "operand_bounds::empty", "operand_bounds::same_key", "operand_policy::remaining", "lane_owner::prefer", "lane_owner::owns", "lane_owner::active", "step_route::contracted", "nested_bounds::eligible", "nested_bounds::possible", "nested_bounds::endpoints", "nested_bounds::inner", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely"])' "$work/log/guards-timings.json" > /dev/null
 grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
 grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
+# A false postcondition on the generated comparison must fail in its body.
+"$work/replace-once" "$work/expanded.rs" "$work/false_eq.rs" \
+    'fn eq(&self, other: &Reserve)' \
+    $'#[flux_tool::sig(fn(&Self, &Self) -> bool[false])]\n        fn eq(&self, other: &Reserve)'
+if check "$work/false_eq.rs" --error-format=json >"$work/false_eq.log" 2>&1; then
+    echo 'Flux accepted false derived equality' >&2
+    exit 1
+fi
+jq -Rse --arg file "$work/false_eq.rs" '
+    split("\n") | map(fromjson?) | any(.level == "error" and .message == "refinement type error" and
+        any(.spans[]?; .is_primary and .file_name == $file and
+            any(.text[]?; .text | contains("__self_discr == __arg1_discr &&"))))' "$work/false_eq.log" >/dev/null
+printf 'Flux rejected false derived equality\n'
 prepare_mutants
 mutant "$budget" 'if requested > limit' 'if requested < limit' uncapped_budget
 mutant "$dim" '    requested <= available' '    requested < available' exact_capacity
