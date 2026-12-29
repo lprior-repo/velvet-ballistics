@@ -52,7 +52,7 @@ pub(super) fn parse_compile(args: &[OsString]) -> Result<Command, ParseError> {
         other => return Err(ParseError::UnknownEmitTarget(other.into())),
     };
     let out = named_flag(args, "--out").ok_or(ParseError::MissingArgument("--out"))?;
-    let output = super::shared::parse_compile_output_format(args);
+    let output = parse_output_format(args);
     Ok(Command::Compile {
         workflow,
         emit,
