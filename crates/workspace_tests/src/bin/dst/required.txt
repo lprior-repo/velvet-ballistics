@@ -301,3 +301,4 @@ ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_repla
 recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path
 ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting
 runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns
+trace::dropped_model::replay_dropped_command
