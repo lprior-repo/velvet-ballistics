@@ -47,6 +47,10 @@ pub(super) fn run(
             return Err("encoded journal did not reproduce the same failure".into());
         }
         let doc = Document {
+            package: None,
+            test: None,
+            seed: None,
+            case: None,
             kind: DocKind::Repro,
             schema_version: SCHEMA_VERSION,
             source: Source::WorkflowReplay,

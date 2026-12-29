@@ -30,6 +30,7 @@ enum DocKind {
 enum Source {
     Fuzz,
     WorkflowReplay,
+    PropertyTest,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
@@ -39,6 +40,15 @@ struct Document {
     schema_version: u32,
     source: Source,
     signature: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    package: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    test: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    seed: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    case: Option<String>,
+
     #[serde(default, skip_serializing_if = "Option::is_none")]
     target: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -61,6 +71,7 @@ enum JournalSource {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Subject {
+    Property(replay::property::Property),
     Fuzz {
         target: String,
         path: String,
@@ -93,7 +104,9 @@ impl Document {
         if self.signature.trim().is_empty() || self.signature.len() > MAX_SIGNATURE_BYTES {
             return Err(format!("signature must be 1..={MAX_SIGNATURE_BYTES} bytes"));
         }
+        replay::property::check_fields(self)?;
         match self.source {
+            Source::PropertyTest => replay::property::Property::parse(self).map(Subject::Property),
             Source::Fuzz => {
                 if self.run_id.is_some() || self.db.is_some() || self.events.is_some() {
                     return Err("fuzz documents must not set run_id or db".to_owned());

@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 use std::{fs, io::Write, path::Path};
 mod fuzz;
 mod process;
+pub(super) mod property;
 mod shrink;
 mod workflow;
 use fuzz::{ensure_target, replay_fuzz};
@@ -16,6 +17,7 @@ const ARTIFACT_DIR: &str = "fuzz/artifacts";
 const BUILD_SUBDIR: &str = "fuzz-build";
 pub(crate) fn run(root: &Path, signature: &str, subject: &Subject) -> Result<Verdict, String> {
     match subject {
+        Subject::Property(property) => property.replay(root, signature),
         Subject::Fuzz { target, path } => {
             ensure_target(root, target)?;
             let input = confined(root, path, REPRO_DIR)?;
@@ -40,6 +42,7 @@ pub(crate) fn run(root: &Path, signature: &str, subject: &Subject) -> Result<Ver
 
 pub(crate) fn shrink(root: &Path, signature: &str, subject: &Subject) -> Result<Verdict, String> {
     match subject {
+        Subject::Property(property) => property.replay(root, signature),
         Subject::Fuzz { target, path } => shrink_fuzz(root, signature, target, path),
         Subject::Workflow { run_id, journal } => {
             workflow::run(root, signature, run_id, journal, true)

@@ -174,6 +174,10 @@ fn install_minimized(
     fs::hard_link(staged, min).map_err(|err| format!("{}: {err}", min.display()))?;
     let min_name = format!("{name}{MIN_SUFFIX}");
     let doc = Document {
+        package: None,
+        test: None,
+        seed: None,
+        case: None,
         kind: DocKind::Repro,
         schema_version: SCHEMA_VERSION,
         source: Source::Fuzz,
