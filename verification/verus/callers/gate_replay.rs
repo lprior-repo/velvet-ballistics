@@ -186,6 +186,10 @@ fn validate_bound_replay(
     {
         return Err(GateError::BoundReceiptMismatch);
     }
+    // Receipt verification cannot see the recorded reason or evidence display.
+    if record.record.outcome != GateOutcome::Escalated {
+        super::replay::authorize_recovered_decision(&gate.gate, requester, &record.record)?;
+    }
     Ok(())
 }
 }
