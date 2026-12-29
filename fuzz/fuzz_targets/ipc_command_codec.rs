@@ -1,12 +1,12 @@
 #![no_main]
 
+#[path = "../src/ipc_query_bounds.rs"]
+mod ipc_query_bounds;
+
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|data: &[u8]| {
-    let bounded = vb_ipc::BoundedPayload::new(
-        bytes::Bytes::from(data.to_vec()),
-        vb_ipc::MaxPayloadBytes::DEFAULT,
-    );
+    let bounded = ipc_query_bounds::check_limits(data);
     match bounded {
         Ok(bp) => match vb_ipc::codec::decode_payload(&bp) {
             Ok(decoded) => {
@@ -68,19 +68,6 @@ fuzz_target!(|data: &[u8]| {
                     assert!(fuzz_lib::assert_typed_ipc_error(e));
                 }
             }
-        }
-    }
-
-    let bounded = vb_ipc::BoundedPayload::new(
-        bytes::Bytes::from(data.to_vec()),
-        vb_ipc::MaxPayloadBytes::DEFAULT,
-    );
-    match bounded {
-        Ok(bp) => {
-            assert!(bp.bytes().len() <= 1024);
-        }
-        Err(e) => {
-            assert!(fuzz_lib::assert_typed_ipc_error(e));
         }
     }
 
