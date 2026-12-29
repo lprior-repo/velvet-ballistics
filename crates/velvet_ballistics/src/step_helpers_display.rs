@@ -171,3 +171,22 @@ pub(crate) fn signal_name(signal: &vb_core::EngineSignal) -> &'static str {
         _ => "Unknown",
     }
 }
+
+#[cfg(test)]
+mod arithmetic_names {
+    use super::error_name;
+    use vb_core::EngineError;
+
+    #[test]
+    fn integer_overflow_has_a_distinct_step_error_name() {
+        for (error, name) in [
+            (EngineError::IntegerOverflow, "integer_overflow"),
+            (EngineError::DivisionByZero, "division_by_zero"),
+            (EngineError::NonFiniteNumber, "non_finite_number"),
+            (EngineError::StepCounterOverflow, "step_counter_overflow"),
+            (EngineError::InvalidCompiledWorkflow { reason: "bad IR" }, "internal_error"),
+        ] {
+            assert_eq!(error_name(&error), name);
+        }
+    }
+}
