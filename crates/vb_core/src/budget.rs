@@ -180,6 +180,7 @@ mod region_counter;
 mod depth;
 mod reachable;
 mod remaining;
+mod retry_envelope;
 mod successors;
 mod usage;
 mod usage_arith;
