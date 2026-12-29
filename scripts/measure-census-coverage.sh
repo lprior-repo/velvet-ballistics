@@ -68,7 +68,8 @@ if [[ -z ${CENSUS_PACKAGES:-} ]]; then
     compile_tests -p velvet-ballistics-workspace-tests \
         --test handled_failure_crash_matrix --test recovery_cuts --test redrive_cuts \
         --test owned_continuation_model --test vb_7x0ol_probe_registered_executor \
-        --test collect_checkpoint_replay >> "$work/build.json"
+        --test collect_checkpoint_replay \
+        --test runtime_fjall_pending_action_recovery >> "$work/build.json"
 fi
 # Cargo also builds the production CLI for integration tests. Its target.test
 # is true, but only profile.test identifies a binary that accepts --list.

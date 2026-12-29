@@ -8,7 +8,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-const TARGETS: [(&str, &str); 7] = [
+const TARGETS: [(&str, &str); 8] = [
     ("vb_core", "--lib"),
     ("vb_storage", "--lib"),
     ("vb_runtime", "--lib"),
@@ -16,6 +16,7 @@ const TARGETS: [(&str, &str); 7] = [
     (WORKSPACE, "--test=vb_7x0ol_probe_registered_executor"),
     ("vb_storage", "--test=terminal_checkpoint_batch"),
     (WORKSPACE, "--test=collect_checkpoint_replay"),
+    (WORKSPACE, "--test=runtime_fjall_pending_action_recovery"),
 ];
 
 /// Names that are required, did not pass yet and exist in this test program.
@@ -70,6 +71,11 @@ fn checkpoint_replays_have_distinct_integration_targets() {
             WORKSPACE,
             "--test=collect_checkpoint_replay",
             "collect_checkpoint_replays_only_the_unconsumed_slot_evidence",
+        ),
+        (
+            WORKSPACE,
+            "--test=runtime_fjall_pending_action_recovery",
+            "pending_output_replays_tlc_recovery",
         ),
     ] {
         assert!(TARGETS.contains(&(package, target)));

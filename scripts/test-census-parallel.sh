@@ -43,7 +43,8 @@ printf 'untouched\n' >original
 cp original "$ledger"
 storage=terminal_checkpoint_batch_replays_tlc_cuts
 workspace=collect_checkpoint_replays_only_the_unconsumed_slot_evidence
-for name in "$storage" "$workspace"; do
+pending=pending_output_replays_tlc_recovery
+for name in "$storage" "$workspace" "$pending"; do
     printf '#[test] fn %s() {}\n#[test] fn %s_extra() {}\n' "$name" "$name" >"crates/demo/src/$name.rs"
     rustc --test --crate-name demo -Cinstrument-coverage "$PWD/crates/demo/src/$name.rs" -o "$name"
     printf '%s\tdemo/%s.rs::%s\t1\n' "$name" "$name" "$name" >>integration-locations
@@ -66,7 +67,15 @@ case $1 in
         if [[ -n ${CHECK_TARGETS:-} ]]; then
             case " $* " in
                 *' -p vb_storage '*' --test terminal_checkpoint_batch '*) cat storage-inventory ;;
-                *' -p velvet-ballistics-workspace-tests '*' --test collect_checkpoint_replay '*) cat workspace-inventory ;;
+                *' -p velvet-ballistics-workspace-tests '*)
+                    previous=
+                    for arg in "$@"; do
+                        case "$previous $arg" in
+                            '--test collect_checkpoint_replay') cat workspace-inventory ;;
+                            '--test runtime_fjall_pending_action_recovery') cat pending-inventory ;;
+                        esac
+                        previous=$arg
+                    done ;;
             esac
         fi ;;
     *) exit 1 ;;
@@ -96,6 +105,7 @@ cp integration-locations locations
 cut -f1,2 locations >claims
 artifact "$storage" >storage-inventory
 artifact "$workspace" >workspace-inventory
+artifact "$pending" >pending-inventory
 export CHECK_TARGETS=1
 measure
 tail -n +2 "$ledger" | cmp - <(LC_ALL=C sort claims)
@@ -105,6 +115,9 @@ reject "No test binary holds the census replay $storage"
 artifact "$storage" >storage-inventory
 : >workspace-inventory
 reject "No test binary holds the census replay $workspace"
+artifact "$workspace" >workspace-inventory
+: >pending-inventory
+reject "No test binary holds the census replay $pending"
 unset CHECK_TARGETS
 mv base-locations locations
 cp good claims
