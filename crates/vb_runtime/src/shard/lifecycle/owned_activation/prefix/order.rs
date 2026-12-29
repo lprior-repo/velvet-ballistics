@@ -90,29 +90,36 @@ pub(super) const fn read(seen: Seen, row: Row, same_run: bool, seq: u64) -> Step
     let Some(next) = seen.next.checked_add(1) else {
         return Step::Overflow;
     };
-    Step::Goes(match row {
-        Row::Admitted { budgeted } => Seen {
-            next,
-            budgeted,
-            ..seen
-        },
+    Step::Goes(record(Seen { next, ..seen }, row))
+}
+
+/// Record only the flag carried by this row, retaining the advanced sequence.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (match row {
+        Row::Admitted { budgeted } => Seen { budgeted, ..seen },
+        Row::Compatibility => Seen { compatibility: true, ..seen },
+        Row::Tenant => Seen { tenant: true, ..seen },
+        Row::Origin => Seen { origin: true, ..seen },
+        Row::Accepted | Row::Other => seen,
+    }),
+))]
+const fn record(seen: Seen, row: Row) -> Seen {
+    match row {
+        Row::Admitted { budgeted } => Seen { budgeted, ..seen },
         Row::Compatibility => Seen {
-            next,
             compatibility: true,
             ..seen
         },
         Row::Tenant => Seen {
-            next,
             tenant: true,
             ..seen
         },
         Row::Origin => Seen {
-            next,
             origin: true,
             ..seen
         },
-        Row::Accepted | Row::Other => Seen { next, ..seen },
-    })
+        Row::Accepted | Row::Other => seen,
+    }
 }
 
 /// The reader before the first row.
