@@ -50,30 +50,18 @@ fn retry(server: &mut Server, prior: bool, accept: bool) -> Check<String> {
         runtime.shard_for_test(RUN)?.terminal_runs_contains(RUN),
         prior
     );
-    outcome(server, prior, &rows)
+    outcome(server, prior, &rows, next)
 }
 
-fn outcome(server: &mut Server, prior: bool, rows: &[JournalEvent]) -> Check<String> {
+fn outcome(
+    server: &mut Server,
+    prior: bool,
+    rows: &[JournalEvent],
+    next: vb_storage::EventSeq,
+) -> Check<String> {
     let phase = match server.runtime.tick_all() {
         Ok(true) => {
-            let ticket = server
-                .runtime
-                .lookup_pending_action_ticket(RUN, 0)
-                .ok_or("retry ticket")?;
-            let after = server.db.events_for_run_full(RUN)?;
-            let Some(
-                [
-                    JournalEvent::ActionScheduledTicket {
-                        run: RUN,
-                        ticket: stored,
-                        ..
-                    },
-                ],
-            ) = after.strip_prefix(rows)
-            else {
-                return Err("expected one new durable ticket".into());
-            };
-            check_assert_eq!(*stored, ticket);
+            assert_published(server, rows, next)?;
             "accepted"
         }
         Err(RuntimeError::UnsupportedOperation {
@@ -101,4 +89,51 @@ fn outcome(server: &mut Server, prior: bool, rows: &[JournalEvent]) -> Check<Str
         u8::from(marker),
         u8::from(ticket)
     ))
+}
+
+fn assert_published(server: &Server, rows: &[JournalEvent], next: vb_storage::EventSeq) -> Check {
+    let first = *server.handed.first().ok_or("missing original ticket")?;
+    // Operator retry advances the run and fence, not the action attempt.
+    let ticket = ActionTicket {
+        run_attempt: 2,
+        attempt: 1,
+        fencing_token: 2,
+        idempotency_key: vb_core::action::compute_step_action_key(
+            RUN,
+            2,
+            StepIdx::ZERO,
+            first.seq,
+            ACTION,
+        ),
+        ..first
+    };
+    check_assert_eq!(
+        server.runtime.lookup_pending_action_ticket(RUN, 0),
+        Some(ticket)
+    );
+    let mut expected = rows.to_vec();
+    expected.push(JournalEvent::StepStarted {
+        run: RUN,
+        seq: next,
+        step: StepIdx::ZERO,
+        attempt: 2,
+    });
+    expected.push(retry_schedule(ticket, next)?);
+    check_assert_eq!(server.db.events_for_run_full(RUN)?, expected);
+    Ok(())
+}
+
+fn retry_schedule(ticket: ActionTicket, started: vb_storage::EventSeq) -> Check<JournalEvent> {
+    let contract = ActionContract {
+        required_capabilities: Box::default(),
+        ..action_contract(ACTION, 1, 1)
+    };
+    Ok(JournalEvent::ActionScheduledTicket {
+        run: RUN,
+        seq: vb_storage::EventSeq::new(started.get().checked_add(1).ok_or("overflow")?),
+        ticket,
+        input: SlotIdx::ZERO,
+        output: SlotIdx::new(1),
+        action_abi_digest: crate::recovery::action_contract_abi_digest(&contract)?,
+    })
 }
