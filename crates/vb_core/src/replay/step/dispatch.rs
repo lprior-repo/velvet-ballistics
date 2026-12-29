@@ -216,7 +216,13 @@ pub(super) fn replay_node(
             policy_slot,
             body,
             exhausted,
-        } => replay_retry_check(run, plan, *policy_slot, *body, *exhausted),
+        } => replay_retry_check(
+            run,
+            collect_states.retry_limit,
+            *policy_slot,
+            *body,
+            *exhausted,
+        ),
         CompiledNodeKind::ErrorHandler { body, .. } => replay_error_handler(run, *body),
         CompiledNodeKind::AskResume { answer } => replay_ask_resume(run, node, *answer),
     }

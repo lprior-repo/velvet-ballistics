@@ -660,7 +660,7 @@ fn replay_engine_retry_chain_terminates_at_exhausted() -> Result<(), CoreError> 
         vec![],
     )?;
     let mut store = ValueStore::new();
-    let engine = ReplayEngine::new(&plan);
+    let engine = ReplayEngine::new(&plan).with_retry_limit(3);
     let reached = engine
         .replay_frame_up_to(StepIdx::new(7), &mut store)
         .map_err(replay_err_to_core)?
@@ -1016,3 +1016,5 @@ fn replay_engine_ask_resume_chain_replays() -> Result<(), CoreError> {
     }
     Ok(())
 }
+
+mod retry_parity;

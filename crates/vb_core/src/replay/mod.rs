@@ -54,11 +54,22 @@ fn engine_to_replay_err(e: EngineError) -> ReplayError {
 
 pub struct ReplayEngine<'a> {
     plan: &'a CompiledWorkflow,
+    retry_limit: u16,
 }
 
 impl<'a> ReplayEngine<'a> {
     pub fn new(plan: &'a CompiledWorkflow) -> Self {
-        Self { plan }
+        Self {
+            plan,
+            retry_limit: crate::limits::NO_RETRY_ATTEMPTS,
+        }
+    }
+
+    /// Use the original driver's max_attempts instead of the shard's NEVER policy.
+    #[must_use]
+    pub fn with_retry_limit(mut self, max_attempts: u16) -> Self {
+        self.retry_limit = max_attempts;
+        self
     }
 
     pub fn replay_frame_up_to(
@@ -121,7 +132,7 @@ impl<'a> ReplayEngine<'a> {
         mode: ReplayTargetMode,
         mut outcome: impl FnMut(&CompiledNode) -> Option<ReplaySuspensionOutcome>,
     ) -> Result<RunFrame, ReplayError> {
-        let collect_states = step::ReplayCollectStates::new();
+        let collect_states = step::ReplayCollectStates::new().with_retry_limit(self.retry_limit);
         std::iter::successors(Some(self.plan.entry()), |step| Some(*step))
             .take(replay_step_budget_len())
             .try_fold(

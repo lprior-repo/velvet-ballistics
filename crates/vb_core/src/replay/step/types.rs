@@ -71,12 +71,29 @@ pub(super) struct ReplayCollectStartArgs {
     pub(super) done: StepIdx,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct ReplayCollectStates {
+    pub(super) retry_limit: u16,
     entries: HashMap<SlotIdx, ReplayCollectState>,
 }
 
+impl Default for ReplayCollectStates {
+    fn default() -> Self {
+        Self {
+            entries: HashMap::new(),
+            retry_limit: crate::limits::NO_RETRY_ATTEMPTS,
+        }
+    }
+}
+
 impl ReplayCollectStates {
+    /// Bind a non-shard driver's live policy. Rebind after restoring page snapshots.
+    #[must_use]
+    pub fn with_retry_limit(mut self, max_attempts: u16) -> Self {
+        self.retry_limit = max_attempts;
+        self
+    }
+
     #[must_use]
     pub fn new() -> Self {
         Self::default()
@@ -134,7 +151,10 @@ impl ReplayCollectStates {
                 (slot, state)
             })
             .collect();
-        Self { entries }
+        Self {
+            entries,
+            ..Self::default()
+        }
     }
 
     #[must_use]
