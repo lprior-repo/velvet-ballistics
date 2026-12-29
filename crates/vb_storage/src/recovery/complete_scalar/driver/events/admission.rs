@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[path = "admission/prefix_guard.rs"]
+mod prefix_guard;
+
 use super::super::{Driver, invalid};
 use crate::JournalEvent as E;
 use crate::recovery::RecoveryResult;
@@ -102,26 +105,25 @@ impl Driver<'_> {
         self.advance_admission_seq()
     }
 
+    fn prefix(&self) -> prefix_guard::Prefix {
+        prefix_guard::Prefix {
+            accepted: self.accepted,
+            admitted: self.admitted,
+            closed: self.admission_prefix_closed,
+            origin: self.origin_seen,
+            next: self.next_admission_seq,
+            compatibility: self.compatibility_seen,
+            tenant: self.tenant_seen,
+            budgeted: self.budgeted_admission,
+        }
+    }
+
     fn valid_optional_admission(&self, seq: u64, compatibility: bool) -> bool {
-        self.accepted
-            && self.admitted
-            && !self.admission_prefix_closed
-            && !self.origin_seen
-            && seq == self.next_admission_seq
-            && if compatibility {
-                !self.compatibility_seen
-            } else {
-                !self.tenant_seen
-            }
+        prefix_guard::optional(self.prefix(), seq, compatibility)
     }
 
     fn valid_budget_origin(&self, seq: u64) -> bool {
-        self.accepted
-            && self.admitted
-            && self.budgeted_admission
-            && !self.admission_prefix_closed
-            && !self.origin_seen
-            && seq == self.next_admission_seq
+        prefix_guard::origin(self.prefix(), seq)
     }
 
     fn advance_admission_seq(&mut self) -> RecoveryResult<()> {
@@ -132,3 +134,7 @@ impl Driver<'_> {
         Ok(())
     }
 }
+
+#[cfg(all(test, not(kani)))]
+#[path = "admission/header_tests.rs"]
+mod header_tests;
