@@ -1086,6 +1086,13 @@ caller_mutant vb_runtime/src/primitives/collect/states.rs 'transport_guard::clea
     'transport_guard::clear(self.entries.is_empty(), true)' transport_tables_empty 'ignore retained lineage'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
 caller_mutant vb_runtime/src/primitives/collect/helpers.rs 'page_kernel::stable(source_len, state.item_count)' 'page_kernel::stable(source_len, source_len)' validate_collect_state 'source length drift ignored'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/resource_ledger.rs \
+    'self.ledger.aggregate_capacity.is_some(),' 'self.ledger.aggregate_capacity.is_none(),' \
+    handle_missing_budget 'invert configured capacity at missing-budget gate'
+caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/resource_ledger.rs \
+    'if !crate::shard::handle_missing_budget_kernel::handle_missing_budget(' \
+    'if crate::shard::handle_missing_budget_kernel::handle_missing_budget(' \
+    handle_missing_budget 'accept missing budget when capacity is configured'
 caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     'settle(result.is_err(), refusal, before, after, ended)' 'settle(result.is_err(), true, before, before, ended)' \
     settle_delivery 'every torn refusal is called clean'
