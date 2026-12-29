@@ -798,6 +798,12 @@ PROPERTY Progress
 CFG
 
 TLA2TOOLS_JAR="$jar" "$root/scripts/check-redrive-cuts.sh"
+check_model InvocationReplay 44 22 workspace_tests/tests/fixtures/invocation_replay.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANTS OldCompletion LoopAuthority StaleReason
+CFG
+
 check_model RecoveryCuts 14197 14028 workspace_tests/tests/fixtures/recovery_cuts.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANT Crashes = 2
@@ -1368,6 +1374,18 @@ check_mutant TerminalCommands StoppedStaysStopped 'a restart takes a stopped run
 check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
     's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 
+check_mutant InvocationReplay OldCompletion 'the old completion row no longer resolves the invocation' \
+    's/(completed \\\/ n = 1)/completed/'
+check_mutant InvocationReplay LoopAuthority 'renew a call without an adjacent start' \
+    's/== adjacent \/\\ crossed/== crossed/'
+check_mutant InvocationReplay LoopAuthority 'renew a call without a loop backedge' \
+    's/== adjacent \/\\ crossed/== adjacent/'
+check_mutant InvocationReplay LoopAuthority 'allow the previous call sequence' \
+    's/crossed \/\\ later$/crossed/'
+check_mutant InvocationReplay StaleReason 'report the action number for a previous run' \
+    's/IF epoch > 1 THEN epoch ELSE attempt/attempt/'
+check_mutant InvocationReplay StaleReason 'report the run number for an earlier action' \
+    's/IF epoch > 1 THEN epoch ELSE attempt/epoch/'
 check_mutant RecoveryCuts RecoveredIsLive 'a failure that the handler took is charged as a step' \
     's/charge |-> n("U") + settled - FinalsOf(j) +/charge |-> n("U") + settled +/'
 check_mutant RecoveryCuts SetAside 'the last failure of a retried action looks like a retry that is owed' \
