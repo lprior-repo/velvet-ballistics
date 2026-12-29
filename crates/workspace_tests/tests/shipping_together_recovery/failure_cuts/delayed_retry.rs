@@ -33,7 +33,7 @@ const LOOPS: [(&str, &str); 4] = [
 
 fn work(id: &str, indent: usize) -> String {
     let pad = " ".repeat(indent);
-    let body = WORK.replace('@', &" ".repeat(indent + 2));
+    let body = WORK.replace('@', &format!("{pad}  "));
     format!("{pad}- id: {id}\n{pad}  {body}")
 }
 
@@ -126,7 +126,7 @@ enum Crash {
 fn drive(case: &Case, crash: Crash) -> TestResult<(Vec<String>, usize)> {
     let (mut journal, mut runtime) = case.open()?;
     runtime.activate_owned_submission(RUN, case.source_digest)?;
-    let mut crashes = 0;
+    let mut crashes = 0usize;
     for _ in 0..512 {
         runtime.tick_all()?;
         if runtime.counters_snapshot().runs_completed == 1 {
@@ -151,7 +151,7 @@ fn drive(case: &Case, crash: Crash) -> TestResult<(Vec<String>, usize)> {
             if snapshot(&runtime)? != live || pending(case, &runtime) != ticket {
                 return Err("reopened run differs from the live run".into());
             }
-            crashes += 1;
+            crashes = crashes.checked_add(1).ok_or("crash count overflow")?;
         }
         if let Some(ticket) = ticket {
             settle(case, &mut runtime, ticket)?;

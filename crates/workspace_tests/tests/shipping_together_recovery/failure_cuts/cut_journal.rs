@@ -87,9 +87,12 @@ impl RuntimeJournal for CutJournal {
                 // An older release wrote the failure in a batch of its own and died behind it.
                 let is_failure =
                     |event: &RuntimeJournalEvent| Self::has_failure(core::slice::from_ref(event));
-                let alone = events.iter().position(is_failure).map_or(0, |at| at + 1);
+                let through_failure = events
+                    .split_inclusive(is_failure)
+                    .next()
+                    .ok_or(vb_runtime::RuntimeError::JournalPoisoned)?;
                 self.inner
-                    .append_sequenced_batch(events.get(..alone).unwrap_or(events), start_seq)?;
+                    .append_sequenced_batch(through_failure, start_seq)?;
                 *stage = CutStage::Fired;
                 return Err(vb_runtime::RuntimeError::JournalPoisoned);
             }
