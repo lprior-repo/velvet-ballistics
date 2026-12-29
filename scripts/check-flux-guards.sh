@@ -76,20 +76,33 @@ mutant() {
 suite=transitions
 table=crates/vb_runtime/src/shard/timer_table.rs
 depth=crates/vb_runtime/src/action_queue/depth.rs
+history=crates/vb_runtime/src/shard/history_room.rs
+rows=crates/vb_runtime/src/engine/drive/tick_rows.rs
 rustc --edition 2024 -A dead_code --test verification/flux/transitions.rs -o "$work/transitions-test"
 "$work/transitions-test"
 check "$root/verification/flux/transitions.rs" 2>&1 | tee "$work/transitions.log"
 sed -E $'s/\x1b\[[0-9;]*m//g' "$work/transitions.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["timer_table::may_set", "depth::full", "depth::remaining"])' "$work/log/transitions-timings.json" > /dev/null
+jq -e '[.functions[].def_path] | contains(["timer_table::may_set", "depth::full", "depth::remaining", "history_room::may_serve", "tick_rows::may_start_step", "tick_rows::tick_row_limit", "tick_rows::units_within"])' "$work/log/transitions-timings.json" > /dev/null
 grep -Fxq 'fn(bool[has_timer], usize[used], usize[capacity], usize[places]) -> bool[(has_timer || ((used < capacity) && (used < places)))]' "$work/log/transitions.timer_table-may_set.fhir"
 grep -Fxq 'fn(usize[used], usize[capacity]) -> bool[(used >= capacity)]' "$work/log/transitions.depth-full.fhir"
 grep -Fxq 'fn(usize[used], usize[capacity]) -> {n:_. usize[n] | (((used >= capacity) && (n == 0)) || ((used < capacity) && (n == (capacity - used))))}' "$work/log/transitions.depth-remaining.fhir"
+grep -Fxq 'fn(u64[held], u64[serving], u64[ending], u64[limit]) -> bool[(((held + serving) + ending) <= limit)]' "$work/log/transitions.history_room-may_serve.fhir"
+grep -Fxq 'fn(usize[rows_used], usize[limit], usize[worst_case]) -> bool[((rows_used + worst_case) <= limit)]' "$work/log/transitions.tick_rows-may_start_step.fhir"
+grep -Fxq 'fn(usize[capacity], usize[room], usize[trailer]) -> {n:_. usize[n] | (((room < trailer) && (n == 0)) || ((((room >= trailer) && (n <= capacity)) && ((n + trailer) <= room)) && ((n == capacity) || ((n + trailer) == room))))}' "$work/log/transitions.tick_rows-tick_row_limit.fhir"
+grep -Fxq 'fn(usize[limit], usize[worst_case]) -> {n:_. usize[n] | (((worst_case == 0) && (n == 0)) || ((worst_case > 0) && (n == (limit / worst_case))))}' "$work/log/transitions.tick_rows-units_within.fhir"
 prepare_mutants
 mutant "$table" '    has_timer || (used < capacity && used < places)' '    has_timer || (used <= capacity && used < places)' timer_capacity
 mutant "$table" '    has_timer || (used < capacity && used < places)' '    has_timer || (used < capacity && used <= places)' timer_places
 mutant "$table" '    has_timer || (used < capacity && used < places)' '    used < capacity && used < places' timer_replacement
 mutant "$depth" '    used >= capacity' '    used > capacity' queue_full
-mutant "$depth" '        capacity - used' '        capacity' queue_remaining
+mutant "$depth" '        Some(left) => left,' '        Some(left) => capacity,' queue_remaining
+mutant "$history" '            Some(usable) => serving <= usable,' '            Some(usable) => return serving < usable,' history_exact_fit
+mutant "$history" '            None => false,' '            None => return true,' history_no_ending
+mutant "$rows" '        Some(room) => worst_case <= room,' '        Some(room) => worst_case < room,' tick_exact_fit
+mutant "$rows" '        Some(usable) if usable < capacity => usable,' '        Some(usable) if usable < capacity => room,' tick_lost_trailer
+mutant "$rows" '        Some(_) => capacity,' '        Some(_) => room,' tick_buffer_overrun
+mutant "$rows" '        Some(units) => units,' '        Some(units) => limit,' tick_unit_budget
+mutant "$rows" $'        Some(units) => units,\n        None => 0,' $'        Some(units) => units,\n        None => limit,' tick_zero_width
 
 suite=guards
 # Flux automatically trusts macro spans. Keep the source check, then verify
