@@ -1,11 +1,11 @@
 #[path = "retry_authority/invocation.rs"]
 mod invocation;
-use invocation::{crossed_loop, dispatches, immediate_restart, schedule};
 use super::{
     ActionReplayTracker, ActionScheduleEvidence, RecoveryError, RecoveryResult,
     action_record_kernel,
 };
 use crate::retry_timer::RetryTimerV1;
+use invocation::{crossed_loop, dispatches, immediate_restart, schedule};
 #[path = "invocation_kernel.rs"]
 mod invocation_kernel;
 #[path = "retry_identity_kernel.rs"]
