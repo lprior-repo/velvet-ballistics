@@ -11,6 +11,7 @@ ClientAdmission	Step
 CollectDrive	Progress
 CollectRestore	Step
 CompletionWatermark	Complete
+ConcurrentLaneScope	Enter
 ConnectionLifecycle	Ask
 ControlInventory	RouteStep
 CoreResume	Resolve
@@ -35,7 +36,12 @@ HandlerRearm	Evaluate
 HandlerSchedule	Drive
 HeaderCommit	CommitRunHeader
 HttpBody	Read
+HydrationAccounting	Advance
+HydrationEnvelope	Advance
+HydrationSeed	Apply
+HydrationSignals	Next
 InspectMailbox	MailboxStep
+InvocationReplay	Nested
 IpcDispatch	Service
 JournalBeforeDispatch	Offer
 JournalCursor	Append1
@@ -48,11 +54,14 @@ ListenerAccept	Accept
 LoopDrive	Step
 MemoryIngress	Step
 OwnedActivation	Service
+OwnedDriveFailure	Cleanup
 ParallelDrive	Step
 PendingTicket	Scan
 PrepareRuntime	PrepareRuntime
+QueryWindow	Record
 QueueCrash	Commit
 ReactorLifecycle	Advance
+ReceiptRollback	AppendRow
 RecoveryCuts	Crash
 RecoveryFrameHydration	ConsumeEvent
 RecoveryInventory	Classify
@@ -63,9 +72,11 @@ ReplayOrder	Extend
 ResumeBoundary	ResumeDriveRefusal
 RetryAttemptRecovery	Recover
 RetryGrant	AuthorizeRetry
+RunCheckpoint	Start
 RunIsolation	Send
 RunLifetime	Tick
 RunSlots	CheckOut
+ScalarBarriers	AppendRow
 ScalarDrive	Transition
 SecretFrame	SecretRequirementSlot
 ServeTurn	ServeTurn
