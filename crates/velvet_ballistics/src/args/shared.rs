@@ -12,10 +12,28 @@ pub(crate) fn parse_output_format(args: &[OsString]) -> OutputFormat {
     if args.get(1).is_some_and(|command| command == "compile") {
         return OutputFormat::Text;
     }
-    match named_flag(args, "--emit").as_deref() {
-        Some("yaml") => OutputFormat::Yaml,
-        Some("postcard") => OutputFormat::Postcard,
-        Some("text") | Some(_) | None => OutputFormat::Text,
+    // On parse failure a malformed --emit may precede a valid one. Peek
+    // rather than consume the next token: it may itself be an option.
+    let mut tokens = args.iter().take_while(|arg| *arg != "--").peekable();
+    while let Some(token) = tokens.next() {
+        let value = if token == "--emit" {
+            tokens.peek().and_then(|next| next.to_str())
+        } else {
+            token.to_str().and_then(|s| s.strip_prefix("--emit="))
+        };
+        if let Some(format) = value.and_then(output_mode) {
+            return format;
+        }
+    }
+    OutputFormat::Text
+}
+
+pub(super) fn output_mode(value: &str) -> Option<OutputFormat> {
+    match value {
+        "text" => Some(OutputFormat::Text),
+        "yaml" => Some(OutputFormat::Yaml),
+        "postcard" => Some(OutputFormat::Postcard),
+        _ => None,
     }
 }
 
