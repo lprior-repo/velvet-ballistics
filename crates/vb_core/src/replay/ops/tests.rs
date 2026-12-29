@@ -143,8 +143,8 @@ include!("tests/blackhat_mixed_ce003.rs");
 include!("tests/helper_contract_recovery.rs");
 
 #[test]
-fn replay_reports_the_failing_step_and_evaluator_keeps_overflow() -> Result<(), Box<dyn std::error::Error>>
-{
+fn replay_reports_the_failing_step_and_evaluator_keeps_overflow()
+-> Result<(), Box<dyn std::error::Error>> {
     for (left, op, right, overflow) in [
         (i64::MAX, ExprOp::Div, ConstValue::I64(0), false),
         (i64::MAX, ExprOp::Add, ConstValue::Bool(true), false),
@@ -163,7 +163,14 @@ fn replay_reports_the_failing_step_and_evaluator_keeps_overflow() -> Result<(), 
                 None,
                 Some(StepIdx::new(1)),
             ),
-            node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ];
         let constants = vec![ConstValue::I64(left), right];
         let plan = make_plan(nodes, constants, vec![expression], vec![])?;

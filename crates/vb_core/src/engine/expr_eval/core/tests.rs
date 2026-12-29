@@ -3,8 +3,7 @@ use crate::ids::{AccessorIdx, ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, Workfl
 use crate::value::{ConstValue, SlotValue, Taint};
 use crate::value_store::ValueStore;
 use crate::workflow::{
-    AccessorProgram, CompiledNodeKind, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract,
-    WorkflowParts, node,
+    AccessorProgram, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
 };
 
 fn ensure_equal<T>(actual: T, expected: T) -> Result<(), String>
@@ -33,10 +32,10 @@ fn make_workflow(
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: crate::engine::expr_eval::tests::terminal_input(),
         name: Box::<str>::from("core_test"),
         digest: WorkflowDigest::from_bytes([0xFC; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: crate::engine::expr_eval::tests::terminal_nodes(),
         expressions: vec![expr].into_boxed_slice(),
         accessors: Box::new([]),
         constants: constants.into_boxed_slice(),
@@ -176,10 +175,10 @@ fn eval_load_accessor_with_empty_path_reads_root() -> Result<(), String> {
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: crate::engine::expr_eval::tests::terminal_input(),
         name: Box::<str>::from("accessor_expr_test"),
         digest: WorkflowDigest::from_bytes([0xFD; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: crate::engine::expr_eval::tests::terminal_nodes(),
         expressions: vec![expr].into_boxed_slice(),
         accessors: vec![AccessorProgram {
             root: SlotIdx::new(0),
