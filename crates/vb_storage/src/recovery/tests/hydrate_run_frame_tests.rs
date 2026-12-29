@@ -109,6 +109,9 @@ fn snapshot_with_slots(
 include!("hydrate_a.rs");
 include!("hydrate_b.rs");
 
+#[path = "snapshot_dimensions.rs"]
+mod snapshot_dimensions;
+
 #[path = "tail_replay.rs"]
 mod tail_replay;
 
