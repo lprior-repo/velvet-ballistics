@@ -267,6 +267,8 @@ kernel_mutant loop_width vb_core/src/budget/concurrent/loop_width.rs \
     'if count < slots' 'if count > slots' 'oversubscribe children'
 kernel_mutant gate_identity vb_core/src/manual_gate/gate_identity.rs \
     'attempt && !(artifact_zero || policy_zero || input_zero)' 'attempt && !(artifact_zero || policy_zero)' 'ignore input digest'
+kernel_mutant gate_identity vb_core/src/manual_gate/gate_identity.rs \
+    'bytes == trimmed && text(' 'bytes >= trimmed && text(' 'padded identity admitted'
 kernel_mutant receipt_shape vb_core/src/manual_gate/receipt_shape.rs \
     'required == present && (!present || valid)' 'required == present' 'invalid field accepted'
 kernel_mutant gate_replay vb_runtime/src/manual_gate/gate_replay.rs \
@@ -295,12 +297,15 @@ kernel_mutant parallel_ledger vb_runtime/src/recovery/full/parallel_ledger.rs \
     'current.checked_sub(count)' 'Some(current.saturating_sub(count))' 'a history that closes too much passes'
 kernel_mutant recovery_authorization vb_runtime/src/manual_gate/recovery_authorization.rs \
     'GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => {' \
-    'GateDecision::Deny | GateDecision::RequestMoreEvidence => {' \
-    'delegate decisions use role-only authorization'
+    'GateDecision::Delegate => AuthorizationKind::Approve, GateDecision::Deny | GateDecision::RequestMoreEvidence => {' \
+    'delegation incorrectly uses approval authorization'
+kernel_mutant recovery_authorization vb_runtime/src/manual_gate/recovery_authorization.rs \
+    'kind: recovery_authorization_kind(decision),' 'kind: input.kind,' 'trust provisional authorization kind'
 kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
     '    high_risk || separation_distinct
 }' '    high_risk
 }' 'the separation flag is ignored'
+kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
     'Err(AuthorizationRefusal::BreakGlassNotAllowed)
     } else if !input.has_justification' 'Err(AuthorizationRefusal::WrongRole)
     } else if !input.has_justification' 'a refusal gives the wrong reason'
@@ -1016,6 +1021,18 @@ caller_mutant vb_core/src/budget/concurrent/compose.rs \
     'loop_width::passes(iterations)' 'loop_width::passes(1)' composed 'forget repeated body'
 caller_mutant vb_core/src/manual_gate/binding.rs \
     'self.is_zero_digest(self.policy_digest)' 'false' is_valid 'skip policy digest'
+caller_mutant vb_core/src/manual_gate/approver.rs \
+    'self.value.trim().len(),' 'self.value.len(),' is_valid 'padded identifier accepted'
+caller_mutant vb_core/src/manual_gate/approver.rs \
+    'let name = name.trim().to_owned();' 'let name = name.to_owned();' new 'role constructor retains padding'
+caller_mutant vb_runtime/src/manual_gate/replay.rs \
+    '&& !verify_receipt(receipt, &existing.gate)?' '&& verify_receipt(receipt, &existing.gate)?' apply_recovery_decision 'receipt rejection inverted during recovery'
+caller_mutant vb_runtime/src/manual_gate/replay.rs \
+    'evidence_shown: record.evidence_shown,' 'evidence_shown: true,' authorize_recovered_decision 'assume evidence shown'
+caller_mutant vb_runtime/src/manual_gate/replay.rs \
+    'if record.outcome == GateOutcome::Escalated {' 'if record.outcome == GateOutcome::Denied {' authorize_record 'deny treated as timeout'
+caller_mutant vb_runtime/src/manual_gate/recovery_authorization.rs \
+    'kind: recovery_authorization_kind(decision),' 'kind: input.kind,' authorize_recovered 'trust provisional role-only kind'
 caller_mutant vb_core/src/manual_gate/bound.rs \
     'self.operator_trust.is_some(),' 'true,' is_structurally_valid 'missing trust accepted'
 caller_mutant vb_runtime/src/manual_gate/bound_open.rs \

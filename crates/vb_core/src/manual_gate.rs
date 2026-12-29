@@ -6,6 +6,7 @@ mod binding;
 mod bound;
 mod decision;
 mod gate;
+mod gate_decision;
 mod gate_identity;
 mod identifiers;
 mod kinds;
@@ -21,8 +22,9 @@ pub use binding::GateBinding;
 pub use bound::{BoundApprovalReceipt, BoundGateOutcomeRecord, BoundManualGate, OpeningSeq};
 pub use decision::GateDecisionInput;
 pub use gate::ManualGate;
+pub use gate_decision::GateDecision;
 pub use identifiers::{GateDigest, GateId};
-pub use kinds::{GateDecision, GateOutcome, OperatorTrust, RiskClass, SeparationOfDuties};
+pub use kinds::{GateOutcome, OperatorTrust, RiskClass, SeparationOfDuties};
 pub use receipt::ApprovalReceipt;
 pub use record::GateOutcomeRecord;
 

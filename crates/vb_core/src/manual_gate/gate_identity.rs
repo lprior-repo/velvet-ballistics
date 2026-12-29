@@ -9,6 +9,15 @@ pub(super) const fn text(blank: bool, bytes: usize, cap: usize) -> bool {
     !blank && bytes <= cap
 }
 
+/// Public fields and decoded identities must already have the canonical bytes
+/// produced by the constructors. Never normalize an identity inside a receipt.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out <==> (bytes == trimmed && 0 < bytes <= cap),
+))]
+pub(super) const fn canonical(bytes: usize, trimmed: usize, cap: usize) -> bool {
+    bytes == trimmed && text(trimmed == 0, trimmed, cap)
+}
+
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (high && !reversible)))]
 pub(super) const fn display(high: bool, reversible: bool) -> bool {
     high && !reversible

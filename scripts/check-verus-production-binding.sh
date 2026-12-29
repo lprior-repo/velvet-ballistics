@@ -240,7 +240,7 @@ verify_kernel gate_replay vb_runtime/src/manual_gate.rs vb_runtime/src/manual_ga
 verify_kernel receipt_shape vb_core/src/manual_gate.rs vb_core/src/manual_gate/receipt_shape.rs \
     receipt_shape::issuable receipt_shape::field receipt_shape::bound issue_and_bind replay_shape
 verify_kernel gate_identity vb_core/src/manual_gate.rs vb_core/src/manual_gate/gate_identity.rs \
-    gate_identity::text gate_identity::display gate_identity::identified gate_identity::binding bound_request raise_risk
+    gate_identity::canonical gate_identity::text gate_identity::display gate_identity::identified gate_identity::binding bound_request raise_risk
 verify_kernel loop_width vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/loop_width.rs \
     loop_width::width loop_width::passes loop_width::active nested legacy_child
 verify_kernel lane_bounds vb_core/src/budget/concurrent/mod.rs vb_core/src/budget/concurrent/lane_bounds.rs \
@@ -257,8 +257,13 @@ verify_kernel startup_policy velvet_ballistics/src/ipc_serve/startup.rs \
     velvet_ballistics/src/ipc_serve/startup_policy.rs startup_policy::next start expiry_happens_once
 verify_kernel parallel_ledger vb_runtime/src/recovery/full/frame_counters.rs \
     vb_runtime/src/recovery/full/parallel_ledger.rs parallel_ledger::after recover
+# Recovery must compile the same decision type and authorization rule exported by core.
+check_binding source kernel "$REPO_ROOT/crates/vb_core/src/manual_gate.rs" \
+    "$VERIFICATION_DIR/recovery_authorization.rs" "$REPO_ROOT/crates/vb_core/src/manual_gate/gate_decision.rs"
+check_binding source kernel "$REPO_ROOT/crates/vb_core/src/manual_gate.rs" \
+    "$VERIFICATION_DIR/recovery_authorization.rs" "$REPO_ROOT/crates/vb_core/src/manual_gate/authorization.rs"
 verify_kernel recovery_authorization vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/recovery_authorization.rs \
-    recovery_authorization::recovery_authorization_kind recovery_authorization::authorize_recovered authorize_recovered_decision
+    recovery_authorization::recovery_authorization_kind recovery_authorization::authorize_recovered recovered_decision_selects_authorization_kind authorize_recovered_decision
 verify_kernel gate_authorization vb_core/src/manual_gate.rs vb_core/src/manual_gate/authorization.rs \
     authorization::authorize authorization::separation_applies no_self_approval break_glass_waives_role_only
 verify_kernel lane_rearm vb_core/src/engine/signals.rs vb_core/src/engine/signals/lane_rearm.rs \

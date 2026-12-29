@@ -1938,7 +1938,6 @@ verus_registry:
     description: "Pending recovery authority requires the row and ticket to belong to the expected run, a nonzero run attempt and an action attempt within 1 through capacity"
     verus: verification/verus/pending_authority.rs
     production: crates/vb_runtime/src/recovery/full/pending/pending_authority.rs
-
   - id: PO-VERUS-193
     description: "Set-aside queries preserve page sizes through 256 and saturate larger requests at 256"
     verus: verification/verus/query_bounds.rs
