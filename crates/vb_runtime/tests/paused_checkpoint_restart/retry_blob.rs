@@ -86,7 +86,11 @@ fn retry(db: &FjallJournal, runtime: &mut Runtime) -> Check {
         return Err(format!("no retry: {:?}", rows.last()).into());
     };
     let cp = vb_runtime::run_checkpoint::decode_checkpoint_payload(payload)?;
-    runtime.recover_retry(RUN, cp, EventSeq::new(seq.get() + 1))?;
+    runtime.recover_retry(
+        RUN,
+        cp,
+        EventSeq::new(seq.get().checked_add(1).ok_or("retry sequence overflow")?),
+    )?;
     runtime.tick_all()?;
     Ok(())
 }
@@ -96,8 +100,8 @@ fn check_blob(runtime: &Runtime, slot: SlotIdx) -> Check {
     let SlotValue::Blob(id) = *state.frame.read_slot(slot)? else {
         return Err("missing blob".into());
     };
-    assert_eq!(state.store.blob(id)?, DATA);
-    assert_eq!(state.frame.read_taint(slot)?, Taint::Random);
+    check_assert_eq!(state.store.blob(id)?, DATA);
+    check_assert_eq!(state.frame.read_taint(slot)?, Taint::Random);
     Ok(())
 }
 
@@ -119,9 +123,9 @@ fn stale_finish_cannot_reclaim_owned_blob_after_retry_fallback() -> Check {
     })?;
     let history = db.events_for_run_full(RUN)?;
     expect_live(&db)?;
-    assert_eq!(db.events_for_run_full(RUN)?, history);
-    assert_eq!(owned_bytes(&db, artifact)?, original);
-    assert!(
+    check_assert_eq!(db.events_for_run_full(RUN)?, history);
+    check_assert_eq!(owned_bytes(&db, artifact)?, original);
+    check_condition!(
         matches!(runtime.recover_product(RUN), Err(RuntimeError::RecoveryCannotResume {reason}) if reason=="run_attempt_authority_mismatch")
     );
     check_blob(&runtime, slot)?;
@@ -132,7 +136,7 @@ fn stale_finish_cannot_reclaim_owned_blob_after_retry_fallback() -> Check {
         attempt: 2,
         result: SlotIdx::ZERO,
     })?;
-    assert!(
+    check_condition!(
         matches!(db.trim_events_for_run(RUN,POLICY),Err(TrimError::RetentionPolicyBlocks {run}) if run==RUN)
     );
     Ok(())
@@ -146,7 +150,7 @@ fn persist_retry(path: &Path) -> Check<(SlotIdx, WorkflowDigest, Vec<u8>, EventS
     check_blob(&runtime, slot)?;
     let rows = db.events_for_run_full(RUN)?;
     let last = rows.last().ok_or("missing retry tail")?;
-    assert_eq!(last.attempt(), Some(2), "{last:?}");
+    check_assert_eq!(last.attempt(), Some(2), "{last:?}");
     db.put_checkpoint(RUN, last.seq(), b"damaged image")?;
     let digest = blake3::hash(DATA).into();
     db.put_blob(&BlobRecord {
@@ -165,8 +169,8 @@ fn fallback_and_trim(path: &Path, slot: SlotIdx) -> Check {
         CheckpointStartup::On { max_bytes: 1 << 20 },
         &mut report,
     )?;
-    assert_eq!(report.selected, None);
-    assert!(matches!(
+    check_assert_eq!(report.selected, None);
+    check_condition!(matches!(
         report.rejected.as_slice(),
         [CheckpointRejection::Image(_)]
     ));
@@ -183,7 +187,7 @@ fn fallback_and_trim(path: &Path, slot: SlotIdx) -> Check {
     // The point store and the retained input own separate copies of these bytes.
     let digest = blake3::hash(DATA).into();
     db.trim_blob(digest)?;
-    assert_eq!(db.blob(digest)?, None);
+    check_assert_eq!(db.blob(digest)?, None);
     Ok(())
 }
 
@@ -202,7 +206,7 @@ const POLICY: TrimPolicy = TrimPolicy {
 
 fn expect_live(db: &FjallJournal) -> Check {
     let result = db.trim_events_for_run(RUN, POLICY);
-    assert!(
+    check_condition!(
         matches!(result, Err(TrimError::DestructiveTrimDisabled { .. })),
         "{result:?}"
     );

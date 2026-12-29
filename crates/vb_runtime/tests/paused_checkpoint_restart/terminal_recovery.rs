@@ -20,17 +20,17 @@ fn stale_recovery(turns: usize) -> Check {
     for _ in 0..turns {
         runtime.tick_all()?;
     }
-    assert_eq!(runtime.occupancy().runs, 1);
+    check_assert_eq!(runtime.occupancy().runs, 1);
     // Both requests see the same persisted prefix. The queue commits cancel first.
     runtime.cancel_run(RUN)?;
     runtime.recover_and_resume(RUN)?;
     runtime.tick_all()?;
     let rows = db.events_for_run_full(RUN)?;
-    assert!(matches!(
+    check_condition!(matches!(
         rows.last(),
         Some(JournalEvent::RunCancelled { .. })
     ));
-    assert_eq!(runtime.occupancy(), Default::default());
+    check_assert_eq!(runtime.occupancy(), Default::default());
     check_refusal(runtime, db, dir.path(), rows)
 }
 
@@ -42,31 +42,31 @@ fn check_refusal(
 ) -> Check {
     let rejected = runtime.tick_all();
     let cancel = runtime.cancel_run_from_ipc(RUN);
-    assert_eq!(cancel, Ok(()), "after {rejected:?}");
-    assert_eq!(
+    check_assert_eq!(cancel, Ok(()), "after {rejected:?}");
+    check_assert_eq!(
         runtime.occupancy(),
         Default::default(),
         "after {rejected:?}"
     );
-    assert_eq!(rejected, Err(RuntimeError::RunAlreadyExists));
-    assert_eq!(runtime.global_cost_usage(), 0);
-    assert_eq!(
+    check_assert_eq!(rejected, Err(RuntimeError::RunAlreadyExists));
+    check_assert_eq!(runtime.global_cost_usage(), 0);
+    check_assert_eq!(
         runtime.recover_stored_run(RUN),
         Err(RuntimeError::RunAlreadyExists)
     );
     runtime.tick_all()?;
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     drop(runtime);
     drop(db);
     let (db, mut restarted) = open(path)?;
-    assert!(!restarted.recover_product(RUN)?.is_resumable());
-    assert_eq!(
+    check_condition!(!restarted.recover_product(RUN)?.is_resumable());
+    check_assert_eq!(
         restarted.recover_stored_run(RUN),
         Err(RuntimeError::RecoveryCannotResume {
             reason: "terminal_state".into()
         })
     );
-    assert_eq!(restarted.occupancy(), Default::default());
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(restarted.occupancy(), Default::default());
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     Ok(())
 }
