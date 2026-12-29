@@ -59,18 +59,18 @@ fn damage(rows: &mut [E], old: ActionTicket, fault: &str) -> TestResult {
     Ok(())
 }
 
-fn rejected(plan: &Plan, rows: &[E], old: ActionTicket, fault: &str) -> TestResult {
+fn rejected(plan: &Plan, rows: &[E], old: ActionTicket, fault: &str) -> TestResult<&'static str> {
     let rejection = recover_checkpoint_prefix_summary(rows, &plan.workflow).err();
     match rejection {
         Some(RecoveryError::NonIdempotentActionBlocked { action, step })
             if fault != "run" && (action, step) == (old.action, old.step) =>
         {
-            Ok(())
+            Ok("blocked")
         }
         Some(RecoveryError::ReplayDivergence { detail, .. })
             if fault == "run" && detail == "action ticket run mismatch" =>
         {
-            Ok(())
+            Ok("wrong-run")
         }
         other => Err(format!("{fault}: unexpected tracker verdict {other:?}").into()),
     }
@@ -119,6 +119,7 @@ fn operator_requires_the_failed_identity() -> TestResult {
         recover_checkpoint_prefix_summary(&rows, &plan.workflow)?.actions_scheduled,
         2
     );
+    let mut trace = vec![String::from("valid|accepted")];
     for fault in [
         "input",
         "output",
@@ -135,8 +136,16 @@ fn operator_requires_the_failed_identity() -> TestResult {
     ] {
         let mut bad = rows.clone();
         damage(&mut bad, old, fault)?;
-        rejected(&plan, &bad, old, fault)?;
+        let verdict = rejected(&plan, &bad, old, fault)?;
+        trace.push(format!("{fault}|{verdict}"));
     }
     replace_failure(&plan, &mut rows, old)?;
-    rejected(&plan, &rows, old, "already completed")
+    let verdict = rejected(&plan, &rows, old, "already-completed")?;
+    trace.push(format!("already-completed|{verdict}"));
+    trace.sort();
+    let expected = include_str!("../fixtures/operator_identity.txt")
+        .lines()
+        .collect::<Vec<_>>();
+    assert_eq!(trace, expected);
+    Ok(())
 }

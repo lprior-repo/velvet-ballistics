@@ -798,6 +798,11 @@ PROPERTY Progress
 CFG
 
 TLA2TOOLS_JAR="$jar" "$root/scripts/check-redrive-cuts.sh"
+check_model OperatorIdentity 56 42 workspace_tests/tests/fixtures/operator_identity.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANT OnlyFailedIdentity
+CFG
 check_model InvocationReplay 44 22 workspace_tests/tests/fixtures/invocation_replay.txt <<'CFG'
 INIT Init
 NEXT Next
@@ -1374,6 +1379,14 @@ check_mutant TerminalCommands StoppedStaysStopped 'a restart takes a stopped run
 check_mutant TerminalCommands OneWinner 'a refused stop is still written' \
     's/written == IF commit THEN offered ELSE <<>>/written == offered/'
 
+check_mutant OperatorIdentity OnlyFailedIdentity 'an approved reset can change the ABI' \
+    's/fault # "abi"/TRUE/'
+check_mutant OperatorIdentity OnlyFailedIdentity 'operator restarts a finished invocation' \
+    's/phase = "failed"/TRUE/'
+check_mutant OperatorIdentity OnlyFailedIdentity 'skip a run epoch' \
+    's/Schedule.epoch = Prior.epoch + 1/Schedule.epoch > Prior.epoch/'
+check_mutant OperatorIdentity OnlyFailedIdentity 'confuse invocation order with consecutive journal positions' \
+    's/Schedule.sequence > Prior.sequence/Schedule.sequence = Prior.sequence + 1/'
 check_mutant InvocationReplay OldCompletion 'the old completion row no longer resolves the invocation' \
     's/(completed \\\/ n = 1)/completed/'
 check_mutant InvocationReplay LoopAuthority 'renew a call without an adjacent start' \
