@@ -116,6 +116,10 @@ impl CheckpointWorker {
                     && let Some(progress) = self.progress.get_mut(&job.target.run)
                 {
                     progress.published(image.covers().last.get().saturating_add(1));
+                } else if outcome == CheckpointTurn::TooLarge
+                    && let Some(progress) = self.progress.get_mut(&job.target.run)
+                {
+                    progress.oversized(job.target.rows);
                 }
                 return Ok(outcome);
             }
@@ -165,7 +169,7 @@ impl CheckpointWorker {
         progress.started(target.rows);
         self.remember(target.run, progress);
         db.persist_strict()?;
-        let job = Job::start(runtime, db, target, progress.saved, self.every)?;
+        let job = Job::start(runtime, db, target, progress.interval_base(), self.every)?;
         let count = job.next;
         self.job = Some(Box::new(job));
         Ok(CheckpointTurn::Replayed(count))

@@ -15,6 +15,10 @@ mod checkpoint_worker {
                         && let Some(progress) = self.progress.get_mut(&job.target.run)
                     {
                         progress.published(image.covers().last.get().saturating_add(1));
+                    } else if outcome == CheckpointTurn::TooLarge
+                        && let Some(progress) = self.progress.get_mut(&job.target.run)
+                    {
+                        progress.oversized(job.target.rows);
                     }
                     return Ok(outcome);
                 }
@@ -42,7 +46,7 @@ mod checkpoint_worker {
             progress.started(target.rows);
             self.remember(target.run, progress);
             db.persist_strict()?;
-            let job = Job::start(runtime, db, target, progress.saved, self.every)?;
+            let job = Job::start(runtime, db, target, progress.interval_base(), self.every)?;
             let count = job.next;
             self.job = Some(Box::new(job));
             Ok(CheckpointTurn::Replayed(count))
@@ -133,8 +137,14 @@ mod checkpoint_worker {
 #[path = "crates/vb_runtime/src/runtime/checkpoint_worker/progress.rs"]
 mod progress {
     impl Progress {
+        fn interval_base(self) -> u64 {
+            self.saved.max(self.too_large)
+        }
+        fn oversized(&mut self, rows: u64) {
+            self.too_large = self.too_large.max(rows);
+        }
         fn ready(self, rows: u64, every: u64) -> bool {
-            rows > self.attempted && checkpoint_due::due(rows, self.saved, every, true)
+            rows > self.attempted && checkpoint_due::due(rows, self.interval_base(), every, true)
         }
         fn started(&mut self, rows: u64) {
             self.attempted = self.attempted.max(rows);

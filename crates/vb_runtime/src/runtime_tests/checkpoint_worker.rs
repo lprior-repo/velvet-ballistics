@@ -49,6 +49,7 @@ fn worker_defers_unsynced_rows_and_skips_oversize_until_next_interval() -> Check
     assert_eq!(step(&mut worker), CheckpointTurn::Replayed(count));
     assert_eq!(step(&mut worker), CheckpointTurn::TooLarge);
     assert_eq!(step(&mut worker), CheckpointTurn::Idle);
+    assert_eq!((worker.oversized(), worker.failures()), (1, 0));
     assert!(world.db.checkpoints(RUN)?.is_empty());
     Ok(())
 }
