@@ -1156,6 +1156,9 @@ caller_mutant vb_storage/src/journal/replay.rs 'push_limit::push(current_len, li
     'push_limit::push(0, limit.max_events())' classify_replay_push_len 'the replay limit never counts'
 caller_mutant vb_storage/src/batch/append_event.rs 'stage_guard::grow(self.staged_bytes,' \
     'stage_guard::grow(0,' staged_bytes_with 'a batch forgets what it holds'
+caller_mutant vb_storage/src/batch/append_event.rs 'let next_staged_bytes = self.staged_bytes_with(encoded_len)?;' \
+    'let next_staged_bytes = self.staged_bytes_with(if event.is_terminal() { 0 } else { encoded_len })?;' \
+    append_event 'terminal rows delete checkpoints without paying for the failure event'
 
 caller_mutant vb_core/src/frame/handled_failure_rearm.rs 'let mut current = failed;' 'return Ok(true); let mut current = failed;' \
     recovered_by_handler 'rearm accepts before inspecting handler'
