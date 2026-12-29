@@ -206,9 +206,14 @@ pub(super) fn check(caller: &Path, proof: &str) -> Check {
         }),
     )?;
     let recovery = read(&runtime.join("runtime/recovery_product/immediate_retry.rs"))?;
-    let advance: syn::Expr = parse_quote!(
-        vb_core::action::retry::can_advance(ticket.attempt, policy.max_attempts).then_some(ticket)
-    );
+    let remaining: syn::Expr = parse_quote!(input_scope::immediate_left(
+        delay,
+        action,
+        failed_id,
+        ticket.capacity,
+        limit,
+        advances
+    ));
     body(
         &recovery,
         "remaining_immediate_retry",
@@ -216,21 +221,22 @@ pub(super) fn check(caller: &Path, proof: &str) -> Check {
             let Some(node) = workflow.node(failed.step) else {
                 return Ok(None);
             };
-            let Some(policy) = node.retry else {
+            let (Some(policy), Some(ticket)) = (node.retry, failed.ticket) else {
                 return Ok(None);
             };
-            if policy.delay_ms != 0
-                || !matches!(node.kind, CompiledNodeKind::Do { action, .. } if action == failed.action)
-            {
-                return Ok(None);
-            }
-            let Some(ticket) = matching_schedule(failed) else {
-                return Ok(None);
+            let action = match node.kind {
+                CompiledNodeKind::Do { action, .. } => Some(action.get()),
+                _ => None,
             };
-            if ticket.capacity != policy.max_attempts {
-                return Err(super::attempts::action_capacity_mismatch());
+            let limit = policy.max_attempts;
+            let advances = vb_core::action::retry::can_advance(ticket.attempt, limit);
+            let delay = policy.delay_ms;
+            let failed_id = failed.action.get();
+            match #remaining {
+                Remaining::None => Ok(None),
+                Remaining::CapacityMismatch => Err(super::attempts::action_capacity_mismatch()),
+                Remaining::Retry => Ok(Some(ticket)),
             }
-            Ok(#advance)
         }),
     )
 }
