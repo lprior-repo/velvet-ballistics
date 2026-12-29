@@ -18,6 +18,20 @@ pub enum RuntimeRecoveryProduct {
 
 impl RuntimeRecoveryProduct {
     #[must_use]
+    pub(crate) fn same_recovered_state(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Resumable(left), Self::Resumable(right)) => {
+                let mut left = (**left).clone();
+                let mut right = (**right).clone();
+                left.restored_store = None;
+                right.restored_store = None;
+                left == right
+            }
+            _ => self == other,
+        }
+    }
+
+    #[must_use]
     pub(crate) const fn cannot_resume(
         summary: RecoveryRuntimeSummary,
         state: RecoveryCannotResumeState,

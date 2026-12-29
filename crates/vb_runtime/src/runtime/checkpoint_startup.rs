@@ -158,8 +158,10 @@ impl Runtime {
             }
         }
         let full = self.recover_product_from(run, rows, journal, PolicyAuthority::Admission);
-        report.shadow_match =
-            candidate.map(|image| full.as_ref().is_ok_and(|reference| reference == &image));
+        report.shadow_match = candidate.map(|image| {
+            full.as_ref()
+                .is_ok_and(|reference| reference.same_recovered_state(&image))
+        });
         full
     }
 }
