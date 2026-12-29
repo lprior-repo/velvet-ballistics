@@ -50,6 +50,7 @@ rtrb = "0.3"
 rustix = { version = "1", features = ["fs"] }
 saphyr = { version = "=0.0.6", default-features = false }
 saphyr-parser = "=0.0.6"
+signal-hook = "0.3"
 serde = { version = "1", default-features = false, features = ["derive", "alloc"] }
 serde-saphyr = { version = "=0.0.25", default-features = false, features = ["deserialize", "serialize"] }
 serde_json = { version = "1", default-features = false, features = ["std", "alloc"] }
