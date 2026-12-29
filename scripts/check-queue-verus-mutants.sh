@@ -780,6 +780,7 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+caller_mutant vb_storage/src/keys/decode.rs 'Ok(StorageKey::RunCheckpoint { run, seq })' 'Ok(StorageKey::RunSnapshot { run, seq })' decode_storage_key 'confuse checkpoint with legacy snapshot'
 caller_mutant vb_runtime/src/recovery/full/pending/validate.rs 'event.ticket.attempt, event.ticket.capacity' 'event.ticket.attempt, event.ticket.attempt' validate_pending_action_ticket_event 'ignore pending ticket capacity'
 caller_mutant vb_runtime/src/recovery/full.rs 'state.pending_asks, ask, first, last' 'state.pending_asks, timer, first, last' mark_pending_action_range 'use timer evidence for an ask'
 caller_mutant vb_runtime/src/shard/lifecycle/recovery_store.rs 'checkpoint.is_some(), is_retry' 'checkpoint.is_some(), false' restore 'ignore retry hydration conflict'
