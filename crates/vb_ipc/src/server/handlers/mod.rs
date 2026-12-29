@@ -79,13 +79,13 @@ mod tests {
         let encoded = postcard::to_allocvec(&crate::IpcPayload::CancelRun {
             run_id: RunId::new(1),
         });
-        assert!(encoded.is_ok(), "encoding CancelRun should succeed");
+        check_condition!(encoded.is_ok(), "encoding CancelRun should succeed");
         let Ok(mut bytes) = encoded else {
             return Err("the test could not be set up".to_owned());
         };
         bytes.push(0xAA);
         let result = decode_payload::<crate::IpcPayload>(&bytes);
-        assert_eq!(
+        check_assert_eq!(
             result,
             Err(ipc_error_response(crate::IpcError::PayloadDecodeFailed))
         );
@@ -114,12 +114,12 @@ mod tests {
     #[test]
     fn handle_answer_ask_rejects_trailing_bytes_in_slot_value() -> Result<(), String> {
         let runtime = make_runtime();
-        assert!(runtime.is_some(), "runtime construction should succeed");
+        check_condition!(runtime.is_some(), "runtime construction should succeed");
         let Some(mut runtime) = runtime else {
             return Err("the test could not be set up".to_owned());
         };
         let encoded_answer = postcard::to_allocvec(&SlotValue::I64(7));
-        assert!(encoded_answer.is_ok());
+        check_condition!(encoded_answer.is_ok());
         let Ok(mut answer_bytes) = encoded_answer else {
             return Err("the test could not be set up".to_owned());
         };
@@ -131,12 +131,12 @@ mod tests {
             answer: answer_bytes,
             taint: None,
         });
-        assert!(payload.is_ok());
+        check_condition!(payload.is_ok());
         let Ok(payload_bytes) = payload else {
             return Err("the test could not be set up".to_owned());
         };
         let response = handle_answer_ask(&payload_bytes, &mut runtime);
-        assert_eq!(
+        check_assert_eq!(
             response,
             IpcResponse::RuntimeError {
                 message: String::from("answer bytes are not valid postcard-encoded SlotValue"),
@@ -163,7 +163,7 @@ mod tests {
     fn handle_complete_action_rejects_oversized_output_before_ticket_lookup() -> Result<(), String>
     {
         let runtime = make_runtime();
-        assert!(runtime.is_some(), "runtime construction should succeed");
+        check_condition!(runtime.is_some(), "runtime construction should succeed");
         let Some(mut runtime) = runtime else {
             return Err("the test could not be set up".to_owned());
         };
@@ -172,12 +172,12 @@ mod tests {
             ticket: absent_dispatch(),
             output: oversized,
         });
-        assert!(payload.is_ok());
+        check_condition!(payload.is_ok());
         let Ok(payload_bytes) = payload else {
             return Err("the test could not be set up".to_owned());
         };
         let response = handle_complete_action(&payload_bytes, &mut runtime);
-        assert_eq!(
+        check_assert_eq!(
             response,
             IpcResponse::PayloadError {
                 diagnostic: crate::IpcError::PayloadDecodeFailed
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn handle_fail_action_rejects_oversized_error_before_ticket_lookup() -> Result<(), String> {
         let runtime = make_runtime();
-        assert!(runtime.is_some(), "runtime construction should succeed");
+        check_condition!(runtime.is_some(), "runtime construction should succeed");
         let Some(mut runtime) = runtime else {
             return Err("the test could not be set up".to_owned());
         };
@@ -201,12 +201,12 @@ mod tests {
             ticket: absent_dispatch(),
             error: oversized,
         });
-        assert!(payload.is_ok());
+        check_condition!(payload.is_ok());
         let Ok(payload_bytes) = payload else {
             return Err("the test could not be set up".to_owned());
         };
         let response = handle_fail_action(&payload_bytes, &mut runtime);
-        assert_eq!(
+        check_assert_eq!(
             response,
             IpcResponse::PayloadError {
                 diagnostic: crate::IpcError::PayloadDecodeFailed

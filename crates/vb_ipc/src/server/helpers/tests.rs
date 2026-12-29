@@ -280,7 +280,7 @@ fn frame_error_response_produces_frame_error_variant() -> Result<(), String> {
     let IpcResponse::FrameError { message } = response else {
         return Err("the test could not be set up".to_owned());
     };
-    assert!(message.contains("magic"), "expected 'magic' in '{message}'");
+    check_condition!(message.contains("magic"), "expected 'magic' in '{message}'");
     Ok(())
 }
 
@@ -294,11 +294,11 @@ fn frame_error_response_includes_display_of_source() -> Result<(), String> {
     let IpcResponse::FrameError { message } = response else {
         return Err("the test could not be set up".to_owned());
     };
-    assert!(
+    check_condition!(
         message.contains("999"),
         "expected actual value in '{message}'"
     );
-    assert!(
+    check_condition!(
         message.contains("10"),
         "expected limit value in '{message}'"
     );

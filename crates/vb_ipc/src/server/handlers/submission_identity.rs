@@ -6,7 +6,7 @@ use vstd::prelude::*;
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(ok => ensures
     ok == (resolved@ =~= requested@),
 ))]
-pub(crate) const fn matches_digest(resolved: &[u8; 32], requested: &[u8; 32]) -> bool {
+pub(crate) fn matches_digest(resolved: &[u8; 32], requested: &[u8; 32]) -> bool {
     let mut i = 0usize;
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         invariant
@@ -15,10 +15,10 @@ pub(crate) const fn matches_digest(resolved: &[u8; 32], requested: &[u8; 32]) ->
         decreases resolved.len() - i,
     ))]
     while i < resolved.len() {
-        if resolved[i] != requested[i] {
+        if resolved.get(i) != requested.get(i) {
             return false;
         }
-        i += 1;
+        i = i.saturating_add(1);
     }
     true
 }
