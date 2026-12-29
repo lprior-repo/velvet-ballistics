@@ -157,16 +157,16 @@ fn persisted_slot(events: &[Event]) -> Check<(String, String)> {
             ..
         } = event
         {
-            assert_eq!(event.slot_value()?, Some(SlotValue::I64(61_000)));
+            check_assert_eq!(event.slot_value()?, Some(SlotValue::I64(61_000)));
             let vb_storage::DecodedSlotWrittenExtra::Envelope(envelope) =
                 vb_storage::decode_slot_written_extra(extra)
                     .map_err(|error| format!("slot taint decode: {error:?}"))?
             else {
                 return Err("owned slot write lacks persisted taint envelope".into());
             };
-            assert_eq!(envelope.taint, Taint::Clean);
-            assert_eq!(envelope.frame_extra, None);
-            assert_eq!(
+            check_assert_eq!(envelope.taint, Taint::Clean);
+            check_assert_eq!(envelope.frame_extra, None);
+            check_assert_eq!(
                 postcard::from_bytes::<SlotValue>(bytes)?,
                 SlotValue::I64(61_000)
             );
@@ -195,8 +195,8 @@ fn observe(
     let (slot_value, slot_taint) = persisted_slot(events)?;
     let mut journal = String::new();
     for (index, event) in events.iter().enumerate() {
-        assert_eq!(event.seq().get(), u64::try_from(index)?);
-        assert_eq!(event.run_id(), run);
+        check_assert_eq!(event.seq().get(), u64::try_from(index)?);
+        check_assert_eq!(event.run_id(), run);
         journal.push(match event {
             Event::RunAccepted { .. } => 'A',
             Event::RunAdmissionBudget { budget, .. } if budget.max_queue_depth == 1 => 'B',
@@ -245,28 +245,28 @@ fn observe(
     let timers = boundary.pending_timer_count();
     let wait_deadline = match runtime.shard_for(run)?.pending_timer_get(run) {
         None => {
-            assert_eq!(timers, 0);
+            check_assert_eq!(timers, 0);
             0
         }
         Some(timer) => {
-            assert_eq!(timers, 1);
-            assert_eq!(timer.kind, crate::shard::PendingTimerKind::Wait);
-            assert_eq!(timer.step, StepIdx::new(1));
+            check_assert_eq!(timers, 1);
+            check_assert_eq!(timer.kind, crate::shard::PendingTimerKind::Wait);
+            check_assert_eq!(timer.step, StepIdx::new(1));
             let Some(event @ Event::WaitScheduledEvent { .. }) = events.last() else {
                 return Err("timer without durable wait".into());
             };
             let entry = runtime.capture_timer_entry(run)?;
-            assert_eq!(entry.run, run);
-            assert_eq!(entry.generation, event.seq().get() + 1);
-            assert!(timer.matches_authority(entry.generation, entry.deadline, entry.kind));
+            check_assert_eq!(entry.run, run);
+            check_assert_eq!(entry.generation, event.seq().get() + 1);
+            check_condition!(timer.matches_authority(entry.generation, entry.deadline, entry.kind));
             let state = runtime.inspect_run_state(run)?;
-            assert_eq!(state.frame.pc(), timer.step);
-            assert_eq!(
+            check_assert_eq!(state.frame.pc(), timer.step);
+            check_assert_eq!(
                 state.frame.read_slot(SlotIdx::ZERO)?,
                 &SlotValue::I64(61_000)
             );
-            assert_eq!(state.frame.read_taint(SlotIdx::ZERO)?, Taint::Clean);
-            assert_eq!(
+            check_assert_eq!(state.frame.read_taint(SlotIdx::ZERO)?, Taint::Clean);
+            check_assert_eq!(
                 timer.deadline.checked_duration_since(now),
                 Some(Duration::from_millis(61_000))
             );
@@ -275,7 +275,7 @@ fn observe(
     };
     let (active, cap) = match runtime.inspect_run_state(run) {
         Ok(state) => {
-            assert_eq!(state.run_started_millis, Some(ORIGIN));
+            check_assert_eq!(state.run_started_millis, Some(ORIGIN));
             let live = state.admission.as_ref().ok_or("missing admission")?;
             let [
                 Event::RunAccepted { workflow, .. },
@@ -294,16 +294,16 @@ fn observe(
             else {
                 return Err("missing owned admission prefix".into());
             };
-            assert_eq!(state.workflow.digest(), *workflow);
-            assert_eq!(live.run_id(), run);
-            assert_eq!(live.artifact_digest(), *artifact_digest);
-            assert_eq!(live.input_digest(), *input_digest);
-            assert_eq!(live.policy_pin(), *policy_pin);
-            assert_eq!(live.granted_capabilities(), granted_capabilities);
-            assert_eq!(live.policy(), *policy);
-            assert_eq!(live.ir_compat_decision(), Some(*decision));
+            check_assert_eq!(state.workflow.digest(), *workflow);
+            check_assert_eq!(live.run_id(), run);
+            check_assert_eq!(live.artifact_digest(), *artifact_digest);
+            check_assert_eq!(live.input_digest(), *input_digest);
+            check_assert_eq!(live.policy_pin(), *policy_pin);
+            check_assert_eq!(live.granted_capabilities(), granted_capabilities);
+            check_assert_eq!(live.policy(), *policy);
+            check_assert_eq!(live.ir_compat_decision(), Some(*decision));
             let live_budget = live.budget().ok_or("missing budget")?;
-            assert_eq!(&live_budget, budget);
+            check_assert_eq!(&live_budget, budget);
             (1, live_budget.max_queue_depth)
         }
         Err(RuntimeError::RunNotFound) => (0, 0),
@@ -344,7 +344,7 @@ fn owned_activation_replays_tlc_prefixes() -> Check {
     let mut rows = include_str!("../../tests/fixtures/owned_activation.txt").lines();
     replay_activation(true, &mut rows)?;
     replay_activation(false, &mut rows)?;
-    assert_eq!(rows.next(), None);
+    check_assert_eq!(rows.next(), None);
     Ok(())
 }
 
@@ -386,11 +386,11 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
         owned_activation_runtime(db.clone(), run, Arc::clone(&commits))
     })?;
     let mut events = db.events_for_run_full(run)?;
-    assert_eq!(
+    check_assert_eq!(
         source,
         WorkflowDigest::from_bytes(blake3::hash(b"review owned queue cap").into())
     );
-    assert_eq!(
+    check_assert_eq!(
         events.first(),
         Some(&Event::RunAccepted {
             run,
@@ -400,7 +400,7 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
     );
     let (initial, mut previous_queue, mut previous_submitted) =
         observe(&runtime, &events, run, now)?;
-    assert_eq!(initial, "0|0|ABCO|0|0|-|-|-|0");
+    check_assert_eq!(initial, "0|0|ABCO|0|0|-|-|-|0");
     let route = if successor { "Finish" } else { "NoNext" };
     for (index, operation) in [
         "UnknownSource",
@@ -425,7 +425,7 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
             .len();
         let result = match operation {
             "Tick" => {
-                assert!(with_test_time(now, Some(ORIGIN), || runtime.tick_all())?);
+                check_condition!(with_test_time(now, Some(ORIGIN), || runtime.tick_all())?);
                 let observed = commits.lock().map_err(|_| "commit observer poisoned")?;
                 match observed.len().checked_sub(commits_before) {
                     Some(1) => "Alive",
@@ -436,13 +436,13 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
             "RecoverProduct" => {
                 let product = with_test_time(now, Some(ORIGIN), || runtime.recover_product(run))?;
                 let summary = product.summary();
-                assert_eq!(summary.run, run);
-                assert_eq!(summary.workflow, Some(workflow.digest()));
-                assert_eq!((summary.steps_started, summary.steps_succeeded), (2, 1));
-                assert_eq!((summary.suspensions, summary.slots_written), (1, 1));
+                check_assert_eq!(summary.run, run);
+                check_assert_eq!(summary.workflow, Some(workflow.digest()));
+                check_assert_eq!((summary.steps_started, summary.steps_succeeded), (2, 1));
+                check_assert_eq!((summary.suspensions, summary.slots_written), (1, 1));
                 match product {
                     crate::recovery::RuntimeRecoveryProduct::Resumable(product) => {
-                        assert_eq!(
+                        check_assert_eq!(
                             product.boundary_kind(),
                             crate::recovery::RecoveredRunBoundaryKind::WaitingTimer
                         );
@@ -452,8 +452,8 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
                         let mut blocked =
                             vb_storage::recovery::RecoveryCannotResumeState::RESUMABLE;
                         blocked.pending_timers = true;
-                        assert_eq!(product.state(), blocked);
-                        assert_eq!(product.reason(), "pending_timers");
+                        check_assert_eq!(product.state(), blocked);
+                        check_assert_eq!(product.reason(), "pending_timers");
                         "PendingTimers"
                     }
                     other => return Err(format!("unexpected product {other:?}").into()),
@@ -518,10 +518,10 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
             }
         };
         let next = db.events_for_run_full(run)?;
-        assert!(next.starts_with(&events));
+        check_condition!(next.starts_with(&events));
         if index >= 9 {
-            assert_eq!(committed, "-", "recovery operation committed effects");
-            assert_eq!(next, events, "recovery operation appended durable events");
+            check_assert_eq!(committed, "-", "recovery operation committed effects");
+            check_assert_eq!(next, events, "recovery operation appended durable events");
         }
         events = next;
         let (state, queue, submitted) = observe(&runtime, &events, run, now)?;
@@ -537,7 +537,7 @@ fn replay_activation(successor: bool, rows: &mut std::str::Lines<'_>) -> Check {
             "{route}|{:02}|{operation}|{result}|{state}|{queued}|{activated}|{committed}",
             index + 1
         );
-        assert_eq!(rows.next(), Some(actual.as_str()), "operation {operation}");
+        check_assert_eq!(rows.next(), Some(actual.as_str()), "operation {operation}");
     }
     Ok(())
 }

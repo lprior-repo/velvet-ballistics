@@ -131,7 +131,7 @@ impl Recorder<'_> {
         match answer {
             Ok(state) => {
                 let hash = blake3::hash(format!("{state:?}").as_bytes()).to_hex();
-                hash.as_str()[..6].to_owned()
+                hash.as_str().chars().take(6).collect()
             }
             Err(refusal) => {
                 let next = self.refusals.len();
@@ -156,7 +156,7 @@ impl Recorder<'_> {
         if let Ok(product) = &whole
             && product.summary().terminal.is_some()
         {
-            assert!(matches!(product, RuntimeRecoveryProduct::CannotResume(_)));
+            check_condition!(matches!(product, RuntimeRecoveryProduct::CannotResume(_)));
         }
         let whole = whole.map_err(|error| error.to_string());
         let whole = self.word(whole);
@@ -202,10 +202,12 @@ fn written(row: &J) -> Result<String, postcard::Error> {
 }
 
 fn row_of(line: &str) -> Check<J> {
-    let bytes: Result<Vec<u8>, _> = (0..line.len() / 2)
-        .map(|at| u8::from_str_radix(&line[2 * at..2 * at + 2], 16))
-        .collect();
-    Ok(postcard::from_bytes(&bytes?)?)
+    let bytes = line
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| -> Check<u8> { Ok(u8::from_str_radix(std::str::from_utf8(pair)?, 16)?) })
+        .collect::<Check<Vec<_>>>()?;
+    Ok(postcard::from_bytes(&bytes)?)
 }
 
 fn record_case(case: Case) -> Check<String> {
@@ -214,7 +216,10 @@ fn record_case(case: Case) -> Check<String> {
     let mut rows = world.db.events_for_run_full(RUN)?;
     if let Some(folder) = std::env::var_os("VB_ROWS_OUT") {
         let lines: Result<Vec<String>, _> = rows.iter().map(written).collect();
-        std::fs::write(std::path::Path::new(&folder).join(case.name), lines?.concat())?;
+        std::fs::write(
+            std::path::Path::new(&folder).join(case.name),
+            lines?.concat(),
+        )?;
     }
     if let Some(folder) = std::env::var_os("VB_ROWS_IN") {
         let lines = std::fs::read_to_string(std::path::Path::new(&folder).join(case.name))?;
@@ -252,8 +257,8 @@ fn recovery_answers_every_cut_and_every_damage_as_recorded() -> Check {
         expected = std::fs::read_to_string(path)?;
     }
     for (line, (found, recorded)) in found.lines().zip(expected.lines()).enumerate() {
-        assert_eq!(found, recorded, "line {}", line + 1);
+        check_assert_eq!(found, recorded, "line {}", line + 1);
     }
-    assert_eq!(found.lines().count(), expected.lines().count());
+    check_assert_eq!(found.lines().count(), expected.lines().count());
     Ok(())
 }

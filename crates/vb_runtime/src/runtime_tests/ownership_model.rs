@@ -13,14 +13,14 @@ fn apply(runtime: &mut Runtime, op: &str) -> Check {
             RunId::new(u64::from(id)),
             suspended_workflow().ok_or("workflow")?,
         )?,
-        b'X' => assert!(runtime.tick_shard(id, ShardDirective::Continue)?),
+        b'X' => check_condition!(runtime.tick_shard(id, ShardDirective::Continue)?),
         b'M' | b'R' if id <= 1 => {
             let active = runtime.shard_status(id)?.active_runs;
             let result = runtime.tick_shard(id, ShardDirective::Migrate { target: 1 - id });
             if kind == b'R' {
-                assert_eq!(result, Err(RuntimeError::QueueFull));
+                check_assert_eq!(result, Err(RuntimeError::QueueFull));
             } else {
-                assert_eq!(result?, active > 0);
+                check_assert_eq!(result?, active > 0);
             }
         }
         _ => return Err(op.to_owned().into()),
@@ -37,7 +37,7 @@ fn abort_staged(runtime: &mut Runtime, before: &str, op: &str) -> Check {
     let shard = runtime.shards.get_mut(source).ok_or(op.to_owned())?;
     if cut == b'B' {
         shard.command_queue.stage_migration_source()?;
-        assert!(shard.command_queue.is_migration_fenced());
+        check_condition!(shard.command_queue.is_migration_fenced());
         shard.command_queue.restore_migration_source()?;
     } else {
         let head = before
@@ -49,20 +49,20 @@ fn abort_staged(runtime: &mut Runtime, before: &str, op: &str) -> Check {
         let run = RunId::new(u64::from(head));
         shard.checked_out_run_insert(run)?;
         let id = u32::try_from(source)?;
-        assert_eq!(
+        check_assert_eq!(
             runtime.tick_shard(id, ShardDirective::Migrate { target: 1 - id }),
             Err(RuntimeError::UnsupportedOperation {
                 operation: "migrate_source_run_owned"
             })
         );
         let shard = runtime.shards.get_mut(source).ok_or(op.to_owned())?;
-        assert!(shard.checked_out_run_contains(run));
+        check_condition!(shard.checked_out_run_contains(run));
         shard.checked_out_run_remove(run);
     }
     for shard in &runtime.shards {
-        assert!(!shard.command_queue.is_migration_fenced());
+        check_condition!(!shard.command_queue.is_migration_fenced());
     }
-    assert_eq!(runtime.global_cost_usage(), charge);
+    check_assert_eq!(runtime.global_cost_usage(), charge);
     Ok(())
 }
 
@@ -83,7 +83,7 @@ fn consume(runtime: &Runtime) -> Check<String> {
                 return Err(format!("unexpected command {command:?}").into());
             };
             state.push_str(&run.get().to_string());
-            assert_eq!(shard.command_queue_pending_for(run), 0);
+            check_assert_eq!(shard.command_queue_pending_for(run), 0);
         }
         state.push(':');
     }
@@ -92,8 +92,8 @@ fn consume(runtime: &Runtime) -> Check<String> {
         let mut owner = '-';
         for (shard, code) in runtime.shards.iter().zip(['0', '1']) {
             if shard.run_state_contains(run) {
-                assert_eq!(owner, '-');
-                assert!(shard.pending_action_get(run).is_some());
+                check_assert_eq!(owner, '-');
+                check_condition!(shard.pending_action_get(run).is_some());
                 owner = code;
             }
         }
@@ -120,7 +120,7 @@ fn ownership_model_rejects_missing_self_loop() -> Check {
     let error = replay_ownership(&missing)
         .err()
         .ok_or("accepted missing abort")?;
-    assert_eq!(error.to_string(), "ownership rows: expected 553, got 552");
+    check_assert_eq!(error.to_string(), "ownership rows: expected 553, got 552");
     Ok(())
 }
 
@@ -133,7 +133,7 @@ fn ownership_model_rejects_duplicate_edge() -> Check {
     let error = replay_ownership(&duplicate)
         .err()
         .ok_or("accepted duplicate edge")?;
-    assert_eq!(
+    check_assert_eq!(
         error.to_string(),
         format!("duplicate ownership edge: {first}")
     );
@@ -178,12 +178,12 @@ fn replay_ownership(fixture: &str) -> Check {
                 apply(&mut runtime, prefix)?;
             }
             if op.starts_with(['B', 'P']) {
-                assert_eq!(before, after);
+                check_assert_eq!(before, after);
                 abort_staged(&mut runtime, before, op)?;
             } else {
                 apply(&mut runtime, op)?;
             }
-            assert_eq!(consume(&runtime)?, after, "{path:?} {before} {op}");
+            check_assert_eq!(consume(&runtime)?, after, "{path:?} {before} {op}");
             processed_rows += 1;
             kinds.insert(op.as_bytes()[0]);
             if seen.insert(after) {
@@ -193,8 +193,8 @@ fn replay_ownership(fixture: &str) -> Check {
             }
         }
     }
-    assert!(edges.is_empty());
-    assert_eq!(processed_rows, expected_rows, "ownership fixture row loss");
-    assert_eq!(kinds, BTreeSet::from(*b"ABMPRX"));
+    check_condition!(edges.is_empty());
+    check_assert_eq!(processed_rows, expected_rows, "ownership fixture row loss");
+    check_assert_eq!(kinds, BTreeSet::from(*b"ABMPRX"));
     Ok(())
 }
