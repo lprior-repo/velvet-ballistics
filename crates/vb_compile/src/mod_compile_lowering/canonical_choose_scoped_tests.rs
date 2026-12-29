@@ -257,18 +257,31 @@ fn together_in_choose_and_choose_in_together_allowed() -> Result<(), String> {
     Ok(())
 }
 
+fn check_literal_action(wf: &CompiledWorkflow, id: u16) -> Result<(), String> {
+    let CompiledNodeKind::SetConst { value } = &node(wf, 0)?.kind else {
+        return Err("missing zero initializer".into());
+    };
+    check_assert_eq!(wf.constant(*value), Some(&vb_core::ConstValue::I64(0)));
+    let CompiledNodeKind::Do { input, .. } = &node(wf, id)?.kind else {
+        return Err(format!("expected Do at {id}: {:?}", wf.to_parts().nodes));
+    };
+    check_assert_eq!(*input, output(wf, 0)?);
+    check_condition!(*input != output(wf, 1)?);
+    Ok(())
+}
+
 #[test]
 fn suspending_do_in_choose_and_together_compiles() -> Result<(), String> {
     let choose_do = format!(
         "{HEADER}steps:\n  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: pick\n    choose:\n      branches:\n        - when: 'true'\n          steps:\n            - id: act\n              do: {{action: '1', input: '0'}}\n      otherwise: done\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let wf = compile(&choose_do)?;
-    check_condition!(matches!(&node(&wf, 2)?.kind, CompiledNodeKind::Do { .. }));
+    check_literal_action(&wf, 3)?;
     let together_do = format!(
         "{HEADER}steps:\n  - id: seed\n    set: {{output: base, value: '1'}}\n  - id: fan\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: act_a\n              do: {{action: '1', input: '0'}}\n        - label: b\n          steps:\n            - id: act_b\n              do: {{action: '2', input: '0'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let wf2 = compile(&together_do)?;
-    check_condition!(matches!(&node(&wf2, 3)?.kind, CompiledNodeKind::Do { .. }));
+    check_literal_action(&wf2, 4)?;
     Ok(())
 }
 
