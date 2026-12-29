@@ -236,7 +236,24 @@ proptest! {
                 prop_assert_eq!(a, attempt);
                 prop_assert_eq!(c, capacity);
             }
-            Err(_) => {
+            Err(error) => {
+                let expected = if attempt > capacity {
+                    "AttemptBeyondMax"
+                } else if attempt < current {
+                    "StaleAttempt"
+                } else if attempt > current {
+                    "InvalidActionCompletion"
+                } else {
+                    "Ok"
+                };
+                prop_assert!(
+                    (attempt > capacity
+                        && matches!(error, RuntimeError::AttemptBeyondMax { .. }))
+                        || (attempt < current && matches!(error, RuntimeError::StaleAttempt { .. }))
+                        || (attempt > current
+                            && matches!(error, RuntimeError::InvalidActionCompletion)),
+                    "unexpected {error:?} for attempt {attempt}, capacity {capacity}, current {current}; expected {expected}"
+                );
             }
         }
     }

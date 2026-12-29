@@ -1,4 +1,4 @@
-use crate::gate_12_14_15::validate_gate_15_determinism_proof;
+use crate::gates::validate_gate_15_determinism_proof;
 use crate::gates::validate_gate_15_determinism_proof as public_validate;
 use crate::test_helpers::{copy_node, finish_node, make_parts, nop_node};
 use vb_core::ids::{ActionId, SlotIdx, StepIdx};

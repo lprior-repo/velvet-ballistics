@@ -1,8 +1,9 @@
-use super::*;
+use crate::ValidationError;
+use crate::gates::*;
 use vb_core::ids::SlotIdx;
 use vb_core::workflow::{ExprProgram, ResourceContract};
 
-use super::super::test_helpers::{finish_node, make_parts};
+use crate::test_helpers::{finish_node, make_parts};
 
 #[test]
 fn accepts_empty_expressions() {

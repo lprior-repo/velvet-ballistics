@@ -1,9 +1,8 @@
-#[cfg(test)]
-use super::*;
+use crate::{ValidationError, gates::*};
 use vb_core::ids::{ConstIdx, SlotIdx, StepIdx, SymbolId};
 use vb_core::workflow::CompiledNodeKind;
 
-use super::super::test_helpers::{finish_node, make_parts, nop_node};
+use crate::test_helpers::{finish_node, make_parts, nop_node};
 
 #[test]
 fn accepts_valid_finish_node() {
