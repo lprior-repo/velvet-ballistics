@@ -46,7 +46,11 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
     DurabilityRow {
         primitive: "set",
         compiled_node_kind: "SetConst",
-        journal_events: &[RecordKind::StepStarted, RecordKind::SlotWritten],
+        journal_events: &[
+            RecordKind::StepStarted,
+            RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
+        ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
         replay_assertion: "Replay reproduces the same slot value and advances PC",
@@ -60,6 +64,7 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
             RecordKind::ActionScheduled,
             RecordKind::ActionCompleted,
             RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
         ],
         storage_partition: StoragePartition::ActionJournal,
         ack_point: AckPoint::AfterJournalAppend,
@@ -69,7 +74,11 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
     DurabilityRow {
         primitive: "choose",
         compiled_node_kind: "Choose",
-        journal_events: &[RecordKind::StepStarted, RecordKind::SlotWritten],
+        journal_events: &[
+            RecordKind::StepStarted,
+            RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
+        ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
         replay_assertion: "Replay selects the same branch and advances PC",
@@ -78,7 +87,11 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
     DurabilityRow {
         primitive: "for_each",
         compiled_node_kind: "ForEach",
-        journal_events: &[RecordKind::StepStarted, RecordKind::SlotWritten],
+        journal_events: &[
+            RecordKind::StepStarted,
+            RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
+        ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
         replay_assertion: "Replay iterates the same items in the same order",
@@ -87,7 +100,11 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
     DurabilityRow {
         primitive: "parallel",
         compiled_node_kind: "Together",
-        journal_events: &[RecordKind::StepStarted, RecordKind::SlotWritten],
+        journal_events: &[
+            RecordKind::StepStarted,
+            RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
+        ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
         replay_assertion: "Replay executes branches in the same order",
@@ -100,6 +117,7 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
             RecordKind::StepStarted,
             RecordKind::SlotWritten,
             RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
         ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
@@ -113,6 +131,7 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
             RecordKind::StepStarted,
             RecordKind::SlotWritten,
             RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
         ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
@@ -122,7 +141,11 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
     DurabilityRow {
         primitive: "repeat",
         compiled_node_kind: "Repeat",
-        journal_events: &[RecordKind::StepStarted, RecordKind::SlotWritten],
+        journal_events: &[
+            RecordKind::StepStarted,
+            RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
+        ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
         replay_assertion: "Replay repeats the same number of iterations",
@@ -135,6 +158,7 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
             RecordKind::StepStarted,
             RecordKind::WaitScheduled,
             RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
         ],
         storage_partition: StoragePartition::TimerJournal,
         ack_point: AckPoint::AfterJournalAppend,
@@ -150,6 +174,7 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
             RecordKind::AskAnswered,
             RecordKind::SlotWritten,
             RecordKind::SlotWritten,
+            RecordKind::StepSucceeded,
         ],
         storage_partition: StoragePartition::TimerJournal,
         ack_point: AckPoint::AfterJournalAppend,
@@ -159,7 +184,11 @@ pub const DURABILITY_MATRIX: &[DurabilityRow] = &[
     DurabilityRow {
         primitive: "finish",
         compiled_node_kind: "Finish",
-        journal_events: &[RecordKind::StepStarted, RecordKind::RunFinished],
+        journal_events: &[
+            RecordKind::StepStarted,
+            RecordKind::StepSucceeded,
+            RecordKind::RunFinished,
+        ],
         storage_partition: StoragePartition::RuntimeJournal,
         ack_point: AckPoint::AfterJournalAppend,
         replay_assertion: "Replay terminates with the same result slot",

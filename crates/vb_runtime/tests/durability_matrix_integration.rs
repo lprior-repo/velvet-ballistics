@@ -515,6 +515,71 @@ fn timer_fired_persists_before_ack() -> proptest::test_runner::TestCaseResult {
 
 use vb_runtime::durability_matrix::{AckPoint, DURABILITY_MATRIX, REQUIRED_PRIMITIVES};
 
+fn observed_record_kinds(events: &[RuntimeJournalEvent]) -> Vec<vb_storage::RecordKind> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            RuntimeJournalEvent::StepStarted { .. } => Some(vb_storage::RecordKind::StepStarted),
+            RuntimeJournalEvent::SlotWritten { .. } => Some(vb_storage::RecordKind::SlotWritten),
+            RuntimeJournalEvent::ActionScheduled { .. }
+            | RuntimeJournalEvent::ActionScheduledTicket { .. } => {
+                Some(vb_storage::RecordKind::ActionScheduled)
+            }
+            RuntimeJournalEvent::ActionCompleted { .. }
+            | RuntimeJournalEvent::ActionCompletedEnvelope { .. } => {
+                Some(vb_storage::RecordKind::ActionCompleted)
+            }
+            RuntimeJournalEvent::WaitScheduled { .. } => {
+                Some(vb_storage::RecordKind::WaitScheduled)
+            }
+            RuntimeJournalEvent::AskScheduled { .. } => Some(vb_storage::RecordKind::AskScheduled),
+            RuntimeJournalEvent::AskAnswered { .. } => Some(vb_storage::RecordKind::AskAnswered),
+            RuntimeJournalEvent::StepSucceeded { .. } => {
+                Some(vb_storage::RecordKind::StepSucceeded)
+            }
+            RuntimeJournalEvent::RunFinished { .. } => Some(vb_storage::RecordKind::RunFinished),
+            _ => None,
+        })
+        .collect()
+}
+
+fn assert_row_events_were_recorded(
+    primitive: &str,
+    observed: &[vb_storage::RecordKind],
+) -> Result<(), String> {
+    let row = DURABILITY_MATRIX
+        .iter()
+        .find(|row| row.primitive == primitive)
+        .ok_or_else(|| format!("missing matrix row for {primitive}"))?;
+    for &required in row.journal_events {
+        if !observed.contains(&required) {
+            return Err(format!(
+                "{primitive} row requires {required:?}, observed {observed:?}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn matrix_rows_match_recorded_finished_workflow_journal() -> Result<(), Box<dyn std::error::Error>>
+{
+    let journal = Arc::new(VolatileRuntimeJournal::new());
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
+    shard.enqueue(ShardCommand::SubmitWithContracts {
+        run: RunId::new(1),
+        workflow: finished_workflow().ok_or("finished workflow")?,
+        caps: CapabilitySet::empty(),
+        action_contracts: Box::new([]),
+    })?;
+    shard.tick()?;
+
+    let observed = observed_record_kinds(&journal.snapshot()?);
+    assert_row_events_were_recorded("set", &observed)?;
+    assert_row_events_were_recorded("finish", &observed)?;
+    Ok(())
+}
+
 #[test]
 fn gate_fails_when_primitive_row_is_missing() {
     for &primitive in REQUIRED_PRIMITIVES {
