@@ -7,7 +7,7 @@ pub fn validate_action_completion(
     state: &crate::shard::types::RunState,
     ticket: ActionTicket,
 ) -> RuntimeResult<()> {
-    validate_ticket_attempt(state, ticket)?;
+    validate_recorded_attempt(state, ticket)?;
     let step_runs = state.frame.step_state(ticket.step) == Ok(StepState::Running);
     let action = state
         .workflow
@@ -21,7 +21,7 @@ pub fn validate_action_completion(
         .ok_or(RuntimeError::InvalidActionCompletion)
 }
 
-fn validate_ticket_attempt(
+fn validate_recorded_attempt(
     state: &crate::shard::types::RunState,
     ticket: ActionTicket,
 ) -> RuntimeResult<()> {
@@ -32,13 +32,23 @@ fn validate_ticket_attempt(
         .get(ticket.step.as_usize())
         .copied()
         .unwrap_or(0);
-    match ticket_kernel::judge_attempt(
+    let verdict = ticket_kernel::judge_attempt(
         ticket.run_attempt,
         current_run,
         ticket.attempt,
         ticket.capacity,
         current,
-    ) {
+    );
+    validate_ticket_attempt(verdict, ticket, current_run, current)
+}
+
+fn validate_ticket_attempt(
+    verdict: AttemptVerdict,
+    ticket: ActionTicket,
+    current_run: u16,
+    current: u16,
+) -> RuntimeResult<()> {
+    match verdict {
         AttemptVerdict::Current => Ok(()),
         AttemptVerdict::StaleRun => Err(RuntimeError::StaleAttempt {
             incoming: ticket.run_attempt,
