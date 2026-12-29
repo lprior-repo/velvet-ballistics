@@ -2,7 +2,10 @@
 
 #[path = "../action_record_kernel.rs"]
 mod action_record_kernel;
+mod recovery_scheduled_match;
 mod resolution;
+#[cfg(test)]
+mod scheduled_match_tests;
 
 use super::{RecoveryError, RecoveryResult};
 use crate::EventSeq;
@@ -98,15 +101,16 @@ impl ActionReplayTracker {
         action_abi_digest: WorkflowDigest,
     ) -> RecoveryResult<()> {
         let key = (ticket.action, ticket.step);
-        match self.scheduled_tickets.get(&key).copied() {
-            Some(existing)
-                if existing.ticket == ticket
-                    && existing.output == output
-                    && existing.action_abi_digest == action_abi_digest =>
-            {
-                Ok(())
-            }
-            Some(_) => Err(RecoveryError::ReplayDivergence {
+        let evidence = self.scheduled_tickets.get(&key).map(|held| {
+            (
+                held.ticket == ticket,
+                held.output == output,
+                held.action_abi_digest == action_abi_digest,
+            )
+        });
+        match recovery_scheduled_match::completion(evidence) {
+            Some(true) => Ok(()),
+            Some(false) => Err(RecoveryError::ReplayDivergence {
                 step: ticket.step,
                 detail: String::from("action completion envelope does not match schedule ticket"),
             }),
@@ -199,9 +203,11 @@ impl ActionReplayTracker {
         step: StepIdx,
         attempt: u16,
     ) -> RecoveryResult<()> {
-        if let Some(schedule) = self.scheduled_tickets.get(&(action, step))
-            && schedule.ticket.attempt != attempt
-        {
+        let scheduled = self
+            .scheduled_tickets
+            .get(&(action, step))
+            .map(|row| row.ticket.attempt);
+        if !recovery_scheduled_match::failure(scheduled, attempt) {
             return Err(RecoveryError::ReplayDivergence {
                 step,
                 detail: String::from("action failure attempt does not match schedule ticket"),
