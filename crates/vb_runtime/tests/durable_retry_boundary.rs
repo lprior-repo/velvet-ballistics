@@ -234,8 +234,9 @@ fn auto_recovery_restores_zero_delay_retry_ticket_after_step_restart()
     let path = dir.path().to_path_buf();
     let run = RunId::new(92_003);
     let journal = Arc::new(FjallJournal::open(&path, None)?);
-    let workflow = zero_delay_retry_action_workflow()?;
-    let contracts = contracts()?;
+    let workflow =
+        zero_delay_retry_action_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let contracts = contracts().map_err(proptest::test_runner::TestCaseError::fail)?;
     vb_storage::submit_artifact_with_contracts(
         &journal,
         &workflow,
@@ -243,7 +244,12 @@ fn auto_recovery_restores_zero_delay_retry_ticket_after_step_restart()
         &contracts,
     )?;
     let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
-    let mut live = Runtime::new(shard_count()?, ShardConfig::default(), shared)?;
+    let mut live = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     live.submit_direct_with_inputs_grants_and_contracts(
         run,
         workflow,
@@ -281,7 +287,12 @@ fn auto_recovery_restores_zero_delay_retry_ticket_after_step_restart()
     drop(live);
     let reopened = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_journaled(reopened);
-    let recovered = Runtime::new(shard_count()?, ShardConfig::default(), shared)?;
+    let recovered = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
     let product = recovered.recover_product(run).map_err(|error| {
         proptest::test_runner::TestCaseError::fail(format!("recover_product failed: {error}"))
     })?;
@@ -289,7 +300,12 @@ fn auto_recovery_restores_zero_delay_retry_ticket_after_step_restart()
         product.is_resumable(),
         "zero-delay retry must remain resumable"
     );
-    proptest::prop_assert_eq!(product.pending_action_ticket(), Some(*ticket));
+    let vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "zero-delay retry recovery was not resumable",
+        ));
+    };
+    proptest::prop_assert_eq!(product.pending_action_ticket(), Some(ticket));
     Ok(())
 }
 
