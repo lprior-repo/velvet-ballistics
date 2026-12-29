@@ -17,8 +17,8 @@ steps:
 "#;
     let workflow = vb_compile::compile_workflow(source).map_err(|errors| format!("{errors:?}"))?;
     let graph = generate_dot(&workflow);
-    assert!(graph.dot.contains("digraph workflow"));
-    assert!(graph.dot.contains("node_0"));
+    check_condition!(graph.dot.contains("digraph workflow"));
+    check_condition!(graph.dot.contains("node_0"));
     Ok(())
 }
 

@@ -133,12 +133,15 @@ fn gates(run: RunId, seq: EventSeq, time: u64) -> Check<Vec<JournalEvent>> {
             }
             GateDecisionEvent { record, .. } => {
                 record.opened_at_ms = time;
-                record.decided_at_ms = time + 1;
+                record.decided_at_ms = time.checked_add(1).ok_or("gate decision time overflow")?;
             }
             GateDecisionBoundEvent { record, .. } => {
                 record.record.opened_at_ms = time;
-                record.record.decided_at_ms = time + 1;
-                record.opening_seq = vb_core::manual_gate::OpeningSeq::new(seq.get() - 1);
+                record.record.decided_at_ms =
+                    time.checked_add(1).ok_or("gate decision time overflow")?;
+                record.opening_seq = vb_core::manual_gate::OpeningSeq::new(
+                    seq.get().checked_sub(1).ok_or("missing opening sequence")?,
+                );
             }
             _ => return Err("wrong gate fixture".into()),
         }
@@ -175,15 +178,15 @@ pub(crate) fn rows(run_id: u32, index: u32, millis: u32) -> Check<Vec<JournalEve
         seq,
         step: StepIdx::ZERO,
         attempt: 1,
-        timer: timer(ticket, time),
+        timer: timer(ticket, time)?,
     });
-    rows.extend(metadata(run, seq, time));
+    rows.extend(metadata(run, seq, time)?);
     Ok(rows)
 }
 
-fn metadata(run: RunId, seq: EventSeq, time: u64) -> [JournalEvent; 4] {
+fn metadata(run: RunId, seq: EventSeq, time: u64) -> Check<[JournalEvent; 4]> {
     let digest = compat::schema_version_digest(compat::CURRENT_IR_VERSION);
-    [
+    Ok([
         CompatibilityDecisionEvent {
             run,
             seq,
@@ -209,8 +212,12 @@ fn metadata(run: RunId, seq: EventSeq, time: u64) -> [JournalEvent; 4] {
             seq,
             step: StepIdx::ZERO,
             attempt: 1,
-            schedule_seq: EventSeq::new(seq.get() + 1),
-            deadline_unix_ms: time + 5,
+            schedule_seq: EventSeq::new(
+                seq.get()
+                    .checked_add(1)
+                    .ok_or("schedule sequence overflow")?,
+            ),
+            deadline_unix_ms: time.checked_add(5).ok_or("suspension deadline overflow")?,
         },
-    ]
+    ])
 }
