@@ -516,3 +516,6 @@ fn journaled_start_over_requires_fresh_host_secret() -> Result<(), Box<dyn std::
     }
     Ok(())
 }
+
+#[path = "durable_retry_cli/restarts.rs"]
+mod restarts;
