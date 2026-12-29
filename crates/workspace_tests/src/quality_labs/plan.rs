@@ -2,7 +2,7 @@ use super::Failure;
 use super::args::{Command, CrashPoint, CrashSelection, Suite, Workflow};
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::process::Command as Process;
+mod runner;
 
 const WORKSPACE_TESTS: &str = "velvet-ballistics-workspace-tests";
 
@@ -189,6 +189,12 @@ fn validate_crash_rows(
     selection: CrashSelection,
     rows: &[&(Workflow, CrashPoint, &[Selector])],
 ) -> Result<(), Failure> {
+    if rows.iter().any(|row| !matches_crash_fixture(row.1, row.2)) {
+        return Err(unsupported(format!(
+            "invalid crash fixture for {}",
+            workflow.name()
+        )));
+    }
     if selection != CrashSelection::All {
         return Ok(());
     }
@@ -248,40 +254,7 @@ pub(crate) fn execute(root: &Path, plan: &Plan) -> Result<Outcome, Failure> {
         .into_iter()
         .collect();
     let filter = expression(&plan.selectors);
-    let mut executed = 0usize;
-    let mut exit = Some(0);
-    for selector in &plan.selectors {
-        for test in selector.tests {
-            let status = run_test(root, selector, test)?;
-            if !status.success() {
-                if status.code() == Some(4) {
-                    return Err(unsupported(format!(
-                        "quality-labs test `{test}` was not found"
-                    )));
-                }
-                exit = status.code();
-                break;
-            }
-            executed = executed
-                .checked_add(1)
-                .ok_or_else(|| Failure::Usage("test count overflow".to_owned()))?;
-        }
-        if exit != Some(0) {
-            break;
-        }
-    }
-    let expected = plan
-        .selectors
-        .iter()
-        .try_fold(0usize, |count, selector| {
-            count.checked_add(selector.tests.len())
-        })
-        .ok_or_else(|| Failure::Usage("selector count overflow".to_owned()))?;
-    if exit == Some(0) && executed != expected {
-        return Err(Failure::Unsupported(format!(
-            "quality-labs executed {executed} tests, expected {expected}"
-        )));
-    }
+    let exit = runner::run(root, &plan.selectors)?;
     Ok(Outcome {
         filter,
         packages,
@@ -289,25 +262,17 @@ pub(crate) fn execute(root: &Path, plan: &Plan) -> Result<Outcome, Failure> {
     })
 }
 
-fn run_test(
-    root: &Path,
-    selector: &Selector,
-    test: &str,
-) -> Result<std::process::ExitStatus, Failure> {
-    let mut process = Process::new("cargo");
-    process.current_dir(root).args([
-        "nextest",
-        "run",
-        "--no-fail-fast",
-        "--no-tests=fail",
-        "-p",
-        selector.package,
-    ]);
-    if let Some(binary) = selector.binary {
-        process.args(["--test", binary]);
-    } else {
-        process.arg("--lib");
-    }
-    let expression = format!("test(={test})");
-    Ok(process.args(["-E", expression.as_str()]).status()?)
+fn matches_crash_fixture(point: CrashPoint, selectors: &[Selector]) -> bool {
+    let expected = match point {
+        CrashPoint::Dispatch => "minimal_action_dispatch",
+        CrashPoint::ActionScheduled => "issue_triage_action_scheduled",
+        CrashPoint::ActionCompletedBeforeSlotWrite => {
+            "issue_triage_action_completed_before_slot_write"
+        }
+    };
+    matches!(selectors, [selector] if selector.package == WORKSPACE_TESTS
+        && selector.binary == Some("quality_labs_crash") && selector.tests == [expected])
 }
+
+#[cfg(test)]
+mod tests;
