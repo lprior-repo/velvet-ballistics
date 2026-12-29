@@ -148,6 +148,7 @@ pub(crate) enum Command {
         step: u16,
         db: PathBuf,
         output: OutputFormat,
+        from_start: bool,
     },
     Resume {
         run_id: String,

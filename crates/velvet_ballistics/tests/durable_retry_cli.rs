@@ -294,9 +294,9 @@ fn cli_retry_reexecutes_the_failed_step() -> Result<(), String> {
                     ..
                 },
                 JournalEvent::ActionScheduledTicket { ticket, .. },
-            ] if ticket.step == StepIdx::ZERO && ticket.run_attempt == 2
+            ] if ticket.step == StepIdx::ZERO && ticket.run_attempt == 2 && ticket.attempt == 1
         ),
-        "retry must start step 0 again in attempt 2 and dispatch its action: {appended:?}"
+        "retry must start step 0 in run attempt 2 with action attempt 1 and dispatch its action: {appended:?}"
     );
     Ok(())
 }
@@ -396,7 +396,7 @@ fn retried_run_survives_the_command(run: RunId, tries: u16) -> Result<(), String
         retry_first_step(path, run)?;
         let mut runtime = resume(path, run)?;
         let ticket = pending_ticket(&runtime, run)?;
-        check_assert_eq!((ticket.run_attempt, ticket.attempt), (attempt, tries));
+        check_assert_eq!((ticket.run_attempt, ticket.attempt), (attempt, 1));
         fail_pending_action(&mut runtime, run, tries)?;
         check_assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     }

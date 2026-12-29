@@ -1,17 +1,23 @@
 use crate::app_impl::prelude::*;
 
 mod construction;
+mod from_start;
 
 pub(crate) fn cmd_retry(
     run_id: &str,
     requested_step: u16,
     db: &std::path::Path,
     output: OutputFormat,
+    from_start: bool,
 ) -> ExitCode {
     let rid = match parse_run_id(run_id, output) {
         Ok(id) => id,
         Err(code) => return code,
     };
+
+    if from_start {
+        return crate::run_ops::from_start::cmd_retry_from_start(rid, db, output);
+    }
 
     if let Err(code) = check_journal_dir(db, output) {
         return code;
@@ -129,6 +135,15 @@ pub(crate) fn cmd_retry(
         }
     };
 
+    let policy = events
+        .iter()
+        .find_map(|event| match event {
+            vb_storage::JournalEvent::RunAdmission { policy, .. }
+            | vb_storage::JournalEvent::RunAdmissionBudget { policy, .. } => Some(*policy),
+            _ => None,
+        })
+        .unwrap_or(vb_core::RuntimePolicy::Strict);
+
     let next_seq = match events.last().map(vb_storage::JournalEvent::seq) {
         Some(seq) => match seq.get().checked_add(1).map(vb_storage::EventSeq::new) {
             Some(next) => next,
@@ -165,9 +180,12 @@ pub(crate) fn cmd_retry(
         return CliExitCode::RuntimeFailed.into();
     };
 
-    let config = vb_runtime::shard::ShardConfig::default();
+    let config = vb_runtime::shard::ShardConfig {
+        policy,
+        ..vb_runtime::shard::ShardConfig::default()
+    };
     let journal = Arc::new(journal);
-    let mut runtime = match construction::runtime(shard_count, config, &journal, output) {
+    let mut runtime = match construction::runtime(shard_count, config, &journal, policy, output) {
         Ok(runtime) => runtime,
         Err(code) => return code,
     };

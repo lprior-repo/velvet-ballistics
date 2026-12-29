@@ -154,11 +154,28 @@ pub(super) fn run_pristine_resume(
     output: OutputFormat,
 ) -> ExitCode {
     let journal = Arc::new(journal);
-    let mut runtime = match vb_runtime::runtime::Runtime::new(
-        NonZeroUsize::MIN,
-        vb_runtime::shard::ShardConfig::default(),
-        vb_runtime::journal::StorageRuntimeJournal::shared_strict(Arc::clone(&journal)),
-    ) {
+    let policy = journal
+        .events_for_run(run)
+        .ok()
+        .and_then(|events| {
+            events.into_iter().find_map(|event| match event {
+                vb_storage::JournalEvent::RunAdmission { policy, .. }
+                | vb_storage::JournalEvent::RunAdmissionBudget { policy, .. } => Some(policy),
+                _ => None,
+            })
+        })
+        .unwrap_or(vb_core::RuntimePolicy::Strict);
+    let config = vb_runtime::shard::ShardConfig {
+        policy,
+        ..vb_runtime::shard::ShardConfig::default()
+    };
+    let shared = match policy {
+        vb_core::RuntimePolicy::Strict => {
+            vb_runtime::journal::StorageRuntimeJournal::shared_strict(Arc::clone(&journal))
+        }
+        _ => vb_runtime::journal::StorageRuntimeJournal::shared_journaled(Arc::clone(&journal)),
+    };
+    let mut runtime = match vb_runtime::runtime::Runtime::new(NonZeroUsize::MIN, config, shared) {
         Ok(runtime) => runtime,
         Err(error) => {
             crate::run_compiled_runtime::report_runtime_error(

@@ -29,7 +29,8 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
         }
         "retry" => output_flag_spec(token)
             .or_else(|| value_flag_spec(token, "--db"))
-            .or_else(|| value_flag_spec(token, "--step")),
+            .or_else(|| value_flag_spec(token, "--step"))
+            .or_else(|| switch_flag_spec(token, "--from-start")),
         "verify" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--profile")),
         "compile" => match token {
             "--json" | "--jsonl" => Some(FlagSpec::Switch),

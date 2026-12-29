@@ -52,6 +52,27 @@ fn parse_retry_requires_and_parses_observed_step() {
 }
 
 #[test]
+fn parse_retry_accepts_from_start() {
+    let parsed = parse_args(&args(&[
+        "velvet-ballistics",
+        "retry",
+        "42",
+        "--step",
+        "3",
+        "--from-start",
+        "--db",
+        "journal-db",
+    ]));
+    assert!(matches!(
+        parsed,
+        Ok(Command::Retry {
+            from_start: true,
+            ..
+        })
+    ));
+}
+
+#[test]
 fn parse_retry_requires_step_flag() {
     let parsed = parse_args(&args(&[
         "velvet-ballistics",

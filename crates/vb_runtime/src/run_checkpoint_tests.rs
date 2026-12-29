@@ -81,6 +81,7 @@ fn capture_resets_only_retry_step_and_preserves_action_attempts()
     let mut state = failed_state(workflow, run_id)
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("failed state setup failed"))?;
     state.journal_bytes_written = 1234;
+    state.action_attempts = Box::from([5]);
     let checkpoint = RunCheckpointV1::capture(
         run_id,
         WorkflowDigest::from_bytes([7; 32]),
@@ -100,7 +101,7 @@ fn capture_resets_only_retry_step_and_preserves_action_attempts()
         &[vb_core::frame::CheckpointStepState::Pending]
     );
     proptest::prop_assert_eq!(checkpoint.frame.pc, StepIdx::ZERO);
-    proptest::prop_assert_eq!(checkpoint.action_attempts.as_ref(), [0]);
+    proptest::prop_assert_eq!(checkpoint.action_attempts.as_ref(), [5]);
     proptest::prop_assert_eq!(
         state.frame.step_state(StepIdx::ZERO),
         Ok(vb_core::frame::StepState::Failed)

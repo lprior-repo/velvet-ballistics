@@ -67,6 +67,11 @@ impl RunSubmission {
         Ok(submission)
     }
 
+    pub fn with_granted_capabilities(mut self, grants: CapabilitySet) -> Self {
+        self.granted_capabilities = grants;
+        self
+    }
+
     fn validate_binding(&self) -> Result<(), JournalError> {
         self.validate_identities()?;
         crate::journal::verify_content_digest(&self.source.source, &self.source.digest.as_bytes())?;
