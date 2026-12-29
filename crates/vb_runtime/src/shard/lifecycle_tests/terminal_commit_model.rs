@@ -328,6 +328,21 @@ impl Replay {
             path: path.to_owned(),
         };
         replay.approach()?;
+        if checkpoint == "history" {
+            // Mirror the production history boundary with a real stored row. The
+            // next failure still goes through commit_run_failure, which must
+            // retain RunFailed and record HistoryFull without a checkpoint.
+            let held = vb_storage::MAX_RUN_EVENTS - 20;
+            replay.db.insert_event_unchecked(&JournalEvent::StepStarted {
+                run,
+                seq: EventSeq::new(held - 1),
+                step: StepIdx::ZERO,
+                attempt: 1,
+            })?;
+            replay
+                .shard
+                .seed_journal_sequence(run, EventSeq::new(held))?;
+        }
         Ok(replay)
     }
 
@@ -713,6 +728,6 @@ fn terminal_commit_replays_tlc_commits() -> TestCaseResult {
             Ok(())
         },
     )?;
-    prop_assert_eq!((commits, mints), (90, 3));
+    prop_assert_eq!((commits, mints), (92, 3));
     Ok(())
 }

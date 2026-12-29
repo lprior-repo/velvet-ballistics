@@ -1,4 +1,6 @@
 commit|action|fits|exhausted|accept|Ok|AF|AF|exhausted
+commit|action|fits|history|accept|Ok|AF|AF|history
+commit|action|fits|history|refuse|Full|AF||none
 commit|action|fits|exhausted|refuse|Full|AF||none
 commit|action|fits|no_admission|accept|Ok|AF|AF|no_admission
 commit|action|fits|no_admission|refuse|Full|AF||none
