@@ -43,7 +43,27 @@ fn start(count: u8) -> (RunFrame, ValueStore) {
         Some(ITER),
     );
     assert!(matches!(result, Ok(EngineSignal::Continue)));
+    check_publication(&run, &store, u8::from(count != 0));
     (run, store)
+}
+
+fn check_publication(run: &RunFrame, store: &ValueStore, next: u8) {
+    let Ok(SlotValue::List(state)) = run.read_slot(ITER) else {
+        panic!("missing published iterator")
+    };
+    let Ok(SlotValue::List(source)) = run.read_slot(INPUT) else {
+        panic!("missing iteration source")
+    };
+    assert_ne!(state, source);
+    if next == 0 {
+        assert!(matches!(store.list(*state), Ok([])));
+    } else {
+        assert!(matches!(
+            store.list(*state),
+            Ok([SlotValue::I64(id), SlotValue::I64(cursor)])
+                if *id == i64::from(source.get()) && *cursor == i64::from(next)
+        ));
+    }
 }
 
 // Original start domain includes 0..=16 elements, then the exit guard.
@@ -68,14 +88,20 @@ fn kani_for_each_next_progression() {
     let count = kani::any::<u8>() % 8 + 1;
     let (mut run, mut store) = start(count);
     for index in 0..count {
+        let next = index + 1;
+        check_publication(&run, &store, next);
         assert_eq!(run.pc(), BODY);
         assert!(
             matches!(run.read_slot(ITEM),Ok(SlotValue::I64(value)) if *value == i64::from(index))
         );
+        let lists = store.list_count();
         assert!(matches!(
             for_each_next(&mut run, &mut store, ITER, BODY, DONE, Some(ITEM)),
             Ok(EngineSignal::Continue)
         ));
+        if next == count {
+            assert_eq!(store.list_count(), lists);
+        }
     }
     assert_eq!(run.pc(), DONE);
 }
