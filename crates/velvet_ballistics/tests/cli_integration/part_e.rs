@@ -208,6 +208,127 @@ fn public_cancel_cli_distinguishes_no_ops_from_the_single_durable_cancellation()
 }
 
 #[test]
+fn public_kill_cli_is_restart_safe_across_suspended_and_terminal_states()
+-> Result<(), Box<dyn std::error::Error>> {
+    let dir = cli_tempdir()?;
+    let workflow = WorkflowDigest::from_bytes([43; 32]);
+    let cases = [
+        ("active", vec![]),
+        (
+            "ask-suspended",
+            vec![JournalEvent::AskScheduledEvent {
+                run: RunId::new(18),
+                seq: vb_storage::EventSeq::new(1),
+                step: StepIdx::new(3),
+                attempt: 1,
+            }],
+        ),
+        (
+            "wait-suspended",
+            vec![JournalEvent::WaitScheduledEvent {
+                run: RunId::new(18),
+                seq: vb_storage::EventSeq::new(1),
+                step: StepIdx::new(4),
+                attempt: 1,
+            }],
+        ),
+        (
+            "finished",
+            vec![JournalEvent::RunFinished {
+                run: RunId::new(18),
+                seq: vb_storage::EventSeq::new(1),
+                result: SlotIdx::ZERO,
+                attempt: 1,
+            }],
+        ),
+    ];
+
+    for (name, suffix) in cases {
+        let db = dir.path().join(format!("kill-{name}.db"));
+        let run = RunId::new(18);
+        let accepted = JournalEvent::RunAccepted {
+            run,
+            seq: vb_storage::EventSeq::ZERO,
+            workflow,
+        };
+        let mut expected = vec![accepted.clone()];
+        let suffix = suffix
+            .into_iter()
+            .map(|event| match event {
+                JournalEvent::AskScheduledEvent { seq, step, attempt, .. } => {
+                    JournalEvent::AskScheduledEvent {
+                        run,
+                        seq,
+                        step,
+                        attempt,
+                    }
+                }
+                JournalEvent::WaitScheduledEvent { seq, step, attempt, .. } => {
+                    JournalEvent::WaitScheduledEvent {
+                        run,
+                        seq,
+                        step,
+                        attempt,
+                    }
+                }
+                JournalEvent::RunFinished {
+                    seq,
+                    result,
+                    attempt,
+                    ..
+                } => JournalEvent::RunFinished {
+                    run,
+                    seq,
+                    result,
+                    attempt,
+                },
+                _ => unreachable!("kill fixture must contain one lifecycle suffix"),
+            })
+            .collect::<Vec<_>>();
+        expected.extend(suffix);
+        FjallJournal::open(&db, None)?.append_strict_batch(&expected)?;
+
+        for (status, detail) in [
+            ("killed", "killed"),
+            ("already_terminal", "already terminal (idempotent no-op)"),
+        ] {
+            let output = run_cli(&[
+                "kill".as_ref(),
+                "18".as_ref(),
+                "--db".as_ref(),
+                db.as_os_str(),
+                "--emit".as_ref(),
+                "yaml".as_ref(),
+            ])
+            .ok_or("kill did not run")?;
+            check_assert_eq!(output.status.code(), Some(0));
+            let reply = serde_saphyr::from_str::<serde_json::Value>(&output_stdout(&output))?;
+            check_assert_eq!(
+                reply,
+                serde_json::json!({
+                    "success": true,
+                    "run_id": "18",
+                    "status": status,
+                    "detail": detail,
+                })
+            );
+            let journal = FjallJournal::open(&db, None)?;
+            if status == "killed" {
+                expected.push(JournalEvent::RunKilled {
+                    run,
+                    seq: vb_storage::EventSeq::new(
+                        u64::try_from(expected.len()).map_err(|_| "event count overflow")?,
+                    ),
+                    attempt: 1,
+                });
+            }
+            check_assert_eq!(journal.events_for_run_full(run)?, expected);
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn public_answer_cli_rejects_acknowledgments_for_other_requests()
 -> Result<(), Box<dyn std::error::Error>> {
     use std::io::{ErrorKind, Write};
