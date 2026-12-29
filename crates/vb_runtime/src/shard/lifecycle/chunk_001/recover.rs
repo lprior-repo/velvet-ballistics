@@ -94,7 +94,45 @@ mod recover_phases {
             if self.owns_run(command.run) {
                 return Err(RuntimeError::RunAlreadyExists);
             }
-            self.restore_and_resume_unowned_recovery(command)
+            let run = command.run;
+            let Some(position) = self.run_aggregate.terminal_position(run) else {
+                return self.restore_and_resume_unowned_recovery(command);
+            };
+            let withheld = self
+                .control
+                .retry_withheld
+                .get_full(&run)
+                .map(|(at, _, reason)| (at, *reason));
+            let Err(error) = self.restore_and_resume_unowned_recovery(command) else {
+                return Ok(());
+            };
+            if self.terminal_runs_contains(run) {
+                return Err(error);
+            }
+            match self.restore_refused_terminal(run, position, withheld) {
+                Ok(()) => Err(error),
+                Err(failure) => Err(RuntimeError::rollback_failed(
+                    "terminal_recovery",
+                    error,
+                    failure,
+                )),
+            }
+        }
+
+        fn restore_refused_terminal(
+            &mut self,
+            run: RunId,
+            position: usize,
+            withheld: Option<(usize, crate::shard::RetryWithheld)>,
+        ) -> RuntimeResult<()> {
+            // Cleanup skips terminal ids, so undo the partial install first.
+            let cleanup = self.forget_refused_run(run);
+            self.run_aggregate.restore_terminal_position(run, position);
+            if let Some((at, reason)) = withheld {
+                let reasons = &mut self.control.retry_withheld;
+                let _previous = reasons.shift_insert(at.min(reasons.len()), run, reason);
+            }
+            cleanup
         }
 
         // A cancel or kill can commit between reading the journal and dispatching
