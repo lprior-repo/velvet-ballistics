@@ -146,6 +146,8 @@ impl RuntimeQuotaUsage {
 use checks::{checked_global_reservation, map_budget_error, reserve_tenant_cost};
 
 mod account;
+#[cfg(test)]
+mod account_chain_tests;
 mod checks;
 
 #[cfg(test)]
