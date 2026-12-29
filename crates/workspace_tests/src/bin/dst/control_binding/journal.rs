@@ -2,10 +2,12 @@ use super::{enum_variants, parse_source};
 use std::{collections::BTreeMap, fs, path::Path};
 use syn::{Expr, Item, Pat, Stmt, parse_quote};
 
+mod selection;
+
 pub(super) fn check(root: &Path) -> Result<(), String> {
     let path = "crates/vb_storage/src/events/event.rs";
     let events = enum_variants(&parse_source(root, path)?, "JournalEvent", &root.join(path))?;
-    let replay = parse_source(root, "crates/vb_storage/src/recovery/replay/core.rs")?;
+    let replay = selection::load(root)?;
     let routes = dispatch(&replay, &events)?;
     step_order(&replay)?;
     let mut loose = replay.clone();
@@ -44,6 +46,7 @@ fn step_order(file: &syn::File) -> Result<(), String> {
             (StepOrder::Monotonic, Some(_)) => replay_step_order_diverges(last_step, step),
             (StepOrder::Plan(plan), Some(previous)) => {
                 !plan_step_transition_allowed(plan, previous, step)
+                    && !super::super::fallback::allows(plan, previous, prefix, event)
             }
         };
         if diverges {
@@ -100,7 +103,14 @@ fn dispatch<'a>(
         return Err("conditional or ambiguous replay dispatcher".into());
     }
     let mut routes = BTreeMap::new();
-    let step: Expr = parse_quote!({ replay_step_started_event(*step, last_step, order) });
+    let step: Expr = parse_quote!({
+        if let (StepOrder::Plan(plan), None, [.., JournalEvent::RetryCheckpoint { .. }]) =
+            (order, last_step, prefix)
+        {
+            return replay_redrive_start(prefix, plan, *run, *attempt, *step);
+        }
+        replay_step_started_event(*step, last_step, order, prefix, event)
+    });
     let envelope: Expr = parse_quote!({
         replay_action_completed_envelope_event(
             event,
@@ -149,7 +159,7 @@ fn dispatch<'a>(
                 .ok_or("unknown event")?;
             let ident = syn::parse_str::<syn::Ident>(event).map_err(|e| e.to_string())?;
             let expected: Pat = if route == "Step" {
-                parse_quote!(JournalEvent::#ident { step, .. })
+                parse_quote!(JournalEvent::#ident { run, step, attempt, .. })
             } else {
                 parse_quote!(JournalEvent::#ident { .. })
             };
@@ -177,4 +187,92 @@ fn dispatch<'a>(
         return Err("replay event domain incomplete".into());
     }
     Ok(routes)
+}
+
+#[test]
+fn shipping_journal_routes() -> Result<(), String> {
+    check(super::super::runner::root())
+}
+
+#[test]
+fn guarded_replay_rejects_omissions_and_reversals() -> Result<(), Box<dyn std::error::Error>> {
+    let root = super::super::runner::root();
+    let scratch = tempfile::tempdir()?;
+    let storage = scratch.path().join("crates/vb_storage");
+    let core = "src/recovery/replay/core.rs";
+    let dispatcher = "src/recovery/replay/core/dispatch.rs";
+    let fallback = "src/recovery/replay/fallback.rs";
+    for path in [
+        core,
+        dispatcher,
+        fallback,
+        "src/recovery/replay/mod.rs",
+        "src/events/event.rs",
+        "tests/fixtures/journal_projection.txt",
+    ] {
+        let destination = storage.join(path);
+        fs::create_dir_all(destination.parent().ok_or("missing fixture parent")?)?;
+        fs::copy(root.join("crates/vb_storage").join(path), destination)?;
+    }
+    check(scratch.path())?;
+    for (file, before, after, reason) in [
+        (core, "mod dispatch;", "", "unbound replay module dispatch"),
+        (
+            core,
+            "use dispatch::dispatch_replay_event;",
+            "",
+            "unbound replay dispatcher import",
+        ),
+        (
+            core,
+            "if replay_attempt_is_stale",
+            "if !replay_attempt_is_stale",
+            "unbound replay function replay_events_in_order",
+        ),
+        (
+            dispatcher,
+            "| JournalEvent::ActionScheduledTicket { .. }",
+            "",
+            "unbound replay operation: ActionScheduledTicket",
+        ),
+        (
+            dispatcher,
+            "*target == step",
+            "*target != step",
+            "unbound replay function replay_redrive_start",
+        ),
+        (
+            dispatcher,
+            "!super::super::fallback::allows",
+            "super::super::fallback::allows",
+            "unbound step order",
+        ),
+        (
+            dispatcher,
+            "*run, *attempt, *step",
+            "*run, *step, *attempt",
+            "unmodeled replay arm effects",
+        ),
+        (
+            fallback,
+            "failed.attempt() == event.attempt()",
+            "failed.attempt() != event.attempt()",
+            "unbound replay function allows",
+        ),
+    ] {
+        let path = storage.join(file);
+        let original = fs::read_to_string(&path)?;
+        let changed = original.replacen(before, after, 1);
+        syn::parse_file(&changed)?;
+        fs::write(&path, changed)?;
+        let result = check(scratch.path());
+        fs::write(&path, original)?;
+        if !result
+            .as_ref()
+            .is_err_and(|error| error.starts_with(reason))
+        {
+            return Err(format!("{before}: expected {reason}, got {result:?}").into());
+        }
+    }
+    Ok(())
 }
