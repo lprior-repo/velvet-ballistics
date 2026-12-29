@@ -221,8 +221,15 @@ fn dispatch_replay_event(
     expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
 ) -> RecoveryResult<Option<StepIdx>> {
     match event {
-        JournalEvent::StepStarted { step, .. } => {
-            replay_step_started_event(*step, last_step, order, prefix, event)
+        JournalEvent::StepStarted {
+            run, step, attempt, ..
+        } => {
+            if let (StepOrder::Plan(plan), None, [.., JournalEvent::RetryCheckpoint { .. }]) =
+                (order, last_step, prefix)
+            {
+                return replay_redrive_start(prefix, plan, *run, *attempt, *step);
+            }
+            replay_step_started_event(*step, last_step, order)
         }
         JournalEvent::ActionCompletedEnvelope { .. } => {
             replay_action_completed_envelope_event(
@@ -242,6 +249,53 @@ fn dispatch_replay_event(
         }
         _ => Ok(last_step),
     }
+}
+
+/// An operator retry starts at the failed step, not at the plan entry.
+/// Only the adjacent failure and checkpoint can establish that first edge.
+fn replay_redrive_start(
+    prefix: &[JournalEvent],
+    plan: &CompiledWorkflow,
+    run: RunId,
+    attempt: u16,
+    step: StepIdx,
+) -> RecoveryResult<Option<StepIdx>> {
+    if let [
+        prior @ ..,
+        JournalEvent::RunFailedEvent {
+            run: failed,
+            attempt: previous,
+            ..
+        },
+        JournalEvent::RetryCheckpoint {
+            run: owner,
+            attempt: next,
+            step: target,
+            payload_digest,
+            payload,
+            ..
+        },
+    ] = prefix
+        && *failed == run
+        && *owner == run
+        && *next == attempt
+        && previous.checked_add(1) == Some(attempt)
+        && *target == step
+        && plan.node(step).is_some()
+        && blake3::hash(payload).as_bytes() == payload_digest
+        && prior.iter().rev().find_map(|row| match row {
+            JournalEvent::StepStarted {
+                run, step, attempt, ..
+            } => Some((*run, *step, *attempt)),
+            _ => None,
+        }) == Some((run, step, *previous))
+    {
+        return Ok(Some(step));
+    }
+    Err(RecoveryError::ReplayDivergence {
+        step,
+        detail: "retry start does not match the failed step and checkpoint".to_owned(),
+    })
 }
 
 fn replay_step_started_event(
