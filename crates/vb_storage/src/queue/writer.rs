@@ -14,6 +14,8 @@ use crate::{
 
 mod flush;
 mod group;
+#[cfg(any(test, feature = "test-util"))]
+mod pending_events;
 mod pending_room;
 mod shutdown;
 mod stage;
@@ -191,20 +193,6 @@ impl JournalWriterQueue {
         Ok(counts)
     }
 
-    /// The rows that wait, oldest first.
-    #[cfg(any(test, feature = "test-util"))]
-    pub fn pending_events(&self) -> Result<Vec<JournalEvent>, JournalError> {
-        let state = self
-            .state
-            .lock()
-            .map_err(|_| JournalError::WriteLockPoisoned)?;
-        Ok(state
-            .pending
-            .iter()
-            .map(|item| item.event.clone())
-            .collect())
-    }
-
     pub fn probe_accepting_writes(&self) -> Result<(), JournalError> {
         let state = self
             .state
@@ -298,6 +286,8 @@ pub(super) fn reserve_pending_bytes(
 }
 
 #[cfg(test)]
+mod crash_dst;
+#[cfg(test)]
 mod flush_tests;
 #[cfg(test)]
 mod queue_bytes_tests;
@@ -305,9 +295,5 @@ mod queue_bytes_tests;
 mod queue_failure_tests;
 #[cfg(test)]
 mod queue_model_tests;
-
 #[cfg(test)]
 mod retry_journal_dst;
-
-#[cfg(test)]
-mod crash_dst;
