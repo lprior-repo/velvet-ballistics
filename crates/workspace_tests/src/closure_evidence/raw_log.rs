@@ -42,15 +42,27 @@ fn is_binding_start(prefix: &str) -> bool {
 }
 
 fn has_exact_binding(text: &str, expected: &str) -> bool {
-    text.match_indices(expected).any(|(offset, matched)| {
-        let before = text.get(..offset);
-        let after = offset
-            .checked_add(matched.len())
-            .and_then(|end| text.get(end..));
-        before.is_some_and(is_binding_start)
-            && after.is_some_and(|part| {
-                part.is_empty() || part.starts_with('\n') || part.starts_with('\r')
-            })
+    let Some((field, _)) = expected.split_once(':') else {
+        return false;
+    };
+    let mut headers = binding_offsets(text, field);
+    let Some(offset) = headers.next() else {
+        return false;
+    };
+    headers.next().is_none()
+        && text
+            .get(offset..)
+            .and_then(|tail| tail.strip_prefix(expected))
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['\n', '\r']))
+}
+
+fn binding_offsets<'a>(text: &'a str, field: &str) -> impl Iterator<Item = usize> + 'a {
+    let length = field.len();
+    let label = format!("{field}:");
+    text.match_indices(':').filter_map(move |(colon, _)| {
+        let offset = colon.checked_sub(length)?;
+        let prefix = text.get(..offset)?;
+        (is_binding_start(prefix) && text.get(offset..)?.starts_with(&label)).then_some(offset)
     })
 }
 
@@ -127,9 +139,36 @@ pub(crate) fn validate_raw_log(
             path.display()
         )];
     }
-    let mut failures = check_string_bindings(row_number, data, &text);
-    if let Some(failure) = check_exit_code_binding(row_number, data, &text) {
+    validate_bindings(row_number, data, &text)
+}
+
+fn validate_bindings(
+    row_number: usize,
+    data: &serde_json::Map<String, serde_json::Value>,
+    text: &str,
+) -> Vec<String> {
+    let mut failures = check_string_bindings(row_number, data, text);
+    if let Some(failure) = check_exit_code_binding(row_number, data, text) {
         failures.push(failure);
+    }
+    for field in ["commit_sha", "tool_version", "bead_id", "status"] {
+        if binding_offsets(text, field).next().is_some()
+            && let Some(value) = string_field(data, field)
+            && let Some(error) = check_string_binding(row_number, field, &value, text)
+        {
+            failures.push(error);
+        }
+    }
+    if exit_code_text(data) == "0"
+        && text.split(['\r', '\n']).any(|line| {
+            line.strip_prefix("stdout: ")
+                .unwrap_or(line)
+                .starts_with("test result: FAILED")
+        })
+    {
+        failures.push(format!(
+            "manifest row {row_number}: raw_log_path contains failed test result"
+        ));
     }
     failures
 }
