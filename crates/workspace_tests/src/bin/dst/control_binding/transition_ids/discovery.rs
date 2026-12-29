@@ -186,3 +186,6 @@ fn live_domain_detects_an_omitted_action_and_an_omitted_model() -> Result<(), St
     }
     Ok(())
 }
+
+#[path = "discovery/alternatives.rs"]
+mod alternatives;
