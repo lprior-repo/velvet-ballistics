@@ -67,10 +67,14 @@ fn observe(yaml: &str, quantum: u64) -> TestResult<Observed> {
     })
 }
 
-fn expected_writes(xs: &[i64]) -> Vec<SlotValue> {
+fn expected_writes(xs: &[i64]) -> TestResult<Vec<SlotValue>> {
     xs.iter()
         .filter(|x| **x != 0)
-        .map(|x| SlotValue::I64(10 / x))
+        .map(|&x| {
+            Ok(SlotValue::I64(
+                10_i64.checked_div(x).ok_or("invalid nonzero divisor")?,
+            ))
+        })
         .collect()
 }
 
@@ -81,7 +85,7 @@ fn assert_matches_serial(xs: &[i64], at_once: u8) -> TestResult {
         serial.value.clone(),
         SlotValue::I64(i64::try_from(xs.len())?)
     )?;
-    try_assert_eq!(serial.named_writes.clone(), expected_writes(xs))?;
+    try_assert_eq!(serial.named_writes.clone(), expected_writes(xs)?)?;
     for quantum in [1, 64] {
         let parallel = observe(&loop_source(xs, Some(at_once)), quantum)?;
         try_assert_eq!(parallel.value.clone(), serial.value.clone())?;
