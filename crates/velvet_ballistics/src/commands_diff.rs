@@ -205,4 +205,4 @@ pub fn collect_slot_values(events: &[JournalEvent]) -> HashMap<u16, String> {
 
 #[cfg(test)]
 #[path = "commands_diff/tests.rs"]
-mod tests;
+pub(crate) mod tests;

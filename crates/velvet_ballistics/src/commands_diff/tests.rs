@@ -696,4 +696,4 @@ fn collect_slot_values_hides_a_number_the_journal_marks_secret()
 }
 
 #[path = "tests/semantic.rs"]
-mod semantic;
+pub(crate) mod semantic;
