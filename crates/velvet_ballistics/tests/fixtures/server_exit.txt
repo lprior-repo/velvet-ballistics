@@ -1,0 +1,4 @@
+Fatal|0|1|Duplicate|0|1
+Fatal|1|1|Duplicate|1|0
+Signal|0|1|Success|0|1
+Signal|1|1|Missing|1|0
