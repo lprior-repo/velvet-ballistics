@@ -117,6 +117,7 @@ pub(crate) enum Command {
         output: OutputFormat,
     },
     IpcServe {
+        checkpoint: crate::checkpoint_config::CheckpointConfig,
         socket: PathBuf,
         db: PathBuf,
     },

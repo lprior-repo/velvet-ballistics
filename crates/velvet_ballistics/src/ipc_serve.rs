@@ -7,7 +7,13 @@ mod startup;
 #[cfg(test)]
 use startup::recover_startup;
 
-pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> ExitCode {
+pub(crate) const SERVER_QUEUE_ROWS: u16 = 1024;
+
+pub(crate) fn cmd_ipc_serve(
+    socket: &std::path::Path,
+    db: &std::path::Path,
+    checkpoint: crate::checkpoint_config::CheckpointConfig,
+) -> ExitCode {
     let journal = match vb_storage::FjallJournal::open(db, None) {
         Ok(j) => j,
         Err(e) => {
@@ -17,7 +23,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
     };
     let journal = Arc::new(journal);
     let queue =
-        match vb_storage::JournalWriterQueue::new(1024, 64, vb_storage::StorageLimits::DEFAULT) {
+        match vb_storage::JournalWriterQueue::new(usize::from(SERVER_QUEUE_ROWS), 64, vb_storage::StorageLimits::DEFAULT) {
             Ok(q) => Arc::new(q),
             Err(e) => {
                 errln!("error creating journal queue: {e}");

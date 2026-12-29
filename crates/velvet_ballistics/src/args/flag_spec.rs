@@ -51,6 +51,9 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             _ => None,
         }),
         "ipc-serve" => match token {
+            "--checkpoint-every-rows" => Some(FlagSpec::Value("--checkpoint-every-rows")),
+            "--checkpoint-max-bytes" => Some(FlagSpec::Value("--checkpoint-max-bytes")),
+            "--checkpoint-mode" => Some(FlagSpec::Value("--checkpoint-mode")),
             "--socket" => Some(FlagSpec::Value("--socket")),
             "--db" => Some(FlagSpec::Value("--db")),
             _ => None,

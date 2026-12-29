@@ -32,6 +32,7 @@ mod agent_io;
 mod app_impl;
 mod args;
 mod bench_run;
+mod checkpoint_config;
 mod cli_envelope;
 mod cli_postcard;
 mod commands_ai_context;
