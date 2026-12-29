@@ -676,6 +676,18 @@ kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
     '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
 kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant timer_position vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs \
+    'prior.checked_add(1)' 'prior.checked_add(2)' 'accept a sequence gap'
+kernel_mutant timer_position vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs \
+    '        && indexed == Some(next)' '        && indexed.is_some()' 'wrong next action attempt'
+kernel_mutant timer_policy vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs \
+    's.deadline.checked_sub(s.start)' 's.start.checked_sub(s.deadline)' 'reverse timer clock'
+kernel_mutant timer_policy vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs \
+    '        && s.next <= limit' '        && s.next < limit' 'reject final attempt'
+kernel_mutant adjacent_failure vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs \
+    'None => false,' 'None => true,' 'allow absent failure'
+kernel_mutant adjacent_failure vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs \
+    '&& row.3 == ticket.3' '&& row.3 <= ticket.3' 'accept earlier action failure'
 kernel_mutant durable_admission vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
     '    a.artifact && a.policy && a.pin' '    a.artifact && a.policy' 'different policy pin accepted'
 kernel_mutant durable_admission vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
@@ -808,6 +820,12 @@ caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs \
     'pin: admission.policy_pin() == recorded.policy_pin(),' 'pin: true,' validate_admission_matches_rows 'trust checkpoint policy pin'
 caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs \
     'admission.policy() == RuntimePolicy::Journaled,' 'false,' validate_derived_admission 'skip journaled authority'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    'checkpoint.retry_step.get(),' 'step.get(),' validate_checkpoint_ticket_fields 'ignore checkpoint retry step'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    'generation: timer.generation,' 'generation: seq,' validate_timer_policy 'trust schedule generation'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    '        ticket.attempt,' '        ticket.run_attempt,' validate_failure_adjacency 'confuse run and action attempts'
 caller_mutant vb_runtime/src/run_checkpoint.rs 'admission.run_id().get(),' 'run_id.get(),' validate_admission 'ignore foreign admission run'
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
     '(workflow.node_count(), workflow.slot_count()),' '(workflow.slot_count(), workflow.node_count()),' validate_checkpoint_identity 'swap plan dimensions'
