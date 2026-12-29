@@ -187,7 +187,7 @@ mod tests {
     fn changed_scan_with_no_files_reports_nothing_scanned() {
         let report = scan_report(true, 0, Vec::new());
 
-        assert_eq!(report["status"], json!("nothing_scanned"));
-        assert_eq!(report["files"], json!(0));
+        assert_eq!(report.get("status"), Some(&json!("nothing_scanned")));
+        assert_eq!(report.get("files"), Some(&json!(0)));
     }
 }

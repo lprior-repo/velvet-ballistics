@@ -190,14 +190,23 @@ mod tests {
             let args = ["-c", script, "replay", diagnostic, status];
             let captured = super::run_bounded("sh", args, dir.path(), &log)?;
             let raw = std::fs::read_to_string(&log).map_err(|err| err.to_string())?;
-            assert_eq!(raw, format!("{diagnostic}\n{}", "0".repeat(16_384)));
-            assert_eq!(captured.output, raw);
+            if raw != format!("{diagnostic}\n{}", "0".repeat(16_384)) {
+                return Err(format!(
+                    "unexpected replay log for {diagnostic:?}, status {status}"
+                ));
+            }
+            if captured.output != raw {
+                return Err("captured output differs from replay log".into());
+            }
             let attempt = super::Attempt::from(captured, "failure: step 42");
-            assert_eq!(attempt.reproduced, expected);
-            assert_eq!(
-                attempt.json().get("output_tail"),
-                Some(&serde_json::json!(raw))
-            );
+            if attempt.reproduced != expected {
+                return Err(format!(
+                    "expected reproduced={expected} for {diagnostic:?}, status {status}"
+                ));
+            }
+            if attempt.json().get("output_tail") != Some(&serde_json::json!(raw)) {
+                return Err("output_tail differs from replay log".into());
+            }
         }
         Ok(())
     }
