@@ -5,6 +5,16 @@ use vb_core::{ActionId, SeqNo, StepIdx};
 const RUN: RunId = RunId::new(7);
 const PEER: RunId = RunId::new(8);
 
+impl FencingTokens {
+    // A recovered timer must reserve room before admission, not just on publication.
+    pub(in crate::shard) fn failed_slot_snapshot(
+        &self,
+        run: RunId,
+    ) -> (usize, Option<ActionTicket>) {
+        (self.failed.capacity(), self.failed.get(&run).copied())
+    }
+}
+
 fn failed_call(restart: bool, peer: bool) -> TestResult<(FencingTokens, ActionTicket)> {
     let mut tokens = FencingTokens::new();
     let first = ActionTicket {

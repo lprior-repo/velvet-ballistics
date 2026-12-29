@@ -1,3 +1,7 @@
+#[cfg(not(kani))]
+#[path = "recovered_timer_ownership.rs"]
+mod recovered_timer_ownership;
+
 fn recovery_context_test_shard() -> Result<crate::shard::Shard, proptest::test_runner::TestCaseError>
 {
     let config = crate::shard::ShardConfig {
