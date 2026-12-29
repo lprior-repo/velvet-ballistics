@@ -23,7 +23,11 @@ fn meet(service: &IpcJournalService, outcome: &str) -> TestResult<vb_runtime::ru
                 .journal
                 .insert_event_unchecked(&JournalEvent::StepStarted {
                     run: RUN,
-                    seq: EventSeq::new(u64::try_from(rows)? + 3),
+                    seq: EventSeq::new(
+                        u64::try_from(rows)?
+                            .checked_add(3)
+                            .ok_or("refused sequence overflow")?,
+                    ),
                     step: StepIdx::ZERO,
                     attempt: 1,
                 })?;
@@ -71,7 +75,11 @@ fn report_with(room: &str) -> TestResult<StartupReport> {
     };
     for id in 0..waiting {
         report.waiting.push(StoredRun {
-            run: RunId::new(1_000_000 + u64::try_from(id)?),
+            run: RunId::new(
+                u64::try_from(id)?
+                    .checked_add(1_000_000)
+                    .ok_or("waiting run id overflow")?,
+            ),
             artifact: None,
         });
     }

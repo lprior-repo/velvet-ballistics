@@ -71,7 +71,7 @@ fn verify_reopen(dir: &std::path::Path, session: RestartSession) -> TestResult {
     let pending = session.service.queue.pending_profile_counts()?;
     check_assert_eq!((pending.strict, pending.journaled), (0, 0));
     drop(session);
-    let journal = vb_storage::FjallJournal::open(&dir.join("db"), None)?;
+    let journal = vb_storage::FjallJournal::open(dir.join("db"), None)?;
     let rows = journal.events_for_run_full(RUN)?;
     let count = rows
         .iter()
