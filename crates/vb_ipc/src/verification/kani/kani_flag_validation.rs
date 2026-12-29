@@ -44,6 +44,9 @@ const fn valid_mask_model(command: IpcCommand) -> u16 {
         IpcCommand::InspectRun => 0x0003,
         IpcCommand::ListEvents => 0x00FF,
         IpcCommand::AnswerAsk => 0x0000,
+        IpcCommand::ListSetAside => 0x0000,
+        IpcCommand::CommandOutcome => 0x0000,
+        IpcCommand::ListEventsWithStats => 0x0000,
         IpcCommand::InspectPendingAsk => 0x0000,
         IpcCommand::CompleteAction => 0x0000,
         IpcCommand::FailAction => 0x0000,
@@ -148,12 +151,15 @@ const fn is_zero_mask_command(command: IpcCommand) -> bool {
             | IpcCommand::Shutdown
             | IpcCommand::SubmitBoundGateDecision
             | IpcCommand::InspectPendingAsk
+            | IpcCommand::ListSetAside
+            | IpcCommand::CommandOutcome
+            | IpcCommand::ListEventsWithStats
             | IpcCommand::UnknownCommand(_)
     )
 }
 
 fn assume_known_wire_command(cmd_raw: u16) {
-    kani::assume((1..=11).contains(&cmd_raw) || matches!(cmd_raw, 18 | 19));
+    kani::assume((1..=11).contains(&cmd_raw) || matches!(cmd_raw, 18..=22));
 }
 
 #[kani::proof]
@@ -177,10 +183,13 @@ fn differential_model_matches_production() {
         IpcCommand::Health => 10,
         IpcCommand::Shutdown => 11,
         IpcCommand::SubmitBoundGateDecision => 18,
+        IpcCommand::ListSetAside => 20,
+        IpcCommand::CommandOutcome => 21,
+        IpcCommand::ListEventsWithStats => 22,
         IpcCommand::InspectPendingAsk => 19,
         IpcCommand::UnknownCommand(tag) => {
             kani::assert(
-                !matches!(tag, 1..=11 | 18 | 19),
+                !matches!(tag, 1..=11 | 18..=22),
                 "known command cannot decode as unknown",
             );
             tag
@@ -205,6 +214,18 @@ fn differential_model_matches_production() {
     kani::cover!(
         command == IpcCommand::InspectPendingAsk,
         "pending Ask query reachable"
+    );
+    kani::cover!(
+        command == IpcCommand::ListSetAside,
+        "ListSetAside reachable"
+    );
+    kani::cover!(
+        command == IpcCommand::CommandOutcome,
+        "CommandOutcome reachable"
+    );
+    kani::cover!(
+        command == IpcCommand::ListEventsWithStats,
+        "ListEventsWithStats reachable"
     );
     let raw_flags: u16 = kani::any();
     let model_result = validate_flags_model(command, raw_flags);
