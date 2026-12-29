@@ -836,6 +836,7 @@ caller_mutant() {
 kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs '    if limit > MAX_SET_ASIDE_PAGE {' '    if limit < MAX_SET_ASIDE_PAGE {' 'reverse the set-aside limit'
 caller_mutant vb_ipc/src/server/handlers/queries.rs 'vb_runtime::queries::clamp_set_aside_limit(limit)' 'limit' handle_list_set_aside 'allow an unbounded set-aside page'
 caller_mutant vb_storage/src/keys/decode.rs 'Ok(StorageKey::RunCheckpoint { run, seq })' 'Ok(StorageKey::RunSnapshot { run, seq })' decode_storage_key 'confuse checkpoint with legacy snapshot'
+caller_mutant vb_runtime/src/recovery/readers/ending.rs 'ending_kernel::is_over(self.0)' 'false' is_over 'ignore that the run ended'
 caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'db.persist_strict()?;' 'let _ = ();' begin 'omit the sync fence'
 caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'checkpoint_due::end(start, self.target.rows)' 'self.target.rows' advance 'replay all remaining rows at once'
 caller_mutant vb_runtime/src/runtime/checkpoint_worker.rs 'self.every, image.is_some()' 'self.every, true' push 'forget the last safe pause'

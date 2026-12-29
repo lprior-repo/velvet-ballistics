@@ -20,7 +20,6 @@ impl Default for RunEnding {
 
 impl RunEnding {
     #[cfg(test)]
-    #[allow(dead_code)]
     pub(crate) const fn attempt(self) -> u16 {
         self.0.attempt
     }
