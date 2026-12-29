@@ -5,12 +5,27 @@ impl Shard {
         state: &crate::shard::types::RunState,
         gate: &BoundManualGate,
     ) -> RuntimeResult<()> {
+        let difference = first_difference(Self::bound_binding_facts(state, gate)?);
+        let field = match difference {
+            None => return Ok(()),
+            Some(Part::Artifact) => "artifact_digest",
+            Some(Part::Attempt) => "attempt",
+            Some(Part::Policy) => "policy_digest",
+            Some(Part::Input) => "input_digest",
+        };
+        Err(binding_error(gate, field))
+    }
+
+    fn bound_binding_facts(
+        state: &crate::shard::types::RunState,
+        gate: &BoundManualGate,
+    ) -> RuntimeResult<Compared> {
         let binding = gate.binding;
         let admission = state
             .admission
             .as_ref()
             .ok_or_else(|| binding_error(gate, "admission"))?;
-        let difference = first_difference(Compared {
+        Ok(Compared {
             same_artifact: admission.artifact_digest().as_bytes()
                 == binding.artifact_digest.as_bytes(),
             bound_attempt: binding.attempt,
@@ -24,15 +39,7 @@ impl Shard {
                 == vb_storage::RunInputBinding::Digest(vb_core::ids::WorkflowDigest::from_bytes(
                     binding.input_digest.as_bytes(),
                 )),
-        });
-        let field = match difference {
-            None => return Ok(()),
-            Some(Part::Artifact) => "artifact_digest",
-            Some(Part::Attempt) => "attempt",
-            Some(Part::Policy) => "policy_digest",
-            Some(Part::Input) => "input_digest",
-        };
-        Err(binding_error(gate, field))
+        })
     }
 
     fn verify_bound_gate_authority(
