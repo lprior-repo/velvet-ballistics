@@ -287,9 +287,21 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
                 "step": step.get()
             })
         }
-        _ => serde_json::json!({
-            "type": "Unknown",
-            "note": "future non-exhaustive variant — add explicit match arm"
+        vb_storage::JournalEvent::RetryTimerScheduled { seq, step, .. }
+        | vb_storage::JournalEvent::RetryCheckpoint { seq, step, .. } => serde_json::json!({
+            "seq": seq.get(), "type": "Retry", "step": step.get()
         }),
+        vb_storage::JournalEvent::PolicyDecisionEvent { seq, run, .. }
+        | vb_storage::JournalEvent::GateDecisionEvent { seq, run, .. }
+        | vb_storage::JournalEvent::GateOpenedEvent { seq, run, .. }
+        | vb_storage::JournalEvent::TenantAdmissionEvent { seq, run, .. }
+        | vb_storage::JournalEvent::GateOpenedBoundEvent { seq, run, .. }
+        | vb_storage::JournalEvent::GateDecisionBoundEvent { seq, run, .. } => serde_json::json!({
+            "seq": seq.get(), "type": "JournalEvent", "run": run.get()
+        }),
+        vb_storage::JournalEvent::RunContinuation { carrier } => serde_json::json!({
+            "type": "RunContinuation", "carrier": format!("{carrier:?}")
+        }),
+        _ => serde_json::json!({"type": "FutureJournalEvent"}),
     }
 }

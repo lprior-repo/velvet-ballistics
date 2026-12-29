@@ -105,7 +105,7 @@ pub(crate) fn verify_success_report(
         "replay": {
             "gates_passed": &result.checks,
             "gate_sequence": &result.checks,
-            "replay_safe": true
+            "replay_safe": result.checks.iter().any(|check| *check == "replay")
         },
         "durability": {
             "profile": "none",

@@ -231,17 +231,43 @@ pub(crate) fn print_event(event: &vb_storage::JournalEvent) {
         vb_storage::JournalEvent::RunFailedEvent { seq, .. } => {
             outln!("  seq={}: RunFailed", seq.get());
         }
-        vb_storage::JournalEvent::RunResumed { run, .. } => {
-            outln!("  RunResumed run={}", run.get());
+        vb_storage::JournalEvent::RunResumed { seq, run, .. } => {
+            outln!("  seq={}: RunResumed run={}", seq.get(), run.get());
         }
-        vb_storage::JournalEvent::RunRetried { run, .. } => {
-            outln!("  RunRetried run={}", run.get());
+        vb_storage::JournalEvent::RunRetried { seq, run, .. } => {
+            outln!("  seq={}: RunRetried run={}", seq.get(), run.get());
         }
-        vb_storage::JournalEvent::RunAnswered { run, slot_idx, .. } => {
-            outln!("  RunAnswered run={} slot={}", run.get(), slot_idx.get());
+        vb_storage::JournalEvent::RunAnswered {
+            seq, run, slot_idx, ..
+        } => {
+            outln!(
+                "  seq={}: RunAnswered run={} slot={}",
+                seq.get(),
+                run.get(),
+                slot_idx.get()
+            );
         }
-        _ => {
-            outln!("  Unknown");
+        vb_storage::JournalEvent::RetryTimerScheduled { seq, step, .. }
+        | vb_storage::JournalEvent::RetryCheckpoint { seq, step, .. } => {
+            outln!("  seq={}: retry step={}", seq.get(), step.get());
         }
+        vb_storage::JournalEvent::ActionScheduledTicket { seq, .. }
+        | vb_storage::JournalEvent::ActionCompletedEnvelope { seq, .. }
+        | vb_storage::JournalEvent::ActionAbandoned { seq, .. }
+        | vb_storage::JournalEvent::PolicyDecisionEvent { seq, .. }
+        | vb_storage::JournalEvent::GateDecisionEvent { seq, .. }
+        | vb_storage::JournalEvent::CompatibilityDecisionEvent { seq, .. }
+        | vb_storage::JournalEvent::RunAdmissionBudget { seq, .. }
+        | vb_storage::JournalEvent::GateOpenedEvent { seq, .. }
+        | vb_storage::JournalEvent::TenantAdmissionEvent { seq, .. }
+        | vb_storage::JournalEvent::GateOpenedBoundEvent { seq, .. }
+        | vb_storage::JournalEvent::GateDecisionBoundEvent { seq, .. }
+        | vb_storage::JournalEvent::RunBudgetOriginEvent { seq, .. } => {
+            outln!("  seq={}: journal event", seq.get());
+        }
+        vb_storage::JournalEvent::RunContinuation { carrier } => {
+            outln!("  continuation carrier={carrier:?}");
+        }
+        _ => outln!("  future journal event"),
     }
 }
