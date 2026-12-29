@@ -16,6 +16,19 @@ pub struct DiffResult {
     pub diffs: Vec<serde_json::Value>,
 }
 
+/// A diff needs a recorded run on each side. Read the lifecycle, not just
+/// the suffix after a snapshot, before selecting the current attempt.
+pub fn diff_run_events(
+    journal: &vb_storage::FjallJournal,
+    run: vb_core::RunId,
+) -> Result<Option<Vec<JournalEvent>>, vb_storage::JournalError> {
+    let history = journal.lifecycle_events(run)?;
+    let events = vb_storage::recovery::current_attempt_events(&history);
+    Ok((!events.is_empty()).then_some(events))
+}
+
+/// Compare arbitrary slices, including unequal prefixes. CLI callers must
+/// first establish that both runs exist with `diff_run_events`.
 pub fn compute_diff(events_a: &[JournalEvent], events_b: &[JournalEvent]) -> DiffResult {
     let len_a = events_a.len();
     let len_b = events_b.len();
