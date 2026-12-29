@@ -34,6 +34,11 @@ impl Runtime {
         if !context.mode.may_execute() {
             return Err(ExecutorError::Unauthorized.into());
         }
+        // The exclusive runtime borrow keeps the completion route and its free
+        // slot stable: neither policy persistence nor the adapter enqueues.
+        if self.shard_for_mut(ticket.run)?.remaining_capacity() == 0 {
+            return Err(RuntimeError::QueueFull.into());
+        }
         let eval_ctx = AdmissionEvalContext {
             ticket,
             admission_pin: context.admission_pin,

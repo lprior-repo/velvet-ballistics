@@ -220,6 +220,9 @@ fn full_queue_defers_registered_effect_until_retry() -> TestResult {
     try_assert_eq!(adapter.effect_count()?, 0)?;
     ensure!(case.runtime.is_pending_action_ticket(case.ticket))?;
     case.runtime.tick_all()?;
+    let metrics = case.runtime.collect_metrics();
+    let shard = metrics.shards.first().ok_or("missing shard")?;
+    try_assert_eq!(shard.command_queue_remaining, 1)?;
     let receipt = case.runtime.execute_registered_action(
         &mut adapter,
         case.run,
@@ -228,8 +231,13 @@ fn full_queue_defers_registered_effect_until_retry() -> TestResult {
         dispatch(),
     )?;
     try_assert_eq!(receipt.value(), 100)?;
-    case.runtime.tick_all()?;
+    // The completion occupies the last slot behind all remaining inspections.
+    for _ in 0..strict_config().command_queue_capacity {
+        ensure!(case.runtime.is_pending_action_ticket(case.ticket))?;
+        case.runtime.tick_all()?;
+    }
     ensure!(!case.runtime.is_pending_action_ticket(case.ticket))?;
     try_assert_eq!(adapter.effect_count()?, 1)?;
+    assert_stored_decisions(&case, &build_expected_decision(&case)?)?;
     Ok(())
 }
