@@ -98,7 +98,14 @@ fn resume_action_completion_writes_output_value_and_taint_unchanged() -> Result<
                 Some(SlotIdx::new(0)),
                 Some(StepIdx::new(1)),
             ),
-            crate::workflow::node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ]
         .into(),
         expressions: vec![].into(),

@@ -42,7 +42,7 @@ fn nop_without_next_returns_missing_next_step() -> Result<(), String> {
         resource_contract: crate::ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|error| error.to_string())?;
+    let workflow = super::integration_basic::unfinishable_fixture(parts)?;
     let mut run = test_frame(RunId::new(104), &workflow)?;
     let mut store = test_store();
 
@@ -159,7 +159,7 @@ fn finish_with_uninitialized_result_slot_returns_slot_uninitialized() -> Result<
 
 #[test]
 fn failed_step_is_marked_failed_in_frame_after_engine_error() -> Result<(), String> {
-    let workflow = copy_workflow(None).map_err(|error| error.to_string())?;
+    let workflow = super::integration_basic::unfinishable_fixture(copy_parts(None))?;
     let mut run = test_frame(RunId::new(107), &workflow)?;
     run.write_slot(SlotIdx::new(0), SlotValue::I64(1))
         .map_err(|error| error.to_string())?;
@@ -192,7 +192,8 @@ fn set_pc_to_out_of_bounds_target_returns_invalid_program_counter() -> Result<()
 
 #[test]
 fn copy_from_uninitialized_source_slot_returns_slot_uninitialized() -> Result<(), String> {
-    let workflow = copy_workflow(Some(SlotIdx::new(1))).map_err(|error| error.to_string())?;
+    let workflow = CompiledWorkflow::try_from_parts(copy_parts(Some(SlotIdx::new(1))))
+        .map_err(|error| error.to_string())?;
     let mut run = test_frame(RunId::new(109), &workflow)?;
     let mut store = test_store();
 
@@ -215,15 +216,25 @@ fn drive_deterministic_stops_on_awaiting_action_signal() -> Result<(), String> {
         input_slots: super::external_input(),
         name: Box::<str>::from("do_node"),
         digest: WorkflowDigest::from_bytes([0xDD; 32]),
-        nodes: vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: ActionId::new(1),
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(0)),
-            None,
-        )]
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::Do {
+                    action: ActionId::new(1),
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]
         .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
@@ -901,8 +912,8 @@ fn tiny_workflow(value: ConstValue) -> Result<CompiledWorkflow, crate::WorkflowE
     })
 }
 
-fn copy_workflow(output: Option<SlotIdx>) -> Result<CompiledWorkflow, crate::WorkflowError> {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+fn copy_parts(output: Option<SlotIdx>) -> WorkflowParts {
+    WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: super::external_input(),
@@ -935,5 +946,5 @@ fn copy_workflow(output: Option<SlotIdx>) -> Result<CompiledWorkflow, crate::Wor
         entry: StepIdx::new(0),
         resource_contract: crate::ResourceContract::DEFAULT,
         step_names: Box::new([]),
-    })
+    }
 }

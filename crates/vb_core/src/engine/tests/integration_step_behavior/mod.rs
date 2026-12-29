@@ -403,15 +403,25 @@ fn resume_action_failure_marks_step_failed_without_error_handler() -> Result<(),
         input_slots: super::external_input(),
         name: Box::<str>::from("fail_no_handler"),
         digest: WorkflowDigest::from_bytes([0x2B; 32]),
-        nodes: vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: ActionId::new(8),
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(0)),
-            None,
-        )]
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::Do {
+                    action: ActionId::new(8),
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]
         .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
@@ -460,15 +470,25 @@ fn resume_action_failure_journal_has_failed_variant_with_failure_code() -> Resul
         input_slots: super::external_input(),
         name: Box::<str>::from("fail_journal"),
         digest: WorkflowDigest::from_bytes([0x2C; 32]),
-        nodes: vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: ActionId::new(9),
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(0)),
-            None,
-        )]
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::Do {
+                    action: ActionId::new(9),
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]
         .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
@@ -529,15 +549,25 @@ fn resume_action_failure_with_retry_policy_preserves_policy_in_journal() -> Resu
         input_slots: super::external_input(),
         name: Box::<str>::from("fail_retry"),
         digest: WorkflowDigest::from_bytes([0x2D; 32]),
-        nodes: vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: ActionId::new(10),
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(0)),
-            None,
-        )]
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::Do {
+                    action: ActionId::new(10),
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]
         .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
@@ -1006,7 +1036,7 @@ fn resume_action_completion_missing_next_returns_error() -> Result<(), String> {
         resource_contract: crate::ResourceContract::DEFAULT,
         step_names: Box::new([]),
     };
-    let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|error| error.to_string())?;
+    let workflow = super::integration_basic::unfinishable_fixture(parts)?;
     let mut run = test_frame(RunId::new(274), &workflow)?;
     let mut store = test_store();
 

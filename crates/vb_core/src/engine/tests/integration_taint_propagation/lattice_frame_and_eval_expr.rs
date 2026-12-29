@@ -198,12 +198,14 @@ fn eval_workflow_with_slots(
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: super::external_input(),
         name: "taint_eval_test".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
         nodes: vec![crate::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
             None,
             None,
         )]

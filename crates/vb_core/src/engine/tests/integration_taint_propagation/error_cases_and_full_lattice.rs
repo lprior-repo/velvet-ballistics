@@ -38,12 +38,14 @@ fn eval_expr_returns_expr_out_of_bounds_for_invalid_index() -> Result<(), String
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: super::external_input(),
         name: "expr_oob_test".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
         nodes: vec![crate::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
             None,
             None,
         )]
