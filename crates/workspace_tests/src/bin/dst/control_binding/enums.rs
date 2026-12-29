@@ -69,6 +69,10 @@ pub(super) fn reject_conditional_attrs(
             return attribute.path().is_ident("cfg");
         }
         let derives: syn::Attribute = match subject {
+            "enum LifecycleState" | "enum LifecycleCommand" => {
+                // lifecycle_policy verifies the file, not individual enums.
+                return *attribute != syn::parse_quote!(#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq))]);
+            }
             "enum StepState" => syn::parse_quote!(#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq, serde::Serialize))]),
             "enum RuntimeState" | "enum RuntimeEvent" => syn::parse_quote!(#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq))]),
             _ => return true,
@@ -79,6 +83,32 @@ pub(super) fn reject_conditional_attrs(
             "{} {subject} uses #[cfg] or #[cfg_attr]; conditional enum domains are unsupported",
             path.display()
         ));
+    }
+    Ok(())
+}
+
+#[test]
+fn lifecycle_derives_do_not_permit_conditional_domains() -> Result<(), String> {
+    let path = Path::new("lifecycle_policy.rs");
+    for name in ["LifecycleState", "LifecycleCommand"] {
+        let parse = |attrs: &str, variant: &str| {
+            let source = format!("{attrs} enum {name} {{ {variant} Active }}");
+            let file = syn::parse_file(&source).map_err(|error| error.to_string())?;
+            enum_variants(&file, name, path)
+        };
+        let derives = "#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq))]";
+        assert_eq!(parse(derives, "")?, ["Active"]);
+        for attr in [
+            "#[cfg(test)]",
+            "#[cfg_attr(not(verus_keep_ghost), cfg(test))]",
+            "#[cfg_attr(test, derive(Debug, PartialEq, Eq))]",
+            "#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq), cfg(test))]",
+            "#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]",
+        ] {
+            let result = parse(&format!("{derives} {attr}"), "");
+            assert!(matches!(result, Err(error) if error.contains("conditional enum domains")));
+        }
+        assert!(matches!(parse("", derives), Err(error) if error.contains("variant")));
     }
     Ok(())
 }
