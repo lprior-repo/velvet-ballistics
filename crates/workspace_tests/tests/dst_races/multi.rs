@@ -147,8 +147,22 @@ fn history(peer_first: bool, cancel_first: bool) -> Result<Vec<u8>> {
         let now = row.clock.elapsed();
         if let Event::Command(ticket, cancel) = row.event {
             compare(now, 0)?;
-            enqueue(&mut r, ticket, cancel)?;
-            depth = depth.checked_add(1).ok_or("depth overflow")?;
+            let result = enqueue(&mut r, ticket, cancel);
+            if row.rank == 2 {
+                // A foreign fence cannot consume a queue slot, even while both
+                // runs are active and the valid peer delivery is still due.
+                compare(ticket.run, second.run)?;
+                compare(ticket.fencing_token, first.fencing_token)?;
+                compare(
+                    result,
+                    Err(RuntimeError::StaleFencingToken {
+                        incoming: first.fencing_token,
+                    }),
+                )?;
+            } else {
+                result?;
+                depth = depth.checked_add(1).ok_or("depth overflow")?;
+            }
             check_live(&r, [a, b], &[a, b], depth)?;
             compare(r.inspect_run_state(second.run)?, &survivor)?;
             compare(&journal.snapshot()?, &prefix)?;
@@ -158,15 +172,12 @@ fn history(peer_first: bool, cancel_first: bool) -> Result<Vec<u8>> {
         compare(Some(now), ticks.next())?;
         let result = match now {
             1 => Err(RuntimeError::RunNotFound),
-            2 => Err(RuntimeError::StaleFencingToken {
-                incoming: first.fencing_token,
-            }),
             _ => Ok(true),
         };
         compare(r.tick_all(), result).map_err(|e| format!("tick {now} {e}"))?;
         let (events, trace) = match now {
             0 => consequences(first, cancel_first, abi),
-            3 => consequences(second, !cancel_first, abi),
+            2 => consequences(second, !cancel_first, abi),
             _ => (Vec::new(), Vec::new()),
         };
         expected.extend(events);
@@ -179,14 +190,14 @@ fn history(peer_first: bool, cancel_first: bool) -> Result<Vec<u8>> {
             counts.runs_failed,
             counts.steps_executed,
         );
-        if now < 3 {
+        if now < 2 {
             compare(r.inspect_run_state(second.run)?, &survivor)
                 .map_err(|e| format!("surviving run changed at tick {now} {e}"))?;
             check_live(
                 &r,
                 [a, b],
                 &[second],
-                usize::try_from(3u64.checked_sub(now).ok_or("depth")?)?,
+                usize::try_from(2u64.checked_sub(now).ok_or("depth")?)?,
             )?;
             compare(
                 observed,

@@ -16,6 +16,22 @@ mod history_room;
 mod pending_authority;
 #[path = "../../crates/vb_core/src/action/retry.rs"]
 mod retry;
+#[cfg(test)]
+#[macro_use]
+#[path = "../../crates/vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
+// The standalone transition tests have no runtime. Supply the mathematical
+// limits from TickRowBudget.cfg, independently of the kernels under test.
+#[cfg(test)]
+fn tick_room_observations() -> test_assertions::TestResult<Vec<(usize, usize)>> {
+    let rooms = (0_usize..=19).map(|room| {
+        let limit = room.saturating_sub(4).min(14);
+        (limit, limit / 6)
+    });
+    Ok(rooms.collect())
+}
+
 #[path = "../../crates/vb_runtime/src/engine/drive/tick_rows.rs"]
 mod tick_rows;
 #[path = "../../crates/vb_runtime/src/shard/timer_table.rs"]
