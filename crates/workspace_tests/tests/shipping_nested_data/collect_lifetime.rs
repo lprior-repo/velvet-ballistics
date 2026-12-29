@@ -182,3 +182,79 @@ fn terminal_collection_requires_exhaustion_and_exact_source_restore() -> TestRes
     }
     Ok(())
 }
+
+#[test]
+fn strict_process_exit_between_terminal_next_and_finish() -> TestResult {
+    const CHILD_DB: &str = "VB_244_STRICT_CHILD_DB";
+    const CRASH: i32 = 83;
+    let source = nested_source("for_each", "collect")?;
+    let prepared = prepare(
+        &source,
+        &[SlotValue::I64(3), SlotValue::I64(5)],
+        &[Taint::Secret, Taint::DerivedFromSecret],
+    )?;
+    let leaf = leaf_step(&prepared.workflow)?;
+    if let Some(path) = std::env::var_os(CHILD_DB) {
+        let journal = Arc::new(FjallJournal::open(std::path::Path::new(&path), None)?);
+        journal.commit_run_submission(&prepared.submission, RuntimePolicy::Strict)?;
+        let mut runtime = strict(journal)?;
+        runtime.activate_owned_submission(RUN, prepared.source_digest)?;
+        for _ in 0..128 {
+            runtime.tick_all()?;
+            let live = runtime.inspect_run_state(RUN)?;
+            if let Some(K::CollectFinish { collector_slot }) =
+                prepared.workflow.node(live.frame.pc()).map(|n| &n.kind)
+            {
+                let cache = live.collect_states.checkpoint_v1();
+                if cache.total_pages_delivered != 2
+                    || !cache.entries.is_empty()
+                    || !cache.lineages.is_empty()
+                    || live.frame.read_taint(*collector_slot)? != Taint::Secret
+                {
+                    return Err("invalid crash cut".into());
+                }
+                // No Rust destructors, graceful shutdown or journal close.
+                std::process::exit(CRASH);
+            }
+        }
+        return Err("terminal next not reached".into());
+    }
+    let directory = tempfile::tempdir()?;
+    let child = std::process::Command::new(std::env::current_exe()?)
+        .args([
+            "--exact",
+            "collect_lifetime::strict_process_exit_between_terminal_next_and_finish",
+        ])
+        .env(CHILD_DB, directory.path())
+        .output()?;
+    if child.status.code() != Some(CRASH) {
+        return Err(format!("child did not reach crash point: {child:?}").into());
+    }
+    let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+    let events = journal.events_for_run_full(RUN)?;
+    let cache =
+        vb_runtime::primitives::collect::hydrate_collect_states_from_recovered_journal(&events)?
+            .checkpoint_v1();
+    if !cache.entries.is_empty()
+        || !cache.lineages.is_empty()
+        || cache.total_items_consumed != 2
+        || cache.total_pages_delivered != 2
+        || succeeded(&events, leaf) != 2
+    {
+        return Err(format!("wrong recovered cut: {cache:?}").into());
+    }
+    let mut runtime = strict(journal.clone())?;
+    runtime.recover_and_resume(RUN)?;
+    for _ in 0..128 {
+        runtime.tick_all()?;
+        if runtime.counters_snapshot().runs_completed == 1 {
+            break;
+        }
+    }
+    if runtime.counters_snapshot().runs_completed != 1
+        || succeeded(&journal.events_for_run_full(RUN)?, leaf) != 4
+    {
+        return Err("process recovery skipped or repeated work".into());
+    }
+    Ok(())
+}
