@@ -115,7 +115,7 @@ fn checkpoint_crash_paths_match_tlc() -> Check {
     let mut source = story(case)?;
     source.pauses.dedup();
     assert!(source.pauses.len() >= 5);
-    let paths = include_str!("../../tests/fixtures/checkpoint/crash.rows");
+    let paths = include_str!("../../../../tests/fixtures/checkpoint/crash.rows");
     let distinct: BTreeSet<_> = paths.lines().collect();
     assert_eq!(distinct.len(), 75);
     for cut in ["Lost", "Whole", "Torn"] {
