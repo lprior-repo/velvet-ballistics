@@ -4,55 +4,13 @@ use std::path::PathBuf;
 
 use crate::commands_journal::TraceFilters;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum OutputFormat {
-    #[default]
-    Text,
-    Yaml,
-    Postcard,
-}
+mod options;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum VerifyProfile {
-    Quick,
-    #[default]
-    Standard,
-    Full,
-}
-
-impl VerifyProfile {
-    pub(crate) const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Quick => "quick",
-            Self::Standard => "standard",
-            Self::Full => "full",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum EventStatus {
-    #[default]
-    Pending,
-    Active,
-    WaitingAnswer,
-    Cancelled,
-    Completed,
-    Failed,
-}
-
-impl EventStatus {
-    pub(crate) const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Pending => "pending",
-            Self::Active => "active",
-            Self::WaitingAnswer => "waiting_answer",
-            Self::Cancelled => "cancelled",
-            Self::Completed => "completed",
-            Self::Failed => "failed",
-        }
-    }
-}
+pub(crate) use crate::command_registry::VALID_COMMANDS;
+pub(crate) use options::{
+    ActionRegistryMode, DurabilityMode, EmitTarget, EventStatus, OutputFormat, StatusOptions,
+    StepTarget, SystemStatusOptions, VerifyProfile,
+};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Command {
@@ -245,70 +203,4 @@ pub(crate) enum Command {
         db: PathBuf,
         output: OutputFormat,
     },
-}
-
-pub(crate) use crate::command_registry::VALID_COMMANDS;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) struct StatusOptions {
-    pub(crate) active_runs: Option<usize>,
-    pub(crate) queue_depth: Option<usize>,
-    pub(crate) trace_dropped: Option<u64>,
-    pub(crate) emit_yaml: bool,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct SystemStatusOptions {
-    pub(crate) profile: VerifyProfile,
-    pub(crate) server: DurabilityMode,
-    pub(crate) emit_yaml: bool,
-}
-
-impl Default for SystemStatusOptions {
-    fn default() -> Self {
-        Self {
-            profile: VerifyProfile::Standard,
-            server: DurabilityMode::None,
-            emit_yaml: false,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub(crate) enum ActionRegistryMode {
-    #[default]
-    Registered,
-    Empty,
-    Uninitialized,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum EmitTarget {
-    Ir,
-    Yaml,
-    Postcard,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum DurabilityMode {
-    Strict,
-    Journaled,
-    None,
-}
-
-impl DurabilityMode {
-    #[must_use]
-    pub(crate) const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Strict => "strict",
-            Self::Journaled => "journaled",
-            Self::None => "none",
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct StepTarget {
-    pub(crate) step_id: u16,
-    pub(crate) step_input: PathBuf,
 }

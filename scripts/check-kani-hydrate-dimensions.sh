@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Prove only the production index-to-length decision, not the journal scan.
+# Check empty ingress and bounded step scans before the index-to-length proof.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash scripts/check-kani-hydrate-empty.sh
+bash scripts/check-kani-hydrate-step-scan.sh
 export PATH="${KANI_HOME:-$HOME/.kani}/kani-0.69.0/bin:$PATH"
 export RUSTFLAGS='--edition=2024'
 kani=(kani-driver)

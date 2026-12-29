@@ -10,6 +10,8 @@ mod event_wait;
 mod frame_counters;
 mod pending;
 mod product;
+#[cfg(test)]
+mod schedule_chains;
 mod schedule_kernel;
 mod suspended;
 mod suspension_rows;
