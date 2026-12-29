@@ -60,3 +60,21 @@ fn unrelated_retry_inputs_never_raise_a_capacity_error() -> proptest::test_runne
     proptest::prop_assert_eq!(remaining_immediate_retry(&failure(1, 3), &delayed)?, None);
     Ok(())
 }
+
+#[test]
+fn immediate_retry_preserves_full_delay_and_attempt_widths() {
+    use super::input_scope::{Remaining, immediate_left};
+    use vb_core::action::retry::can_advance;
+
+    let limit = u16::MAX;
+    let advances = can_advance(65_534, limit);
+    assert!(matches!(
+        immediate_left(0, Some(65_534), 65_534, limit, limit, advances),
+        Remaining::Retry
+    ));
+    // The low 32 bits are zero, but the policy is not immediate.
+    assert!(matches!(
+        immediate_left(1_u64 << 32, Some(65_535), 65_535, limit, limit, advances),
+        Remaining::None
+    ));
+}
