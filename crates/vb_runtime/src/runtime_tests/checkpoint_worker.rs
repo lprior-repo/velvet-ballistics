@@ -71,3 +71,108 @@ fn worker_cannot_resurrect_a_checkpoint_after_completion() -> Check {
     assert!(world.db.checkpoints(RUN)?.is_empty());
     Ok(())
 }
+
+// Hold a real gate open while continuing to accept durable operator decisions.
+// Do not manufacture journal rows or advance the workflow past its pause.
+fn worker_more_evidence(world: &mut World) -> Check {
+    world.clock.0 += Duration::from_millis(1);
+    world.clock.1 += 1;
+    timed(world.clock, || -> Check {
+        decide(
+            world,
+            7,
+            gate::GateDecision::RequestMoreEvidence,
+            "approves",
+        )?;
+        world.runtime.tick_all()?;
+        Ok(())
+    })
+}
+
+fn worker_measure_restarts(mut world: World, cut: vb_storage::EventSeq) -> Check {
+    use CheckpointStartup::{Off, On, Shadow};
+    let max_bytes = image::MAX_IMAGE_BYTES;
+    let mut full = None;
+    for mode in [Off, Shadow { max_bytes }, On { max_bytes }] {
+        let mut report = CheckpointReport::default();
+        let started = std::time::Instant::now();
+        world = reopen_checkpoint(world)?;
+        let reopened = started.elapsed();
+        timed(world.clock, || {
+            world
+                .runtime
+                .recover_stored_run_with_checkpoint(RUN, mode, &mut report)
+        })?;
+        let elapsed = started.elapsed();
+        eprintln!(
+            "worker restart mode={mode:?} reopen_us={} install_us={} total_us={}",
+            reopened.as_micros(),
+            elapsed.saturating_sub(reopened).as_micros(),
+            elapsed.as_micros()
+        );
+        assert!(report.rejected.is_empty(), "{report:?}");
+        assert_eq!(report.selected, (mode != Off).then_some(cut));
+        assert_eq!(
+            report.shadow_match,
+            matches!(mode, Shadow { .. }).then_some(true)
+        );
+        assert!(world.runtime.shards[0].run_state_contains(RUN));
+        let installed = parts(&world);
+        if let Some(reference) = &full {
+            same(&installed, reference, "worker restart");
+        } else {
+            full = Some(installed);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn worker_stress_bounded_slices_while_live_gate_advances_then_restart() -> Check {
+    let mut world = checkpoint_wait()?;
+    timed(world.clock, || open_gate(&world, 7))?;
+    timed(world.clock, || world.runtime.tick_all())?;
+    for _ in 0..520 {
+        worker_more_evidence(&mut world)?;
+    }
+    let prefix = world.db.events_for_run_full(RUN)?;
+    let rows = u64::try_from(prefix.len())?;
+    assert!(rows > 512);
+    let cut = prefix.last().ok_or("missing gate prefix")?.seq();
+    let mut worker = CheckpointWorker::new(rows, image::MAX_IMAGE_BYTES);
+    let mut remaining = rows;
+    let mut tail = 0;
+    loop {
+        let started = std::time::Instant::now();
+        let outcome = timed(world.clock, || worker.turn(&world.runtime));
+        eprintln!(
+            "worker turn rows={rows} outcome={outcome:?} elapsed_us={}",
+            started.elapsed().as_micros()
+        );
+        if remaining == 0 {
+            assert_eq!(outcome, CheckpointTurn::Stored);
+            break;
+        }
+        let slice = remaining.min(256);
+        assert_eq!(outcome, CheckpointTurn::Replayed(slice));
+        assert!(world.db.checkpoints(RUN)?.is_empty());
+        remaining -= slice;
+        worker_more_evidence(&mut world)?;
+        tail += 1;
+        assert_eq!(
+            world.runtime.shards[0].journal_sequence_for(RUN).get(),
+            rows + tail
+        );
+    }
+    let stored = world.db.checkpoints(RUN)?;
+    let [(key, bytes)] = stored.as_slice() else {
+        return Err("expected one image".into());
+    };
+    assert_eq!(*key, cut);
+    let expected = timed(world.clock, || world.runtime.image_of_rows(RUN, &prefix))?
+        .ok_or("missing gate pause")?;
+    assert_eq!(*bytes, expected.store()?);
+    assert_eq!((worker.oversized(), worker.failures()), (0, 0));
+    assert_eq!(worker.turn(&world.runtime), CheckpointTurn::Idle);
+    worker_measure_restarts(world, cut)
+}
