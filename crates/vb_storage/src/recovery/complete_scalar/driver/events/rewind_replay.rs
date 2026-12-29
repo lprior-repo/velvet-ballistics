@@ -153,14 +153,14 @@ fn scalar_rewind_at_timeout_cut() -> TestResult {
         attempt: 1,
     })?;
     d.apply_bound_event(&checkpoint())?;
-    assert!(
+    check_condition!(
         matches!(d.clone().apply_bound_event(&start(10,2)),Err(RecoveryError::ReplayDivergence{detail,..}) if detail=="retry checkpoint state missing")
     );
     d.grant_checkpoint(&p)?;
-    assert_eq!(d.attempt.phase, Phase::Granted);
-    assert_eq!(d.frame.checkpoint_v1(), p.frame);
+    check_assert_eq!(d.attempt.phase, Phase::Granted);
+    check_assert_eq!(d.frame.checkpoint_v1(), p.frame);
     d.apply_bound_event(&start(10, 2))?;
-    assert_eq!(d.run_attempt(), 2);
+    check_assert_eq!(d.run_attempt(), 2);
     Ok(())
 }
 
@@ -186,9 +186,20 @@ fn apply(d: &mut Driver<'_>, p: &RetryRewindPoint, code: u8) -> TestResult<&'sta
                 b'G' => {}
                 b'A' => point.attempt = 3,
                 b'W' => point.step = StepIdx::ZERO,
-                b'E' => point.frame.executed += 1,
+                b'E' => {
+                    point.frame.executed = point
+                        .frame
+                        .executed
+                        .checked_add(1)
+                        .ok_or("rewind execution count overflow")?
+                }
                 b'V' => point.store.symbols.push("foreign".into()),
-                b'L' => point.action_attempts[0] = 1,
+                b'L' => {
+                    *point
+                        .action_attempts
+                        .first_mut()
+                        .ok_or("missing first action attempt")? = 1
+                }
                 _ => return Err("unknown rewind probe".into()),
             }
             d.grant_checkpoint(&point)
@@ -230,17 +241,17 @@ fn replay_cut(plan: &CompiledWorkflow, path: &str) -> TestResult<String> {
     let (mut d, p) = timeout(plan, points)?;
     let mut status = "Ok";
     for code in path.bytes() {
-        assert_eq!(status, "Ok", "continued after rejection: {path}");
+        check_assert_eq!(status, "Ok", "continued after rejection: {path}");
         status = apply(&mut d, &p, code)?;
     }
     let state = phase(&d);
     let frame = d.frame.checkpoint_v1();
     if state == "Granted" {
-        assert_eq!(frame, p.frame);
-        assert!(d.expired_ask.is_none());
+        check_assert_eq!(frame, p.frame);
+        check_condition!(d.expired_ask.is_none());
     }
-    assert_eq!(d.terminal, matches!(state, "Failed" | "Pending"));
-    assert!(d.rewind_points.is_empty());
+    check_assert_eq!(d.terminal, matches!(state, "Failed" | "Pending"));
+    check_condition!(d.rewind_points.is_empty());
     let attempt = d.run_attempt();
     let charge = frame
         .executed
@@ -255,9 +266,9 @@ fn scalar_rewind_replays_each_tlc_cut() -> TestResult {
     let mut paths = std::collections::BTreeSet::new();
     for row in include_str!("rewind.rows").lines() {
         let (path, _) = row.split_once('|').ok_or("invalid rewind row")?;
-        assert!(paths.insert(path));
-        assert_eq!(replay_cut(&plan, path)?, row);
+        check_condition!(paths.insert(path));
+        check_assert_eq!(replay_cut(&plan, path)?, row);
     }
-    assert_eq!(paths.len(), 20);
+    check_assert_eq!(paths.len(), 20);
     Ok(())
 }
