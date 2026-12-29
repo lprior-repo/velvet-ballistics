@@ -60,14 +60,15 @@ for package in $packages; do
         vb_runtime) compile_tests -p vb_runtime --test durable_retry_attempt_resume \
             --test query_model >> "$work/build.json" ;;
         vb_storage) compile_tests -p vb_storage --test frame_hydration_model \
-            --test startup_discovery_replay >> "$work/build.json" ;;
+            --test startup_discovery_replay --test terminal_checkpoint_batch >> "$work/build.json" ;;
     esac
 done
 if [[ -z ${CENSUS_PACKAGES:-} ]]; then
     # Cross-crate replays live in workspace integration tests.
     compile_tests -p velvet-ballistics-workspace-tests \
         --test handled_failure_crash_matrix --test recovery_cuts --test redrive_cuts \
-        --test owned_continuation_model --test vb_7x0ol_probe_registered_executor >> "$work/build.json"
+        --test owned_continuation_model --test vb_7x0ol_probe_registered_executor \
+        --test collect_checkpoint_replay >> "$work/build.json"
 fi
 # Cargo also builds the production CLI for integration tests. Its target.test
 # is true, but only profile.test identifies a binary that accepts --list.

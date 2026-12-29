@@ -8,12 +8,14 @@ use std::{
     process::{Command, Stdio},
 };
 
-const TARGETS: [(&str, &str); 5] = [
+const TARGETS: [(&str, &str); 7] = [
     ("vb_core", "--lib"),
     ("vb_storage", "--lib"),
     ("vb_runtime", "--lib"),
     ("vb_ipc", "--lib"),
     (WORKSPACE, "--test=vb_7x0ol_probe_registered_executor"),
+    ("vb_storage", "--test=terminal_checkpoint_batch"),
+    (WORKSPACE, "--test=collect_checkpoint_replay"),
 ];
 
 /// Names that are required, did not pass yet and exist in this test program.
@@ -53,6 +55,28 @@ impl Campaign {
             }
         }
         Ok(())
+    }
+}
+
+#[test]
+fn checkpoint_replays_have_distinct_integration_targets() {
+    for (package, target, selector) in [
+        (
+            "vb_storage",
+            "--test=terminal_checkpoint_batch",
+            "terminal_checkpoint_batch_replays_tlc_cuts",
+        ),
+        (
+            WORKSPACE,
+            "--test=collect_checkpoint_replay",
+            "collect_checkpoint_replays_only_the_unconsumed_slot_evidence",
+        ),
+    ] {
+        assert!(TARGETS.contains(&(package, target)));
+        let lookalike = format!("{selector}_extra: test\n");
+        assert!(owed(selector, &BTreeSet::new(), &lookalike).is_empty());
+        let listed = format!("{lookalike}{selector}: test\n");
+        assert_eq!(owed(selector, &BTreeSet::new(), &listed), [selector]);
     }
 }
 
