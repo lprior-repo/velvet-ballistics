@@ -225,15 +225,8 @@ fn lane_rearm_replays_tlc_edges() -> TestResult {
         };
         let actual = lane_rearm(*work, *handler == StepState::Succeeded);
         ensure_equal(actual, edge_decision(decision)?, row)?;
-        replay_edge(
-            &plan,
-            pc.parse()?,
-            end.parse()?,
-            &input,
-            outcome,
-            states(after)?,
-            row,
-        )?;
+        let entry = (pc.parse()?, end.parse()?);
+        replay_edge(&plan, entry, &input, outcome, states(after)?, row)?;
         ensure_equal(seen.insert((*pc, *end, *before)), true, row)?;
     }
     ensure_equal(seen.len(), 19, "lane edges")
@@ -241,8 +234,7 @@ fn lane_rearm_replays_tlc_edges() -> TestResult {
 
 fn replay_edge(
     plan: &CompiledWorkflow,
-    pc: u16,
-    end: u16,
+    (pc, end): (u16, u16),
     input: &[StepState],
     outcome: &str,
     expected: Vec<StepState>,

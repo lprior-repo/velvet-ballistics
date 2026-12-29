@@ -12,22 +12,33 @@ fn lane_rearm_replays_tlc_writes() -> Result<(), Box<dyn std::error::Error>> {
         let (index, expected) = row.split_once('|').ok_or("bad write row")?;
         let target = StepIdx::new(index.parse()?);
         targets.push(target.get());
-        let result = frame.rearm(target);
-        match (expected, result, frame.step_state(last)?) {
-            ("F", Err(CoreError::StepStateOutOfBounds { step }), StepState::Failed)
-                if step == target =>
-            {
-                ()
-            }
-            ("P", Ok(()), StepState::Pending) => (),
-            other => return Err(format!("{row}: unexpected {other:?}").into()),
-        }
-        if frame.step_state(StepIdx::ZERO)? != StepState::Succeeded {
-            return Err("neighbor changed".into());
-        }
+        check_write(&mut frame, target, expected, row)?;
     }
     if targets != [2, 1] || frame.step_state(last)? != StepState::Pending {
         return Err("missing write".into());
+    }
+    Ok(())
+}
+
+fn check_write(
+    frame: &mut RunFrame,
+    target: StepIdx,
+    expected: &str,
+    row: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let last = StepIdx::new(1);
+    let result = frame.rearm(target);
+    match (expected, result, frame.step_state(last)?) {
+        ("F", Err(CoreError::StepStateOutOfBounds { step }), StepState::Failed)
+            if step == target =>
+        {
+            ()
+        }
+        ("P", Ok(()), StepState::Pending) => (),
+        other => return Err(format!("{row}: unexpected {other:?}").into()),
+    }
+    if frame.step_state(StepIdx::ZERO)? != StepState::Succeeded {
+        return Err("neighbor changed".into());
     }
     Ok(())
 }

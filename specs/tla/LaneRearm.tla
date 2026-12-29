@@ -32,9 +32,11 @@ Recovered(h, states, s) ==
 
 Refused(h, states) == \E s \in Steps: states[s] = "F" /\ ~Recovered(h, states, s)
 
+WriteAt(states, i) == IF i \in DOMAIN states THEN [states EXCEPT ![i] = "P"] ELSE states
+
 \* The body keeps its success: it is re-armed when the next item enters it.
 Rearm(h, states) == [s \in Steps |->
-    IF states[s] = "F" \/ (states[s] = "S" /\ s # 1) THEN "P" ELSE states[s]]
+    IF states[s] = "F" \/ (states[s] = "S" /\ s # 1) THEN WriteAt(states, s)[s] ELSE states[s]]
 
 LiveRearm(h, states) == Rearm(h, states)
 ReplayRearm(h, states) == Rearm(h, states)
@@ -175,6 +177,8 @@ Edge(p, e, before) ==
         after == IF active /\ ~refused THEN LiveRearm(2, before) ELSE before
         decision == Decision(before[2], before[3] = "S")
     IN /\ (decision = "refuse") = Refused(2, before)
+       /\ (result = "refuse") = (p = 1 /\ e = 4 /\ decision = "refuse")
+       /\ (result = "invalid") = (e = 7)
        /\ IF p # 1 \/ e # 4 \/ decision = "refuse"
           THEN after = before
           ELSE after = <<"S", IF decision = "keep" THEN before[2] ELSE "P", "P", "P">>
@@ -188,7 +192,6 @@ ASSUME /\ \A code \in FrameCodes, handler \in {"P", "S"}: Edge(1, 4, <<"S", code
 
 \* RunFrame::rearm indexes a zero-based slice. Try one past its end, then
 \* the last valid index. The rejected write must preserve both cells.
-WriteAt(states, i) == IF i \in DOMAIN states THEN [states EXCEPT ![i] = "P"] ELSE states
 ASSUME LET initial == [i \in 0..1 |-> IF i = 0 THEN "S" ELSE "F"]
            rejected == WriteAt(initial, 2)
            accepted == WriteAt(rejected, 1)
