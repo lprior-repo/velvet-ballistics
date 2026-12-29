@@ -124,7 +124,26 @@ fn bounded_text(value: &str) -> std::borrow::Cow<'_, str> {
     if value.chars().nth(MAX_RENDERED_CHARS).is_none() {
         return std::borrow::Cow::Borrowed(value);
     }
-    let mut head: String = value.chars().take(MAX_RENDERED_CHARS).collect();
+    let prefix_chars = MAX_RENDERED_CHARS.saturating_sub(TRUNCATION_MARKER.len());
+    let mut head: String = value.chars().take(prefix_chars).collect();
     head.push_str(TRUNCATION_MARKER);
     std::borrow::Cow::Owned(head)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{MAX_RENDERED_CHARS, TRUNCATION_MARKER, bounded_text};
+
+    #[test]
+    fn rendered_diagnostic_text_respects_character_limit() {
+        let exact = "雪".repeat(MAX_RENDERED_CHARS);
+        assert_eq!(bounded_text(&exact).as_ref(), exact.as_str());
+
+        let long = "雪".repeat(MAX_RENDERED_CHARS.saturating_add(1));
+        let rendered = bounded_text(&long);
+        assert_eq!(rendered.chars().count(), MAX_RENDERED_CHARS);
+        assert!(rendered.ends_with(TRUNCATION_MARKER));
+        let expected = format!("{}{TRUNCATION_MARKER}", "雪".repeat(237));
+        assert_eq!(rendered.as_ref(), expected.as_str());
+    }
 }
