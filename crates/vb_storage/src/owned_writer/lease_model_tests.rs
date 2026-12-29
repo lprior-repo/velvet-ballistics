@@ -5,9 +5,7 @@ use crate::FjallJournal;
 use std::sync::Arc;
 use vb_core::RunId;
 
-#[path = "../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
-mod tlc_paths;
-use tlc_paths::{Check, replay};
+use crate::test_checks::tlc_paths::{Check, replay};
 
 const DOUBT: OwnedWriterQuarantine = OwnedWriterQuarantine::IndeterminateCommit;
 

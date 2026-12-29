@@ -10,9 +10,7 @@ use crate::{DurabilityProfile, JournalEvent, JournalWriterQueue, StorageLimits};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-#[path = "../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
-mod tlc_paths;
-use tlc_paths::{Check, replay};
+use crate::test_checks::tlc_paths::{Check, replay};
 
 /// Run A with either inputs, and one row of run B.
 struct Rows {

@@ -143,8 +143,7 @@ fn actual_guard_poison_result_uses_the_real_public_api_classifier_without_unwind
     Ok(())
 }
 
-#[path = "../../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
-mod tlc_paths;
+use crate::test_checks::tlc_paths;
 
 // WriterBoundary.tla: keep the original key to observe even a consumed lease.
 struct Boundary {

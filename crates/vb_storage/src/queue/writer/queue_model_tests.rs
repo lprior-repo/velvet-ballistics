@@ -5,9 +5,7 @@ use crate::EventSeq;
 use std::sync::atomic::Ordering;
 use vb_core::{RunId, StepIdx};
 
-#[path = "../../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
-mod tlc_paths;
-use tlc_paths::{Check, replay};
+use crate::test_checks::tlc_paths::{Check, replay};
 
 /// A queue of its own on a journal that all paths share, with one run for each path.
 struct Store<'a> {

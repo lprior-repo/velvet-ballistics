@@ -12,9 +12,7 @@ use crate::{
 use std::collections::BTreeSet;
 use vb_core::{RuntimePolicy, WorkflowId};
 
-#[path = "../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
-mod tlc_paths;
-use tlc_paths::{Check, replay};
+use crate::test_checks::tlc_paths::{Check, replay};
 
 const RUN: RunId = RunId::new(7);
 const ORIGIN: u64 = 123;

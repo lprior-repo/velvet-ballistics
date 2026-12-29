@@ -1,3 +1,6 @@
+#[path = "../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
+pub(crate) mod tlc_paths;
+
 #[track_caller]
 pub(super) fn compare<T: PartialEq + std::fmt::Debug>(
     actual: T,

@@ -4,9 +4,7 @@ use super::JournalWriteBatch;
 use crate::{BlobRecord, EventSeq, FjallJournal, JournalError, JournalEvent, RunHeaderRecord};
 use vb_core::{ActionId, RunId, StepIdx, WorkflowDigest, WorkflowId};
 
-#[path = "../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
-mod tlc_paths;
-use tlc_paths::{Check, replay};
+use crate::test_checks::tlc_paths::{Check, replay};
 
 const ACTION: ActionId = ActionId::new(3);
 
