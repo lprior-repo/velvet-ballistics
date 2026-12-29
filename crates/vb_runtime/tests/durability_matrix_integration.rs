@@ -95,19 +95,29 @@ fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
             action: vb_core::ids::ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        Some(SlotIdx::ZERO),
-        None,
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
     );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("suspended"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([
+            node,
+            vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(1),
+                },
+                None,
+                None,
+            ),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 1,
+        slot_count: 2,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -284,7 +294,7 @@ fn action_completed_persists_before_ack() -> proptest::test_runner::TestCaseResu
     let value = SlotValue::Bool(true);
     let encoded = postcard::to_allocvec(&value)?;
     let output = vb_core::action::ActionOutputReady {
-        output_slot: SlotIdx::ZERO,
+        output_slot: SlotIdx::new(1),
         value,
         taint: Taint::Clean,
         encoded_len: u32::try_from(encoded.len())?,
@@ -293,6 +303,7 @@ fn action_completed_persists_before_ack() -> proptest::test_runner::TestCaseResu
     shard.tick()?;
 
     let events = journal.snapshot()?;
+    check_step("do", StepIdx::new(0), &events)?;
     let completed = events
         .strip_prefix(before.as_slice())
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("journal prefix changed"))?;
@@ -422,6 +433,7 @@ fn ask_answered_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     shard.tick()?;
 
     let events = journal.snapshot()?;
+    check_step("ask", StepIdx::new(2), &events)?;
     let has_ask_answered = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::AskAnswered { run: r, .. } if *r == run));
@@ -503,6 +515,7 @@ fn timer_fired_persists_before_ack() -> proptest::test_runner::TestCaseResult {
     shard.tick()?;
 
     let events = journal.snapshot()?;
+    check_step("wait", StepIdx::new(1), &events)?;
     let has_wait_resolved = events
         .iter()
         .any(|e| matches!(e, RuntimeJournalEvent::WaitResolved { run: r, .. } if *r == run));
@@ -515,51 +528,9 @@ fn timer_fired_persists_before_ack() -> proptest::test_runner::TestCaseResult {
 
 use vb_runtime::durability_matrix::{AckPoint, DURABILITY_MATRIX, REQUIRED_PRIMITIVES};
 
-fn observed_record_kinds(events: &[RuntimeJournalEvent]) -> Vec<vb_storage::RecordKind> {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            RuntimeJournalEvent::StepStarted { .. } => Some(vb_storage::RecordKind::StepStarted),
-            RuntimeJournalEvent::SlotWritten { .. } => Some(vb_storage::RecordKind::SlotWritten),
-            RuntimeJournalEvent::ActionScheduled { .. }
-            | RuntimeJournalEvent::ActionScheduledTicket { .. } => {
-                Some(vb_storage::RecordKind::ActionScheduled)
-            }
-            RuntimeJournalEvent::ActionCompleted { .. }
-            | RuntimeJournalEvent::ActionCompletedEnvelope { .. } => {
-                Some(vb_storage::RecordKind::ActionCompleted)
-            }
-            RuntimeJournalEvent::WaitScheduled { .. } => {
-                Some(vb_storage::RecordKind::WaitScheduled)
-            }
-            RuntimeJournalEvent::AskScheduled { .. } => Some(vb_storage::RecordKind::AskScheduled),
-            RuntimeJournalEvent::AskAnswered { .. } => Some(vb_storage::RecordKind::AskAnswered),
-            RuntimeJournalEvent::StepSucceeded { .. } => {
-                Some(vb_storage::RecordKind::StepSucceeded)
-            }
-            RuntimeJournalEvent::RunFinished { .. } => Some(vb_storage::RecordKind::RunFinished),
-            _ => None,
-        })
-        .collect()
-}
-
-fn assert_row_events_were_recorded(
-    primitive: &str,
-    observed: &[vb_storage::RecordKind],
-) -> Result<(), String> {
-    let row = DURABILITY_MATRIX
-        .iter()
-        .find(|row| row.primitive == primitive)
-        .ok_or_else(|| format!("missing matrix row for {primitive}"))?;
-    for &required in row.journal_events {
-        if !observed.contains(&required) {
-            return Err(format!(
-                "{primitive} row requires {required:?}, observed {observed:?}"
-            ));
-        }
-    }
-    Ok(())
-}
+#[path = "durability_matrix/recorded.rs"]
+mod recorded;
+use recorded::check_step;
 
 #[test]
 fn matrix_rows_match_recorded_finished_workflow_journal() -> Result<(), Box<dyn std::error::Error>>
@@ -574,9 +545,22 @@ fn matrix_rows_match_recorded_finished_workflow_journal() -> Result<(), Box<dyn 
     })?;
     shard.tick()?;
 
-    let observed = observed_record_kinds(&journal.snapshot()?);
-    assert_row_events_were_recorded("set", &observed)?;
-    assert_row_events_were_recorded("finish", &observed)?;
+    let events = journal.snapshot()?;
+    check_step("set", StepIdx::ZERO, &events).map_err(|e| e.to_string())?;
+    check_step("finish", StepIdx::new(1), &events).map_err(|e| e.to_string())?;
+    let mut missing_success = events.clone();
+    missing_success.retain(|event| {
+        !matches!(event,
+        RuntimeJournalEvent::StepSucceeded { step, .. } if *step == StepIdx::ZERO)
+    });
+    let error = check_step("set", StepIdx::ZERO, &missing_success)
+        .err()
+        .ok_or("finish success masked a missing set success")?;
+    assert!(
+        error
+            .to_string()
+            .contains("set trace mismatch: observed [StepStarted, SlotWritten]")
+    );
     Ok(())
 }
 
@@ -608,3 +592,6 @@ fn gate_fails_when_row_claims_ack_before_persist() {
         assert_ne!(row.ack_point, AckPoint::BeforeJournalAppend, "{row:?}");
     }
 }
+
+#[path = "durability_matrix/control.rs"]
+mod control;
