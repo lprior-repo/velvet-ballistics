@@ -66,11 +66,13 @@ mod tests {
                 _ => Err(path.into()),
             }
         })?;
-        assert_eq!(reads, ["c/a.rs", "c/b.rs"]);
-        assert_eq!(
-            output,
-            "r1\tc/a.rs::Store < T >::write\t2\nr2\tc/b.rs::Sink::write\t3\nr3\tc/a.rs::Store < T >::write\t2\n"
-        );
+        if reads != ["c/a.rs", "c/b.rs"] {
+            return Err(format!("unexpected file reads: {reads:?}"));
+        }
+        let expected = "r1\tc/a.rs::Store < T >::write\t2\nr2\tc/b.rs::Sink::write\t3\nr3\tc/a.rs::Store < T >::write\t2\n";
+        if output != expected {
+            return Err(format!("expected {expected:?}, got {output:?}"));
+        }
         Ok(())
     }
 

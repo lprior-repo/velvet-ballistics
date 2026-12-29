@@ -99,10 +99,13 @@ fn write() {}
 }}
 fn unrelated() {}";
         let lines = original_lines(src, &[id])?;
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines.get(id), Some(&4));
+        if lines.len() != 1 || lines.get(id) != Some(&4) {
+            return Err(format!("expected only {id} at line 4, got {lines:?}"));
+        }
         for other in [id, "c/a.rs::missing", "c/b.rs::unrelated"] {
-            assert!(original_lines(src, &[id, other]).is_err());
+            if original_lines(src, &[id, other]).is_ok() {
+                return Err(format!("accepted invalid companion ID {other}"));
+            }
         }
         Ok(())
     }
@@ -140,25 +143,31 @@ fn unrelated() {}";
         let moved = original_lines(&format!("// moved\n{src}"), &ids)?;
         for (id, name) in ids.iter().zip(names) {
             let line = *lines.get(*id).ok_or("missing definition")?;
-            let definition = src.lines().nth(line - 1).ok_or("invalid span")?;
-            assert!(
-                definition.contains(&format!("fn {name}("))
-                    || definition.contains(&format!("fn {name}<"))
-            );
-            let before = src.lines().take(line - 1).collect::<Vec<_>>();
-            if owner == "Shard" {
-                assert_eq!(before.last().map(|s| s.trim()), Some("#[cfg(not(kani))]"));
-            } else {
-                assert_eq!(
-                    before
-                        .iter()
-                        .rev()
-                        .find(|s| s.starts_with("impl "))
-                        .copied(),
-                    Some("impl RuntimeJournal for VolatileRuntimeJournal {")
-                );
+            let index = line.checked_sub(1).ok_or("invalid zero line")?;
+            let definition = src.lines().nth(index).ok_or("invalid span")?;
+            if !definition.contains(&format!("fn {name}("))
+                && !definition.contains(&format!("fn {name}<"))
+            {
+                return Err(format!("wrong definition for {id} at {line}: {definition}"));
             }
-            assert_eq!(moved.get(*id), Some(&(line + 1)));
+            let before = src.lines().take(index).collect::<Vec<_>>();
+            let expected_owner = if owner == "Shard" {
+                before.last().map(|s| s.trim()) == Some("#[cfg(not(kani))]")
+            } else {
+                before
+                    .iter()
+                    .rev()
+                    .find(|s| s.starts_with("impl "))
+                    .copied()
+                    == Some("impl RuntimeJournal for VolatileRuntimeJournal {")
+            };
+            if !expected_owner {
+                return Err(format!("wrong owner for {id} at {line}"));
+            }
+            let shifted = line.checked_add(1).ok_or("span overflow")?;
+            if moved.get(*id) != Some(&shifted) {
+                return Err(format!("{id} did not move to {shifted}"));
+            }
         }
         Ok(())
     }
