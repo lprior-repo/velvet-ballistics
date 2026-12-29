@@ -889,6 +889,10 @@ caller_mutant vb_http/src/actions.rs 'observed.status(), observed.has_json_media
 caller_mutant vb_http/src/decode/limits.rs 'bounded(depth, MAX_DEPTH)' 'bounded(depth, MAX_INPUT_BYTES)' new 'use byte cap for nesting'
 caller_mutant vb_http/src/transport.rs 'uri.scheme() == self.uri.scheme(),' 'true,' resolve 'ignore scheme drift'
 caller_mutant vb_ipc/src/commands.rs 'classify(raw, reserved_mask,' 'classify(raw, 0,' validate 'ignore global mask'
+caller_mutant vb_storage/src/recovery/hydrate_support/apply_action.rs 'frame.parallel_with(1)' 'frame.parallel_with(0)' \
+    apply_action_scheduled_ticket 'record a ticket before checking its lane'
+caller_mutant vb_storage/src/recovery/hydrate_support/apply_action.rs '.is_none())' '.is_some())' \
+    apply_action_scheduled_ticket 'reject an already-held duplicate at capacity'
 caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(records, input_bytes)' 'charge_batch(records, 0)' \
     checked_batch_bytes 'retained inputs are free'
 caller_mutant vb_storage/src/queue/writer/group.rs 'charge_batch(total, record_bytes)' 'charge_batch(Some(0), record_bytes)' \

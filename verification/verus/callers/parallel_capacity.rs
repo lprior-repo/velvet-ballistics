@@ -99,3 +99,59 @@ pub fn together_join(
 }
 
 }
+
+// Recovery checks one lane before recording a new ticket. A full frame may
+// still compare a held, unresolved ticket for exact equality. Only Duplicate
+// skips charging. Apply always goes through the checked one-lane addition.
+#[path = "crates/vb_storage/src/recovery/hydrate_support/apply_action.rs"]
+mod apply_action {
+pub(crate) fn apply_action_scheduled_ticket(
+    frame: &mut vb_core::RunFrame,
+    event: &JournalEvent,
+    tracker: &mut ActionReplayTracker,
+    expected_action_abi_digests: &[(vb_core::ActionId, vb_core::WorkflowDigest)],
+) -> RecoveryResult<ApplyOutcome> {
+    let JournalEvent::ActionScheduledTicket {
+        run,
+        ticket,
+        input,
+        output,
+        action_abi_digest,
+        ..
+    } = event
+    else {
+        return Ok(ApplyOutcome::NotApplicable);
+    };
+    verify_action_ticket_event(*run, *ticket)?;
+    check_action_abi_digest_against_expected(
+        ticket.action,
+        *action_abi_digest,
+        expected_action_abi_digests,
+    )?;
+    // Only an unresolved, already-held schedule can be a no-cost duplicate.
+    // Check capacity before the tracker records a new schedule or consumes a retry.
+    if frame.parallel_with(1).is_err()
+        && (tracker.is_resolved(ticket.action, ticket.step)
+            || tracker
+                .scheduled_slots(ticket.action, ticket.step)
+                .is_none())
+    {
+        return Err(RecoveryError::ReplayDivergence {
+            step: ticket.step,
+            detail: "parallel_in_flight overflow".to_owned(),
+        });
+    }
+    let effect =
+        tracker.mark_scheduled_ticket_effect(*ticket, *input, *output, *action_abi_digest)?;
+    if effect == ActionReplayEffect::Duplicate {
+        return Ok(ApplyOutcome::Skipped);
+    }
+    frame
+        .add_parallel_in_flight(1)
+        .map_err(|_e| RecoveryError::ReplayDivergence {
+            step: ticket.step,
+            detail: "parallel_in_flight overflow".to_owned(),
+        })?;
+    Ok(ApplyOutcome::Executed)
+}
+}
