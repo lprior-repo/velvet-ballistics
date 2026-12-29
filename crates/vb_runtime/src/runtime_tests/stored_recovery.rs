@@ -394,6 +394,52 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
 /// A digest does not help against an image that was written wrong. Whatever its parts say,
 /// reading it and going on from it ends in a recovery or in a refusal.
 #[test]
+fn damaged_rows_behind_an_image_refuse_open_retry_recovery() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("retry_later")?)?;
+    let (covered, image) = last_image(&story)?;
+    let mut damaged = story.rows[covered..].to_vec();
+    let row = damaged.first_mut().ok_or("image has no tail")?;
+    let bytes = postcard::to_allocvec(row)?;
+    let mut changed = bytes;
+    let byte = changed.first_mut().ok_or("row has no bytes")?;
+    *byte ^= 1;
+    *row = postcard::from_bytes(&changed)?;
+    let digest = RunImage::rows_digest(&story.rows[..covered])?;
+    let result = story.at(|| {
+        story.world.runtime.recover_product_from_image(
+            RUN,
+            image,
+            &story.rows[..covered],
+            digest,
+            &damaged,
+        )
+    });
+    assert!(result.is_err(), "damaged retry tail was accepted from an image");
+    Ok(())
+}
+
+#[test]
+fn inconsistent_image_parts_are_refused_before_replay() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("wait")?)?;
+    let (covered, mut image) = last_image(&story)?;
+    image.last = vb_storage::EventSeq::new(image.last.get().saturating_sub(1));
+    let digest = RunImage::rows_digest(&story.rows[..covered])?;
+    let result = story.at(|| {
+        story.world.runtime.recover_product_from_image(
+            RUN,
+            image,
+            &story.rows[..covered],
+            digest,
+            &story.rows[covered..],
+        )
+    });
+    assert!(result.is_err(), "inconsistent image parts were accepted");
+    Ok(())
+}
+
+#[test]
 fn an_image_with_a_wrong_part_never_panics() -> Check {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
     let mut read_wrong = 0;
