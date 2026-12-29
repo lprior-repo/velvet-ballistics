@@ -39,3 +39,5 @@ include!("tests/tick_shard_tests.rs");
 mod submission_parity;
 #[cfg(test)]
 mod journal_attempt_slots;
+#[cfg(test)]
+mod tick_admission;
