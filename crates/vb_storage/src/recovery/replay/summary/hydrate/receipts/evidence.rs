@@ -133,3 +133,6 @@ pub(super) fn is_timed_ask(plan: &CompiledWorkflow, step: StepIdx) -> bool {
 fn adjacent(before: EventSeq, after: EventSeq) -> bool {
     before.get().checked_add(1) == Some(after.get())
 }
+
+#[cfg(test)]
+mod tests;
