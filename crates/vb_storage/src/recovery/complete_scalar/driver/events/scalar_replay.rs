@@ -11,7 +11,7 @@ fn row(replay: &Driver<'_>, prefix: &str, code: u8) -> TestResult<E> {
     let n = u64::try_from(prefix.bytes().filter(|b| b"ABOS".contains(b)).count())?;
     let seq = EventSeq::new(match code {
         b'D' => n.checked_sub(1).ok_or("duplicate without predecessor")?,
-        b'G' => n + 1,
+        b'G' => n.checked_add(1).ok_or("scalar sequence overflow")?,
         b'M' => u64::MAX - 1,
         b'N' => u64::MAX,
         b'Z' => 0,
@@ -64,7 +64,7 @@ fn transition(replay: &mut Driver<'_>, path: &str) -> TestResult<String> {
         None => 0,
         Some(u64::MAX) => 10,
         Some(n) if n == u64::MAX - 1 => 9,
-        Some(n) if n < 4 => n + 1,
+        Some(n) if n < 4 => n.checked_add(1).ok_or("scalar sequence overflow")?,
         Some(_) => return Err("unexpected scalar sequence".into()),
     };
     let closed = u8::from(replay.admission_prefix_closed);
@@ -81,7 +81,7 @@ fn scalar_barriers_replay_every_tlc_transition() -> TestResult {
     let mut edges = std::collections::BTreeMap::new();
     for line in include_str!("scalar.rows").lines() {
         let (path, _) = line.split_once('|').ok_or("bad scalar edge")?;
-        assert!(edges.insert(path, line).is_none(), "duplicate {path}");
+        check_condition!(edges.insert(path, line).is_none(), "duplicate {path}");
     }
     for (path, expected) in edges {
         let (_, prefix) = path.as_bytes().split_last().ok_or("empty path")?;
@@ -89,9 +89,9 @@ fn scalar_barriers_replay_every_tlc_transition() -> TestResult {
             .get(std::str::from_utf8(prefix)?)
             .ok_or("missing parent")?
             .clone();
-        assert_eq!(transition(&mut replay, path)?, expected, "{path}");
-        assert!(states.insert(path, replay).is_none());
+        check_assert_eq!(transition(&mut replay, path)?, expected, "{path}");
+        check_condition!(states.insert(path, replay).is_none());
     }
-    assert_eq!(states.len(), 27);
+    check_assert_eq!(states.len(), 27);
     Ok(())
 }
