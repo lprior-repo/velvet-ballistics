@@ -7,6 +7,7 @@ mod part_05;
 mod part_06;
 mod part_07;
 mod part_08;
+mod part_08_helpers;
 mod part_09;
 mod part_10;
 
@@ -19,4 +20,5 @@ pub(crate) use part_05::*;
 pub(crate) use part_06::*;
 pub(crate) use part_07::*;
 pub(crate) use part_08::*;
+use part_08_helpers::*;
 use part_09::*;
