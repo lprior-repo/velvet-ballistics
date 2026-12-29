@@ -1,32 +1,36 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 use vb_runtime::RuntimeError;
 use vb_runtime::shard::{ShardCommand, types::ShardCommandQueue};
 
 #[test]
-fn capacity_tracks_rejection_and_slot_reuse() -> Result<(), RuntimeError> {
+fn capacity_tracks_rejection_and_slot_reuse() -> test_assertions::TestResult {
     for capacity in [1, 3, 8] {
         let queue = ShardCommandQueue::new(capacity)?;
         for _ in 0..3 {
             for available in (1..=capacity).rev() {
-                assert_eq!(queue.remaining_capacity(), available);
-                assert!(!queue.is_full());
+                check_assert_eq!(queue.remaining_capacity(), available);
+                check_condition!(!queue.is_full());
                 queue.enqueue(ShardCommand::Shutdown)?;
             }
-            assert!(queue.is_full());
-            assert_eq!(queue.remaining_capacity(), 0);
-            assert_eq!(
+            check_condition!(queue.is_full());
+            check_assert_eq!(queue.remaining_capacity(), 0);
+            check_assert_eq!(
                 queue.enqueue(ShardCommand::Shutdown),
                 Err(RuntimeError::QueueFull)
             );
-            assert!(queue.is_full());
-            assert_eq!(queue.remaining_capacity(), 0);
+            check_condition!(queue.is_full());
+            check_assert_eq!(queue.remaining_capacity(), 0);
             for available in 1..=capacity {
-                assert!(matches!(queue.pop(), Some(ShardCommand::Shutdown)));
-                assert!(!queue.is_full());
-                assert_eq!(queue.remaining_capacity(), available);
+                check_condition!(matches!(queue.pop(), Some(ShardCommand::Shutdown)));
+                check_condition!(!queue.is_full());
+                check_assert_eq!(queue.remaining_capacity(), available);
             }
-            assert!(queue.pop().is_none());
+            check_condition!(queue.pop().is_none());
         }
     }
     Ok(())
