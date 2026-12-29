@@ -7,6 +7,15 @@ fn active() -> bool {
 
 mod replayed {
     use proptest::prelude::*;
+    // One draw makes the selected seed observable, without depending on shrink limits.
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1))]
+        #[test]
+        fn seed_sensitive(x in any::<bool>()) {
+            prop_assert!(!super::active() || !x, "seed-sensitive counterexample {x}");
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(16))]
         #[test]
@@ -50,7 +59,12 @@ else
   selector=$8
 fi
 [ "$PROPTEST_DISABLE_FAILURE_PERSISTENCE" = 1 ]
-[ "$PROPTEST_RNG_SEED" = 4804000000000001 ]
+if [ "$selector" = 'replayed::seed_sensitive' ] && [ -f expected-seed ]; then
+  read -r expected < expected-seed
+  [ "$PROPTEST_RNG_SEED" = "$expected" ]
+else
+  [ "$PROPTEST_RNG_SEED" = 4804000000000001 ]
+fi
 [ "$CARGO_TARGET_DIR" = "$PWD/target/quality-repro/property-build" ]
 exec "$FIXTURE" "$selector" --exact
 "#;
@@ -154,6 +168,46 @@ exec "$FIXTURE" "$selector" --exact
             "fixture-lib"
         )?;
         try_assert_eq!(replay.get("target").ok_or("missing target")?, "fixture_lib")?;
+        Ok(())
+    }
+
+    #[test]
+    fn same_selector_replays_only_the_failing_seed() -> Check {
+        let dir = setup()?;
+        let root = dir.path();
+        let mut doc = failure();
+        let fields = doc.as_object_mut().ok_or("document")?;
+        fields.insert("test".into(), json!("replayed::seed_sensitive"));
+        fields.insert(
+            "signature".into(),
+            json!("seed-sensitive counterexample true"),
+        );
+
+        let passed = shrink(root, &doc, 1)?;
+        try_assert_eq!(passed.get("stage"), Some(&json!("original-replay")))?;
+        try_assert_eq!(passed.pointer("/replay/exit_code"), Some(&json!(0)))?;
+        try_assert_eq!(passed.pointer("/replay/reproduced"), Some(&json!(false)))?;
+        ensure!(
+            passed
+                .pointer("/replay/output_tail")
+                .and_then(Value::as_str)
+                .is_some_and(|log| log.contains("test replayed::seed_sensitive ... ok"))
+        )?;
+        ensure!(!root.join("repros").exists())?;
+
+        doc.as_object_mut()
+            .ok_or("document")?
+            .insert("seed".into(), json!(3));
+        fs::write(root.join("expected-seed"), "3\n")?;
+        let failed = shrink(root, &doc, 0)?;
+        try_assert_eq!(failed.get("case"), Some(&json!("x = true")))?;
+        let path = failed
+            .get("repro")
+            .and_then(Value::as_str)
+            .ok_or("missing repro")?;
+        let replay = invoke(root, &["repro", "run", path], 0)?;
+        try_assert_eq!(replay.get("seed"), Some(&json!(3)))?;
+        try_assert_eq!(replay.pointer("/replay/reproduced"), Some(&json!(true)))?;
         Ok(())
     }
 
