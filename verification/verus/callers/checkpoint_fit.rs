@@ -28,10 +28,20 @@ impl Runtime {
         ) {
             return Err(Reject::PrefixMismatch);
         }
+        self.replay_candidate(run, rows, index, image, covered.rows_digest)
+    }
+    fn replay_candidate(
+        &self,
+        run: RunId,
+        rows: &[JournalEvent],
+        index: usize,
+        image: RunImage,
+        covered_digest: [u8; 32],
+    ) -> Result<Product, Reject> {
         let cut = fit::boundary(index, rows.len()).ok_or(Reject::OutsideJournal)?;
         let (head, tail) = rows.split_at_checked(cut).ok_or(Reject::OutsideJournal)?;
         let product = self
-            .recover_product_from_image(run, image, head, covered.rows_digest, tail)
+            .recover_product_from_image(run, image, head, covered_digest, tail)
             .map_err(|_| Reject::Replay)?;
         match product {
             Product::Resumable(_) => Ok(product),
