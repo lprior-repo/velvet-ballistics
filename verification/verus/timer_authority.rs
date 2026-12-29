@@ -36,7 +36,7 @@ exec fn rearm(current: u64, retired: u64) -> (out: Option<(u64, u64, bool, bool)
 
 exec fn exhausted(other: u64) -> (out: (Option<u64>, Option<u64>))
     ensures
-        out == (None, None),
+        out == (None::<u64>, None::<u64>),
 {
     (authority::next_generation(u64::MAX, other), authority::next_generation(other, u64::MAX))
 }
