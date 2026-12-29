@@ -5,7 +5,7 @@ use vstd::prelude::*;
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Completion {
+pub(super) enum Completion {
     Succeeded,
     Resolved,
     Envelope,
@@ -13,7 +13,7 @@ pub enum Completion {
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Target {
+pub(super) enum Target {
     Ask,
     WaitUntil,
     WaitEvent(bool),
@@ -29,7 +29,7 @@ pub enum Target {
         { Some(step) } else { None }),
 ))]
 #[must_use]
-pub fn select<T>(row: Completion, target: Target, step: T) -> Option<T> {
+pub(super) fn select<T>(row: Completion, target: Target, step: T) -> Option<T> {
     match (row, target) {
         (Completion::Succeeded, Target::Ask)
         | (Completion::Resolved, Target::WaitUntil | Target::WaitEvent(true))
