@@ -56,7 +56,7 @@ fn check_startup_report(
     report: CheckpointReport,
 ) -> Check {
     if mode == CheckpointStartup::Off {
-        assert_eq!(report, CheckpointReport::default());
+        check_assert_eq!(report, CheckpointReport::default());
         return Ok(());
     }
     let selected = path
@@ -71,9 +71,9 @@ fn check_startup_report(
         _ => vec![],
     };
     let shadow = matches!(mode, CheckpointStartup::Shadow { .. });
-    assert_eq!(report.selected, selected, "{mode:?} {}", path.cut);
-    assert_eq!(report.rejected, rejected);
-    assert_eq!(
+    check_assert_eq!(report.selected, selected, "{mode:?} {}", path.cut);
+    check_assert_eq!(report.rejected, rejected);
+    check_assert_eq!(
         report.shadow_match,
         (shadow && selected.is_some()).then_some(true)
     );
@@ -135,7 +135,7 @@ fn full_reference(source: &Story, rows: &[J]) -> Check<RuntimeRecoveryProduct> {
             PolicyAuthority::Admission,
         )
     })?;
-    assert!(
+    check_condition!(
         matches!(product, RuntimeRecoveryProduct::Resumable(_)),
         "expected resumable pause"
     );
@@ -159,12 +159,12 @@ fn replay_crash(path: CrashPath<'_>, plan: &CompiledWorkflow, source: &Story) ->
         path.cut,
     )?;
     let world = reopen_checkpoint(world)?;
-    assert_eq!(world.db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(world.db.events_for_run_full(RUN)?, rows);
     let count = [path.old != 0, path.cut != "Lost"]
         .into_iter()
         .filter(|present| *present)
         .count();
-    assert_eq!(world.db.checkpoints(RUN)?.len(), count);
+    check_assert_eq!(world.db.checkpoints(RUN)?.len(), count);
     let expected = full_reference(source, rows)?;
     check_startup_modes(&world, source, &path, &expected)
 }
@@ -179,12 +179,12 @@ fn checkpoint_crash_paths_match_tlc() -> Check {
     let plan = load(case.hex)?;
     let mut source = story(case)?;
     source.pauses.dedup();
-    assert!(source.pauses.len() >= 5);
+    check_condition!(source.pauses.len() >= 5);
     let paths = include_str!("../../tests/fixtures/checkpoint/crash.rows");
     let distinct: BTreeSet<_> = paths.lines().collect();
-    assert_eq!(distinct.len(), 75);
+    check_assert_eq!(distinct.len(), 75);
     for cut in ["Lost", "Whole", "Torn"] {
-        assert_eq!(
+        check_assert_eq!(
             distinct.iter().filter(|row| row.starts_with(cut)).count(),
             25
         );

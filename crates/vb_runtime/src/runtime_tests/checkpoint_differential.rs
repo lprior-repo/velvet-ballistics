@@ -187,7 +187,7 @@ fn turn(world: &mut World, plan: &CompiledWorkflow, failures: u16) -> Check {
     if let Some(timer) = shard.pending_timer_get(RUN)
         && shard.current_pending_ask_ticket(RUN).is_none()
     {
-        assert!(timer.deadline <= world.clock.0 + PAUSE);
+        check_condition!(timer.deadline <= world.clock.0 + PAUSE);
         world.clock.0 += PAUSE;
         world.clock.1 += u64::try_from(PAUSE.as_millis())?;
     }
@@ -376,11 +376,11 @@ fn recover(world: &mut World, stored: Option<&[u8]>) -> Check {
                 postcard::from_bytes(bytes)?;
             if let Some(retry) = command.retry_checkpoint.as_mut() {
                 // The row of a retry timer brings its own state. It must be the stored one.
-                assert_eq!(
+                check_assert_eq!(
                     (&retry.value_store, &retry.collect_states),
                     (&values, &collect)
                 );
-                assert_eq!(retry.journal_bytes_written, journal_bytes);
+                check_assert_eq!(retry.journal_bytes_written, journal_bytes);
             } else {
                 command.frame =
                     RunFrame::from_checkpoint_v1(frame).map_err(|error| format!("{error:?}"))?;
@@ -455,7 +455,7 @@ fn compare_from(
             gaps.insert(format!("{}|{part}", here.waits_for));
         }
         let apart = differing(&parts(&kept), &parts(&full));
-        assert!(
+        check_condition!(
             apart.is_empty(),
             "the checkpoint differs from a full replay in {apart:?}"
         );
@@ -469,8 +469,8 @@ fn compare_from(
         full.db.events_for_run_full(RUN)?,
         kept.db.events_for_run_full(RUN)?,
     );
-    assert!(full == all, "a restarted run writes other rows");
-    assert!(kept == full, "a run from a checkpoint writes other rows");
+    check_condition!(full == all, "a restarted run writes other rows");
+    check_condition!(kept == full, "a run from a checkpoint writes other rows");
     Ok(())
 }
 
@@ -483,7 +483,7 @@ fn compare_plan(hex: &str, failures: u16) -> Check<Compared> {
     let workflow = load(hex)?;
     let (live, points) = uninterrupted(&workflow, failures)?;
     let rows = live.db.events_for_run_full(RUN)?;
-    assert!(
+    check_condition!(
         matches!(rows.last(), Some(J::RunFinished { .. })),
         "{:?}",
         rows.last()
@@ -524,8 +524,8 @@ fn a_checkpoint_at_every_pause_agrees_with_a_full_replay() -> Check {
             *pauses.entry(waits_for).or_default() += count;
         }
     }
-    assert_eq!(Vec::from_iter(gaps.iter().map(String::as_str)), GAPS);
+    check_assert_eq!(Vec::from_iter(gaps.iter().map(String::as_str)), GAPS);
     let pauses = pauses.iter().map(|(kind, count)| (kind.as_str(), *count));
-    assert_eq!(Vec::from_iter(pauses), PAUSES);
+    check_assert_eq!(Vec::from_iter(pauses), PAUSES);
     Ok(())
 }
