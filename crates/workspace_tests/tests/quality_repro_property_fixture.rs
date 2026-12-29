@@ -26,6 +26,7 @@ fn sibling_signature_decoy() {
 mod cli {
     use serde_json::{Value, json};
     use std::{fs, os::unix::fs::PermissionsExt, path::Path, process::Command};
+    use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
     type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
     // Check the exact Cargo invocation and run this real libtest executable
@@ -33,14 +34,20 @@ mod cli {
     const CARGO: &str = r#"#!/bin/sh
 set -eu
 if [ "$*" = 'metadata --locked --no-deps --format-version 1' ]; then
-  echo '{"workspace_members":["pkg"],"packages":[{"id":"pkg","name":"velvet-ballistics-workspace-tests","targets":[{"name":"quality_repro_property_fixture","kind":["test"]}]}]}'
+  echo '{"workspace_members":["pkg","lib"],"packages":[{"id":"pkg","name":"velvet-ballistics-workspace-tests","targets":[{"name":"quality_repro_property_fixture","kind":["test"]}]},{"id":"lib","name":"fixture-lib","targets":[{"name":"fixture_lib","kind":["lib"]},{"name":"only_bin","kind":["bin"]}]}]}'
   exit 0
 fi
-[ "$#" = 9 ] && [ "$1 $2 $3 $4 $5 $6 $7 $9" = 'test --locked --package velvet-ballistics-workspace-tests --test quality_repro_property_fixture -- --exact' ] || exit 2
+if [ "$#" = 8 ]; then
+  [ "$1 $2 $3 $4 $5 $6 $8" = 'test --locked --package fixture-lib --lib -- --exact' ]
+  selector=$7
+else
+  [ "$#" = 9 ] && [ "$1 $2 $3 $4 $5 $6 $7 $9" = 'test --locked --package velvet-ballistics-workspace-tests --test quality_repro_property_fixture -- --exact' ] || exit 2
+  selector=$8
+fi
 [ "$PROPTEST_DISABLE_FAILURE_PERSISTENCE" = 1 ]
 [ "$PROPTEST_RNG_SEED" = 4804000000000001 ]
 [ "$CARGO_TARGET_DIR" = "$PWD/target/quality-repro/property-build" ]
-exec "$FIXTURE" "$8" --exact
+exec "$FIXTURE" "$selector" --exact
 "#;
 
     fn setup() -> Check<tempfile::TempDir> {
@@ -59,7 +66,7 @@ exec "$FIXTURE" "$8" --exact
             .env("FIXTURE", std::env::current_exe()?)
             .output()?;
         let report: Value = serde_json::from_slice(&output.stdout)?;
-        assert_eq!(output.status.code(), Some(code), "{report}");
+        try_assert_eq!(output.status.code(), Some(code), "{report}")?;
         Ok(report)
     }
 
@@ -83,19 +90,65 @@ exec "$FIXTURE" "$8" --exact
         let dir = setup()?;
         let root = dir.path();
         let report = shrink(root, &failure(), 0)?;
-        assert_eq!(report["case"], "x = 100");
-        let path = report["repro"].as_str().ok_or("missing repro")?;
+        try_assert_eq!(report.get("case").ok_or("missing case")?, "x = 100")?;
+        let path = report
+            .get("repro")
+            .ok_or("missing repro")?
+            .as_str()
+            .ok_or("missing repro")?;
         let args = ["repro", "run", path];
         let saved = fs::read(root.join(path))?;
-        assert_eq!(invoke(root, &args, 0)?["replay"]["reproduced"], true);
+        try_assert_eq!(
+            invoke(root, &args, 0)?
+                .pointer("/replay/reproduced")
+                .and_then(Value::as_bool),
+            Some(true)
+        )?;
         shrink(root, &failure(), 2)?;
-        assert_eq!(fs::read(root.join(path))?, saved);
+        try_assert_eq!(fs::read(root.join(path))?, saved)?;
         let mut stale: Value = serde_yaml::from_slice(&saved)?;
-        stale["case"] = json!("x = 150");
+        stale
+            .as_object_mut()
+            .ok_or("document")?
+            .insert("case".into(), json!("x = 150"));
         fs::write(root.join(path), serde_yaml::to_string(&stale)?)?;
         let mismatch = invoke(root, &args, 1)?;
-        assert_eq!(mismatch["stage"], "case-replay");
-        assert_eq!(mismatch["replayed_case"], "x = 100");
+        try_assert_eq!(mismatch.get("stage").ok_or("missing stage")?, "case-replay")?;
+        try_assert_eq!(
+            mismatch
+                .get("replayed_case")
+                .ok_or("missing replayed_case")?,
+            "x = 100"
+        )?;
+        Ok(())
+    }
+
+    #[test]
+    fn workspace_library_is_selected_by_package_not_an_executable_name() -> Check {
+        let dir = setup()?;
+        let mut doc = failure();
+        doc.as_object_mut()
+            .ok_or("document")?
+            .insert("package".into(), json!("fixture-lib"));
+        doc.as_object_mut()
+            .ok_or("document")?
+            .insert("target".into(), json!("only_bin"));
+        shrink(dir.path(), &doc, 2)?;
+        doc.as_object_mut()
+            .ok_or("document")?
+            .insert("target".into(), json!("fixture_lib"));
+        let report = shrink(dir.path(), &doc, 0)?;
+        let path = report
+            .get("repro")
+            .ok_or("missing repro")?
+            .as_str()
+            .ok_or("missing library repro")?;
+        let replay = invoke(dir.path(), &["repro", "run", path], 0)?;
+        try_assert_eq!(
+            replay.get("package").ok_or("missing package")?,
+            "fixture-lib"
+        )?;
+        try_assert_eq!(replay.get("target").ok_or("missing target")?, "fixture_lib")?;
         Ok(())
     }
 
@@ -103,17 +156,39 @@ exec "$FIXTURE" "$8" --exact
     fn reject_incidental_signatures_and_non_property_failures() -> Check {
         let dir = setup()?;
         let mut doc = failure();
-        doc["signature"] = json!("incidental signature");
-        assert_eq!(shrink(dir.path(), &doc, 1)?["replay"]["reproduced"], false);
+        doc.as_object_mut()
+            .ok_or("document")?
+            .insert("signature".into(), json!("incidental signature"));
+        try_assert_eq!(
+            shrink(dir.path(), &doc, 1)?
+                .pointer("/replay/reproduced")
+                .and_then(Value::as_bool),
+            Some(false)
+        )?;
+        let mut absent = failure();
+        absent
+            .as_object_mut()
+            .ok_or("document")?
+            .insert("test".into(), json!("replayed::not_present"));
+        try_assert_eq!(
+            shrink(dir.path(), &absent, 1)?
+                .pointer("/replay/exit_code")
+                .and_then(Value::as_u64),
+            Some(0)
+        )?;
         let mut plain = failure();
-        plain["test"] = json!("sibling_signature_decoy");
+        plain
+            .as_object_mut()
+            .ok_or("document")?
+            .insert("test".into(), json!("sibling_signature_decoy"));
         let err = shrink(dir.path(), &plain, 2)?;
-        assert!(
-            err["error"]
+        ensure!(
+            err.get("error")
+                .ok_or("missing error")?
                 .as_str()
                 .is_some_and(|s| s.contains("minimal failing input"))
-        );
-        assert!(!dir.path().join("repros").exists());
+        )?;
+        ensure!(!dir.path().join("repros").exists())?;
         Ok(())
     }
 
@@ -132,10 +207,12 @@ exec "$FIXTURE" "$8" --exact
             ("db", "db"),
         ] {
             let mut doc = failure();
-            doc[field] = json!(value);
+            doc.as_object_mut()
+                .ok_or("document")?
+                .insert(field.into(), json!(value));
             shrink(dir.path(), &doc, 2)?;
         }
-        assert!(!dir.path().join("repros").exists());
+        ensure!(!dir.path().join("repros").exists())?;
         Ok(())
     }
 }

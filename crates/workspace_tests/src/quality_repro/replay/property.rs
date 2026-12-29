@@ -16,6 +16,15 @@ pub(crate) struct Property {
     case: Option<String>,
 }
 
+pub(crate) fn check_fields(doc: &Document) -> Result<(), String> {
+    if doc.source != Source::PropertyTest
+        && (doc.package.is_some() || doc.test.is_some() || doc.seed.is_some() || doc.case.is_some())
+    {
+        return Err("only property-test documents may set package, test, seed or case".into());
+    }
+    Ok(())
+}
+
 impl Property {
     pub(crate) fn parse(doc: &Document) -> Result<Self, String> {
         if doc.run_id.is_some()
@@ -84,6 +93,15 @@ impl Property {
 
     pub(super) fn replay(&self, root: &Path, signature: &str) -> Result<Verdict, String> {
         let kind = target_kind(root, &self.package, &self.target)?;
+        let name = self.name(kind);
+        if self.case.is_none()
+            && root
+                .join(super::REPRO_DIR)
+                .join(format!("{name}.yaml"))
+                .exists()
+        {
+            return Err(format!("repro already published: {name}.yaml"));
+        }
         let captured = self.execute(root, kind)?;
         let case = if !captured.timed_out && captured.exit_code.is_some_and(|c| c != 0) {
             counterexample(&captured.output, &self.test, signature)?
@@ -98,21 +116,22 @@ impl Property {
             "package": self.package, "target": self.target, "test":self.test, "seed":self.seed,
             "signature":signature, "replay":attempt.json(),
         });
+        let fields = report.as_object_mut().ok_or("invalid property report")?;
         let Some(case) = case else {
-            report["stage"] = json!("original-replay");
+            fields.insert("stage".into(), json!("original-replay"));
             return Ok(finish(false, report));
         };
         if let Some(recorded) = &self.case {
             if recorded != &case {
-                report["stage"] = json!("case-replay");
-                report["recorded_case"] = json!(recorded);
-                report["replayed_case"] = json!(case);
+                fields.insert("stage".into(), json!("case-replay"));
+                fields.insert("recorded_case".into(), json!(recorded));
+                fields.insert("replayed_case".into(), json!(case));
                 return Ok(finish(false, report));
             }
         } else {
             let doc = self.document(signature, &case);
-            report["case"] = json!(case);
-            report["repro"] = json!(write_repro(root, &self.name(kind), &doc)?);
+            fields.insert("case".into(), json!(case));
+            fields.insert("repro".into(), json!(write_repro(root, &name, &doc)?));
         }
         Ok(finish(true, report))
     }
@@ -150,7 +169,11 @@ impl Property {
             self.test.replace(':', "_"),
             self.seed
         );
-        label.truncate(MAX_NAME_BYTES - "_.yaml".len() - digest.len());
+        label.truncate(
+            MAX_NAME_BYTES
+                .saturating_sub("_.yaml".len())
+                .saturating_sub(digest.len()),
+        );
         format!("{label}_{digest}")
     }
 }
@@ -261,3 +284,7 @@ fn counterexample(output: &str, test: &str, signature: &str) -> Result<Option<St
         Ok(None)
     }
 }
+
+#[cfg(test)]
+#[path = "property_tests.rs"]
+mod tests;

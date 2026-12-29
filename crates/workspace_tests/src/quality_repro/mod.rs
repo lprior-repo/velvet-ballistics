@@ -104,14 +104,7 @@ impl Document {
         if self.signature.trim().is_empty() || self.signature.len() > MAX_SIGNATURE_BYTES {
             return Err(format!("signature must be 1..={MAX_SIGNATURE_BYTES} bytes"));
         }
-        if self.source != Source::PropertyTest
-            && (self.package.is_some()
-                || self.test.is_some()
-                || self.seed.is_some()
-                || self.case.is_some())
-        {
-            return Err("only property-test documents may set package, test, seed or case".into());
-        }
+        replay::property::check_fields(self)?;
         match self.source {
             Source::PropertyTest => replay::property::Property::parse(self).map(Subject::Property),
             Source::Fuzz => {
