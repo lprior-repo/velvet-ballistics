@@ -1924,6 +1924,16 @@ verus_registry:
     verus: verification/verus/scalar_prefix.rs
     production: crates/vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs
 
+  - id: PO-VERUS-196
+    description: "A checkpoint cut requires matching run, key, row and digest and splits immediately after an in-bounds index"
+    verus: verification/verus/checkpoint_fit.rs
+    production: crates/vb_runtime/src/runtime/checkpoint_startup/fit.rs
+
+  - id: PO-VERUS-197
+    description: "Shadow and disabled recovery retain full authority and only a cleanly refused selected On installation retries full replay"
+    verus: verification/verus/checkpoint_choice.rs
+    production: crates/vb_runtime/src/runtime/checkpoint_startup/choice.rs
+
   - id: PO-VERUS-190
     description: "Gate restore preflight rejects duplicate IDs before capacity errors and admits a fresh ID exactly when both registries and the staged batch leave a slot"
     verus: verification/verus/gate_preflight.rs

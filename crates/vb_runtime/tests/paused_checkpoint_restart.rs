@@ -230,3 +230,78 @@ fn startup_falls_back_through_stored_candidates_and_resets_report() -> Check {
     assert_eq!(runtime.occupancy().runs, 1);
     Ok(())
 }
+
+// Reopen after poisoning both retained slots. Neither selecting the product nor
+// installing it may leak a rejected candidate or append recovery-only rows.
+fn expect_full_startup(
+    path: &Path,
+    reasons: [vb_runtime::runtime::CheckpointRejection; 2],
+) -> Check {
+    use vb_runtime::runtime::{CheckpointReport, CheckpointStartup};
+    let (db, mut runtime) = open(path)?;
+    let rows = db.events_for_run_full(RUN)?;
+    assert_eq!(db.checkpoints(RUN)?.len(), 2);
+    let full = runtime.recover_product(RUN)?;
+    assert!(full.is_resumable());
+    let mode = CheckpointStartup::On { max_bytes: 1 << 20 };
+    let expected = CheckpointReport {
+        selected: None,
+        shadow_match: None,
+        rejected: reasons.into(),
+    };
+    let mut report = CheckpointReport::default();
+    let recovered = runtime.recover_stored_product_with_checkpoint(RUN, mode, &mut report)?;
+    assert_eq!(recovered, full);
+    assert_eq!(report, expected);
+    assert_eq!(runtime.occupancy().runs, 0);
+    runtime.recover_stored_run_with_checkpoint(RUN, mode, &mut report)?;
+    assert_eq!(report, expected);
+    assert_eq!(runtime.occupancy().runs, 1);
+    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    Ok(())
+}
+
+#[test]
+fn startup_rejects_wrong_key_then_damaged_digest_before_full_install() -> Check {
+    use vb_runtime::runtime::CheckpointRejection::{Image, PrefixMismatch};
+    let dir = tempfile::tempdir()?;
+    pause(dir.path(), TenantId::new(1))?;
+    {
+        let (db, _) = open(dir.path())?;
+        let image = stored(&db)?;
+        let old = image.covers().last;
+        let rows = db.events_for_run_full(RUN)?;
+        let newest = rows.last().ok_or("empty journal")?.seq();
+        assert!(newest > old);
+        let mut damaged = image.store()?;
+        *damaged.last_mut().ok_or("empty image")? ^= 1;
+        assert_eq!(RunImage::load(&damaged), Err(ImageRefusal::Digest));
+        db.put_checkpoint(RUN, old, &damaged)?;
+        db.put_checkpoint(RUN, newest, &image.store()?)?;
+        db.persist_strict()?;
+    }
+    expect_full_startup(dir.path(), [PrefixMismatch, Image(ImageRefusal::Digest)])
+}
+
+#[test]
+fn startup_rejects_outside_key_then_foreign_prefix_before_full_install() -> Check {
+    use vb_runtime::runtime::CheckpointRejection::{OutsideJournal, PrefixMismatch};
+    let source = tempfile::tempdir()?;
+    let target = tempfile::tempdir()?;
+    let cut = pause(source.path(), TenantId::new(1))?;
+    assert_eq!(pause(target.path(), TenantId::new(2))?, cut);
+    {
+        let (other, _) = open(source.path())?;
+        let foreign = stored(&other)?;
+        let (db, _) = open(target.path())?;
+        let local = stored(&db)?;
+        assert_eq!(local.covers().last, foreign.covers().last);
+        assert_ne!(local.covers().rows_digest, foreign.covers().rows_digest);
+        db.put_checkpoint(RUN, local.covers().last, &foreign.store()?)?;
+        // The all-ones sequence is reserved by storage.
+        let outside = vb_storage::EventSeq::new(u64::MAX - 1);
+        db.put_checkpoint(RUN, outside, &local.store()?)?;
+        db.persist_strict()?;
+    }
+    expect_full_startup(target.path(), [OutsideJournal, PrefixMismatch])
+}

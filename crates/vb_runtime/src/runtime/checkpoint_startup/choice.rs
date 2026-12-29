@@ -7,3 +7,10 @@ use vstd::prelude::*;
 pub(super) fn use_image(enabled: bool, shadow: bool, selected: bool) -> bool {
     enabled && !shadow && selected
 }
+
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(retry => ensures
+    retry == (on && selected && refused && clean),
+))]
+pub(super) fn retry_full(on: bool, selected: bool, refused: bool, clean: bool) -> bool {
+    on && selected && refused && clean
+}
