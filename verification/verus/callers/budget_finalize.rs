@@ -1,7 +1,40 @@
-const CALLS: [&str; 1] = ["finalize::limits"];
+const CALLS: [&str; 4] = [
+    "finalize::limits",
+    "retry_envelope::factor",
+    "retry_envelope::limits",
+    "derive_budget_dimensions",
+];
 
 #[path = "crates/vb_core/src/budget/compute.rs"]
 mod compute {
+pub(super) fn derive_budget_dimensions(
+    max_total_steps: u64,
+    max_action_tickets: u32,
+    contract: &ResourceContract,
+) -> Result<DerivedBudgetDimensions, BudgetTraversalError> {
+    let retry_factor = super::retry_envelope::factor(contract.max_retry_attempts);
+    let (max_transitions, max_journal_bytes_total) = super::retry_envelope::limits(
+        max_total_steps,
+        retry_factor,
+        contract.max_journal_batch_bytes,
+    )
+    .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
+    let max_value_store_entries = max_total_steps
+        .checked_add(u64::from(contract.max_slots))
+        .and_then(|value| value.checked_add(u64::from(contract.max_constants)))
+        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
+    let max_cost_units = u64::from(max_action_tickets)
+        .checked_mul(retry_factor)
+        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
+    Ok(DerivedBudgetDimensions {
+        max_transitions,
+        max_journal_bytes_total,
+        max_value_store_entries,
+        max_incident_emissions: max_total_steps,
+        max_cost_units,
+    })
+}
+
 impl WholeWorkflowBudget {
     pub(crate) fn compute_budget_local(
         nodes: &[crate::workflow::CompiledNode],
@@ -116,6 +149,32 @@ impl WholeWorkflowBudget {
 
 #[path = "crates/vb_core/src/budget/concurrent/output.rs"]
 mod output {
+fn apply_derived(
+    b: &mut WholeWorkflowBudget,
+    m: &Metrics,
+    c: &ResourceContract,
+) -> Result<(), BudgetTraversalError> {
+    let d = derive_budget_dimensions(m.steps, narrow(m.actions)?, c)?;
+    b.max_incident_emissions = d.max_incident_emissions;
+    b.max_transitions = d.max_transitions;
+    b.max_trace_events = d.max_transitions;
+    b.max_journal_bytes_total = d.max_journal_bytes_total;
+    b.max_value_store_entries = d.max_value_store_entries;
+    b.max_cost_units = d.max_cost_units;
+    Ok(())
+}
+
+pub(super) fn budget(
+    m: Metrics,
+    c: &ResourceContract,
+) -> Result<WholeWorkflowBudget, BudgetTraversalError> {
+    let mut b = EMPTY;
+    apply_metrics(&mut b, &m)?;
+    apply_contract(&mut b, c);
+    apply_derived(&mut b, &m, c)?;
+    Ok(b)
+}
+
 fn apply_contract(b: &mut WholeWorkflowBudget, c: &ResourceContract) {
     (b.max_total_slots, b.max_run_time_seconds) = crate::budget::finalize::limits(c.max_slots);
     b.max_retries_per_action = c.max_retry_attempts;

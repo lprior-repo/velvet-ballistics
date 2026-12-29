@@ -1,9 +1,22 @@
 #[path = "../../crates/vb_core/src/budget/finalize.rs"]
 mod finalize;
+#[path = "../../crates/vb_core/src/budget/retry_envelope.rs"]
+mod retry_envelope;
 
 use vstd::prelude::*;
 
 verus! {
+
+pub fn retry_limits(steps: u64, retries: u16, batch: u32) -> (out: Option<(u64, u64)>)
+    ensures
+        out == (if steps * (retries + 1) > u64::MAX || steps * (retries + 1) * batch > u64::MAX {
+            None
+        } else {
+            Some(((steps * (retries + 1)) as u64, (steps * (retries + 1) * batch) as u64))
+        }),
+{
+    retry_envelope::limits(steps, retry_envelope::factor(retries), batch)
+}
 
 /// The limits that a workflow budget takes from its contract: every slot is
 /// counted, and the run time is exactly the longest that the default policy
