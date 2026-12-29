@@ -488,3 +488,16 @@ fn journaled_failure_retains_reservation_until_retry_and_reopen() -> TestResult 
     assert_eq!(reopened.events_for_run_full(RunId::new(900))?, rows);
     Ok(())
 }
+
+impl JournalWriterQueue {
+    pub(crate) fn corrupt_pending_admission_seq(&self) -> TestResult {
+        let mut state = self.state.lock().map_err(|_| "queue lock poisoned")?;
+        let row = state.pending.front_mut().ok_or("expected pending row")?;
+        let JournalEvent::RunAdmissionBudget { seq, .. } = &mut row.event else {
+            return Err("expected pending admission".into());
+        };
+        assert_eq!(*seq, EventSeq::new(u64::MAX - 1));
+        *seq = EventSeq::new(u64::MAX);
+        Ok(())
+    }
+}
