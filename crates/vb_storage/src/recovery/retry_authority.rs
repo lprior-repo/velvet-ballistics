@@ -21,6 +21,7 @@ fn identity(
         capacity: ticket.capacity,
         sequence: ticket.seq.get(),
         key: ticket.idempotency_key,
+        fence: ticket.fencing_token,
         input: input.get(),
         output: output.get(),
     }

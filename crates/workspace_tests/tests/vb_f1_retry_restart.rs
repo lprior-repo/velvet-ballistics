@@ -248,3 +248,6 @@ mod older_keys;
 
 #[path = "vb_f1_retry/older_plans.rs"]
 mod older_plans;
+
+#[path = "vb_f1_retry/fence_parity.rs"]
+mod fence_parity;
