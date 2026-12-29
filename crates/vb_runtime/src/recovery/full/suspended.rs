@@ -1,3 +1,5 @@
+mod recovery_suspension_range;
+
 use vb_core::ids::StepIdx;
 use vb_core::{CompiledNodeKind, CompiledWorkflow};
 use vb_storage::recovery::{RecoveredStepState, RecoveryFrameSeed};
@@ -95,18 +97,14 @@ pub(super) fn recoverable_open_wait_event_boundary(
 ) -> Option<RecoveredOpenWaitEvent> {
     let step = seed.pc;
     let entry = seed.steps.iter().find(|entry| entry.step == step)?;
-    if !matches!(
-        entry.state,
-        RecoveredStepState::Running | RecoveredStepState::Waiting
-    ) || !untimed_wait_node(workflow, step)
-    {
-        return None;
-    }
-    if rows.wait(step).is_some() {
-        return None;
-    }
-    rows.has_started(step)
-        .then_some(RecoveredOpenWaitEvent::new(step))
+    recovery_suspension_range::open_event(
+        entry.state == RecoveredStepState::Running,
+        entry.state == RecoveredStepState::Waiting,
+        untimed_wait_node(workflow, step),
+        rows.wait(step).is_some(),
+        rows.has_started(step),
+    )
+    .then_some(RecoveredOpenWaitEvent::new(step))
 }
 
 fn untimed_wait_node(workflow: &CompiledWorkflow, step: StepIdx) -> bool {
@@ -147,21 +145,19 @@ fn recoverable_waiting_timer(
     step: StepIdx,
     rows: &SuspensionRows,
 ) -> Option<RecoveredTimerSuspension> {
-    if seed.pc != step {
-        return None;
-    }
     let node = workflow.node(step)?;
-    match node.kind {
-        CompiledNodeKind::WaitUntil { .. } => {}
-        CompiledNodeKind::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_some() => {}
-        _ => return None,
-    }
-    node.routing.next.step()?;
     let (boundary_seq, _) = rows.wait(step)?;
-    if !seq_in_seed_range(seed, boundary_seq) {
-        return None;
-    }
-    Some(timer_suspension(step, rows, boundary_seq))
+    let timed_event = matches!(node.kind, CompiledNodeKind::WaitEvent { timeout_slot, .. }
+        if timeout_slot.slot().is_some());
+    recovery_suspension_range::timer(
+        seed.pc.get(),
+        step.get(),
+        matches!(node.kind, CompiledNodeKind::WaitUntil { .. }),
+        timed_event,
+        node.routing.next.step().is_some(),
+        seq_in_seed_range(seed, boundary_seq),
+    )
+    .then(|| timer_suspension(step, rows, boundary_seq))
 }
 
 fn timer_suspension(
@@ -173,5 +169,12 @@ fn timer_suspension(
 }
 
 fn seq_in_seed_range(seed: &RecoveryFrameSeed, seq: vb_storage::EventSeq) -> bool {
-    seq >= seed.summary.first_seq && seq <= seed.summary.last_seq
+    recovery_suspension_range::contains(
+        seed.summary.first_seq.get(),
+        seq.get(),
+        seed.summary.last_seq.get(),
+    )
 }
+
+#[cfg(test)]
+mod suspension_controls;
