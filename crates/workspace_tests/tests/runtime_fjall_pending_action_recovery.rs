@@ -2217,6 +2217,28 @@ fn pending_output_replays_tlc_recovery() -> Result<(), Box<dyn std::error::Error
 }
 
 fn replay_pending_output(corrupt: bool) -> Result<(), Box<dyn std::error::Error>> {
+    check_pending_schedule(corrupt, false, corrupt.then_some("pending_actions"))
+}
+
+#[test]
+fn pending_action_abi_mismatch_precedes_wrong_output() -> Result<(), Box<dyn std::error::Error>> {
+    let cases = [
+        (false, false, None),
+        (true, false, Some("pending_actions")),
+        (false, true, Some("action_abi_digest_mismatch")),
+        (true, true, Some("action_abi_digest_mismatch")),
+    ];
+    for (wrong_output, wrong_abi, refusal) in cases {
+        check_pending_schedule(wrong_output, wrong_abi, refusal)?;
+    }
+    Ok(())
+}
+
+fn check_pending_schedule(
+    wrong_output: bool,
+    wrong_abi: bool,
+    refusal: Option<&str>,
+) -> Result<(), Box<dyn std::error::Error>> {
     use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
     let run = RunId::new(7_715);
     let action = ActionId::new(0);
@@ -2229,6 +2251,9 @@ fn replay_pending_output(corrupt: bool) -> Result<(), Box<dyn std::error::Error>
     let artifact =
         submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Strict, &contracts)?;
     let abi = accepted_artifact_action_abi_digest(&artifact, action)?;
+    let other = WorkflowDigest::from_bytes([0x72; 32]);
+    ensure!(abi != other && abi.as_bytes() != [0; 32])?;
+    let scheduled_abi = if wrong_abi { other } else { abi };
     append_current_admission(
         &journal,
         run,
@@ -2238,9 +2263,9 @@ fn replay_pending_output(corrupt: bool) -> Result<(), Box<dyn std::error::Error>
         RuntimePolicy::Strict,
         Box::from([(SlotIdx::ZERO, input)]),
     )?;
-    let mut rows = pending_action_rows(run, ticket, abi, input)?;
-    if corrupt {
-        // Keep authority, ABI and input intact; only the output disagrees with Do.
+    let mut rows = pending_action_rows(run, ticket, scheduled_abi, input)?;
+    if wrong_output {
+        // Change the output independently of the scheduled ABI.
         let Some(JournalEvent::ActionScheduledTicket { input, output, .. }) = rows.last_mut()
         else {
             return Err("missing pending schedule".into());
@@ -2274,9 +2299,9 @@ fn replay_pending_output(corrupt: bool) -> Result<(), Box<dyn std::error::Error>
         Ok(())
     };
     let product = runtime.recover_product(run);
-    if corrupt {
+    if let Some(reason) = refusal {
         let refusal = RuntimeError::RecoveryCannotResume {
-            reason: "pending_actions".into(),
+            reason: reason.into(),
         };
         try_assert_eq!(product, Err(refusal.clone()))?;
         unchanged()?;
@@ -2286,6 +2311,17 @@ fn replay_pending_output(corrupt: bool) -> Result<(), Box<dyn std::error::Error>
             return Err("valid schedule refused".into());
         };
         try_assert_eq!(live.pending_action_ticket(), Some(ticket))?;
+        unchanged()?;
+        runtime.recover_and_resume(run)?;
+        try_assert_eq!(journal.events_for_run_full(run)?, before)?;
+        let mut runtime = runtime;
+        runtime.tick_all()?;
+        try_assert_eq!(
+            runtime.lookup_pending_action_ticket(run, u64::from(ticket.step.get())),
+            Some(ticket)
+        )?;
+        try_assert_eq!(journal.events_for_run_full(run)?, before)?;
+        return Ok(());
     }
     unchanged()
 }
