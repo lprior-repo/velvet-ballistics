@@ -27,7 +27,8 @@ pub enum LifecycleCommand {
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (match cmd {
         LifecycleCommand::Cancel => matches!(state, LifecycleState::Active | LifecycleState::WaitingAnswer),
-        LifecycleCommand::Resume | LifecycleCommand::Answer => matches!(state, LifecycleState::WaitingAnswer),
+        LifecycleCommand::Resume => matches!(state, LifecycleState::Active),
+        LifecycleCommand::Answer => matches!(state, LifecycleState::WaitingAnswer),
         LifecycleCommand::Retry => matches!(state, LifecycleState::Failed),
     }),
 ))]
@@ -37,7 +38,7 @@ pub(super) const fn permits(state: LifecycleState, cmd: LifecycleCommand) -> boo
         (LifecycleState::Active, LifecycleCommand::Cancel)
             | (
                 LifecycleState::WaitingAnswer,
-                LifecycleCommand::Cancel | LifecycleCommand::Resume | LifecycleCommand::Answer
+                LifecycleCommand::Cancel | LifecycleCommand::Answer
             )
             | (LifecycleState::Failed, LifecycleCommand::Retry)
     )

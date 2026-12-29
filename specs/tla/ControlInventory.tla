@@ -5,7 +5,7 @@ S == INSTANCE StepState WITH StepId <- {0}, step_state <- [i \in {0} |-> "Pendin
 Life == {"Pending", "Active", "WaitingAnswer", "Completed", "Cancelled", "Failed"}
 Commands == {"Cancel", "Resume", "Retry", "Answer"}
 Allowed(s,c) == \/ s = "Active" /\ c = "Cancel"
-                \/ s = "WaitingAnswer" /\ c \in {"Cancel", "Resume", "Answer"}
+                \/ s = "WaitingAnswer" /\ c \in {"Cancel", "Answer"}
                 \/ s = "Failed" /\ c = "Retry"
 Owners == {"Missing", "Installed", "CheckedOut", "Terminal"}
 Stored == {"Initial", "Running", "Resumable", "Resuming"}
