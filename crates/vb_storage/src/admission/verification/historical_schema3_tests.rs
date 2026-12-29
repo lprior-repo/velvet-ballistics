@@ -301,3 +301,48 @@ fn historical_provenance_still_runs_current_action_contract_validation() -> Test
     }
     Ok(())
 }
+
+#[test]
+fn retained_postcard_rules_cannot_authorize_substituted_ir_or_owner() -> TestResult {
+    let original: AcceptedArtifact =
+        postcard::from_bytes(include_bytes!("tests/b69c7ec1f-valid.postcard"))?;
+    let nop: AcceptedArtifact =
+        postcard::from_bytes(include_bytes!("tests/b69c7ec1f-nop.postcard"))?;
+    check_assert_eq!(
+        verify_accepted_artifact_for_policy(&original, RuntimePolicy::Strict)?,
+        fixture::minimal_workflow()?
+    );
+    let ArtifactEvidence::Verified(held) = &original.verification.evidence else {
+        return Err("missing retained proof".into());
+    };
+    check_assert_ne!(held.verifier_digest, verifier_digest());
+    check_assert_eq!(held.workflow_digest, original.source_digest);
+    check_assert_eq!(held.payload_digest, digest(&original.ir));
+
+    // Keep the original proof and repair both envelope checksums after each edit.
+    // A different, independently valid workflow must not inherit the retained proof.
+    let other =
+        prepare_compiled_artifact(&fixture::constant_workflow(43)?, RuntimePolicy::Strict, &[])?;
+    check_assert_ne!(other.source_digest, original.source_digest);
+    check_assert_ne!(other.ir, original.ir);
+    let mut foreign = original.clone();
+    foreign.source_digest = other.source_digest;
+    assert_malformed_after_rehash(&mut foreign)?;
+    let mut substituted = original.clone();
+    substituted.ir = other.ir;
+    substituted.source_digest = other.source_digest;
+    assert_malformed_after_rehash(&mut substituted)?;
+
+    // A genuine pre-finishability instruction stream must fail reconstruction,
+    // not merely trip a stale outer checksum or the later proof comparison.
+    let mut invalid = original;
+    invalid.ir = nop.ir;
+    bind_artifact_digest(&mut invalid)?;
+    check_assert_eq!(accepted_artifact_digest(&invalid)?, invalid.digest);
+    check_assert_eq!(invalid.verification.digest, invalid.digest);
+    check_condition!(
+        matches!(verify_accepted_artifact_for_policy(&invalid, RuntimePolicy::Strict),
+        Err(JournalError::WorkflowReconstruction(vb_core::WorkflowError::UnfinishableNode { step })) if step == vb_core::StepIdx::new(1))
+    );
+    Ok(())
+}
