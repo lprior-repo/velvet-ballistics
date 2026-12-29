@@ -92,7 +92,7 @@ fn a_new_run_has_events_after_the_ring_filled_up() -> Check {
         let finished = IpcTraceEventKind::RunFinished {
             run: RunId::new(run),
         };
-        assert_eq!(
+        check_assert_eq!(
             events.last().map(|event| &event.kind),
             Some(&finished),
             "run {run}"
@@ -110,11 +110,11 @@ fn an_event_keeps_its_number_while_older_ones_leave() -> Check {
     daemon.finish(3)?;
     daemon.finish(4)?;
     let after = daemon.events(2, 0)?;
-    assert!(!after.is_empty(), "history holds {HISTORY} events");
-    assert!(before.ends_with(&after), "{before:?} then {after:?}");
+    check_condition!(!after.is_empty(), "history holds {HISTORY} events");
+    check_condition!(before.ends_with(&after), "{before:?} then {after:?}");
     let last = after.last().ok_or("last event")?.sequence;
-    assert_eq!(daemon.events(2, last)?.len(), 1);
-    assert_eq!(daemon.events(2, last + 1)?, []);
+    check_assert_eq!(daemon.events(2, last)?.len(), 1);
+    check_assert_eq!(daemon.events(2, last + 1)?, []);
     Ok(())
 }
 
@@ -128,9 +128,9 @@ fn socket_queries_keep_legacy_events_and_report_overflow() -> Check {
         daemon.finish(run)?;
     }
     let dropped = daemon.0.trace_dropped();
-    assert!(dropped > 0);
+    check_condition!(dropped > 0);
     let events = daemon.events(20, 0)?;
-    assert!(!events.is_empty());
+    check_condition!(!events.is_empty());
     let path = crate::tests::temp_socket_path("query_golden");
     let mut server = super::IpcServer::bind(&path)?;
     let mut peer = UnixStream::connect(&path)?;
@@ -145,7 +145,7 @@ fn socket_queries_keep_legacy_events_and_report_overflow() -> Check {
     }
     let mut reply = [0; 26];
     peer.read_exact(&mut reply)?;
-    assert_eq!(
+    check_assert_eq!(
         reply,
         [
             84, 76, 66, 86, 1, 0, 5, 0, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 4, 0
@@ -164,8 +164,8 @@ fn socket_queries_keep_legacy_events_and_report_overflow() -> Check {
         server.poll_once(&mut daemon.0, Some(Duration::from_millis(10)))?;
     }
     let (header, response) = client.recv_response(crate::MaxPayloadBytes::DEFAULT)?;
-    assert_eq!(header.correlation, 43);
-    assert_eq!(response, IpcResponse::EventsWithStats { events, dropped });
+    check_assert_eq!(header.correlation, 43);
+    check_assert_eq!(response, IpcResponse::EventsWithStats { events, dropped });
     Ok(())
 }
 
@@ -178,7 +178,7 @@ fn an_accepted_cancel_is_queryable_before_and_after_delivery() -> Check {
         .0
         .admit_compiled_submission(run_id, workflow()?, &[], CapabilitySet::empty(), &[])?;
     let cancel = IpcFrameHeader::new(IpcCommand::CancelRun, 0, u64::MAX, 2);
-    assert_eq!(
+    check_assert_eq!(
         dispatch_command(&cancel, &[2, 27], &mut daemon.0),
         IpcResponse::AcceptedRun { run_id: 27 }
     );
@@ -192,18 +192,18 @@ fn an_accepted_cancel_is_queryable_before_and_after_delivery() -> Check {
         2,
         u32::try_from(payload.len())?,
     );
-    assert_eq!(
+    check_assert_eq!(
         dispatch_command(&query, &payload, &mut daemon.0),
         IpcResponse::CommandOutcome {
             outcome: CommandOutcome::Queued
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         dispatch_command(&cancel, &[2, 27], &mut daemon.0),
         IpcResponse::AcceptedRun { run_id: 27 }
     );
     daemon.0.tick_all()?;
-    assert_eq!(
+    check_assert_eq!(
         dispatch_command(&query, &payload, &mut daemon.0),
         IpcResponse::CommandOutcome {
             outcome: CommandOutcome::Applied
@@ -211,7 +211,7 @@ fn an_accepted_cancel_is_queryable_before_and_after_delivery() -> Check {
     );
     daemon.0.tick_all()?;
     let result = dispatch_command(&query, &payload, &mut daemon.0);
-    assert!(
+    check_condition!(
         matches!(result, IpcResponse::CommandOutcome { outcome: CommandOutcome::Dropped {ref reason} } if !reason.is_empty()),
         "{result:?}"
     );
@@ -227,7 +227,7 @@ fn set_aside_total_is_not_the_waiting_queue_length() -> Check {
         .register_waiting_run(RunId::new(10), "capacity".into())?;
     let header = IpcFrameHeader::new(IpcCommand::ListSetAside, 0, 8, 3);
     let reply = dispatch_command(&header, &[16, 0, 1], &mut daemon.0);
-    assert_eq!(
+    check_assert_eq!(
         postcard::to_allocvec(&reply)?,
         [17, 1, 10, 8, 99, 97, 112, 97, 99, 105, 116, 121, 1, 2, 1]
     );
@@ -244,7 +244,7 @@ fn one_runs_two_acceptances_keep_distinct_correlations() -> Check {
         .admit_compiled_submission(run, workflow()?, &[], CapabilitySet::empty(), &[])?;
     for ticket in [11, 12] {
         let cancel = IpcFrameHeader::new(IpcCommand::CancelRun, 0, ticket, 2);
-        assert_eq!(
+        check_assert_eq!(
             dispatch_command(&cancel, &[2, 9], &mut daemon.0),
             IpcResponse::AcceptedRun { run_id: 9 }
         );
@@ -253,16 +253,16 @@ fn one_runs_two_acceptances_keep_distinct_correlations() -> Check {
     daemon.0.tick_all()?;
     let query = IpcFrameHeader::new(IpcCommand::CommandOutcome, 0, 4, 3);
     let mut lookup = |ticket| dispatch_command(&query, &[17, 9, ticket], &mut daemon.0);
-    assert_eq!(
+    check_assert_eq!(
         lookup(11),
         IpcResponse::CommandOutcome {
             outcome: CommandOutcome::Applied
         }
     );
-    assert!(
+    check_condition!(
         matches!(lookup(12), IpcResponse::CommandOutcome { outcome: CommandOutcome::Dropped { reason } } if !reason.is_empty())
     );
-    assert_eq!(
+    check_assert_eq!(
         lookup(13),
         IpcResponse::CommandOutcome {
             outcome: CommandOutcome::Unknown
@@ -278,14 +278,14 @@ fn real_noop_cancel_acceptances_evict_the_oldest_ticket() -> Check {
     daemon.finish(3)?;
     for ticket in 0..=u64::try_from(vb_runtime::queries::OUTCOME_TABLE_LIMIT)? {
         let cancel = IpcFrameHeader::new(IpcCommand::CancelRun, 0, ticket, 2);
-        assert_eq!(
+        check_assert_eq!(
             dispatch_command(&cancel, &[2, 3], &mut daemon.0),
             IpcResponse::AcceptedRun { run_id: 3 }
         );
     }
     let query = IpcFrameHeader::new(IpcCommand::CommandOutcome, 0, 4, 3);
     for (ticket, outcome) in [(0, CommandOutcome::Unknown), (1, CommandOutcome::Applied)] {
-        assert_eq!(
+        check_assert_eq!(
             dispatch_command(&query, &[17, 3, ticket], &mut daemon.0),
             IpcResponse::CommandOutcome { outcome }
         );
