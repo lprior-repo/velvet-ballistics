@@ -441,7 +441,7 @@ verify_kernel transport_guard vb_runtime/src/primitives/collect.rs vb_runtime/sr
 verify_kernel collect_pages vb_runtime/src/primitives/collect.rs vb_runtime/src/primitives/collect/page_kernel.rs \
     page_kernel::page_end page_kernel::within page_kernel::progresses page_kernel::stable page_kernel::timely collect resume_prefix
 verify_kernel budget_origin vb_runtime/src/recovery/accounting.rs vb_runtime/src/recovery/accounting/origin_kernel.rs \
-    origin_kernel::after_admission origin_kernel::follow origin_kernel::complete read
+    origin_kernel::after_admission origin_kernel::follow origin_kernel::record_metadata origin_kernel::complete read
 verify_kernel open_boundary vb_runtime/src/shard/mod.rs vb_runtime/src/shard/boundary_kernel.rs \
     boundary_kernel::ask_is_open boundary_kernel::ask_timer_fits boundary_kernel::timer_may_fire boundary_kernel::timer_ends_run boundary_kernel::resolves_retry boundary_kernel::needs_timer settle no_question_waits_forever retry a_due_wait_is_resolved an_asked_question_can_be_answered a_retry_wait_ends_once
 verify_kernel run_table vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_table.rs \
@@ -549,7 +549,7 @@ verify_kernel move_kernel vb_runtime/src/shard/types/migration/index_plan.rs \
     move_kernel::may_begin move_kernel::moved move_kernel::is_restored move_kernel::to_give_back move_kernel::place_for move_kernel::holds_depth shift restrict a_move_has_a_place
 verify_kernel prefix_order vb_runtime/src/shard/lifecycle/owned_activation/prefix.rs \
     vb_runtime/src/shard/lifecycle/owned_activation/prefix/order.rs \
-    order::may_stand order::read order::start order::has_origin count row parse
+    order::may_stand order::read order::record order::start order::has_origin count row parse
 verify_kernel grant_route vb_runtime/src/runtime/registered_executor/gate_authority.rs \
     vb_runtime/src/runtime/registered_executor/gate_authority/grant_route.rs \
     grant_route::check_for grant_route::is_only grant_route::waits_after only dispatch waiting_call
