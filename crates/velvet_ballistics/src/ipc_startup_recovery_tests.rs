@@ -616,3 +616,6 @@ mod isolation;
 mod server_startup;
 #[path = "ipc_startup_recovery_tests/settle_rows.rs"]
 mod settle_rows;
+
+#[path = "ipc_startup_recovery_tests/checkpoint_retry.rs"]
+mod checkpoint_retry;
