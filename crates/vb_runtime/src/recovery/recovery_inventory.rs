@@ -6,6 +6,9 @@ use vb_storage::recovery::{RecoveredPendingAction, RecoveredStepEntry, RecoveryC
 
 type Case = Result<(), Box<dyn std::error::Error>>;
 
+#[path = "recovery_inventory/durable.rs"]
+mod durable;
+
 const ROWS: &str = include_str!("../../tests/fixtures/recovery_inventory.hex");
 const REASONS: [&str; 14] = [
     "resumable",
@@ -160,6 +163,7 @@ fn recovery_inventory_replays_every_tlc_boundary_classification() -> Case {
     let cases = ROWS.lines().nth(1).ok_or("missing boundary cases")?;
     check_assert_eq!(cases.len(), 420);
     let mut results = cases.chars();
+    let mut pauses = durable::Pauses::open()?;
     let mut seed = crate::recovery::tests::shape_validation_seed();
     seed.summary.first_seq = EventSeq::new(2);
     seed.summary.last_seq = EventSeq::new(4);
@@ -185,6 +189,9 @@ fn recovery_inventory_replays_every_tlc_boundary_classification() -> Case {
                             .and_then(|c| c.to_digit(16))
                             .ok_or("invalid boundary result")?;
                         let refusal = classify_full_recovery_resume(&seed, b, &[], None);
+                        if step == StepIdx::ZERO && seq == 3 {
+                            pauses.compare(kind, state, has_ticket, expected)?;
+                        }
                         let actual = u32::from(refusal.pending_actions)
                             | (u32::from(refusal.pending_asks) << 1)
                             | (u32::from(refusal.pending_timers) << 2);
@@ -199,6 +206,7 @@ fn recovery_inventory_replays_every_tlc_boundary_classification() -> Case {
         }
     }
     check_condition!(results.next().is_none());
+    check_assert_eq!(pauses.compared, 4);
     Ok(())
 }
 
