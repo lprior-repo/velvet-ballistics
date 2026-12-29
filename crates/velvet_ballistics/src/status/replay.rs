@@ -23,6 +23,7 @@ pub fn replay_explain(journal: &FjallJournal) -> Result<ReplayTimeline, StatusEr
                     reason: format!("failed to read events for run {:?}: {}", header.run, e),
                 })?;
 
+        let events = vb_storage::recovery::current_attempt_events(&events);
         let timeline = build_run_timeline(header.run, &events);
         runs.push(timeline);
     }
@@ -51,6 +52,7 @@ pub fn replay_explain_for_run(
             reason: format!("failed to read events for run {:?}: {}", run, e),
         })?;
 
+    let events = vb_storage::recovery::current_attempt_events(&events);
     Ok(build_run_timeline(header.run, &events))
 }
 

@@ -149,7 +149,7 @@ pub(crate) fn classify_full_recovery_resume(
 /// the attempt that a checkpoint would start are counted on their own.
 #[must_use]
 pub fn current_run_attempt(events: &[vb_storage::JournalEvent]) -> u16 {
-    read(RunEnding::default(), events).attempt()
+    vb_storage::recovery::run_attempt(events)
 }
 
 #[must_use]

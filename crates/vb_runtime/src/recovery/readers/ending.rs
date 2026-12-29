@@ -19,10 +19,6 @@ impl Default for RunEnding {
 }
 
 impl RunEnding {
-    pub(crate) const fn attempt(self) -> u16 {
-        self.0.attempt
-    }
-
     pub(crate) const fn is_over(self) -> bool {
         ending_kernel::is_over(self.0)
     }
