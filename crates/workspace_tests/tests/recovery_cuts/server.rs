@@ -163,7 +163,7 @@ impl Server {
         let db = FjallJournal::open(dir.path(), None)?;
         match &plan.submission {
             Some(submission) => {
-                let _stored = db.commit_run_submission(submission, RuntimePolicy::Strict)?;
+                db.commit_run_submission(submission, RuntimePolicy::Strict)?;
             }
             None => {
                 let _artifact = vb_storage::submit_artifact_with_contracts(

@@ -284,3 +284,29 @@ mod support {
 mod invocations;
 #[path = "redrive_cuts/operator.rs"]
 mod operator;
+
+/// Start with only admission on disk. A second crash after the redrive must
+/// retain the new epoch and its entire budget, never a timer or a stale ticket.
+#[test]
+fn immediate_redrive_survives_admission_and_reissue_cuts() -> TestResult {
+    let plan = Arc::new(Plan::new("line-Now-all")?);
+    let (mut server, recovered) = Server::admits(&plan)?.dies()?;
+    recovered?;
+    server.apply("go", 1)?;
+    let old = server.ticket().ok_or("initial action")?;
+    server.apply("give-up", 1)?;
+    let (next, recovered) = server.dies_behind_first_batch("retry", 1)?;
+    recovered?;
+    let ticket = next.ticket().ok_or("reissued action")?;
+    assert_eq!(
+        (ticket.run_attempt, ticket.attempt, ticket.capacity),
+        (2, 1, 2)
+    );
+    assert_ne!(old.idempotency_key, ticket.idempotency_key);
+    assert_eq!(server.whole(true)?, next.whole(true)?);
+    assert_eq!(next.deadline(), None);
+    for damage in ["lose", "late"] {
+        assert!(next.refuses_damage(damage)?, "{damage}");
+    }
+    Ok(())
+}
