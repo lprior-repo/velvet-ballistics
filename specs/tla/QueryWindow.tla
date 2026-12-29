@@ -1,9 +1,9 @@
 ----------------------------- MODULE QueryWindow -----------------------------
 EXTENDS Naturals, Sequences, TLC
-\* All interleavings of three bounded workloads. Slots represent blocks of
-\* identical outcome records. Keys 1..3 represent (1,1), (1,2), (2,1).
+\* All interleavings of three bounded workloads. Two distinct keys fit.
+\* Updates retain FIFO age. Keys 1..3 represent (1,1), (1,2), (2,1).
 \* Values 0..3: unknown, queued, applied, dropped for ownership.
-Writes == << <<2,1>>, <<1,1>>, <<1,2>>, <<3,1>>, <<2,3>>, <<3,2>> >>
+Writes == << <<1,1>>, <<2,1>>, <<1,2>>, <<3,1>>, <<2,3>>, <<3,2>> >>
 \* Run, reason. Zero releases the run. A refresh moves it to the back.
 Holds == << <<3,1>>, <<2,1>>, <<3,2>>, <<4,1>>, <<3,0>>, <<4,0>> >>
 VARIABLES t, table, e, pending, lost, history, s, held
@@ -14,8 +14,12 @@ Init == /\ t = 0 /\ table = <<>>
         /\ e = 0 /\ pending = 0 /\ lost = 0 /\ history = <<>>
         /\ s = 0 /\ held = <<>>
 Put(q,x) == Append(IF Len(q) = 2 THEN Tail(q) ELSE q,x)
+Upsert(q,x) ==
+    IF \E i \in DOMAIN q : q[i][1] = x[1]
+    THEN [i \in DOMAIN q |-> IF q[i][1] = x[1] THEN x ELSE q[i]]
+    ELSE Put(q,x)
 Record == /\ t < Len(Writes)
-          /\ t' = t+1 /\ table' = Put(table,Writes[t+1])
+          /\ t' = t+1 /\ table' = Upsert(table,Writes[t+1])
           /\ UNCHANGED <<Events,Aside>>
 Emit == /\ e < 5 /\ e # 3
         /\ e' = e+1
@@ -35,14 +39,16 @@ Next == Record \/ Emit \/ Drain \/ Update \/
 Lookup(k) == LET hits == SelectSeq(table,LAMBDA x: x[1] = k)
              IN IF hits = <<>> THEN 0 ELSE hits[Len(hits)][2]
 TicketSafety == /\ Len(table) <= 2
-                /\ (t = 3 => Lookup(1) = 2 /\ Lookup(2) = 0)
+                /\ (t = 3 => Lookup(1) = 2 /\ Lookup(2) = 1)
+                /\ (t = 4 => Lookup(1) = 0 /\ Lookup(2) = 1)
                 /\ (t = 5 => Lookup(1) = 0 /\ Lookup(2) = 3 /\ Lookup(3) = 1)
 LossSafety == /\ lost + pending + (IF e >= 4 THEN 2 ELSE 0) =
                   (IF e >= 4 THEN e-1 ELSE e)
               /\ pending <= 2 /\ Len(history) <= 2
               /\ (e \in 3..4 => history = <<1,2>>)
-Page == SelectSeq(held,LAMBDA x: x[1] >= 2)
+Page == SortSeq(SelectSeq(held,LAMBDA x: x[1] >= 2),LAMBDA a,b: a[1] < b[1])
 PageSafety == /\ Len(held) <= 2
+              /\ (s = 2 => Head(Page)[1] = 2)
               /\ (s = 3 => held = << <<2,1>>, <<3,2>> >>)
               /\ (s = 4 => held = << <<3,2>>, <<4,1>> >>)
               /\ (s = 6 => held = <<>>)
