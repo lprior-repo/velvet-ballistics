@@ -782,3 +782,30 @@ fn checkpoint_identity_rejects_wrapped_dimensions_and_reports_first_mismatch()
     prop_assert_eq!(validate(&image), Err(Error::UnsupportedVersion));
     Ok(())
 }
+
+#[test]
+fn checkpoint_rejects_foreign_admission_before_artifact_mismatch()
+-> proptest::test_runner::TestCaseResult {
+    use RunCheckpointV1Error::{AdmissionRunMismatch, ArtifactIdentityMismatch};
+    use proptest::{prop_assert_eq, test_runner::TestCaseError};
+
+    let fixture = make_bound_checkpoint_fixture().map_err(TestCaseError::fail)?;
+    let mut image = fixture.checkpoint;
+    let wrong = WorkflowDigest::from_bytes([0x42; 32]);
+    let foreign = RunId::new(u64::MAX);
+    for (run, digest, error) in [
+        (foreign, fixture.artifact_digest, AdmissionRunMismatch),
+        (foreign, wrong, AdmissionRunMismatch),
+        (image.run_id, wrong, ArtifactIdentityMismatch),
+    ] {
+        image.admission = Some(RunAdmission::new(
+            digest,
+            run,
+            CapabilitySet::empty(),
+            RuntimePolicy::Strict,
+        ));
+        let result = image.validate_against(&fixture.workflow, fixture.artifact_digest, &[]);
+        prop_assert_eq!(result, Err(error));
+    }
+    Ok(())
+}
