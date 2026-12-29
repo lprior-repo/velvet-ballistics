@@ -155,8 +155,14 @@ fn toolchain_and_cargo_changes_mark_the_campaign_dirty() -> std::io::Result<()> 
             ["status", ..] => Some(String::new()),
             _ => None,
         });
-        assert!(end.ends_with("-dirty"), "{path}: {end}");
-        assert!(completion_line(true, "abc", &end, true, 1).is_err());
+        if !end.ends_with("-dirty") {
+            return Err(std::io::Error::other(format!("{path}: {end}")));
+        }
+        if completion_line(true, "abc", &end, true, 1).is_ok() {
+            return Err(std::io::Error::other(format!(
+                "{path}: accepted dirty completion"
+            )));
+        }
     }
     Ok(())
 }
@@ -175,18 +181,36 @@ fn same_status_cannot_hide_changed_sources() -> std::io::Result<()> {
         };
         std::fs::write(&path, b"first\0second")?;
         let before = snapshot();
-        assert!(release_gate(true, &before, false).is_err());
-        assert_eq!(
-            completion_line(true, &before, &snapshot(), true, 9),
-            Ok(format!(
+        if release_gate(true, &before, false).is_ok() {
+            return Err(std::io::Error::other(format!(
+                "{status}: accepted dirty release"
+            )));
+        }
+        let line = completion_line(true, &before, &snapshot(), true, 9);
+        if line
+            != Ok(format!(
                 "DST complete, 9 distinct passing tests{UNCLEAN_SUFFIX}"
             ))
-        );
+        {
+            return Err(std::io::Error::other(format!(
+                "{status}: unexpected completion {line:?}"
+            )));
+        }
         std::fs::write(&path, b"second\0first")?;
         let after = snapshot();
-        assert!(after.ends_with("-dirty"));
-        assert!(completion_line(true, &before, &after, true, 9).is_err());
-        assert!(require_same_revision(&before, &after).is_err());
+        if !after.ends_with("-dirty") {
+            return Err(std::io::Error::other(format!("{status}: {after}")));
+        }
+        if completion_line(true, &before, &after, true, 9).is_ok() {
+            return Err(std::io::Error::other(format!(
+                "{status}: accepted changed completion"
+            )));
+        }
+        if require_same_revision(&before, &after).is_ok() {
+            return Err(std::io::Error::other(format!(
+                "{status}: accepted changed revision"
+            )));
+        }
     }
     Ok(())
 }

@@ -10,12 +10,12 @@ fn binding(source_id: &str) -> Binding {
     }
 }
 
-fn root() -> tempfile::TempDir {
-    let root = tempfile::tempdir().expect("temporary root");
-    let spec = root.path().join("specs/tla/Sample.tla");
-    fs::create_dir_all(spec.parent().expect("model directory")).expect("directory");
+fn root() -> std::io::Result<tempfile::TempDir> {
+    let root = tempfile::tempdir()?;
+    let dir = root.path().join("specs/tla");
+    fs::create_dir_all(&dir)?;
     fs::write(
-        spec,
+        dir.join("Sample.tla"),
         r#"---- MODULE Sample ----
 Init == TRUE
 Step == TRUE
@@ -28,21 +28,30 @@ Next == Progress
 Spec == Init /\ [][Next]_vars
 ====
 "#,
-    )
-    .expect("specification");
-    root
+    )?;
+    Ok(root)
+}
+
+fn require_reason(error: String, expected: &str) -> Result<(), String> {
+    if !error.contains(expected) {
+        return Err(format!("expected {expected:?}, got {error:?}"));
+    }
+    Ok(())
 }
 
 #[test]
-fn bound_action_must_be_reachable_from_next() {
-    let root = root();
-    require_next_action(root.path(), "Sample", "Step").expect("transitively bound action");
+fn bound_action_must_be_reachable_from_next() -> Result<(), Box<dyn std::error::Error>> {
+    let root = root()?;
+    require_next_action(root.path(), "Sample", "Step")?;
     let error = require_next_action(root.path(), "Sample", "Dormant")
-        .expect_err("declared but unreachable operator");
-    assert!(error.contains("not reachable from Next"), "{error}");
+        .err()
+        .ok_or("declared but unreachable operator")?;
+    require_reason(error, "not reachable from Next")?;
     let ghost = require_next_action(root.path(), "Sample", "Ghost")
-        .expect_err("string and comment references are not action edges");
-    assert!(ghost.contains("not reachable from Next"), "{ghost}");
+        .err()
+        .ok_or("string and comment references are not action edges")?;
+    require_reason(ghost, "not reachable from Next")?;
+    Ok(())
 }
 
 #[test]
@@ -54,23 +63,23 @@ fn stable_ids_are_deterministic_and_source_specific() {
 }
 
 #[test]
-fn removing_a_production_transition_binding_fails_closed() {
-    let root = root();
+fn removing_a_production_transition_binding_fails_closed() -> Result<(), Box<dyn std::error::Error>>
+{
+    let root = root()?;
     let production = vec![
         binding("crates/vb_runtime/src/sample.rs::first"),
         binding("crates/vb_runtime/src/sample.rs::second"),
     ];
     let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
-    let complete = registry(root.path(), &production, &actions).expect("registry");
+    let complete = registry(root.path(), &production, &actions)?;
     validate(
         root.path(),
         &production,
         &complete,
         &actions,
         "sample::replays_tlc_edges\n",
-    )
-    .expect("complete binding");
-    let removed = &complete[..1];
+    )?;
+    let removed = complete.get(..1).ok_or("missing first binding")?;
     let error = validate(
         root.path(),
         &production,
@@ -78,23 +87,26 @@ fn removing_a_production_transition_binding_fails_closed() {
         &actions,
         "sample::replays_tlc_edges\n",
     )
-    .expect_err("removed binding must fail");
-    assert!(
-        error.contains("no stable-id/TLA-action/executable-verification binding"),
-        "{error}"
-    );
+    .err()
+    .ok_or("removed binding must fail")?;
+    require_reason(
+        error,
+        "no stable-id/TLA-action/executable-verification binding",
+    )?;
+    Ok(())
 }
 
 #[test]
-fn every_census_model_has_one_and_only_one_action_binding() {
-    let root = root();
+fn every_census_model_has_one_and_only_one_action_binding() -> Result<(), Box<dyn std::error::Error>>
+{
+    let root = root()?;
     let production = vec![binding("crates/vb_runtime/src/sample.rs::transition")];
     let complete = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
     let extra = BTreeMap::from([
         ("Sample".to_owned(), "Progress".to_owned()),
         ("Stale".to_owned(), "Progress".to_owned()),
     ]);
-    let entries = registry(root.path(), &production, &complete).expect("registry");
+    let entries = registry(root.path(), &production, &complete)?;
     validate(
         root.path(),
         &production,
@@ -102,23 +114,27 @@ fn every_census_model_has_one_and_only_one_action_binding() {
         &extra,
         "sample::replays_tlc_edges\n",
     )
-    .expect_err("stale model bindings must fail");
+    .err()
+    .ok_or("stale model bindings must fail")?;
     let missing = BTreeMap::new();
-    assert!(
+    require_reason(
         registry(root.path(), &production, &missing)
-            .expect_err("missing model action binding must fail")
-            .contains("no TLA action binding")
-    );
+            .err()
+            .ok_or("missing model action binding must fail")?,
+        "no TLA action binding",
+    )?;
+    Ok(())
 }
 
 #[test]
-fn census_row_binding_is_part_of_the_transition_identity() {
-    let root = root();
+fn census_row_binding_is_part_of_the_transition_identity() -> Result<(), Box<dyn std::error::Error>>
+{
+    let root = root()?;
     let production = vec![binding("crates/vb_runtime/src/sample.rs::transition")];
     let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
-    let mut entries = registry(root.path(), &production, &actions).expect("registry");
-    entries[0].census_key = "other".to_owned();
-    assert!(
+    let mut entries = registry(root.path(), &production, &actions)?;
+    entries.first_mut().ok_or("missing transition")?.census_key = "other".to_owned();
+    require_reason(
         validate(
             root.path(),
             &production,
@@ -126,19 +142,21 @@ fn census_row_binding_is_part_of_the_transition_identity() {
             &actions,
             "sample::replays_tlc_edges\n",
         )
-        .expect_err("wrong census row must fail")
-        .contains("source belongs to sample")
-    );
+        .err()
+        .ok_or("wrong census row must fail")?,
+        "source belongs to sample",
+    )?;
+    Ok(())
 }
 
 #[test]
-fn action_and_executable_verification_must_exist() {
-    let root = root();
+fn action_and_executable_verification_must_exist() -> Result<(), Box<dyn std::error::Error>> {
+    let root = root()?;
     let production = vec![binding("crates/vb_runtime/src/sample.rs::transition")];
     let actions = BTreeMap::from([("Sample".to_owned(), "Progress".to_owned())]);
-    let mut entries = registry(root.path(), &production, &actions).expect("registry");
-    entries[0].action = "Missing".to_owned();
-    assert!(
+    let mut entries = registry(root.path(), &production, &actions)?;
+    entries.first_mut().ok_or("missing transition")?.action = "Missing".to_owned();
+    require_reason(
         validate(
             root.path(),
             &production,
@@ -146,11 +164,12 @@ fn action_and_executable_verification_must_exist() {
             &actions,
             "sample::replays_tlc_edges\n",
         )
-        .expect_err("missing action")
-        .contains("missing TLA+ action")
-    );
-    entries = registry(root.path(), &production, &actions).expect("registry");
-    assert!(
+        .err()
+        .ok_or("missing action")?,
+        "missing TLA+ action",
+    )?;
+    entries = registry(root.path(), &production, &actions)?;
+    require_reason(
         validate(
             root.path(),
             &production,
@@ -158,7 +177,9 @@ fn action_and_executable_verification_must_exist() {
             &actions,
             "other::test\n",
         )
-        .expect_err("missing executable verification")
-        .contains("no required executable verification")
-    );
+        .err()
+        .ok_or("missing executable verification")?,
+        "no required executable verification",
+    )?;
+    Ok(())
 }
