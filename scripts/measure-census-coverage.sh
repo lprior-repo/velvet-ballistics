@@ -4,9 +4,17 @@
 # ledger instead. Needs the llvm-tools component of the pinned toolchain.
 # Packages can be narrowed for a partial look: CENSUS_PACKAGES="vb_core".
 set -euo pipefail
+# `comm` must compare names using exactly the order used by `sort`.
+export LC_ALL=C
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
+source scripts/census-coverage-run.sh
+if [[ ${1:-} == --write && -n ${CENSUS_PACKAGES:-} ]]; then
+    echo 'a partial measurement cannot be written' >&2
+    exit 1
+fi
+revision=$(git rev-parse HEAD)
 ledger=crates/workspace_tests/src/bin/dst/census_executed.tsv
 packages=${CENSUS_PACKAGES:-vb_core vb_runtime vb_storage vb_ipc vb_http velvet-ballistics}
 tools="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin"
@@ -26,23 +34,44 @@ cut -f1 "$work/claims" | LC_ALL=C sort -u > "$work/replays"
 
 build=()
 for package in $packages; do build+=(-p "$package"); done
-RUSTFLAGS='-Cinstrument-coverage' LLVM_PROFILE_FILE="$work/build-%p.profraw" \
-    CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/census-coverage" \
-    cargo test --locked --no-run --message-format=json "${build[@]}" > "$work/build.json"
-grep -o '"executable":"[^"]*"' "$work/build.json" | cut -d'"' -f4 | LC_ALL=C sort -u > "$work/binaries"
+compile_tests() {
+    RUSTFLAGS='-Cinstrument-coverage' LLVM_PROFILE_FILE="$work/build-%p.profraw" \
+        CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/census-coverage" \
+        cargo test --locked --no-run --message-format=json "$@"
+}
+# Only these integration targets and the product unit tests own selectors.
+# Missing selectors below are fatal, including after any target rename.
+compile_tests "${build[@]}" --lib --bins > "$work/build.json"
+for package in $packages; do
+    case $package in
+        vb_runtime) compile_tests -p vb_runtime --test durable_retry_attempt_resume >> "$work/build.json" ;;
+        vb_storage) compile_tests -p vb_storage --test frame_hydration_model \
+            --test startup_discovery_replay >> "$work/build.json" ;;
+    esac
+done
+if [[ -z ${CENSUS_PACKAGES:-} ]]; then
+    # Four replays live in workspace integration tests, not product crates.
+    compile_tests -p velvet-ballistics-workspace-tests \
+        --test handled_failure_crash_matrix --test recovery_cuts \
+        --test vb_7x0ol_probe_registered_executor >> "$work/build.json"
+fi
+# Cargo also builds the production CLI for integration tests. Its target.test
+# is true, but only profile.test identifies a binary that accepts --list.
+grep -E '"profile":\{[^}]*"test":true[,}]' "$work/build.json" |
+    grep -o '"executable":"[^"]*"' | cut -d'"' -f4 | LC_ALL=C sort -u > "$work/binaries"
 
 : > "$work/hits"
 : > "$work/measured"
 while IFS= read -r binary; do
     LLVM_PROFILE_FILE="$work/list-%p.profraw" "$binary" --list 2>/dev/null |
         sed -n 's/: test$//p' | LC_ALL=C sort -u > "$work/tests"
+    comm -12 "$work/replays" "$work/tests" > "$work/matches"
     while IFS= read -r replay; do
-        rm -f "$work/run.profraw"
-        LLVM_PROFILE_FILE="$work/run.profraw" "$binary" --exact "$replay" --test-threads=1 > "$work/run.log" 2>&1 || {
-            cat "$work/run.log" >&2
-            echo "$replay failed, so it covers nothing" >&2
+        if grep -Fxq "$replay" "$work/measured"; then
+            echo "ambiguous replay: $replay" >&2
             exit 1
-        }
+        fi
+        run_replay "$binary" "$replay"
         "$tools/llvm-profdata" merge -sparse "$work/run.profraw" -o "$work/run.profdata"
         # In lcov, FNDA lines carry counts by name and FN lines carry the start line.
         "$tools/llvm-cov" export -format=lcov -instr-profile="$work/run.profdata" "$binary" |
@@ -55,7 +84,7 @@ while IFS= read -r binary; do
                 /^FNDA:/ { split(substr($0, 6), part, ","); name = part[2]
                     if (part[1] > 0 && (name in line)) print replay, file, line[name] }' >> "$work/hits"
         echo "$replay" >> "$work/measured"
-    done < <(comm -12 "$work/replays" "$work/tests")
+    done < "$work/matches"
 done < "$work/binaries"
 
 LC_ALL=C sort -u "$work/measured" -o "$work/measured"
@@ -68,7 +97,13 @@ awk -v root="$root" -f scripts/census-coverage-rows.awk "$work/claims" "$work/hi
 
 if [[ ${1:-} == --write ]]; then
     [[ -z $missing ]] || { echo 'a partial measurement cannot be written' >&2; exit 1; }
-    { printf 'measured\t%s\n' "$(git rev-parse HEAD)"; cat "$work/rows"; } > "$ledger"
+    [[ -s $work/rows ]] || { echo 'no measured claims' >&2; exit 1; }
+    if [[ $(git rev-parse HEAD) != "$revision" || -n $(git status --porcelain -- crates) ]]; then
+        echo 'source changed during measurement' >&2
+        exit 1
+    fi
+    { printf 'measured\t%s\n' "$revision"; cat "$work/rows"; } > "$work/ledger"
+    mv "$work/ledger" "$ledger"
     exit 0
 fi
 # A claim that the measurement does not show is false. A function that ran and
