@@ -8,9 +8,12 @@ use vb_storage::JournalEvent;
 mod decision_kernel;
 #[path = "immediate_retry/failed_action.rs"]
 mod failed_action;
+#[path = "immediate_retry/input_scope.rs"]
+mod input_scope;
 #[path = "immediate_retry/succession.rs"]
 mod succession;
 use decision_kernel::Decision;
+use input_scope::Remaining;
 use succession::Attempt;
 
 /// Whether the latest action failure that allows a retry at once was decided.
@@ -83,25 +86,22 @@ fn remaining_immediate_retry(
     let Some(node) = workflow.node(failed.step) else {
         return Ok(None);
     };
-    let Some(policy) = node.retry else {
+    let (Some(policy), Some(ticket)) = (node.retry, failed.ticket) else {
         return Ok(None);
     };
-    if policy.delay_ms != 0
-        || !matches!(node.kind, CompiledNodeKind::Do { action, .. } if action == failed.action)
-    {
-        return Ok(None);
-    }
-    let Some(ticket) = matching_schedule(failed) else {
-        return Ok(None);
+    let action = match node.kind {
+        CompiledNodeKind::Do { action, .. } => Some(action.get()),
+        _ => None,
     };
-    if ticket.capacity != policy.max_attempts {
-        return Err(super::attempts::action_capacity_mismatch());
+    let limit = policy.max_attempts;
+    let advances = vb_core::action::retry::can_advance(ticket.attempt, limit);
+    let delay = policy.delay_ms;
+    let failed_id = failed.action.get();
+    match input_scope::immediate_left(delay, action, failed_id, ticket.capacity, limit, advances) {
+        Remaining::None => Ok(None),
+        Remaining::CapacityMismatch => Err(super::attempts::action_capacity_mismatch()),
+        Remaining::Retry => Ok(Some(ticket)),
     }
-    Ok(vb_core::action::retry::can_advance(ticket.attempt, policy.max_attempts).then_some(ticket))
-}
-
-const fn matching_schedule(failed: &FailedAction) -> Option<ActionTicket> {
-    failed.ticket
 }
 
 fn attempt_of(ticket: &ActionTicket) -> Attempt {
@@ -113,6 +113,10 @@ fn attempt_of(ticket: &ActionTicket) -> Attempt {
         attempt: ticket.attempt,
     }
 }
+
+#[cfg(test)]
+#[path = "immediate_retry/tests/input_scope_tests.rs"]
+mod input_scope_tests;
 
 #[cfg(test)]
 mod tests {
@@ -133,7 +137,7 @@ mod tests {
         rows.validate(workflow)
     }
 
-    fn immediate_retry_workflow() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
+    pub(super) fn immediate_retry_workflow() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
         let finish = vb_core::workflow::node(
             StepIdx::new(1),
             CompiledNodeKind::Finish {
@@ -182,7 +186,7 @@ mod tests {
         })
     }
 
-    fn ticket(attempt: u16) -> ActionTicket {
+    pub(super) fn ticket(attempt: u16) -> ActionTicket {
         ActionTicket {
             run: RunId::new(1),
             step: StepIdx::ZERO,
