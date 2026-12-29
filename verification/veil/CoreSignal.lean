@@ -62,6 +62,7 @@ action dispatch (choice : Program) {
         else
           if choice = action_call then
             first := running
+            last := pending
             outcome := awaiting_action
             done := true
           else

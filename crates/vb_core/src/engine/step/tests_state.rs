@@ -1,11 +1,12 @@
 use super::step_once;
 use super::test_support::{
-    ensure_equal, external_input, finish_node, nop_then_finish_workflow, test_frame,
+    do_then_finish_workflow, ensure_equal, external_input, finish_node, nop_then_finish_workflow,
+    test_frame,
 };
 use super::tests_basic::{ask_workflow, wait_workflow};
 use crate::EngineSignal;
 use crate::frame::StepState;
-use crate::ids::{ActionId, SlotIdx, StepIdx, WorkflowDigest};
+use crate::ids::{SlotIdx, StepIdx, WorkflowDigest};
 use crate::value::{ConstValue, SlotValue};
 use crate::value_store::ValueStore;
 use crate::workflow::{CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node};
@@ -56,7 +57,7 @@ fn step_once_error_handler_jumps_to_body() -> Result<(), String> {
 
 #[test]
 fn step_once_awaiting_action_preserves_pc() -> Result<(), String> {
-    let workflow = single_do_workflow("await_action_preserves_pc", [0x55; 32])?;
+    let workflow = do_then_finish_workflow("await_action_preserves_pc", [0x55; 32], 1)?;
     let mut run = test_frame(&workflow)?;
     ensure_equal(run.pc(), StepIdx::new(0))?;
     let mut store = ValueStore::new();
@@ -82,7 +83,7 @@ fn step_once_signal_maps_to_correct_state() -> Result<(), String> {
     ] {
         let workflow = match path {
             "Ask" => ask_workflow("signal_map_awaiting_ask", [0x88; 32])?,
-            "Do" => single_do_workflow("signal_map_awaiting_action", [0x66; 32])?,
+            "Do" => do_then_finish_workflow("signal_map_awaiting_action", [0x66; 32], 1)?,
             "Wait" => wait_workflow("signal_map_awaiting_wait", [0x77; 32])?,
             _ => nop_then_finish_workflow()?,
         };
@@ -97,8 +98,14 @@ fn step_once_signal_maps_to_correct_state() -> Result<(), String> {
             run.write_slot_with_taint(SlotIdx::ZERO, SlotValue::I64(77), taint)
                 .map_err(|e| e.to_string())?;
         }
-        for turn in 0..=workflow.node_count() {
-            let before = (turn == workflow.node_count()).then(|| run.checkpoint_v1());
+        // CoreSignal probes once after suspension or termination.
+        let probe = if path == "Do" {
+            1
+        } else {
+            workflow.node_count()
+        };
+        for turn in 0..=probe {
+            let before = (turn == probe).then(|| run.checkpoint_v1());
             let pc = run.pc().get();
             let signal = match step_once(&workflow, &mut run, &mut store) {
                 Ok(EngineSignal::Continue) => "Continue",
@@ -136,33 +143,4 @@ fn step_once_signal_maps_to_correct_state() -> Result<(), String> {
         }
     }
     ensure_equal(rows.next(), None)
-}
-
-fn single_do_workflow(name: &str, digest: [u8; 32]) -> Result<CompiledWorkflow, String> {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: None,
-        source_metadata: None,
-        input_slots: external_input(),
-        name: Box::<str>::from(name),
-        digest: WorkflowDigest::from_bytes(digest),
-        nodes: vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: ActionId::new(1),
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(0)),
-            None,
-        )]
-        .into_boxed_slice(),
-        expressions: Box::new([]),
-        accessors: Box::new([]),
-        constants: Box::new([]),
-        slot_count: 1,
-        symbols_count: 0,
-        entry: StepIdx::new(0),
-        resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::new([]),
-    })
-    .map_err(|e| e.to_string())
 }

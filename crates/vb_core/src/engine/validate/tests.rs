@@ -107,7 +107,14 @@ fn validate_compiled_workflow_rejects_unreachable_node() {
                 None,
                 None,
             ),
-            node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ]
         .into_boxed_slice(),
         ..valid_parts()

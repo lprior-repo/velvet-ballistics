@@ -223,15 +223,25 @@ mod tests {
             }]),
             name: Box::<str>::from("do_suspend"),
             digest: WorkflowDigest::from_bytes([0xDD; 32]),
-            nodes: vec![node(
-                StepIdx::new(0),
-                CompiledNodeKind::Do {
-                    action: crate::ids::ActionId::new(1),
-                    input: SlotIdx::new(0),
-                },
-                Some(SlotIdx::new(0)),
-                None,
-            )]
+            nodes: vec![
+                node(
+                    StepIdx::new(0),
+                    CompiledNodeKind::Do {
+                        action: crate::ids::ActionId::new(1),
+                        input: SlotIdx::new(0),
+                    },
+                    Some(SlotIdx::new(0)),
+                    Some(StepIdx::new(1)),
+                ),
+                node(
+                    StepIdx::new(1),
+                    CompiledNodeKind::Finish {
+                        result: SlotIdx::ZERO,
+                    },
+                    None,
+                    None,
+                ),
+            ]
             .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),

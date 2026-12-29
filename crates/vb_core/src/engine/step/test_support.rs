@@ -142,31 +142,6 @@ pub(super) fn failure_payload(
     })
 }
 
-pub(super) fn single_do_workflow(
-    name: &str,
-    digest: [u8; 32],
-    slot_count: u16,
-) -> Result<CompiledWorkflow, String> {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
-        semantic_source_identity: None,
-        source_metadata: None,
-        input_slots: external_input(),
-        name: Box::<str>::from(name),
-        digest: WorkflowDigest::from_bytes(digest),
-        nodes: vec![do_node(StepIdx::new(0), ActionId::new(1), None, None, None)]
-            .into_boxed_slice(),
-        expressions: Box::new([]),
-        accessors: Box::new([]),
-        constants: Box::new([]),
-        slot_count,
-        symbols_count: 0,
-        entry: StepIdx::new(0),
-        resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::new([]),
-    })
-    .map_err(|e| e.to_string())
-}
-
 pub(super) fn do_then_finish_workflow(
     name: &str,
     digest: [u8; 32],
