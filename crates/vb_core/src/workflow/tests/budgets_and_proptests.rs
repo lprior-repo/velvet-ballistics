@@ -194,7 +194,7 @@ fn validate_budget_maps_every_budget_error_variant_to_exact_detail() -> Result<(
 
 #[test]
 fn workflow_budget_validation_reports_total_steps_detail() -> Result<(), String> {
-    assert_workflow_budget_detail(total_steps_budget_parts(), BudgetDimension::TotalSteps)
+    assert_workflow_budget_detail(total_steps_budget_parts()?, BudgetDimension::TotalSteps)
 }
 
 #[test]
@@ -204,7 +204,7 @@ fn workflow_budget_validation_reports_fanout_detail() -> Result<(), String> {
 
 #[test]
 fn workflow_budget_validation_reports_nesting_depth_detail() -> Result<(), String> {
-    assert_workflow_budget_detail(nesting_depth_budget_parts(), BudgetDimension::NestingDepth)
+    assert_workflow_budget_detail(nesting_depth_budget_parts()?, BudgetDimension::NestingDepth)
 }
 
 #[test]
@@ -301,10 +301,10 @@ fn finish_node(index: u16) -> CompiledNode {
     )
 }
 
-fn total_steps_budget_parts() -> WorkflowParts {
-    let mut parts = loop_budget_parts(1, 1_000_001);
+fn total_steps_budget_parts() -> Result<WorkflowParts, String> {
+    let mut parts = loop_budget_parts(1, 1_000_001)?;
     parts.resource_contract.max_collect_items = 1_000_001;
-    parts
+    Ok(parts)
 }
 
 fn fanout_budget_parts() -> WorkflowParts {
@@ -326,7 +326,7 @@ fn fanout_budget_parts() -> WorkflowParts {
     parts
 }
 
-fn nesting_depth_budget_parts() -> WorkflowParts {
+fn nesting_depth_budget_parts() -> Result<WorkflowParts, String> {
     loop_budget_parts(9, 1)
 }
 
@@ -358,20 +358,25 @@ fn fanout_branches() -> Box<[SlotBranch]> {
 
 // Each loop owns a cursor and item slot. Its done edge reaches the
 // enclosing control, or the terminal for the outermost loop.
-fn loop_budget_parts(depth: u16, limit: u32) -> WorkflowParts {
-    let last = depth * 2 + 1;
+fn loop_budget_parts(depth: u16, limit: u32) -> Result<WorkflowParts, String> {
+    let last = depth
+        .checked_mul(2)
+        .and_then(|n| n.checked_add(1))
+        .ok_or("loop terminal overflow")?;
+    let steps = last.checked_add(1).ok_or("loop step count overflow")?;
+    let first_control = depth.checked_add(1).ok_or("loop control overflow")?;
     let mut nodes = Vec::new();
-    for start in 0..depth {
+    for (start, body) in (0..depth).zip(1..=depth) {
         nodes.push(crate::workflow::node(
             StepIdx::new(start),
             CompiledNodeKind::ForEachStart {
                 input: SlotIdx::new(0),
-                item_slot: SlotIdx::new(depth + start + 1),
+                item_slot: SlotIdx::new(depth.checked_add(body).ok_or("loop item overflow")?),
                 limit: limit.into(),
-                body: StepIdx::new(start + 1),
-                done: StepIdx::new(last - start),
+                body: StepIdx::new(body),
+                done: StepIdx::new(last.checked_sub(start).ok_or("loop exit underflow")?),
             },
-            Some(SlotIdx::new(start + 1)),
+            Some(SlotIdx::new(body)),
             None,
         ));
     }
@@ -379,26 +384,32 @@ fn loop_budget_parts(depth: u16, limit: u32) -> WorkflowParts {
         StepIdx::new(depth),
         CompiledNodeKind::Nop,
         None,
-        Some(StepIdx::new(depth + 1)),
+        Some(StepIdx::new(first_control)),
     ));
-    append_loop_controls(&mut nodes, depth, last);
+    append_loop_controls(&mut nodes, depth, last)?;
     nodes.push(finish_node(last));
-    let mut parts = budget_parts(nodes, last, budget_contract(last + 1, last));
+    let mut parts = budget_parts(nodes, last, budget_contract(steps, last));
     parts.input_slots = external_input(InputSlotKind::List);
-    parts
+    Ok(parts)
 }
 
-fn append_loop_controls(nodes: &mut Vec<CompiledNode>, depth: u16, last: u16) {
-    for start in (0..depth).rev() {
+fn append_loop_controls(
+    nodes: &mut Vec<CompiledNode>,
+    depth: u16,
+    last: u16,
+) -> Result<(), String> {
+    for body in (1..=depth).rev() {
+        let control = last.checked_sub(body).ok_or("loop control underflow")?;
         nodes.push(budget_node(
-            last - start - 1,
+            control,
             CompiledNodeKind::ForEachNext {
-                iterator_slot: SlotIdx::new(start + 1),
-                body: StepIdx::new(start + 1),
-                done: StepIdx::new(last - start),
+                iterator_slot: SlotIdx::new(body),
+                body: StepIdx::new(body),
+                done: StepIdx::new(control.checked_add(1).ok_or("loop exit overflow")?),
             },
         ));
     }
+    Ok(())
 }
 
 fn budget_contract(max_steps: u16, max_slots: u16) -> ResourceContract {

@@ -188,7 +188,9 @@ impl Plan {
     }
 
     fn hurt(&mut self, damage: &Damage) {
-        let count = self.nodes.len().max(1);
+        let Some(count) = std::num::NonZeroUsize::new(self.nodes.len()) else {
+            return;
+        };
         let other = self.nodes.get(usize::from(damage.step) % count).cloned();
         let Some(node) = self.nodes.get_mut(damage.node % count) else {
             return;
