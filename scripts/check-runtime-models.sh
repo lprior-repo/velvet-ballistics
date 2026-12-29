@@ -10,6 +10,8 @@ specs=$root/specs/tla
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-run-checkpoint-model.sh" "$@"
+
 check_model() (
     local name=$1 generated=$2 distinct=$3 fixture=${4:-} source=${5:-$specs}
     mkdir "$work/$name"
