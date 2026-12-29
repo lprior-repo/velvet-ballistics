@@ -12,7 +12,7 @@ fn delta(events: &[RuntimeJournalEvent]) -> Check<String> {
     };
     let mut text = first.run_id().get().to_string();
     for event in events {
-        assert_eq!(first.run_id(), event.run_id());
+        check_assert_eq!(first.run_id(), event.run_id());
         text.push(match event {
             E::RunSubmitted { .. } => 'A',
             E::RunAdmission { .. } => 'D',
@@ -131,13 +131,13 @@ fn replay(case: &str, rows: &[&str]) -> Check {
         let mut timers = String::new();
         let mut terminal = String::new();
         for run in [PEER, RUN] {
-            assert!(!home.run_state_contains(run));
-            assert_eq!(home.timer_entry(run), None);
+            check_condition!(!home.run_state_contains(run));
+            check_assert_eq!(home.timer_entry(run), None);
             let timer = dest.timer_entry(run);
             if let Some(entry) = timer {
-                assert_eq!(entry, TimerEntry { run, ..token });
+                check_assert_eq!(entry, TimerEntry { run, ..token });
             }
-            assert_eq!(dest.run_state_contains(run), timer.is_some());
+            check_assert_eq!(dest.run_state_contains(run), timer.is_some());
             timers.push(if timer.is_some() { '1' } else { '0' });
             terminal.push(
                 if history
@@ -157,7 +157,7 @@ fn replay(case: &str, rows: &[&str]) -> Check {
             home.command_queue_len(),
             dest.command_queue_len()
         );
-        assert_eq!(actual.as_str(), *row, "{case}: {op}");
+        check_assert_eq!(actual.as_str(), *row, "{case}: {op}");
     }
     Ok(())
 }
@@ -170,9 +170,9 @@ fn timer_custody_replays_tlc_migration() -> Check {
     let mut schedules = rows.chunk_by(|a, b| a.split('|').next() == b.split('|').next());
     for (case, count) in [("Cancel", 7), ("Fire", 6), ("Stale", 7), ("Start", 8)] {
         let entries = schedules.next().ok_or(case)?;
-        assert_eq!(entries.len(), count);
+        check_assert_eq!(entries.len(), count);
         replay(case, entries)?;
     }
-    assert!(schedules.next().is_none());
+    check_condition!(schedules.next().is_none());
     Ok(())
 }

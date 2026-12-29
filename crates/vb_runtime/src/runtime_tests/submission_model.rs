@@ -80,7 +80,7 @@ impl<'a> Submission<'a> {
             WorkflowDigest::from_bytes(*blake3::hash(&postcard::to_allocvec(&parts)?).as_bytes());
         let workflow = vb_core::CompiledWorkflow::try_from_parts(parts)?;
         let mut budget = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)?;
-        assert!(budget.max_cost_units > 0);
+        check_condition!(budget.max_cost_units > 0);
         if route == "Lifetime" {
             budget.max_run_time_seconds = 13;
         }
@@ -163,13 +163,13 @@ impl<'a> Submission<'a> {
     fn check_live(&self, shard: &Shard, rows: &[RuntimeJournalEvent]) -> Check {
         use RuntimeJournalEvent as E;
         let state = shard.run_state_get(RUN).ok_or("missing run")?;
-        assert_eq!(shard.runtime_state_get(RUN), Some(RuntimeState::Running));
-        assert_eq!(state.workflow, self.workflow);
-        assert_eq!(state.frame.pc(), StepIdx::new(1));
-        assert_eq!(state.run_started_millis, Some(CLOCK));
-        assert_eq!(state.action_contracts, self.contracts);
+        check_assert_eq!(shard.runtime_state_get(RUN), Some(RuntimeState::Running));
+        check_assert_eq!(state.workflow, self.workflow);
+        check_assert_eq!(state.frame.pc(), StepIdx::new(1));
+        check_assert_eq!(state.run_started_millis, Some(CLOCK));
+        check_assert_eq!(state.action_contracts, self.contracts);
         for (slot, value) in &self.inputs {
-            assert_eq!(state.frame.read_slot(*slot)?, value);
+            check_assert_eq!(state.frame.read_slot(*slot)?, value);
         }
         let digest = self.workflow.digest();
         let mut admission = crate::admission::RunAdmission::with_budget(
@@ -185,25 +185,27 @@ impl<'a> Submission<'a> {
         if self.route.starts_with("Tenant") {
             admission = admission.with_tenant(TENANT);
         }
-        assert_eq!(state.admission.as_ref(), Some(&admission));
+        check_assert_eq!(state.admission.as_ref(), Some(&admission));
         for event in rows {
-            assert_eq!(event.run_id(), RUN);
+            check_assert_eq!(event.run_id(), RUN);
             match event {
-                E::RunSubmitted { workflow, .. } => assert_eq!(*workflow, digest),
-                E::RunAdmission { admission: actual } => assert_eq!(actual, &admission),
+                E::RunSubmitted { workflow, .. } => check_assert_eq!(*workflow, digest),
+                E::RunAdmission { admission: actual } => check_assert_eq!(actual, &admission),
                 E::TenantAdmission {
                     tenant, cost_units, ..
-                } => assert_eq!((*tenant, *cost_units), (TENANT, self.budget.max_cost_units)),
-                E::RunBudgetOrigin { started_millis, .. } => assert_eq!(*started_millis, CLOCK),
+                } => check_assert_eq!((*tenant, *cost_units), (TENANT, self.budget.max_cost_units)),
+                E::RunBudgetOrigin { started_millis, .. } => {
+                    check_assert_eq!(*started_millis, CLOCK)
+                }
                 E::StepStarted { step, attempt, .. } => {
-                    assert_eq!((*step, *attempt), (StepIdx::ZERO, 1))
+                    check_assert_eq!((*step, *attempt), (StepIdx::ZERO, 1))
                 }
                 E::StepSucceeded {
                     step,
                     attempt,
                     output,
                     ..
-                } => assert_eq!(
+                } => check_assert_eq!(
                     (*step, *attempt, *output),
                     (StepIdx::ZERO, 1, SlotIdx::ZERO)
                 ),
@@ -214,9 +216,9 @@ impl<'a> Submission<'a> {
                     extra,
                     ..
                 } => {
-                    assert_eq!((*slot, *taint), (SlotIdx::ZERO, Taint::Clean));
-                    assert_eq!(value, &postcard::to_allocvec(&SlotValue::I64(17))?);
-                    assert!(extra.is_none());
+                    check_assert_eq!((*slot, *taint), (SlotIdx::ZERO, Taint::Clean));
+                    check_assert_eq!(value, &postcard::to_allocvec(&SlotValue::I64(17))?);
+                    check_condition!(extra.is_none());
                 }
                 _ => return Err(format!("unexpected journal event {event:?}").into()),
             }
@@ -266,47 +268,47 @@ fn replay(case: &Submission<'_>, policy: RuntimePolicy, rows: &mut std::str::Lin
         else {
             return Err(row.to_owned().into());
         };
-        assert_eq!(
+        check_assert_eq!(
             (route, mode, pc.parse::<usize>()?, name),
             (case.route, format!("{policy:?}").as_str(), index + 1, op)
         );
         let before = shard.run_state_get(RUN).cloned();
         match op {
             "Queue" | "QueueDuplicate" => shard.enqueue(case.command(RUN)?)?,
-            "QueueFull" => assert_eq!(
+            "QueueFull" => check_assert_eq!(
                 shard.enqueue(case.command(OTHER)?),
                 Err(RuntimeError::QueueFull)
             ),
-            "Commit" => assert_eq!(shard.tick(), Ok(true)),
+            "Commit" => check_assert_eq!(shard.tick(), Ok(true)),
             "QueueOther" => shard.enqueue(case.command(OTHER)?)?,
-            "MissingArtifact" => assert_eq!(
+            "MissingArtifact" => check_assert_eq!(
                 shard.tick(),
                 Err(RuntimeError::AdmissionArtifactNotFound {
                     digest: case.workflow.digest()
                 })
             ),
-            "Duplicate" => assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists)),
-            "AtCapacity" => assert_eq!(
+            "Duplicate" => check_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists)),
+            "AtCapacity" => check_assert_eq!(
                 shard.tick(),
                 Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 1 })
             ),
             _ => return Err(op.to_owned().into()),
         }
         if op != "Commit" {
-            assert_eq!(shard.run_state_get(RUN), before.as_ref());
+            check_assert_eq!(shard.run_state_get(RUN), before.as_ref());
         }
-        assert!(shard.run_state_get(OTHER).is_none());
-        assert_eq!(shard.command_queue_len(), usize::from(queued != "0"));
-        assert_eq!(
+        check_condition!(shard.run_state_get(OTHER).is_none());
+        check_assert_eq!(shard.command_queue_len(), usize::from(queued != "0"));
+        check_assert_eq!(
             shard.command_queue_pending_for(RUN),
             u32::from(queued == "1")
         );
-        assert_eq!(
+        check_assert_eq!(
             shard.command_queue_pending_for(OTHER),
             u32::from(queued == "2")
         );
-        assert_eq!(shard.active_run_count(), live.parse::<usize>()?);
-        assert_eq!(
+        check_assert_eq!(shard.active_run_count(), live.parse::<usize>()?);
+        check_assert_eq!(
             shard.counters().snapshot().runs_submitted,
             live.parse::<u64>()?
         );
@@ -317,8 +319,8 @@ fn replay(case: &Submission<'_>, policy: RuntimePolicy, rows: &mut std::str::Lin
                 .checked_mul(units.parse()?)
                 .ok_or("quota overflow")?)
         };
-        assert_eq!(shard.global_cost_usage(), cost(charges)?, "{row}");
-        assert_eq!(
+        check_assert_eq!(shard.global_cost_usage(), cost(charges)?, "{row}");
+        check_assert_eq!(
             shard.usage_snapshot().tenant_cost_usage(TENANT),
             Ok(cost(tenant)?)
         );
@@ -328,7 +330,7 @@ fn replay(case: &Submission<'_>, policy: RuntimePolicy, rows: &mut std::str::Lin
             .map(RuntimeJournalEvent::kind)
             .collect::<Vec<_>>()
             .join(",");
-        assert_eq!(actual, if writes == "-" { "" } else { writes }, "{row}");
+        check_assert_eq!(actual, if writes == "-" { "" } else { writes }, "{row}");
         let history = shard
             .trace_ring()
             .snapshot_for_run(RUN, shard.trace_ring().capacity());
@@ -336,8 +338,8 @@ fn replay(case: &Submission<'_>, policy: RuntimePolicy, rows: &mut std::str::Lin
             case.check_live(&shard, &events)?;
         }
         match trace {
-            "-" => assert!(history.is_empty()),
-            "RunSubmitted,StepStarted,SlotWritten" => assert_eq!(
+            "-" => check_condition!(history.is_empty()),
+            "RunSubmitted,StepStarted,SlotWritten" => check_assert_eq!(
                 history,
                 vec![
                     TraceEvent::RunSubmitted { run: RUN },
@@ -367,6 +369,6 @@ fn submission_model_replays_tlc_commands() -> Check {
         replay(&case, RuntimePolicy::Relaxed, &mut rows)?;
         replay(&case, RuntimePolicy::Strict, &mut rows)?;
     }
-    assert_eq!(rows.next(), None);
+    check_assert_eq!(rows.next(), None);
     Ok(())
 }
