@@ -94,7 +94,10 @@ pub(crate) fn decode_journal_event_payload_for_envelope<'payload>(
         {
             Ok((event, remainder))
         }
-        Ok((event, _)) => decode_legacy_or_payload_mismatch(envelope, payload, event),
+        Ok((event, _)) => Err(JournalError::RecordKindPayloadMismatch {
+            envelope_kind: envelope.record_kind,
+            payload_kind: event.record_kind().id(),
+        }),
         Err(error) => {
             if let Some(decoded) = decode_stable_tag_legacy_action_ticket(envelope, payload) {
                 return decoded;
@@ -225,20 +228,6 @@ impl<'de> Deserialize<'de> for StableTagLegacyActionEvent {
         }
 
         deserializer.deserialize_enum("JournalEvent", JOURNAL_EVENT_VARIANTS, Visitor)
-    }
-}
-
-fn decode_legacy_or_payload_mismatch<'payload>(
-    envelope: &RecordEnvelope,
-    payload: &'payload [u8],
-    stable_event: JournalEvent,
-) -> Result<(JournalEvent, &'payload [u8]), JournalError> {
-    match decode_legacy_journal_event_payload(envelope, payload) {
-        Ok(decoded) => Ok(decoded),
-        Err(_) => Err(JournalError::RecordKindPayloadMismatch {
-            envelope_kind: envelope.record_kind,
-            payload_kind: stable_event.record_kind().id(),
-        }),
     }
 }
 
