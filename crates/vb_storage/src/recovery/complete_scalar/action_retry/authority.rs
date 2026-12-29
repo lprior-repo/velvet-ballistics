@@ -63,10 +63,7 @@ impl Driver<'_> {
         ) else {
             return false;
         };
-        ticket.run_attempt == self.run_attempt()
-            && ticket.attempt == 1
-            && ticket.seq.get() == *call
-            && *attempt >= ticket.capacity
+        ActionReplayTracker::scalar_redrive(self.run_attempt(), ticket, *attempt, *call)
     }
 
     /// A ticket for a later place in the run than the last one of its step begins a call.

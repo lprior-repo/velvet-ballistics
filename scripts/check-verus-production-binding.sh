@@ -295,6 +295,7 @@ verify_kernel capability_artifact_model vb_runtime/src/admission.rs vb_runtime/s
 verify_kernel idempotency_replay_tracker vb_storage/src/recovery/retry_authority.rs \
     vb_storage/src/recovery/invocation_kernel.rs invocation::may_issue_again invocation::settled \
     invocation::attempt_follows invocation::continues invocation::dispatches \
+    invocation::operator_reset invocation::scalar_reset reissued_after_failure \
     invocation::look_back crossed_loop issued_again calls_of_a_step
 verify_kernel error_parity vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
     vb_compile/src/mod_compile_lowering/generic_body_values.rs \

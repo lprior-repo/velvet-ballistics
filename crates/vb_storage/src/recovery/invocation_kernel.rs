@@ -99,6 +99,55 @@ pub(super) fn continues(
         && offered.sequence > old.sequence
 }
 
+/// The independent operator path: a failed invocation, not a loop turn.
+/// The start must name the immediate successor run attempt and the ticket
+/// must be the first attempt under unchanged admission and action evidence.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (failed && same_payload && start.row + 1 == row
+        && offered.run == start.run && offered.run == old.run
+        && offered.step == start.step && offered.step == old.step
+        && offered.run_attempt == start.run_attempt && old.run_attempt > 0
+        && offered.run_attempt == old.run_attempt + 1 && offered.attempt == 1
+        && offered.capacity == old.capacity && offered.sequence > old.sequence),
+))]
+pub(super) fn operator_reset(
+    start: Start,
+    row: u64,
+    offered: Schedule,
+    old: Schedule,
+    same_payload: bool,
+    failed: bool,
+) -> bool {
+    failed
+        && same_payload
+        && start.row.checked_add(1) == Some(row)
+        && offered.run == start.run
+        && offered.run == old.run
+        && offered.step == start.step
+        && offered.step == old.step
+        && offered.run_attempt == start.run_attempt
+        && old.run_attempt > 0
+        && old.run_attempt.checked_add(1) == Some(offered.run_attempt)
+        && offered.sequence > old.sequence
+        && offered.attempt == 1
+        && offered.capacity == old.capacity
+}
+
+/// Scalar recovery has already granted the checkpoint and authenticated the
+/// current run attempt. The reopened step may retain its sequence at exhaustion.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (epoch > 1 && offered.run_attempt == epoch && offered.attempt == 1
+        && offered.sequence == call && last == offered.capacity && last > 0),
+))]
+pub(super) const fn scalar_reset(epoch: u16, offered: Schedule, last: u16, call: u64) -> bool {
+    epoch > 1
+        && offered.run_attempt == epoch
+        && offered.attempt == 1
+        && offered.sequence == call
+        && last == offered.capacity
+        && last > 0
+}
+
 /// The plan sends exactly this action, with these slots, from this step.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (valid_key && same_action && same_input && same_output),
