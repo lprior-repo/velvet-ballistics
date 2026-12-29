@@ -1,5 +1,6 @@
 use crate::app_impl::prelude::*;
-use vb_storage::admission::prepare_compiled_artifact;
+
+mod records;
 
 type TypedInputs = Box<[(vb_core::SlotIdx, vb_core::SlotValue)]>;
 
@@ -49,10 +50,11 @@ fn prepare_submission(
         write_failure_message(&error.to_string(), output, CliExitCode::ValidationFailed);
         ExitCode::from(CliExitCode::ValidationFailed)
     })?;
-    let prepared = prepare_records(source, &compiled, inputs, durability).map_err(|error| {
-        write_failure_message(&error.to_string(), output, CliExitCode::ValidationFailed);
-        ExitCode::from(CliExitCode::ValidationFailed)
-    })?;
+    let prepared =
+        records::prepare_records(source, &compiled, inputs, durability).map_err(|error| {
+            write_failure_message(&error.to_string(), output, CliExitCode::ValidationFailed);
+            ExitCode::from(CliExitCode::ValidationFailed)
+        })?;
     crate::run_compiled_runtime::secret_presence::check(&compiled).map_err(|error| {
         write_failure_message(&error.to_string(), output, CliExitCode::RuntimeFailed);
         ExitCode::from(CliExitCode::RuntimeFailed)
@@ -82,85 +84,6 @@ fn compile_submission(
     })?;
     crate::action_specs::reject_unknown_actions(&compiled, output, CliExitCode::CompileFailed)?;
     Ok(compiled)
-}
-
-fn prepare_records(
-    source: Vec<u8>,
-    compiled: &vb_core::CompiledWorkflow,
-    inputs: TypedInputs,
-    durability: DurabilityMode,
-) -> Result<PreparedSubmission, vb_storage::JournalError> {
-    let artifact = prepare_compiled_artifact(compiled, submission_policy(durability), &[])?;
-    let run = vb_core::RunId::new(generate_submit_run_id());
-    let source_record = source_record(source);
-    let header = submission_header(run, compiled.digest())?;
-    let admission =
-        if compiled
-            .input_slots()
-            .iter()
-            .any(|slot| slot.constraint.default_cold.is_some())
-        {
-            let mut store = vb_core::value_store::ValueStore::with_max_slots(
-                compiled.resource_contract().max_slots,
-            );
-            if let Some(metadata) = compiled.source_metadata() {
-                vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut store)
-                    .map_err(|error| {
-                        vb_storage::OwnedInputError::Bundle(
-                            vb_core::root_bundle::OwnedRootBundleError::Checkpoint(error),
-                        )
-                    })?;
-            }
-            let roots = inputs
-                .iter()
-                .map(|(slot, value)| {
-                    let secret = compiled.input_slots().iter().any(|input| {
-                        input.slot == *slot && input.constraint.secretness.is_secret()
-                    });
-                    (
-                        *slot,
-                        *value,
-                        if secret {
-                            vb_core::Taint::Secret
-                        } else {
-                            vb_core::Taint::Clean
-                        },
-                    )
-                })
-                .collect::<Vec<_>>()
-                .into_boxed_slice();
-            let bundle =
-                vb_core::root_bundle::OwnedRootBundle::new(roots, store.checkpoint_v1(), compiled)
-                    .map_err(vb_storage::OwnedInputError::Bundle)?;
-            let retained = vb_storage::OwnedRunInputsRecordV1::new(
-                run,
-                artifact.digest,
-                source_record.digest,
-                &bundle,
-                compiled,
-            )?;
-            vb_storage::RunSubmission::owned(source_record, artifact, retained, header)?
-        } else {
-            let retained = vb_storage::RunInputsRecord::new(
-                run,
-                artifact.digest,
-                source_record.digest,
-                compiled,
-                inputs,
-            )?;
-            vb_storage::RunSubmission::new(source_record, artifact, retained, header)?
-        };
-    Ok(PreparedSubmission {
-        admission,
-        run,
-        digest: compiled.digest(),
-        step_count: compiled.node_count(),
-    })
-}
-
-fn source_record(source: Vec<u8>) -> vb_storage::WorkflowSourceRecord {
-    let digest = vb_core::WorkflowDigest::from_bytes(blake3::hash(&source).into());
-    vb_storage::WorkflowSourceRecord { digest, source }
 }
 
 pub(crate) fn submission_header(
@@ -221,18 +144,7 @@ fn emit_submission(
     durability: DurabilityMode,
     output: OutputFormat,
 ) -> ExitCode {
-    let digest_hex = workflow_digest_hex(prepared.digest);
-    let receipt = if output != OutputFormat::Text {
-        crate::output::json_out(
-            &serde_json::json!({
-                "run_id": prepared.run.get(), "digest": digest_hex,
-                "status": "submitted", "step_count": prepared.step_count,
-            }),
-            output,
-        )
-    } else {
-        emit_submission_text(prepared, durability, &digest_hex)
-    };
+    let receipt = write_receipt(prepared, durability, output);
     // Binary receipts need not end with a newline. Observe a buffered write
     // failure here, not during process shutdown after returning success.
     let delivered = receipt.and_then(|()| {
@@ -253,6 +165,25 @@ fn emit_submission(
         return CliExitCode::IpcError.into();
     }
     CliExitCode::Success.into()
+}
+
+fn write_receipt(
+    prepared: &PreparedSubmission,
+    durability: DurabilityMode,
+    output: OutputFormat,
+) -> Result<(), crate::output::OutputError> {
+    let digest_hex = workflow_digest_hex(prepared.digest);
+    if output != OutputFormat::Text {
+        crate::output::json_out(
+            &serde_json::json!({
+                "run_id": prepared.run.get(), "digest": digest_hex,
+                "status": "submitted", "step_count": prepared.step_count,
+            }),
+            output,
+        )
+    } else {
+        emit_submission_text(prepared, durability, &digest_hex)
+    }
 }
 
 fn workflow_digest_hex(digest: vb_core::WorkflowDigest) -> String {

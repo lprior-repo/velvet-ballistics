@@ -224,18 +224,7 @@ impl CollectStates {
                         self.hydrate_frame_extra(run, slot, seq, value, &frame_extra)
                     }
                     None => {
-                        // The last page still needs its body. Only the following
-                        // terminal CollectNext writes the original source back
-                        // without pagination evidence, before CollectFinish.
-                        if let Some(state) = self.entries.get(&(run, slot))
-                            && state.cursor == state.item_count
-                            && let Some(bytes) = value
-                            && let Ok((SlotValue::List(list), [])) =
-                                postcard::take_from_bytes::<SlotValue>(bytes)
-                            && list == state.source
-                        {
-                            self.remove(run, slot);
-                        }
+                        self.clear_terminal_collect(run, slot, value);
                         Ok(())
                     }
                 }
@@ -249,6 +238,21 @@ impl CollectStates {
                 collector_slot: slot,
                 event_seq: Some(core_event_seq(seq)),
             }),
+        }
+    }
+
+    fn clear_terminal_collect(&mut self, run: RunId, slot: SlotIdx, value: Option<&[u8]>) {
+        // The last page still needs its body. Only the following
+        // terminal CollectNext writes the original source back
+        // without pagination evidence, before CollectFinish.
+        if let Some(state) = self.entries.get(&(run, slot))
+            && state.cursor == state.item_count
+            && let Some(bytes) = value
+            && let Ok((SlotValue::List(list), [])) =
+                postcard::take_from_bytes::<SlotValue>(bytes)
+            && list == state.source
+        {
+            self.remove(run, slot);
         }
     }
 
