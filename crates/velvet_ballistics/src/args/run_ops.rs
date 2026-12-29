@@ -195,7 +195,7 @@ pub(super) fn parse_command_outcome(args: &[OsString]) -> Result<Command, ParseE
     validate_known_flags(args, "command-outcome")?;
     let a = parse_run_db_args(args, "command-outcome")?;
     let ticket = parse_u64_flag(args, "--ticket")?;
-    Ok(Command::CommandOutcome {
+    Ok(Command::QueryCommandOutcome {
         run_id: a.run_id,
         ticket,
         db: a.db,

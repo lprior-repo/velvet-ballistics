@@ -118,7 +118,7 @@ pub(crate) fn run_from_env() -> ExitCode {
             db,
             output,
         }) => crate::ipc_queries::cmd_list_set_aside(&from_run, limit, &db, output),
-        Ok(Command::CommandOutcome {
+        Ok(Command::QueryCommandOutcome {
             run_id,
             ticket,
             db,

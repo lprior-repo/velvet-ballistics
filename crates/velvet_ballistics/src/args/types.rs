@@ -178,7 +178,7 @@ pub(crate) enum Command {
         db: PathBuf,
         output: OutputFormat,
     },
-    CommandOutcome {
+    QueryCommandOutcome {
         run_id: String,
         ticket: u64,
         db: PathBuf,
