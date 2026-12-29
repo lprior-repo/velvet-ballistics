@@ -3,7 +3,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp "$root"/verification/tla/CheckpointCleanup.{tla,cfg} "$work/"
+cp "$root"/specs/tla/CheckpointCleanup.{tla,cfg} "$work/"
 runner=(tlc)
 if [[ -n ${TLA2TOOLS_JAR:-} ]]; then
     runner=(java -Xmx384m -cp "$(realpath "$TLA2TOOLS_JAR")" tlc2.TLC)
