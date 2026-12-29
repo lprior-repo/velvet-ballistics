@@ -245,7 +245,7 @@ fn workflow_diff_variant() -> Value {
 }
 
 fn db_output_flags() -> Value {
-    serde_json::json!({"--db": {"type": "path", "required": true}, "--emit": output_emit_flag()})
+    serde_json::json!({"--db": "path!", "--emit": output_emit_flag()})
 }
 
 fn output_emit_flag() -> Value {
