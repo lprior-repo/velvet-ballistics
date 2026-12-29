@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+mod pause_step;
+
+use pause_step::Pause;
 use vb_core::ids::StepIdx;
 
 use super::RecoveredPendingActionTicket;
@@ -179,48 +182,40 @@ impl RecoveredRunBoundary {
         }
     }
 
-    #[must_use]
-    pub(crate) fn is_open_ask_step(self, step: StepIdx) -> bool {
+    fn pause(self) -> Option<Pause> {
         match self.inner {
-            RecoveredRunBoundaryInner::OpenAsk(ask) => ask.step == step,
+            RecoveredRunBoundaryInner::OpenAsk(ask) => Some(Pause::OpenAsk(ask.step.get())),
+            RecoveredRunBoundaryInner::OpenWaitEvent(wait) => {
+                Some(Pause::OpenWaitEvent(wait.step().get()))
+            }
+            RecoveredRunBoundaryInner::WaitingTimer(timer) => {
+                Some(Pause::WaitingTimer(timer.step.get()))
+            }
+            RecoveredRunBoundaryInner::TimedAsk(ask) => Some(Pause::TimedAsk(ask.step.get())),
             RecoveredRunBoundaryInner::None
             | RecoveredRunBoundaryInner::RetryTimer(_)
-            | RecoveredRunBoundaryInner::PendingAction(_)
-            | RecoveredRunBoundaryInner::OpenWaitEvent(_)
-            | RecoveredRunBoundaryInner::WaitingTimer(_)
-            | RecoveredRunBoundaryInner::TimedAsk(_) => false,
+            | RecoveredRunBoundaryInner::PendingAction(_) => None,
         }
+    }
+
+    #[must_use]
+    pub(crate) fn is_open_ask_step(self, step: StepIdx) -> bool {
+        pause_step::matches_step(self.pause(), Pause::OpenAsk(step.get()))
     }
 
     #[must_use]
     pub(crate) fn is_open_wait_event_step(self, step: StepIdx) -> bool {
-        matches!(self.inner, RecoveredRunBoundaryInner::OpenWaitEvent(wait) if wait.step() == step)
+        pause_step::matches_step(self.pause(), Pause::OpenWaitEvent(step.get()))
     }
 
     #[must_use]
     pub(crate) fn is_waiting_timer_step(self, step: StepIdx) -> bool {
-        match self.inner {
-            RecoveredRunBoundaryInner::WaitingTimer(timer) => timer.step == step,
-            RecoveredRunBoundaryInner::None
-            | RecoveredRunBoundaryInner::RetryTimer(_)
-            | RecoveredRunBoundaryInner::PendingAction(_)
-            | RecoveredRunBoundaryInner::OpenAsk(_)
-            | RecoveredRunBoundaryInner::OpenWaitEvent(_)
-            | RecoveredRunBoundaryInner::TimedAsk(_) => false,
-        }
+        pause_step::matches_step(self.pause(), Pause::WaitingTimer(step.get()))
     }
 
     #[must_use]
     pub(crate) fn is_timed_ask_step(self, step: StepIdx) -> bool {
-        match self.inner {
-            RecoveredRunBoundaryInner::TimedAsk(ask) => ask.step == step,
-            RecoveredRunBoundaryInner::None
-            | RecoveredRunBoundaryInner::RetryTimer(_)
-            | RecoveredRunBoundaryInner::PendingAction(_)
-            | RecoveredRunBoundaryInner::OpenAsk(_)
-            | RecoveredRunBoundaryInner::OpenWaitEvent(_)
-            | RecoveredRunBoundaryInner::WaitingTimer(_) => false,
-        }
+        pause_step::matches_step(self.pause(), Pause::TimedAsk(step.get()))
     }
 }
 
@@ -284,3 +279,6 @@ impl RecoveredTimerSuspension {
         self.boundary_seq
     }
 }
+
+#[cfg(test)]
+mod pause_tests;
