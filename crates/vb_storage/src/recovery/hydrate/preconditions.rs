@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod metadata_rules;
+
 use crate::JournalEvent;
 use crate::recovery::types::RunSnapshot;
 use vb_core::RunId;
@@ -86,7 +88,7 @@ pub(crate) const fn validate_snapshot_metadata(
     snapshot_seq: crate::EventSeq,
     run_id: RunId,
 ) -> Result<(), SnapshotRecoveryInputViolation> {
-    if snapshot_run.get() == run_id.get() {
+    if metadata_rules::same_run(snapshot_run.get(), run_id.get()) {
         Ok(())
     } else {
         Err(SnapshotRecoveryInputViolation::SnapshotRunMismatch {
@@ -101,7 +103,7 @@ pub(crate) const fn validate_tail_run_metadata(
     event: TailEventMetadata,
     run_id: RunId,
 ) -> Result<(), SnapshotRecoveryInputViolation> {
-    if event.run.get() == run_id.get() {
+    if metadata_rules::same_run(event.run.get(), run_id.get()) {
         Ok(())
     } else {
         Err(SnapshotRecoveryInputViolation::TailRunMismatch {
@@ -115,7 +117,7 @@ pub(crate) const fn validate_tail_seq_after_snapshot(
     event: TailEventMetadata,
     snapshot_seq: crate::EventSeq,
 ) -> Result<(), SnapshotRecoveryInputViolation> {
-    if event.seq.get() > snapshot_seq.get() {
+    if metadata_rules::after_snapshot(event.seq.get(), snapshot_seq.get()) {
         Ok(())
     } else {
         Err(SnapshotRecoveryInputViolation::TailSeqNotAfterSnapshot {
@@ -131,9 +133,16 @@ pub(crate) const fn validate_recovery_data_present(
     snapshot_taint_empty: bool,
     run_id: RunId,
 ) -> Result<(), SnapshotRecoveryInputViolation> {
-    if tail_events_empty && snapshot_slots_empty && snapshot_taint_empty {
+    if !metadata_rules::has_evidence(
+        tail_events_empty,
+        snapshot_slots_empty,
+        snapshot_taint_empty,
+    ) {
         Err(SnapshotRecoveryInputViolation::NoRecoveryData { run: run_id })
     } else {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
