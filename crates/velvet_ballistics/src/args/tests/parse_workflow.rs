@@ -150,3 +150,40 @@ fn parse_rejects_legacy_json_flags_everywhere() {
         );
     }
 }
+
+#[test]
+fn compile_postcard_selects_only_the_artifact_even_on_parse_error() {
+    let mut argv = args(&["vb", "compile", "flow.yaml", "--emit=postcard"]);
+    assert_eq!(parse_args(&argv), Err(ParseError::MissingArgument("--out")));
+    assert_eq!(
+        crate::args::shared::parse_output_format(&argv),
+        OutputFormat::Text
+    );
+    argv.push("--out=flow.bin".into());
+    assert_eq!(
+        parse_args(&argv),
+        Ok(Command::Compile {
+            workflow: PathBuf::from("flow.yaml"),
+            emit: EmitTarget::Postcard,
+            out: PathBuf::from("flow.bin"),
+            output: OutputFormat::Text,
+        })
+    );
+}
+
+#[test]
+fn legacy_flags_are_rejected_only_before_the_terminator() {
+    for flag in ["--json", "--jsonl"] {
+        assert!(matches!(
+            parse_args(&args(&["vb", "validate", flag, "--", "flow.yaml"])),
+            Err(ParseError::InvalidArgument(_))
+        ));
+        assert_eq!(
+            parse_args(&args(&["vb", "validate", "--", flag])),
+            Ok(Command::Validate {
+                workflow: PathBuf::from(flag),
+                output: OutputFormat::Text,
+            })
+        );
+    }
+}
