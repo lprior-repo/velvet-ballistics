@@ -8,6 +8,7 @@ AskLifecycle	Answer
 AttemptTracking	ScheduleAction
 BlobCustody	ChangeBlob
 CheckpointCleanup	Forget
+CheckpointServer	Scan
 CheckpointStats	Record
 ClientAdmission	Step
 CollectDrive	Progress
@@ -52,6 +53,7 @@ JournalCursor	Append1
 JournalDecode	Advance
 JournalProjection	AppendEvent
 JournalQueue	Flush
+JournalReplay	Recover
 JournalSnapshot	PutSnapshot
 LaneRearm	Advance
 ListenerAccept	Accept
@@ -80,6 +82,7 @@ ReplayOrder	Extend
 ResumeBoundary	ResumeDriveRefusal
 RetryAttemptRecovery	Recover
 RetryGrant	AuthorizeRetry
+RollingCheckpointWorker	Scan
 RunCheckpoint	Start
 RunImage	Push
 RunIsolation	Send

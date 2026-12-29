@@ -68,10 +68,10 @@ vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCal
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	686baae94c400221
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	e4b11202fee6839c
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	29	a58f8b243f4b71ac
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	30	1708c34341b98665
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	9103fe4df3094ec3
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	2	c0951450d887d2d4
-vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	8	86ada3cd195fc61a
+vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	9	c51855c70400487a
 vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	2	9e62530fd5cd305a
 vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	12	354ae3a5e4dda183
 vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	8bf244be37e3eea2
@@ -79,7 +79,7 @@ vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
-vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	11	7cf51c3063f96345
+vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	14	cc69e2c7a5ca8666
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
@@ -323,7 +323,6 @@ vb_storage/journal/source.rs::FjallJournal::put_workflow_source	unmeasured	Submi
 vb_storage/queue/batch.rs::BatchBuilder::push	excluded	-	-	no production caller: a bounded list of events in memory; queue/tests.rs covers its limit	1	a185b4f2aa41bec6
 vb_storage/queue/writer.rs::JournalWriterQueue::free_event_room	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	e60ba4949113f9b1
 vb_storage/queue/writer.rs::JournalWriterQueue::shutdown	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	ed9be846969f29f9
-vb_storage/journal/injection.rs	excluded	-	-	fault injection that only tests call; StartupDiscovery binds the reader of what it damages	3	567c7b7389cdc753
 vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit_locked	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	e054c070f9e830de
 vb_runtime/engine/drive/recovery.rs::DriveState::enter_concurrent_lane	unmeasured	ConcurrentLaneScope	engine::drive::tests::parallel_drive::lane_scope::concurrent_lane_scope_replays_tlc_edges	-	1	4ba0a4ac24965c9d
 vb_runtime/engine/drive/recovery.rs::DriveState::record_evidence_gap	excluded	-	-	counts recovery rows that a lane could not use, for the operator; no run reads it	1	f8c09a7124897d9c
@@ -413,8 +412,8 @@ vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_failed	unmeasu
 vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_scheduled_ticket	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	b44f11c10cb214d8
 vb_storage/recovery/hydrate_support/apply_action.rs::apply_envelope_slot_and_step	unmeasured	HydrationEnvelope	recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds	-	1	135d98289cf54e36
 vb_storage/recovery/hydrate_support/verify.rs::sub_tail_parallel_in_flight	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	584241a7dee482f3
-vb_storage/recovery/replay/core/full/recover.rs::recover_full_journal	uncovered	-	-	the server does not call it: the replay command and tests do, and the replay by RecoveryCuts does not enter it	1	965c064a22f5bbe5
-vb_storage/recovery/replay/core/full/snapshot.rs::recover_snapshot_plus_tail	uncovered	-	-	the server does not call it: the replay command and tests do, and the replay by RecoveryCuts does not enter it	1	ec6b287e4758ae63
+vb_storage/recovery/replay/core/full/recover.rs::recover_full_journal	unmeasured	JournalReplay	recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path	-	1	965c064a22f5bbe5
+vb_storage/recovery/replay/core/full/snapshot.rs::recover_snapshot_plus_tail	unmeasured	JournalReplay	recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path	-	1	ec6b287e4758ae63
 vb_storage/recovery/replay/summary/accumulator.rs::FrameSeedAccumulator::capture_slot	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	223096de22503f9d
 vb_storage/recovery/replay/summary/apply.rs::apply_summary_event	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	09dab771205d378a
 vb_storage/recovery/replay/summary/apply.rs::apply_summary_event_checked	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	fc7a3bb58d57ab69
@@ -929,13 +928,14 @@ vb_runtime/runtime/checkpoint_startup.rs::Runtime::install_stored_product	unmeas
 vb_runtime/runtime/checkpoint_startup.rs::Runtime::recover_stored_run_with_checkpoint	unmeasured	CheckpointCleanup	runtime::checkpoint_cleanup_tests::checkpoint_cleanup_replays_tlc_endings	-	1	49159cdbaf2b7e0e
 velvet_ballistics/ipc_serve/checkpoint_stats.rs::CheckpointStats::record	unmeasured	CheckpointStats	ipc_serve::checkpoint_stats::checkpoint_stats_replay::all_checkpoint_stats_prefixes	-	1	39661a579e7bebc7
 velvet_ballistics/ipc_serve/checkpoint_stats.rs::CheckpointStats::take_lines	unmeasured	CheckpointStats	ipc_serve::checkpoint_stats::checkpoint_stats_replay::all_checkpoint_stats_prefixes	-	1	12385129d2f84e11
-velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::recover	uncovered	-	-	CLI checkpoint startup orchestration has no registered replay.	1	97997de9334bbe57
-velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::take_lines	uncovered	-	-	CLI checkpoint reporting has no registered replay.	1	b42e9e46a12bf5f6
-vb_runtime/runtime/checkpoint_worker.rs	uncovered	-	-	Worker scheduling, image construction and publication needs a registered production replay.	9	a54a5409bcef3a08
-vb_runtime/runtime/checkpoint_worker/progress.rs	uncovered	-	-	Worker cursor and publication accounting needs a registered production replay.	3	ecf21f06d4919504
+velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::recover	unmeasured	CheckpointServer	ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting	-	1	97997de9334bbe57
+velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::take_lines	unmeasured	CheckpointServer	ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting	-	1	b42e9e46a12bf5f6
+vb_runtime/runtime/checkpoint_worker.rs	unmeasured	RollingCheckpointWorker	runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns	-	9	a54a5409bcef3a08
+vb_runtime/runtime/checkpoint_worker/progress.rs	unmeasured	RollingCheckpointWorker	runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns	-	3	ecf21f06d4919504
 velvet_ballistics/ipc_serve.rs::drain_after_failure	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	70d15f614627870a
 velvet_ballistics/ipc_serve.rs::shutdown_on_signal	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	124c1aa597f04c77
 vb_runtime/queries/outcome.rs::record	unmeasured	QueryWindow	replay_query_windows	-	1	ff81b4ba5298f1c5
 vb_storage/recovery/types/replay/resolution.rs::record	unmeasured	InvocationReplay	invocations::nested_and_legacy_invocation_replay	-	1	70b1c4767e247a84
 velvet_ballistics/ipc_serve/diagnostics.rs	unmeasured	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	4	2c8d5b75df2b29b7
 velvet_ballistics/ipc_serve.rs::drain_service	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	bb4ed82fac168118
+vb_core/replay/mod.rs::record_together_progress	unmeasured	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6da2bdceadff2d4a
