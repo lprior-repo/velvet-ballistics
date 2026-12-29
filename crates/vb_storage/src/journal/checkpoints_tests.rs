@@ -23,14 +23,14 @@ fn checkpoint_put_read_keeps_payloads() -> crate::test_assertions::TestResult {
     journal.put_checkpoint(run, EventSeq::new(7), b"old")?;
     journal.put_checkpoint(run, EventSeq::new(9), b"new")?;
 
-    assert_eq!(
+    check_assert_eq!(
         journal.checkpoints(run)?,
         vec![
             (EventSeq::new(7), b"old".to_vec()),
             (EventSeq::new(9), b"new".to_vec()),
         ]
     );
-    assert!(journal.checkpoints(RunId::new(42))?.is_empty());
+    check_condition!(journal.checkpoints(RunId::new(42))?.is_empty());
     Ok(())
 }
 
@@ -41,10 +41,10 @@ fn checkpoint_put_prunes_oldest_rows_and_keeps_newest_two_per_run()
     let run = RunId::new(52);
 
     for seq in 1..=4 {
-        journal.put_checkpoint(run, EventSeq::new(seq), &[seq as u8])?;
+        journal.put_checkpoint(run, EventSeq::new(seq), &[u8::try_from(seq)?])?;
     }
 
-    assert_eq!(
+    check_assert_eq!(
         journal.checkpoints(run)?,
         vec![(EventSeq::new(3), vec![3]), (EventSeq::new(4), vec![4]),]
     );
@@ -60,12 +60,12 @@ fn replacing_either_retained_cut_keeps_both_distinct_sequences()
     journal.put_checkpoint(run, low, b"old")?;
     journal.put_checkpoint(run, high, b"new")?;
     journal.put_checkpoint(run, high, b"new")?;
-    assert_eq!(
+    check_assert_eq!(
         journal.checkpoints(run)?,
         vec![(low, b"old".to_vec()), (high, b"new".to_vec())]
     );
     journal.put_checkpoint(run, low, b"replaced")?;
-    assert_eq!(
+    check_assert_eq!(
         journal.checkpoints(run)?,
         vec![(low, b"replaced".to_vec()), (high, b"new".to_vec())]
     );
@@ -74,7 +74,7 @@ fn replacing_either_retained_cut_keeps_both_distinct_sequences()
     journal.put_checkpoint(run, EventSeq::new(9), b"too old")?;
     drop(journal);
     let reopened = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(
+    check_assert_eq!(
         reopened.checkpoints(run)?,
         vec![(low, b"replaced".to_vec()), (high, b"latest".to_vec())]
     );
@@ -91,7 +91,7 @@ fn checkpoint_out_of_order_put_still_keeps_newest_two_sequences()
     journal.put_checkpoint(run, EventSeq::new(20), b"twenty")?;
     journal.put_checkpoint(run, EventSeq::new(15), b"fifteen")?;
 
-    assert_eq!(
+    check_assert_eq!(
         journal.checkpoints(run)?,
         vec![
             (EventSeq::new(15), b"fifteen".to_vec()),
@@ -110,10 +110,10 @@ fn checkpoint_pruning_does_not_remove_another_runs_rows() -> crate::test_asserti
     journal.put_checkpoint(first, EventSeq::new(1), b"first")?;
     journal.put_checkpoint(second, EventSeq::new(1), b"second")?;
     for seq in 2..=4 {
-        journal.put_checkpoint(first, EventSeq::new(seq), &[seq as u8])?;
+        journal.put_checkpoint(first, EventSeq::new(seq), &[u8::try_from(seq)?])?;
     }
 
-    assert_eq!(
+    check_assert_eq!(
         journal.checkpoints(second)?,
         vec![(EventSeq::new(1), b"second".to_vec())]
     );
@@ -125,15 +125,14 @@ fn checkpoint_put_rejects_payload_over_limit_without_storing_it()
 -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(71);
-    let payload = vec![0xA5; MAX_CHECKPOINT_BYTES as usize + 1];
-
     let expected_len = MAX_CHECKPOINT_BYTES + 1;
-    assert!(matches!(
+    let payload = vec![0xA5; usize::try_from(expected_len)?];
+    check_condition!(matches!(
         journal.put_checkpoint(run, EventSeq::new(1), &payload),
         Err(JournalError::PayloadTooLarge { len, max })
             if len == expected_len && max == MAX_CHECKPOINT_BYTES
     ));
-    assert!(journal.checkpoints(run)?.is_empty());
+    check_condition!(journal.checkpoints(run)?.is_empty());
     Ok(())
 }
 
@@ -148,14 +147,17 @@ fn checkpoint_read_rejects_torn_key_at_each_byte_boundary() -> crate::test_asser
                 fjall::KeyspaceCreateOptions::default,
             )?;
             let valid = crate::keys::run_checkpoint_key(RunId::new(91), EventSeq::new(1))?;
-            let key = valid[..actual_len.min(valid.len())].to_vec();
+            let key = valid
+                .get(..actual_len)
+                .ok_or("torn key exceeds valid key length")?
+                .to_vec();
             keyspace.insert(key, [0xA5_u8])?;
             database.persist(fjall::PersistMode::SyncAll)?;
         }
 
         let journal = FjallJournal::open(temp.path(), None)?;
         let result = journal.checkpoints(RunId::new(91));
-        assert!(
+        check_condition!(
             matches!(
                 result,
                 Err(JournalError::MalformedKeyspaceRow {
@@ -188,7 +190,7 @@ fn checkpoint_keyspace_opener_tolerates_extra_and_older_keyspaces()
 
     let journal = FjallJournal::open(temp.path(), None)?;
     journal.put_checkpoint(RunId::new(92), EventSeq::new(1), b"older-opener")?;
-    assert_eq!(journal.checkpoints(RunId::new(92))?.len(), 1);
+    check_assert_eq!(journal.checkpoints(RunId::new(92))?.len(), 1);
     Ok(())
 }
 
@@ -203,6 +205,6 @@ fn checkpoint_batch_delete_removes_all_rows_after_commit() -> crate::test_assert
     batch.delete_checkpoints(run)?;
     batch.commit()?;
 
-    assert!(journal.checkpoints(run)?.is_empty());
+    check_condition!(journal.checkpoints(run)?.is_empty());
     Ok(())
 }
