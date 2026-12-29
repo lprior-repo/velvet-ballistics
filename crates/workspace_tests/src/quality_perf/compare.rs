@@ -85,10 +85,26 @@ pub(crate) fn cross_check(
         .iter()
         .map(|claim| (claim.metric.clone(), claim))
         .collect();
+    if baseline_by_metric.len() != baseline.metrics.len() {
+        failures.push(String::from("duplicate metric in baseline"));
+    }
+    if evidence_by_metric.len() != claims.len() {
+        failures.push(String::from("duplicate metric in evidence"));
+    }
     for (metric, claim) in &evidence_by_metric {
         match baseline_by_metric.get(metric.as_str()) {
             None => failures.push(format!("metric '{metric}' missing from baseline")),
             Some(record) => {
+                // Saving promotes the measured result to the new pin. Comparing
+                // that very measurement again must still work after a save.
+                let promoted =
+                    baseline.commit == claim.commit && record.baseline_value == claim.result_value;
+                if !promoted && record.baseline_value != claim.baseline_value {
+                    failures.push(format!(
+                        "metric '{metric}' baseline value mismatch: saved {} vs evidence {}",
+                        record.baseline_value, claim.baseline_value
+                    ));
+                }
                 if record.unit != claim.unit {
                     failures.push(format!(
                         "metric '{metric}' unit mismatch: baseline '{}' vs evidence '{}'",

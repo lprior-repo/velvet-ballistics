@@ -184,6 +184,21 @@ impl JournalCommand<'_> {
             Self::Retry => (LifecycleCommand::Retry, "retry"),
             Self::Answer { .. } => (LifecycleCommand::Answer, "answer"),
         };
+        // Active alone cannot distinguish a replayed answer from an unrelated
+        // request. Only the Ask consumed by this answer is a duplicate.
+        if let Self::Answer { boundary_seq, .. } = self
+            && matches!(latest, Some(JournalEvent::RunAnswered { .. }))
+            && matches!(events.iter().rev().find(|event| matches!(event, JournalEvent::AskScheduledEvent { .. })),
+                Some(JournalEvent::AskScheduledEvent { seq, .. }) if *seq == boundary_seq)
+        {
+            return Err(CoreError::LifecycleDuplicateRequest {
+                code: CoreError::LIFECYCLE_DUPLICATE_REQUEST_CODE,
+                context: "run already answered".into(),
+                timestamp,
+                bead_id: Some(run),
+                command: Some(name),
+            });
+        }
         if !check_lifecycle_transition(state, command) {
             return Err(self.refusal(run, state, name, timestamp));
         }

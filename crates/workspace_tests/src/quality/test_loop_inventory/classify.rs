@@ -61,9 +61,7 @@ fn safe_loop_risk(
     behavior: BehaviorEvidence,
     cases: CaseEvidence,
 ) -> Result<LoopRisk, InventoryError> {
-    if cases.0.is_empty() {
-        validate_case_evidence(&behavior, &cases)?;
-    }
+    validate_case_evidence(&behavior, &cases)?;
     Ok(LoopRisk::SafeLabelingProven {
         finding_id,
         behavior_evidence: behavior,

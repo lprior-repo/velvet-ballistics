@@ -129,6 +129,8 @@ impl Runtime {
         let run = answer.ticket.run();
         let shard = self.shard_for_run(run)?;
         shard.validate_pending_ask_answer(answer)?;
+        self.validate_slot_value(run, answer.value, answer.taint)
+            .map_err(|_| RuntimeError::InvalidActionCompletion)?;
         shard.enqueue(ShardCommand::AskAnswered { answer })
     }
 
