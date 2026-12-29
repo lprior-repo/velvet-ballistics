@@ -30,12 +30,18 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_finish_scoped(
     if let Some(value) = finish_literal(result) {
         let finish_id = super::checked_step_offset(id, 1, "finish", "literal")
             .map_err(|e| CompileErrors(vec![e]))?;
-        let slot = super::slot_idx_for_step(index)
+        let slot = builder
+            .allocate_slot()
             .map_err(|e| CompileErrors(vec![e]))?;
         let constant = builder
             .push_constant(vb_core::ConstValue::I64(value))
             .map_err(|e| CompileErrors(vec![e]))?;
-        builder.push_node(super::part_05::lower_set(id, slot, constant, Some(finish_id)));
+        builder.push_node(super::part_05::lower_set(
+            id,
+            slot,
+            constant,
+            Some(finish_id),
+        ));
         let node = lower_finish(finish_id, slot, builder);
         builder.push_node(node);
         builder.record_slot(slot);

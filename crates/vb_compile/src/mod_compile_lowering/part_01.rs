@@ -160,8 +160,7 @@ pub(in crate::mod_compile_lowering) fn canonical_step_width(
     primitive: &crate::StepPrimitive,
 ) -> Result<usize, CompileError> {
     match primitive {
-        crate::StepPrimitive::Set { .. }
-        | crate::StepPrimitive::Wait { .. } => Ok(1),
+        crate::StepPrimitive::Set { .. } | crate::StepPrimitive::Wait { .. } => Ok(1),
         crate::StepPrimitive::Finish { result } => Ok(match result {
             crate::ScalarValue::Integer(_) => 2,
             crate::ScalarValue::String(name) if name.parse::<i64>().is_ok() => 2,
