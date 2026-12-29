@@ -235,6 +235,7 @@ fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture() -> Result
         from_sequence: 9,
     };
     let encoded = postcard::to_allocvec(&current_request)?;
+    assert_eq!(encoded, old_request_bytes);
     assert_eq!(
         postcard::take_from_bytes::<OldQueryPayload>(&encoded)?.0,
         OldQueryPayload::ListEventsWithStats {
@@ -258,6 +259,7 @@ fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture() -> Result
         dropped: 3,
     };
     let encoded = postcard::to_allocvec(&current_response)?;
+    assert_eq!(encoded, old_response_bytes);
     assert_eq!(
         postcard::take_from_bytes::<OldQueryResponse>(&encoded)?.0,
         OldQueryResponse::EventsWithStats {

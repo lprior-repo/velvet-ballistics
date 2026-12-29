@@ -161,8 +161,51 @@ impl SetAsideStore {
 
 #[cfg(test)]
 mod tests {
-    use super::{SET_ASIDE_LIMIT, SetAsideStore};
+    use super::{CommandOutcome, OutcomeKey, OutcomeTable, SET_ASIDE_LIMIT, SetAsideStore};
     use vb_core::RunId;
+
+    #[test]
+    fn outcomes_are_distinct_for_ticketed_commands_on_one_run() {
+        let run = RunId::new(7);
+        let mut table = OutcomeTable::new();
+        table.record(
+            OutcomeKey {
+                run,
+                ticket: Some(1),
+            },
+            CommandOutcome::Applied,
+        );
+        table.record(
+            OutcomeKey {
+                run,
+                ticket: Some(2),
+            },
+            CommandOutcome::Dropped {
+                reason: "ownership".to_owned(),
+            },
+        );
+
+        assert_eq!(
+            table.lookup(OutcomeKey {
+                run,
+                ticket: Some(1)
+            }),
+            CommandOutcome::Applied
+        );
+        assert_eq!(
+            table.lookup(OutcomeKey {
+                run,
+                ticket: Some(2)
+            }),
+            CommandOutcome::Dropped {
+                reason: "ownership".to_owned(),
+            }
+        );
+        assert_eq!(
+            table.lookup(OutcomeKey { run, ticket: None }),
+            CommandOutcome::Unknown
+        );
+    }
 
     #[test]
     fn set_aside_count_tracks_current_entries_after_eviction() {
