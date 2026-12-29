@@ -1,4 +1,5 @@
 use super::*;
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 #[test]
 fn scan_file_returns_input_read_failed_when_selected_input_is_undecodable() {
@@ -32,9 +33,9 @@ fn scan_file_finds_legacy_spelling_outside_allowlist_in_discovered_file()
     let [input] = inputs.as_slice() else {
         return Err("expected exactly one file".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         scan_file(input.clone(), &config),
         Ok(vec![finding("docs/naming.md", 3, 8, CANONICAL_HYPHEN)])
-    );
+    )?;
     Ok(())
 }

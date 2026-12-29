@@ -1,4 +1,5 @@
 use super::*;
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 #[test]
 fn scan_file_does_not_report_canonical_crate_module_even_when_pattern_selects_it() {
@@ -104,7 +105,7 @@ fn scan_file_finds_legacy_crate_module_in_discovered_file() -> Result<(), Box<dy
     let [input] = inputs.as_slice() else {
         return Err("expected exactly one file".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         scan_file(input.clone(), &config),
         Ok(vec![finding_with_class(
             "crates/legacy/src/lib.rs",
@@ -113,7 +114,7 @@ fn scan_file_finds_legacy_crate_module_in_discovered_file() -> Result<(), Box<dy
             SpellingClass::LegacyCrateModuleSpelling,
             CANONICAL_UNDERSCORE,
         )])
-    );
+    )?;
     Ok(())
 }
 
@@ -134,7 +135,7 @@ fn scan_file_finds_legacy_language_version_in_discovered_file()
     let [input] = inputs.as_slice() else {
         return Err("expected exactly one file".into());
     };
-    assert_eq!(
+    try_assert_eq!(
         scan_file(input.clone(), &config),
         Ok(vec![finding_with_class(
             "fixtures/workflow.yaml",
@@ -143,7 +144,7 @@ fn scan_file_finds_legacy_language_version_in_discovered_file()
             SpellingClass::LegacyLanguageVersionSpelling,
             CANONICAL_LANGUAGE_VERSION,
         )])
-    );
+    )?;
     Ok(())
 }
 
@@ -211,7 +212,7 @@ fn discover_scan_inputs_returns_no_files_for_empty_directory()
     let temp = tempfile::tempdir()?;
     let root = RepoRoot::new(temp.path().to_path_buf());
     let config = minimum_valid_scan_config();
-    assert_eq!(discover_scan_inputs(root, &config), Ok(Vec::new()));
+    try_assert_eq!(discover_scan_inputs(root, &config), Ok(Vec::new()))?;
     Ok(())
 }
 
@@ -230,6 +231,6 @@ fn scan_file_finds_no_violations_in_clean_discovered_file() -> Result<(), Box<dy
     let [input] = inputs.as_slice() else {
         return Err("expected exactly one file".into());
     };
-    assert_eq!(scan_file(input.clone(), &config), Ok(Vec::new()));
+    try_assert_eq!(scan_file(input.clone(), &config), Ok(Vec::new()))?;
     Ok(())
 }

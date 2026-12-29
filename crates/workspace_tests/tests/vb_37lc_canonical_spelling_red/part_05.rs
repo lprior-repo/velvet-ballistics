@@ -1,4 +1,5 @@
 use super::*;
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 #[test]
 fn scan_file_reports_only_the_invalid_file_in_a_mixed_directory()
@@ -18,8 +19,8 @@ fn scan_file_reports_only_the_invalid_file_in_a_mixed_directory()
     let [bad, good] = inputs.as_slice() else {
         return Err("expected both files".into());
     };
-    assert_eq!(scan_file(bad.clone(), &config), Ok(expected_findings));
-    assert_eq!(scan_file(good.clone(), &config), Ok(Vec::new()));
+    try_assert_eq!(scan_file(bad.clone(), &config), Ok(expected_findings))?;
+    try_assert_eq!(scan_file(good.clone(), &config), Ok(Vec::new()))?;
     Ok(())
 }
 

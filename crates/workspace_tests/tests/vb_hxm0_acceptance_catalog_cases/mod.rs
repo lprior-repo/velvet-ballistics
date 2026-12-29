@@ -1,4 +1,5 @@
 use super::*;
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 #[test]
 fn test_catalog_lists_every_master_doc_behavior_by_scenario_id() -> io::Result<()> {
@@ -13,12 +14,13 @@ fn test_catalog_lists_every_master_doc_behavior_by_scenario_id() -> io::Result<(
         .find(|s| s.id == "BDD-KYYF-001")
         .ok_or_else(|| io::Error::other("missing determinism scenario"))?;
     stale.executable_evidence_target = Some(".evidence/vb-kyyf/storage-replay-resume.md");
-    assert_eq!(
+    try_assert_eq!(
         validate_catalog(&[stale]),
         Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
             scenario_id: stale.id.to_owned(),
         })
-    );
+    )
+    .map_err(io::Error::other)?;
     assert_bdd_kyyf_007_catalog_target_matches_planned_po_007(scenarios)?;
     assert_vb_njju_catalog_rows_are_public_and_executable(scenarios);
     Ok(())
@@ -191,7 +193,7 @@ fn every_catalog_row_that_names_a_test_names_a_file_that_exists() -> io::Result<
         })
         .filter(|(_, target)| !target.starts_with(".evidence/") && !root.join(target).is_file())
         .collect();
-    assert_eq!(missing, Vec::<(&str, &str)>::new());
+    try_assert_eq!(missing, Vec::<(&str, &str)>::new()).map_err(io::Error::other)?;
     Ok(())
 }
 
