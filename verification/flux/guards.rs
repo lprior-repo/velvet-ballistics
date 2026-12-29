@@ -171,3 +171,8 @@ mod lane_owner;
 mod step_route;
 #[path = "../../crates/vb_core/src/engine/validate/nested_bounds.rs"]
 mod nested_bounds;
+
+#[path = "../../crates/vb_runtime/src/run_checkpoint/image_identity.rs"]
+mod image_identity;
+#[path = "../../crates/vb_runtime/src/run_checkpoint/retry_guard.rs"]
+mod retry_guard;
