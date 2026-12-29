@@ -57,7 +57,7 @@ pub(crate) fn generate_dot(workflow: &CompiledWorkflow) -> DotGraph {
             let edge_decl = if label.is_empty() {
                 format!("    node_{from} -> node_{to};")
             } else {
-                let escaped = escape_dot_label(&label);
+                let escaped = escape_dot_label(label);
                 format!("    node_{from} -> node_{to} [label=\"{escaped}\"];")
             };
             dot_lines.push(edge_decl);
