@@ -12,7 +12,7 @@ const RELEASED_RULES: &str = "ce809c2c9b4fbb97ea064e3147501c2b964f738e6f9df56d1a
 
 /// Update this after an edit that leaves every verification rule as it was. If a rule
 /// changed, give `VERIFIER_RULES` a new value too and list the old one as historical.
-const REVIEWED_SOURCE: &str = "69bea4342c857e20d42f59b48884746522a68c7d18325051802f43f3b8acaa4f";
+const REVIEWED_SOURCE: &str = "170bf535928dcc2c84f82cb62686044b41b0804fe55e8d3a294d3a3e961fc56b";
 
 fn sources(directory: &Path, found: &mut Vec<PathBuf>) -> TestResult {
     for entry in std::fs::read_dir(directory)? {
@@ -38,6 +38,7 @@ fn reviewed_source() -> Result<String, Box<dyn std::error::Error>> {
         "../vb_core/src/action",
         "../vb_core/src/workflow",
         "../vb_validate/src/gates",
+        "../vb_validate/src/shared",
     ] {
         sources(&root.join(directory), &mut found)?;
     }
@@ -84,5 +85,47 @@ fn artifacts_of_the_released_binary_are_still_accepted() -> TestResult {
 #[test]
 fn a_verifier_change_is_reviewed_for_changed_rules() -> TestResult {
     check_assert_eq!(reviewed_source()?, REVIEWED_SOURCE);
+    Ok(())
+}
+
+// b69c7ec1f prepared and verified both Strict artifacts from minimal_workflow().
+// The second replaced Finish at step 1 with a terminal Nop before canonicalization.
+#[test]
+fn previous_rules_revalidate_retained_ir_without_upgrading_it() -> TestResult {
+    let previous = WorkflowDigest::from_bytes(
+        *blake3::Hash::from_hex(
+            "4eda7dfef2471034f210dbeb4d93dc8a8429591477533ba0ecb982eb624f5ea3",
+        )?
+        .as_bytes(),
+    );
+    let valid = include_bytes!("tests/b69c7ec1f-valid.postcard");
+    let nop = include_bytes!("tests/b69c7ec1f-nop.postcard");
+    for (bytes, finishable) in [(valid.as_slice(), true), (nop.as_slice(), false)] {
+        let artifact: AcceptedArtifact = postcard::from_bytes(bytes)?;
+        let ArtifactEvidence::Verified(evidence) = &artifact.verification.evidence else {
+            return Err("historical fixture lacks evidence".into());
+        };
+        check_assert_eq!(evidence.verifier_digest, previous);
+        check_assert_eq!(accepted_artifact_digest(&artifact)?, artifact.digest);
+        let result = verify_accepted_artifact_for_policy(&artifact, RuntimePolicy::Strict);
+        if finishable {
+            check_assert_eq!(result?, fixture::minimal_workflow()?);
+        } else {
+            check_condition!(matches!(result, Err(JournalError::WorkflowReconstruction(
+                vb_core::WorkflowError::UnfinishableNode { step }
+            )) if step == vb_core::StepIdx::new(1)));
+        }
+        check_assert_eq!(postcard::to_allocvec(&artifact)?.as_slice(), bytes);
+    }
+    check_assert_ne!(previous, verifier_digest());
+    Ok(())
+}
+
+#[test]
+fn finishability_has_a_distinct_stable_identity() -> TestResult {
+    check_assert_eq!(
+        verifier_digest(),
+        digest(b"velvet-ballistics/verifier-rules/schema-3/finishability-v1")
+    );
     Ok(())
 }
