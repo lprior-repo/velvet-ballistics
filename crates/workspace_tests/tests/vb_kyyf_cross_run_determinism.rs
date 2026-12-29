@@ -536,6 +536,18 @@ fn journal_events(run: RunId) -> [JournalEvent; 4] {
     ]
 }
 
+// The standalone and catalog runners can publish concurrently.
+pub(crate) fn publish_report(target: &Path, body: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let dir = target
+        .parent()
+        .ok_or_else(|| std::io::Error::other("missing evidence directory"))?;
+    let mut report = tempfile::NamedTempFile::new_in(dir)?;
+    report.write_all(body.as_bytes())?;
+    report.persist(target)?;
+    Ok(())
+}
+
 fn write_scenario_evidence(
     scenario_id: &'static str,
     evidence_artifact: &'static str,
@@ -564,7 +576,7 @@ evidence_artifact: {evidence_artifact}\n\
 normalized_digest_or_mismatch: {normalized_digest_or_error}\n\
 raw_observation_summary:\n{observation_summary}\n"
     );
-    std::fs::write(&target, body).map_err(|_| {
+    publish_report(&target, &body).map_err(|_| {
         VbKyyfScenarioDiagnostic::EvidenceArtifactMissing {
             bead_id: BEAD_ID,
             scenario_id,
@@ -2031,11 +2043,16 @@ fn digest_status_all_match_is_true_only_for_all_sixteen_matching_bit_combination
 
 #[test]
 fn bdd_kyyf_001_to_006_require_executable_public_surfaces_not_catalog_bookkeeping_only() {
-    let expected = expected_bdd_public_surface_evidence();
+    verify_public_evidence();
+}
 
-    let actual = execute_required_bdd_public_surfaces();
-
-    assert_eq!(actual, expected);
+pub(crate) fn verify_public_evidence() {
+    static VERIFIED: std::sync::Once = std::sync::Once::new();
+    VERIFIED.call_once(|| {
+        let expected = expected_bdd_public_surface_evidence();
+        let actual = execute_required_bdd_public_surfaces();
+        assert_eq!(actual, expected);
+    });
 }
 
 #[test]

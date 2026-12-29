@@ -5,6 +5,7 @@ pub const fn is_ordinary_expression_failure(error: &EngineError) -> bool {
     matches!(
         error,
         EngineError::DivisionByZero
+            | EngineError::IntegerOverflow
             | EngineError::NonFiniteNumber
             | EngineError::TypeMismatch { .. }
             | EngineError::ObjectFieldNotFound { .. }

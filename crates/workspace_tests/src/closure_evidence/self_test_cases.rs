@@ -13,7 +13,11 @@ pub(crate) struct TestCase {
 pub(crate) fn build_cases(root: &str) -> Result<Vec<TestCase>, String> {
     let raw_path = format!("{}/.evidence/vb-jpq7.48/scratch/self-test/raw.log", root);
     let good = fx::make_good_row(root, &raw_path);
-    fx::write_log_file(&raw_path, &fx::raw_log_text(&good))?;
+    let complete = "running 1 test\ntest one ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out";
+    fx::write_log_file(
+        &raw_path,
+        &format!("{}{complete}\n", fx::raw_log_text(&good)),
+    )?;
     let mut cases = Vec::new();
     cases.push(valid_row_case(&good));
     cases.extend(conflicting_logs(root)?);
@@ -184,6 +188,22 @@ fn mutate(row: &serde_json::Value, field: &str, value: &str) -> serde_json::Valu
 fn conflicting_logs(root: &str) -> Result<Vec<TestCase>, String> {
     let mut cases = Vec::new();
     for (name, extra, reason) in [
+        ("summary", "stdout: cached-only", "cached-only"),
+        (
+            "unfinished",
+            "running 1 test\ntest one ... ok",
+            "incomplete test result",
+        ),
+        (
+            "truncated",
+            "running 2 tests\ntest result: ok.",
+            "incomplete test result",
+        ),
+        (
+            "inconsistent",
+            "running 3 tests\ntest result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 1 filtered out",
+            "incomplete test result",
+        ),
         ("mixed", "# provenance binding exit_code: 1", "exit_code: 0"),
         ("stale", "command: cargo check", "command: cargo test"),
         ("partial", "timestamp:", "timestamp: 2026"),

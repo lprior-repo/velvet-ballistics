@@ -83,7 +83,7 @@ pub(crate) fn cmd_compile(
                     output,
                 );
             } else {
-                outln!("compiled IR written to {}", out.display());
+                outln_or_return!("compiled IR written to {}", out.display());
             }
         }
         EmitTarget::Yaml => {
@@ -125,7 +125,7 @@ pub(crate) fn cmd_compile(
                     output,
                 );
             } else {
-                outln!("compiled YAML written to {}", out.display());
+                outln_or_return!("compiled YAML written to {}", out.display());
             }
         }
         EmitTarget::Postcard => {
@@ -167,7 +167,7 @@ pub(crate) fn cmd_compile(
                     output,
                 );
             } else {
-                outln!("compiled postcard written to {}", out.display());
+                outln_or_return!("compiled postcard written to {}", out.display());
             }
         }
     }
@@ -218,3 +218,7 @@ mod atomic_tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "compile/publication_tests.rs"]
+mod publication_tests;

@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+use std::collections::HashMap;
+
+/// Half-open UTF-8 byte range in BOM-stripped input. Lines are one-based;
+/// columns are zero-based Unicode scalar counts from the parser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SourceSpan {
     pub start_offset: usize,
@@ -31,21 +35,78 @@ impl SourceSpan {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PathPart<'a> {
+    Key(&'a str),
+    Index(usize),
+}
+
+// Node zero is the root. Each edge stores only its immediate component,
+// so a large ancestor key is never copied into all its descendants.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SemanticSourceMap {
-    spans: Vec<(String, SourceSpan)>,
+    spans: Vec<SourceSpan>,
+    keys: HashMap<usize, HashMap<Box<str>, usize>>,
+    indices: HashMap<(usize, usize), usize>,
 }
 
 impl SemanticSourceMap {
-    pub(crate) fn push(&mut self, path: String, span: SourceSpan) {
-        self.spans.push((path, span));
+    pub(super) fn push(&mut self, span: SourceSpan) -> usize {
+        let id = self.spans.len();
+        self.spans.push(span);
+        id
     }
 
+    pub(super) fn push_key(&mut self, parent: usize, key: Box<str>, span: SourceSpan) -> usize {
+        let id = self.push(span);
+        self.keys.entry(parent).or_default().insert(key, id);
+        id
+    }
+
+    pub(super) fn push_index(&mut self, parent: usize, index: usize, span: SourceSpan) -> usize {
+        let id = self.push(span);
+        self.indices.insert((parent, index), id);
+        id
+    }
+
+    pub(super) fn child(&self, parent: usize, part: PathPart<'_>) -> Option<usize> {
+        match part {
+            PathPart::Key(key) => self.keys.get(&parent)?.get(key).copied(),
+            PathPart::Index(index) => self.indices.get(&(parent, index)).copied(),
+        }
+    }
+
+    /// Unambiguous lookup for keys containing literal dots or brackets.
+    #[must_use]
+    pub fn span_for_parts(&self, parts: &[PathPart<'_>]) -> Option<SourceSpan> {
+        let node = parts
+            .iter()
+            .try_fold(0, |parent, part| self.child(parent, *part))?;
+        self.spans.get(node).copied()
+    }
+
+    /// Resolve the conventional `$.key[0]` notation by components.
     #[must_use]
     pub fn span_for_path(&self, path: &str) -> Option<SourceSpan> {
-        self.spans
-            .iter()
-            .find_map(|(candidate, span)| if candidate == path { Some(*span) } else { None })
+        let mut rest = path.strip_prefix('$')?;
+        let mut node = 0;
+        while !rest.is_empty() {
+            if let Some(key) = rest.strip_prefix('.') {
+                let (name, tail) = key.split_at(key.find(['.', '[']).unwrap_or(key.len()));
+                node = self.child(node, PathPart::Key(name))?;
+                rest = tail;
+            } else {
+                let (digits, tail) = rest.strip_prefix('[')?.split_once(']')?;
+                if !digits.bytes().all(|b| b.is_ascii_digit())
+                    || (digits.len() > 1 && digits.starts_with('0'))
+                {
+                    return None;
+                }
+                node = self.child(node, PathPart::Index(digits.parse().ok()?))?;
+                rest = tail;
+            }
+        }
+        self.spans.get(node).copied()
     }
 }
 

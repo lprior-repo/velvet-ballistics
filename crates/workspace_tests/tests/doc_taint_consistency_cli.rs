@@ -8,6 +8,19 @@ use tempfile::Builder;
 
 const BINARY: &str = env!("CARGO_BIN_EXE_check-doc-taint-consistency");
 
+#[test]
+fn actual_master_passes_but_losing_finish_taint_fails() -> Result<(), Box<dyn std::error::Error>> {
+    let master = include_str!("../../../velvet-ballistics-MASTER.md");
+    assert_success(master)?;
+    assert_failure(
+        &master.replace("Finished(SlotValue, Taint)", "Finished(SlotValue)"),
+        &[
+            "stale finish signal missing taint",
+            "missing finish signal taint wording",
+        ],
+    )
+}
+
 fn fixture_dir() -> std::result::Result<tempfile::TempDir, Box<dyn std::error::Error>> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/doc-taint-tests");
     fs::create_dir_all(&root).map_err(|error| format!("create fixture root: {error:?}"))?;

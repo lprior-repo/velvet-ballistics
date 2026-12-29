@@ -91,23 +91,11 @@ pub(crate) fn derive_dimensions_from_snapshot_and_tail(
         }
     }
 
-    let step_count = max_step
-        .map(|s| {
-            s.get()
-                .checked_add(1)
-                .ok_or(RecoveryError::FrameDimensionOverflow { run })
-        })
-        .unwrap_or(Ok(0))?;
-
-    let slot_count = max_slot
-        .map(|s| {
-            s.get()
-                .checked_add(1)
-                .ok_or(RecoveryError::FrameDimensionOverflow { run })
-        })
-        .unwrap_or(Ok(0))?;
-
-    let first_step = min_step.unwrap_or(vb_core::StepIdx::ZERO);
-
-    Ok((step_count, slot_count, first_step))
+    let (steps, slots, first) = super::dimensions::dimensions(
+        max_step.map(|step| step.get()),
+        max_slot.map(|slot| slot.get()),
+        min_step.map(|step| step.get()),
+    )
+    .ok_or(RecoveryError::FrameDimensionOverflow { run })?;
+    Ok((steps, slots, vb_core::StepIdx::new(first)))
 }

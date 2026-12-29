@@ -78,10 +78,7 @@ pub(crate) fn print_status(
     output: OutputFormat,
 ) -> Result<(), crate::OutputError> {
     match output {
-        OutputFormat::Text => {
-            print_text(status);
-            Ok(())
-        }
+        OutputFormat::Text => print_text(status),
         OutputFormat::Yaml => print_status_yaml(status),
         OutputFormat::Postcard => print_json(status, output),
     }
@@ -118,28 +115,28 @@ fn print_status_yaml(status: &CliStatus) -> Result<(), crate::OutputError> {
     crate::write_stdout_line_checked(format_args!("runtime_policy: {}", status.runtime_policy))
 }
 
-fn print_text(status: &CliStatus) {
-    crate::write_stdout_line(format_args!("status: {}", status.health));
-    crate::write_stdout_line(format_args!("connected: {}", status.connected));
-    crate::write_stdout_line(format_args!("running: {}", status.running));
-    crate::write_stdout_line(format_args!("shutting_down: {}", status.shutting_down));
-    crate::write_stdout_line(format_args!(
+fn print_text(status: &CliStatus) -> Result<(), crate::OutputError> {
+    crate::write_stdout_line_checked(format_args!("status: {}", status.health))?;
+    crate::write_stdout_line_checked(format_args!("connected: {}", status.connected))?;
+    crate::write_stdout_line_checked(format_args!("running: {}", status.running))?;
+    crate::write_stdout_line_checked(format_args!("shutting_down: {}", status.shutting_down))?;
+    crate::write_stdout_line_checked(format_args!(
         "command_queue: depth={} capacity={}",
         status.command_queue_depth, status.command_queue_capacity
-    ));
-    crate::write_stdout_line(format_args!(
+    ))?;
+    crate::write_stdout_line_checked(format_args!(
         "active_runs: active={} max_active_runs={}",
         status.active_runs, status.max_active_runs
-    ));
-    crate::write_stdout_line(format_args!(
+    ))?;
+    crate::write_stdout_line_checked(format_args!(
         "trace_ring: capacity={} dropped={}",
         status.trace_capacity, status.trace_dropped
-    ));
-    crate::write_stdout_line(format_args!(
+    ))?;
+    crate::write_stdout_line_checked(format_args!(
         "step_budget_per_tick: {}",
         status.step_budget_per_tick
-    ));
-    crate::write_stdout_line(format_args!("RuntimePolicy: {}", status.runtime_policy));
+    ))?;
+    crate::write_stdout_line_checked(format_args!("RuntimePolicy: {}", status.runtime_policy))
 }
 
 fn print_json(status: &CliStatus, output: OutputFormat) -> Result<(), crate::OutputError> {

@@ -176,3 +176,45 @@ fn nested_action_uses_its_local_with_value() -> Result<(), String> {
     literal(&workflow, 1, 7)?;
     assert_with_binding(&workflow, 1)
 }
+
+#[test]
+fn action_with_list_routes_payload_construction_like_the_call() -> Result<(), String> {
+    use vb_core::workflow::ErrorRouting;
+    for handled in [true, false] {
+        let route = if handled {
+            "on_error: {handler: rescue}\n    "
+        } else {
+            ""
+        };
+        let workflow = plan(&format!(
+            "{route}do: {{action: '0', with: {{values: [3, 5]}}}}\n  - id: rescue\n    set: {{output: rescue, value: '7'}}"
+        ))?;
+        let values = [literal(&workflow, 0, 3)?, literal(&workflow, 1, 5)?];
+        let list = node(&workflow, 2)?;
+        let CompiledNodeKind::BuildList { items } = &list.kind else {
+            return Err("missing list".into());
+        };
+        assert_eq!(&items[..], &values);
+        let CompiledNodeKind::BuildObject { fields } = &node(&workflow, 3)?.kind else {
+            return Err("missing payload".into());
+        };
+        let [(_, input)] = &fields[..] else {
+            return Err("expected one payload field".into());
+        };
+        assert_eq!(list.output.slot(), Some(*input));
+        assert_with_binding(&workflow, 3)?;
+        literal(&workflow, 5, 7)?;
+        let expected = if handled {
+            ErrorRouting::Handler {
+                handler: StepIdx::new(5),
+                error_slot: None,
+            }
+        } else {
+            ErrorRouting::None
+        };
+        for index in 0..=4 {
+            assert_eq!(node(&workflow, index)?.routing.error, expected);
+        }
+    }
+    Ok(())
+}

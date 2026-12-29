@@ -143,13 +143,13 @@ include!("tests/blackhat_mixed_ce003.rs");
 include!("tests/helper_contract_recovery.rs");
 
 #[test]
-fn replay_reports_the_failing_step_and_keeps_an_overflow() -> Result<(), Box<dyn std::error::Error>>
+fn replay_reports_the_failing_step_and_evaluator_keeps_overflow() -> Result<(), Box<dyn std::error::Error>>
 {
-    for (left, op, right, ordinary) in [
-        (i64::MAX, ExprOp::Div, ConstValue::I64(0), true),
-        (i64::MAX, ExprOp::Add, ConstValue::Bool(true), true),
-        (i64::MAX, ExprOp::Add, ConstValue::I64(1), false),
-        (i64::MIN, ExprOp::Add, ConstValue::I64(-1), false),
+    for (left, op, right, overflow) in [
+        (i64::MAX, ExprOp::Div, ConstValue::I64(0), false),
+        (i64::MAX, ExprOp::Add, ConstValue::Bool(true), false),
+        (i64::MAX, ExprOp::Add, ConstValue::I64(1), true),
+        (i64::MIN, ExprOp::Add, ConstValue::I64(-1), true),
     ] {
         let expression = make_expr_program(vec![
             ExprOp::LoadConst(ConstIdx::new(0)),
@@ -170,11 +170,13 @@ fn replay_reports_the_failing_step_and_keeps_an_overflow() -> Result<(), Box<dyn
         for step in [StepIdx::new(1), StepIdx::ZERO] {
             let run = RunFrame::new(RunId::new(1), step, 2, 8)?;
             let mut store = ValueStore::new();
-            let expected = if ordinary {
-                ReplayError::ExpressionEvalFailed { step }
-            } else {
-                ReplayError::Engine(CoreError::IntegerOverflow)
-            };
+            if overflow {
+                check_assert_eq!(
+                    crate::engine::eval_expr_with_store(&plan, &run, &mut store, ExprIdx::new(0)),
+                    Err(CoreError::IntegerOverflow)
+                );
+            }
+            let expected = ReplayError::ExpressionEvalFailed { step };
             check_assert_eq!(
                 eval_expr_for_replay(&plan, &run, &mut store, ExprIdx::new(0)),
                 Err(expected)

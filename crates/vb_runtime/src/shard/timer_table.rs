@@ -27,6 +27,16 @@ pub(super) const fn comes_before(deadline: Ordering, other: u64, run: u64) -> bo
         _ => None,
     }),
 ))]
+// Each index carries its own predicate, tagged true for an existing slot
+// and false for the append position. Keep mismatches separate so Flux sees
+// which presence bit is false at each return.
+#[cfg_attr(flux, flux_rs::sig(fn[hrn e: (int, bool) -> bool, hrn s: (int, bool) -> bool](
+    Option<usize{v: e(v, true)}>[@has_entry], Option<usize{v: s(v, true)}>[@has_step], len: usize)
+    -> Option<(usize{v: e(v, has_entry) && (has_entry || v == len)},
+               usize{v: s(v, has_step) && (has_step || v == len)},
+               usize[if has_entry { len } else { len + 1 }])>
+        [(has_entry && has_step) || (!has_entry && !has_step && len < usize::MAX)]
+    requires e(len, false) && s(len, false)))]
 pub(super) const fn places(
     entry: Option<usize>,
     step: Option<usize>,
@@ -38,7 +48,8 @@ pub(super) const fn places(
             Some(more) => Some((len, len, more)),
             None => None,
         },
-        _ => None,
+        (None, Some(_)) => None,
+        (Some(_), None) => None,
     }
 }
 

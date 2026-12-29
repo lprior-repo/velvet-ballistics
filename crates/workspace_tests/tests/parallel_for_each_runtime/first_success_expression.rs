@@ -148,3 +148,6 @@ mod failure;
 
 #[path = "first_success_choose.rs"]
 mod choose;
+
+#[path = "first_success_overflow.rs"]
+mod overflow;

@@ -1,0 +1,4 @@
+[(e(len, false) && s(len, false))] fn(Option<{v:_. usize[v] | e(v, true)}>[has_entry], Option<{v:_. usize[v] | s(v, true)}>[has_step], usize[len]) -> Option<({v:_. usize[v] | (e(v, has_entry) && (has_entry || (v == len)))}, {v:_. usize[v] | (s(v, has_step) && (has_step || (v == len)))}, usize[(if has_entry { len } else { (len + 1) })])>[((has_entry && has_step) || ((!has_entry && !has_step) && (len < <usize>::MAX)))]
+fn(bool[has_timer], usize[used], usize[capacity], usize[places]) -> bool[(has_timer || ((used < capacity) && (used < places)))]
+fn(usize[len], usize[capacity], usize[slots]) -> Option<(usize[len], usize[len], {n:_. usize[n] | (((n == (len + 1)) && (n <= capacity)) && (n <= slots))})>[((len < capacity) && (len < slots))]
+fn(usize[entry], usize[step], usize[len], usize, usize) -> Option<(usize[entry], usize[step], usize[len])>[true]

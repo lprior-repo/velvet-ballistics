@@ -19,6 +19,7 @@ check_model() (
     mkdir "$work/$name"
     cd "$work/$name"
     cp "$source/$name.tla" "$source/$name.cfg" .
+    if [[ $name == CompletionRetry ]]; then cp "$source/CompletionWatermark.tla" .; fi
     awk 'NF {$1=$1; print}' "$name.cfg" > actual
     awk 'NF {$1=$1; print}' > expected
     diff -u expected actual
@@ -33,6 +34,18 @@ check_model() (
     fi
     [[ -n $fixture ]] || exit 0
     awk -f "$root/scripts/tlc-replay-rows.awk" tlc.log | LC_ALL=C sort -u > rows
+    if [[ $name == CompletionRetry ]]; then
+        # Check the entire imported machine before staging the additional edges.
+        grep -Fv '|retry|' rows > inherited
+        base=vb_runtime/tests/fixtures/completion_watermark.txt
+        if [[ $mode == --update-fixture ]]; then
+            diff -u "$work/fixtures/$base" inherited
+        else
+            diff -u "$root/crates/$base" inherited
+        fi
+        grep -F '|retry|' rows > retry
+        mv retry rows
+    fi
     echo "$name: $(wc -l < rows) distinct replay rows"
     if [[ $mode == --update-fixture ]]; then
         mkdir -p "$work/fixtures/$(dirname "$fixture")"
@@ -48,7 +61,9 @@ if [[ $mode == --update-fixture ]]; then
 fi
 TLA2TOOLS_JAR="$jar" "$root/scripts/check-receipt-rollback.sh" "${recovery_staging[@]}"
 TLA2TOOLS_JAR="$jar" "$root/scripts/check-scalar-barriers.sh" "${recovery_staging[@]}"
-TLA2TOOLS_JAR="$jar" "$root/scripts/check-checkpoint-cleanup-model.sh" "${recovery_staging[@]}"
+for runner in check-checkpoint-cleanup-model check-run-image-model check-checkpoint-stats; do
+    TLA2TOOLS_JAR="$jar" bash "$root/scripts/$runner.sh" "${recovery_staging[@]}"
+done
 
 check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
 SPECIFICATION Spec
@@ -1019,6 +1034,11 @@ SPECIFICATION Spec
 INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
 CFG
 
+check_model CompletionRetry 586 39 vb_runtime/tests/fixtures/completion_retry.txt <<'CFG'
+SPECIFICATION RetrySpec
+INVARIANTS TypeOK HandedOnInOrder NothingEarly NothingLate NothingLost WaitersAreReleased
+CFG
+
 check_model AdmissionCommit 1809 190 vb_storage/tests/fixtures/admission_commit.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Together PromisesSurvive PromisesAreSynced
@@ -1087,6 +1107,7 @@ check_mutant() (
     local name=$1 property=$2 bug=$3 edit=$4 source=${5:-$specs} dir status=0
     dir=$(mktemp -d "$work/mutant-$name-XXXX")
     cp "$source/$name.cfg" "$dir/"
+    if [[ $name == CompletionRetry ]]; then cp "$source/CompletionWatermark.tla" "$dir/"; fi
     sed "$edit" "$source/$name.tla" > "$dir/$name.tla"
     cd "$dir"
     if cmp -s "$source/$name.tla" "$name.tla"; then
@@ -1104,6 +1125,19 @@ check_mutant() (
     echo "$name: $property reports: $bug"
 )
 
+check_model ReplayImage 335 228 vb_storage/tests/fixtures/replay_image.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS NoReadmission RoundTrip FailClosed
+CFG
+check_mutant ReplayImage RoundTrip 'reject exact step budget' '/^Fits/s/<= 3/< 3/'
+check_mutant ReplayImage RoundTrip 'drop pending work on restore' '/held.*IF Fits/s/THEN kind/THEN "Idle"/'
+check_mutant ReplayImage FailClosed 'accept extra executed step' '/^Fits/s/<= 3/<= 4/'
+check_mutant ReplayImage FailClosed 'ignore frame shape' '/fault .*notin Shape/s/fault/"Exact"/'
+check_mutant ReplayImage FailClosed 'skip checkpoint integrity' '/fault .*notin Checkpoint/s/fault/"Exact"/'
+check_mutant ReplayImage FailClosed 'skip suspension authority' '/fault .*notin Site/s/fault/"Exact"/'
+check_mutant ReplayImage FailClosed 'skip action identity' '/fault .*notin Binding/s/fault/"Exact"/'
+check_mutant ReplayImage NoReadmission 'reopen admission prefix' '/prefixClosed.* = Fits/s/= Fits/= FALSE/'
+check_mutant CompletionRetry NothingLost 'keep uncommitted receipts after dropping pending slots' 's/= 1[.][.]boundary/= reported/'
 check_mutant FrameAccounting LaneAccounting 'limit write lost' 's/!\.limit = n/!.limit = @/'
 check_mutant FrameAccounting LaneAccounting 'admission does not reserve lanes' 's/!\.active = @ + n/!.active = @/'
 check_mutant FrameAccounting LaneAccounting 'departure does not release lanes' 's/!\.active = @ - n/!.active = @/'
@@ -1554,6 +1588,8 @@ check_mutant StartupIsolation SetAsideRunsAreUntouched 'a refusal that changed t
     's/^    \/\\ kind'"'"' = IF step = "FailRun" THEN/    \/\\ kind'"'"' = IF step \\in {"FailRun", "SetAside"} THEN/'
 check_mutant ReactorLifecycle SweepLeavesNoIdleClient 'a client is kept at the exact deadline' \
     's/^Overdue == .*/Overdue == now - lastActivity > IdleLimit/'
+check_mutant JournalProjection RunOutcomeEndsTheRun 'an answer completes a run without Finish' \
+    's/v = "RunFinished" -> "Completed"/v \\in {"RunFinished", "RunAnswered"} -> "Completed"/'
 check_mutant JournalProjection ACheckpointKeepsTheEnding 'a retry checkpoint makes a failed run active' \
     's/"SuspensionDeadlineEvent", "RetryCheckpoint"}/"SuspensionDeadlineEvent"}/'
 

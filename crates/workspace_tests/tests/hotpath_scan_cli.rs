@@ -82,3 +82,77 @@ fn assert_output(
 }
 
 mod hotpath_scan_cli_cases;
+
+#[test]
+fn every_missing_root_stops_before_any_classification() -> Result<(), Box<dyn std::error::Error>> {
+    for missing in ["vb_core", "vb_runtime", "vb_storage", "vb_ipc"] {
+        let fixture = Fixture::new("partial")?;
+        let path = fixture
+            .0
+            .canonicalize()?
+            .join(format!("crates/{missing}/src"));
+        fs::remove_dir(&path)?;
+        let other = if missing == "vb_core" {
+            "vb_ipc"
+        } else {
+            "vb_core"
+        };
+        fixture.file(&format!("crates/{other}/src/lib.rs"), b"HashMap")?;
+        let error = format!("HotpathScanInvalidPath: {}\n", path.display());
+        assert_output(fixture.run()?, 1, "", &error)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn stale_allowance_alone_fails_a_complete_scan() -> Result<(), Box<dyn std::error::Error>> {
+    let fixture = Fixture::new("unused-only")?;
+    let file = "crates/vb_core/src/lib.rs";
+    fixture.file(file, b"HashMap")?;
+    fixture.file(
+        "scripts/hotpath-scan.allow",
+        format!("{file}|HashMap|owner=core|reviewed_by=team|test=scan|reason=fixture\n").as_bytes(),
+    )?;
+    try_assert_eq!(fixture.run()?.status.code(), Some(0))?;
+    fixture.file(file, b"")?;
+    let expected =
+        format!("ClassifiedPath|hot|{file}\nUnusedAllowance|HashMap|{file}\n") + &summary(1, 1, 0);
+    assert_output(fixture.run()?, 2, &expected, "")
+}
+
+#[cfg(unix)]
+#[test]
+fn redirected_crate_or_source_root_cannot_stand_in_for_missing_sources()
+-> Result<(), Box<dyn std::error::Error>> {
+    for rel in ["crates/vb_core", "crates/vb_core/src"] {
+        let fixture = Fixture::new("redirected-root")?;
+        let root = fixture.0.canonicalize()?;
+        let redirected = root.join(rel);
+        fs::rename(&redirected, root.join("original"))?;
+        fs::create_dir_all(root.join("empty/src"))?;
+        std::os::unix::fs::symlink(root.join("empty"), redirected)?;
+        let expected = root.join("crates/vb_core/src");
+        let error = format!("HotpathScanInvalidPath: {}\n", expected.display());
+        assert_output(fixture.run()?, 1, "", &error)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn allowance_cannot_traverse_or_alias_source_components() -> Result<(), Box<dyn std::error::Error>>
+{
+    for alias in ["../src/", "./", "/"] {
+        let fixture = Fixture::new("aliased-allowance")?;
+        let row = format!(
+            "crates/vb_core/src/{alias}lib.rs|HashMap|owner=core|reviewed_by=team|test=scan|reason=fixture\n"
+        );
+        fixture.file("scripts/hotpath-scan.allow", row.as_bytes())?;
+        assert_output(
+            fixture.run()?,
+            3,
+            "",
+            "OverbroadException: scripts/hotpath-scan.allow:1 path must be exact crates/*/src/*.rs\n",
+        )?;
+    }
+    Ok(())
+}

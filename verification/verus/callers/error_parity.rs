@@ -80,13 +80,7 @@ fn emit_typed_body_inner(
             None
         };
         let candidate = local
-            .lower(
-                &control.step,
-                control.body,
-                capture.unwrap_or(success),
-                &names,
-                builder,
-            )?
+            .lower(&control, capture.unwrap_or(success), &names, builder)?
             .map(|slot| (slot, local.type_of(slot).unwrap_or(ExprType::Unknown)));
         if let (Some(capture), Some(output)) = (capture, tracked) {
             let source = candidate

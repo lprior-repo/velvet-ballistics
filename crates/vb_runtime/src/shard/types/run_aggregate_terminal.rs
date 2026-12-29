@@ -72,7 +72,9 @@ impl RunAggregate {
         runs: &IndexMap<RunId, RunState>,
         run: RunId,
     ) -> bool {
-        !self.terminal_contains(run) && (runs.contains_key(&run) || self.checked_out_contains(run))
+        aggregate_admission::boundary_live(self.terminal_contains(run), || {
+            runs.contains_key(&run) || self.checked_out_contains(run)
+        })
     }
 
     pub(crate) fn pending_timer_len(&self) -> usize {

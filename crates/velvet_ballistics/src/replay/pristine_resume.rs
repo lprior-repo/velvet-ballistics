@@ -304,3 +304,6 @@ mod tests {
 #[cfg(test)]
 #[path = "pristine_resume_compat_tests.rs"]
 mod compatibility_tests;
+
+#[cfg(test)]
+mod model;

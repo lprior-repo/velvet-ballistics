@@ -192,6 +192,10 @@ fn all_or_nothing_commit_across_keyspaces() -> crate::test_assertions::TestResul
 
     let ws_present = journal.workflow_source(source_digest)?.is_some();
     let header_present = journal.run_header(run)?.is_some();
+    check_condition!(
+        ws_present,
+        "successful commit must publish the workflow source"
+    );
     check_assert_eq!(
         ws_present,
         header_present,

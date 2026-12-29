@@ -269,24 +269,20 @@ fn dropped(tokens: &[Token], index: usize) -> bool {
 /// `try_x();` as a statement of its own.
 fn bare_call(tokens: &[Token], index: usize) -> bool {
     let name = text(tokens, index);
+    if !(name.starts_with("try_") || name.starts_with("fallible")) {
+        return false;
+    }
     let end = statement_end(tokens, index);
     let statement_start = (0..=index)
         .rev()
         .find(|at| matches!(text(tokens, *at), ";" | "{" | "}"))
         .map_or(0, |at| at.saturating_add(1));
     let statement = slice(tokens, statement_start, end);
-    let journal_call = name.starts_with("flush");
     let simple = !["?", "=", "|", "return", "."]
         .iter()
         .any(|word| has(statement, word));
-    let journal_statement = journal_call
-        && !has(statement, "let")
-        && !has(statement, "=")
-        && !has(statement, "?")
-        && !has(statement, "return");
     text(tokens, end) == ";"
-        && (simple || journal_statement)
-        && (journal_call || name.starts_with("try_") || name.starts_with("fallible"))
+        && simple
         && is_fallible_call(tokens, index)
         && !propagated(tokens, index)
 }

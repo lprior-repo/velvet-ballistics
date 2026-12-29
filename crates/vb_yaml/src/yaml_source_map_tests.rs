@@ -390,3 +390,71 @@ fn semantic_source_map_records_root_container_span() {
     assert!(seq_root.span_for_path("$[0]").is_some());
     assert!(seq_root.span_for_path("$[1]").is_some());
 }
+
+#[test]
+fn unicode_path_offsets_slice_exact_repeated_flow_values() -> Result<(), String> {
+    let yaml = "# 🦀\r\n東京: [é, 🦀, é]\r\n次: '雪'\r\n";
+    let nodes = build_source_map(yaml).map_err(|e| e.to_string())?;
+    let paths = build_semantic_source_map(yaml).map_err(|e| e.to_string())?;
+    for (path, value, line, start_col, end_col) in [
+        ("$.東京[0]", "é", 2, 5, 6),
+        ("$.東京[1]", "🦀", 2, 8, 9),
+        ("$.東京[2]", "é", 2, 11, 12),
+        ("$.次", "'雪'", 3, 3, 6),
+    ] {
+        let span = paths.span_for_path(path).ok_or(path)?;
+        assert_eq!(yaml.get(span.start_offset..span.end_offset), Some(value));
+        assert_eq!((span.start_line, span.start_col), (line, start_col));
+        assert_eq!((span.end_line, span.end_col), (line, end_col));
+        assert!(nodes.iter().any(|(_, node)| node == span));
+    }
+    Ok(())
+}
+
+#[test]
+fn unicode_block_scalar_preserves_parser_end_and_next_path() -> Result<(), String> {
+    let yaml = "文: |\n  最近\n  雪\nend: ok\n";
+    let paths = build_semantic_source_map(yaml).map_err(|e| e.to_string())?;
+    let block = paths.span_for_path("$.文").ok_or("block")?;
+    assert_eq!(span_text(yaml, block), "最近\n  雪\n");
+    assert_eq!((block.end_line, block.end_col), (4, 0));
+    let end = paths.span_for_path("$.end").ok_or("end")?;
+    assert_eq!(span_text(yaml, end), "ok");
+    Ok(())
+}
+
+#[test]
+fn unicode_literal_keys_do_not_shadow_structural_paths() -> Result<(), String> {
+    let yaml = "'東.京': literal\n東:\n  京: nested\n'雪[0]': key\n雪: [item]\n";
+    let paths = build_semantic_source_map(yaml).map_err(|e| e.to_string())?;
+    for (path, expected) in [("$.東.京", "nested"), ("$.雪[0]", "item")] {
+        assert_eq!(
+            span_text(yaml, paths.span_for_path(path).ok_or(path)?),
+            expected
+        );
+    }
+    for (key, expected) in [("東.京", "literal"), ("雪[0]", "key")] {
+        let span = paths.span_for_parts(&[PathPart::Key(key)]).ok_or(key)?;
+        assert_eq!(span_text(yaml, span), expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn long_unicode_flow_line_maps_every_repeated_item_without_column_drift() -> Result<(), String> {
+    let count = 4096;
+    let yaml = format!("雪: [{}]\n", vec!["🦀"; count].join(", "));
+    let paths = build_semantic_source_map(&yaml).map_err(|e| e.to_string())?;
+    for index in 0..count {
+        let span = paths
+            .span_for_parts(&[PathPart::Key("雪"), PathPart::Index(index)])
+            .ok_or("missing sequence item")?;
+        let byte = "雪: [".len() + index * "🦀, ".len();
+        let column = 4 + index * 3;
+        assert_eq!(
+            span,
+            SourceSpan::new(byte, byte + 4, 1, column, 1, column + 1)
+        );
+    }
+    Ok(())
+}
