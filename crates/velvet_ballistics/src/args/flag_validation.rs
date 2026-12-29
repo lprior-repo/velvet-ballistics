@@ -26,6 +26,7 @@ fn max_positionals(command: &str) -> Option<usize> {
         | "trace"
         | "cancel"
         | "answer"
+        | "kill"
         | "ai-context"
         | "inspect-pending-ask"
         | "list-set-aside"

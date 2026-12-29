@@ -72,3 +72,66 @@ fn stable_schema_one_action_envelope_payload_under_legacy_action_completed_envel
         RecordKind::ActionCompletedEnvelope,
     )
 }
+
+#[test]
+fn kind_32_envelope_rejects_kind_34_payload() -> crate::test_assertions::TestResult {
+    let run = RunId::new(505);
+    let ticket = codec_action_ticket(run, StepIdx::new(6), ActionId::new(11));
+    let event = JournalEvent::ActionScheduledTicket {
+        run,
+        seq: EventSeq::new(5),
+        ticket,
+        input: SlotIdx::new(1),
+        output: SlotIdx::new(2),
+        action_abi_digest: codec_sample_digest(0xA4),
+    };
+    assert_stable_payload_kind_mismatch(
+        &event,
+        RecordKind::ActionAbandoned,
+        RecordKind::ActionScheduledTicket,
+    )
+}
+
+#[test]
+fn action_ticket_kinds_have_pinned_wire_payloads() -> crate::test_assertions::TestResult {
+    let run = RunId::new(506);
+    let ticket = codec_action_ticket(run, StepIdx::new(7), ActionId::new(12));
+    let value = postcard::to_allocvec(&SlotValue::Bool(true))?;
+    let abandoned = JournalEvent::ActionAbandoned {
+        run,
+        seq: EventSeq::new(6),
+        ticket,
+    };
+    let scheduled = JournalEvent::ActionScheduledTicket {
+        run,
+        seq: EventSeq::new(7),
+        ticket,
+        input: SlotIdx::new(1),
+        output: SlotIdx::new(2),
+        action_abi_digest: codec_sample_digest(0xA5),
+    };
+    let completed = JournalEvent::ActionCompletedEnvelope {
+        run,
+        seq: EventSeq::new(8),
+        ticket,
+        output: SlotIdx::new(2),
+        outcome: DurableActionOutcome::Ready,
+        encoded_len: value.len() as u32,
+        value_digest: *blake3::hash(&value).as_bytes(),
+        value,
+        taint: Taint::Clean,
+        action_abi_digest: codec_sample_digest(0xA5),
+    };
+    for (kind, event) in [
+        (RecordKind::ActionAbandoned, abandoned),
+        (RecordKind::ActionScheduledTicket, scheduled),
+        (RecordKind::ActionCompletedEnvelope, completed),
+    ] {
+        let actual = postcard::to_allocvec(&event)?;
+        check_assert_eq!(kind.id(), event.record_kind().id());
+        let (decoded, remainder) = postcard::take_from_bytes::<JournalEvent>(&actual)?;
+        check_assert_eq!(decoded.record_kind().id(), kind.id());
+        check_assert_eq!(remainder, &[] as &[u8]);
+    }
+    Ok(())
+}

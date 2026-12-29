@@ -1,4 +1,5 @@
 use super::*;
+use crate::server::IpcServerError;
 
 const ROWS: &str = include_str!("../../tests/fixtures/reactor_lifecycle.txt");
 
@@ -289,6 +290,59 @@ fn replay_write_offsets(clock: &Clock<'_>, rows: &mut std::str::Lines<'_>) -> Ch
         prop_assert_eq!(rows.next(), Some(actual.as_str()), "write offset: {}", op);
     }
     prop_assert_eq!(writer.steps.len(), 0);
+    Ok(())
+}
+
+#[test]
+fn listener_model_replays_real_accept_state_transitions() -> Check {
+    let rows = include_str!("../../tests/fixtures/listener_accept.txt");
+    let path = crate::tests::temp_socket_path("listener_replay");
+    let mut server =
+        IpcServer::bind(&path).map_err(|error| TestCaseError::fail(error.to_string()))?;
+    for row in rows.lines() {
+        let [outcome, last, expected] = row
+            .split('|')
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|_| TestCaseError::fail(format!("malformed listener row: {row}")))?;
+        let last = last == "1";
+        let accepted = if outcome == "Accepted" {
+            let _peer = std::os::unix::net::UnixStream::connect(&path)
+                .map_err(|error| TestCaseError::fail(error.to_string()))?;
+            let (stream, _) = server
+                .listener
+                .accept()
+                .map_err(|error| TestCaseError::fail(error.to_string()))?;
+            Ok(mio::net::UnixStream::from_std(stream))
+        } else {
+            let error = match outcome {
+                "WouldBlock" => std::io::Error::from(ErrorKind::WouldBlock),
+                "Interrupted" => std::io::Error::from(ErrorKind::Interrupted),
+                "Failed" => std::io::Error::from(ErrorKind::ConnectionReset),
+                "Broken" => std::io::Error::from(ErrorKind::InvalidInput),
+                other => return Err(TestCaseError::fail(format!("unexpected outcome {other}"))),
+            };
+            Err(error)
+        };
+        let stepped = server.accept_step(accepted, last, 1);
+        if expected == "Stop" {
+            prop_assert!(
+                matches!(stepped, Err(IpcServerError::AcceptFailed { .. })),
+                "{row}"
+            );
+            continue;
+        }
+        let continue_accepting = stepped.map_err(|error| TestCaseError::fail(error.to_string()))?;
+        let actual = match expected {
+            "Continue" => true,
+            "Listen" | "Later" | "Soon" => false,
+            other => return Err(TestCaseError::fail(format!("unexpected step {other}"))),
+        };
+        prop_assert_eq!(continue_accepting, actual, "{}", row);
+        prop_assert_eq!(server.accept_deferred, expected == "Later", "{}", row);
+        prop_assert_eq!(server.accept_ready, expected == "Soon", "{}", row);
+    }
+    std::fs::remove_file(path).map_err(|error| TestCaseError::fail(error.to_string()))?;
     Ok(())
 }
 

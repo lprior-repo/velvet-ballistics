@@ -186,7 +186,13 @@ fn replay_events_in_order(
     let max_attempt = run_attempt(events);
     let mut replayed = Vec::new();
     let mut last_step: Option<StepIdx> = None;
-    for event in events {
+    let plan = match order {
+        StepOrder::Plan(plan) => Some(plan),
+        StepOrder::Monotonic => None,
+    };
+    for (index, event) in events.iter().enumerate() {
+        let (prefix, _) = events.split_at(index);
+        tracker.observe_new_invocation(prefix, event, plan);
         if replay_attempt_is_stale(event.attempt(), max_attempt) {
             replayed.push(event.clone());
             continue;
