@@ -689,8 +689,8 @@ fn compiled_node_optional_fields_can_be_none() {
 
 #[test]
 fn compiled_workflow_node_returns_some_for_valid_index() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|e| e.to_string())?;
@@ -704,8 +704,8 @@ fn compiled_workflow_node_returns_some_for_valid_index() -> Result<(), String> {
 
 #[test]
 fn compiled_workflow_constant_returns_some_for_valid_index() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|e| e.to_string())?;
@@ -720,8 +720,8 @@ fn compiled_workflow_constant_returns_some_for_valid_index() -> Result<(), Strin
 
 #[test]
 fn compiled_workflow_name_returns_name() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|e| e.to_string())?;
@@ -737,8 +737,8 @@ fn compiled_workflow_name_returns_name() -> Result<(), String> {
 
 #[test]
 fn compiled_workflow_entry_returns_entry_step() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|e| e.to_string())?;
@@ -751,8 +751,8 @@ fn compiled_workflow_entry_returns_entry_step() -> Result<(), String> {
 
 #[test]
 fn compiled_workflow_node_count_returns_correct_count() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|e| e.to_string())?;

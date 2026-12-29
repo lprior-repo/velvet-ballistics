@@ -1,7 +1,7 @@
 #[test]
 fn compiled_workflow_accessor_returns_none_for_out_of_bounds() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|error| error.to_string())?;
@@ -14,8 +14,8 @@ fn compiled_workflow_accessor_returns_none_for_out_of_bounds() -> Result<(), Str
 
 #[test]
 fn compiled_workflow_node_returns_none_for_out_of_bounds() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|error| error.to_string())?;
@@ -31,8 +31,8 @@ fn compiled_workflow_node_returns_none_for_out_of_bounds() -> Result<(), String>
 fn compiled_workflow_to_parts_roundtrip_preserves_fields() -> Result<(), String> {
     let expression = ExprProgram::try_from_ops(vec![load(0)].into_boxed_slice())
         .map_err(|error| error.to_string())?;
-    let original = finish_const_parts_with(
-        resource_contract(1, 0, 1, 1, 1),
+    let original = terminal_parts_with(
+        resource_contract(1, 1, 1, 1, 1),
         vec![expression].into_boxed_slice(),
     );
     let workflow = CompiledWorkflow::try_from_parts(original).map_err(|error| error.to_string())?;

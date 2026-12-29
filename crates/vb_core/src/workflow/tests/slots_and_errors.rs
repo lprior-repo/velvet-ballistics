@@ -19,7 +19,9 @@ fn workflow_input_slots_out_of_bounds_before_duplicate() -> Result<(), String> {
         digest: WorkflowDigest::from_bytes([10; 32]),
         nodes: vec![crate::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
             None,
             None,
         )]
@@ -35,7 +37,10 @@ fn workflow_input_slots_out_of_bounds_before_duplicate() -> Result<(), String> {
     };
 
     match CompiledWorkflow::try_from_parts(parts) {
-        Err(WorkflowError::InputSlotOutOfBounds { .. }) => Ok(()),
+        Err(WorkflowError::InputSlotOutOfBounds {
+            slot,
+            kind: InputSlotKind::I64,
+        }) if slot == SlotIdx::new(5) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
@@ -228,13 +233,16 @@ fn workflow_error_step_out_of_bounds_exact_variant() -> Result<(), String> {
 
 #[test]
 fn workflow_error_slot_out_of_bounds_exact_variant() -> Result<(), String> {
-    let mut parts = finish_const_parts_with(resource_contract(1, 1, 1, 0, 0), Box::new([]));
-    parts.nodes = vec![crate::workflow::node(
-        StepIdx::new(0),
-        CompiledNodeKind::Nop,
-        Some(SlotIdx::new(5)),
-        None,
-    )]
+    let mut parts = finish_const_parts_with(resource_contract(2, 1, 1, 0, 0), Box::new([]));
+    parts.nodes = vec![
+        crate::workflow::node(
+            StepIdx::new(0),
+            CompiledNodeKind::Nop,
+            Some(SlotIdx::new(5)),
+            Some(StepIdx::new(1)),
+        ),
+        finish_node(1),
+    ]
     .into_boxed_slice();
     parts.slot_count = 1;
 
@@ -452,13 +460,16 @@ fn workflow_eval_expr_out_of_bounds_returns_expression_wrapped_error() -> Result
 
 #[test]
 fn workflow_node_output_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), String> {
-    let mut parts = finish_const_parts_with(resource_contract(1, 1, 1, 0, 0), Box::new([]));
-    parts.nodes = vec![crate::workflow::node(
-        StepIdx::new(0),
-        CompiledNodeKind::Nop,
-        Some(SlotIdx::new(5)),
-        None,
-    )]
+    let mut parts = finish_const_parts_with(resource_contract(2, 1, 1, 0, 0), Box::new([]));
+    parts.nodes = vec![
+        crate::workflow::node(
+            StepIdx::new(0),
+            CompiledNodeKind::Nop,
+            Some(SlotIdx::new(5)),
+            Some(StepIdx::new(1)),
+        ),
+        finish_node(1),
+    ]
     .into_boxed_slice();
     parts.slot_count = 1;
 
@@ -716,8 +727,8 @@ fn workflow_second_node_id_mismatch_returns_node_id_mismatch() -> Result<(), Str
 
 #[test]
 fn compiled_workflow_constant_returns_none_for_out_of_bounds() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|error| error.to_string())?;
@@ -730,8 +741,8 @@ fn compiled_workflow_constant_returns_none_for_out_of_bounds() -> Result<(), Str
 
 #[test]
 fn compiled_workflow_expression_returns_none_for_out_of_bounds() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|error| error.to_string())?;

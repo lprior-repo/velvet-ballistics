@@ -67,8 +67,8 @@ fn expr_program_rejects_stale_max_stack_metadata() -> Result<(), String> {
 fn workflow_parts_accept_resource_contract_at_exact_usage_bounds() -> Result<(), String> {
     let expression = ExprProgram::try_from_ops(vec![load(0)].into_boxed_slice())
         .map_err(|error| error.to_string())?;
-    let contract = resource_contract(1, 0, 1, 1, 1);
-    let parts = finish_const_parts_with(contract, vec![expression].into_boxed_slice());
+    let contract = resource_contract(1, 1, 1, 1, 1);
+    let parts = terminal_parts_with(contract, vec![expression].into_boxed_slice());
 
     let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|error| error.to_string())?;
 
@@ -550,6 +550,38 @@ fn expect_step_out_of_bounds(parts: WorkflowParts, step: StepIdx) -> Result<(), 
     }
 }
 
+fn constant_result_nodes(slot: u16) -> Box<[CompiledNode]> {
+    Box::new([
+        crate::workflow::node(
+            StepIdx::new(0),
+            CompiledNodeKind::SetConst {
+                value: ConstIdx::new(0),
+            },
+            Some(SlotIdx::new(slot)),
+            Some(StepIdx::new(1)),
+        ),
+        crate::workflow::node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(slot),
+            },
+            None,
+            None,
+        ),
+    ])
+}
+
+fn terminal_parts_with(
+    contract: ResourceContract,
+    expressions: Box<[ExprProgram]>,
+) -> WorkflowParts {
+    let mut parts = finish_const_parts_with(contract, expressions);
+    parts.slot_count = 1;
+    parts.input_slots = external_input(InputSlotKind::I64);
+    parts.nodes = Box::new([finish_node(0)]);
+    parts
+}
+
 fn finish_const_parts_with(
     resource_contract: ResourceContract,
     expressions: Box<[ExprProgram]>,
@@ -601,20 +633,15 @@ fn workflow_input_slots_accept_valid_increasing_indices() -> Result<(), String> 
         ]),
         name: Box::<str>::from("input_slot_case"),
         digest: WorkflowDigest::from_bytes([5; 32]),
-        nodes: vec![crate::workflow::node(
-            StepIdx::new(0),
-            CompiledNodeKind::Nop,
-            None,
-            None,
-        )]
-        .into_boxed_slice(),
+        // Optional inputs are not guaranteed initialized. Return a separate constant.
+        nodes: constant_result_nodes(3),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![ConstValue::Null].into_boxed_slice(),
         slot_count: 4,
         symbols_count: 0,
         entry: StepIdx::new(0),
-        resource_contract: resource_contract(1, 4, 1, 1, 1),
+        resource_contract: resource_contract(2, 4, 1, 1, 1),
         step_names: Box::default(),
     };
 
@@ -632,20 +659,14 @@ fn workflow_input_slots_accept_empty() -> Result<(), String> {
         input_slots: Box::new([]),
         name: Box::<str>::from("input_slot_empty"),
         digest: WorkflowDigest::from_bytes([6; 32]),
-        nodes: vec![crate::workflow::node(
-            StepIdx::new(0),
-            CompiledNodeKind::Nop,
-            None,
-            None,
-        )]
-        .into_boxed_slice(),
+        nodes: constant_result_nodes(0),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![ConstValue::Null].into_boxed_slice(),
         slot_count: 1,
         symbols_count: 0,
         entry: StepIdx::new(0),
-        resource_contract: resource_contract(1, 1, 1, 1, 1),
+        resource_contract: resource_contract(2, 1, 1, 1, 1),
         step_names: Box::default(),
     };
 
@@ -669,7 +690,9 @@ fn workflow_input_slots_reject_out_of_bounds() -> Result<(), String> {
         digest: WorkflowDigest::from_bytes([7; 32]),
         nodes: vec![crate::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
             None,
             None,
         )]
@@ -685,7 +708,10 @@ fn workflow_input_slots_reject_out_of_bounds() -> Result<(), String> {
     };
 
     match CompiledWorkflow::try_from_parts(parts) {
-        Err(WorkflowError::InputSlotOutOfBounds { .. }) => Ok(()),
+        Err(WorkflowError::InputSlotOutOfBounds {
+            slot,
+            kind: InputSlotKind::I64,
+        }) if slot == SlotIdx::new(5) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
@@ -711,7 +737,9 @@ fn workflow_input_slots_reject_duplicate() -> Result<(), String> {
         digest: WorkflowDigest::from_bytes([8; 32]),
         nodes: vec![crate::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
             None,
             None,
         )]
@@ -727,7 +755,10 @@ fn workflow_input_slots_reject_duplicate() -> Result<(), String> {
     };
 
     match CompiledWorkflow::try_from_parts(parts) {
-        Err(WorkflowError::DuplicateInputSlot { .. }) => Ok(()),
+        Err(WorkflowError::DuplicateInputSlot {
+            slot,
+            kind: InputSlotKind::Bool,
+        }) if slot == SlotIdx::new(0) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
     }
 }
@@ -753,7 +784,9 @@ fn workflow_input_slots_reject_non_canonical_order() -> Result<(), String> {
         digest: WorkflowDigest::from_bytes([9; 32]),
         nodes: vec![crate::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
             None,
             None,
         )]
@@ -769,7 +802,10 @@ fn workflow_input_slots_reject_non_canonical_order() -> Result<(), String> {
     };
 
     match CompiledWorkflow::try_from_parts(parts) {
-        Err(WorkflowError::NonCanonicalInputSlotOrder { .. }) => Ok(()),
+        Err(WorkflowError::NonCanonicalInputSlotOrder {
+            prev_slot,
+            curr_slot,
+        }) if (prev_slot, curr_slot) == (SlotIdx::new(1), SlotIdx::new(0)) => Ok(()),
         other => Err(format!("unexpected result: {other:?}")),
     }
 }

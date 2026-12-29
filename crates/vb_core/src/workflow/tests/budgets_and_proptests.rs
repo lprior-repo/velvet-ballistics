@@ -1,6 +1,6 @@
 #[test]
 fn compiled_workflow_slot_count_returns_correct_value() -> Result<(), String> {
-    let mut parts = finish_const_parts_with(resource_contract(1, 5, 1, 0, 0), Box::new([]));
+    let mut parts = terminal_parts_with(resource_contract(1, 5, 1, 0, 0), Box::new([]));
     parts.slot_count = 5;
     let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())?;
 
@@ -12,8 +12,8 @@ fn compiled_workflow_slot_count_returns_correct_value() -> Result<(), String> {
 
 #[test]
 fn compiled_workflow_digest_returns_correct_value() -> Result<(), String> {
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 0, 0),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 0, 0),
         Box::new([]),
     ))
     .map_err(|e| e.to_string())?;
@@ -27,8 +27,8 @@ fn compiled_workflow_digest_returns_correct_value() -> Result<(), String> {
 fn compiled_workflow_expression_returns_some_for_valid_expression() -> Result<(), String> {
     let expression =
         ExprProgram::try_from_ops(vec![load(0)].into_boxed_slice()).map_err(|e| e.to_string())?;
-    let workflow = CompiledWorkflow::try_from_parts(finish_const_parts_with(
-        resource_contract(1, 0, 1, 1, 1),
+    let workflow = CompiledWorkflow::try_from_parts(terminal_parts_with(
+        resource_contract(1, 1, 1, 1, 1),
         vec![expression].into_boxed_slice(),
     ))
     .map_err(|e| e.to_string())?;
@@ -292,32 +292,23 @@ fn assert_workflow_budget_detail(
     }
 }
 
-fn total_steps_budget_parts() -> WorkflowParts {
-    budget_parts(
-        vec![
-            budget_node(
-                0,
-                CompiledNodeKind::ForEachStart {
-                    input: SlotIdx::new(0),
-                    item_slot: SlotIdx::new(0),
-                    limit: 1_000_001.into(),
-                    body: StepIdx::new(1),
-                    done: StepIdx::new(2),
-                },
-            ),
-            budget_node(1, CompiledNodeKind::Nop),
-            budget_node(2, CompiledNodeKind::Nop),
-        ],
-        1,
-        ResourceContract {
-            max_collect_items: 1_000_001,
-            ..budget_contract(3, 1)
+fn finish_node(index: u16) -> CompiledNode {
+    budget_node(
+        index,
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(0),
         },
     )
 }
 
+fn total_steps_budget_parts() -> WorkflowParts {
+    let mut parts = loop_budget_parts(1, 1_000_001);
+    parts.resource_contract.max_collect_items = 1_000_001;
+    parts
+}
+
 fn fanout_budget_parts() -> WorkflowParts {
-    budget_parts(
+    let mut parts = budget_parts(
         vec![
             budget_node(
                 0,
@@ -326,15 +317,17 @@ fn fanout_budget_parts() -> WorkflowParts {
                     otherwise: None.into(),
                 },
             ),
-            budget_node(1, CompiledNodeKind::Nop),
+            finish_node(1),
         ],
         1,
         budget_contract(2, 1),
-    )
+    );
+    parts.input_slots = external_input(InputSlotKind::Bool);
+    parts
 }
 
 fn nesting_depth_budget_parts() -> WorkflowParts {
-    budget_parts(nesting_nodes(), 1, budget_contract(10, 1))
+    loop_budget_parts(9, 1)
 }
 
 fn result_bytes_budget_parts() -> WorkflowParts {
@@ -363,22 +356,49 @@ fn fanout_branches() -> Box<[SlotBranch]> {
         .into_boxed_slice()
 }
 
-fn nesting_nodes() -> Vec<CompiledNode> {
-    (0..9)
-        .map(|index| {
-            budget_node(
-                index,
-                CompiledNodeKind::ForEachStart {
-                    input: SlotIdx::new(0),
-                    item_slot: SlotIdx::new(0),
-                    limit: 1.into(),
-                    body: StepIdx::new(index.saturating_add(1)),
-                    done: StepIdx::new(9),
-                },
-            )
-        })
-        .chain(std::iter::once(budget_node(9, CompiledNodeKind::Nop)))
-        .collect()
+// Each loop owns a cursor and item slot. Its done edge reaches the
+// enclosing control, or the terminal for the outermost loop.
+fn loop_budget_parts(depth: u16, limit: u32) -> WorkflowParts {
+    let last = depth * 2 + 1;
+    let mut nodes = Vec::new();
+    for start in 0..depth {
+        nodes.push(crate::workflow::node(
+            StepIdx::new(start),
+            CompiledNodeKind::ForEachStart {
+                input: SlotIdx::new(0),
+                item_slot: SlotIdx::new(depth + start + 1),
+                limit: limit.into(),
+                body: StepIdx::new(start + 1),
+                done: StepIdx::new(last - start),
+            },
+            Some(SlotIdx::new(start + 1)),
+            None,
+        ));
+    }
+    nodes.push(crate::workflow::node(
+        StepIdx::new(depth),
+        CompiledNodeKind::Nop,
+        None,
+        Some(StepIdx::new(depth + 1)),
+    ));
+    append_loop_controls(&mut nodes, depth, last);
+    nodes.push(finish_node(last));
+    let mut parts = budget_parts(nodes, last, budget_contract(last + 1, last));
+    parts.input_slots = external_input(InputSlotKind::List);
+    parts
+}
+
+fn append_loop_controls(nodes: &mut Vec<CompiledNode>, depth: u16, last: u16) {
+    for start in (0..depth).rev() {
+        nodes.push(budget_node(
+            last - start - 1,
+            CompiledNodeKind::ForEachNext {
+                iterator_slot: SlotIdx::new(start + 1),
+                body: StepIdx::new(start + 1),
+                done: StepIdx::new(last - start),
+            },
+        ));
+    }
 }
 
 fn budget_contract(max_steps: u16, max_slots: u16) -> ResourceContract {
