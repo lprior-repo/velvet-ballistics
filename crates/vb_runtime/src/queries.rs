@@ -26,18 +26,8 @@ impl RuntimeQueries {
     }
 }
 
-/// How a client's command ended, as the server saw it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CommandOutcome {
-    /// The command reached its run and was carried out.
-    Applied,
-    /// The command was accepted for its run and then dropped.
-    Dropped { reason: String },
-    /// The command is queued for its run and has not run yet.
-    Queued,
-    /// Nothing is remembered under this run and ticket.
-    Unknown,
-}
+mod outcome;
+pub use outcome::CommandOutcome;
 
 /// The key a client asks about: a run and the ticket it was given.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -60,25 +50,12 @@ impl OutcomeTable {
 
     /// Records an outcome, evicting the oldest when the table is full.
     pub fn record(&mut self, key: OutcomeKey, outcome: CommandOutcome) {
-        if let Some((_, current)) = self.entries.iter_mut().find(|(stored, _)| *stored == key) {
-            *current = outcome;
-            return;
-        }
-        while self.entries.len() >= OUTCOME_TABLE_LIMIT {
-            if self.entries.pop_front().is_none() {
-                return;
-            }
-        }
-        self.entries.push_back((key, outcome));
+        outcome::record::<_, OUTCOME_TABLE_LIMIT>(&mut self.entries, key, outcome);
     }
 
     #[must_use]
     pub fn lookup(&self, key: OutcomeKey) -> CommandOutcome {
-        self.entries
-            .iter()
-            .rev()
-            .find(|(stored, _)| *stored == key)
-            .map_or(CommandOutcome::Unknown, |(_, outcome)| outcome.clone())
+        outcome::lookup(&self.entries, key)
     }
 
     #[must_use]
