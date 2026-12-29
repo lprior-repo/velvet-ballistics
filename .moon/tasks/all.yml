@@ -48,13 +48,13 @@ tasks:
       set -euo pipefail
       mkdir -p target/moon-locks
       mkdir -p target/tmp
-      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" rustup run nightly-2026-04-28 cargo clippy --quiet --workspace --lib --bins --examples --all-features -- -D warnings -W clippy::all -D unsafe_code -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic -D clippy::panic_in_result_fn -D clippy::todo -D clippy::unimplemented -D clippy::dbg_macro -D clippy::indexing_slicing -D clippy::string_slice -D clippy::get_unwrap -D clippy::arithmetic_side_effects -D clippy::as_conversions -D clippy::let_underscore_must_use -D clippy::await_holding_lock -D clippy::print_stdout -D clippy::print_stderr
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTUP_TOOLCHAIN=nightly-2026-04-28 RUSTFLAGS="-Dwarnings" cargo clippy --quiet --workspace --lib --bins --examples --all-features -- -D warnings -W clippy::all -D unsafe_code -D clippy::unwrap_used -D clippy::expect_used -D clippy::panic -D clippy::panic_in_result_fn -D clippy::todo -D clippy::unimplemented -D clippy::dbg_macro -D clippy::indexing_slicing -D clippy::string_slice -D clippy::get_unwrap -D clippy::arithmetic_side_effects -D clippy::as_conversions -D clippy::let_underscore_must_use -D clippy::await_holding_lock -D clippy::print_stdout -D clippy::print_stderr
     deps:
       - 'panic-surface'
       - 'ignored-fallible-results'
       - 'unsafe-audit'
     toolchains:
-      - rust
+      - system
     inputs:
       - '@globs(sources)'
       - '@globs(configs)'
@@ -129,14 +129,14 @@ tasks:
       set -euo pipefail
       mkdir -p target/moon-locks
       mkdir -p target/tmp
-      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" timeout 10m rustup run nightly-2026-04-28 cargo check --quiet --workspace --all-targets --all-features
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTUP_TOOLCHAIN=nightly-2026-04-28 RUSTFLAGS="-Dwarnings" timeout 10m cargo check --quiet --workspace --all-targets --all-features
     deps:
       - 'nightly-feature-gate'
       - 'agent-cli-contract'
       - 'remote-tracker'
       - 'hot-cold-forbidden-apis'
     toolchains:
-      - rust
+      - system
     inputs:
       - '@globs(sources)'
       - '@globs(tests)'
@@ -327,18 +327,34 @@ tasks:
     options:
       runInCI: true
 
+  build:
+    command:
+      - bash
+      - -ec
+      - 'mkdir -p target/moon-locks; exec flock --shared target/moon-locks/source-mutation.lock env RUSTUP_TOOLCHAIN=nightly-2026-04-28 cargo build --locked "$@"'
+      - moon-build
+    toolchains:
+      - system
+    inputs:
+      - '@globs(sources)'
+      - '@globs(configs)'
+    options:
+      shell: false
+      cache: false
+      runInCI: false
+
   hardened-build:
     script: |
       set -euo pipefail
       mkdir -p target/moon-locks
       mkdir -p target/tmp
-      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" rustup run nightly-2026-04-28 cargo build --quiet -p velvet-ballistics --bin velvet-ballistics --all-features --profile hardened
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTUP_TOOLCHAIN=nightly-2026-04-28 RUSTFLAGS="-Dwarnings" cargo build --quiet -p velvet-ballistics --bin velvet-ballistics --all-features --profile hardened
     deps:
       - 'test'
       - 'lint-src'
       - 'source-length'
     toolchains:
-      - rust
+      - system
     inputs:
       - '@globs(sources)'
       - '@globs(configs)'
@@ -361,16 +377,17 @@ tasks:
         fi
       }
       trap cleanup_scratch EXIT
-      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$scratch" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" timeout 10m rustup run nightly-2026-04-28 cargo nextest run --cargo-quiet --workspace --all-features
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$scratch" RUSTUP_TOOLCHAIN=nightly-2026-04-28 RUSTFLAGS="-Dwarnings" timeout 10m cargo nextest run --cargo-quiet --workspace --all-features
     deps:
       - 'check'
     toolchains:
-      - rust
+      - system
     inputs:
       - '@globs(sources)'
       - '@globs(tests)'
       - '@globs(configs)'
     options:
+      cache: false
       runInCI: true
 
   verify-dst:
@@ -656,15 +673,16 @@ tasks:
       set -euo pipefail
       mkdir -p target/moon-locks
       mkdir -p target/tmp
-      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" rustup run nightly-2026-04-28 cargo test --quiet --doc --workspace --all-features
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTUP_TOOLCHAIN=nightly-2026-04-28 RUSTFLAGS="-Dwarnings" cargo test --quiet --doc --workspace --all-features
     deps:
       - 'test'
     toolchains:
-      - rust
+      - system
     inputs:
       - '@globs(sources)'
       - '@globs(configs)'
     options:
+      cache: false
       runInCI: true
 
   doc:
@@ -672,11 +690,11 @@ tasks:
       set -euo pipefail
       mkdir -p target/moon-locks
       mkdir -p target/tmp
-      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTC_WRAPPER= RUSTFLAGS="-Dwarnings" RUSTDOCFLAGS="-Dwarnings" rustup run nightly-2026-04-28 cargo doc --quiet --workspace --all-features --no-deps
+      flock --shared target/moon-locks/source-mutation.lock env TMPDIR="$PWD/target/tmp" RUSTUP_TOOLCHAIN=nightly-2026-04-28 RUSTFLAGS="-Dwarnings" RUSTDOCFLAGS="-Dwarnings" cargo doc --quiet --workspace --all-features --no-deps
     deps:
       - 'test'
     toolchains:
-      - rust
+      - system
     inputs:
       - '@globs(sources)'
       - '@globs(configs)'
