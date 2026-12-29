@@ -37,14 +37,17 @@ set -euo pipefail
 shift
 exec "$@"
 EOF
-cat > "${work}/bin/rustup" <<'EOF'
+cat > "${work}/bin/cargo" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+[[ ${RUSTUP_TOOLCHAIN:-} == nightly-2026-04-28 ]]
+[[ ${RUSTFLAGS:-} == -Dwarnings ]]
+[[ $* == 'nextest run --cargo-quiet --workspace --all-features' ]]
 printf '%s' "${TMPDIR:-<unset>}" > "${STUB_OUT}/seen_${STUB_TAG}"
 touch "${TMPDIR}/probe-ok"
 exit "${STUB_EXIT:-0}"
 EOF
-chmod +x "${work}/bin/flock" "${work}/bin/timeout" "${work}/bin/rustup"
+chmod +x "${work}/bin/flock" "${work}/bin/timeout" "${work}/bin/cargo"
 
 run_task() {
   local tag="$1" exit_code="$2"
