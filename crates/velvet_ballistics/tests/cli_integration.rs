@@ -172,3 +172,6 @@ include!("cli_integration/part_b.rs");
 include!("cli_integration/part_c.rs");
 include!("cli_integration/part_d.rs");
 include!("cli_integration/part_e.rs");
+
+#[path = "cli_integration/trace_boundary.rs"]
+mod trace_boundary;
