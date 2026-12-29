@@ -371,8 +371,10 @@ fn replay_accepts_exactly_the_histories_the_repeat_plan_produces() -> TestResult
     if rows != 4180 {
         return Err(format!("expected 4180 TLC rows, read {rows}").into());
     }
-    Ok(())
+    journal_edges::check_control_extensions(&plan, fixture)
 }
+
+mod journal_edges;
 
 /// The rule this replaces refuses the legal back edge 4 -> 2 of the same
 /// fixture. If it ever agrees on every row, the fixture no longer exercises
