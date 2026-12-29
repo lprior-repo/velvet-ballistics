@@ -2,6 +2,8 @@ use super::{E, Receipt, RecoveredSlotEntry, recoverable_slot_value};
 use crate::EventSeq;
 use vb_core::{CompiledNodeKind as K, CompiledWorkflow, Deadline, StepIdx};
 
+mod refusal;
+
 pub(super) fn answer_receipt(
     plan: &CompiledWorkflow,
     step: StepIdx,
@@ -30,18 +32,21 @@ pub(super) fn answer_receipt(
         seq: write_seq,
         value: Some(bytes),
         extra: Some(extra),
-        attempt: 1,
+        attempt,
         ..
     } = previous?
     else {
         return None;
     };
-    if *succeeded != step
-        || *slot != answer
-        || *output != answer
-        || !adjacent(*write_seq, seq)
-        || !adjacent(seq, *success_seq)
-    {
+    if !refusal::answer_matches(
+        *attempt,
+        step.get(),
+        succeeded.get(),
+        answer.get(),
+        slot.get(),
+        output.get(),
+        (write_seq.get(), seq.get(), success_seq.get()),
+    ) {
         return None;
     }
     let value = crate::recovery::hydrate_support::decode_postcard_exact(bytes).ok()?;
@@ -107,29 +112,31 @@ pub(super) fn routes_wait_failure(
         if Some(*started) == handler && adjacent(failed_at, *seq))
 }
 
+fn suspension(plan: &CompiledWorkflow, step: StepIdx) -> refusal::Suspension {
+    use refusal::Suspension;
+    match plan.node(step).map(|node| &node.kind) {
+        Some(K::WaitUntil { .. }) => Suspension::Until,
+        Some(K::WaitEvent { timeout_slot, .. }) => {
+            Suspension::Event(matches!(timeout_slot, Deadline::Slot(_)))
+        }
+        Some(K::Ask { timeout_slot, .. }) => {
+            Suspension::Ask(matches!(timeout_slot, Deadline::Slot(_)))
+        }
+        _ => Suspension::Other,
+    }
+}
+
 pub(super) fn is_timed_wait(plan: &CompiledWorkflow, step: StepIdx) -> bool {
-    matches!(
-        plan.node(step).map(|node| &node.kind),
-        Some(
-            K::WaitUntil { .. }
-                | K::WaitEvent {
-                    timeout_slot: Deadline::Slot(_),
-                    ..
-                }
-        )
-    )
+    refusal::timed(suspension(plan, step), false)
 }
 
 pub(super) fn is_timed_ask(plan: &CompiledWorkflow, step: StepIdx) -> bool {
-    matches!(
-        plan.node(step).map(|node| &node.kind),
-        Some(K::Ask {
-            timeout_slot: Deadline::Slot(_),
-            ..
-        })
-    )
+    refusal::timed(suspension(plan, step), true)
 }
 
 fn adjacent(before: EventSeq, after: EventSeq) -> bool {
     before.get().checked_add(1) == Some(after.get())
 }
+
+#[cfg(test)]
+mod tests;
