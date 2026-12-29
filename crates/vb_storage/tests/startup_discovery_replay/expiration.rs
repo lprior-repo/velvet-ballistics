@@ -7,18 +7,18 @@ use vb_storage::JournalEvent as E;
 fn seed(j: &FjallJournal, attempt: u16, tries: u16) -> TestResult {
     let run = RunId::new(1);
     build_live(j, 1, 0)?;
-    let mut n = 2;
+    let mut n = 2_u64;
     if attempt == 2 {
         for row in failed_with_checkpoint(1) {
             j.append_strict(&row)?;
         }
-        n += 2;
+        n = n.checked_add(2).ok_or("checkpoint sequence overflow")?;
     }
     j.append_strict(&step(1, n, attempt))?;
     let step = StepIdx::ZERO;
     let action = ActionId::new(1);
     for attempt in 1..=tries {
-        n += 1;
+        n = n.checked_add(1).ok_or("action sequence overflow")?;
         j.append_strict(&E::ActionScheduled {
             run,
             seq: EventSeq::new(n),
@@ -27,7 +27,7 @@ fn seed(j: &FjallJournal, attempt: u16, tries: u16) -> TestResult {
             attempt,
         })?;
         if attempt < tries {
-            n += 1;
+            n = n.checked_add(1).ok_or("action sequence overflow")?;
             j.append_strict(&E::ActionFailedEvent {
                 run,
                 seq: EventSeq::new(n),
@@ -51,10 +51,13 @@ fn restart(j: &FjallJournal, expected: char) -> TestResult {
         },
     )?;
     let run = RunId::new(1);
-    assert_eq!(seen, [(run, expected)]);
+    if seen != [(run, expected)] {
+        return Err(format!("expected [({run:?}, {expected:?})], got {seen:?}").into());
+    }
     if seen.first() == Some(&(run, 'L')) {
         let rows = j.events_for_run_full(run)?;
-        let seq = EventSeq::new(rows.last().ok_or("empty")?.seq().get() + 1);
+        let last = rows.last().ok_or("empty")?.seq().get();
+        let seq = EventSeq::new(last.checked_add(1).ok_or("failure sequence overflow")?);
         j.append_strict(&E::RunFailedEvent {
             run,
             seq,
@@ -67,7 +70,10 @@ fn restart(j: &FjallJournal, expected: char) -> TestResult {
 #[test]
 fn persisted_expiration_replays_tlc() -> TestResult {
     let rows = include_str!("../fixtures/startup_expiration.txt");
-    assert_eq!(rows.lines().count(), 6);
+    let count = rows.lines().count();
+    if count != 6 {
+        return Err(format!("expected 6 expiration rows, got {count}").into());
+    }
     for row in rows.lines() {
         let mut fields = row.split('|');
         let run = fields.next().ok_or("run")?.parse()?;
@@ -84,11 +90,10 @@ fn persisted_expiration_replays_tlc() -> TestResult {
         });
         for state in ['L', 'O'] {
             restart(&open()?, state)?;
-            assert_eq!(
-                open()?.events_for_run_full(RunId::new(1))?,
-                expected,
-                "{row}"
-            );
+            let actual = open()?.events_for_run_full(RunId::new(1))?;
+            if actual != expected {
+                return Err(format!("{row}: expected {expected:?}, got {actual:?}").into());
+            }
         }
     }
     Ok(())

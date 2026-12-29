@@ -38,6 +38,13 @@ fn discover(
     Ok(seen)
 }
 
+fn check_verdicts(actual: &str, expected: &str, context: &str) -> TestResult {
+    if actual != expected {
+        return Err(format!("{context}: expected {expected:?}, got {actual:?}").into());
+    }
+    Ok(())
+}
+
 #[test]
 fn stale_finish_does_not_hide_a_live_retry() -> TestResult {
     let dir = tempfile::tempdir()?;
@@ -48,12 +55,12 @@ fn stale_finish_does_not_hide_a_live_retry() -> TestResult {
     }
     let journal = FjallJournal::open(dir.path(), None)?;
     let verdicts = discover(&journal, 8, BYTE_LIMIT)?;
-    assert_eq!(verdicts, "LO");
-    assert_eq!(
-        format!("TC|0|{verdicts}|K\n"),
-        include_str!("../fixtures/startup_retry_tail.txt")
-    );
-    assert_eq!(discover(&journal, 7, BYTE_LIMIT)?, "BO");
-    assert_eq!(discover(&journal, 8, 1)?, "BO");
-    Ok(())
+    check_verdicts(&verdicts, "LO", "full budget")?;
+    check_verdicts(
+        &format!("TC|0|{verdicts}|K\n"),
+        include_str!("../fixtures/startup_retry_tail.txt"),
+        "TLC retry tail",
+    )?;
+    check_verdicts(&discover(&journal, 7, BYTE_LIMIT)?, "BO", "row limit")?;
+    check_verdicts(&discover(&journal, 8, 1)?, "BO", "byte limit")
 }
