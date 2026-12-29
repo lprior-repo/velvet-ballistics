@@ -17,7 +17,7 @@ commands:
   events     <run_id> --db <path> [--emit text|yaml|postcard]
   replay     <run_id> --db <path> [--emit text|yaml|postcard]
   trace      <run_id> --db <path> [--emit text|yaml|postcard]
-  retry      <run_id> --step <u16> --db <path> [--emit text|yaml|postcard]
+  retry      <run_id> [--step <u16>] [--from-start] --db <path> [--emit text|yaml|postcard]
   resume     <run_id> --db <path> [--emit text|yaml|postcard]
   cancel     <run_id> --db <path> [--reason <text>] [--emit text|yaml|postcard]
   kill       <run_id> --db <path> [--emit text|yaml|postcard]

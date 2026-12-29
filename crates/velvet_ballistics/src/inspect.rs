@@ -1,6 +1,21 @@
 use crate::app_impl::prelude::*;
 use crate::replay::write_locked_read_surface;
 
+const HISTORY_FULL: &str = "history full: cannot redrive, use retry --from-start";
+
+/// The failure row is zero-based, so its sequence is the number of rows held
+/// before the failure. Journals do not store a cause: report only whether a
+/// redrive fits under this server's limits, not why a different writer failed.
+pub(crate) fn server_history_full(events: &[vb_storage::JournalEvent]) -> bool {
+    let Some(vb_storage::JournalEvent::RunFailedEvent { seq, .. }) = events.last() else {
+        return false;
+    };
+    !vb_runtime::shard::history_fits_drive(
+        seq.get(),
+        u64::from(crate::ipc_serve::SERVER_QUEUE_ROWS),
+    )
+}
+
 pub(crate) fn cmd_inspect(run_id: &str, db: &std::path::Path, output: OutputFormat) -> ExitCode {
     let rid = match parse_run_id(run_id, output) {
         Ok(id) => id,
@@ -44,17 +59,22 @@ pub(crate) fn cmd_inspect(run_id: &str, db: &std::path::Path, output: OutputForm
             } else {
                 let state = vb_storage::derive_lifecycle_state_from_events(&events);
                 let status = vb_storage::lifecycle_state_to_inspect_status(state);
+                let full = server_history_full(&events);
                 if output != OutputFormat::Text {
-                    emit_json_or_return!(
-                        &serde_json::json!({
-                            "run_id": run_id,
-                            "status": status,
-                            "events": events.len()
-                        }),
-                        output,
-                    );
+                    let mut report = serde_json::json!({
+                        "run_id": run_id,
+                        "status": status,
+                        "events": events.len()
+                    });
+                    if let (true, Some(fields)) = (full, report.as_object_mut()) {
+                        fields.insert("retry_withheld".into(), serde_json::json!(HISTORY_FULL));
+                    }
+                    emit_json_or_return!(&report, output);
                 } else {
                     outln!("run {run_id}: status={status}, events={}", events.len());
+                    if full {
+                        outln!("{HISTORY_FULL}");
+                    }
                     write_vb_kyyf_trace("inspect", run_id, events.len());
                 }
             }
@@ -77,4 +97,29 @@ pub(crate) fn write_vb_kyyf_trace(command: &str, run_id: &str, events_len: usize
     outln!(
         "BDD-KYYF-002 command={command} run_id={run_id} evidence=.evidence/vb-kyyf/storage-replay-resume.md digest=normalized-replay events={events_len}"
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use vb_storage::{EventSeq, JournalEvent};
+
+    #[test]
+    fn full_history_requires_a_terminal_failure_past_the_server_reserve() -> Result<(), String> {
+        let run = vb_core::RunId::new(1);
+        let failure = |seq| JournalEvent::RunFailedEvent {
+            run,
+            seq: EventSeq::new(seq),
+            attempt: 1,
+        };
+        check_condition!(!super::server_history_full(&[failure(64_491)]));
+        check_condition!(super::server_history_full(&[failure(64_492)]));
+        let later = JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(64_493),
+            step: vb_core::StepIdx::ZERO,
+            attempt: 1,
+        };
+        check_condition!(!super::server_history_full(&[failure(64_492), later]));
+        Ok(())
+    }
 }

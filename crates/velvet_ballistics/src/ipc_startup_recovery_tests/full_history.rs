@@ -81,12 +81,22 @@ fn a_run_near_the_row_limit_never_stops_a_start() -> TestResult {
     }
     drop(runtime);
     let ticket = seed_startup_run(&restarted(&service)?, other, true)?;
-    for _start in 0..3 {
+    for start in 0..3 {
         let service = restarted(&service)?;
         let mut runtime = startup_runtime(&service)?;
         let report = recover_startup(&service, &mut runtime, STARTUP_HEADER_SCAN_LIMIT)?;
         check_assert_eq!(report.set_aside.len(), 0);
         check_assert_eq!(runtime.lookup_pending_action_ticket(other, 0), ticket);
+        if start == 0 {
+            let payload = postcard::to_allocvec(&vb_ipc::IpcPayload::InspectRun { run_id: long })?;
+            let response = vb_ipc::server::handlers::handle_inspect_run(&payload, &mut runtime);
+            check_assert_eq!(
+                response,
+                vb_ipc::server::IpcResponse::RuntimeError {
+                    message: "history full: cannot redrive, use retry --from-start".into(),
+                }
+            );
+        }
         service.flush_startup_journal()?;
     }
     let rows = service.journal.events_for_run_full(long)?;

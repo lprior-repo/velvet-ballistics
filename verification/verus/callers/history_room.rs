@@ -22,3 +22,16 @@ impl Shard {
 
 }
 }
+
+#[path = "crates/vb_runtime/src/shard/mod.rs"]
+mod shard {
+#[must_use]
+pub const fn history_fits_drive(held: u64, batch: u64) -> bool {
+    history_room::may_serve(
+        held,
+        batch.saturating_add(history_room::ROWS_AROUND_A_DRIVE),
+        history_room::ENDING_ROWS,
+        vb_storage::MAX_RUN_EVENTS,
+    )
+}
+}
