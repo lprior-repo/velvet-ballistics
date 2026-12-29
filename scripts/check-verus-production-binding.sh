@@ -346,7 +346,7 @@ check_binding source kernel "$REPO_ROOT/crates/vb_core/src/budget.rs" \
     "$VERIFICATION_DIR/budget_finalize.rs" "$REPO_ROOT/crates/vb_core/src/budget/retry_envelope.rs"
 verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.rs \
     finalize::limits finalize::default_lifetime_seconds budget_limits \
-    retry_envelope::factor retry_envelope::limits retry_limits
+    retry_envelope::factor retry_envelope::limits retry_envelope::mixed retry_limits
 
 verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account.rs \
     account::reserve account::release account::limit_holds serve no_false_refusal
