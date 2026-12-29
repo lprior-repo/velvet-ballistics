@@ -24,8 +24,8 @@ fn forge_jump(tail: &mut [E]) -> Check {
     else {
         return Err("expected one successful delay step".into());
     };
-    assert_eq!((*start, *end), (StepIdx::new(1), StepIdx::new(1)));
-    assert_eq!(slot, output);
+    check_assert_eq!((*start, *end), (StepIdx::new(1), StepIdx::new(1)));
+    check_assert_eq!(slot, output);
     *start = SKIPPED_TO;
     *end = SKIPPED_TO;
     Ok(())
@@ -33,7 +33,7 @@ fn forge_jump(tail: &mut [E]) -> Check {
 
 fn check_storage(rows: &[E], plan: &vb_core::CompiledWorkflow) -> Check {
     // A monotonic check alone cannot distinguish this from the original.
-    assert_eq!(
+    check_assert_eq!(
         replay_events(rows, &mut ActionReplayTracker::new(), &[])?,
         rows
     );
@@ -41,7 +41,7 @@ fn check_storage(rows: &[E], plan: &vb_core::CompiledWorkflow) -> Check {
         summarize_with_workflow(rows, plan).map(|_| ()),
         replay_events_for_plan(rows, &mut ActionReplayTracker::new(), plan, &[]).map(|_| ()),
     ] {
-        assert!(
+        check_condition!(
             matches!(result, Err(RecoveryError::ReplayDivergence { step, ref detail })
             if step == SKIPPED_TO && detail == "step 2 is not a control successor of step 0"),
             "{result:?}"
@@ -57,17 +57,17 @@ fn contiguous_success_cannot_skip_delay() -> Check {
     let (db, runtime) = open(dir.path())?;
     let plan = plan_from(include_str!("../fixtures/checkpoint/wait.hex"))?;
     let mut rows = db.events_for_run_full(RUN)?;
-    assert_eq!(
+    check_assert_eq!(
         summarize_with_workflow(&rows, &plan)?
             .summary()
             .steps_succeeded,
         2
     );
-    assert_eq!(
+    check_assert_eq!(
         replay_events_for_plan(&rows, &mut ActionReplayTracker::new(), &plan, &[])?,
         rows
     );
-    forge_jump(&mut rows[cut..])?;
+    forge_jump(rows.get_mut(cut..).ok_or("missing suffix to forge")?)?;
     check_storage(&rows, &plan)?;
     let (head, tail) = rows.split_at(cut);
     let result = runtime.recover_product_from_image(
