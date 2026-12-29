@@ -799,7 +799,7 @@ PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model TerminalCommit 7358 4244 vb_runtime/tests/fixtures/terminal_commit.txt <<'CFG'
+check_model TerminalCommit 11414 6636 vb_runtime/tests/fixtures/terminal_commit.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     MaxFence = 3
