@@ -333,8 +333,8 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
 /// now lead to another state, raise `RULES_VERSION` too: images of older code are then
 /// ignored.
 const REVIEWED_RULES: (u32, &str) = (
-    2,
-    "0a628f8b57b989d3662e7789d11e0c2eff9831212221d2a0617060fe8fc2654c",
+    3,
+    "c19af6fcd91b470c6bfc16cca18209df13f29ba61b269aa89fd2c2e178d06491",
 );
 
 fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {
@@ -374,8 +374,9 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
         "../vb_storage/src/recovery/complete_scalar",
         "../vb_storage/src/recovery/complete_scalar.rs",
         "../vb_storage/src/recovery/hydrate_support.rs",
-        "../vb_storage/src/recovery/accounting.rs",
-        "../vb_storage/src/recovery/full.rs",
+        "../vb_storage/src/recovery/hydrate/accounting.rs",
+        "../vb_storage/src/recovery/replay/core/full.rs",
+        "../vb_storage/src/recovery/replay/core/full",
         "../vb_storage/src/recovery/replay/owned_for_each_summary.rs",
         "../vb_storage/src/recovery/run_attempt_kernel.rs",
     ] {

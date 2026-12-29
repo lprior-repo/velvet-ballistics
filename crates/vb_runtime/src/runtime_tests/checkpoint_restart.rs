@@ -63,3 +63,31 @@ fn a_server_that_starts_from_an_image_agrees_with_one_that_replays_every_row() -
         Ok(())
     })
 }
+
+// The constructor rejects Together inside Together. At a real admitted pause,
+// both lanes of this group are active when the nested action fails.
+#[test]
+fn stored_branch_failure_releases_both_lanes_before_handler_pause() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let case = Case {
+        name: "branch_failure",
+        hex: include_str!("../../tests/fixtures/checkpoint/branch_failure.hex"),
+        failures: 1,
+        script: Script::Plain,
+    };
+    let history = story(case)?;
+    let failed = history.rows.iter().position(|row| matches!(row, J::ActionFailedEvent { .. }))
+        .ok_or("handler never received a failed action")?;
+    let before = history.pauses.iter().copied().rfind(|cut| *cut <= failed).ok_or("no active pause")?;
+    let after = history.pauses.iter().copied().find(|cut| *cut > failed).ok_or("no handler pause")?;
+    let mut fold = RecoveryFold::new(&history.known);
+    for row in &history.rows[..before] { fold.push(row); }
+    let bytes = fold.image().ok_or("no image with active lanes")?.store()?;
+    let mut restarted = RecoveryFold::from_image(&history.known, RunImage::load(&bytes)?)?;
+    assert_eq!(history.says(&restarted)??.frame.parallel_in_flight(), 2);
+    for row in &history.rows[before..after] { restarted.push(row); }
+    let resumed = history.says(&restarted);
+    same(&resumed, &history.from_all_rows(&history.rows[..after]), "handler pause");
+    assert_eq!(resumed??.frame.parallel_in_flight(), 0);
+    servers_agree(case)
+}

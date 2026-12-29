@@ -14,7 +14,8 @@ use envelope::{Head, Refusal};
 const MAGIC: [u8; 4] = *b"VBRI";
 const FORMAT: u16 = 1;
 /// Raise this when the same rows are read or replayed to another state than before.
-pub const RULES_VERSION: u32 = 2;
+/// Version 3 replays retry limits and taint, and accounts for abandoned Together lanes.
+pub const RULES_VERSION: u32 = 3;
 /// Larger images are not written and not read.
 pub const MAX_IMAGE_BYTES: usize = 1024 * 1024;
 
