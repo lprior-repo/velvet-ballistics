@@ -87,14 +87,14 @@ fn storage_runtime_journal_maps_lifecycle_events_in_sequence() -> Result<(), Str
     let run = RunId::new(41);
     let workflow = WorkflowDigest::from_bytes([7; 32]);
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunSubmitted { run, workflow },
             EventSeq::new(0),
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunFinished {
                 run,
@@ -114,7 +114,7 @@ fn storage_runtime_journal_maps_lifecycle_events_in_sequence() -> Result<(), Str
     ) else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         events,
         vec![
             JournalEvent::RunAccepted {
@@ -189,13 +189,13 @@ fn storage_runtime_journal_rejects_unsequenced_append() -> Result<(), String> {
     let run = RunId::new(46);
     let workflow = WorkflowDigest::from_bytes([6; 32]);
 
-    assert!(matches!(
+    check_condition!(matches!(
         adapter.append(RuntimeJournalEvent::RunSubmitted { run, workflow }),
         Err(crate::RuntimeError::UnsupportedOperation {
             operation: "unsequenced_storage_journal_append"
         })
     ));
-    assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    check_condition!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
     Ok(())
 }
 
@@ -214,7 +214,7 @@ fn storage_runtime_journal_maps_run_admission_event() -> Result<(), String> {
         vb_core::policy::RuntimePolicy::Relaxed,
     );
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunAdmission { admission },
             EventSeq::new(0),
@@ -230,7 +230,7 @@ fn storage_runtime_journal_maps_run_admission_event() -> Result<(), String> {
     ) else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         events,
         vec![vb_storage::JournalEvent::RunAdmission {
             input_digest: vb_storage::RunInputBinding::LegacyUnbound,
@@ -254,14 +254,14 @@ fn storage_runtime_journal_maps_cancelled_and_failed_events() -> Result<(), Stri
     let run = RunId::new(42);
     let workflow = WorkflowDigest::from_bytes([8; 32]);
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunSubmitted { run, workflow },
             EventSeq::new(0),
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunCancelled {
                 run,
@@ -281,7 +281,7 @@ fn storage_runtime_journal_maps_cancelled_and_failed_events() -> Result<(), Stri
     ) else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         events,
         vec![
             JournalEvent::RunAccepted {
@@ -299,7 +299,7 @@ fn storage_runtime_journal_maps_cancelled_and_failed_events() -> Result<(), Stri
     );
 
     let failed_run = RunId::new(43);
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunFailed {
                 run: failed_run,
@@ -317,7 +317,7 @@ fn storage_runtime_journal_maps_cancelled_and_failed_events() -> Result<(), Stri
     ) else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         failed_events,
         vec![JournalEvent::RunFailedEvent {
             run: failed_run,

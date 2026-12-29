@@ -494,14 +494,18 @@ fn strict_gate_rows_of_a_journaled_server_are_behind_a_sync()
                 EventSeq::ZERO,
             )?;
             write(port.as_ref(), EventSeq::new(1)).map_err(|error| format!("{name}: {error}"))?;
-            assert_eq!(journal.unsynced_bytes()?, 0, "{name}, queued {queued}");
+            check_assert_eq!(journal.unsynced_bytes()?, 0, "{name}, queued {queued}");
             let rows = journal.events_for_run(run)?;
-            assert!(rows.len() > 1, "{name}, queued {queued}");
+            check_condition!(rows.len() > 1, "{name}, queued {queued}");
             drop(port);
             drop(queue);
             crate::runtime::power::lose(temp.path(), journal)?;
             let reopened = FjallJournal::open(temp.path(), None)?;
-            assert_eq!(reopened.events_for_run(run)?, rows, "{name}, queued {queued}");
+            check_assert_eq!(
+                reopened.events_for_run(run)?,
+                rows,
+                "{name}, queued {queued}"
+            );
         }
     }
     Ok(())

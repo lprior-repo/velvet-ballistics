@@ -6,7 +6,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(44);
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::ActionScheduled {
                 run,
@@ -17,7 +17,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::ActionCompleted {
                 run,
@@ -28,7 +28,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::WaitScheduled {
                 run,
@@ -38,7 +38,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::WaitResolved {
                 run,
@@ -48,7 +48,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::AskScheduled {
                 run,
@@ -58,7 +58,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::AskAnswered {
                 run,
@@ -69,7 +69,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::SlotWritten {
                 run,
@@ -91,7 +91,7 @@ fn storage_runtime_journal_maps_action_wait_and_ask_events() -> Result<(), Strin
     ) else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         events,
         vec![
             JournalEvent::ActionScheduled {
@@ -153,7 +153,7 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() -> Result<(), String> 
     let adapter = StorageRuntimeJournal::journaled(journal.clone());
     let run = RunId::new(46);
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::WaitResolved {
                 run,
@@ -172,21 +172,21 @@ fn re_009_wait_resolved_maps_to_dedicated_journal_event() -> Result<(), String> 
     ) else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(events.len(), 1);
+    check_assert_eq!(events.len(), 1);
     let event = match events.first() {
         Some(value) => value,
         None => return Err("the wait-resolved event was not recorded".to_owned()),
     };
-    assert!(
+    check_condition!(
         matches!(event, JournalEvent::WaitResolvedEvent { step, attempt, .. }
             if *step == StepIdx::new(7) && *attempt == 1),
         "expected WaitResolvedEvent for WaitResolved runtime event, got {event:?}"
     );
-    assert!(
+    check_condition!(
         !matches!(event, JournalEvent::RetryScheduledEvent { .. }),
         "RE-009 regression: WaitResolved must not be mis-attributed as RetryScheduledEvent"
     );
-    assert_eq!(event.record_kind(), vb_storage::RecordKind::WaitResolved);
+    check_assert_eq!(event.record_kind(), vb_storage::RecordKind::WaitResolved);
     Ok(())
 }
 
@@ -458,14 +458,14 @@ fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() -> Result<(),
     let run = RunId::new(45);
     let workflow = WorkflowDigest::from_bytes([9; 32]);
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunSubmitted { run, workflow },
             EventSeq::new(0),
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::ActionScheduled {
                 run,
@@ -476,7 +476,7 @@ fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() -> Result<(),
         ),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             RuntimeJournalEvent::RunFinished {
                 run,
@@ -488,11 +488,11 @@ fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() -> Result<(),
         Ok(())
     );
 
-    assert!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
-    assert!(
+    check_condition!(matches!(journal.events_for_run(run), Ok(events) if events.is_empty()));
+    check_condition!(
         matches!(adapter.flush_batch(), Ok(report) if report.drained == 2 && report.written == 2)
     );
-    assert!(
+    check_condition!(
         matches!(adapter.flush_batch(), Ok(report) if report.drained == 1 && report.written == 1)
     );
 
@@ -504,7 +504,7 @@ fn queued_storage_runtime_journal_flushes_mapped_events_to_fjall() -> Result<(),
     ) else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         events,
         vec![
             JournalEvent::RunAccepted {
@@ -1058,15 +1058,15 @@ fn queued_strict_rejects_async_ack_without_enqueuing() -> Result<(), String> {
         attempt: 1,
     };
     let seq = EventSeq::new(0);
-    assert_eq!(
+    check_assert_eq!(
         strict.append_sequenced(event.clone(), seq),
         Err(crate::RuntimeError::UnsupportedAsyncStrictAck)
     );
-    assert_eq!(
+    check_assert_eq!(
         strict.append_sequenced_batch(&[event], seq),
         Err(crate::RuntimeError::UnsupportedAsyncStrictAck)
     );
-    assert!(matches!(
+    check_condition!(matches!(
         queue.pending_profile_counts(),
         Ok(counts) if counts.journaled == 0 && counts.strict == 0
     ));
