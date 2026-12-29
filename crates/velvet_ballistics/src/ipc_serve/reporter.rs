@@ -63,8 +63,10 @@ impl IpcReporter {
 impl Drop for IpcReporter {
     fn drop(&mut self) {
         self.sender.take();
-        if let Some(writer) = self.writer.take() {
-            let _ = writer.join();
+        if let Some(writer) = self.writer.take()
+            && writer.join().is_err()
+        {
+            // Background reporter thread panicked during shutdown; ignore during drop.
         }
     }
 }
