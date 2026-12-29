@@ -11,7 +11,7 @@ check() {
         -workers 1 -seed 0 -fp 0 RedriveCuts > log
 }
 check || { tail -40 log >&2; exit 1; }
-grep -Fx '104 states generated, 60 distinct states found, 0 states left on queue.' log
+grep -Fx '125 states generated, 74 distinct states found, 0 states left on queue.' log
 awk -f "$root/scripts/tlc-replay-rows.awk" log | LC_ALL=C sort -u > rows
 diff -u "$root/crates/workspace_tests/tests/fixtures/redrive_cuts.txt" rows
 mutate() {
