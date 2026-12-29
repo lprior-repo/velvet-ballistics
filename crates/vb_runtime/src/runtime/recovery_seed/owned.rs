@@ -93,3 +93,7 @@ fn is_owned_replay_candidate(
                 })
         })
 }
+
+#[cfg(test)]
+#[path = "owned/recovery_owned_candidate_tests.rs"]
+mod recovery_owned_candidate_tests;
