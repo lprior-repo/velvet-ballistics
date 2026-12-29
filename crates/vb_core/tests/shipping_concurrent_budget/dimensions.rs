@@ -39,3 +39,33 @@ fn complete_budget_dimensions_match_contract() -> Result<(), Box<dyn std::error:
     check_assert_eq!(compute(&group(Some(3), 2))?, EXPECTED);
     Ok(())
 }
+
+#[test]
+fn retry_caps_accept_equality_and_reject_one_less() -> Result<(), Box<dyn std::error::Error>> {
+    use super::{BoundednessPolicy, BudgetError};
+    let budget = compute(&group(Some(3), 2))?;
+    let mut policy = BoundednessPolicy {
+        absolute_max_trace_events: 36,
+        absolute_max_journal_bytes_total: 37_748_736,
+        ..BoundednessPolicy::DEFAULT
+    };
+    check_assert_eq!(policy.validate(&budget), Ok(()));
+    policy.absolute_max_trace_events = 35;
+    check_assert_eq!(
+        policy.validate(&budget),
+        Err(BudgetError::TraceEventsExceeded {
+            actual: 36,
+            limit: 35
+        })
+    );
+    policy.absolute_max_trace_events = 36;
+    policy.absolute_max_journal_bytes_total = 37_748_735;
+    check_assert_eq!(
+        policy.validate(&budget),
+        Err(BudgetError::JournalBytesTotalExceeded {
+            actual: 37_748_736,
+            limit: 37_748_735
+        })
+    );
+    Ok(())
+}

@@ -21,6 +21,7 @@ fn retry_envelope_small_batches() {
     let steps = u64::from(kani::any::<u8>());
     let retries = u64::from(kani::any::<u8>());
     let batch = kani::any::<u8>();
-    let events = steps + steps * retries;
+    let events = steps * (retries + 1);
+    assert!(events == steps + steps * retries);
     assert!(limits(steps, retries + 1, batch.into()) == Some((events, events * u64::from(batch))));
 }
