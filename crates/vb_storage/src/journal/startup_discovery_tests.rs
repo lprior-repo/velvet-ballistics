@@ -1,8 +1,11 @@
 use super::decision::{RowsVerdict, judge};
 use super::*;
-use crate::constants::{MAGIC_INDEX_RECORD, MAX_RUN_HEADER_BYTES, RUN_ONLY_KEY_BYTES};
+use crate::constants::{
+    JOURNAL_KEY_BYTES, MAGIC_INDEX_RECORD, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+    MAX_RUN_HEADER_BYTES, RUN_ONLY_KEY_BYTES,
+};
 use crate::keys::{run_event_key, run_header_key};
-use crate::{EventSeq, RecordKind, RunHeaderRecord, encode_record};
+use crate::{EventSeq, JournalEvent, RecordKind, RunHeaderRecord, encode_record};
 use vb_core::{CapabilitySet, RuntimePolicy, SlotIdx, StepIdx, WorkflowDigest, WorkflowId};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
