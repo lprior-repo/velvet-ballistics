@@ -134,6 +134,14 @@ mod tests {
     }
 
     fn immediate_retry_workflow() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
+        let finish = vb_core::workflow::node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
+            None,
+            None,
+        );
         CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
@@ -144,22 +152,25 @@ mod tests {
             }]),
             name: Box::from("immediate_retry_test"),
             digest: WorkflowDigest::from_bytes([1; 32]),
-            nodes: Box::from([CompiledNode {
-                retry: Some(CompiledRetryPolicy {
-                    max_attempts: 2,
-                    delay_ms: 0,
-                }),
-                id: StepIdx::ZERO,
-                output: NodeOutput::Slot(SlotIdx::ZERO),
-                routing: NodeRouting {
-                    next: NodeContinuation::End,
-                    error: ErrorRouting::None,
+            nodes: Box::from([
+                CompiledNode {
+                    retry: Some(CompiledRetryPolicy {
+                        max_attempts: 2,
+                        delay_ms: 0,
+                    }),
+                    id: StepIdx::ZERO,
+                    output: NodeOutput::Slot(SlotIdx::ZERO),
+                    routing: NodeRouting {
+                        next: NodeContinuation::Step(StepIdx::new(1)),
+                        error: ErrorRouting::None,
+                    },
+                    kind: CompiledNodeKind::Do {
+                        action: ActionId::new(0),
+                        input: SlotIdx::ZERO,
+                    },
                 },
-                kind: CompiledNodeKind::Do {
-                    action: ActionId::new(0),
-                    input: SlotIdx::ZERO,
-                },
-            }]),
+                finish,
+            ]),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
