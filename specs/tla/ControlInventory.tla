@@ -192,7 +192,7 @@ JournalResult(s,c) ==
          \/ (s \in {"Active","Failed"} /\ c = "Answer") -> "Stale"
       [] OTHER -> "Invalid"
 JournalNext(s,r) == CASE r = "AppendRunCancelled" -> "Cancelled"
-                      [] r = "AppendRunAnswered" -> "Completed"
+                      [] r = "AppendRunAnswered" -> "Active"
                       [] r \in {"AppendRunResumed","AppendRunRetried"} -> "Active"
                       [] OTHER -> s
 Journal(c) == LET r == JournalResult(live,c)

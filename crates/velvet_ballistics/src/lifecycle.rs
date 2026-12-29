@@ -27,7 +27,6 @@ pub fn run_is_over(events: &[vb_storage::JournalEvent]) -> bool {
     for event in current_events.iter().rev() {
         match event {
             JournalEvent::RunResumed { .. } | JournalEvent::RunRetried { .. } => return false,
-            JournalEvent::RunAnswered { .. } => return true,
             _ if event.attempt() == Some(attempt)
                 && vb_storage::recovery::is_terminal_event(event) =>
             {

@@ -66,7 +66,7 @@ Journal	Lifecycle	Pending	Answer	Invalid	Pending
 Journal	Lifecycle	Pending	Cancel	Invalid	Pending
 Journal	Lifecycle	Pending	Resume	Invalid	Pending
 Journal	Lifecycle	Pending	Retry	Invalid	Pending
-Journal	Lifecycle	WaitingAnswer	Answer	AppendRunAnswered	Completed
+Journal	Lifecycle	WaitingAnswer	Answer	AppendRunAnswered	Active
 Journal	Lifecycle	WaitingAnswer	Cancel	AppendRunCancelled	Cancelled
 Journal	Lifecycle	WaitingAnswer	Resume	Invalid	WaitingAnswer
 Journal	Lifecycle	WaitingAnswer	Retry	Invalid	WaitingAnswer
