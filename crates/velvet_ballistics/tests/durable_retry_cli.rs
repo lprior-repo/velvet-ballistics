@@ -446,3 +446,6 @@ mod start_over;
 
 #[path = "durable_retry_cli/restarts.rs"]
 mod restarts;
+
+#[path = "durable_retry_cli/loop_replay.rs"]
+mod loop_replay;
