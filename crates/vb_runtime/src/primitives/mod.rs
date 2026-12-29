@@ -6,6 +6,8 @@ pub mod collect;
 pub mod for_each;
 pub(crate) mod helpers;
 mod iteration_bounds;
+#[cfg(any(test, kani))]
+mod iterator_reentry;
 pub mod reduce;
 pub mod repeat;
 pub mod retry;
