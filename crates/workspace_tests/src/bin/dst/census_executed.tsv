@@ -1,4 +1,4 @@
-measured	a9fa17f7caa97ae0db11b6b61624005d5fb5990e
+measured	95809486a5ae6f70a58b060d05dc8433c1772126
 batch::model_tests::write_batch_replays_every_tlc_path	vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit
 batch::model_tests::write_batch_replays_every_tlc_path	vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_blob
 batch::model_tests::write_batch_replays_every_tlc_path	vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::delete_action_index
@@ -1139,10 +1139,17 @@ shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_ro
 shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_action_failure_preflight
 shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_handler_failure
 shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::write_failure_slot
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::append
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::append_sequenced_batch
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::probe
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::reserve_one_event
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::snapshot
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/journal/chunk_001c.rs::reserve_batch
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/journal/chunk_002c.rs::StorageRuntimeJournal::append_attempt_batch
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_admission_journal_event_batch
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_journal_event
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_journal_event_batch
+shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_journal_events_atomically
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::seed_journal_sequence
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::append_command_journal_events
 shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::commit_command_events
