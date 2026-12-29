@@ -1,24 +1,32 @@
-const CALLS: [&str; 6] = [
+const CALLS: [&str; 7] = [
     "finalize::limits",
     "retry_envelope::factor",
     "retry_envelope::limits",
     "retry_envelope::mixed",
     "derive_budget_dimensions",
     "charged_dimensions",
+    "initial_action_limits",
 ];
 
 #[path = "crates/vb_core/src/budget/compute.rs"]
 mod compute {
+fn initial_action_limits(
+    tickets: u32,
+    contract: &ResourceContract,
+) -> Result<ActionLimits, BudgetTraversalError> {
+    let factor = super::retry_envelope::factor(contract.max_retry_attempts);
+    let cost = u64::from(tickets)
+        .checked_mul(factor)
+        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
+    Ok(ActionLimits { tickets, cost })
+}
+
 pub(super) fn derive_budget_dimensions(
     max_total_steps: u64,
     max_action_tickets: u32,
     contract: &ResourceContract,
 ) -> Result<DerivedBudgetDimensions, BudgetTraversalError> {
-    let actions = ActionLimits {
-        tickets: max_action_tickets,
-        cost: u64::from(max_action_tickets)
-            * super::retry_envelope::factor(contract.max_retry_attempts),
-    };
+    let actions = initial_action_limits(max_action_tickets, contract)?;
     charged_dimensions(max_total_steps, actions, contract)
 }
 
@@ -119,11 +127,7 @@ impl WholeWorkflowBudget {
             let max_nesting_depth = compute_structural_depth(nodes, &visited)?;
             let (max_total_slots, max_run_time_seconds) = finalize::limits(contract.max_slots);
 
-            let once = ActionLimits {
-                tickets: max_action_tickets,
-                cost: u64::from(max_action_tickets)
-                    * super::retry_envelope::factor(contract.max_retry_attempts),
-            };
+            let once = initial_action_limits(max_action_tickets, contract)?;
             let actions = super::action_passes::limits(nodes, entry, contract, once);
             let derived = charged_dimensions(max_total_steps, actions, contract)?;
 

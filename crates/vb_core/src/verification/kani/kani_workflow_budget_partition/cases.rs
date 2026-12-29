@@ -95,9 +95,9 @@ macro_rules! budget_case {
                     assert_ne!(steps, 0);
                     assert_eq!(budget.max_total_steps, steps);
                     // With at most two nodes, either both are reachable or only the entry is.
-                    let actions = nodes.iter().filter(|node| {
-                        (steps == 2 || node.id == entry) && matches!(node.kind, CompiledNodeKind::Do { .. })
-                    }).count() as u64;
+                    let actions = nodes.iter().map(|node| {
+                        u64::from((steps == 2 || node.id == entry) && matches!(node.kind, CompiledNodeKind::Do { .. }))
+                    }).sum::<u64>();
                     let events = steps + actions * u64::from(contract.max_retry_attempts);
                     assert_eq!(u64::from(budget.max_action_tickets), actions);
                     assert_eq!(budget.max_trace_events, events);
