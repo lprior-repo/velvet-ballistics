@@ -1,3 +1,5 @@
+mod pending_effect;
+
 use vb_core::CompiledWorkflow;
 use vb_core::action::ActionTicket;
 use vb_core::ids::{ActionId, RunId, SlotIdx, WorkflowDigest};
@@ -67,8 +69,13 @@ fn scheduled_ticket_event_for_entry(
     event: &vb_storage::JournalEvent,
 ) -> Option<(vb_storage::EventSeq, PendingActionTicketEvent)> {
     let (seq, ticket_event) = scheduled_ticket_record(event)?;
-    (ticket_event.ticket.step == entry.step && ticket_event.ticket.action == entry.action)
-        .then_some((seq, ticket_event))
+    pending_effect::same_action(
+        entry.step.get(),
+        entry.action.get(),
+        ticket_event.ticket.step.get(),
+        ticket_event.ticket.action.get(),
+    )
+    .then_some((seq, ticket_event))
 }
 
 fn scheduled_ticket_record(
@@ -115,22 +122,26 @@ fn resolved_pending_action_effect(
     entry: &RecoveredPendingAction,
     event: &vb_storage::JournalEvent,
 ) -> PendingActionEventEffect {
-    if event.run_id() != expected_run {
-        return PendingActionEventEffect::Irrelevant;
-    }
-    match event {
+    let (step, action) = match event {
         vb_storage::JournalEvent::ActionCompletedEvent { action, step, .. }
-        | vb_storage::JournalEvent::ActionFailedEvent { action, step, .. }
-            if *action == entry.action && *step == entry.step =>
-        {
-            PendingActionEventEffect::Resolved
-        }
+        | vb_storage::JournalEvent::ActionFailedEvent { action, step, .. } => (*step, *action),
         vb_storage::JournalEvent::ActionCompletedEnvelope { ticket, .. }
-        | vb_storage::JournalEvent::ActionAbandoned { ticket, .. }
-            if ticket.action == entry.action && ticket.step == entry.step =>
-        {
-            PendingActionEventEffect::Resolved
-        }
-        _ => PendingActionEventEffect::Irrelevant,
+        | vb_storage::JournalEvent::ActionAbandoned { ticket, .. } => (ticket.step, ticket.action),
+        _ => return PendingActionEventEffect::Irrelevant,
+    };
+    if pending_effect::resolves(
+        expected_run.get(),
+        entry.step.get(),
+        entry.action.get(),
+        event.run_id().get(),
+        step.get(),
+        action.get(),
+    ) {
+        PendingActionEventEffect::Resolved
+    } else {
+        PendingActionEventEffect::Irrelevant
     }
 }
+
+#[cfg(test)]
+mod effect_tests;
