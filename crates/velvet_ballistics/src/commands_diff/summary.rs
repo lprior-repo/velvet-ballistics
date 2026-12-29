@@ -2,6 +2,16 @@ use vb_storage::events::JournalEvent;
 
 pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
     match event {
+        JournalEvent::RetryTimerScheduled {
+            seq,
+            step,
+            attempt,
+            timer,
+            ..
+        } => serde_json::json!({
+            "type": "RetryTimerScheduled", "seq": seq.get(), "step": step.get(),
+            "attempt": attempt, "timer": format!("{timer:?}")
+        }),
         JournalEvent::RunAccepted { seq, .. } => {
             serde_json::json!({"type": "RunAccepted", "seq": seq.get()})
         }
@@ -92,15 +102,17 @@ pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
         JournalEvent::RunAnswered { run, slot_idx, .. } => {
             serde_json::json!({"type": "RunAnswered", "run": run.get(), "slot_idx": slot_idx.get()})
         }
-        JournalEvent::RetryCheckpoint { seq, attempt, step, .. } => serde_json::json!({
+        JournalEvent::RetryCheckpoint {
+            seq, attempt, step, ..
+        } => serde_json::json!({
             "type": "RetryCheckpoint", "seq": seq.get(), "attempt": attempt, "step": step.get()
         }),
         JournalEvent::StepFailed { seq, step, .. } => {
             serde_json::json!({"type": "StepFailed", "seq": seq.get(), "step": step.get()})
-        },
+        }
         JournalEvent::RunKilled { seq, .. } => {
             serde_json::json!({"type": "RunKilled", "seq": seq.get()})
-        },
+        }
         JournalEvent::PolicyDecisionEvent { run, decision, .. } => serde_json::json!({
             "type": "PolicyDecision", "run": run.get(), "decision": format!("{decision:?}")
         }),
@@ -116,7 +128,12 @@ pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
         JournalEvent::GateOpenedEvent { run, gate, .. } => serde_json::json!({
             "type": "GateOpened", "run": run.get(), "gate": format!("{gate:?}")
         }),
-        JournalEvent::TenantAdmissionEvent { run, tenant, cost_units, .. } => serde_json::json!({
+        JournalEvent::TenantAdmissionEvent {
+            run,
+            tenant,
+            cost_units,
+            ..
+        } => serde_json::json!({
             "type": "TenantAdmission", "run": run.get(), "tenant": tenant.get(), "cost_units": cost_units
         }),
         JournalEvent::GateOpenedBoundEvent { run, gate, .. } => serde_json::json!({
@@ -128,10 +145,19 @@ pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
         JournalEvent::RunAdmissionBudget { seq, policy, .. } => serde_json::json!({
             "type": "RunAdmissionBudget", "seq": seq.get(), "policy": format!("{policy:?}")
         }),
-        JournalEvent::RunBudgetOriginEvent { run, started_millis, .. } => serde_json::json!({
+        JournalEvent::RunBudgetOriginEvent {
+            run,
+            started_millis,
+            ..
+        } => serde_json::json!({
             "type": "RunBudgetOrigin", "run": run.get(), "started_millis": started_millis
         }),
-        JournalEvent::ActionScheduledTicket { ticket, input, output, .. } => serde_json::json!({
+        JournalEvent::ActionScheduledTicket {
+            ticket,
+            input,
+            output,
+            ..
+        } => serde_json::json!({
             "type": "ActionScheduledTicket", "ticket": format!("{ticket:?}"), "input": input.get(), "output": output.get()
         }),
         JournalEvent::ActionCompletedEnvelope { ticket, output, .. } => serde_json::json!({
@@ -152,6 +178,7 @@ pub fn diff_event_summary(event: &JournalEvent) -> serde_json::Value {
 
 pub fn event_name(event: &JournalEvent) -> &'static str {
     match event {
+        JournalEvent::RetryTimerScheduled { .. } => "RetryTimerScheduled",
         JournalEvent::RunAccepted { .. } => "RunAccepted",
         JournalEvent::RunAdmission { .. } => "RunAdmission",
         JournalEvent::RetryCheckpoint { .. } => "RetryCheckpoint",
