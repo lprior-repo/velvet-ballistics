@@ -566,6 +566,36 @@ fn cli_run_journaled_then_events_and_inspect_read_temp_db() {
 }
 
 #[test]
+fn cli_ai_context_rejects_legacy_json_flags() {
+    use std::ffi::OsStr;
+    let dir = match cli_tempdir() {
+        Ok(dir) => dir,
+        Err(err) => {
+            assert!(forced_assertion_failure(), "tempdir failed: {err}");
+            return;
+        }
+    };
+    for flag in ["--json", "--jsonl"] {
+        let Some(output) = run_cli(&[
+            OsStr::new("ai-context"),
+            OsStr::new("1"),
+            OsStr::new("--db"),
+            dir.path().as_os_str(),
+            OsStr::new(flag),
+        ]) else {
+            return;
+        };
+        assert_eq!(output.status.code(), Some(2), "{flag}");
+        assert!(output.stdout.is_empty(), "{flag}");
+        assert_eq!(
+            first_stderr_line(&output),
+            "invalid argument: --json and --jsonl are unsupported; use --emit text|yaml|postcard",
+            "{flag}"
+        );
+    }
+}
+
+#[test]
 fn cli_ai_context_for_journaled_run_emits_compiled_ir_summary() {
     let dir = match cli_tempdir() {
         Ok(dir) => dir,
@@ -604,19 +634,20 @@ fn cli_ai_context_for_journaled_run_emits_compiled_ir_summary() {
         std::ffi::OsStr::new("1"),
         std::ffi::OsStr::new("--db"),
         db_path.as_os_str(),
-        std::ffi::OsStr::new("--json"),
+        std::ffi::OsStr::new("--emit"),
+        std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
         None => return,
     };
-    assert_cli_success(&context_output, "ai-context 1 --json");
+    assert_cli_success(&context_output, "ai-context 1 --emit yaml");
     let stdout = output_stdout(&context_output);
-    let packet: serde_json::Value = match serde_json::from_str(&stdout) {
+    let packet: serde_json::Value = match serde_saphyr::from_str(&stdout) {
         Ok(packet) => packet,
         Err(err) => {
             assert!(
                 forced_assertion_failure(),
-                "ai-context JSON parse failed: {err}; stdout={stdout}"
+                "ai-context YAML parse failed: {err}; stdout={stdout}"
             );
             return;
         }
@@ -665,7 +696,7 @@ fn cli_ai_context_for_journaled_run_emits_compiled_ir_summary() {
         None => {
             assert!(
                 forced_assertion_failure(),
-                "suggestions must be a JSON array: {packet}"
+                "suggestions must be a YAML sequence: {packet}"
             );
             return;
         }
@@ -713,7 +744,8 @@ fn cli_ai_context_reports_missing_and_invalid_run_ids() {
         std::ffi::OsStr::new("not-a-run"),
         std::ffi::OsStr::new("--db"),
         dir.path().as_os_str(),
-        std::ffi::OsStr::new("--json"),
+        std::ffi::OsStr::new("--emit"),
+        std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
         None => return,
@@ -730,7 +762,8 @@ fn cli_ai_context_reports_missing_and_invalid_run_ids() {
         std::ffi::OsStr::new("77"),
         std::ffi::OsStr::new("--db"),
         dir.path().as_os_str(),
-        std::ffi::OsStr::new("--json"),
+        std::ffi::OsStr::new("--emit"),
+        std::ffi::OsStr::new("yaml"),
     ]) {
         Some(output) => output,
         None => return,
