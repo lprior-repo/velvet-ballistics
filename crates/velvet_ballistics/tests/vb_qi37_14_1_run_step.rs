@@ -111,13 +111,7 @@ fn parse_yaml(output: &std::process::Output) -> serde_json::Value {
 
 #[test]
 fn run_step_rejects_durability_strict() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
     let db_path = dir.path().join("journal-db");
@@ -147,14 +141,14 @@ fn run_step_rejects_durability_strict() -> Result<(), String> {
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "durability strict should fail");
-    assert_eq!(
+    check_condition!(!output.status.success(), "durability strict should fail");
+    check_assert_eq!(
         output.status.code(),
         Some(2),
         "exit code should be 2 (ValidationFailed)"
     );
     let stderr = output_stderr(&output);
-    assert!(
+    check_condition!(
         stderr.contains("durability") || stderr.contains("none"),
         "error should mention durability: {stderr}"
     );
@@ -163,13 +157,7 @@ fn run_step_rejects_durability_strict() -> Result<(), String> {
 
 #[test]
 fn run_step_rejects_durability_journaled() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
     let db_path = dir.path().join("journal-db");
@@ -199,8 +187,8 @@ fn run_step_rejects_durability_journaled() -> Result<(), String> {
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "durability journaled should fail");
-    assert_eq!(
+    check_condition!(!output.status.success(), "durability journaled should fail");
+    check_assert_eq!(
         output.status.code(),
         Some(2),
         "exit code should be 2 (ValidationFailed)"
@@ -210,13 +198,7 @@ fn run_step_rejects_durability_journaled() -> Result<(), String> {
 
 #[test]
 fn run_step_invalid_step_id_reports_not_found() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -243,14 +225,14 @@ fn run_step_invalid_step_id_reports_not_found() -> Result<(), String> {
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "invalid step ID should fail");
+    check_condition!(!output.status.success(), "invalid step ID should fail");
     let code = output.status.code();
-    assert!(
+    check_condition!(
         code == Some(1) || code == Some(2),
         "exit code should be 1 or 2, got {code:?}"
     );
     let stderr = output_stderr(&output);
-    assert!(
+    check_condition!(
         stderr.contains("not found") || stderr.contains("99"),
         "error should mention step not found: {stderr}"
     );
@@ -259,13 +241,7 @@ fn run_step_invalid_step_id_reports_not_found() -> Result<(), String> {
 
 #[test]
 fn run_step_invalid_step_id_yaml_includes_error_details() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -294,21 +270,16 @@ fn run_step_invalid_step_id_yaml_includes_error_details() -> Result<(), String> 
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "invalid step ID should fail");
+    check_condition!(!output.status.success(), "invalid step ID should fail");
     let stderr = output_stderr(&output);
 
-    let yaml: serde_json::Value = match serde_saphyr::from_str(&stderr) {
-        Ok(v) => v,
-        Err(_) => {
-            assert!(
-                forced_assertion_failure(),
-                "step not found with --emit yaml should produce valid YAML error on stderr: {stderr}"
-            );
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let yaml: serde_json::Value = serde_saphyr::from_str(&stderr).map_err(|_| {
+        format!(
+            "step not found with --emit yaml should produce valid YAML error on stderr: {stderr}"
+        )
+    })?;
 
-    assert!(
+    check_condition!(
         yaml.get("error").is_some(),
         "YAML error should have 'error' field per contract: {yaml}"
     );
@@ -317,13 +288,7 @@ fn run_step_invalid_step_id_yaml_includes_error_details() -> Result<(), String> 
 
 #[test]
 fn run_step_compile_error_reports_failure() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -350,8 +315,8 @@ fn run_step_compile_error_reports_failure() -> Result<(), String> {
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "broken YAML should fail");
-    assert!(
+    check_condition!(!output.status.success(), "broken YAML should fail");
+    check_condition!(
         output.status.code() == Some(2) || output.status.code() == Some(1),
         "exit code should be 1 or 2: got {:?}",
         output.status.code()
@@ -361,13 +326,7 @@ fn run_step_compile_error_reports_failure() -> Result<(), String> {
 
 #[test]
 fn run_step_compile_error_yaml_includes_errors() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -396,13 +355,13 @@ fn run_step_compile_error_yaml_includes_errors() -> Result<(), String> {
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "broken YAML should fail");
+    check_condition!(!output.status.success(), "broken YAML should fail");
     let stdout = output_stdout(&output);
     let stderr = output_stderr(&output);
 
     let has_error_info =
         stdout.contains("error") || stderr.contains("error") || stdout.contains("compile");
-    assert!(
+    check_condition!(
         has_error_info,
         "error should be reported: stdout={stdout}, stderr={stderr}"
     );
@@ -411,13 +370,7 @@ fn run_step_compile_error_yaml_includes_errors() -> Result<(), String> {
 
 #[test]
 fn run_step_yaml_flag_produces_valid_yaml() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -449,28 +402,14 @@ fn run_step_yaml_flag_produces_valid_yaml() -> Result<(), String> {
     assert_cli_success(&output, "run --step with --emit yaml");
     let stdout = output_stdout(&output);
 
-    let _: serde_json::Value = match serde_saphyr::from_str(&stdout) {
-        Ok(v) => v,
-        Err(e) => {
-            assert!(
-                forced_assertion_failure(),
-                "stdout should be valid YAML: {e}; stdout={stdout}"
-            );
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let _: serde_json::Value = serde_saphyr::from_str(&stdout)
+        .map_err(|e| format!("stdout should be valid YAML: {e}; stdout={stdout}"))?;
     Ok(())
 }
 
 #[test]
 fn run_step_postcard_flag_produces_valid_postcard() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -502,19 +441,13 @@ fn run_step_postcard_flag_produces_valid_postcard() -> Result<(), String> {
     assert_cli_success(&output, "run --step with --emit postcard");
 
     let stdout = output_stdout(&output);
-    assert!(!stdout.is_empty(), "postcard output should not be empty");
+    check_condition!(!stdout.is_empty(), "postcard output should not be empty");
     Ok(())
 }
 
 #[test]
 fn run_step_text_output_is_human_readable() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -544,11 +477,11 @@ fn run_step_text_output_is_human_readable() -> Result<(), String> {
     assert_cli_success(&output, "run --step text output");
     let stdout = output_stdout(&output);
 
-    assert!(
+    check_condition!(
         stdout.contains("step:"),
         "text output should contain 'step:': {stdout}"
     );
-    assert!(
+    check_condition!(
         stdout.contains("signal:"),
         "text output should contain 'signal:': {stdout}"
     );
@@ -557,13 +490,7 @@ fn run_step_text_output_is_human_readable() -> Result<(), String> {
 
 #[test]
 fn run_step_executes_single_step_and_reports_correct_index() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -595,7 +522,7 @@ fn run_step_executes_single_step_and_reports_correct_index() -> Result<(), Strin
     assert_cli_success(&output, "run --step 0");
     let json = parse_yaml(&output);
 
-    assert_eq!(
+    check_assert_eq!(
         json.get("step").and_then(|v| v.as_u64()),
         Some(0),
         "YAML should report step 0, got {json}"
@@ -673,13 +600,7 @@ fn run_step_yaml_output_has_required_schema_fields() -> Result<(), Box<dyn std::
 
 #[test]
 fn run_step_postcard_output_is_valid_postcard() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -711,19 +632,13 @@ fn run_step_postcard_output_is_valid_postcard() -> Result<(), String> {
     assert_cli_success(&output, "run --step --emit postcard");
 
     let stdout = output_stdout(&output);
-    assert!(!stdout.is_empty(), "postcard output should not be empty");
+    check_condition!(!stdout.is_empty(), "postcard output should not be empty");
     Ok(())
 }
 
 #[test]
 fn run_step_yaml_output_includes_step_kind_signal() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -755,17 +670,17 @@ fn run_step_yaml_output_includes_step_kind_signal() -> Result<(), String> {
     assert_cli_success(&output, "run --step --emit yaml");
     let json = parse_yaml(&output);
 
-    assert_eq!(
+    check_assert_eq!(
         json.get("step").and_then(|v| v.as_u64()),
         Some(0),
         "step should be 0"
     );
 
     let kind = json.get("kind").and_then(|v| v.as_str());
-    assert!(kind.is_some(), "kind should be present: {kind:?}");
+    check_condition!(kind.is_some(), "kind should be present: {kind:?}");
 
     let signal = json.get("signal").and_then(|v| v.as_str());
-    assert!(signal.is_some(), "signal should be present: {signal:?}");
+    check_condition!(signal.is_some(), "signal should be present: {signal:?}");
     Ok(())
 }
 
@@ -997,13 +912,7 @@ fn run_step_delta_yaml_taint_deltas_is_array() -> Result<(), Box<dyn std::error:
 
 #[test]
 fn run_step_finished_includes_output_slot_value_and_taint() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -1036,7 +945,7 @@ fn run_step_finished_includes_output_slot_value_and_taint() -> Result<(), String
     let json = parse_yaml(&output);
 
     let signal = json.get("signal").and_then(|v| v.as_str()).unwrap_or("");
-    assert!(
+    check_condition!(
         signal == "Finished" || signal == "Continue",
         "SetConst step should produce Finished or Continue signal, got {signal}"
     );
@@ -1047,7 +956,7 @@ fn run_step_finished_includes_output_slot_value_and_taint() -> Result<(), String
                 .get("deltas")
                 .and_then(|deltas| deltas.get("slot_deltas"))
                 .is_some());
-    assert!(
+    check_condition!(
         has_output,
         "Step result should include output information (output_slot or slot_deltas)"
     );
@@ -1056,13 +965,7 @@ fn run_step_finished_includes_output_slot_value_and_taint() -> Result<(), String
 
 #[test]
 fn run_step_error_in_yaml_format_reports_error_and_message() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -1091,14 +994,14 @@ fn run_step_error_in_yaml_format_reports_error_and_message() -> Result<(), Strin
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "broken YAML should fail");
+    check_condition!(!output.status.success(), "broken YAML should fail");
 
     let stdout = output_stdout(&output);
     let stderr = output_stderr(&output);
 
     let has_error =
         stdout.contains("error") || stderr.contains("error") || stdout.contains("compile");
-    assert!(
+    check_condition!(
         has_error,
         "error should be reported: stdout={stdout}, stderr={stderr}"
     );
@@ -1107,13 +1010,7 @@ fn run_step_error_in_yaml_format_reports_error_and_message() -> Result<(), Strin
 
 #[test]
 fn run_step_error_in_postcard_format_reports_error_object() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -1142,19 +1039,13 @@ fn run_step_error_in_postcard_format_reports_error_object() -> Result<(), String
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "broken YAML should fail");
+    check_condition!(!output.status.success(), "broken YAML should fail");
     Ok(())
 }
 
 #[test]
 fn run_step_durability_not_none_exits_with_validation_failed() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
     let db_path = dir.path().join("journal-db");
@@ -1184,8 +1075,8 @@ fn run_step_durability_not_none_exits_with_validation_failed() -> Result<(), Str
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "durability journaled should fail");
-    assert_eq!(
+    check_condition!(!output.status.success(), "durability journaled should fail");
+    check_assert_eq!(
         output.status.code(),
         Some(2),
         "durability error exit code should be 2 (ValidationFailed)"
@@ -1195,13 +1086,7 @@ fn run_step_durability_not_none_exits_with_validation_failed() -> Result<(), Str
 
 #[test]
 fn run_step_success_exits_with_code_0() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -1229,7 +1114,7 @@ fn run_step_success_exits_with_code_0() -> Result<(), String> {
     };
 
     assert_cli_success(&output, "run --step success");
-    assert_eq!(
+    check_assert_eq!(
         output.status.code(),
         Some(0),
         "success should be exit code 0"
@@ -1239,13 +1124,7 @@ fn run_step_success_exits_with_code_0() -> Result<(), String> {
 
 #[test]
 fn run_step_validation_failure_exits_with_code_2() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -1272,8 +1151,8 @@ fn run_step_validation_failure_exits_with_code_2() -> Result<(), String> {
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "invalid step ID should fail");
-    assert_eq!(
+    check_condition!(!output.status.success(), "invalid step ID should fail");
+    check_assert_eq!(
         output.status.code(),
         Some(2),
         "validation failure should be exit code 2 (per contract POST-008)"
@@ -1283,13 +1162,7 @@ fn run_step_validation_failure_exits_with_code_2() -> Result<(), String> {
 
 #[test]
 fn run_step_malformed_step_input_exits_with_code_2() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
@@ -1316,8 +1189,8 @@ fn run_step_malformed_step_input_exits_with_code_2() -> Result<(), String> {
         None => return Err("the test could not be set up".to_owned()),
     };
 
-    assert!(!output.status.success(), "malformed step-input should fail");
-    assert_eq!(
+    check_condition!(!output.status.success(), "malformed step-input should fail");
+    check_assert_eq!(
         output.status.code(),
         Some(2),
         "decode failure should be exit code 2 (per contract PRE-004)"
@@ -1327,13 +1200,7 @@ fn run_step_malformed_step_input_exits_with_code_2() -> Result<(), String> {
 
 #[test]
 fn run_step_empty_step_input_succeeds() -> Result<(), String> {
-    let dir = match run_step_tempdir() {
-        Ok(dir) => dir,
-        Err(err) => {
-            assert!(forced_assertion_failure(), "tempdir failed: {err}");
-            return Err("the test could not be set up".to_owned());
-        }
-    };
+    let dir = run_step_tempdir().map_err(|err| format!("tempdir failed: {err}"))?;
     let workflow_path = dir.path().join("workflow.yaml");
     let input_path = dir.path().join("input.bin");
 
