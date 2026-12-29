@@ -14,7 +14,7 @@ use vb_core::{ConstValue, CoreError, ValueStore};
 #[path = "value_insert_replay.rs"]
 mod inserts;
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+use crate::test_assertions::TestResult;
 
 const ROWS: &str = include_str!("../../tests/fixtures/value_ledger.txt");
 const UNIT: u64 = MAX_VALUE_STORE_BYTES / 3;
@@ -125,7 +125,7 @@ fn value_ledger_replays_tlc_rows() -> TestResult {
         match kind {
             "Submit" => {
                 kinds[0] += 1;
-                assert_eq!(asked, 3, "{row}");
+                check_assert_eq!(asked, 3, "{row}");
                 replay_submit(before, outcome, after).map_err(|error| format!("{row}: {error}"))?;
             }
             "Insert" => {
@@ -136,7 +136,7 @@ fn value_ledger_replays_tlc_rows() -> TestResult {
             _ => return Err(row.into()),
         }
     }
-    assert_eq!(kinds, [3, 8]);
+    check_assert_eq!(kinds, [3, 8]);
     Ok(())
 }
 
@@ -147,7 +147,7 @@ fn replay_submit(before: u64, outcome: &str, after: u64) -> TestResult {
     for run in 0..before / 3 {
         submit(&mut shard, run + 1, copying()?)?;
     }
-    assert_eq!(shard.value_bytes_reserved(), (before * UNIT, limit));
+    check_assert_eq!(shard.value_bytes_reserved(), (before * UNIT, limit));
     let result = submit(&mut shard, 9, copying()?);
     let expected = match outcome {
         "Accepted" => Ok(true),
@@ -158,9 +158,9 @@ fn replay_submit(before: u64, outcome: &str, after: u64) -> TestResult {
         }),
         _ => return Err(outcome.into()),
     };
-    assert_eq!(result, expected);
-    assert_eq!(shard.value_bytes_reserved(), (after * UNIT, limit));
-    assert_eq!(
+    check_assert_eq!(result, expected);
+    check_assert_eq!(shard.value_bytes_reserved(), (after * UNIT, limit));
+    check_assert_eq!(
         shard.run_state_contains(RunId::new(9)),
         outcome == "Accepted"
     );
@@ -176,7 +176,7 @@ fn replay_insert(before: u64, asked: u64, outcome: &str, after: u64) -> TestResu
     for _ in 0..before {
         store.insert_blob(blob(1)?)?;
     }
-    assert_eq!(store.used_bytes(), before * UNIT);
+    check_assert_eq!(store.used_bytes(), before * UNIT);
     let result = store.insert_blob(blob(asked)?).map(|_| ());
     let expected = match outcome {
         "Stored" => Ok(()),
@@ -186,8 +186,8 @@ fn replay_insert(before: u64, asked: u64, outcome: &str, after: u64) -> TestResu
         }),
         _ => return Err(outcome.into()),
     };
-    assert_eq!(result, expected);
-    assert_eq!(store.used_bytes(), after * UNIT);
+    check_assert_eq!(result, expected);
+    check_assert_eq!(store.used_bytes(), after * UNIT);
     Ok(())
 }
 
@@ -197,16 +197,16 @@ fn a_run_gives_its_reservation_back_when_it_ends() -> TestResult {
     submit(&mut shard, 1, copying()?)?;
     submit(&mut shard, 2, counting()?)?;
     let small = list_bytes(1);
-    assert_eq!(
+    check_assert_eq!(
         shard.value_bytes_reserved(),
         (MAX_VALUE_STORE_BYTES + small, DEFAULT_SHARD_VALUE_BYTES)
     );
-    assert_eq!(
+    check_assert_eq!(
         submit(&mut shard, 2, counting()?),
         Err(RuntimeError::RunAlreadyExists)
     );
     let too_low = shard.set_value_bytes_limit(MAX_VALUE_STORE_BYTES);
-    assert!(matches!(
+    check_condition!(matches!(
         too_low,
         Err(RuntimeError::ResourceQuotaExceeded { .. })
     ));
@@ -215,16 +215,16 @@ fn a_run_gives_its_reservation_back_when_it_ends() -> TestResult {
         reason: None,
     })?;
     shard.tick()?;
-    assert_eq!(shard.value_bytes_reserved().0, small);
+    check_assert_eq!(shard.value_bytes_reserved().0, small);
     shard.release_all_admission_quotas()?;
-    assert_eq!(shard.value_bytes_reserved().0, 0);
+    check_assert_eq!(shard.value_bytes_reserved().0, 0);
     Ok(())
 }
 
 #[test]
 fn a_plan_without_copies_or_loops_reserves_what_it_builds() -> TestResult {
-    assert_eq!(reserved_bytes(&copying()?), MAX_VALUE_STORE_BYTES);
-    assert_eq!(reserved_bytes(&counting()?), list_bytes(1));
+    check_assert_eq!(reserved_bytes(&copying()?), MAX_VALUE_STORE_BYTES);
+    check_assert_eq!(reserved_bytes(&counting()?), list_bytes(1));
     let mut parts = counting()?.to_parts();
     parts.input_slots = Box::from([vb_core::CompiledInputSlot {
         slot: SlotIdx::new(3),
@@ -233,6 +233,6 @@ fn a_plan_without_copies_or_loops_reserves_what_it_builds() -> TestResult {
     }]);
     parts.slot_count = 4;
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    assert_eq!(reserved_bytes(&workflow), MAX_VALUE_STORE_BYTES);
+    check_assert_eq!(reserved_bytes(&workflow), MAX_VALUE_STORE_BYTES);
     Ok(())
 }

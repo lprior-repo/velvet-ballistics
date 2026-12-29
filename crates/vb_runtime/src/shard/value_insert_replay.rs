@@ -21,13 +21,13 @@ impl Insert {
         }
     }
 
-    fn apply(self, store: &mut ValueStore, key: SymbolId) -> Result<(), CoreError> {
+    fn apply(self, store: &mut ValueStore, key: SymbolId) -> TestResult {
         let item = SlotValue::I64(15);
         match self {
             Self::Symbol => {
                 let id = store.insert_symbol("ok")?;
-                assert_eq!(id, SymbolId::new(1));
-                assert_eq!(store.symbol(id)?, "ok");
+                check_assert_eq!(id, SymbolId::new(1));
+                check_assert_eq!(store.symbol(id)?, "ok");
             }
             Self::List | Self::Tainted => {
                 let values: Box<[SlotValue]> = Box::new([item, SlotValue::Null]);
@@ -41,8 +41,8 @@ impl Insert {
                         Taint::Secret,
                     ),
                 };
-                assert_eq!(store.list_item_with_taint(id, 0)?, (item, taint));
-                assert_eq!(
+                check_assert_eq!(store.list_item_with_taint(id, 0)?, (item, taint));
+                check_assert_eq!(
                     store.list_item_with_taint(id, 1)?,
                     (SlotValue::Null, Taint::Clean)
                 );
@@ -50,8 +50,8 @@ impl Insert {
             Self::Object => {
                 let field = ObjectField::with_taint(key, item, Taint::Secret);
                 let id = store.insert_object([field])?;
-                assert_eq!(store.object(id)?, &[field]);
-                assert_eq!(
+                check_assert_eq!(store.object(id)?, &[field]);
+                check_assert_eq!(
                     store.object_field_with_taint(id, key)?,
                     (item, Taint::Secret)
                 );
@@ -71,34 +71,37 @@ pub(super) fn replay(before: u64, asked: u64, outcome: &str, after: u64) -> Test
         Insert::Object,
     ] {
         let unit = insert.bytes() / asked;
-        assert_eq!(unit * asked, insert.bytes());
+        check_assert_eq!(unit * asked, insert.bytes());
         let used = |held: u64| MAX_VALUE_STORE_BYTES - (3 - held) * unit;
         let mut store = ValueStore::new();
         let key = store.insert_symbol("key")?;
         store.insert_blob(blob(1)?)?;
         let padding = used(before) - store.used_bytes() - text_bytes(0);
         store.insert_blob(vec![0; usize::try_from(padding)?])?;
-        assert_eq!(store.used_bytes(), used(before));
+        check_assert_eq!(store.used_bytes(), used(before));
         let original = store.clone();
         let result = insert.apply(&mut store, key);
         match outcome {
             "Stored" => {
                 result?;
-                assert_eq!(store.total_arena_count(), original.total_arena_count() + 1);
+                check_assert_eq!(store.total_arena_count(), original.total_arena_count() + 1);
             }
             "Refused" => {
-                assert_eq!(
-                    result,
-                    Err(CoreError::BudgetExceeded {
+                check_assert_eq!(
+                    result
+                        .as_ref()
+                        .err()
+                        .and_then(|error| error.downcast_ref::<CoreError>()),
+                    Some(&CoreError::BudgetExceeded {
                         budget: RESOURCE,
                         limit: MAX_VALUE_STORE_BYTES
                     })
                 );
-                assert!(store == original, "{insert:?} published a refused entry");
+                check_condition!(store == original, "{insert:?} published a refused entry");
             }
             _ => return Err(outcome.into()),
         }
-        assert_eq!(store.used_bytes(), used(after), "{insert:?}");
+        check_assert_eq!(store.used_bytes(), used(after), "{insert:?}");
     }
     Ok(())
 }
