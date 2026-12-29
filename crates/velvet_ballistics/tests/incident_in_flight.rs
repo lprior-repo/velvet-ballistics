@@ -79,20 +79,23 @@ fn expired_ticket_is_unknown_in_persisted_incident() -> Check {
     check_condition!(out.stderr.is_empty());
     let report: serde_json::Value = serde_saphyr::from_str(&String::from_utf8(out.stdout)?)?;
     check_assert_eq!(
-        report["side_effects"],
-        serde_json::json!([{"action":7,"step":3,"certainty":"unknown"}])
+        report.get("side_effects").ok_or("side_effects")?,
+        &serde_json::json!([{"action":7,"step":3,"certainty":"unknown"}])
     );
-    check_assert_eq!(report["failure_code"], "RunFailed");
     check_assert_eq!(
-        report["repair_hints"],
-        serde_json::json!([
+        report.get("failure_code").ok_or("failure_code")?,
+        "RunFailed"
+    );
+    check_assert_eq!(
+        report.get("repair_hints").ok_or("repair_hints")?,
+        &serde_json::json!([
             "check the external system for abandoned actions before retry or compensation",
             "investigate step output and engine logs for the failed step"
         ])
     );
     check_assert_eq!(report.as_object().map(|m| m.len()), Some(5));
-    check_assert_eq!(report["run_id"], "19");
-    check_assert_eq!(report["failed_at_step"], 3);
+    check_assert_eq!(report.get("run_id").ok_or("run_id")?, "19");
+    check_assert_eq!(report.get("failed_at_step").ok_or("failed_at_step")?, &3);
     Ok(())
 }
 
