@@ -133,8 +133,8 @@ fn retry_timer_event(
 ) -> RuntimeResult<Option<JournalEvent>> {
     match event {
         RuntimeJournalEvent::RetryTimerScheduled { run, step, timer } => {
-            timer.validate()?;
             let attempt = timer.failed_ticket.run_attempt;
+            timer.validate_for_event(run, seq, step, attempt)?;
             Ok(Some(JournalEvent::RetryTimerScheduled {
                 run,
                 seq,

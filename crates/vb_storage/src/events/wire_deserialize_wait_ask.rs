@@ -12,7 +12,9 @@ where
         RecordKind::RetryTimerScheduled => {
             let (run, seq, step, attempt, timer): (_, _, _, _, crate::retry_timer::RetryTimerV1) =
                 variant.newtype_variant()?;
-            timer.validate().map_err(de::Error::custom)?;
+            timer
+                .validate_for_event(run, seq, step, attempt)
+                .map_err(de::Error::custom)?;
             Ok(JournalEvent::RetryTimerScheduled {
                 run,
                 seq,
