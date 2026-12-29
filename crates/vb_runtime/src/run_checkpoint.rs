@@ -13,6 +13,7 @@ use crate::admission::RunAdmission;
 use crate::primitives::collect::{CollectStates, CollectStatesCheckpointV1};
 use crate::shard::types::RunState;
 
+mod retry_guard;
 #[path = "run_checkpoint/support.rs"]
 mod support;
 

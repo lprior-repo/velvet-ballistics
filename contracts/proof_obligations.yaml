@@ -1864,6 +1864,11 @@ verus_registry:
     verus: verification/verus/history_room.rs
     production: crates/vb_runtime/src/shard/history_room.rs
 
+  - id: PO-VERUS-172
+    description: "Retry checkpoint admission requires a pending retry at the program counter and one attempt entry per frame state, with step rejection first"
+    verus: verification/verus/retry_guard.rs
+    production: crates/vb_runtime/src/run_checkpoint/retry_guard.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

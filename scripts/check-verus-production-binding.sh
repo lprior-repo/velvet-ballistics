@@ -464,6 +464,8 @@ verify_kernel completion_fit vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel completion_taint vb_core/src/value.rs \
     vb_core/src/value/taint.rs \
     taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret covering_is_joining matches_label pass_on
+verify_kernel retry_guard vb_runtime/src/run_checkpoint.rs \
+    vb_runtime/src/run_checkpoint/retry_guard.rs retry_guard::position attempt_at_pc
 verify_kernel checkpoint_place vb_runtime/src/runtime/retry_recovery.rs \
     vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
     checkpoint_place::in_its_row checkpoint_place::after_failure checkpoint_place::belongs checkpoint_place::judge serve read a_started_retry_stays_readable

@@ -725,3 +725,32 @@ fn decode_rejects_valid_checkpoint_truncated_by_one_byte() -> proptest::test_run
         ))),
     }
 }
+
+#[test]
+fn retry_authority_checks_position_before_attempt_count_and_admission()
+-> proptest::test_runner::TestCaseResult {
+    use RunCheckpointV1Error::{
+        ActionAttemptCountMismatch, MissingAdmissionAuthority, RetryStepMismatch,
+    };
+    use proptest::{prop_assert_eq, test_runner::TestCaseError};
+
+    let run = RunId::new(41);
+    let digest = WorkflowDigest::from_bytes([7; 32]);
+    let state = workflow()
+        .and_then(|plan| failed_state(plan, run))
+        .ok_or_else(|| TestCaseError::fail("failed state setup failed"))?;
+    let mut image =
+        RunCheckpointV1::capture(run, digest, NonZeroU16::MIN, StepIdx::ZERO, 9, &state)
+            .map_err(|error| TestCaseError::fail(format!("capture failed: {error:?}")))?;
+    let validate = |image: &RunCheckpointV1| image.validate_against(&state.workflow, digest, &[]);
+    prop_assert_eq!(validate(&image), Ok(()));
+    image.admission = None;
+    prop_assert_eq!(validate(&image), Err(MissingAdmissionAuthority));
+    image.action_attempts = Box::from([]);
+    prop_assert_eq!(validate(&image), Err(ActionAttemptCountMismatch));
+    image.frame.pc = StepIdx::new(1);
+    prop_assert_eq!(validate(&image), Err(RetryStepMismatch));
+    image.retry_step = StepIdx::new(1);
+    prop_assert_eq!(validate(&image), Err(RetryStepMismatch));
+    Ok(())
+}
