@@ -236,16 +236,17 @@ fn socket_request(
     )?;
     client.set_nonblocking(true)?;
     let mut bytes = [0u8; 1024];
-    let mut used = 0;
+    let mut used = 0usize;
     for _ in 0..8 {
         let serving = server.poll_once_with_resolver(
             runtime,
             Some(Duration::from_millis(100)),
             super::borrow_workflow_resolver(&mut resolver),
         )?;
-        match client.read(&mut bytes[used..]) {
+        let remaining = bytes.get_mut(used..).ok_or("invalid response offset")?;
+        match client.read(remaining) {
             Ok(0) => return Err("early socket EOF".into()),
-            Ok(n) => used += n,
+            Ok(n) => used = used.checked_add(n).ok_or("response offset overflow")?,
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
             Err(e) => return Err(e.into()),
         }
@@ -256,17 +257,22 @@ fn socket_request(
             bytes[..crate::IPC_HEADER_LEN].try_into()?,
             MaxPayloadBytes::DEFAULT,
         )?;
-        assert_eq!(
+        check_assert_eq!(
             header,
             IpcFrameHeader::new(request.command, 0, request.correlation, header.payload_len)
         );
-        let len = crate::IPC_HEADER_LEN + usize::try_from(header.payload_len)?;
+        let len = crate::IPC_HEADER_LEN
+            .checked_add(usize::try_from(header.payload_len)?)
+            .ok_or("response length overflow")?;
         if used < len {
             continue;
         }
-        assert_eq!(used, len);
-        let (response, rest) = postcard::take_from_bytes(&bytes[crate::IPC_HEADER_LEN..len])?;
-        assert!(rest.is_empty());
+        check_assert_eq!(used, len);
+        let body = bytes
+            .get(crate::IPC_HEADER_LEN..len)
+            .ok_or("response payload exceeds buffer")?;
+        let (response, rest) = postcard::take_from_bytes(body)?;
+        check_condition!(rest.is_empty());
         return Ok((response, if serving { "Continue" } else { "Stopped" }));
     }
     Err("no response in eight poll turns".into())
@@ -297,13 +303,13 @@ fn ipc_dispatch_replays_tlc_inputs() -> Check {
         else {
             return Err(format!("invalid dispatch case: {row}").into());
         };
-        assert!(seen.insert((name, scenario, path)), "{row}");
+        check_condition!(seen.insert((name, scenario, path)), "{row}");
         let mut runtime = make_runtime()?;
         if scenario == "active" {
             runtime.submit_direct(CANCEL_RUN, resolver.0.clone())?;
-            assert!(runtime.tick_all()?);
+            check_condition!(runtime.tick_all()?);
         }
-        assert_eq!(snapshot(&runtime), (q0.parse()?, a0.parse()?), "{row}");
+        check_assert_eq!(snapshot(&runtime), (q0.parse()?, a0.parse()?), "{row}");
         let payload = payload(name, scenario, resolver.0.digest())?;
         let header = IpcFrameHeader::new(
             command(name)?,
@@ -311,7 +317,11 @@ fn ipc_dispatch_replays_tlc_inputs() -> Check {
             900 + u64::try_from(index)?,
             u32::try_from(payload.len())?,
         );
-        let port = (scenario == "resolved").then_some(&mut resolver as &mut dyn WorkflowResolver);
+        let port: Option<&mut dyn WorkflowResolver> = if scenario == "resolved" {
+            Some(&mut resolver)
+        } else {
+            None
+        };
         let (response, serving) = match path {
             "socket" => socket_request(&mut runtime, &header, &payload, port)?,
             "direct" => (
@@ -320,10 +330,10 @@ fn ipc_dispatch_replays_tlc_inputs() -> Check {
             ),
             _ => return Err(format!("unknown path: {row}").into()),
         };
-        assert_eq!(response, expected_response(reply)?, "{row}");
-        assert_eq!(serving, serve, "{row}");
-        assert_eq!(snapshot(&runtime), (q1.parse()?, a1.parse()?), "{row}");
-        assert_eq!(
+        check_assert_eq!(response, expected_response(reply)?, "{row}");
+        check_assert_eq!(serving, serve, "{row}");
+        check_assert_eq!(snapshot(&runtime), (q1.parse()?, a1.parse()?), "{row}");
+        check_assert_eq!(
             if runtime.tick_all()? {
                 "Alive"
             } else {
@@ -332,8 +342,8 @@ fn ipc_dispatch_replays_tlc_inputs() -> Check {
             tick,
             "{row}"
         );
-        assert_eq!(snapshot(&runtime), (q2.parse()?, a2.parse()?), "{row}");
+        check_assert_eq!(snapshot(&runtime), (q2.parse()?, a2.parse()?), "{row}");
     }
-    assert_eq!(seen.len(), 78);
+    check_assert_eq!(seen.len(), 78);
     Ok(())
 }
