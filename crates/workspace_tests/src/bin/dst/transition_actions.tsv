@@ -7,6 +7,7 @@ AdmissionStock	Take
 AskLifecycle	Answer
 AttemptTracking	ScheduleAction
 BlobCustody	ChangeBlob
+CarrierLoan	Loan
 CheckpointCleanup	Forget
 CheckpointServer	Scan
 CheckpointStats	Record
@@ -65,6 +66,7 @@ OwnedActivation	Service
 OwnedContinuation	Capture
 OwnedDriveFailure	Cleanup
 ParallelDrive	Step
+PendingOutput	Recover
 PendingTicket	Scan
 PrepareRuntime	PrepareRuntime
 PristineResume	Activate
@@ -107,8 +109,10 @@ StepState	Transition
 SubmissionCommands	Advance
 SubmissionCommit	Submit
 SuspendDrive	Evaluate
+TerminalCheckpointBatch	Stage
 TerminalCommands	Service
 TerminalCommit	Commit
+TerminalRollback	Refuse
 TickRowBudget	StartUnit
 TickTurns	Tick
 TimerCustody	Service

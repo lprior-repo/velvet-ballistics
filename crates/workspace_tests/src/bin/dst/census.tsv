@@ -52,14 +52,18 @@ vb_runtime/primitives/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive
 vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	3	806488cc80d9aaab
 vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
-vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	29	d7434435c7fbf47c
+vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	26	b7e5233843c82e3e
+vb_runtime/recovery/image.rs::take	unmeasured	RunImage	runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	-	1	45dbb30802d21913
+vb_runtime/recovery/image.rs::head	unmeasured	RunImage	runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	-	1	886e4d12480b91b9
+vb_runtime/recovery/full/pending/rows.rs::PendingTickets::refuse	unmeasured	PendingOutput	pending_output_replays_tlc_recovery	-	1	9af030c34c54fcc9
 vb_runtime/run_continuation/	bound	OwnedContinuation	owned_continuation_replay	-	16	0b5ba3b12351bd45
 vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	2	b4a87bc1ce62a8d7
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
 vb_runtime/runtime/retry_recovery	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	7	6f009232b74b3f52
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
 vb_runtime/shard/completion_watermark.rs	bound	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
-vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	2988cd19a8dee9a8
+vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	ec8233341ec1d8d9
+vb_runtime/shard/fencing.rs::FencingTokens::reserve_failed	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	ea7401eafb805d00
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	5	5146b17a0e3cd766
 vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	37	2fe67f964cd1d503
@@ -68,16 +72,21 @@ vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	bound	ActionCalls	ru
 vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	bound	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	686baae94c400221
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	e4b11202fee6839c
-vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	30	1708c34341b98665
+vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	29	a58f8b243f4b71ac
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_refused_terminal	unmeasured	TerminalRollback	runtime::tests::scenarios::delayed_retry_model::terminal_rollback::terminal_rollback_replays_every_tlc_outcome	-	1	ba1a13d4553a2c14
 vb_runtime/shard/secrets.rs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	9103fe4df3094ec3
 vb_runtime/shard/transitions	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	2	c0951450d887d2d4
-vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	9	c51855c70400487a
+vb_runtime/shard/types/	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	8	86ada3cd195fc61a
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::restore_terminal_position	unmeasured	TerminalRollback	runtime::tests::scenarios::delayed_retry_model::terminal_rollback::terminal_rollback_replays_every_tlc_outcome	-	1	e259e5bd77422f59
 vb_runtime/shard/types/command_queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	2	9e62530fd5cd305a
 vb_runtime/shard/types/migration/	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	12	354ae3a5e4dda183
 vb_runtime/trace.rs	bound	IpcDispatch	server::dispatch_model::ipc_dispatch_replays_tlc_inputs	-	4	8bf244be37e3eea2
-vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	5	8dfb2f0c1fc95e0d
+vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	4	c86915af257aaae3
+vb_storage/batch/putters/checkpoint.rs::JournalWriteBatch < 'j >::delete_checkpoints	unmeasured	TerminalCheckpointBatch	terminal_checkpoint_batch_replays_tlc_cuts	-	1	7287c1501ddfd31b
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
-vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
+vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	11	e306f7cddcbc9c8b
+vb_storage/continuation_carrier/budget.rs::ContinuationCarrierBudget::component_allowance	unmeasured	CarrierLoan	continuation_carrier::loan_tests::carrier_loan_replays_tlc_lifecycle	-	1	365783c17ff86b80
+vb_storage/continuation_carrier/budget.rs::ComponentAllowance < '_ >::drop	unmeasured	CarrierLoan	continuation_carrier::loan_tests::carrier_loan_replays_tlc_lifecycle	-	1	9f73b09647c757de
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
 vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	15	4133775e73ae2958
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
@@ -130,7 +139,7 @@ velvet_ballistics/ipc_serve.rs::report_startup	excluded	-	-	prints what startup 
 vb_storage/recovery/replay/core.rs::replay_events_for_plan	bound	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	9d307e83265653d1
 vb_storage/recovery/replay/core.rs::replay_events_in_order	bound	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	22cd6f1209d12260
 vb_storage/recovery/replay/core.rs::recover_run_for_plan	bound	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	b6f932b449a7134d
-vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm_handled_failure	unmeasured	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	1	c49ff0ed5406aa63
+vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm_handled_failure	unmeasured	HandlerRearm	engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership	-	1	c49ff0ed5406aa63
 vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::write_step_state	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	0c557c9d13e1c6c1
 vb_core/frame/transition.rs	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	9e32c4345165dda4
 vb_runtime/policy.rs	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	2	3fb6de7692dbc1ce
@@ -463,7 +472,9 @@ vb_storage/recovery/complete_scalar/action_retry	bound	RecoveryCuts	recovery_cut
 vb_runtime/runtime/recovery_product/recovery_fold.rs	bound	RecoveryFold	runtime::tests::scenarios::checkpoint_differential::recovery_fold_replays_tlc_paths	-	2	50f0c032f9a958b5
 vb_runtime/runtime/recovery_product/run_image.rs	bound	RunImage	runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	-	2	a4d0c88f021a30bd
 vb_storage/recovery/complete_scalar/driver/events.rs	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	2	f7492962b5849c79
-vb_storage/recovery/complete_scalar/driver/image.rs	bound	ReplayImage	recovery::complete_scalar::driver::image::replay_image_model::replay_image_model_replays_tlc_seeds	-	6	610d255f1874a4d7
+vb_storage/recovery/complete_scalar/driver/image.rs	bound	ReplayImage	recovery::complete_scalar::driver::image::replay_image_model::replay_image_model_replays_tlc_seeds	-	4	8066f4cc003747e3
+vb_storage/recovery/complete_scalar/driver/image.rs::RunReplay < 'a >::take_collect_snapshots	unmeasured	CollectDrive	collect_checkpoint_replays_only_the_unconsumed_slot_evidence	-	1	000b16d6ea7c4dd0
+vb_storage/recovery/complete_scalar/driver/image.rs::RunReplay < 'a >::grant	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	1aa2c3affcfed6c4
 vb_core/replay/choose/mod.rs::replay_choose_expr	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0e470db967a04ef5
 vb_core/replay/choose/mod.rs::replay_choose_slot	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	ae1a7866bf9e9d7e
 vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_frame_at_boundary_with_inputs	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b705f1fa9b7e4ab4
