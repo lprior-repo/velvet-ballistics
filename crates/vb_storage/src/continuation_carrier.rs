@@ -6,6 +6,8 @@ mod encode;
 mod error;
 mod header;
 mod integrity;
+#[cfg(test)]
+mod loan_tests;
 mod owned;
 mod prefix;
 
