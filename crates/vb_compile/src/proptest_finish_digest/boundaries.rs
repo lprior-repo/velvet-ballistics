@@ -10,18 +10,25 @@ use vb_core::{
 };
 
 // Explicit step references bind to allocated slots, independently of source literals.
-fn explicit_finish(slot: u16) -> Result<vb_core::CompiledWorkflow, crate::CompileErrors> {
+fn resolve_seed(slot: u16) -> Result<SlotIdx, String> {
     let output = SlotIdx::new(slot);
     let result = canonical_finish_slot_with_step_outputs(
         &crate::ScalarValue::String("$step.seed".into()),
         &Default::default(),
         &[(String::from("seed"), output)].into(),
-    )?;
-    assert_eq!(result, output);
+    )
+    .map_err(|e| format!("cannot resolve seed slot {slot}: {e:?}"))?;
+    if result != output {
+        return Err(format!("expected seed slot {output:?}, got {result:?}"));
+    }
+    Ok(result)
+}
+
+fn explicit_finish(output: SlotIdx) -> Result<vb_core::CompiledWorkflow, crate::CompileErrors> {
     let mut builder = SlotCompiler::new();
     let terminal = StepIdx::new(1);
     let init = lower_set(StepIdx::new(0), output, ConstIdx::new(0), Some(terminal));
-    let finish = lower_finish(terminal, result, &mut builder);
+    let finish = lower_finish(terminal, output, &mut builder);
     lower_steps_to_ir(
         vec![init, finish],
         vec![],
@@ -44,39 +51,53 @@ fn literal_finish(value: i64) -> Result<(), String> {
         let workflow =
             crate::compile_workflow(yaml.as_bytes()).map_err(|e| format!("{token}: {e:?}"))?;
         let parts = workflow.to_parts();
-        assert!(parts.input_slots.is_empty());
-        assert_eq!(parts.slot_count, 1);
-        assert_eq!(&*parts.constants, &[ConstValue::I64(value)]);
+        if !parts.input_slots.is_empty() {
+            return Err(format!("unexpected input for {token}"));
+        }
+        if parts.slot_count != 1 {
+            return Err(format!(
+                "expected one slot for {token}, got {}",
+                parts.slot_count
+            ));
+        }
+        if *parts.constants != [ConstValue::I64(value)] {
+            return Err(format!(
+                "wrong constants for {token}: {:?}",
+                parts.constants
+            ));
+        }
         let [init, finish] = &*parts.nodes else {
             return Err(format!("wrong plan for {token}"));
         };
-        assert_eq!(
-            init,
-            &lower_set(
+        if init
+            != &lower_set(
                 StepIdx::new(0),
                 SlotIdx::ZERO,
                 ConstIdx::new(0),
-                Some(StepIdx::new(1))
+                Some(StepIdx::new(1)),
             )
-        );
-        assert_eq!(
-            finish,
-            &vb_core::workflow::node(
+        {
+            return Err(format!("wrong init for {token}: {init:?}"));
+        }
+        if finish
+            != &vb_core::workflow::node(
                 StepIdx::new(1),
                 CompiledNodeKind::Finish {
-                    result: SlotIdx::ZERO
+                    result: SlotIdx::ZERO,
                 },
                 None,
-                None
+                None,
             )
-        );
+        {
+            return Err(format!("wrong finish for {token}: {finish:?}"));
+        }
     }
     Ok(())
 }
 
 fn compile_and_expect_max_slots_error(slot: u16) -> Result<(), String> {
     literal_finish(i64::from(slot))?;
-    let result = explicit_finish(slot);
+    let result = explicit_finish(resolve_seed(slot)?);
     match result {
         Err(errors) => {
             let slice = errors.as_slice();
@@ -106,7 +127,7 @@ fn compile_and_expect_max_slots_error(slot: u16) -> Result<(), String> {
 
 fn compile_and_expect_slot_index_out_of_range() -> Result<(), String> {
     literal_finish(i64::from(u16::MAX))?;
-    let result = explicit_finish(u16::MAX);
+    let result = explicit_finish(resolve_seed(u16::MAX)?);
     match result {
         Err(errors) => {
             let slice = errors.as_slice();
@@ -136,8 +157,11 @@ fn compile_and_expect_slot_index_out_of_range() -> Result<(), String> {
 fn slot_at_max_minus_one_compiles() -> Result<(), String> {
     let slot = slot_below_max()?;
     literal_finish(i64::from(slot))?;
-    let plan = explicit_finish(slot).map_err(|e| format!("{e:?}"))?;
-    assert_eq!(plan.to_parts().slot_count, max_slots());
+    let plan = explicit_finish(resolve_seed(slot)?).map_err(|e| format!("{e:?}"))?;
+    let count = plan.to_parts().slot_count;
+    if count != max_slots() {
+        return Err(format!("expected {} slots, got {count}", max_slots()));
+    }
     Ok(())
 }
 #[test]

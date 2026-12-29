@@ -5,12 +5,30 @@ use vb_core::{
     ActionId, CompiledNode, CompiledNodeKind, CompiledWorkflow, ConstValue, SlotIdx, StepIdx,
 };
 
+fn expect_equal<T: PartialEq + std::fmt::Debug>(actual: T, expected: T) -> Result<(), String> {
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(format!("expected {expected:?}, got {actual:?}"))
+    }
+}
+
+fn expect_distinct<T: PartialEq + std::fmt::Debug>(left: T, right: T) -> Result<(), String> {
+    if left == right {
+        Err(format!("unexpected slot alias: {left:?}"))
+    } else {
+        Ok(())
+    }
+}
+
 fn plan(step: &str) -> Result<CompiledWorkflow, String> {
     let source = format!(
         "version: velvet-ballistics/v1\nname: numeric\nwhen: {{manual: {{}}}}\nsteps:\n  - id: probe\n    {step}\n  - id: done\n    finish: {{result: 0}}\n"
     );
     let workflow = compile_workflow(source.as_bytes()).map_err(|e| format!("{step}: {e:?}"))?;
-    assert!(workflow.input_slots().is_empty(), "{step}");
+    if !workflow.input_slots().is_empty() {
+        return Err(format!("unexpected input slots for {step}"));
+    }
     Ok(workflow)
 }
 
@@ -24,12 +42,12 @@ fn literal(plan: &CompiledWorkflow, index: u16, expected: i64) -> Result<SlotIdx
     let CompiledNodeKind::SetConst { value } = &init.kind else {
         return Err(format!("expected literal initializer, got {init:?}"));
     };
-    assert_eq!(plan.constant(*value), Some(&ConstValue::I64(expected)));
+    expect_equal(plan.constant(*value), Some(&ConstValue::I64(expected)))?;
     let next = index.checked_add(1).ok_or("index overflow")?;
-    assert_eq!(
+    expect_equal(
         init.routing.next,
-        NodeContinuation::Step(StepIdx::new(next))
-    );
+        NodeContinuation::Step(StepIdx::new(next)),
+    )?;
     init.output
         .slot()
         .ok_or_else(|| "initializer missing output".into())
@@ -46,10 +64,10 @@ fn run_and_do_read_the_literal_not_the_positional_output() -> Result<(), String>
                 let CompiledNodeKind::Do { action, input } = &call.kind else {
                     return Err(format!("expected Do: {call:?}"));
                 };
-                assert_eq!(*action, ActionId::new(7));
-                assert_eq!(*input, slot);
-                assert_eq!(call.output.slot(), Some(SlotIdx::new(0)));
-                assert_ne!(slot, SlotIdx::new(0));
+                expect_equal(*action, ActionId::new(7))?;
+                expect_equal(*input, slot)?;
+                expect_equal(call.output.slot(), Some(SlotIdx::new(0)))?;
+                expect_distinct(slot, SlotIdx::new(0))?;
             }
         }
     }
@@ -64,7 +82,7 @@ fn wait_timeout_reads_initialized_deadline() -> Result<(), String> {
         let CompiledNodeKind::WaitUntil { deadline_slot } = &node(&workflow, 1)?.kind else {
             return Err("missing WaitUntil".into());
         };
-        assert_eq!(*deadline_slot, slot);
+        expect_equal(*deadline_slot, slot)?;
     }
     Ok(())
 }
@@ -76,7 +94,7 @@ fn wait_event_and_ask_read_distinct_value_and_timeout_initializers() -> Result<(
             let workflow = plan(&format!("{name}: {{{field}: {value}, timeout: {timeout}}}"))?;
             let first = literal(&workflow, 0, -1)?;
             let second = literal(&workflow, 1, 65536)?;
-            assert_ne!(first, second);
+            expect_distinct(first, second)?;
             let consumer = node(&workflow, 2)?;
             let (operand, timer) = match (name, &consumer.kind) {
                 (
@@ -95,8 +113,8 @@ fn wait_event_and_ask_read_distinct_value_and_timeout_initializers() -> Result<(
                 ) => (*prompt, timeout_slot.slot()),
                 _ => return Err(format!("expected {name}: {consumer:?}")),
             };
-            assert_eq!(operand, first);
-            assert_eq!(timer, Some(second));
+            expect_equal(operand, first)?;
+            expect_equal(timer, Some(second))?;
         }
     }
     Ok(())
@@ -110,7 +128,9 @@ fn with_plan(step: &str) -> Result<CompiledWorkflow, String> {
 }
 
 fn assert_with_binding(workflow: &CompiledWorkflow, producer: u16) -> Result<(), String> {
-    assert!(workflow.input_slots().is_empty());
+    if !workflow.input_slots().is_empty() {
+        return Err("with binding created unexpected input slots".into());
+    }
     let slot = node(workflow, producer)?
         .output
         .slot()
@@ -119,9 +139,9 @@ fn assert_with_binding(workflow: &CompiledWorkflow, producer: u16) -> Result<(),
     let CompiledNodeKind::Do { input, action } = &call.kind else {
         return Err(format!("missing Do: {call:?}"));
     };
-    assert_eq!(*action, ActionId::new(0));
-    assert_eq!(*input, slot);
-    assert_ne!(call.output.slot(), Some(slot));
+    expect_equal(*action, ActionId::new(0))?;
+    expect_equal(*input, slot)?;
+    expect_distinct(call.output.slot(), Some(slot))?;
     Ok(())
 }
 
@@ -144,7 +164,7 @@ fn action_with_object_consumes_the_object_not_a_numeric_literal() -> Result<(), 
     let CompiledNodeKind::BuildObject { fields } = &node(&workflow, 2)?.kind else {
         return Err("missing object".into());
     };
-    assert_eq!(fields.len(), 2);
+    expect_equal(fields.len(), 2)?;
     assert_with_binding(&workflow, 2)
 }
 
@@ -161,11 +181,11 @@ fn with_text_cannot_alias_a_prelude_key_matching_the_emitted_slot() -> Result<()
     let Some(ConstValue::Symbol(symbol)) = workflow.constant(*value) else {
         return Err("missing symbol".into());
     };
-    assert_eq!(
+    expect_equal(
         workflow.source_metadata().and_then(|m| m.symbol(*symbol)),
-        Some("hello")
-    );
-    assert_ne!(text.output.slot(), Some(deadline));
+        Some("hello"),
+    )?;
+    expect_distinct(text.output.slot(), Some(deadline))?;
     assert_with_binding(&workflow, 1)
 }
 
@@ -194,14 +214,14 @@ fn action_with_list_routes_payload_construction_like_the_call() -> Result<(), St
         let CompiledNodeKind::BuildList { items } = &list.kind else {
             return Err("missing list".into());
         };
-        assert_eq!(&items[..], &values);
+        expect_equal(items.as_ref(), values.as_slice())?;
         let CompiledNodeKind::BuildObject { fields } = &node(&workflow, 3)?.kind else {
             return Err("missing payload".into());
         };
         let [(_, input)] = &fields[..] else {
             return Err("expected one payload field".into());
         };
-        assert_eq!(list.output.slot(), Some(*input));
+        expect_equal(list.output.slot(), Some(*input))?;
         assert_with_binding(&workflow, 3)?;
         literal(&workflow, 5, 7)?;
         let expected = if handled {
@@ -213,7 +233,7 @@ fn action_with_list_routes_payload_construction_like_the_call() -> Result<(), St
             ErrorRouting::None
         };
         for index in 0..=4 {
-            assert_eq!(node(&workflow, index)?.routing.error, expected);
+            expect_equal(node(&workflow, index)?.routing.error, expected)?;
         }
     }
     Ok(())
