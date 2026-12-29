@@ -1,4 +1,4 @@
-use super::IpcPayload;
+use super::{IpcPayload, IpcTraceEvent};
 use crate::server::IpcResponse;
 use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx};
 

@@ -24,7 +24,7 @@ fn query_workflow() -> Result<vb_core::workflow::CompiledWorkflow, vb_core::Work
             node(
                 StepIdx::ZERO,
                 CompiledNodeKind::SetConst {
-                    value: vb_core::ConstIdx::ZERO,
+                    value: vb_core::ConstIdx::new(0),
                 },
                 Some(SlotIdx::ZERO),
                 Some(StepIdx::new(1)),
