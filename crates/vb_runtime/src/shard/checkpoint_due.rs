@@ -102,3 +102,40 @@ mod edge_tests {
         assert_eq!(end(u64::MAX - 1, u64::MAX), u64::MAX);
     }
 }
+
+#[cfg(test)]
+mod mixed_slice_tests {
+    use super::{due, end};
+
+    #[test]
+    fn rewind_before_first_save_keeps_zero_as_a_valid_origin() {
+        let synced = 256;
+        let cursor = end(0, synced);
+        assert!(due(cursor, 255, 1, true));
+        let restarted = cursor.min(1);
+        assert!(due(restarted, 0, 1, true));
+        assert!(!due(restarted, 255, 1, true));
+    }
+
+    #[test]
+    fn restart_between_slices_keeps_the_synced_fence_after_a_stale_update() {
+        let synced = u64::MAX;
+        let cursor = end(end(0, synced), synced);
+        assert!(due(cursor, 255, 257, true));
+        let restarted = cursor.min(300);
+        assert!(due(restarted, 43, 257, true));
+        let stale = 0;
+        let next = end(restarted, synced.max(stale));
+        assert_eq!(next, 556);
+        assert!(due(next, 299, 257, true));
+    }
+
+    #[test]
+    fn exhausted_fence_does_not_wrap_the_next_interval() {
+        let synced = u64::MAX;
+        let cursor = end(synced, synced);
+        assert!(due(cursor, synced - 256, 256, true));
+        assert!(!due(cursor, synced - 255, 256, true));
+        assert!(due(end(cursor, synced), 0, 256, true));
+    }
+}
