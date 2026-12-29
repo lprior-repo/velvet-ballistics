@@ -1084,10 +1084,10 @@ mod internal_tests {
     fn event_capacity_is_the_smaller_of_slots_and_byte_budget() -> crate::test_assertions::TestResult
     {
         let default_queue = JournalWriterQueue::new(1024, 64, StorageLimits::DEFAULT)?;
-        assert_eq!(default_queue.event_capacity(), 1024);
+        check_assert_eq!(default_queue.event_capacity(), 1024);
         let small_queue = JournalWriterQueue::new(4, 64, StorageLimits::DEFAULT)?;
-        assert_eq!(small_queue.event_capacity(), 4);
-        assert_eq!(small_queue.free_event_room()?, 4);
+        check_assert_eq!(small_queue.event_capacity(), 4);
+        check_assert_eq!(small_queue.free_event_room()?, 4);
         Ok(())
     }
 }
