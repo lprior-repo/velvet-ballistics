@@ -17,7 +17,11 @@ fn crash_path<'a>(line: &'a str, pauses: &[usize]) -> Check<CrashPath<'a>> {
     let offset = |field: &str| -> Check<usize> {
         match field.parse::<usize>()? {
             0 => Ok(0),
-            n @ 2..=6 => Ok(pauses[n - 2]),
+            n @ 2..=6 => n
+                .checked_sub(2)
+                .and_then(|index| pauses.get(index))
+                .copied()
+                .ok_or_else(|| "missing checkpoint pause".into()),
             _ => Err("unknown checkpoint label".into()),
         }
     };
@@ -37,7 +41,7 @@ fn crash_write(world: &World, head: &[J], cut: &str) -> Check {
     match cut {
         "Lost" => return Ok(()),
         "Whole" => (),
-        "Torn" => bytes.truncate(bytes.len() / 2),
+        "Torn" => bytes.truncate(bytes.len().checked_div(2).ok_or("invalid cut")?),
         _ => return Err("unknown crash cut".into()),
     }
     world.db.put_checkpoint(RUN, image.covers().last, &bytes)?;
@@ -80,7 +84,7 @@ fn check_startup_modes(
     world: &World,
     source: &Story,
     path: &CrashPath<'_>,
-    expected: &Outcome,
+    expected: &RuntimeRecoveryProduct,
 ) -> Check {
     use CheckpointStartup::{Off, On, Shadow};
     let max_bytes = usize::try_from(vb_storage::constants::MAX_CHECKPOINT_BYTES)?;
@@ -92,8 +96,7 @@ fn check_startup_modes(
                 .recover_stored_product_with_checkpoint(RUN, mode, &mut report)
         })?;
         check_startup_report(path, mode, report)?;
-        let actual = with_values(outcome(Ok(product)), &source.known);
-        same(&actual, expected, &format!("{mode:?} {}", path.cut));
+        same(&product, expected, &format!("{mode:?} {}", path.cut));
     }
     Ok(())
 }
@@ -123,27 +126,56 @@ fn reopen_checkpoint(world: World) -> Check<World> {
     })
 }
 
+fn full_reference(source: &Story, rows: &[J]) -> Check<RuntimeRecoveryProduct> {
+    let product = source.at(|| {
+        source.world.runtime.recover_product_from(
+            RUN,
+            rows.to_vec(),
+            source.world.db.clone(),
+            PolicyAuthority::Admission,
+        )
+    })?;
+    assert!(
+        matches!(product, RuntimeRecoveryProduct::Resumable(_)),
+        "expected resumable pause"
+    );
+    Ok(product)
+}
+
 fn replay_crash(path: CrashPath<'_>, plan: &CompiledWorkflow, source: &Story) -> Check {
-    let rows = &source.rows[..path.end];
+    let rows = source.rows.get(..path.end).ok_or("invalid journal cut")?;
     let inputs = source.world.db.run_inputs(RUN)?.ok_or("run inputs")?;
     let world = restarted(plan, rows, &inputs, source.world.clock)?;
     if path.old != 0 {
-        crash_write(&world, &rows[..path.old], "Whole")?;
+        crash_write(
+            &world,
+            rows.get(..path.old).ok_or("invalid old pause")?,
+            "Whole",
+        )?;
     }
-    crash_write(&world, &rows[..path.pending], path.cut)?;
+    crash_write(
+        &world,
+        rows.get(..path.pending).ok_or("invalid pending pause")?,
+        path.cut,
+    )?;
     let world = reopen_checkpoint(world)?;
     assert_eq!(world.db.events_for_run_full(RUN)?, rows);
-    let count = usize::from(path.old != 0) + usize::from(path.cut != "Lost");
+    let count = [path.old != 0, path.cut != "Lost"]
+        .into_iter()
+        .filter(|present| *present)
+        .count();
     assert_eq!(world.db.checkpoints(RUN)?.len(), count);
-    let expected = source.from_all_rows(rows);
-    assert!(matches!(expected, Ok(Ok(_))), "expected resumable pause");
+    let expected = full_reference(source, rows)?;
     check_startup_modes(&world, source, &path, &expected)
 }
 
 #[test]
 fn checkpoint_crash_paths_match_tlc() -> Check {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
-    let case = CASES[9]; // together: multiple kinds of pause in one run
+    let case = CASES
+        .into_iter()
+        .find(|case| case.name == "together")
+        .ok_or("missing together plan")?;
     let plan = load(case.hex)?;
     let mut source = story(case)?;
     source.pauses.dedup();
