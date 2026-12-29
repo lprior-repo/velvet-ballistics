@@ -9,13 +9,13 @@ fn refuse_byte_failure_slot(server: &mut Server) -> Check {
     let applied = shard.fail_run_on_journal_budget(RUN, state.clone(), Vec::new());
     shard.max_active_runs = capacity;
     let refused = RuntimeError::ActiveRunCapacityExceeded { capacity: 0 };
-    assert_eq!(shard.after_drive(RUN, state, applied), Err(refused));
+    check_assert_eq!(shard.after_drive(RUN, state, applied), Err(refused));
     power::assert_synced(&server.db)?;
-    assert_eq!(server.db.events_for_run_full(RUN)?, prior);
+    check_assert_eq!(server.db.events_for_run_full(RUN)?, prior);
     let offered = server.port.offered.lock().map_err(|_| "offered")?;
-    assert!(offered.is_empty());
-    assert_eq!(live(shard, RUN), before);
-    assert_eq!(held(&mut server.runtime)?, "ready|---$");
+    check_condition!(offered.is_empty());
+    check_assert_eq!(live(shard, RUN), before);
+    check_assert_eq!(held(&mut server.runtime)?, "ready|---$");
     Ok(())
 }
 
@@ -25,11 +25,11 @@ fn byte_failure_reserves_before_run_failed_and_retries_once() -> Check {
         let mut server = admitted("finish")?;
         limit(&mut server, "finish", "over")?;
         refuse_byte_failure_slot(&mut server)?;
-        assert_eq!(drive(&mut server, true)?, "Refused|F||ready|---$");
-        assert_eq!(drive(&mut server, false)?, "Ok|F|F|gone|----");
+        check_assert_eq!(drive(&mut server, true)?, "Refused|F||ready|---$");
+        check_assert_eq!(drive(&mut server, false)?, "Ok|F|F|gone|----");
         let mut reopened = restart(server, "finish")?;
-        assert_eq!(stored_codes(&reopened.db.events_for_run_full(RUN)?), "F");
-        assert_eq!(held(&mut reopened.runtime)?, "gone|----");
+        check_assert_eq!(stored_codes(&reopened.db.events_for_run_full(RUN)?), "F");
+        check_assert_eq!(held(&mut reopened.runtime)?, "gone|----");
         Ok(())
     })
 }
@@ -42,11 +42,11 @@ fn byte_failure_refusals_leave_resumable_history() -> Check {
             limit(&mut server, "finish", "over")?;
             refuse_byte_failure_slot(&mut server)?;
             if refuse_append {
-                assert_eq!(drive(&mut server, true)?, "Refused|F||ready|---$");
+                check_assert_eq!(drive(&mut server, true)?, "Refused|F||ready|---$");
             }
             let mut reopened = restart(server, "finish")?;
-            assert_eq!(stored_codes(&reopened.db.events_for_run_full(RUN)?), "");
-            assert_eq!(held(&mut reopened.runtime)?, "ready|---$");
+            check_assert_eq!(stored_codes(&reopened.db.events_for_run_full(RUN)?), "");
+            check_assert_eq!(held(&mut reopened.runtime)?, "ready|---$");
         }
         Ok(())
     })

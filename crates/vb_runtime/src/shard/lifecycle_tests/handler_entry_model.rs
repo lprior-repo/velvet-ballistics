@@ -200,12 +200,7 @@ struct Seen {
     recovered: String,
 }
 
-fn seen(
-    server: Server,
-    stop: &str,
-    failed: u16,
-    before: Option<vb_core::RunFrame>,
-) -> Check<Seen> {
+fn seen(server: Server, stop: &str, failed: u16, before: Option<vb_core::RunFrame>) -> Check<Seen> {
     let (lanes, charged) = before.map_or((0, 0), |frame| {
         (frame.parallel_in_flight(), frame.executed())
     });
@@ -213,7 +208,7 @@ fn seen(
     let entered = frame(state(&server.runtime)?, failed, charged)?;
     let server = restart(server, stop)?;
     let recovered = state(&server.runtime)?;
-    assert_eq!(recovered.frame, live, "the restart moved the run");
+    check_assert_eq!(recovered.frame, live, "the restart moved the run");
     Ok(Seen {
         entered: format!("{lanes}|{entered}"),
         recovered: frame(recovered, failed, charged)?,
@@ -225,25 +220,35 @@ fn seen(
 fn action_fails(failed: u16, handler: u16, named: bool, block: bool) -> Check<Seen> {
     let plan = plan(Fails::Action, failed, handler, named, block)?;
     let mut server = submit(plan, "action")?;
-    assert_eq!(server.runtime.tick_all(), Ok(true));
+    check_assert_eq!(server.runtime.tick_all(), Ok(true));
     let shard = server.runtime.shard_for_test(RUN)?;
     let ticket = shard.pending_action_get(RUN).ok_or("no ticket")?;
     let before = state(&server.runtime)?.frame.clone();
-    assert_eq!(before.step_state(ticket.step)?, StepState::Running);
-    assert_eq!(ticket.step, StepIdx::new(failed));
+    check_assert_eq!(before.step_state(ticket.step)?, StepState::Running);
+    check_assert_eq!(ticket.step, StepIdx::new(failed));
     let failure = ActionFailureCode::Rejected;
     server.port.refuse.store(true, Ordering::SeqCst);
-    server.runtime.fail_action_from_ipc(ticket, failure.into())?;
-    assert_eq!(server.runtime.tick_all(), Err(FULL));
+    server
+        .runtime
+        .fail_action_from_ipc(ticket, failure.into())?;
+    check_assert_eq!(server.runtime.tick_all(), Err(FULL));
     let shard = server.runtime.shard_for_test(RUN)?;
-    assert_eq!(shard.pending_action_get(RUN), Some(ticket));
-    assert_eq!(state(&server.runtime)?.frame, before, "a refusal moved the run");
+    check_assert_eq!(shard.pending_action_get(RUN), Some(ticket));
+    check_assert_eq!(
+        state(&server.runtime)?.frame,
+        before,
+        "a refusal moved the run"
+    );
     server.port.refuse.store(false, Ordering::SeqCst);
-    server.runtime.fail_action_from_ipc(ticket, failure.into())?;
-    assert_eq!(server.runtime.tick_all(), Ok(true));
+    server
+        .runtime
+        .fail_action_from_ipc(ticket, failure.into())?;
+    check_assert_eq!(server.runtime.tick_all(), Ok(true));
     let shard = server.runtime.shard_for_test(RUN)?;
-    let next = shard.pending_action_get(RUN).ok_or("no ticket of the handler")?;
-    assert_eq!(next.step, StepIdx::new(handler));
+    let next = shard
+        .pending_action_get(RUN)
+        .ok_or("no ticket of the handler")?;
+    check_assert_eq!(next.step, StepIdx::new(handler));
     seen(server, "action", failed, Some(before))
 }
 
@@ -253,10 +258,10 @@ fn engine_fails(fails: Fails, failed: u16, handler: u16, named: bool) -> Check<S
     let mut server = submit(plan(fails, failed, handler, named, true)?, "continue")?;
     let mut before = None;
     for _ in 0..8 {
-        assert_eq!(server.runtime.tick_all(), Ok(true));
+        check_assert_eq!(server.runtime.tick_all(), Ok(true));
         let ticket = server.runtime.shard_for_test(RUN)?.pending_action_get(RUN);
         if let Some(ticket) = ticket {
-            assert_eq!(ticket.step, StepIdx::new(handler));
+            check_assert_eq!(ticket.step, StepIdx::new(handler));
             return seen(server, "continue", failed, before);
         }
         let frame = &state(&server.runtime)?.frame;
@@ -272,22 +277,22 @@ fn hand_over(fields: &[&str]) -> Check<Seen> {
         return Err("short row".into());
     };
     let (failed, handler, named) = (failed.parse()?, handler.parse()?, named == "slot");
-    let same = |one: Seen, other: Seen| {
-        assert_eq!(one.entered, other.entered);
-        assert_eq!(one.recovered, other.recovered);
-        one
+    let same = |one: Seen, other: Seen| -> Check<Seen> {
+        check_assert_eq!(one.entered, other.entered);
+        check_assert_eq!(one.recovered, other.recovered);
+        Ok(one)
     };
     Ok(match cause {
         "action" if failed == 0 => same(
             // The summary of the rows restores a plan without a block, the replay one with it.
             action_fails(failed, handler, named, true)?,
             action_fails(failed, handler, named, false)?,
-        ),
+        )?,
         "action" => action_fails(failed, handler, named, true)?,
         _ => same(
             engine_fails(Fails::Choice, failed, handler, named)?,
             engine_fails(Fails::Wait, failed, handler, named)?,
-        ),
+        )?,
     })
 }
 
@@ -314,8 +319,8 @@ fn handler_entry_replays_every_tlc_row() -> Check {
                 other => wrong.push(format!("model {row}: engine {other:?}")),
             }
         }
-        assert_eq!(rows, 24);
-        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        check_assert_eq!(rows, 24);
+        check_condition!(wrong.is_empty(), "{}", wrong.join("\n"));
         Ok(())
     })
 }

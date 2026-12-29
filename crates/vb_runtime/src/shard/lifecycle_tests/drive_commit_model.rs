@@ -242,10 +242,10 @@ fn admitted(stop: &str) -> Check<Server> {
         contracts,
     )?;
     port.refuse.store(true, Ordering::SeqCst);
-    assert_eq!(runtime.tick_all(), Err(FULL));
+    check_assert_eq!(runtime.tick_all(), Err(FULL));
     port.refuse.store(false, Ordering::SeqCst);
     port.offered.lock().map_err(|_| "offered")?.clear();
-    assert_eq!(stored_codes(&db.events_for_run_full(RUN)?), "");
+    check_assert_eq!(stored_codes(&db.events_for_run_full(RUN)?), "");
     Ok(Server {
         dir,
         db,
@@ -280,7 +280,7 @@ fn assert_ticket(server: &Server) -> Check<Option<ActionTicket>> {
         JournalEvent::ActionScheduledTicket { ticket, .. } => Some(*ticket),
         _ => None,
     });
-    assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 2), stored);
+    check_assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 2), stored);
     Ok(stored)
 }
 
@@ -291,10 +291,10 @@ fn held(runtime: &mut Runtime) -> Check<String> {
     let shard = runtime.shard_for_test(RUN)?;
     let timer = shard.pending_timer_get(RUN).is_some();
     let quota = shard.charged_quotas.contains_key(&RUN);
-    assert_eq!(shard.ledger.reservations.contains_key(&RUN), quota);
-    assert!(!shard.checked_out_run_contains(RUN));
+    check_assert_eq!(shard.ledger.reservations.contains_key(&RUN), quota);
+    check_condition!(!shard.checked_out_run_contains(RUN));
     let present = shard.run_state_contains(RUN);
-    assert_eq!(shard.runtime_state_get(RUN).is_some(), present);
+    check_assert_eq!(shard.runtime_state_get(RUN).is_some(), present);
     let place = match shard.run_state_get(RUN) {
         None => "gone",
         Some(state) => match state.frame.step_state(state.frame.pc())? {
@@ -327,9 +327,9 @@ fn drive(server: &mut Server, refuse: bool) -> Check<String> {
     let reply = match result {
         Ok(()) => "Ok",
         Err(error) if refuse && error == FULL => {
-            assert_eq!(after, before, "a refusal changes nothing");
-            assert_eq!(shard.usage_snapshot(), failed);
-            assert_eq!(rows, prior);
+            check_assert_eq!(after, before, "a refusal changes nothing");
+            check_assert_eq!(shard.usage_snapshot(), failed);
+            check_assert_eq!(rows, prior);
             "Refused"
         }
         Err(error) => return Err(error.into()),
@@ -337,12 +337,12 @@ fn drive(server: &mut Server, refuse: bool) -> Check<String> {
     let stored = stored_codes(&rows);
     let ended = |code| u64::from(stored.contains(code));
     let counters = shard.counters().snapshot();
-    assert_eq!(
+    check_assert_eq!(
         counters.runs_completed,
         finished.runs_completed + ended('R')
     );
-    assert_eq!(counters.runs_failed, finished.runs_failed + ended('F'));
-    assert_eq!(
+    check_assert_eq!(counters.runs_failed, finished.runs_failed + ended('F'));
+    check_assert_eq!(
         shard.terminal_runs_contains(RUN),
         ended('R') + ended('F') > 0
     );
@@ -378,7 +378,7 @@ pub(super) fn restart(server: Server, stop: &str) -> Check<Server> {
             }
         }
         RuntimeRecoveryProduct::CannotResume(_) => {
-            assert!(matches!(
+            check_condition!(matches!(
                 runtime.recover_and_resume(RUN),
                 Err(RuntimeError::RecoveryCannotResume { reason }) if reason == "terminal_state"
             ));
@@ -401,7 +401,7 @@ fn recover(stop: &str, budget: &str, rows: &str) -> Check<String> {
     }
     let handed = assert_ticket(&server)?;
     let mut server = restart(server, stop)?;
-    assert_eq!(assert_ticket(&server)?, handed);
+    check_assert_eq!(assert_ticket(&server)?, handed);
     let stored = stored_codes(&server.db.events_for_run_full(RUN)?);
     Ok(format!("{stored}|{}", held(&mut server.runtime)?))
 }
@@ -452,7 +452,7 @@ fn read(damage: &str) -> Check<&'static str> {
     Ok(match replay_complete_scalar(&rows, &plan) {
         Ok(Some(replay)) => {
             let frame = replay.into_frame();
-            assert_eq!((frame.pc(), frame.executed()), (StepIdx::new(3), 3));
+            check_assert_eq!((frame.pc(), frame.executed()), (StepIdx::new(3), 3));
             "Read"
         }
         Ok(None) => return Err("the reader did not replay the history".into()),
@@ -489,8 +489,8 @@ fn drive_commit_replays_every_tlc_row() -> Check {
                 other => wrong.push(format!("model {row}: engine {other:?}")),
             }
         }
-        assert_eq!(rows, 61);
-        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+        check_assert_eq!(rows, 61);
+        check_condition!(wrong.is_empty(), "{}", wrong.join("\n"));
         Ok(())
     })
 }
