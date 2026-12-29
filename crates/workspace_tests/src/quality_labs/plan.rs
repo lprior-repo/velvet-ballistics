@@ -196,9 +196,8 @@ fn validate_crash_rows(
         .iter()
         .find(|(candidate, _)| *candidate == workflow)
         .map_or(&[][..], |(_, points)| *points);
-    let actual: BTreeSet<_> = rows.iter().map(|row| row.1).collect();
-    let expected_set: BTreeSet<_> = expected.iter().copied().collect();
-    if actual != expected_set {
+    let actual: Vec<_> = rows.iter().map(|row| row.1).collect();
+    if actual.as_slice() != expected {
         return Err(unsupported(format!(
             "crash-lab workflow `{}` is missing crash-point coverage",
             workflow.name()
@@ -255,6 +254,11 @@ pub(crate) fn execute(root: &Path, plan: &Plan) -> Result<Outcome, Failure> {
         for test in selector.tests {
             let status = run_test(root, selector, test)?;
             if !status.success() {
+                if status.code() == Some(4) {
+                    return Err(unsupported(format!(
+                        "quality-labs test `{test}` was not found"
+                    )));
+                }
                 exit = status.code();
                 break;
             }
@@ -273,7 +277,7 @@ pub(crate) fn execute(root: &Path, plan: &Plan) -> Result<Outcome, Failure> {
             count.checked_add(selector.tests.len())
         })
         .ok_or_else(|| Failure::Usage("selector count overflow".to_owned()))?;
-    if executed != expected {
+    if exit == Some(0) && executed != expected {
         return Err(Failure::Unsupported(format!(
             "quality-labs executed {executed} tests, expected {expected}"
         )));
