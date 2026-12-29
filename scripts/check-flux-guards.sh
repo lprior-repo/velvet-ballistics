@@ -41,7 +41,7 @@ runs=crates/vb_runtime/src/shard/run_table.rs
 places=crates/vb_runtime/src/shard/helpers/capacity.rs
 moves=crates/vb_runtime/src/shard/types/migration/move_kernel.rs
 args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsummary=on
-    -Ftimings -Fdump-fhir)
+    -Ftimings -Fdump-fhir -Fcheck-overflow=strict)
 check() {
     (cd "$work" && flux "${args[@]}" --out-dir "$work" "$@")
 }

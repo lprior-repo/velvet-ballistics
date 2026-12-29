@@ -9,6 +9,8 @@ use vstd::prelude::*;
     out == (paused && every > 0 && last as int + every as int <= rows as int),
 ))]
 #[must_use]
+#[cfg_attr(flux, flux_rs::sig(fn(rows: u64, last: u64, every: u64, paused: bool)
+    -> bool[paused && every > 0 && last + every <= rows]))]
 pub(crate) const fn due(rows: u64, last: u64, every: u64, paused: bool) -> bool {
     paused && every != 0 && rows >= last && rows.saturating_sub(last) >= every
 }
@@ -49,6 +51,8 @@ mod tests {
     synced as int <= next as int + 256 ==> out == synced,
     synced as int > next as int + 256 ==> out as int == next as int + 256,
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(next: u64, synced: u64)
+    -> u64[if synced <= next + 256 { synced } else { next + 256 }]))]
 pub(crate) const fn end(next: u64, synced: u64) -> u64 {
     let limit = next.saturating_add(256);
     if limit < synced { limit } else { synced }

@@ -6,6 +6,8 @@ extern crate flux_core;
 
 #[path = "../../crates/vb_runtime/src/recovery/full/boundary_range.rs"]
 mod boundary_range;
+#[path = "../../crates/vb_runtime/src/shard/checkpoint_due.rs"]
+mod checkpoint_due;
 #[path = "../../crates/vb_runtime/src/action_queue/depth.rs"]
 mod depth;
 #[path = "../../crates/vb_runtime/src/shard/history_room.rs"]

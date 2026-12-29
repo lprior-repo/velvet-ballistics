@@ -29,3 +29,37 @@ mutant "$fit" "$prefix" '    key == covered && key == journal_last && same_diges
 mutant "$fit" "$prefix" '    same_run && key == journal_last && same_digest' startup_wrong_coverage
 mutant "$fit" "$prefix" '    same_run && key == covered && same_digest' startup_wrong_journal
 mutant "$fit" "$prefix" '    same_run && key == covered && key == journal_last' startup_wrong_digest
+
+# The rollback path must pass clean refusal evidence, not just a failed install.
+for pair in 'choice:pub fn recover_stored_run_with_checkpoint' 'fit:fn checked_candidate'; do
+    caller=${pair#*:}
+    pin=verification/verus/callers/checkpoint_${pair%%:*}.rs
+    grep -Fxq "#[path = \"$startup.rs\"]" "$pin"
+    sed -n "/^    $caller(/,/^    }$/p" "$pin" > "$work/startup.expected"
+    sed -n "/^    $caller(/,/^    }$/p" "$startup.rs" > "$work/startup.actual"
+    test -s "$work/startup.expected"
+    cmp "$work/startup.expected" "$work/startup.actual"
+done
+worker=crates/vb_runtime/src/shard/checkpoint_due.rs
+grep -Fxq 'pub(crate) mod checkpoint_due;' crates/vb_runtime/src/shard/mod.rs
+jq -e '[.functions[].def_path] | contains(["startup_choice::retry_full", "startup_fit::boundary", "checkpoint_due::due", "checkpoint_due::end"])' "$work/log/transitions-timings.json" >/dev/null
+grep -Fxq 'fn(bool[on], bool[selected], bool[refused], bool[clean]) -> bool[(((clean && refused) && selected) && on)]' "$work/log/transitions.startup_choice-retry_full.fhir"
+grep -Fxq 'fn(usize[index], usize[len]) -> Option<usize[(index + 1)]>[(index < len)]' "$work/log/transitions.startup_fit-boundary.fhir"
+grep -Fxq 'fn(u64[rows], u64[last], u64[every], bool[paused]) -> bool[((paused && (every > 0)) && ((last + every) <= rows))]' "$work/log/transitions.checkpoint_due-due.fhir"
+grep -Fxq 'fn(u64[next], u64[synced]) -> u64[(if (synced <= (next + 256)) { synced } else { (next + 256) })]' "$work/log/transitions.checkpoint_due-end.fhir"
+
+fallback='    on && selected && refused && clean'
+mutant "$choice" "$fallback" '    selected && refused && clean' fallback_disabled
+mutant "$choice" "$fallback" '    on && refused && clean' fallback_no_image
+mutant "$choice" "$fallback" '    on && selected && clean' fallback_no_refusal
+mutant "$choice" "$fallback" '    on && selected && refused' fallback_dirty
+mutant "$fit" '        index.checked_add(1)' '        Some(index)' checkpoint_cut_before_row
+mutant "$fit" '        None' '        Some(index)' checkpoint_cut_outside
+elapsed='    paused && every != 0 && rows >= last && rows.saturating_sub(last) >= every'
+mutant "$worker" "$elapsed" '    every != 0 && rows >= last && rows.saturating_sub(last) >= every' due_while_running
+mutant "$worker" "$elapsed" '    paused && rows >= last && rows.saturating_sub(last) >= every' due_disabled
+mutant "$worker" "$elapsed" '    paused && every != 0 && rows >= last && rows.saturating_sub(last) > every' due_exact_interval
+mutant "$worker" "$elapsed" '    paused && every != 0 && rows >= last && rows >= every' due_ignores_last
+fence='    if limit < synced { limit } else { synced }'
+mutant "$worker" "$fence" '    synced' worker_unbounded_slice
+mutant "$worker" "$fence" '    limit' worker_past_durable

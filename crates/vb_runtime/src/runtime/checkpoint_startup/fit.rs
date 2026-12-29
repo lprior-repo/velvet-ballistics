@@ -20,6 +20,7 @@ pub(super) fn fits(
     index < len ==> cut == Some((index + 1) as usize),
     index >= len ==> cut.is_none(),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(index: usize, len: usize) -> Option<usize[index + 1]>[index < len]))]
 pub(super) fn boundary(index: usize, len: usize) -> Option<usize> {
     if index < len {
         index.checked_add(1)
