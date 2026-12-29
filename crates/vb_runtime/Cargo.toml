@@ -22,6 +22,9 @@ vb_storage = { version = "0.1.0", path = "../vb_storage" }
 postcard.workspace = true
 rand.workspace = true
 serde.workspace = true
+# Retain one borrowing journal fold across bounded server turns, without a
+# self-reference or unsafe code in the runtime. Already locked via Fjall.
+self_cell = "=1.2.2"
 
 [dev-dependencies]
 proptest = { workspace = true }

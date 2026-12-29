@@ -92,6 +92,14 @@ impl<'a> RecoveryFold<'a> {
         }
     }
 
+    /// A refused row is not simply a mid-step pause. Abandon the whole job
+    /// rather than publishing an earlier candidate for an unsupported run.
+    pub(super) fn checkpoint_pause(&self, eligible: bool) -> RuntimeResult<Option<RunImage>> {
+        self.digest.as_ref().map_err(Clone::clone)?;
+        self.replay.as_ref().map_err(Clone::clone)?;
+        Ok(if eligible { self.image() } else { None })
+    }
+
     /// Nothing when the run does not pause here, or a row was refused.
     pub(super) fn image(&self) -> Option<RunImage> {
         let (replay, collecting) = self.replay.as_ref().ok()?;

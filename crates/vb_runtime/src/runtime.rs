@@ -18,6 +18,8 @@ use crate::shard::{
 use crate::trace::TraceEvent;
 use crate::{RuntimeError, RuntimeQuotaUsage, RuntimeResult};
 
+mod checkpoint_worker;
+pub use checkpoint_worker::{CheckpointTurn, CheckpointWorker};
 pub mod completion_observation;
 mod home;
 mod owned_activation;

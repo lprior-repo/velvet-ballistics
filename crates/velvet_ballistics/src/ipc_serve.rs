@@ -115,6 +115,9 @@ pub(crate) fn cmd_ipc_serve(
         }
     };
 
+    let mut worker = checkpoint.enabled().then(|| {
+        vb_runtime::runtime::CheckpointWorker::new(checkpoint.every_rows(), checkpoint.max_bytes())
+    });
     outln!("ipc server listening on {}", socket.display());
 
     loop {
@@ -129,7 +132,13 @@ pub(crate) fn cmd_ipc_serve(
             reporter.dropped_command(dropped);
         }
         match result {
-            Ok(true) => {}
+            Ok(true) => {
+                // Both durable flushes succeeded. Maintenance never decides
+                // whether the server can keep serving the journal.
+                if let Some(worker) = &mut worker {
+                    let _maintenance = worker.turn(&runtime);
+                }
+            }
             Ok(false) => {
                 outln!("shutdown requested");
                 break;
