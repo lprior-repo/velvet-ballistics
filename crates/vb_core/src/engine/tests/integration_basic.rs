@@ -74,7 +74,8 @@ fn set_const_rejects_missing_constant() -> Result<(), String> {
 
 #[test]
 fn copy_preserves_value_and_taint() -> Result<(), String> {
-    let workflow = copy_workflow(Some(SlotIdx::new(1))).map_err(|error| error.to_string())?;
+    let workflow = CompiledWorkflow::try_from_parts(copy_parts(Some(SlotIdx::new(1))))
+        .map_err(|error| error.to_string())?;
     let mut run = test_frame(RunId::new(18), &workflow)?;
     run.write_slot_with_taint(
         SlotIdx::new(0),
@@ -97,7 +98,7 @@ fn copy_preserves_value_and_taint() -> Result<(), String> {
 
 #[test]
 fn failed_node_is_marked_failed_on_typed_error() -> Result<(), String> {
-    let workflow = copy_workflow(None).map_err(|error| error.to_string())?;
+    let workflow = unfinishable_fixture(copy_parts(None))?;
     let mut run = test_frame(RunId::new(19), &workflow)?;
     run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(77), Taint::Clean)
         .map_err(|error| error.to_string())?;
@@ -321,8 +322,8 @@ fn tiny_finish_node() -> CompiledNode {
     )
 }
 
-fn copy_workflow(output: Option<SlotIdx>) -> Result<CompiledWorkflow, crate::WorkflowError> {
-    CompiledWorkflow::try_from_parts(WorkflowParts {
+fn copy_parts(output: Option<SlotIdx>) -> WorkflowParts {
+    WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: super::external_input(),
@@ -348,7 +349,7 @@ fn copy_workflow(output: Option<SlotIdx>) -> Result<CompiledWorkflow, crate::Wor
         entry: StepIdx::new(0),
         resource_contract: crate::ResourceContract::DEFAULT,
         step_names: Box::new([]),
-    })
+    }
 }
 
 fn construction_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
@@ -414,4 +415,14 @@ fn construction_workflow() -> Result<CompiledWorkflow, crate::WorkflowError> {
         resource_contract: crate::ResourceContract::DEFAULT,
         step_names: Box::new([]),
     })
+}
+
+// Check admission first, then exercise the engine's defensive error on the same invalid graph.
+pub(super) fn unfinishable_fixture(parts: WorkflowParts) -> Result<CompiledWorkflow, String> {
+    match CompiledWorkflow::try_from_parts(parts.clone()) {
+        Err(crate::WorkflowError::UnfinishableNode { step }) if step == StepIdx::ZERO => {
+            Ok(CompiledWorkflow::from_parts_unchecked(parts))
+        }
+        other => Err(format!("expected unfinishable entry node, got {other:?}")),
+    }
 }
