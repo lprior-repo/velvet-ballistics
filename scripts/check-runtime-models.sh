@@ -46,7 +46,7 @@ check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Retire
 CFG
-check_model QueryBounds 16 8 "" <<'CFG'
+check_model QueryBounds 21 8 "" <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
   MaxSetAside = 1
