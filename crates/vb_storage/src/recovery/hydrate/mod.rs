@@ -8,6 +8,8 @@ mod preconditions;
 mod tail_kernel;
 mod validate;
 
+#[cfg(test)]
+pub(crate) use accounting::apply_replay_accounting;
 pub use classify::classify_snapshot_tail_cannot_resume;
 pub use from_events::hydrate_run_frame_from_events;
 #[cfg(test)]

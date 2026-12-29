@@ -207,3 +207,75 @@ fn tail_replay_legacy_completion_cannot_release_an_empty_frame() -> TestResult {
     check_condition!(frame.parallel_in_flight() == 0);
     Ok(())
 }
+
+#[test]
+fn tail_replay_over_cap_ticket_never_becomes_schedule_evidence() -> TestResult {
+    let run = RunId::new(97);
+    let step = StepIdx::ZERO;
+    let mut frame = RunFrame::new(run, step, 1, 2)?;
+    frame.set_max_parallel_in_flight(0);
+    let mut tracker = ActionReplayTracker::new();
+    let ticket = action_ticket(run, step, ActionId::new(1));
+    let abi = [(ticket.action, sample_digest(0xA1))];
+    let output = SlotIdx::new(1);
+    for seq in [1, 2] {
+        let event =
+            action_scheduled_ticket_event(run, EventSeq::new(seq), ticket, SlotIdx::ZERO, output);
+        check_condition!(
+            matches!(apply_tail_events(&mut frame, &[event], &mut tracker, &abi),
+            Err(RecoveryError::ReplayDivergence { step: at, detail })
+            if at == step && detail == "parallel_in_flight overflow")
+        );
+        check_condition!(tracker.scheduled_slots(ticket.action, step).is_none());
+        check_condition!(frame.parallel_in_flight() == 0);
+    }
+    Ok(())
+}
+
+#[test]
+fn replay_accounting_counts_effects_without_turning_peak_into_authority() -> TestResult {
+    use crate::recovery::hydrate::apply_replay_accounting;
+    let run = RunId::new(98);
+    let step = StepIdx::ZERO;
+    let mut frame = RunFrame::new(run, step, 2, 2)?;
+    frame.set_max_parallel_in_flight(3);
+    let ticket = action_ticket(run, step, ActionId::new(1));
+    let abi = [(ticket.action, sample_digest(0xA1))];
+    let output = SlotIdx::new(1);
+    let schedule =
+        |seq| action_scheduled_ticket_event(run, EventSeq::new(seq), ticket, SlotIdx::ZERO, output);
+    let complete = |seq| {
+        action_completed_envelope_event(
+            run,
+            EventSeq::new(seq),
+            ticket,
+            output,
+            SlotValue::I64(64),
+            Taint::Secret,
+        )
+    };
+    let events = [
+        schedule(1),
+        schedule(2),
+        JournalEvent::ActionScheduled {
+            run,
+            seq: EventSeq::new(3),
+            step: StepIdx::new(1),
+            action: ActionId::new(2),
+            attempt: 1,
+        },
+        complete(4)?,
+        complete(5)?,
+        JournalEvent::ActionFailedEvent {
+            run,
+            seq: EventSeq::new(6),
+            step: StepIdx::new(1),
+            action: ActionId::new(2),
+            attempt: 1,
+        },
+    ];
+    check_condition!(apply_replay_accounting(&mut frame, &events, run, &abi)? == 4);
+    check_condition!(frame.parallel_in_flight() == 0);
+    check_condition!(frame.max_parallel_in_flight() == 3);
+    Ok(())
+}
