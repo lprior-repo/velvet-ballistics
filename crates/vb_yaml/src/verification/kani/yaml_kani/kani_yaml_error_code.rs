@@ -129,6 +129,7 @@ fn kani_yaml_error_code_registered() {
     // The fallback INTERNAL_INVARIANT is also registered. Require the actual
     // public diagnostic for this variant as well as a registered nonempty name.
     assert_eq!(name, expected);
+    assert_eq!(error.symbolic_code_name(), expected);
     assert!(!name.is_empty());
     assert!(is_registered_symbolic(name));
 }
