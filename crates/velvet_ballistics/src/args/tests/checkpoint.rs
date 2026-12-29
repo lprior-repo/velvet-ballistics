@@ -57,12 +57,16 @@ fn checkpoint_rejects_invalid_flags_even_when_disabled() {
 #[test]
 fn checkpoint_help_and_config_match_runtime_and_storage_caps()
 -> Result<(), Box<dyn std::error::Error>> {
+    let usage = crate::constants::HELP
+        .lines()
+        .find(|line| line.split_whitespace().next() == Some("ipc-serve"))
+        .ok_or("missing ipc-serve usage")?;
     for name in [
         "--checkpoint-mode",
         "--checkpoint-max-bytes",
         "--checkpoint-every-rows",
     ] {
-        assert!(crate::constants::HELP.contains(name));
+        assert!(usage.contains(name));
         assert!(parse_args(&args(&["vb", "doctor", name, "1"])).is_err());
     }
     let cap = config(&["--checkpoint-mode=shadow", "--checkpoint-max-bytes=1048576"])?.max_bytes();
