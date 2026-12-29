@@ -14,7 +14,11 @@ use super::validation::validate_record;
 pub fn discover_boundaries(
     workspace: WorkspaceRoot,
 ) -> Result<Vec<BoundaryCandidate>, BoundaryInventoryError> {
-    Ok(discover_boundaries_with_report(workspace)?.candidates)
+    let report = discover_boundaries_with_report(workspace)?;
+    if !report.skipped_invalid_utf8.is_empty() {
+        return Err(BoundaryInventoryError::WorkspaceNotDiscoverable);
+    }
+    Ok(report.candidates)
 }
 
 pub fn discover_boundaries_with_report(
