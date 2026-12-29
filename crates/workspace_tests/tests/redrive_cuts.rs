@@ -1,0 +1,226 @@
+#![forbid(unsafe_code)]
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+use vb_core::RunId;
+#[path = "shipping_open_wait_reentry/plan.rs"]
+mod open_wait;
+#[path = "recovery_cuts/plans.rs"]
+mod plans;
+#[path = "recovery_cuts/server.rs"]
+mod server;
+use plans::Plan;
+use server::Server;
+
+type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+
+const RUN: RunId = RunId::new(7_501);
+
+fn now_ms() -> TestResult<u64> {
+    Ok(u64::try_from(
+        SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
+    )?)
+}
+
+#[test]
+fn redrive_has_a_fresh_budget() -> TestResult {
+    let mut server = Server::start(&Arc::new(Plan::new("line-Now-all")?))?;
+    for (op, attempt) in [
+        ("go", 1),
+        ("fail", 2),
+        ("fail", 0),
+        ("retry", 1),
+        ("fail", 2),
+    ] {
+        server.apply(op, 1)?;
+        assert_eq!(server.ticket().map_or(0, |t| t.attempt), attempt, "{op}");
+    }
+    Ok(())
+}
+
+use vb_core::action::{ActionFailureCode, ActionTicket};
+use vb_runtime::manual_gate::verify_bound_receipt;
+use vb_storage::JournalEvent as E;
+use vb_storage::recovery::run_attempt;
+
+/// Use the very same receipt and gate. The only difference is the run attempt.
+fn check_receipt(rows: &[E], epoch: u16) -> TestResult {
+    let mut opened = rows
+        .iter()
+        .find_map(|e| match e {
+            E::GateOpenedBoundEvent { gate, .. } => Some(gate.clone()),
+            _ => None,
+        })
+        .ok_or("gate opening")?;
+    let receipt = rows
+        .iter()
+        .find_map(|e| match e {
+            E::GateDecisionBoundEvent { record, .. } => record.bound_receipt.as_ref(),
+            _ => None,
+        })
+        .ok_or("bound approval")?;
+    assert!(verify_bound_receipt(receipt, &opened)?);
+    opened.binding.attempt = epoch;
+    assert_eq!(verify_bound_receipt(receipt, &opened)?, epoch == 1);
+    Ok(())
+}
+
+fn check_pending(server: &Server, rows: &[E], ticket: ActionTicket) -> TestResult {
+    let (next, result) = server.leaves(rows)?;
+    result?;
+    assert_eq!(next.ticket(), Some(ticket));
+    check_receipt(rows, ticket.run_attempt)?;
+    if ticket.run_attempt == 2 {
+        let prior = rows
+            .iter()
+            .find_map(|row| match row {
+                E::ActionScheduledTicket { ticket: old, .. }
+                    if old.run_attempt == 1 && old.attempt == ticket.attempt =>
+                {
+                    Some(*old)
+                }
+                _ => None,
+            })
+            .ok_or("prior invocation")?;
+        assert_ne!(ticket.idempotency_key, prior.idempotency_key);
+        assert!(ticket.fencing_token > prior.fencing_token);
+        let late = next
+            .runtime
+            .fail_action_from_ipc(prior, ActionFailureCode::Timeout.into());
+        assert!(
+            matches!(
+                late,
+                Err(vb_runtime::RuntimeError::StaleAttempt {
+                    incoming: 1,
+                    current: 2
+                })
+            ),
+            "{late:?}"
+        );
+        assert_eq!(next.ticket(), Some(ticket));
+        assert_eq!(next.rows()?, rows);
+    }
+    Ok(())
+}
+
+/// Cold-open every physical prefix from the gate decision, including rows
+/// between modeled transitions. Incomplete batches must never mint a ticket.
+fn non_ticket(server: &Server, rows: &[E]) -> TestResult {
+    let (next, result) = server.leaves(rows)?;
+    assert_eq!(next.ticket(), None);
+    assert_eq!(next.rows()?, rows);
+    if matches!(
+        rows.last(),
+        Some(E::ActionFailedEvent { .. } | E::RunFailedEvent { .. } | E::RetryCheckpoint { .. })
+    ) {
+        assert!(result.is_err(), "unexpectedly resumed {:?}", rows.last());
+        assert!(next.holds_nothing(Some(rows))?);
+    }
+    Ok(())
+}
+
+fn cut(
+    server: &Server,
+    rows: &[E],
+    action: &mut u16,
+    step: vb_core::StepIdx,
+) -> TestResult<Option<char>> {
+    let last = rows.last().ok_or("empty prefix")?;
+    if let E::ActionScheduledTicket { ticket, .. } = last {
+        check_pending(server, rows, *ticket)?;
+        *action = ticket.attempt;
+        return Ok(Some('S'));
+    }
+    non_ticket(server, rows)?;
+    let code = match last {
+        E::GateDecisionBoundEvent { .. } => {
+            check_receipt(rows, 1)?;
+            'G'
+        }
+        E::StepStarted {
+            step: current,
+            attempt,
+            ..
+        } => {
+            assert_eq!(*attempt, run_attempt(rows));
+            if *current != step {
+                assert_eq!(*attempt, 1, "redrive repeated a finished step");
+                return Ok(None);
+            }
+            'B'
+        }
+        E::ActionFailedEvent { attempt, .. } => {
+            assert_eq!(*attempt, *action);
+            'X'
+        }
+        E::RunFailedEvent { .. } => 'F',
+        E::RetryCheckpoint { attempt, .. } => {
+            assert_eq!(*attempt, run_attempt(rows) + 1);
+            'K'
+        }
+        _ => return Ok(None),
+    };
+    Ok(Some(code))
+}
+
+fn project(server: &Server, mode: &str) -> TestResult<Vec<String>> {
+    let rows = server.rows()?;
+    let start = rows
+        .iter()
+        .position(|e| matches!(e, E::GateDecisionBoundEvent { .. }))
+        .ok_or("approval")?;
+    let step = rows
+        .iter()
+        .find_map(|e| match e {
+            E::ActionScheduledTicket { ticket, .. } => Some(ticket.step),
+            _ => None,
+        })
+        .ok_or("missing action")?;
+    let mut action = 0;
+    let mut trace = Vec::new();
+    for n in start + 1..=rows.len() {
+        let prefix = rows.get(..n).ok_or("cut")?;
+        if let Some(kind) = cut(server, prefix, &mut action, step)? {
+            let epoch = run_attempt(prefix);
+            let index = trace.len() + 1;
+            trace.push(format!("{mode}|{index}|{kind}|{epoch}|{action}"));
+        }
+    }
+    Ok(trace)
+}
+
+/// The old writer retained the exhausted counter. Only the stored attempt
+/// differs. Recover that schedule and let the real engine write its suffix.
+fn historical(server: &Server) -> TestResult<Server> {
+    let mut rows = server.rows()?;
+    let Some(E::ActionScheduledTicket { ticket, .. }) = rows.last_mut() else {
+        return Err("missing redrive ticket".into());
+    };
+    assert_eq!((ticket.run_attempt, ticket.attempt), (2, 1));
+    ticket.attempt = 2;
+    let expected = *ticket;
+    let (mut old, result) = server.leaves(&rows)?;
+    result?;
+    assert_eq!(old.ticket(), Some(expected));
+    old.apply("fail", 1)?;
+    Ok(old)
+}
+
+#[test]
+fn redrive_cuts_match_tlc() -> TestResult {
+    let plan = Arc::new(Plan::new("line-Now-step")?);
+    let mut server = Server::start(&plan)?;
+    for op in ["go", "gate", "approve", "go", "fail", "fail", "retry"] {
+        server.apply(op, 1)?;
+    }
+    let old = historical(&server)?;
+    server.apply("fail", 1)?;
+    server.apply("fail", 1)?;
+    let mut actual = project(&server, "new")?;
+    actual.extend(project(&old, "old")?);
+    actual.sort();
+    let expected = include_str!("fixtures/redrive_cuts.txt")
+        .lines()
+        .collect::<Vec<_>>();
+    assert_eq!(actual, expected);
+    Ok(())
+}
