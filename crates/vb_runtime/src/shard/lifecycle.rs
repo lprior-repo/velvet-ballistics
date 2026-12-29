@@ -157,6 +157,11 @@ pub(crate) mod tests {
     include!("lifecycle_tests/stale_run_attempt_tests.rs");
     include!("lifecycle_tests/unstartable_step_tests.rs");
 
+    #[cfg(not(kani))]
+    mod strict_legacy_budget {
+        include!("lifecycle_tests/strict_legacy_budget.rs");
+    }
+
     mod strict_policy_sequence {
         include!("lifecycle_tests/strict_policy_sequence.rs");
     }
