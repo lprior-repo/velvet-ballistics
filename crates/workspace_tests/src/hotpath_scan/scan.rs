@@ -136,15 +136,10 @@ fn ensure_roots_present(root: &Path) -> Result<(), Failure> {
     ROOTS.iter().try_for_each(|dir| {
         let source_root = root.join(dir);
         if source_root.is_dir() {
-            return Ok(());
+            Ok(())
+        } else {
+            Err(Failure::InvalidPath(source_root))
         }
-        let crate_dir = source_root
-            .parent()
-            .map_or_else(|| source_root.clone(), Path::to_path_buf);
-        if crate_dir.is_dir() {
-            return Err(Failure::InvalidPath(source_root));
-        }
-        Ok(())
     })
 }
 

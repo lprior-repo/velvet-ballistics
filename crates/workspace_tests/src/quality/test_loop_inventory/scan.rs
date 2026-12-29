@@ -237,7 +237,7 @@ fn label_evidence(line: &str, case_values: &[String]) -> LabelEvidence {
             .filter_map(|case| case.split_whitespace().next())
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        if cases.len() == 1 && cases[0].starts_with('{') {
+        if cases.len() == 1 && cases.first().is_some_and(|case| case.starts_with('{')) {
             cases = case_values.to_vec();
         }
         if cases.is_empty() {

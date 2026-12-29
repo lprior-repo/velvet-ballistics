@@ -114,13 +114,11 @@ fn validate_executable_target(
         target.starts_with("crates/workspace_tests/tests/") && target.ends_with(".rs");
     let evidence_target = target.starts_with(".evidence/") && target.ends_with(".md");
     if rust_test_target || evidence_target {
-        if rust_test_target {
-            let workspace_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-            if !workspace_root.join(target).is_file() {
-                return Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
-                    scenario_id: scenario_id.to_owned(),
-                });
-            }
+        let workspace_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        if !workspace_root.join(target).is_file() {
+            return Err(CatalogValidationError::InvalidExecutableEvidenceTarget {
+                scenario_id: scenario_id.to_owned(),
+            });
         }
         Ok(())
     } else {
