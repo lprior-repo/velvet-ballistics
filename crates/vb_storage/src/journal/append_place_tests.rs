@@ -117,12 +117,13 @@ const MODEL_LIMIT: u64 = 6;
 /// A run that holds the rows `0..held` of the model, `shift` rows further on. A shifted
 /// history keeps its first row, so that all rows below count.
 fn seed(journal: &FjallJournal, run: u64, shift: u64, held: u64) -> TestResult {
-    if shift > 0 {
+    if let Some(previous) = shift.checked_sub(1) {
         journal.insert_event_unchecked(&row(run, 0))?;
-        journal.insert_event_unchecked(&row(run, shift - 1))?;
+        journal.insert_event_unchecked(&row(run, previous))?;
     }
     for seq in 0..held {
-        journal.insert_event_unchecked(&row(run, shift + seq))?;
+        let shifted = shift.checked_add(seq).ok_or("seed sequence overflow")?;
+        journal.insert_event_unchecked(&row(run, shifted))?;
     }
     Ok(())
 }

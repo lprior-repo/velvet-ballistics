@@ -210,17 +210,17 @@ fn a_lookup_reads_the_table_once_and_finds_what_is_stored_later() -> Result<(), 
     };
     let other = make_bound_artifact(workflow(1))?;
     store(&journal, &other, "direct")?;
-    assert_eq!(find(1)?, Some(other.digest));
+    check_assert_eq!(find(1)?, Some(other.digest));
     let key = crate::keys::compiled_ir_key(other.digest.as_bytes()).map_err(|e| e.to_string())?;
     journal
         .compiled_ir
         .insert(key, [0u8; 4])
         .map_err(|error| error.to_string())?;
     for (byte, by) in [(2, "direct"), (3, "batch")] {
-        assert_eq!(find(byte)?, None);
+        check_assert_eq!(find(byte)?, None);
         let artifact = make_bound_artifact(workflow(byte))?;
         store(&journal, &artifact, by)?;
-        assert_eq!(find(byte)?, Some(artifact.digest), "{by}");
+        check_assert_eq!(find(byte)?, Some(artifact.digest), "{by}");
     }
     let staged = make_bound_artifact(workflow(4))?;
     let mut batch = journal.batch();
@@ -230,8 +230,8 @@ fn a_lookup_reads_the_table_once_and_finds_what_is_stored_later() -> Result<(), 
             ir: postcard::to_allocvec(&staged).map_err(|error| error.to_string())?,
         })
         .map_err(|error| error.to_string())?;
-    assert_eq!(find(4)?, None);
+    check_assert_eq!(find(4)?, None);
     batch.commit().map_err(|error| error.to_string())?;
-    assert_eq!(find(4)?, Some(staged.digest));
+    check_assert_eq!(find(4)?, Some(staged.digest));
     Ok(())
 }
