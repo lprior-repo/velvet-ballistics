@@ -13,6 +13,7 @@ use vb_core::ids::RunId;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DroppedCommand {
     pub run: RunId,
+    pub ticket: Option<u64>,
     pub reason: String,
     /// Commands dropped since the server started, this one included.
     pub total: u64,
@@ -108,10 +109,20 @@ impl TraceRing {
     }
 
     pub(crate) fn record_dropped_command(&mut self, run: RunId, reason: String) {
+        self.record_dropped_command_with_ticket(run, None, reason);
+    }
+
+    pub(crate) fn record_dropped_command_with_ticket(
+        &mut self,
+        run: RunId,
+        ticket: Option<u64>,
+        reason: String,
+    ) {
         self.push(TraceEvent::CommandDropped { run });
         self.commands_dropped = self.commands_dropped.saturating_add(1);
         self.latest_dropped = Some(DroppedCommand {
             run,
+            ticket,
             reason,
             total: self.commands_dropped,
         });
