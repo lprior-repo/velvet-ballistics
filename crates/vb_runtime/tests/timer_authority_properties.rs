@@ -28,15 +28,20 @@ proptest! {
         step in any::<u16>(),
     ) {
         let start = Instant::now();
-        let deadline = |ticks: u64| start + Duration::from_nanos(ticks);
+        let deadline = |ticks: u64| {
+            start.checked_add(Duration::from_nanos(ticks))
+                .ok_or_else(|| TestCaseError::fail("timer deadline overflow"))
+        };
+        let held_deadline = deadline(held.1)?;
+        let claimed_deadline = deadline(claimed.1)?;
         let timer = PendingTimer {
             step: StepIdx::new(step),
             kind: kind(held.2),
             generation: held.0,
-            deadline: deadline(held.1),
+            deadline: held_deadline,
         };
-        let matches = timer.matches_authority(claimed.0, deadline(claimed.1), kind(claimed.2));
+        let matches = timer.matches_authority(claimed.0, claimed_deadline, kind(claimed.2));
         prop_assert_eq!(matches, held == claimed);
-        prop_assert!(timer.matches_authority(held.0, deadline(held.1), kind(held.2)));
+        prop_assert!(timer.matches_authority(held.0, held_deadline, kind(held.2)));
     }
 }
