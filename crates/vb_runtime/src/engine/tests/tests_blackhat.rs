@@ -123,13 +123,18 @@ fn bh_retry_check_custom_policy_boundary() {
 
 #[test]
 fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() -> Result<(), String> {
-    let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
+    let node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::Nop,
+        None,
+        Some(StepIdx::new(1)),
+    );
     let parts = vb_core::workflow::WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("bh_nop"),
         digest: vb_core::ids::WorkflowDigest::from_bytes([0; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, super::execute_tests::finish_node(1, 0)]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
@@ -137,7 +142,7 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() -> Resul
         symbols_count: 0,
         entry: StepIdx::ZERO,
         resource_contract: vb_core::workflow::ResourceContract::DEFAULT,
-        input_slots: Box::from([]),
+        input_slots: Box::from([i64_input()]),
         step_names: Box::from([]),
     };
     let workflow = match CompiledWorkflow::try_from_parts(parts) {
@@ -148,6 +153,7 @@ fn bh_drive_budget_exhausted_does_not_emit_step_succeeded_in_evidence() -> Resul
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
+    assert_eq!(run.write_slot(SlotIdx::ZERO, SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(0);
     let mut evidence = EvidenceCollector::new();
@@ -261,15 +267,15 @@ fn bh_drive_evidence_step_succeeded_not_emitted_for_awaiting_action() -> Result<
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        None,
-        None,
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
     );
     let parts = vb_core::workflow::WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("bh_do"),
         digest: vb_core::ids::WorkflowDigest::from_bytes([0; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, super::execute_tests::finish_node(1, 1)]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),

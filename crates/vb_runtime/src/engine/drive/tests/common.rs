@@ -65,11 +65,11 @@ pub(crate) fn cpy(id: u16, src: u16, out: u16, nx: u16) -> CompiledNode {
     )
 }
 
-pub(crate) fn don(id: u16, action: u16, inp: u16) -> CompiledNode {
+pub(crate) fn don(id: u16, action: u16, inp: u16, output: u16, next: u16) -> CompiledNode {
     cn(
         id,
-        None,
-        None,
+        Some(output),
+        Some(next),
         CompiledNodeKind::Do {
             action: ActionId::new(action),
             input: SlotIdx::new(inp),

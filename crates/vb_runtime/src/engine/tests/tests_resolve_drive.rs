@@ -14,13 +14,18 @@ fn resolve_contract_returns_unknown_action_for_empty_contracts() {
 
 #[test]
 fn drive_deterministic_budget_zero_returns_step_budget_exhausted() -> Result<(), String> {
-    let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
+    let node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::Nop,
+        None,
+        Some(StepIdx::new(1)),
+    );
     let parts = vb_core::workflow::WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("nop"),
         digest: vb_core::ids::WorkflowDigest::from_bytes([0; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, super::execute_tests::finish_node(1, 0)]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
@@ -28,7 +33,7 @@ fn drive_deterministic_budget_zero_returns_step_budget_exhausted() -> Result<(),
         symbols_count: 0,
         entry: StepIdx::ZERO,
         resource_contract: vb_core::workflow::ResourceContract::DEFAULT,
-        input_slots: Box::from([]),
+        input_slots: Box::from([i64_input()]),
         step_names: Box::from([]),
     };
     let workflow = match CompiledWorkflow::try_from_parts(parts) {
@@ -39,6 +44,7 @@ fn drive_deterministic_budget_zero_returns_step_budget_exhausted() -> Result<(),
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
+    assert_eq!(run.write_slot(SlotIdx::ZERO, SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(0);
     let mut evidence = EvidenceCollector::new();
