@@ -688,3 +688,6 @@ impl Walk {
         Ok(run)
     }
 }
+
+#[path = "summary_failure.rs"]
+mod summary_failure;
