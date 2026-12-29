@@ -225,6 +225,7 @@ kernel_mutant workflow_input_bounds vb_core/src/workflow/input_bounds.rs '    le
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    !(checking && absent)' '    !checking' 'reject_present'
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    !checking || kinds & !allowed & !dynamic == 0' '    !checking || kinds & !allowed == 0' 'reject_dynamic'
 kernel_mutant workflow_facts vb_core/src/workflow/slot_flow/fact_policy.rs '    prior != 0 && prior != next' '    prior != next' 'reject_first_write'
+kernel_mutant workflow_lifecycle vb_core/src/workflow/lifecycle_policy.rs '(LifecycleState::Active, LifecycleCommand::Cancel)' '(LifecycleState::Active, LifecycleCommand::Cancel | LifecycleCommand::Resume)' 'resume an already active run'
 kernel_mutant workflow_lifecycle vb_core/src/workflow/lifecycle_policy.rs '(LifecycleState::Failed, LifecycleCommand::Retry)' '(LifecycleState::Completed, LifecycleCommand::Retry)' 'retry after completion'
 kernel_mutant workflow_peaks vb_core/src/workflow/peak_policy.rs 'if items < lanes' 'if items > lanes' 'oversubscribe'
 kernel_mutant workflow_peaks vb_core/src/workflow/peak_policy.rs 'if child > prior' 'if child < prior' 'lose_peak'

@@ -21,6 +21,12 @@ pub fn terminal_commands(state: LifecycleState, commands: &[LifecycleCommand]) -
     false
 }
 
+pub fn resume_never_writes_a_journal_row(state: LifecycleState) -> (allowed: bool)
+    ensures !allowed,
+{
+    lifecycle_policy::permits(state, LifecycleCommand::Resume)
+}
+
 pub fn retry_excludes_cancel(state: LifecycleState) -> (both: bool)
     ensures !both,
 {

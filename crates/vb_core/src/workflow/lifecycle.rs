@@ -51,7 +51,9 @@ fn workflow_commands() {
     let permitted = check_lifecycle_transition(state, command);
     let allowed = match command {
         Cancel => matches!(state, Active | WaitingAnswer),
-        Resume => matches!(state, Active),
+        // The journal command cannot resume an active run (duplicate),
+        // answer a question, or reopen a terminal run. Driving is separate.
+        Resume => false,
         Answer => state == WaitingAnswer,
         Retry => state == Failed,
     };
