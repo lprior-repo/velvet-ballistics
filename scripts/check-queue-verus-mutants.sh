@@ -1184,6 +1184,10 @@ caller_mutant vb_runtime/src/manual_gate/bound_open.rs 'Moment::InTime | Moment:
     'Moment::InTime | Moment::BeforeOpen => Ok(())' check_escalation_window 'a gate times out before its deadline'
 caller_mutant vb_runtime/src/engine/retry_math.rs 'backoff::tries(cursor.attempt, cursor.remaining, self.max_attempts)' \
     'backoff::tries(cursor.attempt, cursor.remaining, u16::MAX)' validate_cursor 'a cursor ignores the policy limit'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_helpers.rs 'sequence.map(vb_storage::EventSeq::get),' 'None,' \
+    record_timer_ask_boundary 'drop a present ask boundary before the verified decision'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_helpers.rs 'state.frame.pc(), boundary_seq);' 'state.frame.pc(), vb_storage::EventSeq::ZERO);' \
+    record_timer_ask_boundary 'record a different sequence after the verified decision'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs 'budget.map(|budget| budget.max_journal_bytes_total),' 'None,' \
     journal_bytes_exceeds_budget 'no run has a journal budget'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs \
