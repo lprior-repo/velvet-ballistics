@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+runner=(tlc)
+if [[ -n ${TLA2TOOLS_JAR:-} ]]; then
+    runner=(java -Xmx384m -cp "$(realpath "$TLA2TOOLS_JAR")" tlc2.TLC)
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 source_model=$root/specs/tla/DroppedCommand.tla
 cp "$root"/specs/tla/DroppedCommand.{cfg,tla} "$work/"
 cd "$work"
 run() {
-    tlc -workers 1 -seed 0 -fp 0 DroppedCommand >tlc.log 2>&1
+    "${runner[@]}" -workers 1 -seed 0 -fp 0 DroppedCommand >tlc.log 2>&1
 }
 run || { tail -30 tlc.log >&2; exit 1; }
 grep -Fx '597 states generated, 341 distinct states found, 0 states left on queue.' tlc.log

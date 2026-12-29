@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+runner=(tlc)
+if [[ -n ${TLA2TOOLS_JAR:-} ]]; then
+    runner=(java -Xmx384m -cp "$(realpath "$TLA2TOOLS_JAR")" tlc2.TLC)
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
@@ -10,7 +14,7 @@ load() {
     cp "$root/specs/tla/$model".{cfg,tla} .
 }
 run() {
-    tlc -workers 1 -seed 0 -fp 0 -config "$model.cfg" "$model" > log 2>&1
+    "${runner[@]}" -workers 1 -seed 0 -fp 0 -config "$model.cfg" "$model" > log 2>&1
 }
 reject() {
     local rc=0

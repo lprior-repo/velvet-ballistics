@@ -10,6 +10,7 @@ rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 audit="$PWD/scripts/check-verus-production-binding.sh"
 source scripts/build-dst-verus.sh
 build_dst_verus "$PWD/Cargo.toml" "$work"
+DST_VERUS="$work/dst-verus" bash scripts/check-ask-reply-callers.sh
 queue=crates/vb_storage/src/queue
 group=crates/vb_storage/src/queue/writer/group
 proof=verification/verus/queue_crash.rs
@@ -844,6 +845,8 @@ caller_mutant() {
     expect_rejected_binding "$5" "$4 in $file differs from its pinned use"
     mv original.rs "$file"
 }
+
+source verification/verus/mutants/expression_failure.sh
 
 kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs '    if limit > MAX_SET_ASIDE_PAGE {' '    if limit < MAX_SET_ASIDE_PAGE {' 'reverse the set-aside limit'
 caller_mutant vb_ipc/src/server/handlers/queries.rs 'vb_runtime::queries::clamp_set_aside_limit(limit)' 'limit' handle_list_set_aside 'allow an unbounded set-aside page'

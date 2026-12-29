@@ -473,13 +473,61 @@ tasks:
       runInCI: true
 
   verify-flux-guards:
-    command: 'bash scripts/check-flux-guards.sh'
+    script: |
+      set -euo pipefail
+      bash scripts/check-flux-guards.sh
+      bash scripts/check-flux-progress.sh
+      bash scripts/check-flux-timer.sh
     inputs:
       - 'scripts/check-flux-guards.sh'
+      - 'scripts/check-flux-progress.sh'
+      - 'scripts/check-flux-timer.sh'
       - 'scripts/flux-derives.py'
       - 'scripts/dst-replace.rs'
       - 'verification/flux/**/*.rs'
       - 'crates/**/*.rs'
+    options:
+      cache: false
+      runInCI: true
+
+  verify-transition-kani:
+    script: |
+      set -euo pipefail
+      python3 scripts/check-checkpoint-turns-kani.py
+      python3 scripts/check-outcome-kani.py
+      bash scripts/check-kani-action-resolution.sh
+      bash scripts/check-terminal-membership.sh
+    inputs:
+      - 'scripts/check-*kani*'
+      - 'scripts/check-terminal-membership.sh'
+      - 'verification/kani/**/*.rs'
+      - 'crates/**/*.rs'
+    options:
+      cache: false
+      runInCI: true
+
+  verify-transition-models:
+    script: |
+      set -euo pipefail
+      test -r "$TLA2TOOLS_JAR"
+      mkdir -p target/moon-locks target/tlc-tmp
+      export TMPDIR="$PWD/target/tlc-tmp"
+      for runner in check-checkpoint-worker-model check-dropped-command check-fencing-restore-model check-ipc-reporter-queue check-owned-continuation check-pristine-resume-model check-recovery-fold-model check-server-exit test-vb166-fairness check-compile-publication-model; do
+        echo "Running $runner"
+        flock --exclusive target/moon-locks/tlc-runner.lock timeout 10m bash "scripts/$runner.sh"
+      done
+      flock --exclusive target/moon-locks/tlc-runner.lock timeout 5m python3 scripts/check-checkpoint-server.py
+    inputs:
+      - 'scripts/check-*.sh'
+      - 'scripts/check-checkpoint-server.py'
+      - 'scripts/test-vb166-fairness.sh'
+      - 'scripts/compile-publication/**/*'
+      - 'scripts/tlc-replay-rows.awk'
+      - 'specs/tla/**/*'
+      - 'crates/**/*.rs'
+      - 'crates/**/fixtures/**/*'
+      - 'crates/velvet_ballistics/src/compile/CompilePublication.rows'
+      - 'Cargo.lock'
     options:
       cache: false
       runInCI: true
@@ -531,6 +579,9 @@ tasks:
       - 'crates/vb_runtime/tests/fixtures/wait_recovery.txt'
       - 'scripts/check-runtime-models.sh'
       - 'scripts/check-checkpoint-cleanup-model.sh'
+      - 'scripts/check-checkpoint-stats.sh'
+      - 'scripts/check-run-image-model.sh'
+      - 'crates/**/tests/fixtures/**/*'
       - 'crates/vb_runtime/tests/fixtures/checkpoint/cleanup.tsv'
       - 'crates/vb_runtime/tests/fixtures/checkpoint/wait.hex'
       - 'scripts/check-run-checkpoint-model.sh'
@@ -1440,6 +1491,10 @@ tasks:
   ci:
     deps:
       - 'verify-decision-kani'
+      - 'verify-transition-kani'
+      - 'verify-transition-models'
+      - 'check-doc-taint-consistency'
+      - 'hotpath-scan'
       - 'verify-flux-guards'
       - 'verify-census-selectors'
       - 'verify-verus-production-binding'

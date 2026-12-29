@@ -583,6 +583,8 @@ verify_kernel open_gate_for_kernel vb_runtime/src/shard/lifecycle/gate_registry.
 verify_kernel resume_helpers_kernels vb_runtime/src/shard/lifecycle/chunk_001/resume_helpers.rs \
     vb_runtime/src/shard/has_live_suspension_kernel.rs \
     has_live_suspension validate_run_exists
+verify_kernel expression_failure vb_core/src/engine/expression_failure.rs \
+    vb_core/src/engine/expression_failure/failure_kind.rs failure_kind::ordinary_expression classify signed_bounds quotient lane
 verify_kernel recovery_store vb_runtime/src/shard/lifecycle/recovery_store.rs \
     vb_runtime/src/shard/lifecycle/recovery_store_kernel.rs \
     recovery_store_kernel::decide no_checkpoint_stays_absent retry_rejects_checkpoint non_retry_checkpoint_restores
