@@ -834,9 +834,9 @@ fn collect_hydration_malformed_finalization_marker_fails_closed_and_keeps_state(
 }
 
 #[test]
-fn collect_restore_replays_tlc_edges() -> Result<(), String> {
+fn collect_restore_replays_tlc_edges() -> crate::test_assertions::TestResult {
     let rows = include_str!("../../../../tests/fixtures/collect_restore.txt");
-    assert_eq!(rows.lines().count(), 10);
+    check_assert_eq!(rows.lines().count(), 10);
     let run = RunId::new(3810);
     let slot = SlotIdx::new(1);
     let page = ListId::new(20);
@@ -889,16 +889,16 @@ fn collect_restore_replays_tlc_edges() -> Result<(), String> {
         let actual = match result {
             Ok(()) => "Ok",
             Err(EngineError::CollectExtraHydrationFailed { .. }) => "Rejected",
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(e.to_string().into()),
         };
-        assert_eq!(actual, verdict, "{row}");
-        assert_eq!(
+        check_assert_eq!(actual, verdict, "{row}");
+        check_assert_eq!(
             states.capture_state(run, slot),
             (live == "TRUE").then_some(seed),
             "{row}"
         );
-        assert_eq!(states.total_items_consumed().to_string(), items, "{row}");
-        assert_eq!(states.total_pages_delivered().to_string(), pages, "{row}");
+        check_assert_eq!(states.total_items_consumed().to_string(), items, "{row}");
+        check_assert_eq!(states.total_pages_delivered().to_string(), pages, "{row}");
     }
     Ok(())
 }

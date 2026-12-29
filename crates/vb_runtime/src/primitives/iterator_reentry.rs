@@ -21,9 +21,18 @@ fn complete_body(run: &mut RunFrame) -> Result<(), EngineError> {
     run.set_pc(StepIdx::ZERO)
 }
 
+// Kani also compiles this harness without cfg(test). Keep its direct assertions
+// and concrete engine error type, without allocating diagnostic strings.
+#[cfg(all(kani, not(test)))]
+use core::{assert as check_condition, assert_eq as check_assert_eq};
+#[cfg(all(kani, not(test)))]
+type ExerciseResult = Result<(), EngineError>;
+#[cfg(test)]
+use crate::test_assertions::TestResult as ExerciseResult;
+
 fn exercise(
     next: impl Fn(&mut RunFrame, &mut ValueStore) -> Result<EngineSignal, EngineError>,
-) -> Result<(), EngineError> {
+) -> ExerciseResult {
     let mut run = RunFrame::new(RunId::new(1), BODY, 3, 3)?;
     let mut store = ValueStore::new();
     let source = store.insert_list([SlotValue::I64(7), SlotValue::I64(8)])?;
@@ -32,26 +41,26 @@ fn exercise(
     run.write_slot(ITEM, SlotValue::I64(7))?;
     run.write_slot(ACC, SlotValue::I64(42))?;
     complete_body(&mut run)?;
-    assert!(matches!(
+    check_condition!(matches!(
         next(&mut run, &mut store)?,
         EngineSignal::Continue
     ));
-    assert_eq!(run.pc(), BODY);
-    assert_eq!(run.executed(), 1);
-    assert_eq!(run.step_state(BODY)?, StepState::Pending);
-    assert_eq!(*run.read_slot(ITEM)?, SlotValue::I64(8));
+    check_assert_eq!(run.pc(), BODY);
+    check_assert_eq!(run.executed(), 1);
+    check_assert_eq!(run.step_state(BODY)?, StepState::Pending);
+    check_assert_eq!(*run.read_slot(ITEM)?, SlotValue::I64(8));
     let advanced = expect_list(*run.read_slot(STATE)?)?;
-    assert_eq!(decode_iterator_state(store.list(advanced)?)?, (source, 2));
-    assert_eq!(*run.read_slot(ACC)?, SlotValue::I64(42));
+    check_assert_eq!(decode_iterator_state(store.list(advanced)?)?, (source, 2));
+    check_assert_eq!(*run.read_slot(ACC)?, SlotValue::I64(42));
     complete_body(&mut run)?;
-    assert!(matches!(
+    check_condition!(matches!(
         next(&mut run, &mut store)?,
         EngineSignal::Continue
     ));
-    assert_eq!(run.pc(), DONE);
-    assert_eq!(run.executed(), 2);
-    assert_eq!(run.step_state(BODY)?, StepState::Succeeded);
-    assert_eq!(*run.read_slot(ACC)?, SlotValue::I64(42));
+    check_assert_eq!(run.pc(), DONE);
+    check_assert_eq!(run.executed(), 2);
+    check_assert_eq!(run.step_state(BODY)?, StepState::Succeeded);
+    check_assert_eq!(*run.read_slot(ACC)?, SlotValue::I64(42));
     Ok(())
 }
 
