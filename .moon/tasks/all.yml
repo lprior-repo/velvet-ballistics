@@ -514,7 +514,16 @@ tasks:
       test -r "$TLA2TOOLS_JAR"
       mkdir -p target/moon-locks target/tlc-tmp
       export TMPDIR="$PWD/target/tlc-tmp"
-      for runner in check-checkpoint-worker-model check-dropped-command check-fencing-restore-model check-ipc-reporter-queue check-owned-continuation check-pristine-resume-model check-recovery-fold-model check-server-exit test-vb166-fairness check-compile-publication-model; do
+      runners=(
+        check-checkpoint-worker-model check-command-drain check-compile-publication-model
+        check-dropped-command check-fencing-restore-model check-ipc-reporter-queue
+        check-journal-attempt-slots check-owned-continuation check-pristine-resume-model
+        check-recovery-fold-model check-retry-retention check-scalar-rewind
+        check-server-exit check-shutdown-poll check-startup-expiration
+        check-value-failure check-writer-boundary test-startup-retry-tail
+        test-vb166-fairness
+      )
+      for runner in "${runners[@]}"; do
         echo "Running $runner"
         flock --exclusive target/moon-locks/tlc-runner.lock timeout 10m bash "scripts/$runner.sh"
       done
@@ -523,6 +532,9 @@ tasks:
       - 'scripts/check-*.sh'
       - 'scripts/check-checkpoint-server.py'
       - 'scripts/test-vb166-fairness.sh'
+      - 'scripts/test-startup-retry-tail.sh'
+      - 'verification/tla/RetryRetention*'
+      - 'crates/vb_storage/src/recovery/complete_scalar/driver/events/rewind.rows'
       - 'scripts/compile-publication/**/*'
       - 'scripts/tlc-replay-rows.awk'
       - 'specs/tla/**/*'
