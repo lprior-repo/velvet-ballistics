@@ -18,7 +18,7 @@ fn inline_values_and_symbols_need_no_arena() {
 }
 
 #[test]
-fn recovered_ids_agree_with_independent_arena_lookups() -> Result<(), vb_core::CoreError> {
+fn recovered_ids_agree_with_independent_arena_lookups() -> crate::test_assertions::TestResult {
     let mut store = ValueStore::new();
     store.insert_list([])?;
     store.insert_object([])?;
@@ -32,13 +32,13 @@ fn recovered_ids_agree_with_independent_arena_lookups() -> Result<(), vb_core::C
             (SlotValue::Object(object), store.object(object).is_ok()),
             (SlotValue::Blob(blob), store.blob(blob).is_ok()),
         ] {
-            assert!(slot_value_requires_value_store(value));
-            assert_eq!(arena_handle_resolves(&store, value), expected, "{value:?}");
+            check_condition!(slot_value_requires_value_store(value));
+            check_assert_eq!(arena_handle_resolves(&store, value), expected, "{value:?}");
         }
     }
     let blob = store.insert_blob(vec![1])?;
-    assert!(arena_handle_resolves(&store, SlotValue::Blob(blob)));
-    assert!(!arena_handle_resolves(
+    check_condition!(arena_handle_resolves(&store, SlotValue::Blob(blob)));
+    check_condition!(!arena_handle_resolves(
         &store,
         SlotValue::Blob(BlobId::new(u64::MAX))
     ));
@@ -46,7 +46,7 @@ fn recovered_ids_agree_with_independent_arena_lookups() -> Result<(), vb_core::C
 }
 
 #[test]
-fn recovery_checks_both_seed_and_inputs() -> Result<(), vb_core::CoreError> {
+fn recovery_checks_both_seed_and_inputs() -> crate::test_assertions::TestResult {
     use super::recovered_arena_handles_resolve as resolves;
     use vb_core::{SlotIdx, Taint};
 
@@ -54,17 +54,17 @@ fn recovery_checks_both_seed_and_inputs() -> Result<(), vb_core::CoreError> {
     let mut store = ValueStore::new();
     let blob = store.insert_blob(vec![1])?;
     let inputs = [(SlotIdx::new(1), SlotValue::Blob(blob), Taint::Clean)];
-    assert!(resolves(&seed, &[], None));
-    assert!(!resolves(&seed, &inputs, None));
-    assert!(resolves(&seed, &inputs, Some(&store)));
+    check_condition!(resolves(&seed, &[], None));
+    check_condition!(!resolves(&seed, &inputs, None));
+    check_condition!(resolves(&seed, &inputs, Some(&store)));
     seed.slots = vec![vb_storage::recovery::RecoveredSlotEntry {
         slot: SlotIdx::ZERO,
         value: SlotValue::List(ListId::new(0)),
         taint: Taint::Clean,
     }];
-    assert!(!resolves(&seed, &[], None));
-    assert!(!resolves(&seed, &inputs, Some(&store)));
+    check_condition!(!resolves(&seed, &[], None));
+    check_condition!(!resolves(&seed, &inputs, Some(&store)));
     store.insert_list([])?;
-    assert!(resolves(&seed, &inputs, Some(&store)));
+    check_condition!(resolves(&seed, &inputs, Some(&store)));
     Ok(())
 }

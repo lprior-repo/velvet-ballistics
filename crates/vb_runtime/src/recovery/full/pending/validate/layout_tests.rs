@@ -104,7 +104,7 @@ fn pending_slots_require_the_exact_do_node() -> Result<(), Box<dyn std::error::E
             SlotIdx::new(output),
             &workflow,
         );
-        assert_eq!(
+        check_assert_eq!(
             result,
             if valid {
                 Ok(())

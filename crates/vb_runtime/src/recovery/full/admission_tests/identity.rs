@@ -6,8 +6,8 @@ fn recovery_inventory_replays_every_tlc_admission_identity() -> TestResult {
         .lines()
         .skip(2);
     let cases = rows.next().ok_or("missing identity decisions")?;
-    assert_eq!(cases.len(), 32);
-    assert_eq!(rows.count(), 1);
+    check_assert_eq!(cases.len(), 32);
+    check_assert_eq!(rows.count(), 1);
     let workflow = workflow()?;
     let mut artifact = vb_storage::admission::prepare_compiled_artifact(
         &workflow,
@@ -26,9 +26,9 @@ fn recovery_inventory_replays_every_tlc_admission_identity() -> TestResult {
     .with_input_digest(vb_storage::RunInputBinding::Digest(input_digest()?));
     let foreign = WorkflowDigest::from_bytes([71; 32]);
     let other = WorkflowDigest::from_bytes([72; 32]);
-    assert_ne!(foreign, workflow.digest());
-    assert_ne!(other, workflow.digest());
-    assert_ne!(foreign, artifact.digest);
+    check_assert_ne!(foreign, workflow.digest());
+    check_assert_ne!(other, workflow.digest());
+    check_assert_ne!(foreign, artifact.digest);
     for (mask, code) in cases.bytes().enumerate() {
         let expected_workflow = if mask & 16 == 0 {
             workflow.digest()
@@ -67,7 +67,7 @@ fn recovery_inventory_replays_every_tlc_admission_identity() -> TestResult {
             b'4' => Err("workflow_digest_mismatch"),
             _ => return Err("unknown identity decision".into()),
         };
-        assert_eq!(
+        check_assert_eq!(
             validate_recovered_admission_evidence(evidence),
             expected.map_err(|reason| RuntimeError::RecoveryCannotResume {
                 reason: reason.to_owned()
@@ -125,7 +125,7 @@ fn policy_evidence_distinguishes_absence_and_disagreement() -> TestResult {
         CapabilitySet::empty(),
         RuntimePolicy::Strict,
     );
-    assert_eq!(
+    check_assert_eq!(
         validate_recovered_policy_pin(&record, &artifact),
         Err(cannot_resume_error("admission_policy_pin_missing"))
     );
@@ -133,11 +133,11 @@ fn policy_evidence_distinguishes_absence_and_disagreement() -> TestResult {
     validate_recovered_policy_pin(&record, &artifact)?;
     validate_recovered_policy_digest(&artifact, &plan)?;
     artifact.policy_digest = WorkflowDigest::from_bytes([71; 32]);
-    assert_eq!(
+    check_assert_eq!(
         validate_recovered_policy_pin(&record, &artifact),
         Err(cannot_resume_error("admission_policy_pin_mismatch"))
     );
-    assert_eq!(
+    check_assert_eq!(
         validate_recovered_policy_digest(&artifact, &plan),
         Err(cannot_resume_error("admission_policy_mismatch"))
     );

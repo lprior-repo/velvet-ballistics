@@ -27,7 +27,7 @@ const REASONS: [&str; 14] = [
 #[test]
 fn recovery_inventory_replays_every_tlc_refusal_mask() -> Case {
     let flags = ROWS.lines().next().ok_or("missing refusal masks")?;
-    assert_eq!(flags.len(), 8192);
+    check_assert_eq!(flags.len(), 8192);
     for (mask, expected) in flags.chars().enumerate() {
         let has = |i: u32| mask & (1usize << i) != 0;
         let state = RecoveryCannotResumeState {
@@ -46,8 +46,8 @@ fn recovery_inventory_replays_every_tlc_refusal_mask() -> Case {
             action_abi_digests_missing: has(12),
         };
         let class = usize::try_from(expected.to_digit(16).ok_or("invalid reason code")?)?;
-        assert_eq!(state.is_resumable(), class == 0, "mask {mask:#x}");
-        assert_eq!(
+        check_assert_eq!(state.is_resumable(), class == 0, "mask {mask:#x}");
+        check_assert_eq!(
             Some(&state.unsupported_reason()),
             REASONS.get(class),
             "mask {mask:#x}"
@@ -59,7 +59,7 @@ fn recovery_inventory_replays_every_tlc_refusal_mask() -> Case {
 fn replay_seed_masks(flags: &str) -> Case {
     use RecoveredStepState as S;
     let rows = ROWS.lines().nth(3).ok_or("missing seed masks")?;
-    assert_eq!(rows.len(), 16 * 3 * 6_usize.pow(3) * 4);
+    check_assert_eq!(rows.len(), 16 * 3 * 6_usize.pow(3) * 4);
     let states = [S::Running, S::Succeeded, S::Failed, S::Waiting, S::Asking];
     let mut seed = crate::recovery::tests::shape_validation_seed();
     seed.step_count = 3;
@@ -91,14 +91,17 @@ fn replay_seed_masks(flags: &str) -> Case {
         let observed = (0..13).fold(0usize, |bits, i| {
             bits | (usize::from(refusal.flag_at(i)) << i)
         });
-        assert_eq!(observed, mask, "seed {ordinal}");
-        let class = usize::from_str_radix(&flags[mask..=mask], 16)?;
-        assert_eq!(
+        check_assert_eq!(observed, mask, "seed {ordinal}");
+        let code = flags
+            .get(mask..=mask)
+            .ok_or("invalid refusal mask offset")?;
+        let class = usize::from_str_radix(code, 16)?;
+        check_assert_eq!(
             refusal.unsupported_reason(),
             REASONS[class],
             "seed {ordinal}"
         );
-        assert!(!refusal.is_resumable(), "raw seed {ordinal}");
+        check_condition!(!refusal.is_resumable(), "raw seed {ordinal}");
     }
     Ok(())
 }
@@ -155,7 +158,7 @@ fn boundary(
 fn recovery_inventory_replays_every_tlc_boundary_classification() -> Case {
     use RecoveredStepState as S;
     let cases = ROWS.lines().nth(1).ok_or("missing boundary cases")?;
-    assert_eq!(cases.len(), 420);
+    check_assert_eq!(cases.len(), 420);
     let mut results = cases.chars();
     let mut seed = crate::recovery::tests::shape_validation_seed();
     seed.summary.first_seq = EventSeq::new(2);
@@ -185,7 +188,7 @@ fn recovery_inventory_replays_every_tlc_boundary_classification() -> Case {
                         let actual = u32::from(refusal.pending_actions)
                             | (u32::from(refusal.pending_asks) << 1)
                             | (u32::from(refusal.pending_timers) << 2);
-                        assert_eq!(
+                        check_assert_eq!(
                             (actual, refusal.is_resumable()),
                             (expected, expected == 0),
                             "{kind}/{state:?}/{step:?}/{seq}/{has_ticket}"
@@ -195,7 +198,7 @@ fn recovery_inventory_replays_every_tlc_boundary_classification() -> Case {
             }
         }
     }
-    assert!(results.next().is_none());
+    check_condition!(results.next().is_none());
     Ok(())
 }
 
@@ -209,10 +212,10 @@ fn recovery_inventory_includes_both_endpoints_but_no_row_of_a_reversed_span() ->
             for seq in [first, last] {
                 let b = boundary(kind, seed.summary.run, StepIdx::ZERO, EventSeq::new(seq))?;
                 let state = classify_full_recovery_resume(&seed, b, &[], None);
-                assert_eq!(state.is_resumable(), first <= last);
-                assert_eq!(state.pending_actions, first > last && kind == 1);
-                assert_eq!(state.pending_asks, first > last && matches!(kind, 2 | 6));
-                assert_eq!(state.pending_timers, first > last && kind == 5);
+                check_assert_eq!(state.is_resumable(), first <= last);
+                check_assert_eq!(state.pending_actions, first > last && kind == 1);
+                check_assert_eq!(state.pending_asks, first > last && matches!(kind, 2 | 6));
+                check_assert_eq!(state.pending_timers, first > last && kind == 5);
             }
         }
     }

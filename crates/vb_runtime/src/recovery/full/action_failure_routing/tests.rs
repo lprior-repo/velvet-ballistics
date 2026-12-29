@@ -80,10 +80,10 @@ fn goes_on_with(body: u16, tail: &[JournalEvent]) -> Check<Option<u16>> {
 /// done, it is not run again.
 #[test]
 fn a_wrapper_that_is_its_own_body_is_not_run_twice() -> Check {
-    assert_eq!(goes_on_with(1, &[started(6, 1)])?, Some(1));
-    assert_eq!(goes_on_with(1, &[started(6, 1), done(7, 1)])?, None);
-    assert_eq!(goes_on_with(2, &[started(6, 1), done(7, 1)])?, Some(2));
-    assert_eq!(
+    check_assert_eq!(goes_on_with(1, &[started(6, 1)])?, Some(1));
+    check_assert_eq!(goes_on_with(1, &[started(6, 1), done(7, 1)])?, None);
+    check_assert_eq!(goes_on_with(2, &[started(6, 1), done(7, 1)])?, Some(2));
+    check_assert_eq!(
         goes_on_with(2, &[started(6, 1), done(7, 1), started(8, 2)])?,
         Some(2)
     );

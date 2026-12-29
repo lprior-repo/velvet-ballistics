@@ -115,7 +115,7 @@ fn admission_prefix_readers_agree_with_tlc() -> Check {
             wrong.push(format!("{line}: readers say {seen}"));
         }
     }
-    assert_eq!(rows.lines().count(), 530);
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    check_assert_eq!(rows.lines().count(), 530);
+    check_condition!(wrong.is_empty(), "{}", wrong.join("\n"));
     Ok(())
 }

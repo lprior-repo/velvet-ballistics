@@ -246,11 +246,11 @@ fn every_runtime_error_concerns_one_run_the_room_or_the_engine()
         (one_run, F::Run),
     ] {
         for error in errors {
-            assert_eq!(error.recovery_fault(), expected, "{error:?}");
+            check_assert_eq!(error.recovery_fault(), expected, "{error:?}");
             seen.insert(std::mem::discriminant(&error));
         }
     }
-    assert_eq!(seen.len(), VARIANTS);
+    check_assert_eq!(seen.len(), VARIANTS);
     Ok(())
 }
 

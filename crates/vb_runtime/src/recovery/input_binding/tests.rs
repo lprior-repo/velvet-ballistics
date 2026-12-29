@@ -55,7 +55,7 @@ fn admission() -> TestResult<JournalEvent> {
 #[test]
 fn requires_budget_digest_and_pin() -> TestResult {
     let bound = admission()?;
-    assert!(admission_is_new_bound(&bound));
+    check_condition!(admission_is_new_bound(&bound));
     for (digest, pin) in [(false, true), (true, false), (false, false)] {
         let mut row = bound.clone();
         if let JournalEvent::RunAdmissionBudget {
@@ -71,9 +71,9 @@ fn requires_budget_digest_and_pin() -> TestResult {
                 *policy_pin = RunPolicyPin::Unverified;
             }
         }
-        assert!(!admission_is_new_bound(&row));
+        check_condition!(!admission_is_new_bound(&row));
     }
-    assert!(!admission_is_new_bound(&JournalEvent::RunAccepted {
+    check_condition!(!admission_is_new_bound(&JournalEvent::RunAccepted {
         run: RunId::new(7),
         seq: vb_storage::EventSeq::ZERO,
         workflow: workflow()?.digest()
@@ -87,16 +87,16 @@ fn current_requires_unique_matching_run() -> TestResult {
     let row = admission()?;
     let run = row.run_id();
     let missing = "current_admission_missing_or_invalid";
-    assert!(
+    check_condition!(
         matches!(current_admission_for_run(&rows, run), Err(RuntimeError::RecoveryCannotResume {reason}) if reason == missing)
     );
     rows.push(&row);
-    assert_eq!(current_admission_for_run(&rows, run)?, &row);
-    assert!(
+    check_assert_eq!(current_admission_for_run(&rows, run)?, &row);
+    check_condition!(
         matches!(current_admission_for_run(&rows,RunId::new(8)),Err(RuntimeError::RecoveryCannotResume {reason}) if reason == "admission_run_mismatch")
     );
     rows.push(&row);
-    assert!(
+    check_condition!(
         matches!(current_admission_for_run(&rows, run), Err(RuntimeError::RecoveryCannotResume {reason}) if reason == missing)
     );
     Ok(())
@@ -115,7 +115,7 @@ fn roots_use_slot_not_position_and_reject_missing_declarations() -> TestResult {
         Box::new([first, last]),
     )?;
     let secret = Some(Taint::Secret);
-    assert_eq!(
+    check_assert_eq!(
         roots_with_taints(&record, &[Some(Taint::Clean), secret])?,
         vec![
             (first.0, first.1, Taint::Secret),
@@ -123,7 +123,7 @@ fn roots_use_slot_not_position_and_reject_missing_declarations() -> TestResult {
         ]
     );
     for declarations in [&[secret][..], &[None, secret][..]] {
-        assert!(
+        check_condition!(
             matches!(roots_with_taints(&record,declarations),Err(RuntimeError::Recovery {error}) if error == "retained input declaration missing")
         );
     }
