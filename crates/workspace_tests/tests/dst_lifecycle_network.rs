@@ -232,6 +232,7 @@ fn turmoil_lifecycle_replays_partition_delay_lost_ack_and_competition() -> Resul
         for refuse_first in [false, true] {
             let archive = campaign(first, second, refuse_first)?;
             try_assert_eq!(archive.write_refused(), refuse_first)?;
+            archive.print_network_effects()?;
         }
     }
     Ok(())

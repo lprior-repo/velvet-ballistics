@@ -40,16 +40,31 @@ Ready(op) == CASE op = "Receive" -> net.sent # Empty /\ net.link \in {"Up", "NoR
                [] op = "Ack" -> net.ack # Empty
                [] op = "Timeout" -> net.ack = Empty /\ (net.sent = Empty \/ net.link = "Held")
                [] OTHER -> TRUE
+\* A tagged string leaves the six-column control inventory tuples unchanged.
+ApplyEffects(req, outcome, changed) ==
+    LET kind == IF req = "Answer" THEN "AppendRunAnswered" ELSE "AppendRunCancelled"
+        attempt == "journal.append:" \o kind
+    IN "journal.execute:" \o req \o "|" \o
+       (CASE changed -> attempt \o "|journal.commit:" \o kind \o "|journal.durable_state.changed"
+          [] outcome = "WriteFailure" -> attempt \o "|journal.refuse:" \o kind
+          [] OTHER -> "journal.decision:" \o outcome)
+PrintEffects(op, effects) ==
+    PrintT("NetworkFX " \o Scenario \o " E" \o ToString(pc) \o " " \o op \o " " \o effects)
+
 Advance == /\ pc < Len(Plan)
            /\ LET op == Plan[pc] IN
               /\ Ready(op)
               /\ net' = Transfer(op)
               /\ durable' = IF op = "Apply" THEN C!JournalNext(durable,Result) ELSE durable
               /\ PrintT(<<Scenario,"E" \o ToString(pc),op,Detail(op),durable,durable'>>)
+              /\ IF op = "Apply"
+                    THEN PrintEffects(op,ApplyEffects(net.request,Result,durable # durable'))
+                    ELSE TRUE
            /\ pc' = pc + 1 /\ UNCHANGED <<winner, refuseFirst>>
 Reopen == /\ pc = Len(Plan)
           /\ Plan[pc] = "Reopen"
           /\ PrintT(<<Scenario,"E" \o ToString(pc),"Reopen",Empty,durable,durable>>)
+          /\ PrintEffects("Reopen","journal.reopen")
           /\ pc' = pc + 1 /\ UNCHANGED <<winner, durable, net, refuseFirst>>
 Next == Advance \/ Reopen \/ (pc > Len(Plan) /\ UNCHANGED v)
 Spec == Init /\ [][Next]_v /\ WF_v(Advance) /\ WF_v(Reopen)
