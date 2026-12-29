@@ -30,6 +30,20 @@ const fn case(
 
 const CASES: &[Case] = &[
     case(
+        "nested-cfg-inline",
+        INLINE,
+        "",
+        "#[cfg_attr(test, cfg(any()))]\n",
+        &["ConditionalTest"],
+    ),
+    case(
+        "split-ignore-named",
+        TESTS,
+        "",
+        "#[\n ignore\n]\n",
+        &["IgnoredOrSkippedTest"],
+    ),
+    case(
         "ignore-in-named-test-file",
         TESTS,
         "",
@@ -67,6 +81,13 @@ const CASES: &[Case] = &[
 ];
 
 const BODIES: &[Case] = &[
+    case(
+        "snapshot-value-inline",
+        INLINE,
+        "assert_snapshot!(state(), @\"ready\");",
+        "assert_snapshot!(state(), @\"done\");",
+        &["ChangedExpectation"],
+    ),
     case(
         "ensure-removed",
         TESTS,
