@@ -249,7 +249,7 @@ fn dispatch_replay_event(
             {
                 return replay_redrive_start(prefix, plan, *run, *attempt, *step);
             }
-            replay_step_started_event(*step, last_step, order)
+            replay_step_started_event(*step, last_step, order, prefix, event)
         }
         JournalEvent::ActionCompletedEnvelope { .. } => {
             replay_action_completed_envelope_event(
