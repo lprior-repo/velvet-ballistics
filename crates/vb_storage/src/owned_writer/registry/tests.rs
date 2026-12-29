@@ -142,3 +142,121 @@ fn actual_guard_poison_result_uses_the_real_public_api_classifier_without_unwind
     journal.validate_owned_writer(&owner)?;
     Ok(())
 }
+
+#[path = "../../../../vb_runtime/src/runtime_tests/tlc_paths.rs"]
+mod tlc_paths;
+
+// WriterBoundary.tla: keep the original key to observe even a consumed lease.
+struct Boundary {
+    journal: Arc<FjallJournal>,
+    lease: Option<crate::OwnedWriterLease>,
+    key: Option<super::Key>,
+    _dir: tempfile::TempDir,
+}
+
+fn boundary() -> TestResult<Boundary> {
+    let (dir, journal) = open()?;
+    journal
+        .owned_writers
+        .gate
+        .try_lock()
+        .map_err(|_| "gate unavailable")?
+        .last = NonZeroU64::new(u64::MAX - 1);
+    Ok(Boundary {
+        journal,
+        lease: None,
+        key: None,
+        _dir: dir,
+    })
+}
+
+fn fault(reason: Reason) -> &'static str {
+    match reason {
+        Reason::IndeterminateCommit => "commit",
+        Reason::OwnershipUncertain => "owner",
+    }
+}
+
+fn outcome(result: Result<(), Error>) -> TestResult<&'static str> {
+    Ok(match result {
+        Ok(()) => "ok",
+        Err(Error::Quarantined { run, reason }) if run == RunId::new(1) => fault(reason),
+        Err(Error::StaleOwnership { run }) if run == RunId::new(1) => "stale",
+        Err(Error::Busy { run }) if run == RunId::new(1) => "busy",
+        Err(Error::Full { capacity: 1 }) => "full",
+        Err(Error::CapacityMismatch {
+            bound: 1,
+            requested: 2,
+        }) => "mismatch",
+        Err(Error::Contended) => "contended",
+        Err(Error::GenerationExhausted) => "exhausted",
+        Err(error) => return Err(error.into()),
+    })
+}
+
+impl Boundary {
+    fn take_last(&mut self) -> TestResult<&'static str> {
+        let lease = self.journal.try_acquire_owned_writer(RunId::new(1), 1)?;
+        assert_eq!(lease.generation(), u64::MAX);
+        self.journal.validate_owned_writer(&lease)?;
+        self.key = Some(lease.key);
+        self.lease = Some(lease);
+        Ok("max")
+    }
+
+    fn with_handle(&mut self, op: &str) -> TestResult<&'static str> {
+        let _guard = if matches!(op, "free" | "drop") {
+            None
+        } else {
+            Some(
+                self.journal
+                    .owned_writers
+                    .gate
+                    .try_lock()
+                    .map_err(|_| "gate unavailable")?,
+            )
+        };
+        match op {
+            "owner" | "commit" => {
+                let reason = if op == "owner" {
+                    Reason::OwnershipUncertain
+                } else {
+                    Reason::IndeterminateCommit
+                };
+                Ok(fault(
+                    self.lease
+                        .as_ref()
+                        .ok_or("missing lease")?
+                        .quarantine(reason)?,
+                ))
+            }
+            "free" | "heldFree" => outcome(self.lease.take().ok_or("missing lease")?.try_release()),
+            "drop" | "heldDrop" => {
+                drop(self.lease.take().ok_or("missing lease")?);
+                Ok("-")
+            }
+            _ => Err("unknown writer action".into()),
+        }
+    }
+}
+
+fn boundary_step(mut state: Boundary, op: &str) -> TestResult<(Boundary, String)> {
+    let reply = match op {
+        "take" => state.take_last()?,
+        "same" => outcome(Err(refused(&state.journal, 1, 1)?))?,
+        "other" => outcome(Err(refused(&state.journal, 2, 1)?))?,
+        "resize" => outcome(Err(refused(&state.journal, 1, 2)?))?,
+        _ => state.with_handle(op)?,
+    };
+    let key = state.key.ok_or("missing key")?;
+    let slot = outcome(state.journal.owned_writers.validate(key))?;
+    Ok((state, format!("{reply}|{slot}")))
+}
+
+#[test]
+fn writer_boundary_replays_every_tlc_path() -> TestResult {
+    let rows = include_str!("../../../tests/fixtures/writer_boundary.txt");
+    assert_eq!(rows.lines().count(), 123);
+    assert_eq!(tlc_paths::replay(rows, boundary, boundary_step)?, 84);
+    Ok(())
+}
