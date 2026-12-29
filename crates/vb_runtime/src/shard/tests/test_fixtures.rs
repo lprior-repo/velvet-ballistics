@@ -54,13 +54,16 @@ pub(crate) fn check_suspended_trace_fixture(
     let [dispatch, finish] = parts.nodes.as_mut() else {
         return Err("expected one dispatch followed by finish");
     };
-    assert_eq!(dispatch.routing.next.step(), Some(finish.id));
-    assert_eq!(
-        finish.kind,
-        CompiledNodeKind::Finish {
-            result: SlotIdx::ZERO
-        }
-    );
+    if dispatch.routing.next.step() != Some(finish.id) {
+        return Err("dispatch must continue at the finish node");
+    }
+    if finish.kind
+        != (CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        })
+    {
+        return Err("finish must return slot zero");
+    }
     let mut terminal = dispatch.clone();
     terminal.routing.next = None.into();
     dispatch.output = None.into();

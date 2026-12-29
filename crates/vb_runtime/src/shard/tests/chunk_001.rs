@@ -245,12 +245,12 @@ fn retry_attempt_counter_increments_until_policy_exhaustion() -> Result<(), Stri
         base_delay_ms: 0,
         exponential_backoff: false,
     };
-    assert_eq!(
+    check_assert_eq!(
         super::record_retry_attempt(&mut state, ticket, policy),
         Ok(true)
     );
-    assert_eq!(state.action_attempts.get(0).copied(), Some(2));
-    assert_eq!(
+    check_assert_eq!(state.action_attempts.get(0).copied(), Some(2));
+    check_assert_eq!(
         super::record_retry_attempt(&mut state, ticket, policy),
         Ok(false)
     );
