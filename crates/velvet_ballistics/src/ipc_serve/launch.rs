@@ -210,3 +210,6 @@ pub(super) fn serve(
         session.resume_waiting(&reporter)?;
     }
 }
+
+#[cfg(test)]
+mod tests;
