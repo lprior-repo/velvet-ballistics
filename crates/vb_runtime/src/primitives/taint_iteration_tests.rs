@@ -8,12 +8,24 @@ fn constants() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
         source_metadata: None,
         name: "iteration_taints".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
-        nodes: Box::from([vb_core::workflow::node(
-            StepIdx::ZERO,
-            CompiledNodeKind::Nop,
-            None,
-            None,
-        )]),
+        nodes: Box::from([
+            vb_core::workflow::node(
+                StepIdx::ZERO,
+                CompiledNodeKind::SetConst {
+                    value: ConstIdx::new(0),
+                },
+                Some(SlotIdx::new(3)),
+                Some(StepIdx::new(1)),
+            ),
+            vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(3),
+                },
+                None,
+                None,
+            ),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([ConstValue::I64(0)]),
