@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+runner=(tlc)
+if [[ -n ${TLA2TOOLS_JAR:-} ]]; then
+    jar=$(realpath -e "$TLA2TOOLS_JAR")
+    [[ -f $jar && -r $jar ]] || { echo "Unreadable jar: $jar" >&2; exit 1; }
+    runner=(java -cp "$jar" tlc2.TLC)
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cp "$root/specs/tla/"{StartupDiscovery,StartupRetryTail}.{tla,cfg} "$work"
 cd "$work"
 export JAVA_TOOL_OPTIONS='-Xmx384m -XX:ActiveProcessorCount=2'
 run() {
-    tlc -workers 1 -seed 0 -fp 0 -config "$1.cfg" "$1" > log 2>&1
+    "${runner[@]}" -workers 1 -seed 0 -fp 0 -config "$1.cfg" "$1" > log 2>&1
 }
 positive() {
     run "$1" || { tail -25 log >&2; exit 1; }
