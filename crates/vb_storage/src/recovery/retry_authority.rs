@@ -220,10 +220,12 @@ fn crossed_loop(
         crossed: false,
         next_start: None,
     };
-    for event in history.iter().rev() {
+    let mut prefix = history;
+    while let Some((event, before)) = prefix.split_last() {
+        prefix = before;
         match invocation_kernel::look_back(
             search,
-            row(event, plan, previous),
+            row(event, before, plan, previous),
             previous.step.get(),
             previous.run_attempt,
         ) {
@@ -236,6 +238,7 @@ fn crossed_loop(
 
 fn row(
     event: &crate::JournalEvent,
+    before: &[crate::JournalEvent],
     plan: &vb_core::CompiledWorkflow,
     previous: ActionTicket,
 ) -> invocation_kernel::Row {
@@ -252,15 +255,69 @@ fn row(
             step: step.get(),
             run_attempt: *attempt,
         },
-        E::StepSucceeded { step, .. } => {
-            plan.loop_region(*step)
-                .map_or(Row::Other, |region| Row::LoopControl {
-                    body: region.body().get(),
-                    control: region.control().get(),
-                })
+        E::StepSucceeded { run, step, .. } if *run == previous.run => {
+            let Some(region) = plan.loop_region(*step) else {
+                return Row::Other;
+            };
+            // Repeat success alone cannot distinguish exit from a back edge.
+            if let Some(vb_core::CompiledNodeKind::RepeatCheck { attempt_slot, .. }) =
+                plan.node(*step).map(|node| &node.kind)
+            {
+                let Some(vb_core::CompiledNodeKind::RepeatStart { max_attempts, .. }) =
+                    plan.node(region.start()).map(|node| &node.kind)
+                else {
+                    return Row::Other;
+                };
+                if !repeat_continues(before, previous, *step, *attempt_slot, max_attempts.get()) {
+                    return Row::Other;
+                }
+            }
+            Row::LoopControl {
+                body: region.body().get(),
+                control: region.control().get(),
+            }
         }
         _ => Row::Other,
     }
+}
+
+fn repeat_continues(
+    before: &[crate::JournalEvent],
+    previous: ActionTicket,
+    control: StepIdx,
+    counter: SlotIdx,
+    bound: u16,
+) -> bool {
+    use crate::JournalEvent as E;
+    let [
+        ..,
+        E::StepStarted {
+            run, step, attempt, ..
+        },
+        write @ E::SlotWrittenEvent {
+            run: owner,
+            slot,
+            attempt: epoch,
+            ..
+        },
+    ] = before
+    else {
+        return false;
+    };
+    if *run != previous.run
+        || owner != run
+        || *step != control
+        || *slot != counter
+        || *attempt != previous.run_attempt
+        || attempt != epoch
+    {
+        return false;
+    }
+    let Ok(Some(vb_core::SlotValue::I64(packed))) = write.slot_value() else {
+        return false;
+    };
+    matches!(vb_core::engine::repeat::decode_repeat_state(packed),
+        Ok((max, following)) if max == bound && following > 0 && following < max)
 }
 
 fn invalid(ticket: ActionTicket) -> RecoveryError {

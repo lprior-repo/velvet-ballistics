@@ -1175,6 +1175,10 @@ caller_mutant vb_storage/src/recovery/complete_scalar/action_retry/authority.rs 
     is_operator_redrive 'let a ticket authorize its own epoch'
 caller_mutant vb_storage/src/recovery/retry_authority.rs 'same_ticket: *ticket == previous,' 'same_ticket: true,' \
     row 'any completion ends the invocation'
+caller_mutant vb_storage/src/recovery/retry_authority.rs 'following < max' 'following <= max' \
+    repeat_continues 'allow another invocation after repeat exhaustion'
+caller_mutant vb_storage/src/recovery/retry_authority.rs '*step != control' 'false' \
+    repeat_continues 'accept an unrelated start as the repeat check'
 caller_mutant vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
     'result = body_values::keep_last(result, candidate);' 'result = body_values::keep_last(None, candidate);' \
     emit_typed_body_inner 'a body forgets its earlier value'
