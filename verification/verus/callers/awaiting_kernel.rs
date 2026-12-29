@@ -35,6 +35,19 @@ impl Shard {
         if decision.deadline && let Some(deadline) = self.awaiting_deadline_event(run, state, step) {
             Self::push_drive_journal_event(journal_events, deadline)?;
         }
+        self.finish_awaiting_schedule(run, state, step, kind, decision, journal_events)
+    }
+
+    // Both sequence numbers use the journal length after any deadline, before the schedule.
+    fn finish_awaiting_schedule(
+        &self,
+        run: RunId,
+        state: &RunState,
+        step: StepIdx,
+        kind: PendingTimerKind,
+        decision: crate::shard::awaiting_kernel::AwaitingScheduleDecision,
+        journal_events: &mut Vec<RuntimeJournalEvent>,
+    ) -> RuntimeResult<(Option<PendingTimer>, Option<vb_storage::EventSeq>)> {
         let boundary_seq = if decision.boundary {
             Some(self.ask_boundary_sequence(run, journal_events.len())?)
         } else {
