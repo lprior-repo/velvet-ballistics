@@ -94,9 +94,15 @@ macro_rules! budget_case {
                 Ok(budget) => {
                     assert_ne!(steps, 0);
                     assert_eq!(budget.max_total_steps, steps);
-                    assert_eq!(budget.max_trace_events, steps);
+                    // With at most two nodes, either both are reachable or only the entry is.
+                    let actions = nodes.iter().map(|node| {
+                        u64::from((steps == 2 || node.id == entry) && matches!(node.kind, CompiledNodeKind::Do { .. }))
+                    }).sum::<u64>();
+                    let events = steps + actions * u64::from(contract.max_retry_attempts);
+                    assert_eq!(u64::from(budget.max_action_tickets), actions);
+                    assert_eq!(budget.max_trace_events, events);
                     assert_eq!(budget.max_transitions, steps * (1 + u64::from(contract.max_retry_attempts)));
-                    assert_eq!(budget.max_journal_bytes_total, steps * u64::from(contract.max_journal_batch_bytes));
+                    assert_eq!(budget.max_journal_bytes_total, events * u64::from(contract.max_journal_batch_bytes));
                 }
                 Err(error) => {
                     assert_eq!(steps, 0);

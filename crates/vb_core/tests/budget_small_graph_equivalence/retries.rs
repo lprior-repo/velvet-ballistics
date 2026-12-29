@@ -140,7 +140,8 @@ proptest! {
         let mut action = make_node(0, 1, Some(1), None);
         action.retry = policy(Some((retries, 1)));
         let nodes = [action, make_node(1, 5, None, None), make_node(2, 0, None, None)];
-        let attempts = 2 * (1 + u64::from(retries));
+        // Only the action retries. The terminal is charged once.
+        let attempts = 2 + u64::from(retries);
         for graph in [&nodes[..2], &nodes[..]] {
             let result = WholeWorkflowBudget::compute(graph, StepIdx::new(0), &contract);
             prop_assert_eq!(result.map(|b| (b.max_trace_events, b.max_journal_bytes_total)),

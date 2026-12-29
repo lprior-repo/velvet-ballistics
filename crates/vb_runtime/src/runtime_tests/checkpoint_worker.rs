@@ -178,13 +178,13 @@ fn worker_stress_bounded_slices_while_live_gate_advances_then_restart() -> Check
     worker_measure_restarts(world, cut)
 }
 
-#[test]
-fn worker_round_robin_skips_a_deferred_run_and_empty_shard_then_wraps() -> Check {
+fn round_robin_world(step_budget_per_tick: u64) -> Check<(World, CompiledWorkflow, [RunId; 3])> {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
     let plan = load(PLANS[0].1)?;
     let mut live = world(&plan, (Instant::now(), 1_000))?;
     let config = ShardConfig {
         policy: RuntimePolicy::Strict,
+        step_budget_per_tick,
         ..runtime_config()
     };
     live.runtime = Runtime::new(
@@ -194,6 +194,15 @@ fn worker_round_robin_skips_a_deferred_run_and_empty_shard_then_wraps() -> Check
     )?;
     let [first, peer, distant] = [3, 6, 5].map(RunId::new);
     let runs = [first, peer, distant];
+    Ok((live, plan, runs))
+}
+
+include!("rolling_worker.rs");
+
+#[test]
+fn worker_round_robin_skips_a_deferred_run_and_empty_shard_then_wraps() -> Check {
+    let (mut live, plan, runs) = round_robin_world(runtime_config().step_budget_per_tick)?;
+    let [first, peer, distant] = runs;
     // Home 0 has two runs, home 1 is empty, home 2 has one. Freeze time
     // while they reach the timer, leaving all three eligible together.
     timed(live.clock, || -> Check {

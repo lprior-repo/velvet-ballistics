@@ -41,6 +41,10 @@ impl OwnedCase {
     }
 
     pub(super) fn new_from_source(run: RunId, source: &str) -> TestResult<Self> {
+        Self::new_at(run, source, now_ms()?)
+    }
+
+    pub(super) fn new_at(run: RunId, source: &str, accepted_at_ms: u64) -> TestResult<Self> {
         let workflow = vb_compile::compile_workflow(source.as_bytes())?;
         vb_validate::shared::validate(&workflow.to_parts())?;
         let source_digest = WorkflowDigest::from_bytes(blake3::hash(source.as_bytes()).into());
@@ -74,7 +78,7 @@ impl OwnedCase {
                 workflow_id: vb_core::WorkflowId::new(0),
                 compiled_digest: workflow.digest(),
                 status: 0,
-                accepted_at_ms: now_ms()?,
+                accepted_at_ms,
             },
         )?;
         let directory = tempfile::tempdir()?;
@@ -125,7 +129,7 @@ impl OwnedCase {
     }
 }
 
-fn now_ms() -> TestResult<u64> {
+pub(super) fn now_ms() -> TestResult<u64> {
     Ok(u64::try_from(
         SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis(),
     )?)

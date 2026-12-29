@@ -184,6 +184,9 @@ fn a_run_of_the_older_release_is_stored_and_goes_on_the_same() -> Check {
         assert_ne!(rows, story.rows, "{name} is written as before");
         story.pauses = story.pauses.iter().copied().filter(|at| rows.get(..*at) == story.rows.get(..*at)).collect();
         let older = rows.iter().zip(&story.rows).position(|(older, new)| older != new);
+        // The older journal, not a fresh submission, owns the admission in every image.
+        let head = read(HeadRows::default(), &rows);
+        story.known = story.world.runtime.run_knowledge(RUN, &head)?;
         story.rows = rows;
         assert!(Some(last_image(&story)?.0) > older, "{name}: no image holds an older row");
         stores_and_goes_on(&story)?;
@@ -334,7 +337,7 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
 /// ignored.
 const REVIEWED_RULES: (u32, &str) = (
     3,
-    "c19af6fcd91b470c6bfc16cca18209df13f29ba61b269aa89fd2c2e178d06491",
+    "333316f7655370df953307c7472b5a84eb315946686850a1ce03dc05e771ee4c",
 );
 
 fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {
@@ -527,4 +530,46 @@ fn raw_question_pause_keeps_nonempty_source_symbols_and_capacity() -> Check {
     assert_eq!(values.symbols.as_slice(), symbols);
     assert_eq!(values.max_arena_entries, u64::from(plan.resource_contract().max_slots));
     Ok(())
+}
+
+// Re-seal the same pause so neither a bad digest nor a foreign journal prefix
+// can explain rejection. The current header must select that very same key.
+#[test]
+fn rules_two_and_old_format_images_fall_back_to_complete_replay() -> Check {
+    use crate::runtime::{CheckpointRejection, CheckpointReport, CheckpointStartup};
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("question")?)?;
+    let (cut, image) = last_image(&story)?;
+    let rows = &story.rows[..cut];
+    let inputs = story.world.db.run_inputs(RUN)?.ok_or("missing inputs")?;
+    let paused = restarted(&story.known.recovered.workflow, rows, &inputs, story.world.clock)?;
+    let seq = image.covers().last;
+    let bytes = image.store()?;
+    let mut previous = bytes.clone();
+    previous[RULES_AT..RULES_AT + 4].copy_from_slice(&2u32.to_le_bytes());
+    let mut legacy = bytes.clone();
+    legacy[FORMAT_AT..RULES_AT].copy_from_slice(&0u16.to_le_bytes());
+    story.at(|| -> Check {
+        let mut report = CheckpointReport::default();
+        let on = CheckpointStartup::On { max_bytes: image::MAX_IMAGE_BYTES };
+        let runtime = &paused.runtime;
+        let full = runtime.recover_stored_product_with_checkpoint(RUN, CheckpointStartup::Off, &mut report)?;
+        assert!(matches!(full, RuntimeRecoveryProduct::Resumable(_)));
+        for (mut old, reason) in [(previous, ImageRefusal::Rules), (legacy, ImageRefusal::Format)] {
+            let end = old.len().checked_sub(32).ok_or("short image")?;
+            let (sealed, digest) = old.split_at_mut(end);
+            digest.copy_from_slice(blake3::hash(sealed).as_bytes());
+            assert_eq!(RunImage::load(&old).err(), Some(reason.clone()));
+            paused.db.put_checkpoint(RUN, seq, &old)?;
+            assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?, full);
+            assert_eq!(report.selected, None);
+            assert_eq!(report.rejected, [CheckpointRejection::Image(reason)]);
+        }
+        paused.db.put_checkpoint(RUN, seq, &bytes)?;
+        assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?, full);
+        assert_eq!(report.selected, Some(seq));
+        assert!(report.rejected.is_empty());
+        assert_eq!(paused.db.events_for_run_full(RUN)?, rows);
+        Ok(())
+    })
 }

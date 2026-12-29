@@ -8,6 +8,10 @@ use thiserror::Error;
 mod lifetime_kernel;
 use lifetime_kernel::{Deadline, deadline, is_over};
 
+#[cfg(test)]
+#[path = "tests/lifetime_boundary.rs"]
+mod lifetime_boundary;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "LifetimeBudgetWire", into = "LifetimeBudgetWire")]
 pub struct RunLifetimeBudget {

@@ -472,3 +472,6 @@ fn every_modelled_history_recovers_the_state_the_live_run_held() -> TestResult {
     }
     Ok(())
 }
+
+#[path = "durable_retry_attempt_resume/mixed_ticket.rs"]
+mod mixed_ticket;
