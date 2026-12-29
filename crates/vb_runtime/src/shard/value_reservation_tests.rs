@@ -1,4 +1,4 @@
-use super::{DEFAULT_SHARD_VALUE_BYTES, RESOURCE, reserved_bytes};
+use super::{DEFAULT_SHARD_VALUE_BYTES, RESOURCE, ValueReservations, reserved_bytes};
 use crate::RuntimeError;
 use crate::shard::{Shard, ShardCommand, ShardConfig};
 use vb_core::capability::CapabilitySet;
@@ -172,6 +172,12 @@ fn blob(units: u64) -> TestResult<Vec<u8>> {
 }
 
 fn replay_insert(before: u64, asked: u64, outcome: &str, after: u64) -> TestResult {
+    let mut ledger = ValueReservations {
+        limit: 6 * UNIT,
+        ..Default::default()
+    };
+    reserve_run(&mut ledger, RunId::new(1))?;
+    reserve_run(&mut ledger, RunId::new(2))?;
     let mut store = ValueStore::new();
     for _ in 0..before {
         store.insert_blob(blob(1)?)?;
@@ -188,6 +194,41 @@ fn replay_insert(before: u64, asked: u64, outcome: &str, after: u64) -> TestResu
     };
     check_assert_eq!(result, expected);
     check_assert_eq!(store.used_bytes(), after * UNIT);
+    // The exported refusal observes the intact store before Insert invokes End.
+    if result.is_err() {
+        ledger.release(RunId::new(1))?;
+    }
+    replay_restart(ledger, outcome == "Stored")
+}
+
+fn reserve_run(ledger: &mut ValueReservations, run: RunId) -> TestResult {
+    let total = ledger.admit(run, MAX_VALUE_STORE_BYTES)?;
+    ledger.reserve_slot()?;
+    ledger.charge(run, MAX_VALUE_STORE_BYTES, total);
+    Ok(())
+}
+
+// Restart stores only live runs. Recover must rebuild their exact ownership.
+fn replay_restart(mut ledger: ValueReservations, stored: bool) -> TestResult {
+    let subject = RunId::new(1);
+    let peer = RunId::new(2);
+    let expected = if stored { 6 * UNIT } else { 3 * UNIT };
+    check_assert_eq!(ledger.reserved, expected);
+    check_assert_eq!(ledger.runs.get(&peer), Some(&MAX_VALUE_STORE_BYTES));
+    check_assert_eq!(
+        ledger.runs.get(&subject),
+        stored.then_some(&MAX_VALUE_STORE_BYTES)
+    );
+    let live = ledger.runs.clone();
+    ledger.release_all();
+    check_assert_eq!(ledger.reserved, 0);
+    check_condition!(ledger.runs.is_empty());
+    check_assert_eq!(ledger.limit, 6 * UNIT);
+    for run in live.keys() {
+        reserve_run(&mut ledger, *run)?;
+    }
+    check_assert_eq!(ledger.runs, live);
+    check_assert_eq!(ledger.reserved, expected);
     Ok(())
 }
 
