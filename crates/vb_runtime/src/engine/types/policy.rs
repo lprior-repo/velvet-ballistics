@@ -7,7 +7,7 @@ pub struct RetryPolicy {
 
 impl RetryPolicy {
     pub const NEVER: Self = Self {
-        max_attempts: 1,
+        max_attempts: vb_core::limits::NO_RETRY_ATTEMPTS,
         base_delay_ms: 0,
         exponential_backoff: false,
     };

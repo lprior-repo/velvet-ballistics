@@ -59,6 +59,9 @@ pub const MAX_BLOB_BYTES: u64 = 67_108_864;
 
 pub const MAX_IPC_PAYLOAD_BYTES: u32 = 16_777_216;
 
+/// The shard drives RetryCheck with RetryPolicy::NEVER (one initial attempt).
+pub const NO_RETRY_ATTEMPTS: u16 = 1;
+
 pub const MAX_RETRY_ATTEMPTS: u16 = 10;
 
 pub const MAX_FANOUT: u16 = 256;

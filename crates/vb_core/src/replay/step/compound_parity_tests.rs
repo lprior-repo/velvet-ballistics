@@ -258,7 +258,7 @@ fn repeat_and_retry_preserve_state_on_preflight_failure() -> TestResult {
 
     let retry_err = super::control::replay_retry_check(
         &mut run,
-        &plan,
+        plan.resource_contract().max_retry_attempts,
         SlotIdx::new(1),
         StepIdx::new(9),
         StepIdx::new(1),
