@@ -88,6 +88,7 @@ mod kani_errors_ps003 {
             max: 1000,
         };
         let msg = format!("{err}");
+        assert_eq!(msg, "record payload too large: 5000 > 1000");
         assert!(msg.contains("5000"), "error message missing len: {msg}");
         assert!(msg.contains("1000"), "error message missing max: {msg}");
     }
@@ -99,6 +100,7 @@ mod kani_errors_ps003 {
     fn check_queue_full_error_message() {
         let err = JournalError::QueueFull;
         let msg = format!("{err}");
+        assert_eq!(msg, "journal writer queue is full");
         assert!(!msg.is_empty(), "QueueFull must have error message");
         assert!(
             msg.contains("full") || msg.contains("queue"),

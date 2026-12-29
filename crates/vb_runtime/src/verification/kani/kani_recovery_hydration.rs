@@ -182,3 +182,34 @@ fn verify_empty_snapshot_and_tail_rejected() {
     let result = ManuallyDrop::new(hydrate_run_frame(&snapshot, &[], RunId::new(1)));
     assert!(result.is_err());
 }
+
+// The integration test ownership_precedes_missing_evidence also exercises
+// the public hydration API and the conversion to RecoveryError.
+#[kani::proof]
+fn snapshot_owner_exact_violation() {
+    let stored = RunId::new(kani::any());
+    let requested = RunId::new(kani::any());
+    let seq = EventSeq::new(kani::any());
+    let result = vb_storage::snapshot_checks::owner(stored, seq, requested);
+    if stored == requested {
+        assert!(result.is_ok());
+    } else {
+        assert!(result == Err(Some((requested, stored, seq))));
+    }
+    kani::cover!(stored == requested, "matching snapshot");
+    kani::cover!(stored != requested, "another owner");
+}
+
+#[kani::proof]
+fn snapshot_missing_evidence_exact_violation() {
+    let requested = RunId::new(kani::any());
+    let (tail, slots, taint): (bool, bool, bool) = kani::any();
+    let result = vb_storage::snapshot_checks::evidence(!tail, !slots, !taint, requested);
+    if tail || slots || taint {
+        assert!(result.is_ok());
+    } else {
+        assert!(result == Err(Some(requested)));
+    }
+    kani::cover!(result.is_ok(), "some recovery evidence");
+    kani::cover!(result.is_err(), "nothing to recover");
+}
