@@ -11,7 +11,7 @@ pub(in crate::inputs) use submission::SubmissionInputs;
 use core::fmt;
 use vb_core::root_bundle::OwnedRootBundleError;
 
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum OwnedInputError {
     #[error("unsupported owned input version {version}")]
     UnsupportedVersion { version: u16 },

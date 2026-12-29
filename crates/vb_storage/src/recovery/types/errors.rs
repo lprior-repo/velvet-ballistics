@@ -3,7 +3,7 @@
 use crate::{EventSeq, JournalError};
 use vb_core::{ActionId, RunId, SlotIdx, StepIdx, WorkflowDigest};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RecoveryError {
     Journal(JournalError),
@@ -68,7 +68,5 @@ impl From<JournalError> for RecoveryError {
         Self::Journal(inner)
     }
 }
-
-impl Eq for RecoveryError {}
 
 pub type RecoveryResult<T> = Result<T, RecoveryError>;
