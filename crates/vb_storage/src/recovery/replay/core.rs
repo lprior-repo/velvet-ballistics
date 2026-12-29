@@ -194,6 +194,26 @@ fn replay_events_in_order(
         let (prefix, _) = events.split_at(index);
         tracker.observe_new_invocation(prefix, event, plan);
         if replay_attempt_is_stale(event.attempt(), max_attempt) {
+            // A forged restart can raise max_attempt, hiding both schedules
+            // from the current-attempt tracker. Check the pair before skipping.
+            if let (Some(plan), JournalEvent::ActionScheduledTicket { ticket, .. }) = (plan, event)
+                && ticket.attempt > 1
+                && plan
+                    .node(ticket.step)
+                    .and_then(|node| node.retry)
+                    .is_some_and(|p| p.delay_ms == 0)
+                && let Some(JournalEvent::StepStarted { step, attempt, .. }) = prefix
+                    .iter()
+                    .rev()
+                    .find(|row| !crate::recovery::complete_scalar::keeps_position(row))
+                && *step == ticket.step
+                && *attempt != ticket.run_attempt
+            {
+                return Err(RecoveryError::ReplayDivergence {
+                    step: ticket.step,
+                    detail: "immediate retry differs from restart run attempt".into(),
+                });
+            }
             replayed.push(event.clone());
             continue;
         }

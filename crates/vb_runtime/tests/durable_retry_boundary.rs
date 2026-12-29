@@ -775,3 +775,6 @@ fn shared_strict_journal_persists_each_append() -> proptest::test_runner::TestCa
     );
     Ok(())
 }
+
+#[path = "durable_retry_boundary/zero_delay.rs"]
+mod zero_delay;

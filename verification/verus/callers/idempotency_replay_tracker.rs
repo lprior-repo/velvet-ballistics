@@ -17,6 +17,17 @@ impl ActionReplayTracker {
         let Some(old) = self.scheduled_tickets.get(&key) else {
             return;
         };
+        // Grant only the next attempt. consume_retry still verifies the entire
+        // schedule identity and ABI before removing the old failed ticket.
+        if self.failed.contains(&key)
+            && !self.completed.contains(&key)
+            && !self.retry_attempts.contains_key(&key)
+            && dispatches(plan, *ticket, old)
+            && immediate_restart(prefix, plan, old.ticket, *ticket)
+        {
+            self.retry_attempts.insert(key, ticket.attempt);
+            return;
+        }
         let (continues, reset) =
             continues_schedule(old, prefix.last(), event, self.failed.contains(&key));
         if invocation_kernel::may_issue_again(
@@ -58,6 +69,35 @@ impl ActionReplayTracker {
 
 #[path = "crates/vb_storage/src/recovery/retry_authority.rs"]
 mod retry_authority {
+fn immediate_restart(
+    prefix: &[crate::JournalEvent],
+    plan: &vb_core::CompiledWorkflow,
+    old: ActionTicket,
+    next: ActionTicket,
+) -> bool {
+    use crate::JournalEvent as E;
+    let Some(policy) = plan.node(old.step).and_then(|node| node.retry) else {
+        return false;
+    };
+    if policy.delay_ms != 0
+        || policy.max_attempts != old.capacity
+        || vb_core::action::retry::next_attempt(old.attempt, old.attempt, old.capacity)
+            != Some(next.attempt)
+        || next.fencing_token <= old.fencing_token
+    {
+        return false;
+    }
+    // Like the scalar driver, ignore only rows that cannot advance the frame.
+    let mut rows = prefix
+        .iter()
+        .rev()
+        .filter(|row| !crate::recovery::complete_scalar::keeps_position(row));
+    matches!(rows.next(), Some(E::StepStarted { run, step, attempt, .. })
+        if (*run, *step, *attempt) == (old.run, old.step, old.run_attempt))
+        && matches!(rows.next(), Some(E::ActionFailedEvent { run, step, action, attempt, .. })
+            if (*run, *step, *action, *attempt) == (old.run, old.step, old.action, old.attempt))
+}
+
 fn continues_schedule(
     old: &ActionScheduleEvidence,
     previous: Option<&crate::JournalEvent>,
