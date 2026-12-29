@@ -16,6 +16,7 @@ pub(crate) fn cmd_answer(
     selector: crate::args::AnswerSelector,
     value_file: &std::path::Path,
     db: &std::path::Path,
+    socket: Option<&std::path::Path>,
     output: OutputFormat,
 ) -> ExitCode {
     let rid = match run_id.parse::<u64>() {
@@ -37,7 +38,8 @@ pub(crate) fn cmd_answer(
         Ok(bytes) => bytes,
         Err(code) => return code,
     };
-    let socket_path = db.with_extension("sock");
+    let socket_path =
+        socket.map_or_else(|| db.with_extension("sock"), std::path::Path::to_path_buf);
     let mut client = match IpcClient::connect(&socket_path) {
         Ok(client) => client,
         Err(error) => {
@@ -85,6 +87,7 @@ pub(crate) fn cmd_answer(
 pub(crate) fn cmd_inspect_pending_ask(
     run_id: &str,
     db: &std::path::Path,
+    socket: Option<&std::path::Path>,
     output: OutputFormat,
 ) -> ExitCode {
     let run_id = match parse_run_id(run_id, output) {
@@ -92,7 +95,9 @@ pub(crate) fn cmd_inspect_pending_ask(
         Err(code) => return code,
     };
     let response = (|| {
-        let mut client = IpcClient::connect(&db.with_extension("sock"))?;
+        let socket_path =
+            socket.map_or_else(|| db.with_extension("sock"), std::path::Path::to_path_buf);
+        let mut client = IpcClient::connect(&socket_path)?;
         client.send_command(
             IpcCommand::InspectPendingAsk,
             0,

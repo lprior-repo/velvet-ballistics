@@ -77,12 +77,17 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             _ => None,
         }),
         "doctor" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),
-        "inspect-pending-ask" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),
+        "inspect-pending-ask" => output_flag_spec(token).or(match token {
+            "--db" => Some(FlagSpec::Value("--db")),
+            "--socket" => Some(FlagSpec::Value("--socket")),
+            _ => None,
+        }),
         "answer" => output_flag_spec(token).or(match token {
             "--slot" => Some(FlagSpec::Value("--slot")),
             "--boundary-seq" => Some(FlagSpec::Value("--boundary-seq")),
             "--value" => Some(FlagSpec::Value("--value")),
             "--db" => Some(FlagSpec::Value("--db")),
+            "--socket" => Some(FlagSpec::Value("--socket")),
             _ => None,
         }),
         "diff" => output_flag_spec(token).or(match token {

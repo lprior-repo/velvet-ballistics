@@ -158,6 +158,7 @@ pub(super) fn parse_inspect_pending_ask(args: &[OsString]) -> Result<Command, Pa
     Ok(Command::InspectPendingAsk {
         run_id: a.run_id,
         db: a.db,
+        socket: named_flag(args, "--socket").map(PathBuf::from),
         output: a.output,
     })
 }
@@ -167,12 +168,14 @@ pub(super) fn parse_answer(args: &[OsString]) -> Result<Command, ParseError> {
     let run_id = run_id_argument(args)?;
     let (selector, value_file) = answer_selector_and_file(args)?;
     let db = required_flag(args, "--db")?;
+    let socket = named_flag(args, "--socket").map(PathBuf::from);
     let output = parse_output_format(args);
     Ok(Command::Answer {
         run_id,
         selector,
         value_file: PathBuf::from(value_file),
         db: PathBuf::from(db),
+        socket,
         output,
     })
 }

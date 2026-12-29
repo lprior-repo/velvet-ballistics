@@ -10,7 +10,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         Ok(j) => j,
         Err(e) => {
             errln!("error opening journal at {}: {e}", db.display());
-            return CliExitCode::IpcError.into();
+            return CliExitCode::StorageError.into();
         }
     };
     let journal = Arc::new(journal);
@@ -42,7 +42,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         Ok(stored) => stored,
         Err(error) => {
             errln!("error reading the stored runs: {error}");
-            return CliExitCode::IpcError.into();
+            return CliExitCode::StorageError.into();
         }
     };
     let config = vb_runtime::shard::ShardConfig {
