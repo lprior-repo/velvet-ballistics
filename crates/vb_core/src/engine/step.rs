@@ -182,3 +182,7 @@ mod tests_state;
 #[cfg(test)]
 #[path = "step/tests_value_nodes.rs"]
 mod tests_value_nodes;
+
+#[cfg(any(test, kani))]
+#[path = "step/boundary_checks.rs"]
+mod boundary_checks;

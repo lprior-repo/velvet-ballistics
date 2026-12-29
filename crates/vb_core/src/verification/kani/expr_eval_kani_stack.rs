@@ -165,7 +165,9 @@ fn harness_push_to_capacity_then_overflow() {
 
     for n in 1..=capacity {
         assert!(stack.push(SlotValue::I64(i64::from(n))).is_ok());
+        assert_eq!(stack.len(), n);
     }
     let result = stack.push(SlotValue::Null);
     assert!(result.is_err());
+    assert_eq!(stack.len(), capacity);
 }
