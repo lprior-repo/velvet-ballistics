@@ -1,12 +1,10 @@
 use super::{
-    RecoveredPendingAction, RecoveredSlotEntry, RecoveredStepEntry, RecoveredStepState as S,
-    RecoveryError, RecoveryFrameSeed, RecoveryFrameSeedProduct, RecoveryResult,
+    RecoveredSlotEntry, RecoveryError, RecoveryFrameSeed, RecoveryFrameSeedProduct, RecoveryResult,
     UnsupportedRecoveryState,
 };
 use crate::{JournalEvent as E, RunInputBinding, RunPolicyPin};
 use vb_core::{
-    CompiledNodeKind as K, CompiledWorkflow, RunFrame, SlotIdx, SlotValue, StepIdx, StepState,
-    Taint,
+    CompiledNodeKind as K, CompiledWorkflow, RunFrame, SlotIdx, SlotValue, StepIdx, Taint,
 };
 
 mod action_complete;
@@ -18,6 +16,7 @@ mod retry_rows;
 mod scalar_need;
 #[cfg(test)]
 mod scalar_need_tests;
+mod step_projection;
 mod steps;
 
 pub use driver::{OwnedCollectReplaySnapshot, ReplayImage, RetryRewindPoint, RunReplay};
@@ -94,32 +93,7 @@ fn completed(
     frame: RunFrame,
 ) -> RecoveryResult<CompleteScalarReplay> {
     let summary = super::replay::summary::apply::summarize_with_workflow(events, plan)?.summary();
-    let mut steps = Vec::new();
-    let mut pending_actions = Vec::new();
-    for raw in 0..plan.node_count() {
-        let step = StepIdx::new(raw);
-        let state = match frame
-            .step_state(step)
-            .map_err(|e| invalid(step, e.to_string()))?
-        {
-            StepState::Pending => continue,
-            StepState::Running => {
-                if let Some(K::Do { action, .. }) = plan.node(step).map(|node| &node.kind) {
-                    pending_actions.push(RecoveredPendingAction {
-                        action: *action,
-                        step,
-                    });
-                }
-                S::Running
-            }
-            StepState::Succeeded => S::Succeeded,
-            StepState::Failed => S::Failed,
-            StepState::Asking => S::Asking,
-            StepState::Waiting => S::Waiting,
-            _ => return Err(invalid(step, "unknown scalar replay state")),
-        };
-        steps.push(RecoveredStepEntry { step, state });
-    }
+    let (steps, pending_actions) = step_projection::project(plan, &frame)?;
     let slots = frame
         .initialized_slots()
         .map_err(|e| invalid(frame.pc(), e.to_string()))?
