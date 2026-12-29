@@ -13,17 +13,13 @@ impl<'ast> Visit<'ast> for SignatureCounts {
     }
 }
 
-/// Resolve a single original file, before instrumentation or token rewriting.
-/// The caller supplies the file corresponding to the common census prefix.
-pub(in super::super) fn original_lines(
-    source: &str,
-    ids: &[&str],
-) -> Result<BTreeMap<String, usize>, String> {
-    let (prefix, _) = ids
-        .first()
-        .and_then(|id| id.split_once("::"))
-        .filter(|(p, _)| p.ends_with(".rs"))
-        .ok_or("expected census file IDs")?;
+pub(super) struct OriginalFile {
+    functions: Vec<scan::Function>,
+    counts: SignatureCounts,
+    last_line: usize,
+}
+
+pub(super) fn index(source: &str, prefix: &str) -> Result<OriginalFile, String> {
     let file = syn::parse_file(source).map_err(|e| format!("{prefix}: {e}"))?;
     if super::super::source::excluded(&file.attrs) {
         return Err(format!("excluded census file: {prefix}"));
@@ -32,25 +28,27 @@ pub(in super::super) fn original_lines(
     counts.visit_file(&file);
     let mut functions = Vec::new();
     scan::items(&mut functions, prefix, "", &file.items)?;
-    resolve(ids, &functions, &counts, source.lines().count())
+    Ok(OriginalFile {
+        functions,
+        counts,
+        last_line: source.lines().count(),
+    })
 }
 
-fn resolve(
+pub(super) fn original_lines(
+    file: &OriginalFile,
     ids: &[&str],
-    functions: &[scan::Function],
-    counts: &SignatureCounts,
-    last_line: usize,
 ) -> Result<BTreeMap<String, usize>, String> {
     let mut lines = BTreeMap::new();
     for &id in ids {
-        let mut matches = functions.iter().filter(|f| f.id == id);
+        let mut matches = file.functions.iter().filter(|f| f.id == id);
         let function = matches
             .next()
             .ok_or_else(|| format!("missing production definition: {id}"))?;
         let line = function.line;
         if matches.next().is_some()
-            || !(1..=last_line).contains(&line)
-            || counts.0.get(&line) != Some(&1)
+            || !(1..=file.last_line).contains(&line)
+            || file.counts.0.get(&line) != Some(&1)
             || lines.insert(id.to_owned(), line).is_some()
         {
             return Err(format!("ambiguous or invalid census location: {id}"));
@@ -61,7 +59,17 @@ fn resolve(
 
 #[cfg(test)]
 mod tests {
-    use super::original_lines;
+    fn original_lines(
+        source: &str,
+        ids: &[&str],
+    ) -> Result<std::collections::BTreeMap<String, usize>, String> {
+        let (prefix, _) = ids
+            .first()
+            .and_then(|id| id.split_once("::"))
+            .ok_or("missing prefix")?;
+        super::original_lines(&super::index(source, prefix)?, ids)
+    }
+
     #[test]
     fn rejects_missing_wrong_owner_duplicate_and_excluded() {
         for source in [
