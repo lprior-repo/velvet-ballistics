@@ -15,6 +15,9 @@ mod capture;
 pub(crate) mod driver;
 mod retained;
 mod retry_rows;
+mod scalar_need;
+#[cfg(test)]
+mod scalar_need_tests;
 mod steps;
 
 pub use driver::{OwnedCollectReplaySnapshot, ReplayImage, RetryRewindPoint, RunReplay};
@@ -226,7 +229,8 @@ fn replay_need(
     }
     // A tick budget can stop execution before the first wait.
     let success_cut = ends_after_success(events);
-    if waits && !success_cut && !has_replayable_wait(events, plan) {
+    let receipt = waits && !success_cut && has_replayable_wait(events, plan);
+    if !scalar_need::wait_permits(waits, success_cut, receipt) {
         return Ok(ReplayNeed::None);
     }
     for event in events {
@@ -244,29 +248,28 @@ fn replay_need(
             }
         }
     }
-    if repeated && actions {
-        return Ok(ReplayNeed::None);
-    }
-    let first_attempt = || {
-        events
+    // Keep the attempt scan lazy on summary-only histories.
+    let first = !(repeated && actions)
+        && (asks || timed_asks || repeated || actions || waits || success_cut)
+        && events
             .iter()
-            .all(|event| event.attempt().is_none_or(|attempt| attempt == 1))
-    };
-    let required = repeated || actions || waits || success_cut;
-    // The summary path recovered these histories before asks joined replay:
-    // any plan with a timed ask, and an ask plan with nothing else to replay.
-    if timed_asks || !required {
-        let count = (asks || timed_asks) && first_attempt();
-        return Ok(if count {
-            ReplayNeed::CountOnly
-        } else {
-            ReplayNeed::None
-        });
+            .all(|event| event.attempt().is_none_or(|attempt| attempt == 1));
+    match scalar_need::select_replay(
+        repeated,
+        actions,
+        waits,
+        success_cut,
+        asks,
+        timed_asks,
+        first,
+    ) {
+        scalar_need::Decision::Summary => Ok(ReplayNeed::None),
+        scalar_need::Decision::CountOnly => Ok(ReplayNeed::CountOnly),
+        scalar_need::Decision::Required => Ok(ReplayNeed::Required),
+        scalar_need::Decision::UnprovenAttempt => {
+            Err(invalid(plan.entry(), "unproven bound run attempt"))
+        }
     }
-    if !first_attempt() {
-        return Err(invalid(plan.entry(), "unproven bound run attempt"));
-    }
-    Ok(ReplayNeed::Required)
 }
 
 fn ends_after_success(events: &[E]) -> bool {
@@ -287,18 +290,18 @@ pub const fn keeps_position(event: &E) -> bool {
 }
 
 fn has_replayable_wait(events: &[E], plan: &CompiledWorkflow) -> bool {
-    if matches!(
+    let terminated = matches!(
         events.last(),
         Some(E::RunCancelled { .. } | E::RunKilled { .. } | E::RunFailedEvent { .. })
-    ) {
-        return false;
-    }
-    events.iter().any(|event| match event {
-        E::WaitScheduledEvent { .. } | E::WaitResolvedEvent { .. } => true,
-        E::StepStarted { step, .. } => matches!(
-            plan.node(*step).map(|node| &node.kind),
-            Some(K::WaitUntil { .. })
-        ),
-        _ => false,
-    })
+    );
+    let evidence = !terminated
+        && events.iter().any(|event| match event {
+            E::WaitScheduledEvent { .. } | E::WaitResolvedEvent { .. } => true,
+            E::StepStarted { step, .. } => matches!(
+                plan.node(*step).map(|node| &node.kind),
+                Some(K::WaitUntil { .. })
+            ),
+            _ => false,
+        });
+    scalar_need::wait_evidence(terminated, evidence)
 }
