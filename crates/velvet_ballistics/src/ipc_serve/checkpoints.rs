@@ -82,15 +82,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn explicit_zero_beats_on_and_modes_preserve_caps() -> Result<(), &'static str> {
+    fn explicit_zero_beats_on_and_modes_preserve_caps() -> Result<(), String> {
         let parse = |rows, name| CheckpointConfig::parse(rows, Some("71"), Some(name)).map(mode);
-        assert_eq!(mode(CheckpointConfig::default()), CheckpointStartup::Off);
-        assert_eq!(parse(Some("0"), "on")?, CheckpointStartup::Off);
-        assert_eq!(
+        check_assert_eq!(mode(CheckpointConfig::default()), CheckpointStartup::Off);
+        check_assert_eq!(parse(Some("0"), "on")?, CheckpointStartup::Off);
+        check_assert_eq!(
             parse(None, "shadow")?,
             CheckpointStartup::Shadow { max_bytes: 71 }
         );
-        assert_eq!(
+        check_assert_eq!(
             parse(Some("1"), "on")?,
             CheckpointStartup::On { max_bytes: 71 }
         );

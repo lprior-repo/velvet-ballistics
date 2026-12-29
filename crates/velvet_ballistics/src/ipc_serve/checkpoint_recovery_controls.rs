@@ -25,7 +25,7 @@ fn engine(db: &Arc<FjallJournal>) -> Check<Runtime> {
 fn corrupt(image: &RunImage) -> Check<Vec<u8>> {
     let mut bytes = image.store()?;
     *bytes.last_mut().ok_or("empty checkpoint")? ^= 1;
-    assert_eq!(
+    check_assert_eq!(
         RunImage::load(&bytes),
         Err(vb_runtime::recovery::image::ImageRefusal::Digest)
     );
@@ -51,13 +51,13 @@ fn corrupt_candidates_and_duplicate_recovery_drain_once() -> Check {
     source.tick_all()?;
     let rows = db.events_for_run_full(RUN)?;
     let new = source.image_of_rows(RUN, &rows)?.ok_or("delay cut")?;
-    assert!(new.covers().last > old.covers().last);
+    check_condition!(new.covers().last > old.covers().last);
     db.put_checkpoint(RUN, new.covers().last, &corrupt(&new)?)?;
     // Between-step installation legitimately runs the next step. Stop at
     // the wait so all three installs must leave the full journal unchanged.
     source.tick_all()?;
     let rows = db.events_for_run_full(RUN)?;
-    assert!(matches!(
+    check_condition!(matches!(
         rows.last(),
         Some(vb_storage::JournalEvent::WaitScheduledEvent { .. })
     ));
@@ -65,26 +65,26 @@ fn corrupt_candidates_and_duplicate_recovery_drain_once() -> Check {
     drop(source);
     drop(db);
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
-    assert_eq!(db.checkpoints(RUN)?.len(), 2);
+    check_assert_eq!(db.checkpoints(RUN)?.len(), 2);
     let mut shadow = Checkpoints::new(CheckpointConfig::parse(None, None, Some("shadow"))?);
     let mut target = engine(&db)?;
     shadow.recover(&mut target, RUN)?;
-    assert_eq!(target.occupancy().runs, 1);
-    assert_eq!(
+    check_assert_eq!(target.occupancy().runs, 1);
+    check_assert_eq!(
         shadow.recover(&mut target, RUN),
         Err(RuntimeError::RunAlreadyExists)
     );
-    assert_eq!(
+    check_assert_eq!(
         shadow.take_lines(),
         [
             "checkpoint startup: attempts=2 selected=1 shadow_matches=1 shadow_mismatches=0",
             "checkpoint rejected: reason=Image.Digest count=1",
         ]
     );
-    assert!(shadow.take_lines().is_empty());
+    check_condition!(shadow.take_lines().is_empty());
     // Now neither slot is usable. Count both refusals, not just the attempt.
     db.put_checkpoint(RUN, old.covers().last, &corrupt(&old)?)?;
-    assert_eq!(
+    check_assert_eq!(
         db.checkpoints(RUN)?,
         vec![
             (old.covers().last, corrupt(&old)?),
@@ -94,24 +94,24 @@ fn corrupt_candidates_and_duplicate_recovery_drain_once() -> Check {
     let mut on = Checkpoints::new(CheckpointConfig::parse(None, None, Some("on"))?);
     let mut full = engine(&db)?;
     on.recover(&mut full, RUN)?;
-    assert_eq!(full.occupancy().runs, 1);
-    assert_eq!(
+    check_assert_eq!(full.occupancy().runs, 1);
+    check_assert_eq!(
         on.take_lines(),
         [
             "checkpoint startup: attempts=1 selected=0 shadow_matches=0 shadow_mismatches=0",
             "checkpoint rejected: reason=Image.Digest count=2",
         ]
     );
-    assert!(on.take_lines().is_empty());
+    check_condition!(on.take_lines().is_empty());
     let mut off = Checkpoints::new(CheckpointConfig::parse(Some("0"), None, Some("on"))?);
     let mut baseline = engine(&db)?;
     off.recover(&mut baseline, RUN)?;
-    assert_eq!(baseline.occupancy().runs, 1);
-    assert_eq!(
+    check_assert_eq!(baseline.occupancy().runs, 1);
+    check_assert_eq!(
         off.recover(&mut baseline, RUN),
         Err(RuntimeError::RunAlreadyExists)
     );
-    assert!(off.take_lines().is_empty());
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_condition!(off.take_lines().is_empty());
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     Ok(())
 }

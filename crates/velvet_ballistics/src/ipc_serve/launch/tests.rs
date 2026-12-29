@@ -65,7 +65,10 @@ fn replay(fault: usize, rows: &[[usize; 8]]) -> TestResult {
     let mut last = (0, 0, 0);
     for (index, row) in rows.iter().enumerate() {
         let [case, step, exit, drains, first, second, waiting, oversized] = *row;
-        check_assert_eq!((case, step), (fault, index + 1));
+        check_assert_eq!(
+            (case, step),
+            (fault, index.checked_add(1).ok_or("step overflow")?)
+        );
         let outcome = if step == 1 {
             session.as_ref().map(|_| ()).map_err(|e| *e)
         } else {
@@ -105,7 +108,7 @@ fn replay(fault: usize, rows: &[[usize; 8]]) -> TestResult {
         check_assert_eq!(DRAIN_OBSERVATIONS.with_borrow(Vec::len), drains);
         check_assert_eq!(
             worker.as_ref().map_or(0, CheckpointWorker::oversized),
-            oversized as u64
+            u64::try_from(oversized)?
         );
         check_assert_eq!(worker.as_ref().map_or(0, CheckpointWorker::failures), 0);
         if exit != 0 {
