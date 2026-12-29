@@ -146,3 +146,93 @@ mod authorization_replay {
     use super::*;
     include!("tests_authorization_replay.rs");
 }
+
+mod failed_run {
+    use super::*;
+    use vb_storage::{EventSeq, JournalEvent};
+
+    fn history() -> Result<Vec<JournalEvent>, proptest::test_runner::TestCaseError> {
+        let mut rows = Vec::new();
+        for (id, run, seq) in [(7, 3, 1), (9, 4, 3), (11, 3, 5)] {
+            let mut legacy = gate()?;
+            legacy.id = GateId::new(id);
+            legacy.run = RunId::new(run);
+            let mut bound = bound_gate()?;
+            bound.gate.id = GateId::new(id + 1);
+            bound.gate.run = legacy.run;
+            rows.push(gate_opened_event(
+                legacy,
+                0,
+                person("bob")?,
+                EventSeq::new(seq),
+            ));
+            rows.push(bound_gate_opened_event(
+                bound,
+                0,
+                person("bob")?,
+                EventSeq::new(seq + 1),
+            ));
+        }
+        rows.push(JournalEvent::RunFailedEvent {
+            run: RunId::new(3),
+            seq: EventSeq::new(7),
+            attempt: 1,
+        });
+        Ok(rows)
+    }
+
+    fn retry() -> JournalEvent {
+        JournalEvent::RunRetried {
+            run: RunId::new(3),
+            seq: EventSeq::new(8),
+            timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
+        }
+    }
+
+    #[test]
+    fn legacy_failure_clears_only_failed_run_before_retry() -> proptest::test_runner::TestCaseResult
+    {
+        let mut rows = history()?;
+        let before = reconstruct_open_gates(&rows[..6])?;
+        proptest::prop_assert_eq!(before.len(), 3);
+        let survivor = vec![before[1].clone()];
+        proptest::prop_assert_eq!(reconstruct_open_gates(&rows)?, survivor.clone());
+        rows.push(retry());
+        proptest::prop_assert_eq!(reconstruct_open_gates(&rows)?, survivor);
+        rows.push(gate_opened_event(
+            gate()?,
+            100,
+            person("bob")?,
+            EventSeq::new(9),
+        ));
+        let after = reconstruct_open_gates(&rows)?;
+        proptest::prop_assert_eq!(after.len(), 2);
+        proptest::prop_assert_eq!(after[1].opened_at_ms, 100);
+        Ok(())
+    }
+
+    #[test]
+    fn bound_failure_clears_only_failed_run_before_retry() -> proptest::test_runner::TestCaseResult
+    {
+        let mut rows = history()?;
+        let before = reconstruct_bound_open_gates(&rows[..6])?;
+        proptest::prop_assert_eq!(before.len(), 3);
+        let survivor = vec![before[1].clone()];
+        proptest::prop_assert_eq!(reconstruct_bound_open_gates(&rows)?, survivor.clone());
+        rows.push(retry());
+        proptest::prop_assert_eq!(reconstruct_bound_open_gates(&rows)?, survivor);
+        let mut next = bound_gate()?;
+        next.gate.id = GateId::new(8);
+        next.binding.attempt = 2;
+        rows.push(bound_gate_opened_event(
+            next,
+            100,
+            person("bob")?,
+            EventSeq::new(9),
+        ));
+        let after = reconstruct_bound_open_gates(&rows)?;
+        proptest::prop_assert_eq!(after.len(), 2);
+        proptest::prop_assert_eq!(after[1].opening_seq, 9);
+        Ok(())
+    }
+}
