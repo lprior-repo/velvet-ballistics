@@ -116,6 +116,11 @@ mod core_error_conversion_tests {
     use super::*;
 
     #[test]
+    fn core_integer_overflow_is_not_an_unexpected_end_of_input() {
+        assert_eq!(ExprError::from(vb_core::CoreError::IntegerOverflow), ExprError::IntegerOverflow);
+    }
+
+    #[test]
     fn core_error_division_by_zero_maps_to_expr_division_by_zero() {
         let core_err = vb_core::CoreError::DivisionByZero;
         let expr_err: ExprError = core_err.into();
