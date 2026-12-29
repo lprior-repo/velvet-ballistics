@@ -452,6 +452,8 @@ verify_kernel retry_decision vb_runtime/src/runtime/recovery_product/immediate_r
     decision_kernel::after decision_kernel::is_taken decided
 verify_kernel pending_ticket vb_runtime/src/recovery/full/pending.rs vb_runtime/src/recovery/full/pending/held_kernel.rs \
     held_kernel::after pending
+verify_kernel pending_authority vb_runtime/src/recovery/full/pending.rs \
+    vb_runtime/src/recovery/full/pending/pending_authority.rs pending_authority::permits retry::valid_ticket restore
 verify_kernel boundary_range vb_runtime/src/recovery/full.rs \
     vb_runtime/src/recovery/full/boundary_range.rs boundary_range::blocked check
 verify_kernel open_schedule vb_runtime/src/recovery/full.rs vb_runtime/src/recovery/full/schedule_kernel.rs \

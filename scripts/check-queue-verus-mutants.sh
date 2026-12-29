@@ -754,6 +754,10 @@ kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
     'if reply.secret && !room.secrets {' 'if reply.secret && room.secrets {' 'a secret answer goes where no secret may'
 kernel_mutant completion_view vb_runtime/src/runtime/completion_observation/shown.rs \
     'Some(false) => Shown::Restricted' 'Some(false) => Shown::Value' 'a watcher sees a secret result'
+kernel_mutant pending_authority vb_runtime/src/recovery/full/pending/pending_authority.rs \
+    'row == ticket && run_attempt' 'row == expected && run_attempt' 'recover a foreign pending ticket'
+kernel_mutant pending_authority vb_runtime/src/recovery/full/pending/pending_authority.rs \
+    'run_attempt != 0 && issued' 'run_attempt != 0 || issued' 'ignore exhausted ticket capacity'
 kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
     'seq < first' 'seq <= first' 'exclude the first retained row'
 kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
@@ -776,6 +780,7 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+caller_mutant vb_runtime/src/recovery/full/pending/validate.rs 'event.ticket.attempt, event.ticket.capacity' 'event.ticket.attempt, event.ticket.attempt' validate_pending_action_ticket_event 'ignore pending ticket capacity'
 caller_mutant vb_runtime/src/recovery/full.rs 'state.pending_asks, ask, first, last' 'state.pending_asks, timer, first, last' mark_pending_action_range 'use timer evidence for an ask'
 caller_mutant vb_runtime/src/shard/lifecycle/recovery_store.rs 'checkpoint.is_some(), is_retry' 'checkpoint.is_some(), false' restore 'ignore retry hydration conflict'
 caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'shard.bound_open_gates.len(),' '0,' new 'ignore occupied bound gates'
