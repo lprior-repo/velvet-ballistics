@@ -14,7 +14,43 @@ fn validate_recovered_budget(
     let recorded = recorded
         .with_loop_tickets(workflow)
         .map_err(|_| cannot_resume_error("admission_budget_invalid"))?;
+    let required = replay_requirements(&recorded, required);
     validate_recorded_budget_limits(&recorded, &required)
+}
+
+/// Before retry reservations, traces counted steps and journal bytes counted
+/// one batch per step. Transitions already counted all attempts. There is no
+/// format tag, so recognize only the exact historical aggregate after loop
+/// normalization. Lifetime is independently checked by `budget_cover`.
+/// Only change the comparison, never the admitted caps or fresh admission.
+fn replay_requirements(
+    recorded: &vb_core::AggregateResourceBudget,
+    required: vb_core::AggregateResourceBudget,
+) -> vb_core::AggregateResourceBudget {
+    let attempts = u64::from(required.max_retries_per_action) + 1;
+    let steps = recorded.max_trace_events;
+    if steps >= required.max_trace_events
+        || steps.checked_mul(attempts) != Some(required.max_transitions)
+        || steps.checked_mul(u64::from(required.max_journal_batch_bytes))
+            != Some(recorded.max_journal_bytes_total)
+        || recorded.max_journal_bytes_total >= required.max_journal_bytes_total
+    {
+        return required;
+    }
+    let historical = vb_core::AggregateResourceBudget {
+        max_trace_events: steps,
+        max_journal_bytes_total: recorded.max_journal_bytes_total,
+        ..required
+    };
+    let comparable = vb_core::AggregateResourceBudget {
+        max_run_time_seconds: required.max_run_time_seconds,
+        ..*recorded
+    };
+    if comparable == historical {
+        historical
+    } else {
+        required
+    }
 }
 
 fn validate_recorded_budget_limits(

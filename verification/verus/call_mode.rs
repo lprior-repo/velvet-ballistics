@@ -10,7 +10,7 @@ pub enum Event {
     /// The run is driven to its next call.
     Schedule,
     /// A worker asks to make the call that waits.
-    Make,
+    Make { remaining: usize },
     /// The call completes, or fails and is tried again or not, and then at once
     /// or after a wait.
     Settle { tried_again: bool, after_wait: bool },
@@ -19,8 +19,8 @@ pub enum Event {
 
 /// The outside calls of a run under any events. A call that waited at the last
 /// restart is barred, and so are the tries that follow it: none of them is made.
-/// Every other call is let through, so a run never stands still behind a call
-/// that was looked up.
+/// With a free completion slot every other waiting call is let through.
+/// Backpressure leaves the mode and waiting call unchanged for retry.
 fn serve(events: &[Event]) -> (out: bool)
     ensures out,
 {
@@ -37,9 +37,12 @@ fn serve(events: &[Event]) -> (out: bool)
     {
         match &events[i] {
             Event::Schedule => { if !waits { waits = true; } },
-            Event::Make => {
+            Event::Make { remaining } => {
                 if waits {
                     held = held && call_mode::may_make(mode) == !barred;
+                    let dispatch = call_mode::may_make(mode)
+                        && call_mode::completion_fits(*remaining);
+                    held = held && (dispatch == (!barred && *remaining != 0));
                 }
             },
             Event::Settle { tried_again, after_wait } => {

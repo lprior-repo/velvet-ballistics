@@ -8,6 +8,26 @@ use vb_core::{
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+// Optional inputs may be absent. Return an initialized, non-input slot.
+fn return_constant(result: SlotIdx) -> Box<[vb_core::CompiledNode]> {
+    Box::from([
+        node(
+            StepIdx::ZERO,
+            CompiledNodeKind::SetConst {
+                value: vb_core::ConstIdx::new(0),
+            },
+            Some(result),
+            Some(StepIdx::new(1)),
+        ),
+        node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish { result },
+            None,
+            None,
+        ),
+    ])
+}
+
 pub(super) fn workflow() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     let mut parts = WorkflowParts {
         name: "retained_input".into(),
@@ -26,10 +46,10 @@ pub(super) fn workflow() -> Result<CompiledWorkflow, Box<dyn std::error::Error>>
                 constraint: CompiledInputConstraint::unconstrained(),
             },
         ]),
-        nodes: Box::from([node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]),
+        nodes: return_constant(SlotIdx::new(2)),
         expressions: Box::new([]),
         accessors: Box::new([]),
-        constants: Box::new([]),
+        constants: Box::from([vb_core::ConstValue::I64(0)]),
         slot_count: 3,
         symbols_count: 0,
         entry: StepIdx::new(0),
@@ -304,11 +324,11 @@ fn constrained_workflow(
             kind,
             constraint,
         }]),
-        nodes: Box::from([node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]),
+        nodes: return_constant(SlotIdx::new(1)),
         expressions: Box::new([]),
         accessors: Box::new([]),
-        constants: Box::new([]),
-        slot_count: 1,
+        constants: Box::from([vb_core::ConstValue::I64(0)]),
+        slot_count: 2,
         symbols_count: 0,
         entry: StepIdx::new(0),
         resource_contract: vb_core::ResourceContract::DEFAULT,

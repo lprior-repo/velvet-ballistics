@@ -1,5 +1,6 @@
 use super::Runtime;
 use super::live_policy_dispatch::AdmissionEvalContext;
+use crate::shard::helpers::call_mode;
 use crate::{RuntimeError, shard::ShardCommand};
 use vb_core::policy::DecisionRecord;
 use vb_core::{ActionTicket, GrantDispatchContext, RunId, ScopedDispatch, ScopedGrant};
@@ -36,7 +37,8 @@ impl Runtime {
         }
         // The exclusive runtime borrow keeps the completion route and its free
         // slot stable: neither policy persistence nor the adapter enqueues.
-        if self.shard_for_mut(ticket.run)?.remaining_capacity() == 0 {
+        let remaining = self.shard_for_mut(ticket.run)?.remaining_capacity();
+        if !call_mode::completion_fits(remaining) {
             return Err(RuntimeError::QueueFull.into());
         }
         let eval_ctx = AdmissionEvalContext {
