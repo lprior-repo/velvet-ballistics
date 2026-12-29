@@ -21,3 +21,5 @@ mutant() {
 }
 mutant KeepStale NoStale
 mutant TrustTimeout OnlyScheduled
+mutant KeepFailureOnVisit FailureOwned
+mutant KeepTimeoutOnVisit TimeoutOwned

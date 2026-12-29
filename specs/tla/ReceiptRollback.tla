@@ -4,7 +4,7 @@ EXTENDS Naturals, Sequences, TLC
 \* The input is a cut of a journal, not necessarily a successful execution.
 \* C writes a capture, S starts, F fails, H starts the handler, X starts
 \* a different step, Q schedules, T times out, R resolves a timer.
-CONSTANT KeepStale, TrustTimeout
+CONSTANT KeepStale, TrustTimeout, KeepFailureOnVisit, KeepTimeoutOnVisit
 VARIABLES kind, rows, capture, mark, failure, timeout, phase, visited
 vars == <<kind, rows, capture, mark, failure, timeout, phase, visited>>
 
@@ -30,8 +30,8 @@ AppendRow(e) ==
                      [] e = "Q" /\ phase = "started" -> "scheduled"
                      [] e = "F" /\ phase = "started" -> "failed"
                      [] OTHER -> "idle"
-       /\ failure' = IF handled THEN pos-1 ELSE IF e = "S" THEN 0 ELSE failure
-       /\ timeout' = IF expired THEN pos ELSE IF e = "S" THEN 0 ELSE timeout
+       /\ failure' = IF handled THEN pos-1 ELSE IF e = "S" /\ ~KeepFailureOnVisit THEN 0 ELSE failure
+       /\ timeout' = IF expired THEN pos ELSE IF e = "S" /\ ~KeepTimeoutOnVisit THEN 0 ELSE timeout
        /\ mark' = CASE e = "S" -> "Running"
                     [] e = "Q" -> IF kind = "W" THEN "Waiting" ELSE "Asking"
                     [] e = "F" \/ expired -> "Failed"
@@ -43,6 +43,8 @@ Spec == Init /\ [][Next]_vars
 Retained == IF KeepStale \/ capture >= failure THEN capture ELSE 0
 NoStale == failure > 0 /\ capture < failure => Retained = 0
 OnlyScheduled == timeout > 0 => timeout > 1 /\ rows[timeout-1] = "Q" /\ rows[timeout] = "T"
+FailureOwned == failure > 0 => \A i \in (failure+1)..Len(rows) : rows[i] # "S"
+TimeoutOwned == timeout > 0 => \A i \in (timeout+1)..Len(rows) : rows[i] # "S"
 RECURSIVE Text(_)
 Text(r) == IF r = <<>> THEN "" ELSE Head(r) \o Text(Tail(r))
 Export == rows = <<>> \/ PrintT("VBROW:" \o kind \o Text(rows) \o "|" \o ToString(Retained)
