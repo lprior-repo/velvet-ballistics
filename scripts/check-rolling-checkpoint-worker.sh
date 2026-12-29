@@ -11,14 +11,14 @@ work=$(mktemp -d "$tmp/rolling-worker.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 export LC_ALL=C
-cp "$root"/specs/tla/RollingCheckpointWorker.{cfg,tla} .
+cp "$root"/specs/tla/RollingCheckpoint{Worker,Pressure}.{cfg,tla} .
 run() {
     java -cp "$TLA2TOOLS_JAR" tlc2.TLC -workers 1 -seed 0 -fp 0 \
-        -config "$1.cfg" RollingCheckpointWorker >"$1.log" 2>&1
+        -config "$1.cfg" "$model" >"$1.log" 2>&1
 }
 reject() {
     local flag=$1 invariant=$2 turn=$3 status=0
-    sed "s/$flag = FALSE/$flag = TRUE/" RollingCheckpointWorker.cfg >"$flag.cfg"
+    sed "s/$flag = FALSE/$flag = TRUE/" "$model.cfg" >"$flag.cfg"
     run "$flag" || status=$?
     if [[ $status != 12 ]] || ! grep -Fxq "Error: Invariant $invariant is violated." "$flag.log" ||
        ! grep -Fxq "/\\ turn = $turn" "$flag.log"; then
@@ -28,11 +28,20 @@ reject() {
     fi
     echo "Rejected $flag: $invariant at turn $turn"
 }
-run RollingCheckpointWorker || { tail -40 RollingCheckpointWorker.log >&2; exit 1; }
-grep -Fx 'Model checking completed. No error has been found.' RollingCheckpointWorker.log
-grep -Fx '22 states generated, 22 distinct states found, 0 states left on queue.' RollingCheckpointWorker.log
-awk -f "$root/scripts/tlc-replay-rows.awk" RollingCheckpointWorker.log >rows
-[[ $(wc -l <rows) == 21 ]]
-diff -u "$root/crates/vb_runtime/src/runtime_tests/rolling_worker.rows" rows
+check_trace() {
+    local model=$1 count=$2 fixture=$3 states=$(( $2 + 1 ))
+    run "$model" || { tail -40 "$model.log" >&2; exit 1; }
+    grep -Fx 'Model checking completed. No error has been found.' "$model.log"
+    grep -Fx "$states states generated, $states distinct states found, 0 states left on queue." "$model.log"
+    awk -f "$root/scripts/tlc-replay-rows.awk" "$model.log" >rows
+    [[ $(wc -l <rows) == "$count" ]]
+    diff -u "$root/crates/vb_runtime/src/runtime_tests/$fixture.rows" rows
+}
+model=RollingCheckpointWorker
+check_trace "$model" 21 rolling_worker
 reject ResetCursor NoStarvation 7
 reject ChaseHead FrozenPrefix 2
+model=RollingCheckpointPressure
+check_trace "$model" 15 fixtures/rolling_pressure
+reject FollowGrowth WithinFence 2
+reject ForgetCooldown Cooldown 9
