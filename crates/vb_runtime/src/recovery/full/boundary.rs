@@ -284,3 +284,6 @@ impl RecoveredTimerSuspension {
         self.boundary_seq
     }
 }
+
+#[cfg(test)]
+mod pause_tests;
