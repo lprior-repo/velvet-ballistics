@@ -266,4 +266,32 @@ mod tests {
         check_assert_eq!(result, Ok(expected));
         Ok(())
     }
+
+    #[test]
+    fn generated_exclusions_preserve_similar_components() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let temp = tempfile::tempdir()?;
+        let mut rules = Vec::new();
+        let mut expected = Vec::new();
+        for name in ["docs", "docs.v1", "資料", "two words"] {
+            rules.push(format!("{name}/api/**"));
+            write_fixture_file(temp.path(), &format!("{name}/api/deep/page.md"), "hidden")?;
+            for suffix in ["-old", "2", "_", ".bak", "β"] {
+                for path in [
+                    format!("{name}{suffix}/api/page.md"),
+                    format!("{name}/api{suffix}/page.md"),
+                ] {
+                    write_fixture_file(temp.path(), &path, "visible")?;
+                    expected.push(file_input(temp.path(), &path));
+                }
+            }
+        }
+        expected.sort_by_key(|file| input_path(file).clone());
+        let root = RepoRoot::new(temp.path().to_path_buf());
+        check_assert_eq!(
+            discover_scan_inputs(root, &test_config(rules)),
+            Ok(expected)
+        );
+        Ok(())
+    }
 }
