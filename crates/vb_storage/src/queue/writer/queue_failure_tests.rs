@@ -293,19 +293,19 @@ fn invalid_attempt_refuses_the_whole_group_before_reserving_queue_space() -> Tes
         queue.enqueue_journaled(invalid.clone()),
         queue.enqueue_journaled_batch(vec![checkpoint(1, 8), invalid]),
     ] {
-        assert!(matches!(rejected, Err(JournalError::InvalidEvent)));
+        check_condition!(matches!(rejected, Err(JournalError::InvalidEvent)));
     }
     let counts = queue.pending_profile_counts()?;
-    assert_eq!((counts.strict, counts.journaled), (1, 0));
-    assert_eq!(pending_bytes(&queue)?, record_bytes(&first)?);
-    assert_eq!(queue.pending_high_water_for_run(run)?, Some(EventSeq::ZERO));
+    check_assert_eq!((counts.strict, counts.journaled), (1, 0));
+    check_assert_eq!(pending_bytes(&queue)?, record_bytes(&first)?);
+    check_assert_eq!(queue.pending_high_water_for_run(run)?, Some(EventSeq::ZERO));
     let second = checkpoint(1, 8);
     queue.enqueue_journaled(second.clone())?;
     let flushed = queue.flush_batch_durable(&journal)?;
-    assert_eq!((flushed.written, flushed.drained), (2, 2));
+    check_assert_eq!((flushed.written, flushed.drained), (2, 2));
     drop(journal);
     let reopened = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(reopened.events_for_run_full(run)?, vec![first, second]);
+    check_assert_eq!(reopened.events_for_run_full(run)?, vec![first, second]);
     Ok(())
 }
 
@@ -450,13 +450,13 @@ fn reserved_sequence_rejected_before_reservation() -> TestResult {
         queue.enqueue_journaled(checkpoint(u64::MAX, 8)),
         queue.enqueue_journaled_batch(vec![checkpoint(1, 8), checkpoint(u64::MAX, 8)]),
     ] {
-        assert!(
+        check_condition!(
             matches!(rejection, Err(JournalError::SequenceOverflow)),
             "{rejection:?}"
         );
     }
-    assert_eq!(queue.pending_events()?, vec![first.clone()]);
-    assert_eq!(pending_bytes(&queue)?, record_bytes(&first)?);
+    check_assert_eq!(queue.pending_events()?, vec![first.clone()]);
+    check_assert_eq!(pending_bytes(&queue)?, record_bytes(&first)?);
     queue.enqueue_strict(checkpoint(u64::MAX - 1, 8))?;
     Ok(())
 }
@@ -470,22 +470,22 @@ fn journaled_failure_retains_reservation_until_retry_and_reopen() -> TestResult 
     queue.enqueue_journaled_batch(rows.clone())?;
     let reserved = pending_bytes(&queue)?;
     journal.fail_next_batch_commit_for_test();
-    assert!(matches!(
+    check_condition!(matches!(
         queue.flush_batch(&journal),
         Err(JournalError::Fjall(fjall::Error::Io(_)))
     ));
-    assert_eq!(queue.pending_events()?, rows);
-    assert_eq!(pending_bytes(&queue)?, reserved);
-    assert!(journal.events_for_run_full(RunId::new(900))?.is_empty());
+    check_assert_eq!(queue.pending_events()?, rows);
+    check_assert_eq!(pending_bytes(&queue)?, reserved);
+    check_condition!(journal.events_for_run_full(RunId::new(900))?.is_empty());
     let report = queue.flush_batch(&journal)?;
-    assert_eq!(
+    check_assert_eq!(
         (report.drained, report.written, pending_bytes(&queue)?),
         (2, 2, 0)
     );
     journal.persist_strict()?;
     drop(journal);
     let reopened = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(reopened.events_for_run_full(RunId::new(900))?, rows);
+    check_assert_eq!(reopened.events_for_run_full(RunId::new(900))?, rows);
     Ok(())
 }
 
@@ -496,7 +496,7 @@ impl JournalWriterQueue {
         let JournalEvent::RunAdmissionBudget { seq, .. } = &mut row.event else {
             return Err("expected pending admission".into());
         };
-        assert_eq!(*seq, EventSeq::new(u64::MAX - 1));
+        check_assert_eq!(*seq, EventSeq::new(u64::MAX - 1));
         *seq = EventSeq::new(u64::MAX);
         Ok(())
     }
