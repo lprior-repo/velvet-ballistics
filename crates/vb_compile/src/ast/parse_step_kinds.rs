@@ -3,11 +3,10 @@ use super::parse_step_fields::{
     parse_action_idx, parse_slot_idx, parse_step_idx, parse_step_idx_sequence, parse_u16_field,
     parse_u32_field, parse_value_fields, step_field,
 };
-use super::parse_values::{parse_expression, parse_value};
-use super::types::{AstExpression, AstValue, StepKindAst, StepPrimitiveAst};
+use super::parse_values::{parse_expression, parse_value, source_integer};
+use super::types::{StepInputAst, StepKindAst, StepPrimitiveAst};
 use crate::CompileError;
 use saphyr::Yaml;
-use vb_core::SlotIdx;
 
 pub(super) fn parse_step_kind(
     mapping: &saphyr::Mapping<'_>,
@@ -79,7 +78,7 @@ fn is_supported_primitive(field: &str) -> bool {
 fn parse_run(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
     Ok(StepKindAst::Run {
         action: parse_action_idx(step_field(body, index, "action")?, index)?,
-        input: parse_slot_idx(step_field(body, index, "input")?, index, "input")?,
+        input: required_numeric_input(body, index, "input")?,
     })
 }
 
@@ -99,7 +98,7 @@ fn parse_choose(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileErr
 
 fn parse_for_each(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
     Ok(StepKindAst::ForEach {
-        input: parse_slot_idx(step_field(body, index, "input")?, index, "input")?,
+        input: required_numeric_input(body, index, "input")?,
         item: parse_slot_idx(step_field(body, index, "item")?, index, "item")?,
         limit: parse_u32_field(body, index, "limit")?,
     })
@@ -113,7 +112,7 @@ fn parse_together(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileE
 
 fn parse_collect(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
     Ok(StepKindAst::Collect {
-        source: parse_slot_idx(step_field(body, index, "source")?, index, "source")?,
+        source: required_numeric_input(body, index, "source")?,
         limit: parse_u32_field(body, index, "limit")?,
         page_size: parse_u32_field(body, index, "page_size")?,
     })
@@ -121,7 +120,7 @@ fn parse_collect(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileEr
 
 fn parse_reduce(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
     Ok(StepKindAst::Reduce {
-        input: parse_slot_idx(step_field(body, index, "input")?, index, "input")?,
+        input: required_numeric_input(body, index, "input")?,
         accumulator: parse_slot_idx(
             step_field(body, index, "accumulator")?,
             index,
@@ -138,17 +137,17 @@ fn parse_repeat(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileErr
 }
 
 fn parse_wait(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
-    let until = optional_slot(body, index, "until")?;
-    let event = optional_slot(body, index, "event")?;
+    let until = optional_input(body, index, "until")?;
+    let event = optional_input(body, index, "event")?;
     match (until, event) {
         (Some(slot), None) => Ok(StepKindAst::Wait {
             slot,
-            timeout: None,
+            timeout: optional_input(body, index, "timeout")?,
             is_event: false,
         }),
         (None, Some(slot)) => Ok(StepKindAst::Wait {
             slot,
-            timeout: optional_slot(body, index, "timeout")?,
+            timeout: optional_input(body, index, "timeout")?,
             is_event: true,
         }),
         _ => Err(CompileError::StepFieldShape {
@@ -161,9 +160,9 @@ fn parse_wait(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError
 
 fn parse_ask(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
     Ok(StepKindAst::Ask {
-        prompt: parse_slot_idx(step_field(body, index, "prompt")?, index, "prompt")?,
+        prompt: required_numeric_input(body, index, "prompt")?,
         answer: parse_slot_idx(step_field(body, index, "answer")?, index, "answer")?,
-        timeout: optional_slot(body, index, "timeout")?,
+        timeout: optional_input(body, index, "timeout")?,
     })
 }
 
@@ -173,28 +172,39 @@ fn parse_finish(body: &Yaml<'_>) -> Result<StepKindAst, CompileError> {
         None => body,
     };
     Ok(StepKindAst::Finish {
-        result: parse_finish_expression(result)?,
+        result: parse_expression(result)?,
     })
 }
 
-fn parse_finish_expression(node: &Yaml<'_>) -> Result<AstExpression, CompileError> {
-    // Source numbers are literals regardless of the position of this finish.
-    if let Some(value) = node
-        .as_integer()
-        .or_else(|| node.as_str()?.parse::<i64>().ok())
-    {
-        return Ok(AstExpression::Literal(AstValue::I64(value)));
-    }
-    parse_expression(node)
-}
-
-fn optional_slot(
+pub(crate) fn required_numeric_input(
     body: &Yaml<'_>,
     step: usize,
     field: &'static str,
-) -> Result<Option<SlotIdx>, CompileError> {
+) -> Result<StepInputAst, CompileError> {
+    numeric_input(step_field(body, step, field)?, step, field)
+}
+
+fn numeric_input(
+    node: &Yaml<'_>,
+    step: usize,
+    field: &'static str,
+) -> Result<StepInputAst, CompileError> {
+    source_integer(node)
+        .map(StepInputAst::Integer)
+        .ok_or(CompileError::StepFieldShape {
+            step,
+            field,
+            expected: "an integer value",
+        })
+}
+
+fn optional_input(
+    body: &Yaml<'_>,
+    step: usize,
+    field: &'static str,
+) -> Result<Option<StepInputAst>, CompileError> {
     match body.as_mapping_get(field) {
-        Some(node) => parse_slot_idx(node, step, field).map(Some),
+        Some(node) => numeric_input(node, step, field).map(Some),
         None => Ok(None),
     }
 }

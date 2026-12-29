@@ -3,13 +3,12 @@ use super::parse_step_fields::value_field_with_depth;
 use super::types::{AstExpression, AstValue};
 use crate::{CompileError, expression};
 use saphyr::Yaml;
-use vb_core::SlotIdx;
 
 const MAX_VALUE_DEPTH: u16 = 64;
 
 pub(super) fn parse_expression(node: &Yaml<'_>) -> Result<AstExpression, CompileError> {
-    if let Some(value) = node.as_integer() {
-        return parse_slot_expr(value);
+    if let Some(value) = source_integer(node) {
+        return Ok(AstExpression::Literal(AstValue::I64(value)));
     }
     Ok(match node.as_str() {
         Some(value) => parse_source_expression(value)?,
@@ -21,9 +20,9 @@ fn parse_source_expression(value: &str) -> Result<AstExpression, CompileError> {
     expression::parse_expression(value).map(|parsed| AstExpression::Parsed(Box::new(parsed)))
 }
 
-pub(super) fn parse_slot_expr(value: i64) -> Result<AstExpression, CompileError> {
-    let raw = u16::try_from(value).map_err(|_| CompileError::SlotIndexOutOfRange { value })?;
-    Ok(AstExpression::Slot(SlotIdx::new(raw)))
+pub(super) fn source_integer(node: &Yaml<'_>) -> Option<i64> {
+    node.as_integer()
+        .or_else(|| node.as_str()?.parse::<i64>().ok())
 }
 
 pub(super) fn parse_value(node: &Yaml<'_>) -> Result<AstValue, CompileError> {
