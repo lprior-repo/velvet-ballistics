@@ -78,6 +78,22 @@ fn check_pending(queue: &JournalWriterQueue, retired: usize) -> TestResult {
     Ok(())
 }
 
+fn flush_legacy_duplicate(journal: &FjallJournal) -> TestResult {
+    // Reproduce the old writer's visible, process-local WAL batch.
+    let mut batch = journal.database.batch();
+    super::stage::stage_queued_event(
+        &mut batch,
+        journal,
+        &event(0),
+        &mut std::collections::HashSet::new(),
+        crate::constants::MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+    )?;
+    batch.durability(None).commit()?;
+    let report = workload(1)?.flush_batch(journal)?;
+    assert_eq!((report.written, report.drained), (1, 1));
+    Ok(())
+}
+
 #[test]
 #[ignore = "subprocess entry point for durable_prefix_recovers_at_every_boundary"]
 fn child_flush() -> TestResult {
@@ -88,6 +104,10 @@ fn child_flush() -> TestResult {
     let target = std::env::var("VB_CRASH_GROUP")?.parse::<usize>()?;
     let phase = std::env::var("VB_CRASH_PHASE")?.parse::<i32>()?;
     let journal = FjallJournal::open(std::path::Path::new("journal"), None)?;
+    if phase == torn_tail::IDEMPOTENT {
+        flush_legacy_duplicate(&journal)?;
+        std::process::exit(phase);
+    }
     if phase == torn_tail::BUFFERED {
         return torn_tail::write_fixture(&journal, &workload(1)?);
     }

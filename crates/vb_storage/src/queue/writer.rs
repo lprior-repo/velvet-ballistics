@@ -259,11 +259,7 @@ pub(super) fn check_event_payload_size(
     event: &JournalEvent,
     max_payload_bytes: u32,
 ) -> Result<u64, JournalError> {
-    if event.run_id().get() == 0 {
-        return Err(JournalError::InvalidRunId {
-            run: event.run_id(),
-        });
-    }
+    crate::keys::run_event_key(event.run_id(), event.seq())?;
     if !event.has_valid_attempt() {
         return Err(JournalError::InvalidEvent);
     }

@@ -3,6 +3,7 @@
 use super::{Cut, FjallJournal, JournalWriterQueue, RunId, TestResult, crash, event, workload};
 use std::{fs, io::Read, path::Path};
 
+pub(super) const IDEMPOTENT: i32 = 90;
 pub(super) const BUFFERED: i32 = 89;
 const WAL: &str = "journal/0.jnl";
 const MAGIC: &[u8] = b"FJL\x03";
@@ -41,7 +42,6 @@ pub(super) fn write_fixture(journal: &FjallJournal, queue: &JournalWriterQueue) 
     if queue.flush_batch(journal)?.drained != 2 {
         return Err("expected one atomic pair".into());
     }
-    journal.database.persist(fjall::PersistMode::Buffer)?;
     fs::write("synced-prefix", base)?;
     std::process::exit(BUFFERED);
 }
@@ -126,5 +126,45 @@ fn every_buffered_tail_prefix_recovers_whole_groups() -> TestResult {
     for keep in 1..=size {
         check_cut(keep, Some(size)).map_err(|error| format!("WAL cut {keep}/{size}: {error}"))?;
     }
+    Ok(())
+}
+
+#[test]
+fn journaled_pair_survives_process_exit_without_destructors() -> TestResult {
+    let temp = tempfile::tempdir()?;
+    crash(
+        temp.path(),
+        Cut {
+            index: 1,
+            phase: BUFFERED,
+            prefix: 1,
+        },
+        1,
+    )?;
+    let reopened = FjallJournal::open(&temp.path().join("journal"), None)?;
+    assert_eq!(
+        reopened.events_for_run_full(RunId::new(73))?,
+        (0..3).map(event).collect::<Vec<_>>()
+    );
+    Ok(())
+}
+
+#[test]
+fn journaled_duplicate_flushes_visible_but_unbuffered_row() -> TestResult {
+    let temp = tempfile::tempdir()?;
+    crash(
+        temp.path(),
+        Cut {
+            index: 0,
+            phase: IDEMPOTENT,
+            prefix: 0,
+        },
+        1,
+    )?;
+    let reopened = FjallJournal::open(&temp.path().join("journal"), None)?;
+    assert_eq!(
+        reopened.events_for_run_full(RunId::new(73))?,
+        vec![event(0)]
+    );
     Ok(())
 }
