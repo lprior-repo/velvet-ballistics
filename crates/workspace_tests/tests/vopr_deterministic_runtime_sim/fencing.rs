@@ -24,9 +24,31 @@ struct FencingRunTracker {
     failed: bool,
 }
 
+fn check_preflight(
+    runtime: &mut Runtime,
+    result: vb_runtime::RuntimeResult<()>,
+    expected: RuntimeError,
+    seed: u64,
+    step: usize,
+) -> SimResult<()> {
+    ensure(
+        result.as_ref().err() == Some(&expected),
+        format!("seed {seed} step {step}: expected {expected:?} at ingress, got {result:?}"),
+    )?;
+    let status = runtime
+        .shard_status(0)
+        .map_err(|e| format!("shard status: {e:?}"))?;
+    ensure(
+        status.command_queue_depth == 0,
+        format!("seed {seed} step {step}: rejected result was queued"),
+    )?;
+    tick_ok(runtime, "idle tick after ingress refusal")
+}
+
 #[test]
 fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
     let contract = make_action_contract()?;
+    let mut retried = false;
     let mut total_tokens_minted: u64 = 0;
     let mut total_stale_rejections: u64 = 0;
     let mut total_valid_completions: u64 = 0;
@@ -132,36 +154,24 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                             .snapshot()
                             .map_err(|err| format!("seed {seed}: snapshot failed: {err:?}"))?;
 
-                        if rng.random_range(0..2u8) == 0 {
+                        let result = if rng.random_range(0..2u8) == 0 {
                             let out = make_action_output(SlotValue::I64(77), Taint::Clean)?;
-                            runtime
-                                .complete_action_with_output(forged, out)
-                                .map_err(|err| {
-                                    format!(
-                                        "seed {seed} step {step}: enqueue forged token failed: {err:?}"
-                                    )
-                                })?;
+                            runtime.complete_action_with_output(forged, out)
                         } else {
-                            runtime
-                                .fail_action(forged, make_failure(RetryPolicy::Retryable, Taint::Clean))
-                                .map_err(|err| {
-                                    format!(
-                                        "seed {seed} step {step}: enqueue forged fail failed: {err:?}"
-                                    )
-                                })?;
-                        }
-
-                        let tick_res = runtime.tick_all();
-                        ensure(
-                            tick_res
-                                == Err(RuntimeError::StaleFencingToken {
-                                    incoming: bad_token,
-                                }),
-                            format!(
-                                "seed {seed} step {step}: expected StaleFencingToken({bad_token}), got {tick_res:?}"
-                            ),
+                            runtime.fail_action(
+                                forged,
+                                make_failure(RetryPolicy::Retryable, Taint::Clean),
+                            )
+                        };
+                        check_preflight(
+                            &mut runtime,
+                            result,
+                            RuntimeError::StaleFencingToken {
+                                incoming: bad_token,
+                            },
+                            seed,
+                            step,
                         )?;
-
                         let journal_after = journal
                             .snapshot()
                             .map_err(|err| format!("seed {seed}: snapshot failed: {err:?}"))?;
@@ -214,13 +224,15 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                         };
 
                         let complete_res = runtime.complete_action_with_output(stale_ticket, out);
-                        ensure(
-                            complete_res.is_err(),
-                            format!(
-                                "seed {seed} step {step}: stale/forged epoch ticket was accepted: {stale_ticket:?}"
-                            ),
-                        )?;
-
+                        let expected = if stale_ticket.attempt < current.attempt {
+                            RuntimeError::StaleAttempt {
+                                incoming: stale_ticket.attempt,
+                                current: current.attempt,
+                            }
+                        } else {
+                            RuntimeError::InvalidActionCompletion
+                        };
+                        check_preflight(&mut runtime, complete_res, expected, seed, step)?;
                         let journal_after = journal
                             .snapshot()
                             .map_err(|err| format!("seed {seed}: snapshot failed: {err:?}"))?;
@@ -239,14 +251,14 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                         total_stale_rejections = total_stale_rejections.saturating_add(1);
                     }
                     2 | 3 => {
-                        runtime
-                            .fail_action(
-                                current,
-                                make_failure(RetryPolicy::Retryable, Taint::Clean),
-                            )
-                            .map_err(|err| {
-                                format!("seed {seed} step {step}: fail_action failed: {err:?}")
-                            })?;
+                        // A retry hint cannot override Rejected. Timeout really retries.
+                        let mut failure = make_failure(RetryPolicy::Retryable, Taint::Clean);
+                        if op == 3 {
+                            failure.code = vb_core::ActionFailureCode::Timeout;
+                        }
+                        runtime.fail_action(current, failure).map_err(|err| {
+                            format!("seed {seed} step {step}: fail_action failed: {err:?}")
+                        })?;
                         tick_ok(&mut runtime, "retry failure tick")?;
 
                         tracker.retired_tickets.push(current);
@@ -255,7 +267,7 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                             runtime.lookup_pending_action_ticket(tracker.run, 0)
                         {
                             ensure(
-                                current.attempt < tracker.max_attempts,
+                                op == 3 && current.attempt < tracker.max_attempts,
                                 format!(
                                     "seed {seed} step {step}: exhausted retry left pending ticket"
                                 ),
@@ -290,9 +302,15 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                                     current.run_attempt, next_ticket.run_attempt
                                 ),
                             )?;
-                            let expected_seq = current.seq.checked_add(1).ok_or_else(|| {
-                                format!("seed {seed} step {step}: seq overflow on retry")
-                            })?;
+                            // An automatic retry is the same logical call, not a redrive.
+                            let expected_seq = current.seq;
+                            ensure(
+                                next_ticket.idempotency_key == current.idempotency_key,
+                                format!(
+                                    "seed {seed} step {step}: automatic retry changed provider key"
+                                ),
+                            )?;
+                            retried = true;
                             ensure(
                                 next_ticket.seq == expected_seq,
                                 format!(
@@ -320,6 +338,12 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                             tracker.current_ticket = Some(next_ticket);
                         } else {
                             tracker.current_ticket = None;
+                            ensure(
+                                op == 2 || current.attempt == tracker.max_attempts,
+                                format!(
+                                    "seed {seed} step {step}: timeout stopped before exhaustion"
+                                ),
+                            )?;
                             tracker.failed = true;
                         }
                     }
@@ -372,19 +396,13 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
                             .snapshot()
                             .map_err(|err| format!("seed {seed}: snapshot failed: {err:?}"))?;
                         let out = make_action_output(SlotValue::I64(13), Taint::Clean)?;
-                        runtime
-                            .complete_action_with_output(old_ticket, out)
-                            .map_err(|err| {
-                                format!(
-                                    "seed {seed} step {step}: terminal stale enqueue failed: {err:?}"
-                                )
-                            })?;
-                        let tick_res = runtime.tick_all();
-                        ensure(
-                            tick_res == Err(RuntimeError::RunNotFound),
-                            format!(
-                                "seed {seed} step {step}: expected RunNotFound on terminal run, got {tick_res:?}"
-                            ),
+                        let result = runtime.complete_action_with_output(old_ticket, out);
+                        check_preflight(
+                            &mut runtime,
+                            result,
+                            RuntimeError::RunNotFound,
+                            seed,
+                            step,
                         )?;
                         let journal_after = journal
                             .snapshot()
@@ -420,6 +438,7 @@ fn vopr_fencing_token_epoch_attempt_simulation() -> SimResult<()> {
         }
     }
 
+    ensure(retried, "no retry ticket minted".into())?;
     ensure(
         total_tokens_minted >= SEED_COUNT,
         format!("expected at least {SEED_COUNT} minted tokens, got {total_tokens_minted}"),
