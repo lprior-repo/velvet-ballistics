@@ -92,6 +92,7 @@ grep -Fxq 'fn(usize[capacity], usize[room], usize[trailer]) -> {n:_. usize[n] | 
 grep -Fxq 'fn(usize[limit], usize[worst_case]) -> {n:_. usize[n] | (((worst_case == 0) && (n == 0)) || ((worst_case > 0) && (n == (limit / worst_case))))}' "$work/log/transitions.tick_rows-units_within.fhir"
 prepare_mutants
 source scripts/flux-restore.sh
+source scripts/flux-startup.sh
 mutant "$table" '    has_timer || (used < capacity && used < places)' '    has_timer || (used <= capacity && used < places)' timer_capacity
 mutant "$table" '    has_timer || (used < capacity && used < places)' '    has_timer || (used < capacity && used <= places)' timer_places
 mutant "$table" '    has_timer || (used < capacity && used < places)' '    used < capacity && used < places' timer_replacement

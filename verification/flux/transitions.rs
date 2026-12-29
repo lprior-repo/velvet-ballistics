@@ -19,6 +19,14 @@ mod tick_rows;
 #[path = "../../crates/vb_runtime/src/shard/timer_table.rs"]
 mod timer_table;
 
+#[path = "../../crates/vb_runtime/src/runtime/checkpoint_startup/choice.rs"]
+mod startup_choice;
+#[path = "../../crates/vb_runtime/src/runtime/checkpoint_startup/fit.rs"]
+mod startup_fit;
+
+#[cfg(test)]
+mod startup_cases;
+
 #[cfg(test)]
 mod boundary_cases;
 
