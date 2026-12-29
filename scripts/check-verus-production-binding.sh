@@ -509,7 +509,7 @@ verify_kernel completion_view vb_runtime/src/runtime/completion_observation.rs \
 verify_kernel gate_binding vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_binding.rs \
     gate_binding::first_difference serve
-verify_kernel handle_missing_budget_kernel vb_runtime/src/shard/impl_parts/chunk_001/resource_ledger.rs \
+verify_kernel handle_missing_budget_kernel vb_runtime/src/shard/mod.rs \
     vb_runtime/src/shard/handle_missing_budget_kernel.rs \
     handle_missing_budget
 verify_kernel awaiting_kernel vb_runtime/src/shard/types/command_queue_migration.rs \
