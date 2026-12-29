@@ -1,4 +1,6 @@
-use super::{finalize_pristine_resume, matching_completion, recover_pristine_once};
+use super::{
+    finalize_pristine_resume, install_secrets, matching_completion, recover_pristine_once,
+};
 use std::{
     num::{NonZeroU16, NonZeroUsize},
     sync::Arc,
@@ -105,6 +107,59 @@ fn trace(terminal: bool, queued: bool, shared: bool) -> ResultOf<String> {
     ))
 }
 
+fn secret_trace(available: bool) -> ResultOf<String> {
+    use vb_runtime::runtime::completion_observation::CompletionValueObservation;
+    let key = if available {
+        "PATH"
+    } else {
+        "VB_PRISTINE_ABSENT_TEST_BINDING"
+    };
+    check_assert_eq!(std::env::var_os(key).is_some(), available);
+    let source = format!(
+        "version: velvet-ballistics/v1\nname: pristine_secret\nwhen: {{manual: {{}}}}\nsecrets: {{token: {key}}}\nsteps:\n  - id: done\n    finish: {{result: '$secrets.token'}}\n"
+    );
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("journal");
+    let run = RunId::new(19);
+    {
+        let journal = Arc::new(FjallJournal::open(&path, None)?);
+        let plan = vb_compile::compile_workflow(source.as_bytes()).map_err(|e| format!("{e:?}"))?;
+        vb_storage::submit_artifact(&journal, &plan, RuntimePolicy::Strict)?;
+        let mut writer = runtime(&journal)?;
+        writer.set_available_secret_names(vec![key.into()].into_boxed_slice());
+        writer.admit_compiled_submission(run, plan, &[], CapabilitySet::empty(), &[])?;
+        writer.persist_admitted_run(run)?;
+    }
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
+    let before = journal.events_for_run_full(run)?;
+    let mut reader = runtime(&journal)?;
+    install_secrets(&mut reader, &journal, run);
+    let (receipt, error) = match recover_pristine_once(&mut reader, run) {
+        Ok(Some(receipt)) => {
+            check_assert_eq!(receipt.run, run);
+            check_assert_eq!(receipt.result, CompletionValueObservation::Restricted);
+            (true, "")
+        }
+        Err(e) if e == "recovery: SECRET_UNAVAILABLE: secret requirement unavailable" => {
+            check_assert_eq!(journal.events_for_run_full(run)?, before);
+            (false, "secret")
+        }
+        other => return Err(format!("unexpected secret recovery: {other:?}").into()),
+    };
+    check_assert_eq!(
+        reader.counters_snapshot().runs_completed,
+        u64::from(receipt)
+    );
+    let mut failure = None;
+    finalize_pristine_resume(reader, journal, receipt, &mut failure);
+    check_assert_eq!(failure, None);
+    Ok(format!(
+        "secret{}|{}|{error}",
+        u8::from(available),
+        u8::from(receipt)
+    ))
+}
+
 #[test]
 fn pristine_resume_replays_tlc_edges() -> ResultOf<()> {
     let mut rows = Vec::new();
@@ -115,6 +170,8 @@ fn pristine_resume_replays_tlc_edges() -> ResultOf<()> {
             }
         }
     }
+    rows.push(secret_trace(false)?);
+    rows.push(secret_trace(true)?);
     check_assert_eq!(
         rows.join("\n"),
         include_str!("../../../tests/fixtures/pristine_resume.txt").trim_end()
