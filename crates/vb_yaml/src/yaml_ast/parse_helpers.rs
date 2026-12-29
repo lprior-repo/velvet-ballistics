@@ -65,10 +65,10 @@ pub(super) fn require_scalar_text_in(
     match lookup(node, field) {
         None => Err(YamlError::MissingField { field: context }),
         Some(v) => {
-            if let Some(s) = v.as_str() {
-                if !s.is_empty() {
-                    return Ok(s.to_string());
-                }
+            if let Some(s) = v.as_str()
+                && !s.is_empty()
+            {
+                return Ok(s.to_string());
             }
             if let Some(i) = v.as_integer() {
                 return Ok(i.to_string());
@@ -125,10 +125,10 @@ pub(super) fn optional_scalar_text(
 ) -> YamlResult<Option<String>> {
     match lookup(node, field) {
         Some(value) => {
-            if let Some(s) = value.as_str() {
-                if !s.is_empty() {
-                    return Ok(Some(s.to_string()));
-                }
+            if let Some(s) = value.as_str()
+                && !s.is_empty()
+            {
+                return Ok(Some(s.to_string()));
             }
             if let Some(i) = value.as_integer() {
                 return Ok(Some(i.to_string()));
