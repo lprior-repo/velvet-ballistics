@@ -100,13 +100,7 @@ fn finite_f64_overflow_addition_returns_error() {
         vec![ConstValue::I64(i64::MAX), ConstValue::I64(1)].into_boxed_slice(),
     );
     assert!(
-        matches!(
-            result,
-            Err(CoreError::InvalidCompiledWorkflow {
-                reason: "integer arithmetic overflow",
-                ..
-            })
-        ),
+        matches!(result, Err(CoreError::IntegerOverflow)),
         "overflowing addition must return an error"
     );
 }
@@ -468,6 +462,25 @@ fn default_contract() -> ResourceContract {
     ResourceContract::DEFAULT
 }
 
+fn finish(id: u16) -> vb_core::workflow::CompiledNode {
+    node(
+        StepIdx::new(id),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
+        None,
+    )
+}
+
+fn terminal_input() -> Box<[vb_core::workflow::CompiledInputSlot]> {
+    Box::new([vb_core::workflow::CompiledInputSlot {
+        slot: SlotIdx::ZERO,
+        kind: vb_core::workflow::InputSlotKind::Any,
+        constraint: vb_core::workflow::CompiledInputConstraint::required(),
+    }])
+}
+
 fn valid_parts() -> WorkflowParts {
     WorkflowParts {
         semantic_source_identity: None,
@@ -586,7 +599,7 @@ fn try_from_parts_rejects_unreachable_node() {
                 None,
                 None,
             ),
-            node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+            finish(2),
         ]
         .into_boxed_slice(),
         expressions: Box::new([]),
@@ -769,7 +782,7 @@ fn terminal_cancelled_state_never_transitions_to_running() -> Result<(), Box<dyn
 
 #[test]
 fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), String> {
-    let parts = WorkflowParts {
+    let mut parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         input_slots: Box::new([vb_core::workflow::CompiledInputSlot {
@@ -807,7 +820,22 @@ fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), S
         resource_contract: default_contract(),
         step_names: Box::new([]),
     };
-    let workflow = CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())?;
+    // A missing Copy output is rejected at admission. Keep the defensive
+    // dispatch check for that malformed plan as well as a checked workflow.
+    check_assert_eq!(
+        CompiledWorkflow::try_from_parts(parts.clone()),
+        Err(WorkflowError::UnfinishableNode {
+            step: StepIdx::ZERO
+        })
+    );
+    let malformed = CompiledWorkflow::from_parts_unchecked(parts.clone());
+    parts.nodes.first_mut().ok_or("missing Copy")?.output = NodeOutput::Slot(SlotIdx::new(1));
+    let checked = CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())?;
+    check_failed_copy(checked, false)?;
+    check_failed_copy(malformed, true)
+}
+
+fn check_failed_copy(workflow: CompiledWorkflow, supply_input: bool) -> Result<(), String> {
     let mut frame = RunFrame::new(
         RunId::new(1),
         workflow.entry(),
@@ -815,13 +843,29 @@ fn failed_step_does_not_become_succeeded_without_error_handler() -> Result<(), S
         workflow.slot_count(),
     )
     .map_err(|e| e.to_string())?;
-    frame
-        .write_slot(SlotIdx::new(0), SlotValue::I64(1))
-        .map_err(|e| e.to_string())?;
+    if supply_input {
+        frame
+            .write_slot(SlotIdx::new(0), SlotValue::I64(1))
+            .map_err(|e| e.to_string())?;
+    }
     let mut store = ValueStore::new();
 
     let result = step_once(&workflow, &mut frame, &mut store);
-    check_condition!(matches!(result, Err(CoreError::MissingOutputSlot { .. })));
+    if supply_input {
+        check_assert_eq!(
+            result,
+            Err(CoreError::MissingOutputSlot {
+                step: StepIdx::ZERO
+            })
+        );
+    } else {
+        check_assert_eq!(
+            result,
+            Err(CoreError::SlotUninitialized {
+                slot: SlotIdx::ZERO
+            })
+        );
+    }
     check_assert_eq!(
         frame
             .step_state(StepIdx::new(0))
@@ -1044,10 +1088,10 @@ fn eval_expr_value(
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: terminal_input(),
         name: Box::<str>::from("section36_expr"),
         digest: WorkflowDigest::from_bytes([0x36; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: Box::new([finish(0)]),
         expressions: vec![expression].into_boxed_slice(),
         accessors: Box::new([]),
         constants,
@@ -1643,7 +1687,7 @@ fn reachability_rejects_unreachable_second_node() {
             None,
             None,
         ),
-        node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+        finish(2),
     ]
     .into_boxed_slice();
     parts.resource_contract = ResourceContract {
@@ -1784,6 +1828,7 @@ fn branch_route_rejects_empty_branches_without_otherwise() {
 #[test]
 fn branch_route_accepts_empty_branches_with_otherwise() {
     let mut parts = valid_parts();
+    parts.input_slots = terminal_input();
     parts.nodes = vec![
         node(
             StepIdx::new(0),
@@ -1794,7 +1839,7 @@ fn branch_route_accepts_empty_branches_with_otherwise() {
             None,
             None,
         ),
-        node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+        finish(1),
     ]
     .into_boxed_slice();
     parts.slot_count = 1;
