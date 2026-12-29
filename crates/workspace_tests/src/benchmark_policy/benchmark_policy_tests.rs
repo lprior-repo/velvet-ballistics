@@ -6,8 +6,7 @@ use tempfile::tempdir;
 use super::BenchmarkEvidenceClaim;
 use super::validate_mode;
 use super::{
-    result_exceeds_threshold, validate_evidence, validate_no_forbidden_markers,
-    validate_raw_log_claim_values,
+    result_exceeds_threshold, validate_evidence, validate_no_forbidden_markers, validate_raw_log,
 };
 use crate::benchmark_policy::benchmark_budget::{PerfBudget, parse_budget};
 use crate::benchmark_policy::benchmark_freshness::validate_commit_format;
@@ -164,8 +163,7 @@ fn rejects_claim_values_that_do_not_match_raw_log() -> crate::benchmark_policy::
     let log = directory.path().join("benchmark.log");
     fs::write(&log, "baseline_value=100\nresult_value=101\n")?;
 
-    let error = match validate_raw_log_claim_values(directory.path(), "benchmark.log", 100, 100, 1)
-    {
+    let error = match validate_raw_log(directory.path(), "benchmark.log", 1, 100, 100) {
         Ok(()) => crate::benchmark_policy::error::bail!(
             "expected raw log values to reject mismatched claim values"
         ),

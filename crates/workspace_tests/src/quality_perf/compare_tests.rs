@@ -154,3 +154,32 @@ fn threshold_mismatch_is_reported() -> Result<()> {
     let failures = cross_check(&base, &claims);
     require_failure(&failures, "threshold mismatch")
 }
+
+#[test]
+fn inflated_saved_baseline_cannot_override_raw_evidence() -> Result<()> {
+    let env = environment();
+    let claims = [claim("a", "ns", 101, 5, &env)];
+    let baseline = base(COMMIT, &env, vec![record("a", "ns", 200, 5)]);
+    require_failure(&cross_check(&baseline, &claims), "baseline value mismatch")
+}
+
+#[test]
+fn duplicate_saved_metric_cannot_hide_a_forged_value() -> Result<()> {
+    let env = environment();
+    let claims = [claim("a", "ns", 101, 5, &env)];
+    let metrics = vec![record("a", "ns", 200, 5), record("a", "ns", 100, 5)];
+    require_failure(
+        &cross_check(&base(COMMIT, &env, metrics), &claims),
+        "duplicate",
+    )
+}
+
+#[test]
+fn saved_result_is_valid_for_its_own_measurement_only() -> Result<()> {
+    let env = environment();
+    let claims = [claim("a", "ns", 101, 5, &env)];
+    let mut saved = crate::quality_perf::baseline::build_baseline(&claims, COMMIT)?;
+    assert!(cross_check(&saved, &claims).is_empty());
+    saved.commit = String::from("fedcba9876543210fedcba9876543210fedcba98");
+    require_failure(&cross_check(&saved, &claims), "baseline value mismatch")
+}
