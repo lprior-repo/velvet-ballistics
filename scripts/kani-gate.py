@@ -12,10 +12,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "verification/kani/kani-gate.tsv"
-# Byte-for-byte 12db0a06508c389178e19807c8a3eff693b7227e:kani-gate.tsv,
-# unchanged until cleanup c9c33afe9. Update only alongside reviewed measurements.
-IDENTITY = "187085ab7e2ce7904fa9078200c5ad68f343b19a5a3ed94c36bd7098ed48b030"
-COUNTS = {"fast": 40, "nightly": 514}
+# Historical inventory plus the three remeasured secret-taint proofs (457eac9d7).
+# test_gate.py reconstructs the original inventory to check all 551 retained rows.
+IDENTITY = "9e29b56091ea2d05cc0223c7fb73deda6b742110e53acb55a2324d6d085ac015"
+COUNTS = {"fast": 43, "nightly": 511}
 
 
 def select(raw, gate):
