@@ -284,3 +284,6 @@ fn restart_between_body_sets_keeps_second_item_and_secret() -> TestResult {
     )?;
     Ok(())
 }
+
+#[path = "each/controls.rs"]
+mod controls;
