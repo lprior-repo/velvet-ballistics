@@ -173,17 +173,61 @@ fn wait_event_without_timeout_is_refused() -> Result<(), String> {
 }
 
 #[test]
-fn numeric_slots_keep_working_for_suspension_fields() -> Result<(), String> {
-    let workflow = compile(&steps(&format!(
-        "  - id: q\n    ask: {{prompt: '0', timeout: '1'}}\n{DONE}"
-    )))?;
-    match &node(&workflow, 0)?.kind {
-        CompiledNodeKind::Ask {
+fn suspension_numbers_are_values_not_external_slots() -> Result<(), String> {
+    for fields in ["prompt: '0', timeout: 65536", "prompt: 0, timeout: '65536'"] {
+        let workflow = compile(&steps(&format!("  - id: q\n    ask: {{{fields}}}\n{DONE}")))?;
+        assert!(workflow.input_slots().is_empty());
+        for (id, expected, next) in [(0, 0, 1), (1, 65536, 2)] {
+            let init = node(&workflow, id)?;
+            let CompiledNodeKind::SetConst { value } = &init.kind else {
+                return Err(format!("missing literal initializer: {init:?}"));
+            };
+            assert_eq!(
+                workflow.constant(*value),
+                Some(&vb_core::ConstValue::I64(expected))
+            );
+            assert_eq!(
+                init.routing.next,
+                NodeContinuation::Step(StepIdx::new(next))
+            );
+        }
+        let CompiledNodeKind::Ask {
             prompt,
             timeout_slot,
-        } if *prompt == SlotIdx::new(0) && timeout_slot.slot() == Some(SlotIdx::new(1)) => Ok(()),
-        other => Err(format!("expected numeric Ask slots, got {other:?}")),
+        } = &node(&workflow, 2)?.kind
+        else {
+            return Err("missing question after literal initialization".into());
+        };
+        assert_eq!(*prompt, out(&workflow, 0)?);
+        assert_eq!(timeout_slot.slot(), Some(out(&workflow, 1)?));
+        assert_ne!(*prompt, out(&workflow, 1)?);
     }
+    Ok(())
+}
+
+#[test]
+fn finish_literals_do_not_read_a_preceding_output_or_require_inputs() -> Result<(), String> {
+    for value in [0, -1, 65535, i64::MAX, i64::MIN] {
+        for spelling in [value.to_string(), format!("'{value}'")] {
+            let workflow = compile(&steps(&format!(
+                "{SEED}  - id: done\n    finish: {{result: {spelling}}}\n"
+            )))?;
+            assert!(workflow.input_slots().is_empty());
+            let CompiledNodeKind::SetConst { value: idx } = &node(&workflow, 1)?.kind else {
+                return Err(format!("missing finish literal: {spelling}"));
+            };
+            assert_eq!(
+                workflow.constant(*idx),
+                Some(&vb_core::ConstValue::I64(value))
+            );
+            assert_ne!(out(&workflow, 0)?, out(&workflow, 1)?);
+            let CompiledNodeKind::Finish { result } = &node(&workflow, 2)?.kind else {
+                return Err("missing finish".into());
+            };
+            assert_eq!(*result, out(&workflow, 1)?);
+        }
+    }
+    Ok(())
 }
 
 #[test]
