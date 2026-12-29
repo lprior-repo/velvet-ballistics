@@ -26,7 +26,7 @@ fn command_drain_replays_exact_capacity() -> Check {
         )?;
         cases.push((seed.parse::<usize>()?, commands.parse::<usize>()?));
     }
-    assert_eq!(
+    check_assert_eq!(
         cases,
         (0..=1)
             .flat_map(|seed| (0..=3).map(move |n| (seed, n)))
@@ -62,9 +62,9 @@ fn suspend(journal: &Arc<FjallJournal>, runs: &[RunId]) -> Check<Shard> {
             workflow: workflow.clone(),
             caps: CapabilitySet::empty(),
         })?;
-        assert!(shard.tick()?);
+        check_condition!(shard.tick()?);
         setup.drain_all(journal)?;
-        assert!(shard.pending_timer_get(run).is_some());
+        check_condition!(shard.pending_timer_get(run).is_some());
     }
     Ok(shard)
 }
@@ -87,22 +87,22 @@ fn replay(seed: usize, commands: usize, written: usize, pending: usize) -> Check
     for (index, &run) in runs.iter().enumerate() {
         shard.enqueue(ShardCommand::IpcCancel { run })?;
         if index < seed {
-            assert!(shard.tick()?);
+            check_condition!(shard.tick()?);
         }
     }
-    assert_eq!(queue.pending_profile_counts()?.journaled, seed);
-    assert_eq!(shard.command_queue.len(), commands);
-    assert_eq!(
+    check_assert_eq!(queue.pending_profile_counts()?.journaled, seed);
+    check_assert_eq!(shard.command_queue.len(), commands);
+    check_assert_eq!(
         shard.drain_queued_commands()?,
         ShutdownDrain {
             commands,
             rows: written
         }
     );
-    assert_eq!(shard.command_queue.len(), 0);
-    assert_eq!(shard.drain_queued_commands()?, ShutdownDrain::default());
-    assert_eq!(queue.pending_profile_counts()?.journaled, pending);
-    assert_eq!(shard.pending_timer_get(survivor), Some(timer));
+    check_assert_eq!(shard.command_queue.len(), 0);
+    check_assert_eq!(shard.drain_queued_commands()?, ShutdownDrain::default());
+    check_assert_eq!(queue.pending_profile_counts()?.journaled, pending);
+    check_assert_eq!(shard.pending_timer_get(survivor), Some(timer));
     check_rows(&shard, &journal, &queue, runs, written)
 }
 
@@ -114,13 +114,13 @@ fn check_rows(
     written: usize,
 ) -> Check {
     let held = queue.pending_events()?;
-    assert_eq!(
+    check_assert_eq!(
         held.iter().map(JournalEvent::run_id).collect::<Vec<_>>(),
         runs.get(written..).ok_or("excess rows")?
     );
     for (index, &run) in runs.iter().enumerate() {
-        assert_eq!(shard.pending_timer_get(run), None);
-        assert_eq!(
+        check_assert_eq!(shard.pending_timer_get(run), None);
+        check_assert_eq!(
             matches!(
                 journal.events_for_run(run)?.last(),
                 Some(JournalEvent::RunCancelled { .. })
@@ -130,7 +130,7 @@ fn check_rows(
     }
     queue.drain_all(journal)?;
     for &run in runs {
-        assert_eq!(
+        check_assert_eq!(
             journal
                 .events_for_run(run)?
                 .iter()
