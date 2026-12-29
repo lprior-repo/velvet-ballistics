@@ -40,7 +40,10 @@ fn limits(component: usize) -> TestResult<Limits> {
 
 // An internally consistent but semantically false cut must reach strong validation.
 fn rewrite_image(bytes: &mut [u8], f: &Fixture, fault: &str) -> TestResult {
-    let offset = 1 + postcard::to_allocvec(&f.expected)?.len() + 64;
+    let offset = postcard::to_allocvec(&f.expected)?
+        .len()
+        .checked_add(1 + 64)
+        .ok_or("cut offset overflow")?;
     if fault == "Boundary" {
         *bytes.get_mut(offset).ok_or("cut")? ^= 1;
     } else {
@@ -58,8 +61,11 @@ fn rewrite_image(bytes: &mut [u8], f: &Fixture, fault: &str) -> TestResult {
         *root = Some(SlotValue::List(ListId::new(0)));
         let replacement = postcard::to_allocvec(&frame)?;
         try_assert_eq!(replacement.len(), original.len())?;
+        let end = start
+            .checked_add(original.len())
+            .ok_or("frame end overflow")?;
         bytes
-            .get_mut(start..start + original.len())
+            .get_mut(start..end)
             .ok_or("frame bytes")?
             .copy_from_slice(&replacement);
     }

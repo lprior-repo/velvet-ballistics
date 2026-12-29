@@ -4,6 +4,7 @@ use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{CompiledWorkflow, RunId, RuntimePolicy, ValueStore, root_bundle::OwnedRootBundle};
 use vb_runtime::{journal::StorageRuntimeJournal, runtime::Runtime, shard::ShardConfig};
 use vb_storage::FjallJournal;
+use velvet_ballistics_workspace_tests::try_assert_eq;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -75,8 +76,7 @@ fn nested(depth: usize) -> String {
     let mut yaml = format!(
         "{HEAD}vars: {{xs: [3, 5]}}\nsteps:\n  - id: s0\n    set: {{output: v0, value: 'append($vars.xs, 1)'}}\n"
     );
-    for step in 1..depth {
-        let previous = step - 1;
+    for (previous, step) in (1..depth).enumerate() {
         yaml.push_str(&format!("  - id: s{step}\n    set: {{output: v{step}, value: 'append($vars.xs, $step.s{previous})'}}\n"));
     }
     yaml.push_str(PARK);
@@ -118,20 +118,20 @@ fn live_then_restart(yaml: &str, live: (u64, u64, usize)) -> TestResult {
         for _ in 0..40 {
             runtime.tick_all()?;
         }
-        assert_eq!(outcome(&runtime), live, "live");
+        try_assert_eq!(outcome(&runtime), live, "live")?;
         if live.0 == 1 {
             let healthy = RunId::new(9_002);
             activate(&journal, &mut runtime, healthy, &nested(3))?;
             runtime.tick_all()?;
-            assert_eq!(outcome(&runtime), (1, 0, 1), "another run is not affected");
+            try_assert_eq!(outcome(&runtime), (1, 0, 1), "another run is not affected")?;
         }
     }
     if live.2 == 1 {
         let journal = Arc::new(FjallJournal::open(dir.path(), None)?);
         let mut runtime = open(journal)?;
         runtime.recover_and_resume(run)?;
-        assert_eq!(runtime.tick_all().map(|_| ()), Ok(()));
-        assert_eq!(outcome(&runtime), (0, 0, 1), "after restart");
+        try_assert_eq!(runtime.tick_all().map(|_| ()), Ok(()))?;
+        try_assert_eq!(outcome(&runtime), (0, 0, 1), "after restart")?;
     }
     Ok(())
 }
