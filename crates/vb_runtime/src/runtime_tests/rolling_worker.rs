@@ -109,5 +109,63 @@ fn worker_round_robin_replays_rolling_turns() -> Check {
     }
     assert_eq!(turns, 21);
     assert_eq!((worker.oversized(), worker.failures()), (0, 0));
+    replay_rolling_pressure()?;
+    Ok(())
+}
+
+// A real 257-row gate prefix spans two slices. The other two runs have
+// distinct, smaller heads so a wrong pick is observable before the write.
+fn pressure_world() -> Check<(World, [RunId; 3])> {
+    let (mut live, runs) = rolling_world()?;
+    for (run, target) in runs.into_iter().zip([257, 12, 13]) {
+        let initial = live.db.events_for_run_full(run)?.len();
+        for _ in initial..target {
+            rolling_grow(&mut live, run)?;
+        }
+        assert_eq!(live.db.events_for_run_full(run)?.len(), target);
+    }
+    Ok((live, runs))
+}
+
+fn pressure_row(
+    worker: &mut CheckpointWorker,
+    live: &mut World,
+    runs: [RunId; 3],
+    turn: usize,
+) -> Check<String> {
+    let (action, count) = match timed(live.clock, || worker.turn(&live.runtime)) {
+        CheckpointTurn::Replayed(n) => ("Read", n),
+        CheckpointTurn::TooLarge => ("Oversize", 0),
+        CheckpointTurn::Idle => ("Idle", 0),
+        other => return Err(format!("unexpected turn {turn}: {other:?}").into()),
+    };
+    // First grow while the initial fence is held. A single new row must
+    // not trigger replay. Grow again after the first cooldown probe.
+    if matches!(turn, 1 | 9) {
+        rolling_grow(live, runs[0])?;
+    }
+    for run in runs {
+        assert!(live.db.checkpoints(run)?.is_empty());
+    }
+    assert_eq!(worker.failures(), 0);
+    let head = live.db.events_for_run_full(runs[0])?.len();
+    Ok(format!(
+        "{turn}|{action}|{count}|{}|{head}",
+        worker.oversized()
+    ))
+}
+
+fn replay_rolling_pressure() -> Check {
+    let (mut live, runs) = pressure_world()?;
+    let mut worker = CheckpointWorker::new(2, 1);
+    let rows = include_str!("rolling_pressure.rows");
+    assert_eq!(rows.lines().count(), 15);
+    for (index, expected) in rows.lines().enumerate() {
+        assert_eq!(
+            pressure_row(&mut worker, &mut live, runs, index + 1)?,
+            expected
+        );
+    }
+    assert_eq!((worker.oversized(), worker.failures()), (4, 0));
     Ok(())
 }
