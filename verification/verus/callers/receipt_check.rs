@@ -131,6 +131,12 @@ impl GateLedger {
 }
 
 fn authorize_record(existing: &OpenGate, record: &GateOutcomeRecord) -> Result<(), GateError> {
+    check_recorded_separation(
+        &existing.gate,
+        &existing.requester,
+        record.outcome,
+        record.approver.as_ref(),
+    )?;
     if record.outcome == GateOutcome::Escalated {
         // A timeout has no human decision. Bind it to this opening and its clock.
         if !record.matches_gate(&existing.gate) || record.opened_at_ms != existing.opened_at_ms {
@@ -155,12 +161,6 @@ fn apply_recovery_decision(
         return Err(GateError::InvalidRecord);
     }
     if let Some(existing) = open.get(&record.gate) {
-        check_recorded_separation(
-            &existing.gate,
-            &existing.requester,
-            record.outcome,
-            record.approver.as_ref(),
-        )?;
         authorize_record(existing, record)?;
         if let Some(receipt) = &record.receipt
             && !verify_receipt(receipt, &existing.gate)?
