@@ -134,3 +134,6 @@ fn resolved_pending_action_effect(
         _ => PendingActionEventEffect::Irrelevant,
     }
 }
+
+#[cfg(test)]
+mod effect_tests;
