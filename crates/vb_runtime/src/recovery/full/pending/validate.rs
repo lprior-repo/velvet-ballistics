@@ -1,6 +1,8 @@
+mod recovery_pending_layout;
+
+use recovery_pending_layout::Abi;
 use vb_core::action::{ActionTicket, action_ticket_has_valid_key};
 use vb_core::ids::{ActionId, RunId, SlotIdx, WorkflowDigest};
-use vb_core::workflow::NodeOutput;
 use vb_core::{CompiledNodeKind, CompiledWorkflow};
 use vb_storage::recovery::RecoveredPendingAction;
 
@@ -42,20 +44,17 @@ fn validate_pending_action_slots(
     output: SlotIdx,
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<()> {
-    let Some(node) = workflow.node(ticket.step) else {
-        return Err(cannot_resume_error("pending_actions"));
-    };
-    match node.kind {
-        CompiledNodeKind::Do {
-            action,
-            input: expected_input,
-        } if action == ticket.action
-            && expected_input == input
-            && node.output == NodeOutput::Slot(output) =>
-        {
-            Ok(())
-        }
-        _ => Err(cannot_resume_error("pending_actions")),
+    let layout = workflow.node(ticket.step).and_then(|node| match node.kind {
+        CompiledNodeKind::Do { action, input } => node
+            .output
+            .slot()
+            .map(|output| (action.get(), input.get(), output.get())),
+        _ => None,
+    });
+    if recovery_pending_layout::slots(layout, ticket.action.get(), input.get(), output.get()) {
+        Ok(())
+    } else {
+        Err(cannot_resume_error("pending_actions"))
     }
 }
 
@@ -64,16 +63,18 @@ pub(super) fn validate_pending_action_abi(
     found: WorkflowDigest,
     expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
 ) -> RuntimeResult<()> {
-    if found.as_bytes() == [0u8; 32] {
-        return Err(cannot_resume_error("action_abi_digests_missing"));
-    }
-    let Some(expected) = expected_action_abi_digest(action, expected_action_abi_digests) else {
-        return Err(cannot_resume_error("action_abi_digests_missing"));
+    let found_zero = found.as_bytes() == [0u8; 32];
+    let expected = if found_zero {
+        None
+    } else {
+        expected_action_abi_digest(action, expected_action_abi_digests)
+            .map(|pin| (pin.as_bytes() != [0u8; 32], pin == found))
     };
-    if expected.as_bytes() == [0u8; 32] || expected != found {
-        return Err(cannot_resume_error("action_abi_digest_mismatch"));
+    match recovery_pending_layout::abi(found_zero, expected) {
+        Abi::Missing => Err(cannot_resume_error("action_abi_digests_missing")),
+        Abi::Mismatch => Err(cannot_resume_error("action_abi_digest_mismatch")),
+        Abi::Match => Ok(()),
     }
-    Ok(())
 }
 
 fn expected_action_abi_digest(
@@ -92,3 +93,6 @@ pub(super) fn cannot_resume_error(reason: &'static str) -> RuntimeError {
         reason: String::from(reason),
     }
 }
+
+#[cfg(test)]
+mod layout_tests;
