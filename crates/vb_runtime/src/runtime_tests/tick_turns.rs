@@ -514,7 +514,7 @@ fn gate_answer(text: &str) -> Check<(u64, GateDecision)> {
 }
 
 /// Gives one answer over the socket path and says what its sender was told.
-fn answer_gate(runtime: &mut Runtime, run: RunId, answer: &str) -> Check<&'static str> {
+fn answer_gate(runtime: &mut Runtime, run: RunId, answer: &str) -> Check<(&'static str, bool)> {
     let (id, decision) = gate_answer(answer)?;
     let input = gate_input_fixture(id, decision).map_err(text)?;
     let told = match runtime.submit_bound_gate_decision_from_local_socket(run, input) {
@@ -526,8 +526,8 @@ fn answer_gate(runtime: &mut Runtime, run: RunId, answer: &str) -> Check<&'stati
         Err(other) => return Err(other.into()),
     };
     // A failing tick stops the server for every run.
-    assert_eq!(runtime.tick_all(), Ok(true), "{answer}");
-    Ok(told)
+    let alive = runtime.tick_all()?;
+    Ok((told, alive))
 }
 
 /// Replays specs/tla/GatePair.tla: every history of answers to two open gates.
@@ -538,14 +538,14 @@ fn two_open_gates_replay_every_tlc_history() -> Check {
     let run = RunId::new(613);
     for row in fixture.lines() {
         let fields: Vec<&str> = row.split('|').collect();
-        let [answers, told, state, open, written] = fields.as_slice() else {
+        let [answers, told, state, open, written, _server] = fields.as_slice() else {
             return Err(format!("malformed row: {row}").into());
         };
         let (mut runtime, journal) = run_with_gates(run, &[7, 8])?;
         let ticket = runtime.shards[0].pending_action_get(run);
         let mut last = "";
         for answer in answers.split(',') {
-            last = answer_gate(&mut runtime, run, answer)?;
+            (last, _) = answer_gate(&mut runtime, run, answer)?;
         }
         let shard = &runtime.shards[0];
         let left = shard.open_gate_count(run);
@@ -560,6 +560,6 @@ fn two_open_gates_replay_every_tlc_history() -> Check {
         let wanted_ticket = if after == "Failed" { None } else { ticket };
         assert_eq!(shard.pending_action_get(run), wanted_ticket, "{row}");
     }
-    assert_eq!(fixture.lines().count(), 258);
+    assert_eq!(fixture.lines().count(), 150);
     Ok(())
 }

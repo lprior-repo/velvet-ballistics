@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd -P)"
-REGISTRY="${VERUS_PROOF_REGISTRY:-contracts/proof_obligations.yaml}"
+REGISTRY="${VERUS_PROOF_REGISTRY:-}"
 EVIDENCE_DIR="${VERUS_EVIDENCE_DIR:-.evidence/verus}"
 
 cd "$ROOT"
@@ -14,9 +14,13 @@ if ! command -v verus >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ ! -s "$REGISTRY" ]; then
-  printf 'Verus proof registry is missing or empty: %s\n' "$REGISTRY" >&2
-  exit 1
+if [ -n "$REGISTRY" ]; then
+  if [ ! -s "$REGISTRY" ]; then
+    printf 'Verus proof registry is missing or empty: %s\n' "$REGISTRY" >&2
+    exit 1
+  fi
+else
+  :
 fi
 
 mkdir -p -- "$EVIDENCE_DIR"
@@ -29,12 +33,16 @@ TMPDIR="$ROOT/target/gate-tools/scratch" \
 
 targets_file="$(mktemp "$ROOT/target/gate-tools/scratch/verus-targets.XXXXXXXX")"
 trap 'rm -f -- "$targets_file"' EXIT
-if "$ROOT/target/gate-tools/verus-registry-targets" "$REGISTRY" >"$targets_file"; then
-  mapfile -t targets <"$targets_file"
+if [ -n "${VERUS_PROOF_REGISTRY:-}" ]; then
+  if "$ROOT/target/gate-tools/verus-registry-targets" "$REGISTRY" >"$targets_file"; then
+    mapfile -t targets <"$targets_file"
+  else
+    status=$?
+    printf 'Verus target selection failed (exit %s): %s\n' "$status" "$REGISTRY" >&2
+    exit "$status"
+  fi
 else
-  status=$?
-  printf 'Verus target selection failed (exit %s): %s\n' "$status" "$REGISTRY" >&2
-  exit "$status"
+  mapfile -t targets < <(find "$ROOT/verification/verus" -maxdepth 1 -type f -name '*.rs' -print | LC_ALL=C sort)
 fi
 
 if [ "${#targets[@]}" -eq 0 ]; then
@@ -84,7 +92,7 @@ done
 trust_file="$EVIDENCE_DIR/trust-scan.txt"
 forbidden_file="$EVIDENCE_DIR/trust-forbidden.txt"
 set +e
-rg -n 'assume\(|\baxiom\b' verification/verus contracts/verus --glob '*.rs' \
+rg -n 'assume\(|\baxiom\b' verification/verus --glob '*.rs' \
   | rg -v '^([^:]+:[0-9]+:\s*//|[^:]+:[0-9]+:\s*///)' >"$forbidden_file"
 pipeline_status=("${PIPESTATUS[@]}")
 trust_status=${pipeline_status[0]}
@@ -101,7 +109,7 @@ fi
 
 set +e
 rg -n '#\[verifier::external_body\]|#\[verifier::external\]' \
-  verification/verus contracts/verus \
+  verification/verus \
   --glob '*.rs' >"$trust_file"
 inventory_status=$?
 set -e

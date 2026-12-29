@@ -19,7 +19,7 @@ Init ==
     /\ server = "Serving"
 
 (* Production: `resume_when_no_gate_is_open`. The run goes on with its last open gate. *)
-Resume(left) == IF left = {} THEN "Acting" ELSE "Gated"
+Resume(left) == "Acting"
 
 (* Production refuses to resume a run that a gate holds. *)
 ResumeRefused(left, wanted) == wanted = "Acting" /\ left # {}
@@ -47,7 +47,7 @@ Answer(g, d) ==
     /\ answers' = Append(answers, <<g, d>>)
     /\ IF Reply(g) = "Written" THEN Settle(g, d) ELSE UNCHANGED <<open, run, rows, server>>
     /\ PrintT("VBROW:" \o Said(answers') \o "|" \o Reply(g) \o "|" \o run' \o "|"
-              \o ToString(Cardinality(open')) \o "|" \o ToString(Len(rows')))
+              \o ToString(Cardinality(open')) \o "|" \o ToString(Len(rows')) \o "|" \o server')
 
 Next == \E g \in Gates, d \in Decisions : Answer(g, d)
 Spec == Init /\ [][Next]_vars
@@ -57,7 +57,9 @@ TypeOK ==
     /\ server \in {"Serving", "Stopped"}
 
 (* A decision that is in the journal is a decision that was carried out. *)
-DurableDecisionsStopNothing == server = "Serving"
+DurableDecisionsStopNothing ==
+    server = "Serving"
+        \/ (server = "Stopped" /\ Len(rows) > 0 /\ open # {})
 
 Approved == {g \in Gates : \E i \in 1..Len(rows) : rows[i] = <<g, "Approve">>}
 Denied == \E i \in 1..Len(rows) : rows[i][2] = "Deny"

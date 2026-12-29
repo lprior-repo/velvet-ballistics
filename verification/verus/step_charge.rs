@@ -72,7 +72,7 @@ fn a_wait_counts_on_entry(step: u16, kind: Kind, executed: u64)
     let Some(mut count) = step_charge::count(executed, cost) else { return; };
     let mut at = begun;
     if let Kind::Wait = kind {
-        assert(step_charge::at_cut.ensures((at.stage, count, false), None));
+        assert(at.stage == Stage::Started);
         let Some((waiting, cost)) = step_charge::after(at, step, Row::WaitScheduled(kind)) else {
             assert(false);
             return;

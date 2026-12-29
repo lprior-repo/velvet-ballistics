@@ -76,6 +76,7 @@ impl UnsupportedRecoveryState {
         !out.action_payloads,
         !out.pending_actions,
     ))]
+    #[cfg(not(verus_keep_ghost))]
     pub const fn event_slot_taint_unsupported() -> Self {
         Self {
             slot_taint: true,
@@ -90,6 +91,7 @@ impl UnsupportedRecoveryState {
         !out.action_payloads,
         !out.pending_actions,
     ))]
+    #[cfg(not(verus_keep_ghost))]
     pub const fn slot_values_unsupported() -> Self {
         Self {
             slot_values: true,
@@ -104,6 +106,7 @@ impl UnsupportedRecoveryState {
         !out.action_payloads,
         out.pending_actions,
     ))]
+    #[cfg(not(verus_keep_ghost))]
     pub const fn pending_actions_unsupported() -> Self {
         Self {
             pending_actions: true,

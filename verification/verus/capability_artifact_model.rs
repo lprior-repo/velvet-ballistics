@@ -26,6 +26,8 @@ pub fn admit_run(
 ) -> (admitted: bool)
     requires
         required.subset_of(granted),
+        required.finite(),
+        granted.finite(),
         required.len() == required_count,
         granted.len() == granted_count,
     ensures
@@ -37,6 +39,8 @@ pub fn admit_run(
 {
     proof {
         if required.len() == granted.len() {
+            assert(required.subset_of(granted));
+            assert(required.len() == granted.len());
             vstd::set_lib::lemma_subset_equality(required, granted);
         }
     }

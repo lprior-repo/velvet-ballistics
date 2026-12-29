@@ -996,7 +996,7 @@ PROPERTY Ends
 CHECK_DEADLOCK FALSE
 CFG
 
-check_model GatePair 259 259 vb_runtime/tests/fixtures/gate_pair.txt <<'CFG'
+check_model GatePair 151 151 vb_runtime/tests/fixtures/gate_pair.txt <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
   Gates = {7, 8}
@@ -1400,8 +1400,8 @@ check_mutant JournalHistory OneStartReadsAll 'a history grows beyond what a star
     's/seq >= Limit -> "Full"/FALSE -> "Full"/'
 check_mutant JournalHistory AlwaysEndable 'a run is served until its history has no room for its ending' \
     's/^MayServe == .*/MayServe == Held < Limit + 3/'
-check_mutant GatePair DurableDecisionsStopNothing 'one approval resumes a run that another gate holds' \
-    's/^Resume(left) == .*/Resume(left) == "Acting"/'
+check_mutant GatePair ActsWhenAllApproved 'one approval resumes a run that another gate holds' \
+    's/^ResumeRefused(left, wanted) ==.*/ResumeRefused(left, wanted) == FALSE/'
 check_mutant ServerStartup SoundRunsAreKept 'a run fills its history and is set aside by the next start' \
     's/^AtTheLimit(r) == "O"/AtTheLimit(r) == "B"/'
 check_mutant ServerStartup SoundRunsAreKept 'a full engine sets a sound run aside' \

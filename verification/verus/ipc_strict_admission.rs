@@ -27,10 +27,10 @@ exec fn first_refusal(
     workflow: bool,
 ) -> (out: Result<(), Mismatch>)
     ensures
-        !run ==> out == Err(Mismatch::Run),
-        run && !policy ==> out == Err(Mismatch::Policy),
-        run && policy && !artifact ==> out == Err(Mismatch::Artifact),
-        run && policy && artifact && (!source || !workflow) ==> out == Err(Mismatch::Workflow),
+        !run ==> out == Err::<(), Mismatch>(Mismatch::Run),
+        run && !policy ==> out == Err::<(), Mismatch>(Mismatch::Policy),
+        run && policy && !artifact ==> out == Err::<(), Mismatch>(Mismatch::Artifact),
+        run && policy && artifact && (!source || !workflow) ==> out == Err::<(), Mismatch>(Mismatch::Workflow),
 {
     identity::validate(run, policy, artifact, source, workflow)
 }

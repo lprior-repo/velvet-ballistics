@@ -10,11 +10,11 @@ pub(super) enum Mismatch {
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    (out == Ok(())) == (run && policy && artifact && source && workflow),
-    (out == Err(Mismatch::Run)) == !run,
-    (out == Err(Mismatch::Policy)) == (run && !policy),
-    (out == Err(Mismatch::Artifact)) == (run && policy && !artifact),
-    (out == Err(Mismatch::Workflow)) == (run && policy && artifact && !(source && workflow)),
+    (out == Ok::<(), Mismatch>(())) == (run && policy && artifact && source && workflow),
+    (out == Err::<(), Mismatch>(Mismatch::Run)) == !run,
+    (out == Err::<(), Mismatch>(Mismatch::Policy)) == (run && !policy),
+    (out == Err::<(), Mismatch>(Mismatch::Artifact)) == (run && policy && !artifact),
+    (out == Err::<(), Mismatch>(Mismatch::Workflow)) == (run && policy && artifact && !(source && workflow)),
 ))]
 pub(super) fn validate(
     run: bool,

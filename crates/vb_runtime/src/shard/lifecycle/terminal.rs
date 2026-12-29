@@ -36,7 +36,7 @@ pub(super) fn decide(live: bool, retained: bool) -> Decision {
         Some((owned, abandoned)) => if owned {
             out == Batch::Pair(abandoned, terminal)
         } else {
-            out == Batch::Foreign
+            out == Batch::<E>::Foreign
         },
     },
 ))]

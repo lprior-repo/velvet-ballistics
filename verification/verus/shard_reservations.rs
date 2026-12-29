@@ -29,7 +29,7 @@ exec fn reserve(current: u64, requested: u64, limit: u64) -> (out: (bool, u64))
 // prior usage. A refusal requires no debit, even for overflowing requests.
 exec fn reserve_and_release(current: u64, requested: u64, limit: u64) -> (out: Result<u64, ()>)
     ensures
-        out == Ok(current),
+        out == Ok::<u64, ()>(current),
 {
     let (accepted, total) = reserve(current, requested, limit);
     if accepted {

@@ -4,7 +4,8 @@
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
+#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq))]
 #[non_exhaustive]
 pub enum LifecycleState {
     Pending,
@@ -15,7 +16,8 @@ pub enum LifecycleState {
     Failed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
+#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq))]
 #[non_exhaustive]
 pub enum LifecycleCommand {
     Cancel,
