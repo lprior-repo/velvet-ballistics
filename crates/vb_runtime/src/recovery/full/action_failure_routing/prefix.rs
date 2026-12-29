@@ -101,10 +101,17 @@ impl<'a> FailedActionPrefix<'a> {
         output: SlotIdx,
     ) -> bool {
         workflow.node(self.step).is_some_and(|node| {
-            matches!(node.kind, CompiledNodeKind::Do { input: expected, .. } if expected == input)
-                && node.output.slot() == Some(output)
-                && ticket.action == self.action
-                && ticket.attempt == self.attempt
+            let expected = match node.kind {
+                CompiledNodeKind::Do { input, .. } => Some(input.get()),
+                _ => None,
+            };
+            super::recovery_handler_prefix::ticket_fits(
+                (expected, node.output.slot().map(SlotIdx::get)),
+                input.get(),
+                output.get(),
+                (ticket.action.get(), ticket.attempt),
+                (self.action.get(), self.attempt),
+            )
         })
     }
 }
