@@ -2,6 +2,7 @@
 
 mod ask_authority;
 mod await_deadline;
+mod awaiting_kernel;
 pub(crate) mod boundary_kernel;
 pub mod completion_watermark;
 pub mod contract_validation;
@@ -14,14 +15,18 @@ mod fencing_kernel;
 mod fixed_timers;
 pub(crate) mod generation_floor;
 pub(crate) mod generation_range;
+mod handle_missing_budget_kernel;
+mod has_live_suspension_kernel;
 pub mod helpers;
 pub(crate) mod history_room;
 pub mod impl_;
 mod issued;
 pub(crate) mod journal_ledger;
 pub mod lifecycle;
+mod open_gate_for_kernel;
 pub(crate) mod queue_depth;
 mod resume_decision;
+mod validate_run_exists_kernel;
 #[cfg(kani)]
 pub(crate) use resume_decision::{ResumeDecision, resume_decision};
 pub(crate) mod run_failure;

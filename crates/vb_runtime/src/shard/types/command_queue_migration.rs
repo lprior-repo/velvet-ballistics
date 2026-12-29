@@ -56,7 +56,7 @@ impl ShardCommandQueue {
     }
 
     pub(crate) fn require_unfenced(&self) -> RuntimeResult<()> {
-        if self.migration.fenced {
+        if !crate::shard::awaiting_kernel::require_unfenced(self.migration.fenced) {
             return Err(migration_invariant("migration_queue_fenced"));
         }
         Ok(())

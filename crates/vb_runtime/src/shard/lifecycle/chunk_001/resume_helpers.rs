@@ -26,7 +26,9 @@ impl Shard {
     }
 
     fn validate_run_exists(&self, run: RunId) -> Result<(), ResumeError> {
-        if !self.run_state_contains(run) {
+        if !crate::shard::validate_run_exists_kernel::validate_run_exists(
+            self.run_state_contains(run),
+        ) {
             return Err(ResumeError::RunIdNotFound { run_id: run });
         }
         Ok(())
@@ -40,7 +42,10 @@ impl Shard {
     /// and replace its authority. A pending action is different: its drive returns the
     /// same ticket, so a resume is recorded and changes nothing else.
     fn has_live_suspension(&self, run: RunId) -> bool {
-        self.pending_timer_get(run).is_some() || self.current_pending_ask_ticket(run).is_some()
+        crate::shard::has_live_suspension_kernel::has_live_suspension(
+            self.pending_timer_get(run).is_some(),
+            self.current_pending_ask_ticket(run).is_some(),
+        )
     }
 
     /// Read-only compat check that a resume of a live suspension must pass,
