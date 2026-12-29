@@ -340,7 +340,9 @@ impl Replayed {
                 }
                 self.tick(writes_before_crash(after) != usize::MAX)
             }
-            _ if letter.starts_with('V') => self.recover(letter),
+            _ if letter.starts_with('V') => {
+                self.recover(letter, path.get(..index).ok_or("index")?.contains(&"R"))
+            }
             _ => self.dispatched(letter),
         }
     }
@@ -400,11 +402,14 @@ impl Replayed {
     }
 
     /// `V2@3+` recovers step 2 of attempt 3 with its action pending.
-    fn recover(&mut self, letter: &str) -> TestResult {
+    fn recover(&mut self, letter: &str, retried: bool) -> TestResult {
         let live = self.live.clone();
         let process = self.process()?;
-        let RuntimeRecoveryProduct::Resumable(product) = process.runtime.recover_product(RUN)?
-        else {
+        let full = process.runtime.recover_product(RUN)?;
+        if retried {
+            retry_image::compare(process, &full)?;
+        }
+        let RuntimeRecoveryProduct::Resumable(product) = full else {
             return Err("the run is not resumable".into());
         };
         let pending = product.pending_action_ticket();
@@ -494,3 +499,6 @@ fn every_modelled_history_recovers_the_state_the_live_run_held() -> TestResult {
 
 #[path = "durable_retry_attempt_resume/mixed_ticket.rs"]
 mod mixed_ticket;
+
+#[path = "durable_retry_attempt_resume/retry_image.rs"]
+mod retry_image;
