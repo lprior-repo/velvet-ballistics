@@ -8,3 +8,5 @@ mod guards;
 mod nested_charge;
 #[path = "repeat_retry_handler/recovery.rs"]
 mod recovery;
+#[path = "repeat_retry_handler/immediate.rs"]
+mod immediate;
