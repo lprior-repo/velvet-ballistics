@@ -31,7 +31,7 @@ pub mod schema_support;
 #[cfg(kani)]
 pub mod verification;
 
-#[cfg(kani)]
+#[cfg(any(test, kani))]
 #[path = "verification/kani/validation/mod.rs"]
 pub mod kani;
 

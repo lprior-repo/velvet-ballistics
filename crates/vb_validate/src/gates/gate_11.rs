@@ -1,11 +1,10 @@
 #![forbid(unsafe_code)]
 
 use super::gate_11_spans::{
-    check_loop_span, check_next_step_in_range, check_step_in_range, check_together_span,
-    has_prior_matching_start, is_collect_start_done, is_foreach_start_done,
-    is_matching_collect_start, is_matching_for_each_start, is_matching_reduce_start,
-    is_matching_repeat_start, is_reduce_start_done, is_repeat_start_done, require_pairing,
-    step_in_loop_body,
+    check_next_step_in_range, check_start_span, check_step_in_range, has_prior_matching_start,
+    is_collect_start_done, is_foreach_start_done, is_matching_collect_start,
+    is_matching_for_each_start, is_matching_reduce_start, is_matching_repeat_start,
+    is_reduce_start_done, is_repeat_start_done, require_pairing, step_in_loop_body,
 };
 use crate::ValidationResult;
 use vb_core::ids::StepIdx;
@@ -25,37 +24,23 @@ pub fn validate_gate_11_loop_body_graph(parts: &WorkflowParts) -> ValidationResu
             check_step_in_range(on_error, node_count, index, "on_error")?;
         }
         match &node.kind {
-            CompiledNodeKind::ForEachStart { body, done, .. } => {
-                check_step_in_range(*body, node_count, index, "for_each body")?;
-                check_step_in_range(*done, node_count, index, "for_each done")?;
-                check_loop_span(index, *body, *done, node_count)?;
+            CompiledNodeKind::ForEachStart { .. }
+            | CompiledNodeKind::TogetherStart { .. }
+            | CompiledNodeKind::CollectStart { .. }
+            | CompiledNodeKind::ReduceStart { .. }
+            | CompiledNodeKind::RepeatStart { .. } => {
+                check_start_span(index, &node.kind, node_count)
+                    .map_err(|error| error.diagnostic(index, node_count))?
             }
             CompiledNodeKind::ForEachNext { body, done, .. } => {
                 check_step_in_range(*body, node_count, index, "for_each_next body")?;
                 check_step_in_range(*done, node_count, index, "for_each_next done")?;
-            }
-            CompiledNodeKind::TogetherStart { branches, join } => {
-                for (branch_index, branch) in branches.iter().enumerate() {
-                    check_step_in_range(
-                        *branch,
-                        node_count,
-                        index,
-                        &format!("together branch {branch_index}"),
-                    )?;
-                }
-                check_step_in_range(*join, node_count, index, "together join")?;
-                check_together_span(index, branches, *join, node_count)?;
             }
             CompiledNodeKind::TogetherBranch { entry, join, .. } => {
                 check_step_in_range(*entry, node_count, index, "together_branch entry")?;
                 check_step_in_range(*join, node_count, index, "together_branch join")?;
             }
             CompiledNodeKind::TogetherJoin { .. } => {}
-            CompiledNodeKind::CollectStart { body, done, .. } => {
-                check_step_in_range(*body, node_count, index, "collect body")?;
-                check_step_in_range(*done, node_count, index, "collect done")?;
-                check_loop_span(index, *body, *done, node_count)?;
-            }
             CompiledNodeKind::CollectPage { body, done, .. } => {
                 check_step_in_range(*body, node_count, index, "collect_page body")?;
                 check_step_in_range(*done, node_count, index, "collect_page done")?;
@@ -64,19 +49,9 @@ pub fn validate_gate_11_loop_body_graph(parts: &WorkflowParts) -> ValidationResu
                 check_step_in_range(*body, node_count, index, "collect_next body")?;
                 check_step_in_range(*done, node_count, index, "collect_next done")?;
             }
-            CompiledNodeKind::ReduceStart { body, done, .. } => {
-                check_step_in_range(*body, node_count, index, "reduce body")?;
-                check_step_in_range(*done, node_count, index, "reduce done")?;
-                check_loop_span(index, *body, *done, node_count)?;
-            }
             CompiledNodeKind::ReduceNext { body, done, .. } => {
                 check_step_in_range(*body, node_count, index, "reduce_next body")?;
                 check_step_in_range(*done, node_count, index, "reduce_next done")?;
-            }
-            CompiledNodeKind::RepeatStart { body, done, .. } => {
-                check_step_in_range(*body, node_count, index, "repeat body")?;
-                check_step_in_range(*done, node_count, index, "repeat done")?;
-                check_loop_span(index, *body, *done, node_count)?;
             }
             CompiledNodeKind::RepeatAttempt { body, done, .. } => {
                 check_step_in_range(*body, node_count, index, "repeat_attempt body")?;

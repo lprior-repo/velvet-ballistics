@@ -169,3 +169,65 @@ fn kani_gate_15_nd_nodes_separated() {
     }
     std::mem::forget(parts);
 }
+
+use vb_core::workflow::{SlotFlowError, SlotFlowFailure};
+
+#[kani::proof]
+// The upstream solver owns writer compatibility. Exercise both reports
+// with arbitrary step and slot IDs, including the original slot zero.
+#[kani::unwind(4)]
+fn decision_gate_14_conflicting_writer_slot() {
+    let compatible: bool = kani::any();
+    let slot: SlotIdx = kani::any();
+    let flow = if compatible {
+        Ok(())
+    } else {
+        Err(SlotFlowError {
+            step: kani::any(),
+            slot: Some(slot),
+            reason: SlotFlowFailure::ConflictingConstantWrites,
+        })
+    };
+    let result = crate::gates::gate_14::map_slot_flow(flow);
+    if compatible {
+        assert!(result.is_ok());
+    } else {
+        assert_eq!(
+            result,
+            Err(ValidationError::SlotTypeInconsistency {
+                slot: slot.as_usize()
+            })
+        );
+    }
+}
+
+#[kani::proof]
+fn decision_gate_15_resume_order() {
+    // Gate 15 checks resume edges, not adjacency. A suspension at index
+    // one permits backward, self, valid forward and out-of-range targets.
+    let resume: StepIdx = kani::any();
+    let suspension = node(
+        StepIdx::new(1),
+        Kind::Do {
+            action: ActionId::new(0),
+            input: SlotIdx::ZERO,
+        },
+        None,
+        Some(resume),
+    );
+    let result = crate::gate_15_resume::check_resume_target(1, &suspension, 3);
+    if resume.get() == 2 {
+        assert!(result.is_ok());
+    } else {
+        assert!(matches!(
+            result,
+            Err(
+                crate::gate_15_resume::ResumeError::NodeKindConstraintViolation {
+                    node_index: 1,
+                    ..
+                }
+            )
+        ));
+    }
+    std::mem::forget(suspension);
+}

@@ -80,8 +80,7 @@ pub fn validate_workflow_schema(doc: &WorkflowDoc) -> ValidationResult<()> {
     validate_duplicate_fields(doc)?;
     validate_required_fields(doc)?;
     validate_unknown_fields(doc)?;
-    validate_version(doc)?;
-    validate_trigger(doc)?;
+    validate_header(doc.get_string("version"), doc.get_mapping("when"))?;
     validate_ids(doc)?;
     validate_step_fields(doc)?;
     Ok(())
@@ -110,7 +109,19 @@ fn validate_no_duplicate_names(fields: &[(String, FieldValue)]) -> ValidationRes
 }
 
 pub fn validate_version(doc: &WorkflowDoc) -> ValidationResult<()> {
-    match doc.get_string("version") {
+    validate_version_token(doc.get_string("version"))
+}
+
+pub(crate) fn validate_header(
+    version: Option<&str>,
+    trigger: Option<&[(String, FieldValue)]>,
+) -> ValidationResult<()> {
+    validate_version_token(version)?;
+    trigger::validate_mapping(trigger)
+}
+
+fn validate_version_token(token: Option<&str>) -> ValidationResult<()> {
+    match token {
         Some(version) if version == CANONICAL_VERSION => Ok(()),
         Some(version) => Err(ValidationError::InvalidVersion {
             version: version.to_owned(),

@@ -62,3 +62,35 @@ fn kani_pipeline_composition_soundness() {
     }
     std::mem::forget(parts);
 }
+
+#[kani::proof]
+fn sentinel_precedes_invalid_entry() {
+    use crate::shared::Gate;
+    let pipeline = ValidationPipeline::default();
+    let contract = contract();
+    let action = contract.id;
+    let sentinel = action.get() == u16::MAX;
+    let entry: StepIdx = kani::any();
+    // Project the varying Do and entry checks of the native three-node fixture.
+    let result = pipeline.compose(Some(std::slice::from_ref(&contract)), |gate| match gate {
+        Gate::NodeKind => crate::gates::gate_10::values::check_action_id(1, action),
+        Gate::LoopGraph => crate::gates::gate_11_spans::check_step_in_range(entry, 3, 0, "entry"),
+        _ => Ok(()),
+    });
+    if result.is_ok() {
+        assert!(
+            entry.as_usize() < 3,
+            "entry must be valid when validation passes"
+        );
+    }
+    if sentinel {
+        assert!(matches!(
+            result,
+            Err(crate::ValidationError::NodeKindConstraintViolation { node_index: 1, .. })
+        ));
+    } else if entry.as_usize() < 3 {
+        assert!(result.is_ok());
+    } else {
+        assert!(matches!(result, Err(crate::ValidationError::LoopBodyStepOutOfRange { .. })));
+    }
+}

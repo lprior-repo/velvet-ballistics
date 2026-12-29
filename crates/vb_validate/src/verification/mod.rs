@@ -41,3 +41,18 @@ mod gate_12_14_15;
 
 #[cfg(kani)]
 mod pipeline;
+
+#[cfg(kani)]
+mod decision_gate_09_slots;
+
+#[cfg(kani)]
+mod decision_gate_10_node;
+
+#[cfg(kani)]
+mod decision_gate_11_loop;
+
+#[cfg(kani)]
+mod decision_kani_capability;
+
+#[cfg(kani)]
+mod borrowed_paths;

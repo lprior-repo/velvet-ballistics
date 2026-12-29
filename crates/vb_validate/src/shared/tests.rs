@@ -87,3 +87,92 @@ fn pipeline_short_circuits_on_first_error() {
         Err(ValidationError::SlotReferenceOutOfRange { .. })
     ));
 }
+
+#[test]
+fn contracted_pipeline_preserves_error_precedence() {
+    for action in [0, 1, u16::MAX - 1, u16::MAX] {
+        for entry in [0, 1, 2, 3, u16::MAX] {
+            for value in [false, true] {
+                check_contracted_pipeline(action, entry, value);
+            }
+        }
+    }
+}
+
+fn check_contracted_pipeline(action: u16, entry: u16, value: bool) {
+    use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
+    use vb_core::ids::{ActionId, ConstIdx};
+    use vb_core::value::ConstValue;
+    use vb_core::workflow::{CompiledNodeKind as Kind, node};
+    let contract = ActionContract {
+        id: ActionId::new(action),
+        name: ActionName::from_static_infallible("test-action"),
+        input_slot_count: 1,
+        output_slot_count: 1,
+        max_input_bytes: 1024,
+        max_output_bytes: 1024,
+        timeout_ms: 5000,
+        idempotency: Idempotency::DeterministicPure,
+        side_effect: SideEffect::None,
+        retry_safety: RetrySafety::Safe,
+        required_capabilities: Box::new([]),
+    };
+    // Gate 10 rejects the reserved Do action ID even when the contract matches.
+    let sentinel = contract.id.get() == u16::MAX;
+    let mut parts = make_parts(Vec::new(), 2);
+    parts.entry = StepIdx::new(entry);
+    parts.resource_contract.max_expr_stack = 1;
+    parts.constants = Box::new([ConstValue::Bool(value)]);
+    parts.nodes = Box::new([
+        node(
+            StepIdx::ZERO,
+            Kind::SetConst {
+                value: ConstIdx::new(0),
+            },
+            Some(SlotIdx::ZERO),
+            Some(StepIdx::new(1)),
+        ),
+        node(
+            StepIdx::new(1),
+            Kind::Do {
+                action: contract.id,
+                input: SlotIdx::ZERO,
+            },
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(2)),
+        ),
+        node(
+            StepIdx::new(2),
+            Kind::Finish {
+                result: SlotIdx::new(1),
+            },
+            None,
+            None,
+        ),
+    ]);
+    let result = ValidationPipeline::default().validate_with_contracts(&parts, &[contract]);
+    if result.is_ok() {
+        assert!(
+            parts.entry.as_usize() < parts.nodes.len(),
+            "entry must be valid when validation passes"
+        );
+    }
+    if sentinel {
+        assert!(matches!(
+            result,
+            Err(crate::ValidationError::NodeKindConstraintViolation { node_index: 1, .. })
+        ));
+    } else if entry >= 3 {
+        assert_eq!(
+            result,
+            Err(crate::ValidationError::LoopBodyStepOutOfRange {
+                step: usize::from(entry),
+                node_count: 3,
+                source_node: 0,
+                label: "entry".to_owned(),
+            })
+        );
+    } else if parts.entry == StepIdx::ZERO {
+        assert!(result.is_ok());
+    }
+}
