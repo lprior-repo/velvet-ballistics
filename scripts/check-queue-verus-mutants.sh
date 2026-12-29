@@ -754,6 +754,12 @@ kernel_mutant ask_reply vb_runtime/src/shard/helpers/ask_reply.rs \
     'if reply.secret && !room.secrets {' 'if reply.secret && room.secrets {' 'a secret answer goes where no secret may'
 kernel_mutant completion_view vb_runtime/src/runtime/completion_observation/shown.rs \
     'Some(false) => Shown::Restricted' 'Some(false) => Shown::Value' 'a watcher sees a secret result'
+kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
+    'seq < first' 'seq <= first' 'exclude the first retained row'
+kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
+    'seq > last' 'false' 'accept a row beyond the seed'
+kernel_mutant boundary_range vb_runtime/src/recovery/full/boundary_range.rs \
+    'None => prior,' 'None => false,' 'erase an earlier refusal without evidence'
 kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
     'legacy.saturating_add(bound)' 'legacy.saturating_add(0)' 'bound gates spend no slots'
 kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
@@ -770,6 +776,7 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+caller_mutant vb_runtime/src/recovery/full.rs 'state.pending_asks, ask, first, last' 'state.pending_asks, timer, first, last' mark_pending_action_range 'use timer evidence for an ask'
 caller_mutant vb_runtime/src/shard/lifecycle/recovery_store.rs 'checkpoint.is_some(), is_retry' 'checkpoint.is_some(), false' restore 'ignore retry hydration conflict'
 caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'shard.bound_open_gates.len(),' '0,' new 'ignore occupied bound gates'
 caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'self.ids.contains(&gate.id),' 'false,' validate 'ignore duplicate in recovery batch'

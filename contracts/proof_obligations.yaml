@@ -1914,6 +1914,11 @@ verus_registry:
     verus: verification/verus/gate_preflight.rs
     production: crates/vb_runtime/src/shard/lifecycle/gate_preflight.rs
 
+  - id: PO-VERUS-191
+    description: "A recovered action, ask or waiting timer outside the inclusive seed sequence range adds a refusal, and range checking never clears a prior refusal"
+    verus: verification/verus/boundary_range.rs
+    production: crates/vb_runtime/src/recovery/full/boundary_range.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
