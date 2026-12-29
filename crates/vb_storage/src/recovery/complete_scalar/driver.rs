@@ -285,3 +285,7 @@ fn validate_terminal_receipt(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "driver/scalar_ending_tests.rs"]
+mod scalar_ending_tests;
