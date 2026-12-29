@@ -285,6 +285,7 @@ fn auto_recovery_restores_zero_delay_retry_ticket_after_step_restart()
     };
 
     drop(live);
+    drop(journal);
     let reopened = Arc::new(FjallJournal::open(&path, None)?);
     let shared = StorageRuntimeJournal::shared_journaled(reopened);
     let recovered = Runtime::new(
