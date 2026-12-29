@@ -26,6 +26,29 @@ mod tla;
 
 use tla::{parse_action_bindings, require_next_action};
 
+// A model can contain both the normal operation and its recovery or abandonment.
+// Keep one v1 ID per source, but do not attribute those paths to the normal edge.
+fn source_action<'a>(binding: &Binding, default: &'a str) -> &'a str {
+    match (binding.model.as_str(), binding.source_id.as_str()) {
+        (
+            "RunImage",
+            "vb_runtime/recovery/image.rs::head" | "vb_runtime/recovery/image.rs::take",
+        ) => "Load",
+        ("DelayedRetry", "vb_runtime/shard/fencing.rs::FencingTokens::reserve_failed")
+        | (
+            "DelayedRetry",
+            "vb_runtime/shard/lifecycle/retry_delay_recovery.rs::Shard::recovered_retry_timer"
+            | "vb_runtime/shard/lifecycle/retry_delay_recovery.rs::Shard::publish_failed_ticket"
+            | "vb_runtime/shard/lifecycle/retry_delay_recovery.rs::Shard::restore_retry_boundary_frame",
+        ) => "Crash",
+        (
+            "CarrierLoan",
+            "vb_storage/continuation_carrier/budget.rs::ComponentAllowance < '_ >::drop",
+        ) => "Abandon",
+        _ => default,
+    }
+}
+
 fn registry(
     root: &Path,
     production: &[Binding],
@@ -40,12 +63,13 @@ fn registry(
             )
         })?;
         require_next_action(root, &binding.model, action)?;
+        let action = source_action(binding, action);
         entries.push(Entry {
             id: stable_id(&binding.source_id),
             source_id: binding.source_id.clone(),
             census_key: binding.census_key.clone(),
             model: binding.model.clone(),
-            action: action.clone(),
+            action: action.to_owned(),
             verification: binding.verification.clone(),
         });
     }
@@ -125,7 +149,11 @@ fn validate(
                 entry.id, entry.census_key, binding.census_key
             ));
         }
-        if actions.get(&entry.model) != Some(&entry.action) {
+        if actions
+            .get(&entry.model)
+            .map(|default| source_action(binding, default))
+            != Some(entry.action.as_str())
+        {
             return Err(format!(
                 "transition {} binds missing TLA+ action {}.{}",
                 entry.id, entry.model, entry.action

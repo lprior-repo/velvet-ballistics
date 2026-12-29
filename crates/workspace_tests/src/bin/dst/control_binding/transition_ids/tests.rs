@@ -1,6 +1,63 @@
 use super::*;
 use std::fs;
 
+#[test]
+fn replay_sources_bind_their_own_next_edge() -> Result<(), String> {
+    let root = crate::runner::root();
+    let cases = [
+        (
+            "RunImage",
+            "Push",
+            "vb_runtime/recovery/image.rs::head",
+            "Load",
+        ),
+        (
+            "RunImage",
+            "Push",
+            "vb_runtime/recovery/image.rs::take",
+            "Load",
+        ),
+        (
+            "DelayedRetry",
+            "Tick",
+            "vb_runtime/shard/fencing.rs::FencingTokens::reserve_failed",
+            "Crash",
+        ),
+        (
+            "CarrierLoan",
+            "Loan",
+            "vb_storage/continuation_carrier/budget.rs::ComponentAllowance < '_ >::drop",
+            "Abandon",
+        ),
+    ];
+    for (model, default, source, actual) in cases {
+        let mut item = binding(source);
+        item.model = model.into();
+        let actions = BTreeMap::from([(model.to_owned(), default.to_owned())]);
+        let production = [item];
+        let mut entries = registry(root, &production, &actions)?;
+        let entry = entries.first_mut().ok_or("no entry")?;
+        if entry.action != actual || entry.id != stable_id(source) {
+            return Err(format!(
+                "{source} expected {model}.{actual}, got {}",
+                entry.action
+            ));
+        }
+        entry.action = default.into();
+        let err = validate(
+            root,
+            &production,
+            &entries,
+            &actions,
+            "sample::replays_tlc_edges\n",
+        )
+        .err()
+        .ok_or("a reachable but incorrect action passed validation")?;
+        require_reason(err, "missing TLA+ action")?;
+    }
+    Ok(())
+}
+
 fn binding(source_id: &str) -> Binding {
     Binding {
         source_id: source_id.to_owned(),
