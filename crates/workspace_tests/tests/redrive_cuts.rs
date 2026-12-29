@@ -224,3 +224,9 @@ fn redrive_cuts_match_tlc() -> TestResult {
     assert_eq!(actual, expected);
     Ok(())
 }
+
+mod support {
+    pub(super) type TestResult<T = ()> = super::TestResult<T>;
+}
+#[path = "redrive_cuts/invocations.rs"]
+mod invocations;
