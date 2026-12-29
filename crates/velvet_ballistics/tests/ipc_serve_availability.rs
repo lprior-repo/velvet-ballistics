@@ -678,3 +678,6 @@ fn vb124_two_servers_isolate_reporters_through_close_and_restart() -> TestResult
     assert_eq!(again.matches(&warning).count(), 1, "{again}");
     Ok(())
 }
+
+#[path = "ipc_serve_availability/trace_overflow.rs"]
+mod trace_overflow;
