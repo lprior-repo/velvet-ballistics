@@ -6,8 +6,7 @@ use proptest::prelude::*;
 use vb_core::{ActionId, RunId, StepIdx};
 use vb_storage::FjallJournal;
 use vb_storage::keys::{
-    blob_key, compiled_ir_key, index_action_key, run_checkpoint_key, run_event_key, run_header_key,
-    workflow_source_key,
+    blob_key, compiled_ir_key, index_action_key, run_event_key, run_header_key, workflow_source_key,
 };
 
 const VALID_PREFIXES: &[u8] = &[0x01, 0x02, 0x10, 0x11, 0x12, 0x13, 0x20, 0x30, 0x31, 0x32];

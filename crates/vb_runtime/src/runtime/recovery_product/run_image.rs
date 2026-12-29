@@ -54,6 +54,15 @@ pub struct RunImage {
 }
 
 impl RunImage {
+    /// The digest of a covered journal prefix.
+    pub fn rows_digest(rows: &[JournalEvent]) -> RuntimeResult<[u8; 32]> {
+        let mut digest = RowsDigest::default();
+        for row in rows {
+            digest.push(row)?;
+        }
+        Ok(digest.0)
+    }
+
     #[must_use]
     pub const fn covers(&self) -> Covered {
         Covered {

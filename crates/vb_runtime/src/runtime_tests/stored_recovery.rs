@@ -272,7 +272,8 @@ fn an_image_of_another_run_or_plan_is_refused() -> Check {
     let (rows, image) = last_image(&here)?;
     let runtime = &here.world.runtime;
     let foreign = RunId::new(1);
-    let refused = here.at(|| runtime.recover_product_from_image(foreign, image.clone(), &[]));
+    let covered_digest = RunImage::rows_digest(&here.rows[..rows])?;
+    let refused = here.at(|| runtime.recover_product_from_image(foreign, image.clone(), &here.rows[..rows], covered_digest, &[]));
     let refusal = ImageRefusal::Run {
         expected: foreign,
         found: RUN,
@@ -287,10 +288,11 @@ fn an_image_of_another_run_or_plan_is_refused() -> Check {
     );
     // The way that a start will take: the image and the rows behind it.
     let behind = &here.rows[rows..];
-    let product = here.at(|| runtime.recover_product_from_image(RUN, image.clone(), behind));
+    let covered_digest = RunImage::rows_digest(&here.rows[..rows])?;
+    let product = here.at(|| runtime.recover_product_from_image(RUN, image.clone(), &here.rows[..rows], covered_digest, behind));
     let over = "durable recovery failed: only all rows can tell: the run is over";
     assert_eq!(outcome(product), Err(over.to_owned()));
-    let product = here.at(|| runtime.recover_product_from_image(RUN, image, &[]));
+    let product = here.at(|| runtime.recover_product_from_image(RUN, image, &here.rows[..rows], covered_digest, &[]));
     assert_eq!(outcome(product), here.from_all_rows(&here.rows[..rows]));
     let stored = here.at(|| runtime.image_of_rows(RUN, &here.rows[..rows]))?;
     assert_eq!(stored, Some(last_image(&here)?.1));
@@ -370,6 +372,10 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
         "src/shard/issued.rs",
         "../vb_core/src/replay",
         "../vb_storage/src/recovery/complete_scalar",
+        "../vb_storage/src/recovery/complete_scalar.rs",
+        "../vb_storage/src/recovery/hydrate_support.rs",
+        "../vb_storage/src/recovery/accounting.rs",
+        "../vb_storage/src/recovery/full.rs",
         "../vb_storage/src/recovery/replay/owned_for_each_summary.rs",
         "../vb_storage/src/recovery/run_attempt_kernel.rs",
     ] {

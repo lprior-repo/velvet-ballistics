@@ -34,6 +34,12 @@ pub(super) struct StoredRunRows {
     newest_start: NewestStart,
 }
 
+impl StoredRunRows {
+    pub(super) fn counts(&self) -> ReplayedRowCounts {
+        self.counts
+    }
+}
+
 impl RunRows {
     /// Nothing when a reader refused a row or waits for the next one.
     pub(super) fn stored(&self) -> Option<StoredRunRows> {
