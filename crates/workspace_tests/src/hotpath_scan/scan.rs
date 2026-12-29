@@ -131,7 +131,11 @@ impl<'a, W: Write> Scanner<'a, W> {
 fn ensure_roots_present(root: &Path) -> Result<(), Failure> {
     ROOTS.iter().try_for_each(|dir| {
         let source_root = root.join(dir);
-        if source_root.is_dir() {
+        let directories = source_root
+            .ancestors()
+            .take_while(|path| *path != root)
+            .all(|path| path.symlink_metadata().is_ok_and(|entry| entry.is_dir()));
+        if directories {
             Ok(())
         } else {
             Err(Failure::InvalidPath(source_root))

@@ -9,6 +9,7 @@ impl FjallJournal {
         let prefix = crate::keys::run_prefix_key(run)?;
         let snap = self.database.snapshot();
 
+        let mut terminal = false;
         for item in snap.prefix(&self.events, prefix) {
             let (key, value) = item.into_inner().map_err(TrimError::from)?;
             let key_seq = decode_event_seq_for_trim(key.as_ref(), run, 0)?;
@@ -28,11 +29,11 @@ impl FjallJournal {
             }
             crate::codec::validate_replayed_event(run, event.seq(), &event)
                 .map_err(TrimError::from)?;
-            if crate::recovery::replay::is_terminal_event(&event) {
-                return Ok(true);
+            if let Some(over) = crate::journal::startup_discovery::terminal_update(&event) {
+                terminal = over;
             }
         }
-        Ok(false)
+        Ok(terminal)
     }
 
     pub(crate) fn check_retention_policy(&self, run: RunId, policy: &TrimPolicy) -> TrimResult<()> {

@@ -161,7 +161,7 @@ impl WholeWorkflowBudget {
                 max_result_bytes: contract.max_output_bytes,
                 max_total_slots_written: u32::from(contract.max_slots),
                 max_timer_entries,
-                max_trace_events: max_total_steps,
+                max_trace_events: derived.max_transitions,
                 max_journal_batch_bytes: contract.max_journal_batch_bytes,
                 max_queue_depth: contract.max_queue_depth,
                 max_ipc_payload_bytes: contract.max_ipc_payload_bytes,
@@ -202,12 +202,12 @@ pub(super) fn derive_budget_dimensions(
     let retry_factor = u64::from(contract.max_retry_attempts)
         .checked_add(1)
         .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
-    let max_transitions = max_total_steps
-        .checked_mul(retry_factor)
-        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
-    let max_journal_bytes_total = u64::from(contract.max_journal_batch_bytes)
-        .checked_mul(max_total_steps)
-        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
+    let (max_transitions, max_journal_bytes_total) = super::retry_envelope::limits(
+        max_total_steps,
+        retry_factor,
+        contract.max_journal_batch_bytes,
+    )
+    .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
     let max_value_store_entries = max_total_steps
         .checked_add(u64::from(contract.max_slots))
         .and_then(|value| value.checked_add(u64::from(contract.max_constants)))

@@ -50,7 +50,17 @@ impl EnforceKindParity for WorkflowSourceRecord {}
 impl EnforceKindParity for CompiledIrRecord {}
 impl EnforceKindParity for BlobRecord {}
 impl EnforceKindParity for RunSnapshot {}
-impl EnforceKindParity for RunHeaderRecord {}
+impl EnforceKindParity for RunHeaderRecord {
+    fn enforce_kind_parity(envelope: &RecordEnvelope, _: &Self) -> Result<(), JournalError> {
+        if envelope.record_kind != crate::records::RecordKind::RunHeader.id() {
+            return Err(JournalError::RecordKindPayloadMismatch {
+                envelope_kind: envelope.record_kind,
+                payload_kind: crate::records::RecordKind::RunHeader.id(),
+            });
+        }
+        Ok(())
+    }
+}
 impl EnforceKindParity for IndexStatusRecord {}
 impl EnforceKindParity for IndexWorkflowRecord {}
 impl EnforceKindParity for IndexActionRecord {}

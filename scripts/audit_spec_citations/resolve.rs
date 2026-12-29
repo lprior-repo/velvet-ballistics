@@ -35,12 +35,10 @@ pub fn resolve_path(
         return Ok(Some(root.join(raw_path)));
     }
     if raw_path.contains('/') {
-        let candidates: Vec<PathBuf> = suffix_candidates(raw_path, index)
-            .into_iter()
-            .map(|path| root.join(path))
-            .collect();
-        if candidates.len() == 1 {
-            return Ok(candidates.into_iter().next());
+        match suffix_candidates(raw_path, index).as_slice() {
+            [] => {}
+            [only] => return Ok(Some(root.join(only))),
+            _ => return Ok(None),
         }
         let verus_path = root.join(format!("verification/verus/{raw_path}"));
         if verus_path.exists() {

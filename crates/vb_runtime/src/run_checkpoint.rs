@@ -105,18 +105,34 @@ impl RunCheckpointV1 {
         support::validate_checkpoint_nested_state(self, workflow)
     }
 
+    /// Operator redrive starts a fresh budget for the failed step only.
     pub fn restore(
         self,
         workflow: CompiledWorkflow,
         artifact_digest: WorkflowDigest,
         accepted_action_contracts: &[ActionContract],
     ) -> Result<(RunState, NonZeroU16, StepIdx, u64), RunCheckpointV1Error> {
-        self.validate_against(&workflow, artifact_digest, accepted_action_contracts)?;
         let run_attempt = self.run_attempt;
         let retry_step = self.retry_step;
         let prior_seq = self.prior_seq;
-        let state = support::restore_checkpoint_state(self, workflow)?;
+        let mut state =
+            self.restore_continuation(workflow, artifact_digest, accepted_action_contracts)?;
+        *state
+            .action_attempts
+            .get_mut(retry_step.as_usize())
+            .ok_or(RunCheckpointV1Error::ActionAttemptCountMismatch)? = 0;
         Ok((state, run_attempt, retry_step, prior_seq))
+    }
+
+    /// A delayed retry already reserved its next attempt before writing the timer.
+    pub(crate) fn restore_continuation(
+        self,
+        workflow: CompiledWorkflow,
+        artifact_digest: WorkflowDigest,
+        accepted_action_contracts: &[ActionContract],
+    ) -> Result<RunState, RunCheckpointV1Error> {
+        self.validate_against(&workflow, artifact_digest, accepted_action_contracts)?;
+        support::restore_checkpoint_state(self, workflow)
     }
 }
 

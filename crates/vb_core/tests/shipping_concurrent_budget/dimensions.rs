@@ -19,7 +19,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
     max_result_bytes: 262144,
     max_total_slots_written: 1024,
     max_timer_entries: 0,
-    max_trace_events: 9,
+    max_trace_events: 36,
     max_journal_batch_bytes: 1048576,
     max_queue_depth: 1024,
     max_ipc_payload_bytes: 1048576,
@@ -29,7 +29,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
     max_signal_subscriptions: 0,
     max_incident_emissions: 9,
     max_transitions: 36,
-    max_journal_bytes_total: 9437184,
+    max_journal_bytes_total: 37748736,
     max_value_store_entries: 66568,
     max_cost_units: 12,
 };
@@ -37,5 +37,35 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
 #[test]
 fn complete_budget_dimensions_match_contract() -> Result<(), Box<dyn std::error::Error>> {
     check_assert_eq!(compute(&group(Some(3), 2))?, EXPECTED);
+    Ok(())
+}
+
+#[test]
+fn retry_caps_accept_equality_and_reject_one_less() -> Result<(), Box<dyn std::error::Error>> {
+    use super::{BoundednessPolicy, BudgetError};
+    let budget = compute(&group(Some(3), 2))?;
+    let mut policy = BoundednessPolicy {
+        absolute_max_trace_events: 36,
+        absolute_max_journal_bytes_total: 37_748_736,
+        ..BoundednessPolicy::DEFAULT
+    };
+    check_assert_eq!(policy.validate(&budget), Ok(()));
+    policy.absolute_max_trace_events = 35;
+    check_assert_eq!(
+        policy.validate(&budget),
+        Err(BudgetError::TraceEventsExceeded {
+            actual: 36,
+            limit: 35
+        })
+    );
+    policy.absolute_max_trace_events = 36;
+    policy.absolute_max_journal_bytes_total = 37_748_735;
+    check_assert_eq!(
+        policy.validate(&budget),
+        Err(BudgetError::JournalBytesTotalExceeded {
+            actual: 37_748_736,
+            limit: 37_748_735
+        })
+    );
     Ok(())
 }

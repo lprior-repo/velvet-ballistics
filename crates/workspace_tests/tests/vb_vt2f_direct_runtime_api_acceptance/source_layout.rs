@@ -10,18 +10,14 @@ fn compile(source: &str) -> Result<CompiledWorkflow, String> {
 
 #[test]
 fn numeric_vs_named_refs() -> Result<(), String> {
-    let numeric_ask = SOURCE.replace("$alias", "0").replace("$steps.clock", "1");
-    let compiled_numeric = compile(&numeric_ask)?;
-    try_assert_eq!(compiled_numeric.node_count(), 5)?;
+    let compiled_named = compile(SOURCE)?;
+    try_assert_eq!(compiled_named.node_count(), 5)?;
 
-    let wait_numeric = numeric_ask
-        .replace("ask:", "wait:")
-        .replace("prompt:", "event:");
-    let compiled_wait = compile(&wait_numeric)?;
+    let wait_source = SOURCE.replace("ask:", "wait:").replace("prompt:", "event:");
+    let compiled_wait = compile(&wait_source)?;
     try_assert_eq!(compiled_wait.node_count(), 4)?;
 
     let named_variants = vec![
-        SOURCE.to_owned(),
         SOURCE.replace("$alias", "$seed"),
         SOURCE.replace("$alias", "$step.seed"),
         SOURCE.replace("$alias", "$steps.seed"),
@@ -32,9 +28,9 @@ fn numeric_vs_named_refs() -> Result<(), String> {
 
     for named_source in &named_variants {
         let compiled = compile(named_source)?;
-        try_assert_eq!(compiled.node_count(), compiled_numeric.node_count())?;
-        try_assert_eq!(compiled.to_parts().nodes, compiled_numeric.to_parts().nodes)?;
-        try_assert_eq!(compiled.slot_count(), compiled_numeric.slot_count())?;
+        try_assert_eq!(compiled.node_count(), compiled_named.node_count())?;
+        try_assert_eq!(compiled.to_parts().nodes, compiled_named.to_parts().nodes)?;
+        try_assert_eq!(compiled.slot_count(), compiled_named.slot_count())?;
 
         let wait_named = named_source
             .replace("ask:", "wait:")
@@ -48,7 +44,7 @@ fn numeric_vs_named_refs() -> Result<(), String> {
         try_assert_eq!(compiled_wait_named.slot_count(), compiled_wait.slot_count())?;
     }
 
-    let baseline = compiled_numeric
+    let baseline = compiled_named
         .node(StepIdx::new(2))
         .ok_or("missing baseline node")?;
     match &baseline.kind {
@@ -213,5 +209,45 @@ fn input_and_vars_slot_allocation() -> Result<(), String> {
         _ => return Err("should be WaitEvent node".into()),
     }
 
+    Ok(())
+}
+
+#[test]
+fn numeric_operands_are_literals_not_slot_references() -> Result<(), String> {
+    let ask = SOURCE.replace("$alias", "0").replace("$steps.clock", "1");
+    let wait = ask.replace("ask:", "wait:").replace("prompt:", "event:");
+    for (source, count, kind) in [
+        (
+            ask,
+            7,
+            CompiledNodeKind::Ask {
+                prompt: SlotIdx::new(2),
+                timeout_slot: Deadline::Slot(SlotIdx::new(3)),
+            },
+        ),
+        (
+            wait,
+            6,
+            CompiledNodeKind::WaitEvent {
+                event: SlotIdx::new(2),
+                timeout_slot: Deadline::Slot(SlotIdx::new(3)),
+            },
+        ),
+    ] {
+        let compiled = compile(&source)?;
+        try_assert_eq!(compiled.node_count(), count)?;
+        for (step, slot, literal) in [(0, 2, 0), (1, 3, 1), (2, 0, 42), (3, 1, 1)] {
+            let node = compiled
+                .node(StepIdx::new(step))
+                .ok_or("missing constant step")?;
+            let CompiledNodeKind::SetConst { value } = node.kind else {
+                return Err("expected constant".into());
+            };
+            try_assert_eq!(compiled.constant(value), Some(&ConstValue::I64(literal)))?;
+            try_assert_eq!(node.output.slot(), Some(SlotIdx::new(slot)))?;
+        }
+        let suspend = compiled.node(StepIdx::new(4)).ok_or("missing suspension")?;
+        try_assert_eq!(&suspend.kind, &kind)?;
+    }
     Ok(())
 }

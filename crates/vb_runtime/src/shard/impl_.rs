@@ -35,3 +35,7 @@ mod tests {
     include!("impl_tests/chunk_002.rs");
     include!("impl_tests/default_binding.rs");
 }
+
+#[cfg(all(test, not(kani)))]
+#[path = "impl_tests/command_drain.rs"]
+mod command_drain;

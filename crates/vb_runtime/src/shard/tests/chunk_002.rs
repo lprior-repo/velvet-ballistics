@@ -242,7 +242,7 @@ fn input_result_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     vb_core::workflow::CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-fn timed_wait_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+pub(in crate::shard) fn timed_wait_then_finish_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_deadline = vb_core::workflow::node(
         vb_core::ids::StepIdx::ZERO,
         CompiledNodeKind::SetConst {

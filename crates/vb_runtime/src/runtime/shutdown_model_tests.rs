@@ -104,6 +104,14 @@ fn workflow() -> Check<CompiledWorkflow> {
             input: SlotIdx::ZERO,
         },
         Some(SlotIdx::ZERO),
+        Some(StepIdx::new(3)),
+    ));
+    nodes.push(node(
+        StepIdx::new(3),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
         None,
     ));
     parts.nodes = nodes.into_boxed_slice();

@@ -3,7 +3,8 @@
 # external error and command types. Here only their data/display surface is supplied.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d "${JCODE_SCRATCH_DIR:?}/ipc-reporter.XXXXXXXX")
+scratch=$(realpath "${JCODE_SCRATCH_DIR:-${TMPDIR:-/tmp}}")
+work=$(mktemp -d -- "$scratch/ipc-reporter.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 export TMPDIR="$work" JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=$work -Xmx384m -XX:+UseParallelGC"
 model=IpcReporterQueue

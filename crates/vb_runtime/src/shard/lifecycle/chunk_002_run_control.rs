@@ -95,6 +95,8 @@ impl Shard {
             self.checked_out_run_remove(run);
             return Err(RuntimeError::RunNotFound);
         };
+        // A refused failure append can restore a frame ahead of the last keep.
+        self.add_executed_step_delta(run, state.frame.executed());
         self.release_state_quota(run)?;
         self.release_frame(state.frame);
         self.terminal_runs_insert(run)?;

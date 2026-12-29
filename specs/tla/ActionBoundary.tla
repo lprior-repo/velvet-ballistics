@@ -35,7 +35,10 @@ Request(complete) ==
     /\ phase' = IF complete THEN "Complete" ELSE "Fail"
     /\ UNCHANGED <<pending, retries, completeFaults, failFaults, fence>>
     /\ Emit(IF complete THEN "C" ELSE "F", "Ok", "", "", "")
-Resolve(refuse) ==
+\* F represents ActionFailed and RunFailed. Preflight K last, before
+\* committing any of FK. There is no durable F-only intermediate state.
+Resolve(rejected) ==
+    LET refuse == rejected # "" IN
     /\ phase \in {"Complete", "Fail"}
     /\ queued' = FALSE /\ pending' = refuse /\ fence' = refuse /\ UNCHANGED retries
     /\ LET success == phase = "Complete"
@@ -44,10 +47,12 @@ Resolve(refuse) ==
           /\ completeFaults' = IF refuse /\ success THEN completeFaults + 1 ELSE completeFaults
           /\ failFaults' = IF refuse /\ ~success THEN failFaults + 1 ELSE failFaults
           /\ phase' = IF refuse THEN "Pending" ELSE IF success THEN "Completed" ELSE "Failed"
+          /\ ~refuse \/ rejected = SubSeq(batch, Len(batch), Len(batch))
           /\ IF refuse THEN Emit("x", "Full", batch, "", "")
              ELSE IF success THEN Emit("Y", "Ok", "CZ", "CZ", "OCBZ")
              ELSE Emit("Y", "Ok", batch, batch, "AZ")
-Service == Idle \/ (\E b \in BOOLEAN : Schedule(b) \/ Request(b) \/ Resolve(b))
+Service == Idle \/ (\E b \in BOOLEAN : Schedule(b) \/ Request(b))
+          \/ (\E row \in {"", "C", "K"} : Resolve(row))
 Next == Service \/ (phase \in Terminal /\ UNCHANGED vars)
 Spec == Init /\ [][Next]_vars /\ WF_vars(Service)
 TypeOK == /\ retries \in 0..2 /\ completeFaults \in 0..2 /\ failFaults \in 0..2
@@ -60,7 +65,7 @@ TerminalConsistency == /\ (phase = "Completed" => journal = Header \o "SCZ")
                        /\ (phase = "Failed" => journal = Header \o "SFK")
 \* A ticket in the journal without its outcome is guarded; a run that ended is forgotten.
 FenceGuardsOpenTicket == fence <=> journal = Header \o "S"
-RefusalPreservesDurability == [][Resolve(TRUE) => UNCHANGED <<journal, pending>>]_vars
+RefusalPreservesDurability == [][(Resolve("C") \/ Resolve("K")) => UNCHANGED <<journal, pending, fence>>]_vars
 RepeatedRefusalPreservesState == [][Schedule(TRUE) => /\ ~pending' /\ ~queued'
     /\ phase' = "Rollback" /\ journal' = journal \o (IF phase = "Ready" THEN "H" ELSE "R")]_vars
 EventuallyResolved == <> (phase \in Terminal)

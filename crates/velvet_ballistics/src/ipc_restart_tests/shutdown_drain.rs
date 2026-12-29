@@ -7,6 +7,16 @@ use vb_storage::JournalEvent;
 const RUN: RunId = RunId::new(8_601);
 
 fn pending(dir: &std::path::Path, fatal: bool) -> TestResult<RestartSession> {
+    let mut session = at_ask(dir)?;
+    if fatal {
+        // This invalid command fails the next tick ahead of the healthy cancel.
+        session.runtime.kill_run(RunId::new(99_999))?;
+    }
+    acknowledge_cancel(&mut session)?;
+    Ok(session)
+}
+
+fn at_ask(dir: &std::path::Path) -> TestResult<RestartSession> {
     let mut session = RestartSession::open(&dir.join("db"), &dir.join("s"))?;
     let workflow = scalar_ask_workflow()?;
     vb_storage::submit_artifact(
@@ -25,11 +35,6 @@ fn pending(dir: &std::path::Path, fatal: bool) -> TestResult<RestartSession> {
             .lookup_pending_ask_ticket(RUN, StepIdx::new(1))
             .is_some()
     );
-    if fatal {
-        // This invalid command fails the next tick ahead of the healthy cancel.
-        session.runtime.kill_run(RunId::new(99_999))?;
-    }
-    acknowledge_cancel(&mut session)?;
     Ok(session)
 }
 
@@ -152,3 +157,6 @@ fn vb124_service_exit_codes_follow_the_failure_domain() -> TestResult {
     }
     Ok(())
 }
+
+#[path = "server_exit.rs"]
+mod server_exit;

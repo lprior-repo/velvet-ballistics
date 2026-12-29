@@ -100,6 +100,7 @@ impl From<vb_core::CoreError> for ExprError {
         match e {
             vb_core::CoreError::NonFiniteNumber => ExprError::NonFiniteFloat,
             vb_core::CoreError::DivisionByZero => ExprError::DivisionByZero,
+            vb_core::CoreError::IntegerOverflow => ExprError::IntegerOverflow,
             vb_core::CoreError::ExpressionStackUnderflow => ExprError::StackUnderflow,
             vb_core::CoreError::ExpressionStackOverflow { max } => ExprError::StackOverflow { max },
             vb_core::CoreError::TypeMismatch { expected, found } => ExprError::TypeMismatch {
@@ -114,6 +115,11 @@ impl From<vb_core::CoreError> for ExprError {
 #[cfg(test)]
 mod core_error_conversion_tests {
     use super::*;
+
+    #[test]
+    fn core_integer_overflow_is_not_an_unexpected_end_of_input() {
+        assert_eq!(ExprError::from(vb_core::CoreError::IntegerOverflow), ExprError::IntegerOverflow);
+    }
 
     #[test]
     fn core_error_division_by_zero_maps_to_expr_division_by_zero() {

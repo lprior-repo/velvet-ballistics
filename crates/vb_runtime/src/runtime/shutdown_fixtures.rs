@@ -179,15 +179,25 @@ pub(super) fn submit_action(
         digest: WorkflowDigest::from_bytes([34; 32]),
         semantic_source_identity: None,
         source_metadata: None,
-        nodes: Box::from([node(
-            0,
-            CompiledNodeKind::Do {
-                action,
-                input: SlotIdx::ZERO,
-            },
-            Some(SlotIdx::ZERO),
-            None,
-        )]),
+        nodes: Box::from([
+            node(
+                0,
+                CompiledNodeKind::Do {
+                    action,
+                    input: SlotIdx::ZERO,
+                },
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                1,
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]),
         constants: Box::from([]),
         expressions: Box::from([]),
         accessors: Box::from([]),
