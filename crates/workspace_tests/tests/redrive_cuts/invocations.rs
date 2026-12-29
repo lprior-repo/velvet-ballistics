@@ -5,9 +5,9 @@ use vb_storage::EventSeq;
 use vb_storage::recovery::replay::summary::derive::recover_checkpoint_prefix_summary;
 use vb_storage::recovery::{ActionReplayTracker, RecoveryError, replay_events};
 
-#[path = "../shipping_nested_effects/repeat_retry_handler/case.rs"]
-mod case;
-use case::{OwnedCase, RUN, action_output, action_step, output_for, pending_action};
+#[path = "../shipping_nested_effects/repeat_retry_handler/owned.rs"]
+mod owned;
+use owned::{OwnedCase, RUN, action_output, action_step, output_for, pending_action};
 
 const SOURCE: &str = "version: velvet-ballistics/v1
 name: nested_invocation
