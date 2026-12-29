@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[path = "supported_route/selected_route.rs"]
+mod selected_route;
+
 use vb_core::{CompiledNode, CompiledNodeKind as K, CompiledWorkflow, SlotValue, StepIdx};
 
 /// An error slot is only written on the way to a handler.
@@ -28,14 +31,18 @@ pub(super) fn has_selected_immediate_retry(
     events: &[crate::JournalEvent],
     plan: &CompiledWorkflow,
 ) -> bool {
-    if super::eligibility(plan) != Some(false) {
+    if !selected_route::selected(super::eligibility(plan)) {
         return false;
     }
     events.iter().any(|event| match event {
-        crate::JournalEvent::ActionScheduledTicket { ticket, .. } if ticket.attempt > 1 => {
+        crate::JournalEvent::ActionScheduledTicket { ticket, .. }
+            if selected_route::retry(ticket.attempt) =>
+        {
             plan.node(ticket.step).is_some_and(|node| {
-                matches!(node.kind, K::Do { .. })
-                    && node.retry.is_some_and(|policy| policy.delay_ms == 0)
+                selected_route::immediate(
+                    matches!(node.kind, K::Do { .. }),
+                    node.retry.map(|policy| policy.delay_ms),
+                )
             })
         }
         _ => false,
@@ -46,13 +53,19 @@ pub(super) fn retained_roots_need_checkpoint(
     plan: &CompiledWorkflow,
     roots: &[(vb_core::SlotIdx, SlotValue, vb_core::Taint)],
 ) -> bool {
-    roots.iter().any(|(_, value, _)| match value {
-        SlotValue::List(_) | SlotValue::Object(_) | SlotValue::Blob(_) => true,
-        SlotValue::Symbol(symbol) => plan
-            .source_metadata()
-            .and_then(|metadata| metadata.symbol(*symbol))
-            .is_none(),
-        SlotValue::Null | SlotValue::Bool(_) | SlotValue::I64(_) | SlotValue::F64(_) => false,
-        _ => true,
+    use selected_route::Root;
+    roots.iter().any(|(_, value, _)| {
+        selected_route::checkpoint(match value {
+            SlotValue::List(_) | SlotValue::Object(_) | SlotValue::Blob(_) => Root::Stored,
+            SlotValue::Symbol(symbol) => Root::Symbol(
+                plan.source_metadata()
+                    .and_then(|metadata| metadata.symbol(*symbol))
+                    .is_some(),
+            ),
+            SlotValue::Null | SlotValue::Bool(_) | SlotValue::I64(_) | SlotValue::F64(_) => {
+                Root::Scalar
+            }
+            _ => Root::Unknown,
+        })
     })
 }
