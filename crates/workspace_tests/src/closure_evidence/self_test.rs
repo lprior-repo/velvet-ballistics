@@ -13,11 +13,11 @@ use crate::closure_evidence::manifest::parse_manifest;
 use crate::closure_evidence::validation::validate_closed_children;
 
 pub(crate) fn run_self_test() -> Result<i32, String> {
-    let root = std::env::current_dir()
-        .map(|d| d.to_string_lossy().to_string())
-        .map_err(|e| format!("cannot determine cwd: {}", e))?;
-    let root = root.trim_end_matches('/');
-    fs::create_dir_all(".evidence/vb-jpq7.48/scratch/self-test")
+    let scratch = tempfile::tempdir_in(".")
+        .map_err(|e| format!("cannot isolate self-test: {e}"))?;
+    let directory = scratch.path().canonicalize().map_err(|e| e.to_string())?;
+    let root = directory.to_str().ok_or("non-UTF-8 self-test path")?;
+    fs::create_dir_all(directory.join(".evidence/vb-jpq7.48/scratch/self-test"))
         .map_err(|e| format!("cannot create self-test directory: {}", e))?;
     let children = self_test_fixture::make_children();
     let cases = self_test_cases::build_cases(root)
