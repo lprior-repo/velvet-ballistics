@@ -42,7 +42,7 @@ fn asking_server() -> Check<Server> {
     let ticket = with_test_time(clock.0, Some(clock.1), || -> Check<_> {
         vb_storage::submit_artifact_with_contracts(&db, &workflow, RuntimePolicy::Strict, &[])?;
         runtime.submit_direct(RUN, workflow)?;
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         Ok(runtime.current_pending_ask_ticket(RUN).ok_or("no ask")?)
     })?;
     Ok(Server {
@@ -73,7 +73,7 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
     let (db, mut runtime) = open(&dir)?;
     let reply = match runtime.recover_and_resume(RUN) {
         Ok(()) => {
-            assert_eq!(runtime.tick_all(), Ok(true));
+            check_assert_eq!(runtime.tick_all(), Ok(true));
             "Recovered"
         }
         Err(RuntimeError::RecoveryCannotResume { reason }) if reason == "terminal_state" => "Over",
@@ -125,19 +125,32 @@ fn assert_outcome(server: &Server, rows: &[JournalEvent]) -> Check {
         .iter()
         .position(|row| matches!(row, E::AskAnsweredEvent { .. }))
     else {
-        assert_eq!(server.written, None, "an answer without its row");
+        check_assert_eq!(server.written, None, "an answer without its row");
         return Ok(());
     };
     let value = postcard::to_allocvec(&server.written.ok_or("a row without an answer")?)?;
-    let [E::SlotWrittenEvent { slot, value: Some(stored), extra, .. }, E::AskAnsweredEvent { step, .. }, E::StepSucceeded { step: done, output, .. }] =
-        rows.get(at - 1..at + 2).ok_or("rows around the answer")?
+    let [
+        E::SlotWrittenEvent {
+            slot,
+            value: Some(stored),
+            extra,
+            ..
+        },
+        E::AskAnsweredEvent { step, .. },
+        E::StepSucceeded {
+            step: done, output, ..
+        },
+    ] = rows.get(at - 1..at + 2).ok_or("rows around the answer")?
     else {
         return Err(format!("rows around the answer {rows:?}").into());
     };
-    assert_eq!((*slot, stored, *step, *done, *output), (server.ticket.answer_slot(), &value, ask, ask, *slot));
+    check_assert_eq!(
+        (*slot, stored, *step, *done, *output),
+        (server.ticket.answer_slot(), &value, ask, ask, *slot)
+    );
     let taint = vb_storage::encode_slot_written_extra(Taint::Clean, None).map_err(|_| "taint")?;
-    assert_eq!(extra.as_ref(), Some(&taint));
-    assert!(rows.iter().all(|row| match row {
+    check_assert_eq!(extra.as_ref(), Some(&taint));
+    check_condition!(rows.iter().all(|row| match row {
         E::RunFinished { result, .. } => result == slot,
         _ => true,
     }));
@@ -187,10 +200,12 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
                 if now {
                     let _served = server.waiting.pop_front();
                 }
-                if let Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) = result {
+                if let Err(RuntimeError::InvalidActionCompletion | RuntimeError::RunNotFound) =
+                    result
+                {
                     "Closed"
                 } else {
-                    assert_eq!(result, Ok(true));
+                    check_assert_eq!(result, Ok(true));
                     "Ok"
                 }
             }
@@ -209,6 +224,6 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 #[test]
 fn ask_lifecycle_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/ask_lifecycle.txt");
-    assert_eq!(replay(rows, asking_server, step)?, 360);
+    check_assert_eq!(replay(rows, asking_server, step)?, 360);
     Ok(())
 }

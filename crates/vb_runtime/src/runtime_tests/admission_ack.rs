@@ -62,8 +62,8 @@ fn header(
     artifact: WorkflowDigest,
 ) -> Check<&'static str> {
     for (i, event) in events.iter().enumerate() {
-        assert_eq!(event.run_id(), RUN);
-        assert_eq!(event.seq().get(), u64::try_from(i)?);
+        check_assert_eq!(event.run_id(), RUN);
+        check_assert_eq!(event.seq().get(), u64::try_from(i)?);
     }
     match events {
         [] => Ok("-"),
@@ -145,13 +145,13 @@ fn replay(case: &str, rows: &[&str]) -> Check {
             Err(e) => return Err(e.into()),
         };
         let next = db.events_for_run_full(RUN)?;
-        assert!(next.starts_with(&history));
+        check_condition!(next.starts_with(&history));
         history = next;
         let header = header(&history, workflow.digest(), artifact.digest)?;
         let live = runtime.shards[0].run_state_contains(RUN);
         if live {
             let state = runtime.inspect_run_state(RUN)?;
-            assert_eq!(
+            check_assert_eq!(
                 state
                     .admission
                     .as_ref()
@@ -159,11 +159,11 @@ fn replay(case: &str, rows: &[&str]) -> Check {
                     .artifact_digest(),
                 artifact.digest
             );
-            assert_eq!(state.frame.pc(), StepIdx::ZERO);
+            check_assert_eq!(state.frame.pc(), StepIdx::ZERO);
         }
-        assert_eq!(runtime.counters_snapshot().runs_submitted, u64::from(live));
+        check_assert_eq!(runtime.counters_snapshot().runs_submitted, u64::from(live));
         let queued = queue.pending_profile_counts()?.journaled;
-        assert_eq!(
+        check_assert_eq!(
             queue.pending_high_water_for_run(RUN)?,
             (queued > 0).then_some(EventSeq::new(3))
         );
@@ -173,7 +173,7 @@ fn replay(case: &str, rows: &[&str]) -> Check {
             u8::from(live),
             u8::from(acknowledged)
         );
-        assert_eq!(actual.as_str(), *row);
+        check_assert_eq!(actual.as_str(), *row);
     }
     drop(runtime);
     if acknowledged {
@@ -182,7 +182,7 @@ fn replay(case: &str, rows: &[&str]) -> Check {
         drop(db);
     }
     let reopened = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(reopened.events_for_run_full(RUN)?, history);
+    check_assert_eq!(reopened.events_for_run_full(RUN)?, history);
     Ok(())
 }
 
@@ -199,9 +199,9 @@ fn admission_ack_replays_tlc_outcomes() -> Check {
         ("Normal", 4),
     ] {
         let group = cases.next().ok_or(case)?;
-        assert_eq!(group.len(), len);
+        check_assert_eq!(group.len(), len);
         replay(case, group)?;
     }
-    assert!(cases.next().is_none());
+    check_condition!(cases.next().is_none());
     Ok(())
 }

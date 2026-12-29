@@ -12,7 +12,7 @@ const TENANT: TenantId = TenantId::new(8);
 fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
     let workflow = crate::shard::lifecycle::tests::charged_finish_plan()?;
     let unit = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)?.max_cost_units;
-    assert!(unit > 0);
+    check_condition!(unit > 0);
     let pair = unit.checked_mul(2).ok_or("quota overflow")?;
     // Four tenant admission rows fit. On the owned path the drive batch cannot
     // follow them, so the production submit handler must retain its live owner.
@@ -33,14 +33,14 @@ fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
         let &[route, held, pc, cap, cost, cursor] = fields.as_slice() else {
             return Err((*row).into());
         };
-        assert_eq!(route, path);
-        assert_eq!(held, if owned { "TRUE" } else { "FALSE" });
-        assert_eq!(pc.parse::<usize>()?, index.saturating_add(1));
+        check_assert_eq!(route, path);
+        check_assert_eq!(held, if owned { "TRUE" } else { "FALSE" });
+        check_assert_eq!(pc.parse::<usize>()?, index.saturating_add(1));
         match pc {
             "1" => {
                 let result = runtime.set_shard_aggregate_capacity(0, capacity(1));
                 if owned {
-                    assert_eq!(
+                    check_assert_eq!(
                         result,
                         Err(RuntimeError::UnsupportedOperation {
                             operation: "aggregate_budget_required"
@@ -64,14 +64,14 @@ fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
                 .shard_for_mut(RUN)?
                 .reserve_admission_quota(RUN, Some(TENANT), unit)?,
             "3" => {
-                assert!(matches!(
+                check_condition!(matches!(
                     runtime.set_resource_quotas(pair, 0),
                     Err(RuntimeError::ResourceQuotaExceeded {
                         resource: "global_quota_cost_units",
                         ..
                     })
                 ));
-                assert!(matches!(
+                check_condition!(matches!(
                     runtime.shard_for_mut(RUN)?.reserve_admission_quota(
                         RunId::new(802),
                         Some(TENANT),
@@ -88,16 +88,16 @@ fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
                 match path {
                     "Drive" => {
                         if owned {
-                            assert_eq!(
+                            check_assert_eq!(
                                 shard.tick(),
                                 Err(RuntimeError::JournalFull { capacity: 4 })
                             );
-                            assert_eq!(journal.snapshot()?.len(), 4);
+                            check_assert_eq!(journal.snapshot()?.len(), 4);
                         } else {
-                            assert_eq!(shard.tick(), Ok(true));
+                            check_assert_eq!(shard.tick(), Ok(true));
                         }
-                        assert_eq!(shard.run_state_contains(RUN), owned);
-                        assert_eq!(shard.terminal_runs_contains(RUN), !owned);
+                        check_assert_eq!(shard.run_state_contains(RUN), owned);
+                        check_assert_eq!(shard.terminal_runs_contains(RUN), !owned);
                     }
                     "State" => shard.release_state_quota(RUN)?,
                     "Shutdown" => shard.release_all_admission_quotas()?,
@@ -111,23 +111,23 @@ fn scenario(rows: &[&str], path: &str, owned: bool) -> Check {
             .parse::<u64>()?
             .checked_mul(unit)
             .ok_or("cost overflow")?;
-        assert_eq!(
+        check_assert_eq!(
             shard.ledger.aggregate_capacity,
             Some(capacity(cap.parse()?))
         );
-        assert_eq!(shard.global_cost_usage(), expected);
-        assert_eq!(shard.usage_snapshot().tenant_cost_usage(TENANT)?, expected);
+        check_assert_eq!(shard.global_cost_usage(), expected);
+        check_assert_eq!(shard.usage_snapshot().tenant_cost_usage(TENANT)?, expected);
         let queued = path == "Drive" && matches!(pc, "2" | "3");
-        assert_eq!(shard.command_queue.holds_submission_of(RUN), queued);
+        check_assert_eq!(shard.command_queue.holds_submission_of(RUN), queued);
         let claimed = expected != 0 && !queued;
-        assert_eq!(shard.charged_quotas.len(), usize::from(claimed));
-        assert_eq!(shard.charged_quotas.contains_key(&RUN), claimed);
+        check_assert_eq!(shard.charged_quotas.len(), usize::from(claimed));
+        check_assert_eq!(shard.charged_quotas.contains_key(&RUN), claimed);
         let sequence = match (cursor, path, pc) {
             ("1", "Drive", "4") => Some(EventSeq::new(5)),
             ("1", _, _) => Some(EventSeq::new(1)),
             _ => None,
         };
-        assert_eq!(shard.journal_seq_get(RUN), sequence);
+        check_assert_eq!(shard.journal_seq_get(RUN), sequence);
     }
     Ok(())
 }
@@ -137,7 +137,7 @@ fn admission_cleanup_replays_tlc_paths() -> Check {
     let rows = include_str!("../../tests/fixtures/admission_cleanup.txt")
         .lines()
         .collect::<Vec<_>>();
-    assert_eq!(rows.len(), 16);
+    check_assert_eq!(rows.len(), 16);
     for (path_rows, (path, owned)) in rows.chunks_exact(4).zip([
         ("Drive", false),
         ("Drive", true),
