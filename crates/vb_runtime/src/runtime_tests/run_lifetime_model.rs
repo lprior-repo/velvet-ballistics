@@ -106,8 +106,8 @@ fn admitted() -> Check<Server> {
             CapabilitySet::empty(),
             Box::from([contract.clone()]),
         )?;
-        assert_eq!(runtime.tick_all(), Ok(true));
-        assert!(runtime.shards[0].pending_timer_contains(RUN));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
+        check_condition!(runtime.shards[0].pending_timer_contains(RUN));
         Ok(())
     })?;
     Ok(Server {
@@ -161,7 +161,7 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
         .any(|row| matches!(row, JournalEvent::RunFailedEvent { .. }));
     let reply = match runtime.recover_and_resume(RUN) {
         Ok(()) => {
-            assert_eq!(runtime.tick_all(), Ok(true));
+            check_assert_eq!(runtime.tick_all(), Ok(true));
             if tight {
                 spend_journal_budget(&mut runtime)?;
             }
@@ -200,7 +200,7 @@ fn observe(server: &Server, reply: &str) -> Check<String> {
         return Err("still checked out between ticks".into());
     }
     let charged = shard.charged_quotas.contains_key(&RUN);
-    assert_eq!(charged, server.runtime.global_cost_usage() > 0);
+    check_assert_eq!(charged, server.runtime.global_cost_usage() > 0);
     let failed = server
         .db
         .events_for_run_full(RUN)?
@@ -223,14 +223,14 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
                 "-"
             }
             "tick" => {
-                assert_eq!(server.runtime.tick_all(), Ok(true));
+                check_assert_eq!(server.runtime.tick_all(), Ok(true));
                 "Ok"
             }
             "refuse" => {
                 server.refuse.store(true, Ordering::SeqCst);
                 let refused = server.runtime.tick_all();
                 server.refuse.store(false, Ordering::SeqCst);
-                assert!(refused.is_err());
+                check_condition!(refused.is_err());
                 "Refused"
             }
             "crash" => {
@@ -248,6 +248,6 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 #[test]
 fn run_lifetime_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/run_lifetime.txt");
-    assert_eq!(replay(rows, admitted, step)?, 96);
+    check_assert_eq!(replay(rows, admitted, step)?, 96);
     Ok(())
 }

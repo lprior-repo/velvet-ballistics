@@ -18,7 +18,7 @@ fn id(code: u8) -> RunId {
 #[test]
 fn run_slots_replay_every_tlc_edge() -> Check {
     let rows = include_str!("../../tests/fixtures/run_slots.txt");
-    assert_eq!(rows.lines().count(), 225);
+    check_assert_eq!(rows.lines().count(), 225);
     for row in rows.lines() {
         let [held, key, old, op, r, arg, result, owner, stored, value] = *row.as_bytes() else {
             return Err(row.into());
@@ -26,10 +26,10 @@ fn run_slots_replay_every_tlc_edge() -> Check {
         let mut slots = RunAggregate::try_with_timer_capacity(1)?;
         let runs = Default::default();
         slots.checked_out_insert(id(b'3'), 1)?;
-        assert!(slots.terminal_insert(&runs, id(b'3'), 1)?);
+        check_condition!(slots.terminal_insert(&runs, id(b'3'), 1)?);
         if let Some(initial) = state(old)? {
             slots.checked_out_insert(id(key), 1)?;
-            assert_eq!(
+            check_assert_eq!(
                 slots.runtime_state_insert(&runs, id(key), initial, 1)?,
                 None
             );
@@ -61,12 +61,12 @@ fn run_slots_replay_every_tlc_edge() -> Check {
             b'7' => Err(RuntimeError::RunNotFound),
             other => Ok(state(other)?),
         };
-        assert_eq!(actual, expected, "{row}");
-        assert_eq!(slots.checked_out_len(), usize::from(owner != b'0'), "{row}");
-        assert!(slots.terminal_contains(id(b'3')));
+        check_assert_eq!(actual, expected, "{row}");
+        check_assert_eq!(slots.checked_out_len(), usize::from(owner != b'0'), "{row}");
+        check_condition!(slots.terminal_contains(id(b'3')));
         for code in b'1'..=b'3' {
-            assert_eq!(slots.checked_out_contains(id(code)), owner == code, "{row}");
-            assert_eq!(
+            check_assert_eq!(slots.checked_out_contains(id(code)), owner == code, "{row}");
+            check_assert_eq!(
                 slots.runtime_state_get(id(code)),
                 if code == stored { state(value)? } else { None },
                 "{row}"
