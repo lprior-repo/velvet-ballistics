@@ -40,6 +40,8 @@ include!("types/inspect.rs");
 
 include!("types/introspection.rs");
 
+#[path = "types/queue_capacity.rs"]
+mod queue_capacity;
 include!("types/command_queue.rs");
 
 include!("types/command_queue_quota.rs");
