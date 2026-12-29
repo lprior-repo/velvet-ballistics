@@ -300,7 +300,7 @@ fn parts(world: &World) -> Parts {
         ),
         (
             "counted steps",
-            format!("{:?}", shard.accounted_executed_steps.get(&RUN)),
+            format!("{:?}", shard.control.accounted_executed_steps.get(&RUN)),
         ),
     ])
 }
