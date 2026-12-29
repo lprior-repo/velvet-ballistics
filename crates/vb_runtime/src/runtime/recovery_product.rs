@@ -422,20 +422,6 @@ impl Runtime {
             {
                 Self::retried_terminal_summary(journal, run, prefix, recovered, origin)?
             }
-            Err(blocked @ RecoveryError::NonIdempotentActionBlocked { action, step })
-                if finished_after_retry(events, &recovered.workflow, action, step) =>
-            {
-                let rows = terminal_rows(run, prefix, recovered, origin)?;
-                let inputs = terminal_inputs(journal, run, prefix, recovered)?;
-                rows.immediate.validate(&recovered.workflow)?;
-                rows.run_attempts.validate(&recovered.workflow, &inputs)?;
-                Self::recover_owned_seed_evidence(events, &recovered.workflow, &inputs)?
-                    .ok_or_else(|| RuntimeError::Recovery {
-                        error: blocked.to_string(),
-                    })?
-                    .seed
-                    .summary()
-            }
             Err(error) => {
                 return Err(RuntimeError::Recovery {
                     error: error.to_string(),
@@ -494,26 +480,4 @@ fn terminal_inputs(
         &recovered.workflow,
         run,
     )
-}
-
-fn finished_after_retry(
-    events: &[vb_storage::JournalEvent],
-    workflow: &CompiledWorkflow,
-    action: vb_core::ActionId,
-    step: vb_core::StepIdx,
-) -> bool {
-    use vb_storage::JournalEvent as E;
-    let Some(policy) = workflow.node(step).and_then(|node| node.retry) else {
-        return false;
-    };
-    matches!(events.last(), Some(E::RunFinished { .. }))
-        && events.iter().any(|event| match event {
-            E::RetryTimerScheduled { timer, .. } if policy.delay_ms > 0 => {
-                (timer.failed_ticket.action, timer.failed_ticket.step) == (action, step)
-            }
-            E::ActionScheduledTicket { ticket, .. } if policy.delay_ms == 0 => {
-                ticket.attempt > 1 && (ticket.action, ticket.step) == (action, step)
-            }
-            _ => false,
-        })
 }
