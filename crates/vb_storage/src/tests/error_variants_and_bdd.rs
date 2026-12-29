@@ -465,11 +465,13 @@
 
         let journal = open_store(temp_dir.path());
         check_condition!(journal.is_ok(), "open_store should succeed");
+        let journal = journal?;
+        check_open_keyspaces(&journal)?;
         drop(journal);
 
         let reopened = open_store(temp_dir.path());
         check_condition!(reopened.is_ok(), "open_store should reopen the store");
-        check_assert_eq!(FjallJournal::declared_keyspaces().len(), 12);
+        check_open_keyspaces(&reopened?)?;
         Ok(())
     }
 
