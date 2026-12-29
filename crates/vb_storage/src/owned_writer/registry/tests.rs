@@ -197,7 +197,7 @@ fn outcome(result: Result<(), Error>) -> TestResult<&'static str> {
 impl Boundary {
     fn take_last(&mut self) -> TestResult<&'static str> {
         let lease = self.journal.try_acquire_owned_writer(RunId::new(1), 1)?;
-        assert_eq!(lease.generation(), u64::MAX);
+        check_assert_eq!(lease.generation(), u64::MAX);
         self.journal.validate_owned_writer(&lease)?;
         self.key = Some(lease.key);
         self.lease = Some(lease);
@@ -256,7 +256,7 @@ fn boundary_step(mut state: Boundary, op: &str) -> TestResult<(Boundary, String)
 #[test]
 fn writer_boundary_replays_every_tlc_path() -> TestResult {
     let rows = include_str!("../../../tests/fixtures/writer_boundary.txt");
-    assert_eq!(rows.lines().count(), 123);
-    assert_eq!(tlc_paths::replay(rows, boundary, boundary_step)?, 84);
+    check_assert_eq!(rows.lines().count(), 123);
+    check_assert_eq!(tlc_paths::replay(rows, boundary, boundary_step)?, 84);
     Ok(())
 }

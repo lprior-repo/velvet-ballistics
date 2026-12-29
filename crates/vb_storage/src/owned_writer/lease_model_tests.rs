@@ -37,9 +37,11 @@ fn named(result: Result<(), Error>) -> Check<&'static str> {
 }
 
 fn step(mut table: Table, op: &str) -> Check<(Table, String)> {
-    let (kind, number) = op.split_at(op.len() - 1);
+    let suffix = op.len().checked_sub(1).ok_or("empty writer operation")?;
+    let (kind, number) = op.split_at_checked(suffix).ok_or("invalid writer suffix")?;
     let run = number.parse::<usize>()?;
-    let slot = table.held.get_mut(run - 1).ok_or("no such run")?;
+    let index = run.checked_sub(1).ok_or("no such run")?;
+    let slot = table.held.get_mut(index).ok_or("no such run")?;
     let lease = || "no lease to use";
     let reply = match kind {
         "take" => {
@@ -57,7 +59,7 @@ fn step(mut table: Table, op: &str) -> Check<(Table, String)> {
             "-"
         }
         "doubt" => {
-            assert_eq!(slot.as_ref().ok_or_else(lease)?.quarantine(DOUBT)?, DOUBT);
+            check_assert_eq!(slot.as_ref().ok_or_else(lease)?.quarantine(DOUBT)?, DOUBT);
             "Ok"
         }
         _ => return Err("unknown operation".into()),
@@ -83,6 +85,6 @@ fn step(mut table: Table, op: &str) -> Check<(Table, String)> {
 #[test]
 fn writer_lease_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/writer_lease.txt");
-    assert_eq!(replay(rows, table, step)?, 306);
+    check_assert_eq!(replay(rows, table, step)?, 306);
     Ok(())
 }
