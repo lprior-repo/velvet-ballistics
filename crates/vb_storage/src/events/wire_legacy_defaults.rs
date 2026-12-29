@@ -115,11 +115,7 @@ pub(super) fn decode_missing_default_schema_one_payload(
     let (legacy, remainder) =
         postcard::take_from_bytes::<LegacyJournalEventMissingDefaults>(payload)
             .map_err(JournalError::PostcardDecodeFailed)?;
-    if !remainder.is_empty() {
-        return Err(JournalError::PostcardDecodeFailed(
-            postcard::Error::DeserializeBadEncoding,
-        ));
-    }
+    // Preserve the suffix for decode_record, which rejects it before kind parity.
     let event = legacy
         .into_current()
         .ok_or(JournalError::PostcardDecodeFailed(

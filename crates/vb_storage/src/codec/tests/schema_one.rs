@@ -240,3 +240,36 @@ fn workflow_source_payload_rejects_digest_valid_trailing_postcard_bytes()
     );
     Ok(())
 }
+
+#[test]
+fn schema_one_ordinal_collision_requires_matching_envelope_and_exact_length()
+-> crate::test_assertions::TestResult {
+    // Tag 11 is both stable StepStarted and historical WaitScheduled.
+    let decode = |kind, payload: &[u8]| {
+        let bytes = encode_schema_one_payload_bytes(payload, kind, EventSeq::new(2))?;
+        decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES)
+    };
+    let payload = [11, 1, 2, 3, 1];
+    check_condition!(matches!(
+        decode(RecordKind::StepStarted, &payload)?.1,
+        JournalEvent::StepStarted { .. }
+    ));
+    check_condition!(matches!(
+        decode(RecordKind::AskScheduled, &payload),
+        Err(JournalError::RecordKindPayloadMismatch {
+            envelope_kind: 17,
+            payload_kind: 11
+        })
+    ));
+    check_condition!(matches!(
+        decode(RecordKind::WaitScheduled, &payload)?.1,
+        JournalEvent::WaitScheduledEvent { .. }
+    ));
+    check_condition!(matches!(
+        decode(RecordKind::WaitScheduled, &[11, 1, 2, 3, 1, 0]),
+        Err(JournalError::PostcardDecodeFailed(
+            postcard::Error::DeserializeBadEncoding
+        ))
+    ));
+    Ok(())
+}

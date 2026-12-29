@@ -96,9 +96,13 @@ pub(crate) fn decode_journal_event_payload_for_envelope<'payload>(
         {
             Ok((event, remainder))
         }
-        Ok((event, _)) => Err(JournalError::RecordKindPayloadMismatch {
-            envelope_kind: envelope.record_kind,
-            payload_kind: event.record_kind().id(),
+        // A schema-one ordinal can also parse as a different stable tag.
+        // Only the envelope-checked historical decoder can resolve that collision.
+        Ok((event, _)) => decode_legacy_journal_event_payload(envelope, payload).map_err(|_| {
+            JournalError::RecordKindPayloadMismatch {
+                envelope_kind: envelope.record_kind,
+                payload_kind: event.record_kind().id(),
+            }
         }),
         Err(error) => {
             if let Some(decoded) = decode_stable_tag_legacy_action_ticket(envelope, payload) {
