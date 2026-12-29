@@ -30,6 +30,7 @@ pub(super) fn bind(root: &Path, routes: &mut BTreeSet<String>) -> Result<BTreeSe
         collect_methods(items, &mut methods)
     })?;
     check_schedule(&methods)?;
+    reject_changed_retry_capture()?;
     callbacks::check(&methods)?;
     let mut rows = BTreeSet::new();
     let mut pending = Vec::new();
@@ -483,6 +484,26 @@ fn arm_name(pattern: &syn::Pat) -> String {
         .join("_")
 }
 
+fn reject_changed_retry_capture() -> Result<(), String> {
+    let changed: syn::Block = syn::parse_quote!({
+        let withheld = self
+            .control
+            .retry_withheld
+            .get_full(&run)
+            .map(|(at, _, reason)| (0, *reason));
+    });
+    let mut controls = Controls::default();
+    controls.visit_block(&changed);
+    if controls
+        .events
+        .iter()
+        .any(|event| event == "capture_retry_position_and_reason")
+    {
+        return Err("changed terminal retry position escaped detection".into());
+    }
+    Ok(())
+}
+
 impl Controls {
     fn mark(&mut self, name: &str) {
         self.events.push(name.into());
@@ -632,6 +653,18 @@ impl<'ast> Visit<'ast> for Controls {
     }
 
     fn visit_local(&mut self, local: &'ast syn::Local) {
+        if let syn::Pat::Ident(pat) = &local.pat
+            && pat.ident == "withheld"
+        {
+            let expected: syn::Stmt = syn::parse_quote! {
+                let withheld = self.control.retry_withheld.get_full(&run)
+                    .map(|(at, _, reason)| (at, *reason));
+            };
+            if matches!(&expected, syn::Stmt::Local(binding) if binding == local) {
+                self.mark("capture_retry_position_and_reason");
+                return;
+            }
+        }
         if let syn::Pat::Ident(pat) = &local.pat
             && pat.ident == "budget_exceeded"
         {
