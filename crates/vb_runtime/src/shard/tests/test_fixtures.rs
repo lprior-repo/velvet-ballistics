@@ -39,3 +39,44 @@ pub(crate) fn contract_capability_for(action: ActionId) -> CapabilitySet {
         action,
     )]))
 }
+
+/// Recreate the old terminal Do and separately remove its output. Both
+/// malformed graphs must fail validation at the dispatch, not at submission.
+pub(crate) fn check_suspended_trace_fixture(
+    workflow: Option<vb_core::workflow::CompiledWorkflow>,
+) -> Result<(), &'static str> {
+    use vb_core::ids::SlotIdx;
+    use vb_core::workflow::CompiledNodeKind;
+
+    let mut parts = workflow
+        .ok_or("suspended trace fixture must compile")?
+        .to_parts();
+    let [dispatch, finish] = parts.nodes.as_mut() else {
+        return Err("expected one dispatch followed by finish");
+    };
+    assert_eq!(dispatch.routing.next.step(), Some(finish.id));
+    assert_eq!(
+        finish.kind,
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO
+        }
+    );
+    let mut terminal = dispatch.clone();
+    terminal.routing.next = None.into();
+    dispatch.output = None.into();
+    assert_unfinishable_dispatch(parts.clone());
+    parts.nodes = Box::from([terminal]);
+    assert_unfinishable_dispatch(parts);
+    Ok(())
+}
+
+fn assert_unfinishable_dispatch(parts: vb_core::workflow::WorkflowParts) {
+    use vb_core::workflow::{CompiledWorkflow, WorkflowError};
+
+    assert_eq!(
+        CompiledWorkflow::try_from_parts(parts).err(),
+        Some(WorkflowError::UnfinishableNode {
+            step: vb_core::ids::StepIdx::ZERO
+        })
+    );
+}

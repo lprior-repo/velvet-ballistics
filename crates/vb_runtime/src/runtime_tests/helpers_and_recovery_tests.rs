@@ -57,6 +57,11 @@ impl RuntimeJournal for RejectCompletionJournal {
     }
 }
 
+#[test]
+fn suspended_trace_fixture_requires_continuation_and_output() -> Result<(), &'static str> {
+    crate::shard::tests::test_fixtures::check_suspended_trace_fixture(suspended_workflow())
+}
+
 fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
@@ -65,6 +70,14 @@ fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
             input: SlotIdx::new(0),
         },
         Some(SlotIdx::ZERO),
+        Some(vb_core::ids::StepIdx::new(1)),
+    );
+    let finish = vb_core::workflow::node(
+        vb_core::ids::StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
         None,
     );
     let parts = WorkflowParts {
@@ -72,7 +85,7 @@ fn suspended_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
         source_metadata: None,
         name: Box::from("suspended"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
