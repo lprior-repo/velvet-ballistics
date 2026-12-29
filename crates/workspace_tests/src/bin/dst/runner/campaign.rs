@@ -37,6 +37,7 @@ pub(crate) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         run.workflows
     )
     .map_err(|e| e.to_string())?;
+    super::replay_controls(&super::base_env(run.seed, run.cases, run.workflows))?;
     run.test(
         WORKSPACE,
         &[
