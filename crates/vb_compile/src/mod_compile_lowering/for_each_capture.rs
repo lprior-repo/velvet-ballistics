@@ -11,16 +11,29 @@ pub(in crate::mod_compile_lowering) fn validate_for_each_capture(
 
 pub(in crate::mod_compile_lowering) fn validate_reduce_capture(
     variable: &str,
+    each: Option<&str>,
     body: &[StepAst],
 ) -> Result<(), CompileErrors> {
-    validate_capture(variable, body)
+    if let Some(each) = each {
+        if each == variable {
+            return Err(duplicate(each));
+        }
+        crate::mod_compile_validation::validate_public_name("reduce.each", each)
+            .map_err(|error| CompileErrors(vec![error]))?;
+        validate_capture_bindings(&[variable, each], body)
+    } else {
+        validate_capture(variable, body)
+    }
 }
 
 pub(in crate::mod_compile_lowering) fn validate_capture(
     variable: &str,
     body: &[StepAst],
 ) -> Result<(), CompileErrors> {
-    let enclosing: &[&str] = &[variable];
+    validate_capture_bindings(&[variable], body)
+}
+
+fn validate_capture_bindings(enclosing: &[&str], body: &[StepAst]) -> Result<(), CompileErrors> {
     walk_body(body, enclosing)
 }
 

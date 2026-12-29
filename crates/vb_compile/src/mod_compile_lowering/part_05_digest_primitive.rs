@@ -102,12 +102,16 @@ pub(super) fn emit_primitive_header<'a>(
         crate::StepPrimitive::Aggregate {
             variable,
             input,
+            each,
             initial,
             body,
         } => {
             hasher.update(b"aggregate");
             super::digest_string(hasher, variable)?;
             super::digest_string(hasher, input)?;
+            if let Some(each) = each {
+                super::digest_optional_string(hasher, b"each:", Some(each))?;
+            }
             super::digest_string(hasher, initial)?;
             Ok(HeaderNested::Body(body))
         }

@@ -102,14 +102,19 @@ pub(super) fn parse_collect(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<S
 }
 
 pub(super) fn parse_reduce(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<StepPrimitive> {
-    reject_unknown_fields(node, &["variable", "input", "initial", "steps"])?;
+    reject_unknown_fields(node, &["variable", "input", "each", "initial", "steps"])?;
     let variable = require_str_in(node, "variable", "reduce.variable")?;
     let input = require_str_in(node, "input", "reduce.input")?;
+    let each = match lookup(node, "each") {
+        Some(_) => Some(require_str_in(node, "each", "reduce.each")?),
+        None => None,
+    };
     let initial = require_str_in(node, "initial", "reduce.initial")?;
     let body = parse_body_steps(node, depth)?;
     Ok(StepPrimitive::Aggregate {
         variable,
         input,
+        each,
         initial,
         body,
     })

@@ -177,6 +177,7 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_step(
         crate::StepPrimitive::Aggregate {
             input,
             variable,
+            each,
             initial,
             body,
         } => {
@@ -186,6 +187,7 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_step(
                 ReduceLowering {
                     input,
                     variable,
+                    each: each.as_deref(),
                     initial,
                     body,
                     next,

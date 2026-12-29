@@ -17,6 +17,7 @@ use body::lower_body;
 pub(in crate::mod_compile_lowering) struct ReduceLowering<'a> {
     pub input: &'a str,
     pub variable: &'a str,
+    pub each: Option<&'a str>,
     pub initial: &'a str,
     pub body: &'a [crate::StepAst],
     pub next: Option<StepIdx>,
@@ -38,7 +39,11 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_aggregate(
     }
     crate::mod_compile_validation::validate_public_name("reduce.variable", config.variable)
         .map_err(|e| CompileErrors(vec![e]))?;
-    super::super::part_02::for_each_capture::validate_reduce_capture(config.variable, config.body)?;
+    super::super::part_02::for_each_capture::validate_reduce_capture(
+        config.variable,
+        config.each,
+        config.body,
+    )?;
     super::super::part_02::validate_output_alias(config.variable)
         .map_err(|e| CompileErrors(vec![e]))?;
     let input = resolve_slot_reference_scoped(config.input, config.scope)
@@ -54,6 +59,7 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_aggregate(
     let iterator_slot = builder
         .allocate_slot()
         .map_err(|e| CompileErrors(vec![e]))?;
+    let item_slot = initial_input;
     let accumulator = builder
         .allocate_slot()
         .map_err(|e| CompileErrors(vec![e]))?;
@@ -100,7 +106,10 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_aggregate(
         &config,
         index,
         body_step,
-        accumulator,
+        body::ReduceSlots {
+            accumulator,
+            item: item_slot,
+        },
         next_step,
         initial_type,
         builder,
@@ -113,7 +122,11 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_aggregate(
             body: body_step,
             done,
         },
-        Some(next_item),
+        Some(if config.each.is_some() {
+            item_slot
+        } else {
+            next_item
+        }),
         None,
     ));
     builder.push_node(node(

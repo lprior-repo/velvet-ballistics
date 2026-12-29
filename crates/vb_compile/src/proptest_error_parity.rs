@@ -29,6 +29,7 @@ fn unsupported_primitive_strategy() -> impl Strategy<Value = StepPrimitive> {
         ("[a-z]+", "\\d+").prop_map(|(input, initial)| StepPrimitive::Aggregate {
             variable: "acc".to_string(),
             input,
+            each: None,
             initial,
             body: vec![],
         }),

@@ -11,19 +11,24 @@ use vb_core::workflow::node;
 use vb_core::{CompiledNodeKind, SlotIdx, StepIdx};
 use vb_expr::expr_typecheck::ExprType;
 
+pub(super) struct ReduceSlots {
+    pub(super) accumulator: SlotIdx,
+    pub(super) item: SlotIdx,
+}
+
 pub(super) fn lower_body(
     config: &ReduceLowering<'_>,
     index: usize,
     id: StepIdx,
-    accumulator: SlotIdx,
+    slots: ReduceSlots,
     next: StepIdx,
     initial_type: ExprType,
     builder: &mut SlotCompiler,
 ) -> Result<ExprType, CompileErrors> {
     if reduce_direct_body(config.body) {
-        lower_single_step_body(config, index, id, accumulator, next, initial_type, builder)
+        lower_single_step_body(config, index, id, slots, next, initial_type, builder)
     } else {
-        lower_multi_step_body(config, index, id, accumulator, next, initial_type, builder)
+        lower_multi_step_body(config, index, id, slots, next, initial_type, builder)
     }
 }
 
@@ -31,7 +36,7 @@ fn lower_single_step_body(
     config: &ReduceLowering<'_>,
     index: usize,
     id: StepIdx,
-    accumulator: SlotIdx,
+    slots: ReduceSlots,
     next: StepIdx,
     initial_type: ExprType,
     builder: &mut SlotCompiler,
@@ -61,19 +66,24 @@ fn lower_single_step_body(
         }])),
         crate::StepPrimitive::Set { value, .. } => {
             let mut types = std::collections::HashMap::new();
-            types.insert(accumulator, initial_type);
+            types.insert(slots.accumulator, initial_type);
+            let mut outputs = std::collections::HashMap::new();
+            outputs.insert(config.variable.to_owned(), slots.accumulator);
+            if let Some(each) = config.each {
+                outputs.insert(each.to_owned(), slots.item);
+            }
             let inferred = lower_canonical_set_expression_with_binding(
                 id,
-                accumulator,
+                slots.accumulator,
                 value,
                 Some(next),
                 CanonicalScope {
-                    outputs: config.scope.outputs,
+                    outputs: &outputs,
                     step_outputs: config.scope.step_outputs,
                     slot_types: &types,
                     parent: Some(&config.scope),
                 },
-                config.variable,
+                "",
                 builder,
             )?;
             if inferred != initial_type {
@@ -101,15 +111,18 @@ fn lower_multi_step_body(
     config: &ReduceLowering<'_>,
     index: usize,
     id: StepIdx,
-    accumulator: SlotIdx,
+    slots: ReduceSlots,
     next: StepIdx,
     initial_type: ExprType,
     builder: &mut SlotCompiler,
 ) -> Result<ExprType, CompileErrors> {
     let mut types = std::collections::HashMap::new();
-    types.insert(accumulator, initial_type);
+    types.insert(slots.accumulator, initial_type);
     let mut outputs = std::collections::HashMap::new();
-    outputs.insert(config.variable.to_owned(), accumulator);
+    outputs.insert(config.variable.to_owned(), slots.accumulator);
+    if let Some(each) = config.each {
+        outputs.insert(each.to_owned(), slots.item);
+    }
     let scope = CanonicalScope {
         outputs: &outputs,
         step_outputs: config.scope.step_outputs,
@@ -139,7 +152,7 @@ fn lower_multi_step_body(
         CompiledNodeKind::Copy {
             source: result_slot,
         },
-        Some(accumulator),
+        Some(slots.accumulator),
         Some(next),
     ));
     Ok(inferred)

@@ -1,4 +1,148 @@
 use super::*;
+use crate::CompileError;
+
+#[test]
+fn reduce_each_is_accepted_by_the_real_compiler() -> Result<(), Box<dyn std::error::Error>> {
+    let yaml = r#"version: velvet-ballistics/v1
+name: reduce_each
+when:
+  manual: {}
+inputs:
+  prices:
+    is: list
+    of: number
+    max: 8
+steps:
+  - id: total
+    reduce:
+      variable: total
+      input: "$input.prices"
+      each: price
+      initial: "0"
+      steps:
+        - id: add
+          set:
+            output: local_total
+            value: "$total + $price"
+  - id: done
+    finish:
+      result: "$total"
+"#;
+    let source = crate::parse_workflow_source(yaml)?;
+    let workflow = crate::compile_source(&source)?;
+    check_condition!(workflow.node_count() > 0, "reduce.each must compile nodes");
+    Ok(())
+}
+
+#[test]
+fn reduce_each_name_collision_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
+    let yaml = r#"version: velvet-ballistics/v1
+name: reduce_each_collision
+when: {manual: {}}
+steps:
+  - id: fold
+    reduce:
+      variable: total
+      each: total
+      input: "8"
+      initial: "0"
+      steps:
+        - id: add
+          set: {output: local_total, value: "$total"}
+  - id: done
+    finish: {result: "$total"}
+"#;
+    let error = crate::compile_workflow(yaml.as_bytes()).expect_err("collision must be rejected");
+    check_condition!(error.0.iter().any(
+        |e| matches!(e, CompileError::DuplicateOutputName { name } if name.as_ref() == "total")
+    ));
+    Ok(())
+}
+
+#[test]
+fn reduce_each_invalid_name_is_rejected() -> Result<(), Box<dyn std::error::Error>> {
+    let yaml = r#"version: velvet-ballistics/v1
+name: reduce_each_invalid
+when: {manual: {}}
+steps:
+  - id: fold
+    reduce:
+      variable: total
+      each: "$bad-name"
+      input: "8"
+      initial: "0"
+      steps:
+        - id: add
+          set: {output: local_total, value: "$total"}
+  - id: done
+    finish: {result: "$total"}
+"#;
+    let error =
+        crate::compile_workflow(yaml.as_bytes()).expect_err("invalid name must be rejected");
+    check_condition!(error.0.iter().any(|e| matches!(
+        e,
+        CompileError::InvalidName {
+            field: "reduce.each",
+            ..
+        }
+    )));
+    Ok(())
+}
+
+#[test]
+fn reduce_each_does_not_escape_body_scope() -> Result<(), Box<dyn std::error::Error>> {
+    let yaml = r#"version: velvet-ballistics/v1
+name: reduce_each_scope
+when: {manual: {}}
+steps:
+  - id: fold
+    reduce:
+      variable: total
+      each: price
+      input: "8"
+      initial: "0"
+      steps:
+        - id: add
+          set: {output: local_total, value: "$total"}
+  - id: done
+    finish: {result: "$price"}
+"#;
+    let error = crate::compile_workflow(yaml.as_bytes()).expect_err("each must be body scoped");
+    check_condition!(!error.0.is_empty());
+    Ok(())
+}
+#[test]
+fn direct_digest_reduce_without_each_is_pinned() -> Result<(), Box<dyn std::error::Error>> {
+    let yaml = r#"version: velvet-ballistics/v1
+name: reduce_digest_legacy
+when:
+  manual: {}
+steps:
+  - id: fold
+    reduce:
+      variable: acc
+      input: "0"
+      initial: "10"
+      steps:
+        - id: add
+          set:
+            output: acc
+            value: "$acc"
+  - id: done
+    finish:
+      result: "$acc"
+"#;
+    let source = crate::parse_workflow_source(yaml)?;
+    let digest = crate::canonical_digest(&source)?;
+    check_assert_eq!(
+        digest,
+        vb_core::WorkflowDigest::from_bytes([
+            252, 138, 156, 72, 202, 41, 208, 186, 42, 45, 226, 227, 126, 106, 151, 254, 41, 104,
+            85, 57, 229, 236, 77, 219, 137, 181, 119, 10, 60, 173, 169, 93,
+        ]),
+    );
+    Ok(())
+}
 
 #[test]
 fn direct_digest_reduce_variable_field() -> Result<(), Box<dyn std::error::Error>> {
@@ -126,6 +270,7 @@ fn direct_digest_collect_vs_aggregate_different_sentinels() -> Result<(), Box<dy
     let aggregate = StepPrimitive::Aggregate {
         variable: "x".to_string(),
         input: "items".to_string(),
+        each: None,
         initial: "0".to_string(),
         body: vec![],
     };
