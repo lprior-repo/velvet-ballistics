@@ -82,6 +82,9 @@ mod tests {
     fn tick_row_budget_replays_tlc_rows() -> Result<(), String> {
         const EVIDENCE_CAPACITY: usize = 14;
         let fixture = include_str!("../../../tests/fixtures/tick_row_budget.txt");
+        #[cfg(not(kani))]
+        let observations =
+            super::super::tick_room_observations().map_err(|error| error.to_string())?;
         let mut seen = [0_usize; 2];
         for row in fixture.lines() {
             let fields: Vec<&str> = row.split('|').collect();
@@ -93,6 +96,21 @@ mod tests {
             let limit = tick_row_limit(EVIDENCE_CAPACITY, room, TRAILER_ROWS);
             let budget = units_within(limit, ROWS_PER_UNIT);
             let admitted = may_start_step(rows, limit, ROWS_PER_UNIT) && units < budget;
+            #[cfg(not(kani))]
+            {
+                let &(cap, units_allowed) = observations
+                    .get(room)
+                    .ok_or_else(|| format!("missing queue room: {row}"))?;
+                check_assert_eq!((cap, units_allowed), (limit, budget), "{row}");
+                // End records remaining work. A positive remainder must mean the
+                // installed cap or returned unit budget prevents another start.
+                if *kind == "Start" || after > 0 {
+                    let fits = rows
+                        .checked_add(ROWS_PER_UNIT)
+                        .is_some_and(|end| end <= cap);
+                    check_assert_eq!(fits && units < units_allowed, *kind == "Start", "{row}");
+                }
+            }
             match *kind {
                 "Start" => {
                     seen[0] += 1;

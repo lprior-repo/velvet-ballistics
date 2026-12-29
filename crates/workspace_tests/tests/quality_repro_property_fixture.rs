@@ -10,6 +10,11 @@ mod replayed {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(16))]
         #[test]
+        fn round_trip(x in any::<u16>()) {
+            prop_assert_eq!(u16::from_le_bytes(x.to_le_bytes()), x);
+        }
+
+        #[test]
         fn counterexample(x in 0u8..=255) {
             println!("incidental signature");
             prop_assert!(!super::active() || x < 100, "quality-repro fixture counterexample {x}");
@@ -149,6 +154,27 @@ exec "$FIXTURE" "$selector" --exact
             "fixture-lib"
         )?;
         try_assert_eq!(replay.get("target").ok_or("missing target")?, "fixture_lib")?;
+        Ok(())
+    }
+
+    #[test]
+    fn passing_property_with_matching_output_is_not_a_failure_witness() -> Check {
+        let dir = setup()?;
+        let mut doc = failure();
+        let fields = doc.as_object_mut().ok_or("document")?;
+        fields.insert("test".into(), json!("replayed::round_trip"));
+        fields.insert("signature".into(), json!("replayed::round_trip"));
+        let report = shrink(dir.path(), &doc, 1)?;
+        try_assert_eq!(report.get("stage"), Some(&json!("original-replay")))?;
+        try_assert_eq!(report.pointer("/replay/exit_code"), Some(&json!(0)))?;
+        try_assert_eq!(report.pointer("/replay/reproduced"), Some(&json!(false)))?;
+        ensure!(
+            report
+                .pointer("/replay/output_tail")
+                .and_then(Value::as_str)
+                .is_some_and(|log| log.contains("test replayed::round_trip ... ok"))
+        )?;
+        ensure!(!dir.path().join("repros").exists())?;
         Ok(())
     }
 
