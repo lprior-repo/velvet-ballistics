@@ -171,6 +171,15 @@ fn apply(root: &Path, plan: &Plan) -> Result<Value, String> {
     }
     let updated = append_block(manifest, &plan.manifest_block);
     let source_path = root.join(&plan.source_path);
+    if plan.kind == "prop-test" {
+        // Cargo also discovers tests/<stem>/main.rs under this target name.
+        let sibling = source_path.with_extension("");
+        match fs::symlink_metadata(&sibling) {
+            Ok(_) => return Err(format!("target path already exists: {}", sibling.display())),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => return Err(format!("inspect {}: {err}", sibling.display())),
+        }
+    }
     write_new(&source_path, &plan.source)?;
     replace_file(&manifest_path, &updated).map_err(|err| rollback(err, &source_path))?;
     Ok(json!({
