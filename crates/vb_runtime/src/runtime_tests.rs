@@ -139,6 +139,7 @@ pub(crate) mod scenarios {
 
     mod checkpoint_differential {
         use super::*;
+        use crate::runtime::{CheckpointReport, CheckpointStartup};
         include!("runtime_tests/checkpoint_differential.rs");
         include!("runtime_tests/checkpoint_worker.rs");
         include!("runtime_tests/checkpoint_histories.rs");
