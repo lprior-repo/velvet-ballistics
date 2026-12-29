@@ -287,3 +287,6 @@ impl TraceRing {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod dropped_model;

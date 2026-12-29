@@ -17,6 +17,14 @@ macro_rules! errln {
     }};
 }
 
+macro_rules! outln_or_return {
+    ($($arg:tt)*) => {{
+        if let Err(error) = $crate::output::write_stdout_line_checked(format_args!($($arg)*)) {
+            return $crate::output::output_error_exit(&error);
+        }
+    }};
+}
+
 macro_rules! emit_json_or_return {
     ($value:expr, $format:expr $(,)?) => {{
         if let Err(error) = $crate::output::json_out($value, $format) {

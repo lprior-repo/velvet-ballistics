@@ -69,7 +69,11 @@ fn parse_fields(parts: &[&str], line: usize) -> Result<(String, Token, bool), Fa
             kind: Rejection::Shape,
         });
     };
-    if path.contains('*') || !path.starts_with("crates/") || !path.ends_with(".rs") {
+    if path.contains('*')
+        || !path.starts_with("crates/")
+        || !path.ends_with(".rs")
+        || path.split('/').any(|part| matches!(part, "" | "." | ".."))
+    {
         return Err(Failure::Allow {
             line,
             kind: Rejection::Path,

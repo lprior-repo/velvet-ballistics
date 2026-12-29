@@ -2,6 +2,7 @@
 
 mod apply;
 mod apply_action;
+mod dimensions;
 mod snapshot;
 mod verify;
 

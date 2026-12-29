@@ -166,7 +166,7 @@ fn insert_open_gate(
     Ok(())
 }
 
-fn authorize_recovered_decision(
+pub(super) fn authorize_recovered_decision(
     gate: &ManualGate,
     requester: &ApproverId,
     record: &GateOutcomeRecord,

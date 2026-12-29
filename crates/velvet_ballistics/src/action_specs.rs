@@ -42,10 +42,12 @@ pub(crate) fn action_contract_detail(
     }
 }
 
-pub(crate) fn write_action_table_rows(rows: &[ActionTableRow]) {
-    outln!("id\tidempotency\tretry_safety\tside_effect\tinput_slots\toutput_slots\ttimeout_ms");
-    rows.iter().for_each(|row| {
-        outln!(
+pub(crate) fn write_action_table_rows(rows: &[ActionTableRow]) -> ExitCode {
+    outln_or_return!(
+        "id\tidempotency\tretry_safety\tside_effect\tinput_slots\toutput_slots\ttimeout_ms"
+    );
+    for row in rows {
+        outln_or_return!(
             "{}\t{}\t{}\t{}\t{}\t{}\t{}",
             row.id,
             row.idempotency,
@@ -55,13 +57,14 @@ pub(crate) fn write_action_table_rows(rows: &[ActionTableRow]) {
             row.output_slot_count,
             row.timeout_ms
         );
-    });
+    }
+    ExitCode::SUCCESS
 }
 
 pub(crate) fn write_no_registered_actions(output: OutputFormat) -> ExitCode {
     let message = "no registered actions";
     if output == OutputFormat::Text {
-        outln!("{message}");
+        outln_or_return!("{message}");
         ExitCode::SUCCESS
     } else {
         emit_json_or_return!(

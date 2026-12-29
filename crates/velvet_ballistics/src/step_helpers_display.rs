@@ -51,6 +51,7 @@ pub(crate) fn error_name(error: &vb_core::EngineError) -> &'static str {
         vb_core::EngineError::StepStateOutOfBounds { .. } => "step_state_out_of_bounds",
         vb_core::EngineError::TypeMismatch { .. } => "type_mismatch",
         vb_core::EngineError::DivisionByZero => "division_by_zero",
+        vb_core::EngineError::IntegerOverflow => "integer_overflow",
         vb_core::EngineError::NonFiniteNumber => "non_finite_number",
         vb_core::EngineError::ResourceLimitExceeded { .. } => "resource_limit_exceeded",
         vb_core::EngineError::BudgetParse { .. } => "budget_parse_error",
@@ -169,5 +170,24 @@ pub(crate) fn signal_name(signal: &vb_core::EngineSignal) -> &'static str {
         vb_core::EngineSignal::AwaitingWait => "AwaitingWait",
         vb_core::EngineSignal::AwaitingAsk => "AwaitingAsk",
         _ => "Unknown",
+    }
+}
+
+#[cfg(test)]
+mod arithmetic_names {
+    use super::error_name;
+    use vb_core::EngineError;
+
+    #[test]
+    fn integer_overflow_has_a_distinct_step_error_name() {
+        for (error, name) in [
+            (EngineError::IntegerOverflow, "integer_overflow"),
+            (EngineError::DivisionByZero, "division_by_zero"),
+            (EngineError::NonFiniteNumber, "non_finite_number"),
+            (EngineError::StepCounterOverflow, "step_counter_overflow"),
+            (EngineError::InvalidCompiledWorkflow { reason: "bad IR" }, "internal_error"),
+        ] {
+            assert_eq!(error_name(&error), name);
+        }
     }
 }

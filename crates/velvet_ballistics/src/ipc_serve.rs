@@ -188,10 +188,32 @@ fn shutdown_on_signal(
         .then(|| finish_signal_shutdown(runtime, reporter))
 }
 
+// Tests observe the real result, never substitute a shutdown implementation.
+#[cfg(test)]
+thread_local! {
+    static DRAIN_OBSERVATIONS: std::cell::RefCell<Vec<Result<usize, vb_runtime::RuntimeError>>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn drain_service(
+    runtime: &mut vb_runtime::runtime::Runtime,
+) -> Result<vb_runtime::runtime::ShutdownReport, vb_runtime::runtime::ShutdownFailure> {
+    let result = runtime.shutdown_graceful();
+    #[cfg(test)]
+    DRAIN_OBSERVATIONS.with_borrow_mut(|calls| {
+        calls.push(
+            result
+                .as_ref()
+                .map(|report| report.commands_drained())
+                .map_err(|failure| failure.cause().clone()),
+        )
+    });
+    result
+}
+
 /// A fatal service error still wins, even if the remaining accepted work drains.
 /// Never resume polling, retry indefinitely, or send a successful shutdown reply.
 fn drain_after_failure(runtime: &mut vb_runtime::runtime::Runtime, reporter: &IpcReporter) {
-    if let Err(error) = runtime.shutdown_graceful() {
+    if let Err(error) = drain_service(runtime) {
         reporter.notice(format!(
             "IPC shutdown after service failure also failed: {error}"
         ));
@@ -202,7 +224,7 @@ fn finish_signal_shutdown(
     runtime: &mut vb_runtime::runtime::Runtime,
     reporter: &IpcReporter,
 ) -> ExitCode {
-    match runtime.shutdown_graceful() {
+    match drain_service(runtime) {
         Ok(report) => {
             outln!(
                 "shutdown completed after signal ({} commands drained)",

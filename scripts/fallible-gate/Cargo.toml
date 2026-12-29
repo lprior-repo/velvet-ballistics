@@ -1,0 +1,15 @@
+[workspace]
+
+[package]
+name = "check-ignored-fallible-results"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "check-ignored-fallible-results"
+path = "../check_ignored_fallible_results.rs"
+
+[dependencies]
+proc-macro2 = { version = "1", features = ["span-locations"] }
+syn = { version = "=2.0.117", features = ["full", "visit"] }

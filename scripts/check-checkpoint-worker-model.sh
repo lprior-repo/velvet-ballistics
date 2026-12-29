@@ -56,6 +56,10 @@ reject_rust() {
     cp "$root/$progress" "$progress"
     cp "$root/$due" "$due"
     sed "$edit" "$root/$path" > "$path"
+    if cmp -s "$root/$path" "$path"; then
+        echo "Rust mutant made no change: $why" >&2
+        exit 1
+    fi
     rustc --edition 2024 specs/tla/checkpoint_worker_replay.rs -o broken
     if ./broken < edges > bad 2>&1 || ! grep -Fq 'assertion `left == right` failed:' bad; then
         cat bad >&2
@@ -63,5 +67,5 @@ reject_rust() {
     fi
     echo "CheckpointWorker: Rust replay rejected $why"
 }
-reject_rust "$progress" 's/self.saved.max(self.too_large)/self.saved.max(self.attempted)/' 'attempt as save'
+reject_rust "$progress" 's/high_water(self.saved, self.too_large)/high_water(self.saved, self.attempted)/' 'attempt as save'
 reject_rust "$due" 's/next.saturating_add(256)/next.saturating_add(255)/' 'short slice'
