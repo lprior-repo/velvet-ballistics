@@ -134,6 +134,70 @@ fn verify_run_journal_lattice(
     Ok(())
 }
 
+fn check_retired_ingress(
+    runtime: &mut Runtime,
+    result: vb_runtime::RuntimeResult<()>,
+) -> SimResult<()> {
+    ensure(
+        result == Err(RuntimeError::RunNotFound),
+        format!("retired ingress: {result:?}"),
+    )?;
+    let status = runtime
+        .shard_status(0)
+        .map_err(|e| format!("shard status: {e:?}"))?;
+    ensure(
+        status.command_queue_depth == 0,
+        "retired result was queued".into(),
+    )?;
+    tick_ok(runtime, "idle tick after retired result")
+}
+
+// Retirement is already queued but the action is still live at ingress.
+fn tick_retirement(
+    runtime: &mut Runtime,
+    tracker: &LatticeRunTracker,
+    journal: &VolatileRuntimeJournal,
+) -> SimResult<()> {
+    if tracker.state.is_terminal() {
+        return tick_ok(runtime, "repeated retirement");
+    }
+    let ticket = tracker.last_ticket.ok_or("active run missing ticket")?;
+    runtime
+        .fail_action(
+            ticket,
+            make_failure(RetryPolicy::NonRetryable, Taint::Clean),
+        )
+        .map_err(|e| format!("live failure rejected: {e:?}"))?;
+    runtime
+        .complete_action_with_output(
+            ticket,
+            make_action_output(SlotValue::I64(55), Taint::Clean)?,
+        )
+        .map_err(|e| format!("live completion rejected: {e:?}"))?;
+    tick_ok(runtime, "retirement before queued results")?;
+    let retired = journal
+        .snapshot()
+        .map_err(|e| format!("retirement snapshot: {e:?}"))?;
+    for expected in [
+        RuntimeError::InvalidActionCompletion,
+        RuntimeError::RunNotFound,
+    ] {
+        let result = runtime.tick_all();
+        ensure(
+            result == Err(expected),
+            format!("unexpected queued result: {result:?}"),
+        )?;
+        let after = journal
+            .snapshot()
+            .map_err(|e| format!("result snapshot: {e:?}"))?;
+        ensure(
+            after == retired,
+            "queued result changed retired journal".into(),
+        )?;
+    }
+    Ok(())
+}
+
 #[test]
 fn vopr_cancel_kill_lattice_monotonicity_simulation() -> SimResult<()> {
     let contract = make_action_contract()?;
@@ -216,7 +280,7 @@ fn vopr_cancel_kill_lattice_monotonicity_simulation() -> SimResult<()> {
                     runtime.cancel_run(tracker.run).map_err(|err| {
                         format!("seed {seed} step {step}: cancel_run failed: {err:?}")
                     })?;
-                    tick_ok(&mut runtime, "cancel_run tick")?;
+                    tick_retirement(&mut runtime, tracker, &journal)?;
 
                     if prev_state == RunLatticeState::Active {
                         tracker.state = RunLatticeState::Cancelled;
@@ -252,7 +316,7 @@ fn vopr_cancel_kill_lattice_monotonicity_simulation() -> SimResult<()> {
                     runtime.kill_run(tracker.run).map_err(|err| {
                         format!("seed {seed} step {step}: kill_run failed: {err:?}")
                     })?;
-                    tick_ok(&mut runtime, "kill_run tick")?;
+                    tick_retirement(&mut runtime, tracker, &journal)?;
 
                     if prev_state == RunLatticeState::Active {
                         tracker.state = RunLatticeState::Killed;
@@ -287,14 +351,13 @@ fn vopr_cancel_kill_lattice_monotonicity_simulation() -> SimResult<()> {
                 2 => {
                     if let Some(ticket) = tracker.last_ticket {
                         let out = make_action_output(SlotValue::I64(55), Taint::Clean)?;
-                        runtime
-                            .complete_action_with_output(ticket, out)
-                            .map_err(|err| {
+                        let result = runtime.complete_action_with_output(ticket, out);
+                        if prev_state == RunLatticeState::Active {
+                            result.map_err(|err| {
                                 format!(
-                                    "seed {seed} step {step}: complete_action_with_output enqueue failed: {err:?}"
+                                    "seed {seed} step {step}: live completion rejected: {err:?}"
                                 )
                             })?;
-                        if prev_state == RunLatticeState::Active {
                             tick_ok(&mut runtime, "complete active action tick")?;
                             tracker.state = RunLatticeState::Completed;
                             let counters_after = runtime.counters_snapshot();
@@ -306,13 +369,7 @@ fn vopr_cancel_kill_lattice_monotonicity_simulation() -> SimResult<()> {
                                 ),
                             )?;
                         } else {
-                            let tick_res = runtime.tick_all();
-                            ensure(
-                                tick_res == Err(RuntimeError::RunNotFound),
-                                format!(
-                                    "seed {seed} step {step}: completion on terminal {prev_state:?} expected RunNotFound, got {tick_res:?}"
-                                ),
-                            )?;
+                            check_retired_ingress(&mut runtime, result)?;
                             let journal_after = journal
                                 .snapshot()
                                 .map_err(|err| format!("seed {seed}: snapshot failed: {err:?}"))?;
@@ -329,24 +386,11 @@ fn vopr_cancel_kill_lattice_monotonicity_simulation() -> SimResult<()> {
                     if prev_state.is_terminal()
                         && let Some(ticket) = tracker.last_ticket
                     {
-                        runtime
-                            .fail_action(
-                                ticket,
-                                make_failure(RetryPolicy::NonRetryable, Taint::Clean),
-                            )
-                            .map_err(|err| {
-                                format!(
-                                    "seed {seed} step {step}: fail_action enqueue failed: {err:?}"
-                                )
-                            })?;
-                        let tick_res = runtime.tick_all();
-                        ensure(
-                            tick_res == Err(RuntimeError::InvalidActionCompletion)
-                                || tick_res == Err(RuntimeError::RunNotFound),
-                            format!(
-                                "seed {seed} step {step}: fail_action on terminal {prev_state:?} returned unexpected {tick_res:?}"
-                            ),
-                        )?;
+                        let result = runtime.fail_action(
+                            ticket,
+                            make_failure(RetryPolicy::NonRetryable, Taint::Clean),
+                        );
+                        check_retired_ingress(&mut runtime, result)?;
                         let journal_after = journal
                             .snapshot()
                             .map_err(|err| format!("seed {seed}: snapshot failed: {err:?}"))?;
