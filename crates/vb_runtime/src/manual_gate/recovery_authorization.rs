@@ -41,7 +41,7 @@ pub(crate) const fn recovery_authorization_kind(decision: GateDecision) -> Autho
         _ => input.role_matches,
     },
 ))]
-#[must_use]
+#[must_use = "a recovered decision must be authorized before replay"]
 pub(crate) const fn authorize_recovered(
     decision: GateDecision,
     input: AuthorizationInput,
