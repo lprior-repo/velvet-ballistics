@@ -198,3 +198,23 @@ fn recovery_inventory_replays_every_tlc_boundary_classification() -> Case {
     assert!(results.next().is_none());
     Ok(())
 }
+
+#[test]
+fn recovery_inventory_includes_both_endpoints_but_no_row_of_a_reversed_span() -> Case {
+    let mut seed = crate::recovery::tests::shape_validation_seed();
+    for (first, last) in [(2, 4), (4, 2), (0, 0), (u64::MAX, u64::MAX)] {
+        seed.summary.first_seq = EventSeq::new(first);
+        seed.summary.last_seq = EventSeq::new(last);
+        for kind in [1, 2, 5, 6] {
+            for seq in [first, last] {
+                let b = boundary(kind, seed.summary.run, StepIdx::ZERO, EventSeq::new(seq))?;
+                let state = classify_full_recovery_resume(&seed, b, &[], None);
+                assert_eq!(state.is_resumable(), first <= last);
+                assert_eq!(state.pending_actions, first > last && kind == 1);
+                assert_eq!(state.pending_asks, first > last && matches!(kind, 2 | 6));
+                assert_eq!(state.pending_timers, first > last && kind == 5);
+            }
+        }
+    }
+    Ok(())
+}
