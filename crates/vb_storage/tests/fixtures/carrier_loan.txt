@@ -1,0 +1,17 @@
+Loan|0|0|Accepted|896|1536|Open|NoLoan
+Loan|0|0|Dropped|896|1536|Closed|NoLoan
+Loan|0|2|Accepted|896|1538|Open|NoLoan
+Loan|0|3|Accepted|896|1539|Open|NoLoan
+Loan|0|4|Work|896|1536|Closed|NoLoan
+Loan|1|0|Accepted|897|1536|Open|NoLoan
+Loan|1|2|Accepted|897|1538|Open|NoLoan
+Loan|1|3|Accepted|897|1539|Open|NoLoan
+Loan|1|4|Work|897|1536|Closed|NoLoan
+Loan|2|0|Accepted|898|1536|Open|NoLoan
+Loan|2|2|Accepted|898|1538|Open|NoLoan
+Loan|2|3|Accepted|898|1539|Open|NoLoan
+Loan|2|4|Work|898|1536|Closed|NoLoan
+Loan|3|0|Allocation|896|1536|Closed|NoLoan
+Loan|3|2|Allocation|896|1536|Closed|NoLoan
+Loan|3|3|Allocation|896|1536|Closed|NoLoan
+Loan|3|4|Allocation|896|1536|Closed|NoLoan
