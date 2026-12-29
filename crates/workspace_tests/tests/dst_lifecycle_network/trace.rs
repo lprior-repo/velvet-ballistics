@@ -843,3 +843,58 @@ fn recording_rejects_ambiguous_reopen_in_either_order() -> Result {
     }
     Ok(())
 }
+
+// TLC rows are sorted lexically (E10 precedes E2). Match the declared Plan
+// by numeric position, consuming each scenario/ordinal exactly once.
+fn check_network_plan(tla: &str, rows: &str) -> Result {
+    let (_, body) = tla.split_once("\nPlan ==").ok_or("missing network Plan")?;
+    let (actions, _) = body
+        .trim_start()
+        .strip_prefix("<<")
+        .and_then(|s| s.split_once(">>"))
+        .ok_or("expected a literal network Plan sequence")?;
+    let mut remaining = std::collections::BTreeMap::new();
+    for (ordinal, item) in (1..).zip(actions.split(',')) {
+        let action = item
+            .trim()
+            .strip_prefix('"')
+            .and_then(|s| s.strip_suffix('"'))
+            .ok_or("expected a quoted network action")?;
+        for scenario in ["Answer", "AnswerRefused", "Cancel", "CancelRefused"] {
+            remaining.insert(format!("{scenario}\tE{ordinal}"), action);
+        }
+    }
+    for line in rows.lines() {
+        let fields: [&str; 6] = line
+            .split('\t')
+            .collect::<Vec<_>>()
+            .try_into()
+            .map_err(|_| "expected six network fields")?;
+        let [scenario, event, action, ..] = fields;
+        let key = format!("{scenario}\t{event}");
+        let expected = remaining
+            .remove(&key)
+            .ok_or_else(|| format!("duplicate or unexpected network row {key}"))?;
+        if action != expected {
+            return Err(format!("{key}: Plan requires {expected}, fixture has {action}").into());
+        }
+    }
+    if let Some((key, _)) = remaining.first_key_value() {
+        return Err(format!("missing network row {key}").into());
+    }
+    Ok(())
+}
+
+#[test]
+fn network_plan_matches_each_scenario_exactly_once() -> Result {
+    check_network_plan(TLA_MODEL, MODEL)?;
+    let swapped = TLA_MODEL.replacen("\"Apply\", \"Reply\"", "\"Reply\", \"Apply\"", 1);
+    ensure!(check_network_plan(&swapped, MODEL).is_err())?;
+    let mut rows = MODEL.lines();
+    let first = rows.next().ok_or("empty network fixture")?;
+    let tail = rows.collect::<Vec<_>>().join("\n");
+    ensure!(check_network_plan(TLA_MODEL, &tail).is_err())?;
+    let duplicate = format!("{first}\n{tail}\n{first}");
+    ensure!(check_network_plan(TLA_MODEL, &duplicate).is_err())?;
+    Ok(())
+}
