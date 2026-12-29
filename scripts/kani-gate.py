@@ -1,30 +1,84 @@
-"""Run only measured, mutation-tested proofs. Require exact module paths."""
+"""Run measured selectors, not a claim that today's sources have passed Kani."""
 import csv
+import hashlib
+import io
 import math
 import os
 from pathlib import Path
+import re
+import runpy
 import subprocess
 import sys
 
-if len(sys.argv) != 2 or sys.argv[1] not in {"fast", "nightly"}:
-    sys.exit("usage: kani-gate.py fast|nightly")
-subprocess.run(["scripts/kani-checked.sh", "--version"], check=True)
-seen = set()
-selected = []
-with Path("kani-gate.tsv").open() as manifest:
-    for row in csv.DictReader(manifest, delimiter="\t"):
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "verification/kani/kani-gate.tsv"
+# Byte-for-byte 12db0a06508c389178e19807c8a3eff693b7227e:kani-gate.tsv,
+# unchanged until cleanup c9c33afe9. Update only alongside reviewed measurements.
+IDENTITY = "187085ab7e2ce7904fa9078200c5ad68f343b19a5a3ed94c36bd7098ed48b030"
+COUNTS = {"fast": 40, "nightly": 514}
+
+
+def select(raw, gate):
+    reader = csv.DictReader(io.StringIO(raw.decode()), delimiter="\t")
+    if reader.fieldnames != ["crate", "harness", "seconds", "stubbing", "solver"]:
+        sys.exit("invalid Kani gate header")
+    seen = set()
+    selected = []
+    for row in reader:
         crate, name = row["crate"], row["harness"]
+        if None in row or None in row.values() or not re.fullmatch(r"\w+(::\w+)+", name):
+            sys.exit(f"invalid proof row {reader.line_num}")
         if (crate, name) in seen:
             sys.exit(f"duplicate proof {crate} {name}")
         seen.add((crate, name))
-        duration = float(row["seconds"])
-        if not math.isfinite(duration) or duration < 0 or row["stubbing"] not in {"yes", "no"}:
+        try:
+            duration = float(row["seconds"])
+        except ValueError:
+            sys.exit(f"invalid duration for {crate} {name}")
+        if not math.isfinite(duration) or duration <= 0 or row["stubbing"] not in {"yes", "no"}:
             sys.exit(f"invalid proof metadata for {crate} {name}")
-        solver = row["solver"]
-        if solver not in {"default", "z3"}:
+        if row["solver"] not in {"default", "z3"}:
             sys.exit(f"invalid solver for {crate} {name}")
-        if (duration < 60) != (sys.argv[1] == "fast"):
-            continue
+        if (duration < 60) == (gate == "fast"):
+            selected.append(row)
+    if not selected:
+        sys.exit(f"missing {gate} Kani gate entries")
+    if len(seen) != sum(COUNTS.values()) or len(selected) != COUNTS[gate]:
+        sys.exit(f"incomplete Kani gate: {len(seen)} total, {len(selected)} {gate}")
+    if hashlib.sha256(raw).hexdigest() != IDENTITY:
+        sys.exit("Kani manifest identity differs from measured inventory")
+    return selected
+
+
+def preflight(rows):
+    # A negative screen only. A leaf declaration does NOT prove module linkage.
+    proofs = runpy.run_path(str(ROOT / "scripts/kani-source.py"))["proofs"]
+    known = {}
+    missing = []
+    for row in rows:
+        crate, name = row["crate"], row["harness"]
+        if crate not in known:
+            files = (ROOT / "crates" / crate / "src").rglob("*.rs")
+            known[crate] = {function for path in files for function in proofs(path)}
+        if name.split("::")[-1] not in known[crate]:
+            missing.append(f"{crate} {name}")
+    if missing:
+        sys.exit("measured proofs unavailable: " + ", ".join(missing))
+
+
+def check_output(name, output):
+    lines = output.splitlines()
+    checked = [line for line in lines if line.startswith("Checking harness ")]
+    summaries = [line for line in lines if line.startswith("Complete - ")]
+    if checked != [f"Checking harness {name}..."] or summaries != [
+        "Complete - 1 successfully verified harnesses, 0 failures, 1 total."
+    ]:
+        sys.exit(f"expected one successful exact Kani harness: {name}")
+
+
+def commands(rows):
+    for row in rows:
+        crate, name, solver = row["crate"], row["harness"], row["solver"]
         args = ["scripts/kani-checked.sh", "--lib", "-p", crate, "--all-features",
                 "--exact", "--harness", name]
         if (crate, name) == ("vb_core", "engine::signals::step_budget_transition"):
@@ -38,21 +92,35 @@ with Path("kani-gate.tsv").open() as manifest:
         if (crate, name) == ("vb_expr", "expr_proofs::scalar_ops::verify_div_remaining_operand_pairs"):
             # Kani rejects the intermediate IEEE NaN before the evaluator
             # can convert it to NonFiniteFloat. Exercise those inputs in Rust.
-            selected.append([
+            yield [
                 "cargo", "test", "--locked", "-p", "vb_expr", "--lib",
                 "expr_eval::implementation::tests::zero_division_operand_matrix", "--", "--exact",
-            ])
-        selected.append(args)
-if not selected:
-    sys.exit(f"missing {sys.argv[1]} Kani gate entries")
-env = os.environ.copy()
-if sys.argv[1] == "nightly":
-    env.setdefault("KANI_TIMEOUT_SECONDS", "1800")
-for args in selected:
-    if args[0] == "cargo":
-        result = subprocess.run(args, check=True, env=env, stdout=subprocess.PIPE, text=True)
-        print(result.stdout, end="")
-        if "test result: ok. 1 passed;" not in result.stdout:
-            sys.exit("missing zero-division matrix")
-    else:
-        subprocess.run(args, check=True, env=env)
+            ]
+        yield args
+
+
+def main(gate):
+    try:
+        selected = select(MANIFEST.read_bytes(), gate)
+    except (OSError, UnicodeError, csv.Error) as error:
+        sys.exit(f"cannot read measured Kani manifest: {error}")
+    preflight(selected)
+    subprocess.run(["scripts/kani-checked.sh", "--version"], check=True, cwd=ROOT)
+    env = os.environ.copy()
+    if gate == "nightly":
+        env.setdefault("KANI_TIMEOUT_SECONDS", "1800")
+    for args in commands(selected):
+        result = subprocess.run(args, env=env, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+        print(result.stdout, end="", flush=True)
+        result.check_returncode()
+        if args[0] == "cargo":
+            if "test result: ok. 1 passed;" not in result.stdout:
+                sys.exit("missing zero-division matrix")
+        else:
+            check_output(args[args.index("--harness") + 1], result.stdout)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in COUNTS:
+        sys.exit("usage: kani-gate.py fast|nightly")
+    main(sys.argv[1])
