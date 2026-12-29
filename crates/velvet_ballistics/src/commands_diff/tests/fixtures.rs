@@ -178,18 +178,21 @@ pub(super) fn policy(ticket: ActionTicket) -> DecisionRecord {
     }
 }
 
-pub(super) fn timer(ticket: ActionTicket, time: u64) -> vb_storage::retry_timer::RetryTimerV1 {
+pub(super) fn timer(
+    ticket: ActionTicket,
+    time: u64,
+) -> Check<vb_storage::retry_timer::RetryTimerV1> {
     let checkpoint = vec![217, 183, 199, 151];
-    vb_storage::retry_timer::RetryTimerV1 {
+    Ok(vb_storage::retry_timer::RetryTimerV1 {
         version: 1,
         failed_ticket: ticket,
         next_attempt: 2,
         generation: 1,
         scheduled_unix_ms: time,
-        deadline_unix_ms: time + 10,
+        deadline_unix_ms: time.checked_add(10).ok_or("retry deadline overflow")?,
         checkpoint_digest: *blake3::hash(&checkpoint).as_bytes(),
         checkpoint,
-    }
+    })
 }
 
 pub(super) fn admission(run: RunId, seq: EventSeq) -> [JournalEvent; 3] {

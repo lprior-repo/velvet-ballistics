@@ -14,7 +14,7 @@ mod fixtures;
 type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 #[test]
-fn diff_event_summary_returns_retry_timer_scheduled() {
+fn diff_event_summary_returns_retry_timer_scheduled() -> Check {
     let run = vb_core::RunId::new(1);
     let step = vb_core::StepIdx::new(2);
     let ticket = vb_core::ActionTicket {
@@ -26,15 +26,16 @@ fn diff_event_summary_returns_retry_timer_scheduled() {
         seq: vb_storage::EventSeq::new(10),
         step,
         attempt: 1,
-        timer: fixtures::timer(ticket, 8),
+        timer: fixtures::timer(ticket, 8)?,
     };
-    assert_eq!(
+    check_assert_eq!(
         diff_event_summary(&event),
         serde_json::json!({
             "type": "RetryTimerScheduled", "seq": 10, "step": 2,
             "attempt": 1, "timer": "[REDACTED]"
         })
     );
+    Ok(())
 }
 
 #[test]
@@ -43,7 +44,12 @@ fn every_ordered_variant_pair_matches_only_its_own_kind() -> Check {
     check_assert_eq!(rows.len(), 38);
     for (i, left) in rows.iter().enumerate() {
         check_assert_ne!(event_name(left), "Unknown");
-        check_assert_eq!(diff_event_summary(left)["type"], event_name(left));
+        check_assert_eq!(
+            diff_event_summary(left)
+                .get("type")
+                .ok_or("missing event type")?,
+            event_name(left)
+        );
         for (j, right) in rows.iter().enumerate() {
             let label = (event_name(left), event_name(right));
             check_assert_eq!(
@@ -122,7 +128,10 @@ fn reports_do_not_expose_nested_payloads_or_gate_reasons() -> Check {
             }
             _ => continue,
         };
-        check_assert_eq!(diff_event_summary(event)[field], "[REDACTED]");
+        check_assert_eq!(
+            diff_event_summary(event).get(field).ok_or(field)?,
+            "[REDACTED]"
+        );
     }
     for result in [compute_diff(&rows, &[]), compute_diff(&[], &rows)] {
         let report = serde_json::to_string(&result.diffs)?;
