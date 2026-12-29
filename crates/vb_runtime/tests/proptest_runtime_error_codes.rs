@@ -119,15 +119,17 @@ fn admission_header_persistence_failed_returns_correct_code() {
 }
 
 #[test]
-fn core_with_non_queue_full_returns_storage_code() {
+fn core_invariant_violation_keeps_its_own_code() {
     let err = RuntimeError::Core {
         source: boxed_invariant_violation(),
     };
     assert_eq!(
         err.diagnostic_code(),
-        DiagnosticCode::new(0x2008),
-        "Core(non-QueueFull) → STORAGE_JOURNAL_APPEND_FAILED_CODE = 0x2008"
+        DiagnosticCode::new(0x1309),
+        "Core(invariant) must not be reported as a journal append"
     );
+    assert_eq!(err.symbolic_code().as_str(), "INTERNAL_INVARIANT_VIOLATION");
+    assert_eq!(err.runtime_code(), Some("INTERNAL_INVARIANT_VIOLATION"));
 }
 
 #[test]
@@ -137,9 +139,11 @@ fn core_with_queue_full_returns_queue_full_code() {
     };
     assert_eq!(
         err.diagnostic_code(),
-        DiagnosticCode::new(0x2001),
-        "Core(QueueFull) → QUEUE_FULL_CODE = 0x2001"
+        DiagnosticCode::new(0x1301),
+        "Core(QueueFull) is distinct from runtime QueueFull (0x2001)"
     );
+    assert_eq!(err.symbolic_code().as_str(), "CORE_QUEUE_FULL");
+    assert_eq!(err.runtime_code(), Some("QUEUE_FULL"));
 }
 
 #[test]

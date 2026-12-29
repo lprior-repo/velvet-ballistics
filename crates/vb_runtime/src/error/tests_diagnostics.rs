@@ -6,6 +6,7 @@ use vb_core::DiagnosticCode;
 
 #[cfg(test)]
 mod proptest_vb_edvbj_diagnostic_code;
+mod core_mapping;
 
 #[test]
 fn wrapped_core_errors_keep_their_own_codes() {
