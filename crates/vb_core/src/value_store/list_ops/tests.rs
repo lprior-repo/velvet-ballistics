@@ -80,7 +80,7 @@ fn unique_keys_agree_with_value_equality() -> Result<(), Box<dyn std::error::Err
     for left in values {
         for right in values {
             let shared = identity(left) == identity(right);
-            assert_eq!(shared, left == right, "{left:?} {right:?}");
+            check_assert_eq!(shared, left == right, "{left:?} {right:?}");
         }
     }
     let mut store = ValueStore::new();
@@ -98,7 +98,7 @@ fn unique_keys_agree_with_value_equality() -> Result<(), Box<dyn std::error::Err
     ];
     let list = store.insert_list_with_taint(Box::from(items), Box::from(taints))?;
     let (kept, joined) = store.prepare_list_unique(list)?;
-    assert_eq!(kept.as_ref(), &items[..2]);
-    assert_eq!(joined.as_ref(), [Taint::Clean, Taint::Secret]);
+    check_assert_eq!(kept.as_ref(), &items[..2]);
+    check_assert_eq!(joined.as_ref(), [Taint::Clean, Taint::Secret]);
     Ok(())
 }

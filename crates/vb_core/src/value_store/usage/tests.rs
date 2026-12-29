@@ -7,14 +7,14 @@ use crate::limits::{
 use crate::value::{SlotValue, Taint};
 use crate::value_store::{ObjectField, ValueStore};
 
-type TestResult = Result<(), CoreError>;
+type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn refusal(budget: &'static str, limit: u64) -> CoreError {
     CoreError::BudgetExceeded { budget, limit }
 }
 
 fn restores_equal(store: &ValueStore) -> TestResult {
-    assert_eq!(
+    check_assert_eq!(
         &ValueStore::from_checkpoint_v1(store.checkpoint_v1())?,
         store
     );
@@ -48,7 +48,7 @@ fn a_store_measures_itself_as_its_checkpoint_does() -> TestResult {
     )?;
     store.insert_blob(vec![0_u8; 5])?;
     let bytes = text_bytes(4) + list_bytes(2) + object_bytes(1) + list_bytes(1) + text_bytes(5);
-    assert_eq!((store.used_bytes(), store.used_edges()), (bytes, 5));
+    check_assert_eq!((store.used_bytes(), store.used_edges()), (bytes, 5));
     restores_equal(&store)
 }
 
@@ -62,23 +62,23 @@ fn bytes_are_refused_at_the_bound_and_the_store_keeps_its_state() -> TestResult 
     let exact = usize::try_from(left - entry).unwrap_or(0);
     let before = store.clone();
     let refused = refusal("value_store_bytes", MAX_VALUE_STORE_BYTES);
-    assert_eq!(
+    check_assert_eq!(
         store.insert_blob(vec![0_u8; exact + 1]),
         Err(refused.clone())
     );
-    assert_eq!(store, before);
+    check_assert_eq!(store, before);
     store.insert_blob(vec![0_u8; exact])?;
-    assert_eq!(store.used_bytes(), MAX_VALUE_STORE_BYTES);
+    check_assert_eq!(store.used_bytes(), MAX_VALUE_STORE_BYTES);
     restores_equal(&store)?;
     let full = store.clone();
-    assert_eq!(store.insert_blob(Vec::new()), Err(refused.clone()));
-    assert_eq!(store.insert_symbol(""), Err(refused.clone()));
-    assert_eq!(store.insert_list(Vec::new()), Err(refused.clone()));
-    assert_eq!(store.insert_object(Vec::new()), Err(refused.clone()));
-    assert_eq!(store, full);
+    check_assert_eq!(store.insert_blob(Vec::new()), Err(refused.clone()));
+    check_assert_eq!(store.insert_symbol(""), Err(refused.clone()));
+    check_assert_eq!(store.insert_list(Vec::new()), Err(refused.clone()));
+    check_assert_eq!(store.insert_object(Vec::new()), Err(refused.clone()));
+    check_assert_eq!(store, full);
     let mut stored = store.checkpoint_v1();
     stored.symbols.push(Box::from(""));
-    assert_eq!(ValueStore::from_checkpoint_v1(stored), Err(refused));
+    check_assert_eq!(ValueStore::from_checkpoint_v1(stored), Err(refused));
     Ok(())
 }
 
@@ -98,14 +98,14 @@ fn depth_is_refused_live_exactly_where_recovery_refuses_it() -> TestResult {
         restores_equal(&store)?;
         let before = store.clone();
         let refused = refusal("value_depth", u64::from(MAX_VALUE_DEPTH));
-        assert_eq!(store.insert_list(vec![last]), Err(refused.clone()));
+        check_assert_eq!(store.insert_list(vec![last]), Err(refused.clone()));
         let field = vec![ObjectField::clean(key, last)];
-        assert_eq!(store.insert_object(field), Err(refused.clone()));
-        assert_eq!(store, before);
+        check_assert_eq!(store.insert_object(field), Err(refused.clone()));
+        check_assert_eq!(store, before);
         let mut stored = store.checkpoint_v1();
         stored.lists.push(Box::from([last]));
         stored.list_taints.push(Box::from([Taint::Clean]));
-        assert_eq!(ValueStore::from_checkpoint_v1(stored), Err(refused));
+        check_assert_eq!(ValueStore::from_checkpoint_v1(stored), Err(refused));
     }
     Ok(())
 }
@@ -120,16 +120,16 @@ fn edges_are_refused_live_exactly_where_recovery_refuses_them() -> TestResult {
         store.insert_list(vec![SlotValue::Null; items])?;
         left -= items;
     }
-    assert_eq!(store.used_edges(), MAX_VALUE_EDGES);
+    check_assert_eq!(store.used_edges(), MAX_VALUE_EDGES);
     restores_equal(&store)?;
     let refused = refusal("value_edges", MAX_VALUE_EDGES);
-    assert_eq!(
+    check_assert_eq!(
         store.insert_list(vec![SlotValue::Null]),
         Err(refused.clone())
     );
     let mut stored = store.checkpoint_v1();
     stored.lists.push(Box::from([SlotValue::Null]));
     stored.list_taints.push(Box::from([Taint::Clean]));
-    assert_eq!(ValueStore::from_checkpoint_v1(stored), Err(refused));
+    check_assert_eq!(ValueStore::from_checkpoint_v1(stored), Err(refused));
     Ok(())
 }
