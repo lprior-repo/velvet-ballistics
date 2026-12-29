@@ -14,7 +14,13 @@ fn validate_claim(
         current_commit,
         line_number,
     )?;
-    validate_raw_log(root, &claim.raw_log, line_number, claim.baseline_value, claim.result_value)?;
+    validate_raw_log(
+        root,
+        &claim.raw_log,
+        line_number,
+        claim.baseline_value,
+        claim.result_value,
+    )?;
     validate_metric_claim(budget, claim, line_number)
 }
 
@@ -155,26 +161,22 @@ fn validate_raw_log(
     let log_text = fs::read_to_string(&joined)
         .with_context(|| format!("read benchmark evidence raw log {}", joined.display()))?;
     validate_no_forbidden_markers(&log_text, line_number, "benchmark evidence raw log")?;
-    validate_raw_log_claim_values(
-        root,
-        raw_log,
+    check_measurements(
+        &joined,
+        &log_text,
         baseline_value,
         result_value,
         line_number,
-    )?;
-    Ok(())
+    )
 }
 
-fn validate_raw_log_claim_values(
-    root: &Path,
-    raw_log: &str,
+fn check_measurements(
+    path: &Path,
+    log_text: &str,
     baseline_value: u64,
     result_value: u64,
     line_number: usize,
 ) -> crate::benchmark_policy::error::Result<()> {
-    let path = root.join(raw_log);
-    let log_text = fs::read_to_string(&path)
-        .with_context(|| format!("read benchmark evidence raw log {}", path.display()))?;
     let mut baseline = None;
     let mut result = None;
     for (index, line) in log_text.lines().enumerate() {
@@ -195,10 +197,14 @@ fn validate_raw_log_claim_values(
         };
         match key.trim() {
             "baseline_value" if baseline.replace(parsed).is_some() => {
-                bail!("benchmark evidence line {line_number} raw log contains duplicate baseline_value")
+                bail!(
+                    "benchmark evidence line {line_number} raw log contains duplicate baseline_value"
+                )
             }
             "result_value" if result.replace(parsed).is_some() => {
-                bail!("benchmark evidence line {line_number} raw log contains duplicate result_value")
+                bail!(
+                    "benchmark evidence line {line_number} raw log contains duplicate result_value"
+                )
             }
             _ => {}
         }

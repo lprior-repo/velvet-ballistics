@@ -258,3 +258,27 @@ fn non_commit_evidence_object_is_rejected_through_binary() -> TestResult {
     ensure!(String::from_utf8_lossy(&output.stderr).contains("not a valid commit"))?;
     Ok(())
 }
+
+#[test]
+fn rejects_forged_or_incomplete_measurements_through_binary() -> TestResult {
+    let fixture = Fixture::new()?;
+    for (log, reason) in [
+        ("baseline_value=99\nresult_value=100", "raw_baseline=99"),
+        ("baseline_value=100\nresult_value=101", "raw_result=101"),
+        ("baseline_value=100\n", "missing result_value"),
+        ("result_value=100\n", "missing baseline_value"),
+        (
+            "baseline_value=100\nresult_value=100\nresult_value=101",
+            "duplicate result_value",
+        ),
+    ] {
+        write(fixture.root(), "evidence/raw.log", log)?;
+        let output = fixture.run()?;
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        ensure!(
+            !output.status.success() && stderr.contains(reason),
+            "{reason}: {stderr}"
+        )?;
+    }
+    Ok(())
+}
