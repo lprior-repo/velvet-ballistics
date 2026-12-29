@@ -225,6 +225,30 @@ fn validated_inventory_equality_rejects_different_explicit_review_statuses() {
 }
 
 #[test]
+fn validated_inventory_equality_distinguishes_missing_review_status() {
+    let missing = ValidatedBoundaryInventory::with_schema_version(1);
+    let approved = ValidatedBoundaryInventory::with_review_status("approved");
+    let waived = ValidatedBoundaryInventory::with_review_status("waived");
+
+    assert_ne!(approved, missing);
+    assert_ne!(missing, waived);
+    assert_ne!(approved, waived);
+    assert_eq!(missing, missing.clone());
+}
+
+#[test]
+fn validated_inventory_equality_preserves_nonempty_discovery_count_identity() {
+    let left = validated_with_records(vec![valid_record(
+        BoundaryClass::Ipc,
+        "crates/vb_ipc/src/frame.rs",
+    )]);
+    let mut right = left.clone();
+    right.discovered_boundary_count = 2;
+
+    assert_ne!(left, right);
+}
+
+#[test]
 fn inventory_completion_status_preserves_first_review_status_in_validated_output() {
     let mut approved = valid_record(BoundaryClass::Ipc, "crates/vb_ipc/src/frame.rs");
     approved.review_status = FieldState::Present(ReviewStatus::Approved);

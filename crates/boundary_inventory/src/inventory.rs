@@ -23,23 +23,12 @@ impl BoundaryInventory {
     }
 }
 
-#[derive(Debug, Clone, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidatedBoundaryInventory {
     pub schema_version: u32,
     pub records: Vec<BoundaryRecord>,
     pub discovered_boundary_count: usize,
     pub review_status: Option<ReviewSummary>,
-}
-
-impl PartialEq for ValidatedBoundaryInventory {
-    fn eq(&self, other: &Self) -> bool {
-        self.schema_version == other.schema_version
-            && review_status_matches(
-                self.review_status.as_deref(),
-                other.review_status.as_deref(),
-            )
-            && count_matches(self, other)
-    }
 }
 
 impl ValidatedBoundaryInventory {
@@ -98,18 +87,4 @@ impl ValidatedBoundaryInventory {
             review_status: None,
         }
     }
-}
-
-fn review_status_matches(left: Option<&str>, right: Option<&str>) -> bool {
-    match (left, right) {
-        (Some(left_status), Some(right_status)) => left_status == right_status,
-        (None, _) | (_, None) => true,
-    }
-}
-
-fn count_matches(left: &ValidatedBoundaryInventory, right: &ValidatedBoundaryInventory) -> bool {
-    if !left.records.is_empty() || !right.records.is_empty() {
-        return left.records == right.records;
-    }
-    left.discovered_boundary_count == right.discovered_boundary_count
 }
