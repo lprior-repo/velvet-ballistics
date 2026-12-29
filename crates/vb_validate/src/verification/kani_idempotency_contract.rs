@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+use crate::idempotency_contract::IdempotencyContractViolation;
 use crate::idempotency_contract::is_statically_idempotent_contract as static_check;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
 use vb_core::ids::ActionId;
@@ -83,6 +84,15 @@ fn decision_table_unsafe_rejected() {
     let mut input = contract();
     input.side_effect = effectful();
     input.retry_safety = RetrySafety::Unsafe;
+    assert_eq!(
+        static_check(&input),
+        Err(IdempotencyContractViolation::SideEffectingRetryUnsafe {
+            action: input.id,
+            side_effect: input.side_effect,
+            idempotency: input.idempotency,
+            retry_safety: input.retry_safety,
+        })
+    );
     assert!(matches!(static_check(&input), Err(error)
         if error.reason_category() == "IDEMPOTENCY_RETRY_UNSAFE"));
 }
@@ -95,6 +105,17 @@ fn decision_table_at_least_once_rejected() {
     input.side_effect = effectful();
     input.retry_safety = retryable();
     input.idempotency = Idempotency::AtLeastOnceExternal;
+    assert_eq!(
+        static_check(&input),
+        Err(
+            IdempotencyContractViolation::SideEffectingAtLeastOnceExternal {
+                action: input.id,
+                side_effect: input.side_effect,
+                idempotency: input.idempotency,
+                retry_safety: input.retry_safety,
+            }
+        )
+    );
     assert!(matches!(static_check(&input), Err(error)
         if error.reason_category() == "IDEMPOTENCY_AT_LEAST_ONCE_EXTERNAL"));
 }
@@ -107,6 +128,17 @@ fn decision_table_deterministic_rejected() {
     input.side_effect = effectful();
     input.retry_safety = retryable();
     input.idempotency = Idempotency::DeterministicPure;
+    assert_eq!(
+        static_check(&input),
+        Err(
+            IdempotencyContractViolation::SideEffectingDeterministicPure {
+                action: input.id,
+                side_effect: input.side_effect,
+                idempotency: input.idempotency,
+                retry_safety: input.retry_safety,
+            }
+        )
+    );
     assert!(matches!(static_check(&input), Err(error)
         if error.reason_category() == "IDEMPOTENCY_SIDE_EFFECTING_DETERMINISTIC_PURE"));
 }
