@@ -102,6 +102,36 @@ fn check_pending(server: &Server, rows: &[E], ticket: ActionTicket) -> TestResul
     Ok(())
 }
 
+/// Only the live gate approval queues RunResumed. A restart immediately
+/// after the decision drives the very same plain step one row earlier.
+fn behind_decision(live: &[E], prefix: &[E]) -> TestResult<Vec<E>> {
+    let suffix = live.get(prefix.len()..).ok_or("gate suffix")?;
+    let [
+        E::RunResumed { run: RUN, .. },
+        start @ E::StepStarted { .. },
+        slot @ E::SlotWrittenEvent { .. },
+        done @ E::StepSucceeded { .. },
+        ..,
+    ] = suffix
+    else {
+        return Err("expected resume and plain step behind approval".into());
+    };
+    let mut expected = prefix.to_vec();
+    for mut row in [start.clone(), slot.clone(), done.clone()] {
+        match &mut row {
+            E::StepStarted { seq, .. }
+            | E::SlotWrittenEvent { seq, .. }
+            | E::StepSucceeded { seq, .. } => {
+                assert_eq!(seq.get(), u64::try_from(expected.len())? + 1);
+                *seq = vb_storage::EventSeq::new(seq.get() - 1);
+            }
+            _ => return Err("unexpected step row".into()),
+        }
+        expected.push(row);
+    }
+    Ok(expected)
+}
+
 /// Cold-open every physical prefix from the gate decision, including rows
 /// between modeled transitions. Incomplete batches must never mint a ticket.
 fn non_ticket(server: &Server, rows: &[E]) -> TestResult {
@@ -110,7 +140,13 @@ fn non_ticket(server: &Server, rows: &[E]) -> TestResult {
     // journal suffix must equal that of the uninterrupted writer.
     let live = server.rows()?;
     let end = match rows.last() {
-        Some(E::GateDecisionBoundEvent { .. }) => rows.len() + 3,
+        Some(E::GateDecisionBoundEvent { .. }) => {
+            result?;
+            assert_eq!(next.ticket(), None);
+            assert_eq!(next.rows()?, behind_decision(&live, rows)?);
+            return Ok(());
+        }
+        Some(E::RunResumed { .. }) => rows.len() + 3,
         Some(E::StepSucceeded { .. }) => rows.len() + 2,
         _ => rows.len(),
     };
