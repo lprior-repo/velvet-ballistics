@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Keep the full IndexMap proofs intact. Replay the same proof bodies over
-# checked single-key storage to bound the solver cost independently of hashing.
+# bounded ordered storage to bound the solver cost independently of hashing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d "${JCODE_SCRATCH_DIR:-${TMPDIR:-/tmp}}/terminal-membership.XXXXXXXX")
@@ -30,7 +30,8 @@ aggregate=$proof/kani_vb4969v_aggregate_invariant.rs
 cd "$work"
 export PATH="$HOME/.kani/kani-0.69.0/bin:$PATH"
 cp base terminal.rs
-for name in "$minimal" "$running"; do
+position=kani_terminal_position_restore
+for name in "$position" "$minimal" "$running"; do
     if ! kani-driver terminal_membership.rs --harness "$name" --exact --output-format terse > baseline.log 2>&1; then
         cat baseline.log >&2
         exit 1
@@ -44,10 +45,10 @@ done
 
 # A compiler error, timeout or unrelated assertion must not count as a kill.
 check_fault() {
-    local method=$1 name=$2 assertion=$3
-    sed "/self\.$method(run);/d" base > terminal.rs
+    local method=$1 name=$2 assertion=$3 mutation=$4
+    sed "$mutation" base > terminal.rs
     if kani-driver terminal_membership.rs --harness "$name" --exact --output-format terse > fault.log 2>&1; then
-        echo "survived: $method omission" >&2
+        echo "survived: $method" >&2
         exit 1
     fi
     grep -F 'VERIFICATION:- FAILED' fault.log && grep -F "Failed Checks: assertion failed: $assertion" fault.log || {
@@ -55,5 +56,9 @@ check_fault() {
         exit 1
     }
 }
-check_fault runtime_state_remove "$running" 'aggregate.runtime_state_get(run).is_none()'
-check_fault checked_out_remove "$minimal" '!aggregate.checked_out_contains(run)'
+check_fault runtime_state_remove "$running" 'aggregate.runtime_state_get(run).is_none()' '/self\.runtime_state_remove(run);/d'
+check_fault checked_out_remove "$minimal" '!aggregate.checked_out_contains(run)' '/self\.checked_out_remove(run);/d'
+check_fault append_only "$position" 'aggregate.terminal_position(first) == Some(expected)' \
+    's/position.min(self.terminal_runs.len())/self.terminal_runs.len()/'
+check_fault missing_clamp "$position" 'index <= self.len()' \
+    's/position.min(self.terminal_runs.len())/position/'

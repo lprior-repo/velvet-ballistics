@@ -35,3 +35,24 @@ fn check_pair(run: RunId, before: RuntimeState, after: RuntimeState) {
     assert_eq!(aggregate.runtime_state_get(run), None);
     assert!(aggregate.terminal_contains(run));
 }
+
+#[test]
+fn terminal_restore_preserves_order_and_clamps_stale_positions() {
+    let runs = IndexMap::new();
+    let [oldest, newest] = [RunId::new(1), RunId::new(2)];
+    for (requested, expected) in [(0, 0), (1, 1), (usize::MAX, 1)] {
+        let mut aggregate = RunAggregate::try_with_timer_capacity(2).unwrap();
+        for run in [oldest, newest] {
+            aggregate.checked_out_insert(run, 2).unwrap();
+            assert!(aggregate.terminal_insert(&runs, run, 2).unwrap());
+        }
+        assert_eq!(aggregate.terminal_position(oldest), Some(0));
+        assert_eq!(aggregate.terminal_position(newest), Some(1));
+        aggregate.terminal_remove(oldest);
+        assert_eq!(aggregate.terminal_position(oldest), None);
+        assert_eq!(aggregate.terminal_position(newest), Some(0));
+        aggregate.restore_terminal_position(oldest, requested);
+        assert_eq!(aggregate.terminal_position(oldest), Some(expected));
+        assert_eq!(aggregate.terminal_position(newest), Some(1 - expected));
+    }
+}
