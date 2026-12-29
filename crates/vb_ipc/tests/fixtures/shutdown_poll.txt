@@ -1,0 +1,12 @@
+Deadline|1|1|1|1|1|0
+Deadline|2|1|1|0|1|0
+Deadline|3|1|1|0|1|0
+Deadline|4|0|0|0|0|0
+Disconnect|1|1|1|1|1|0
+Disconnect|2|1|1|0|1|0
+Disconnect|3|1|1|0|1|0
+Disconnect|4|0|0|0|0|0
+Drain|1|1|1|1|1|0
+Drain|2|1|1|0|1|0
+Drain|3|1|1|0|1|0
+Drain|4|0|0|0|0|1
