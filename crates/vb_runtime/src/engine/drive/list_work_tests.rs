@@ -83,21 +83,21 @@ fn turns(items: usize, budget: u64) -> TestResult<u32> {
             1,
         )?;
         if let RuntimeSignal::Finished(value) = signal {
-            assert_eq!(value, SlotValue::I64(i64::try_from(items)?));
+            check_assert_eq!(value, SlotValue::I64(i64::try_from(items)?));
             return Ok(turn);
         }
-        assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
+        check_assert_eq!(signal, RuntimeSignal::StepBudgetExhausted);
     }
     Err("the run does not end".into())
 }
 
 #[test]
 fn a_turn_pays_for_the_list_items_that_its_steps_read() -> TestResult {
-    assert_eq!(turns(1_023, 10)?, 1);
+    check_assert_eq!(turns(1_023, 10)?, 1);
     // One scan costs 60 steps, so a turn of ten steps holds one of them.
-    assert_eq!(turns(61_440, 10)?, 5);
-    assert_eq!(turns(61_440, 122)?, 3);
-    assert_eq!(turns(61_440, 10_000)?, 1);
+    check_assert_eq!(turns(61_440, 10)?, 5);
+    check_assert_eq!(turns(61_440, 122)?, 3);
+    check_assert_eq!(turns(61_440, 10_000)?, 1);
     Ok(())
 }
 
@@ -108,9 +108,9 @@ fn only_list_operations_are_charged() -> TestResult {
     store.insert_list(vec![SlotValue::Null; 2_048])?;
     let first = plan.node(StepIdx::ZERO).ok_or("node")?;
     let last = plan.node(StepIdx::new(SCANS)).ok_or("node")?;
-    assert_eq!(list_steps(&plan, first, &store), 2);
-    assert_eq!(list_steps(&plan, last, &store), 0);
-    assert_eq!(list_steps(&plan, first, &ValueStore::new()), 0);
+    check_assert_eq!(list_steps(&plan, first, &store), 2);
+    check_assert_eq!(list_steps(&plan, last, &store), 0);
+    check_assert_eq!(list_steps(&plan, first, &ValueStore::new()), 0);
     let constant = node(
         StepIdx::ZERO,
         K::SetConst {
@@ -119,6 +119,6 @@ fn only_list_operations_are_charged() -> TestResult {
         None,
         None,
     );
-    assert_eq!(list_steps(&plan, &constant, &store), 0);
+    check_assert_eq!(list_steps(&plan, &constant, &store), 0);
     Ok(())
 }

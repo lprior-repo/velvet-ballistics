@@ -13,7 +13,7 @@ use vb_core::{
 #[test]
 fn slot_emission_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
     let rows = include_str!("../../../../tests/fixtures/slot_emission.txt");
-    assert_eq!(rows.lines().count(), 8);
+    check_assert_eq!(rows.lines().count(), 8);
     let a = SlotIdx::new(2);
     let b = SlotIdx::ZERO;
     let mut wait = wuntil(0, 0);
@@ -60,10 +60,10 @@ fn slot_emission_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
                 &mut state,
             )
         };
-        assert_eq!(result.is_err(), failed == "TRUE", "{row}");
+        check_assert_eq!(result.is_err(), failed == "TRUE", "{row}");
         let report = state.take_evidence_gaps_report();
-        assert_eq!(report.count, gaps.parse::<u64>()?, "{row}");
-        assert_eq!(report.last_slot, (gaps == "1").then_some(a), "{row}");
+        check_assert_eq!(report.count, gaps.parse::<u64>()?, "{row}");
+        check_assert_eq!(report.last_slot, (gaps == "1").then_some(a), "{row}");
         let expected = writes
             .chars()
             .map(|id| match id {
@@ -85,7 +85,7 @@ fn slot_emission_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
                 _ => Err("unexpected slot"),
             })
             .collect::<Result<Vec<_>, _>>()?;
-        assert_eq!(buffer.drain(), expected, "{row}");
+        check_assert_eq!(buffer.drain(), expected, "{row}");
     }
     Ok(())
 }

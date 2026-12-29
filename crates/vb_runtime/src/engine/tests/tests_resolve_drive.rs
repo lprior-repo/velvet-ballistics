@@ -44,7 +44,7 @@ fn drive_deterministic_budget_zero_returns_step_budget_exhausted() -> Result<(),
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(run.write_slot(SlotIdx::ZERO, SlotValue::I64(0)), Ok(()));
+    check_assert_eq!(run.write_slot(SlotIdx::ZERO, SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
     let mut budget = vb_core::engine::StepBudget::new(0);
     let mut evidence = EvidenceCollector::new();
@@ -61,6 +61,6 @@ fn drive_deterministic_budget_zero_returns_step_budget_exhausted() -> Result<(),
         &vb_core::capability::CapabilitySet::empty(),
         1,
     );
-    assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
+    check_assert_eq!(result, Ok(RuntimeSignal::StepBudgetExhausted));
     Ok(())
 }

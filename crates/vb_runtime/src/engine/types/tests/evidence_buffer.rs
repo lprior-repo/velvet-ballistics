@@ -46,7 +46,7 @@ fn push(buffer: &mut EvidenceCollector, item: EvidenceEvent) -> Result<(), Engin
 #[test]
 fn evidence_buffer_replays_tlc_edges() -> Result<(), String> {
     let rows = include_str!("../../../../tests/fixtures/evidence_buffer.txt");
-    assert_eq!(rows.lines().count(), 186);
+    check_assert_eq!(rows.lines().count(), 186);
     for row in rows.lines() {
         let fields = row.split('|').collect::<Vec<_>>();
         let &[before, op, after, batch, refused] = fields.as_slice() else {
@@ -64,9 +64,9 @@ fn evidence_buffer_replays_tlc_edges() -> Result<(), String> {
                 push(&mut buffer, event(op.parse::<char>().map_err(|_| row)?)?),
             )
         };
-        assert_eq!(result.is_err(), refused == "TRUE", "{row}");
+        check_assert_eq!(result.is_err(), refused == "TRUE", "{row}");
         if let Err(error) = result {
-            assert!(matches!(
+            check_condition!(matches!(
                 (op, error),
                 (
                     "X",
@@ -85,12 +85,12 @@ fn evidence_buffer_replays_tlc_edges() -> Result<(), String> {
                 )
             ));
         }
-        assert_eq!(
+        check_assert_eq!(
             taken,
             batch.chars().map(event).collect::<Result<Vec<_>, _>>()?,
             "{row}"
         );
-        assert_eq!(
+        check_assert_eq!(
             buffer.events,
             after.chars().map(event).collect::<Result<Vec<_>, _>>()?,
             "{row}"

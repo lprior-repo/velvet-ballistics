@@ -190,13 +190,13 @@ fn integer_overflow_is_ordinary_only_at_eval_and_not_for_engine_counters()
     for id in 0..=plan.node_count() {
         let step = StepIdx::new(id);
         let ordinary = |error| ordinary_lane_failure(&plan, step, &RuntimeEngineError::Core(error));
-        assert_eq!(ordinary(EngineError::IntegerOverflow), matches!(id, 1 | 3));
-        assert_eq!(
+        check_assert_eq!(ordinary(EngineError::IntegerOverflow), matches!(id, 1 | 3));
+        check_assert_eq!(
             ordinary(EngineError::IntegerOverflow),
             ordinary(EngineError::DivisionByZero)
         );
-        assert!(!ordinary(EngineError::StepCounterOverflow));
-        assert!(!ordinary(EngineError::InvalidCompiledWorkflow {
+        check_condition!(!ordinary(EngineError::StepCounterOverflow));
+        check_condition!(!ordinary(EngineError::InvalidCompiledWorkflow {
             reason: "bad IR"
         }));
     }

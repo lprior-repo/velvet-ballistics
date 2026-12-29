@@ -368,7 +368,7 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
 
     for line in rows.lines() {
         let fields = line.split('|').collect::<Vec<_>>();
-        assert_eq!(fields.len(), 9, "invalid TLC row: {line}");
+        check_assert_eq!(fields.len(), 9, "invalid TLC row: {line}");
         let [
             name,
             initial_pc,
@@ -383,41 +383,41 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
         else {
             return Err(format!("invalid TLC row: {line}").into());
         };
-        assert!(seen.insert(*name), "duplicate TLC case {name}");
+        check_condition!(seen.insert(*name), "duplicate TLC case {name}");
         let initial_pc = initial_pc.parse::<u16>()?;
         let final_pc = final_pc.parse::<u16>()?;
-        assert_eq!(final_pc, initial_pc, "rearm changed PC in {name}");
-        assert_eq!(*value, "99");
-        assert_eq!(*taint, "Secret");
+        check_assert_eq!(final_pc, initial_pc, "rearm changed PC in {name}");
+        check_assert_eq!(*value, "99");
+        check_assert_eq!(*taint, "Secret");
 
         let (plan, mut run) = replay_case(name, initial_pc, initial_states)?;
         let before = run.clone();
         let result = loop_body_rearm(&plan, &mut run, CONTROL, BODY);
         if *outcome == "Success" {
-            assert_eq!(*reason, "-");
+            check_assert_eq!(*reason, "-");
             result?;
             let (_, expected) = replay_case(name, final_pc, final_states)?;
-            assert_eq!(run, expected, "unexpected successful frame in {name}");
+            check_assert_eq!(run, expected, "unexpected successful frame in {name}");
         } else {
-            assert_eq!(*outcome, "Refusal");
+            check_assert_eq!(*outcome, "Refusal");
             match result {
                 Err(RuntimeEngineError::Core(CoreError::InvalidCompiledWorkflow {
                     reason: actual_reason,
-                })) => assert_eq!(actual_reason, *reason, "wrong rearm refusal in {name}"),
+                })) => check_assert_eq!(actual_reason, *reason, "wrong rearm refusal in {name}"),
                 other => return Err(format!("wrong rearm refusal in {name}: {other:?}").into()),
             }
-            assert_eq!(run, before, "refusal mutated frame in {name}");
-            assert_eq!(run.pc(), StepIdx::new(initial_pc));
-            assert_eq!(
+            check_assert_eq!(run, before, "refusal mutated frame in {name}");
+            check_assert_eq!(run.pc(), StepIdx::new(initial_pc));
+            check_assert_eq!(
                 run.read_slot(SlotIdx::new(0))?,
                 &vb_core::SlotValue::I64(99)
             );
-            assert_eq!(run.read_taint(SlotIdx::new(0))?, vb_core::Taint::Secret);
-            assert_eq!(state_codes(&run)?, *final_states);
+            check_assert_eq!(run.read_taint(SlotIdx::new(0))?, vb_core::Taint::Secret);
+            check_assert_eq!(state_codes(&run)?, *final_states);
         }
     }
 
-    assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected_names);
+    check_assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected_names);
     Ok(())
 }
 
@@ -443,7 +443,7 @@ fn replay_case(name: &str, pc: u16, states: &str) -> TestResult<(CompiledWorkflo
     };
     let plan = fixture_with_third(first, second, third)?;
     let mut run = mkr(6, 4)?;
-    assert_eq!(states.len(), 6, "invalid frame state row in {name}");
+    check_assert_eq!(states.len(), 6, "invalid frame state row in {name}");
     for (raw, state) in states.chars().enumerate() {
         match state {
             'P' => {}
