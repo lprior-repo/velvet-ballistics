@@ -60,6 +60,10 @@ impl OutcomeTable {
 
     /// Records an outcome, evicting the oldest when the table is full.
     pub fn record(&mut self, key: OutcomeKey, outcome: CommandOutcome) {
+        if let Some((_, current)) = self.entries.iter_mut().find(|(stored, _)| *stored == key) {
+            *current = outcome;
+            return;
+        }
         while self.entries.len() >= OUTCOME_TABLE_LIMIT {
             if self.entries.pop_front().is_none() {
                 return;
@@ -128,18 +132,11 @@ impl SetAsideStore {
     pub fn page(&self, from_run: RunId, limit: u32) -> (Vec<SetAsideRecord>, bool) {
         let cap = usize::try_from(limit).unwrap_or(usize::MAX);
         let cap = cap.min(SET_ASIDE_LIMIT);
-        let mut entries = Vec::with_capacity(cap.min(self.entries.len()));
-        let mut more = false;
-        for record in &self.entries {
-            if record.run < from_run {
-                continue;
-            }
-            if entries.len() >= cap {
-                more = true;
-                break;
-            }
-            entries.push(record.clone());
-        }
+        // Keep insertion order for eviction, but page in cursor order.
+        let mut matching: Vec<_> = self.entries.iter().filter(|r| r.run >= from_run).collect();
+        matching.sort_unstable_by_key(|r| r.run);
+        let more = matching.len() > cap;
+        let entries = matching.into_iter().take(cap).cloned().collect();
         (entries, more)
     }
 
@@ -244,3 +241,43 @@ pub struct SetAsidePageRequest {
 }
 
 pub use crate::query_bounds::{MAX_SET_ASIDE_PAGE, clamp_set_aside_limit};
+
+#[cfg(test)]
+mod query_regressions {
+    use super::*;
+
+    #[test]
+    fn completing_a_ticket_does_not_evict_an_unrelated_ticket() {
+        let mut table = OutcomeTable::new();
+        let key = |ticket| OutcomeKey {
+            run: RunId::new(7),
+            ticket: Some(ticket),
+        };
+        for ticket in 0..OUTCOME_TABLE_LIMIT as u64 {
+            table.record(key(ticket), CommandOutcome::Queued);
+        }
+        table.record(key(1), CommandOutcome::Applied);
+        assert_eq!(table.lookup(key(0)), CommandOutcome::Queued);
+        assert_eq!(table.lookup(key(1)), CommandOutcome::Applied);
+        table.record(key(u64::MAX), CommandOutcome::Queued);
+        assert_eq!(table.lookup(key(0)), CommandOutcome::Unknown);
+        assert_eq!(table.len(), OUTCOME_TABLE_LIMIT);
+    }
+
+    #[test]
+    fn cursor_pages_do_not_skip_out_of_order_runs() {
+        let mut store = SetAsideStore::new();
+        for id in [40, 30, 10] {
+            store.record(RunId::new(id), id.to_string());
+        }
+        let (first, more) = store.page(RunId::new(0), 1);
+        assert!(more);
+        assert_eq!(first[0].run, RunId::new(10));
+        let (rest, more) = store.page(RunId::new(11), 2);
+        assert!(!more);
+        assert_eq!(
+            rest.iter().map(|r| r.run.get()).collect::<Vec<_>>(),
+            [30, 40]
+        );
+    }
+}
