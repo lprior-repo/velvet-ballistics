@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod owned_rows;
 use super::core::replay_events;
 use crate::recovery::types::ActionReplayTracker;
 use crate::recovery::types::RecoveryError;
@@ -187,6 +188,7 @@ fn model_row(events: &[(Key, EventKind)]) -> Check<String> {
                     ));
                 }
                 if let Some(kind) = added {
+                    owned_rows::check(&journal_code, &state, &replayed)?;
                     decisions.push(match kind {
                         EventKind::CompleteB => 'V',
                         EventKind::Scheduled | EventKind::CompleteA => {
