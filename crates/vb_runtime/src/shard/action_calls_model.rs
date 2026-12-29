@@ -128,7 +128,7 @@ fn first_call(delay_ms: u64, older: bool) -> Check<Server> {
             CapabilitySet::empty(),
             Box::from([contract()]),
         )?;
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         Ok(())
     })?;
     let mut server = Server {
@@ -141,7 +141,7 @@ fn first_call(delay_ms: u64, older: bool) -> Check<Server> {
         older,
     };
     server.handed = scheduled(&server.db.events_for_run_full(RUN)?);
-    assert_eq!(server.handed.len(), 1);
+    check_assert_eq!(server.handed.len(), 1);
     Ok(server)
 }
 
@@ -153,7 +153,7 @@ fn restart(server: Server) -> Check<Server> {
     power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir)?;
     runtime.recover_and_resume(RUN)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     Ok(Server {
         dir,
         db,
@@ -183,7 +183,11 @@ impl OlderNumbers {
     }
 
     fn last(&self, step: StepIdx) -> Check<u16> {
-        Ok(self.reached.get(&step).ok_or("a result without a ticket")?.2)
+        Ok(self
+            .reached
+            .get(&step)
+            .ok_or("a result without a ticket")?
+            .2)
     }
 }
 
@@ -300,9 +304,11 @@ fn scheduled(rows: &[J]) -> Vec<ActionTicket> {
 }
 
 fn pending(server: &Server) -> Option<ActionTicket> {
-    [FIRST, FIRST + 1]
-        .iter()
-        .find_map(|step| server.runtime.lookup_pending_action_ticket(RUN, u64::from(*step)))
+    [FIRST, FIRST + 1].iter().find_map(|step| {
+        server
+            .runtime
+            .lookup_pending_action_ticket(RUN, u64::from(*step))
+    })
 }
 
 fn settle(server: &mut Server, succeeds: bool) -> Check {
@@ -326,7 +332,7 @@ fn settle(server: &mut Server, succeeds: bool) -> Check {
         }
         server.runtime.fail_action_from_ipc(ticket, failure)?;
     }
-    assert_eq!(server.runtime.tick_all(), Ok(true));
+    check_assert_eq!(server.runtime.tick_all(), Ok(true));
     Ok(())
 }
 
@@ -336,7 +342,10 @@ fn observe(server: &mut Server) -> Check<String> {
     let rows = server.db.events_for_run_full(RUN)?;
     let journal = scheduled(&rows);
     // Nothing that was handed out may change, whatever happened to the server.
-    assert_eq!(journal.get(..server.handed.len()), Some(server.handed.as_slice()));
+    check_assert_eq!(
+        journal.get(..server.handed.len()),
+        Some(server.handed.as_slice())
+    );
     server.handed.clone_from(&journal);
     for (ticket, fence) in journal.iter().zip(1_u64..) {
         let expected = ActionTicket {
@@ -347,8 +356,8 @@ fn observe(server: &mut Server) -> Check<String> {
             fencing_token: fence,
             ..*ticket
         };
-        assert_eq!(*ticket, expected);
-        assert!(action_ticket_has_valid_key(*ticket));
+        check_assert_eq!(*ticket, expected);
+        check_condition!(action_ticket_has_valid_key(*ticket));
     }
     let last = *journal.last().ok_or("no ticket was written")?;
     let written = if server.older {
@@ -361,13 +370,17 @@ fn observe(server: &mut Server) -> Check<String> {
     let timer = server.runtime.capture_timer_entry(RUN).is_ok();
     let shard = &server.runtime.shards[0];
     if let Some(state) = shard.run_state_get(RUN) {
-        let reserved = state.admission.as_ref().and_then(|it| it.budget()).ok_or("budget")?;
-        assert!(state.journal_bytes_written < reserved.max_journal_bytes_total / 100);
+        let reserved = state
+            .admission
+            .as_ref()
+            .and_then(|it| it.budget())
+            .ok_or("budget")?;
+        check_condition!(state.journal_bytes_written < reserved.max_journal_bytes_total / 100);
     }
     let over = |wanted: fn(&J) -> bool| rows.iter().any(wanted);
     let phase = match (out, timer, shard.run_state_contains(RUN)) {
         (Some(ticket), false, true) => {
-            assert_eq!(ticket, last);
+            check_assert_eq!(ticket, last);
             "Acting"
         }
         (None, true, true) => "Waiting",
@@ -378,7 +391,7 @@ fn observe(server: &mut Server) -> Check<String> {
     // Nothing that comes late for an attempt before the last ends the call that is out.
     for late in journal.iter().filter(|late| **late != last) {
         let failure = ActionFailureCode::Timeout.into();
-        assert!(server.runtime.fail_action_from_ipc(*late, failure).is_err());
+        check_condition!(server.runtime.fail_action_from_ipc(*late, failure).is_err());
     }
     let out = out.map_or("-".to_owned(), |ticket| {
         let step = ticket.step.get() - FIRST + 1;
@@ -411,7 +424,7 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
     with_test_time(instant, Some(wall), || {
         match op {
             "complete" | "fail" => settle(&mut server, op == "complete")?,
-            "fire" => assert_eq!(server.runtime.tick_all(), Ok(true)),
+            "fire" => check_assert_eq!(server.runtime.tick_all(), Ok(true)),
             "crash" => server = restart(server)?,
             "upgrade" => server = upgrade(server)?,
             _ => return Err("unknown operation".into()),
@@ -427,18 +440,18 @@ fn delayed_retry_keeps_its_attempt_across_both_restart_boundaries() -> Check {
     let failed = pending(&server).ok_or("second pass missing")?;
     let (server, _) = step(server, "fail")?;
     let (server, waiting) = step(server, "crash")?;
-    assert_eq!(waiting, "Waiting|-|12|2|2");
+    check_assert_eq!(waiting, "Waiting|-|12|2|2");
     let (server, fired) = step(server, "fire")?;
-    assert_eq!(fired, "Acting|1.1.2|122|2|3");
+    check_assert_eq!(fired, "Acting|1.1.2|122|2|3");
     let retry = pending(&server).ok_or("delayed retry missing")?;
-    assert_eq!(retry.attempt, 2);
-    assert_eq!(retry.seq, failed.seq);
-    assert_eq!(retry.idempotency_key, failed.idempotency_key);
+    check_assert_eq!(retry.attempt, 2);
+    check_assert_eq!(retry.seq, failed.seq);
+    check_assert_eq!(retry.idempotency_key, failed.idempotency_key);
     let (server, recovered) = step(server, "crash")?;
-    assert_eq!(recovered, fired);
-    assert_eq!(pending(&server), Some(retry));
+    check_assert_eq!(recovered, fired);
+    check_assert_eq!(pending(&server), Some(retry));
     let (_, done) = step(server, "complete")?;
-    assert_eq!(done, "Finished|-|122|-");
+    check_assert_eq!(done, "Finished|-|122|-");
     Ok(())
 }
 
@@ -459,7 +472,7 @@ fn action_calls_replay_every_tlc_path() -> Check {
             step(server, op).map(|(server, seen)| (Some(server), seen))
         },
     )?;
-    assert_eq!(walked, 1287);
+    check_assert_eq!(walked, 1287);
     Ok(())
 }
 
@@ -475,7 +488,7 @@ fn a_foreign_record_does_not_go_on_after_a_restart() -> Check {
     })?;
     power::lose(dir.path(), Arc::new(db))?;
     let (_db, runtime) = open(&dir)?;
-    assert!(matches!(
+    check_condition!(matches!(
         runtime.recover_and_resume(RUN),
         Err(RuntimeError::RecoveryCannotResume { reason })
             if reason == "admission_budget_insufficient"
@@ -500,10 +513,10 @@ fn every_pass_of_a_loop_has_all_its_attempts() -> Check {
         let last = pending(&server).ok_or("the second pass has no retry")?;
         calls.push(last);
         let tries: Vec<_> = calls.iter().map(|it| (it.step.get(), it.attempt)).collect();
-        assert_eq!(tries, [(FIRST, 1), (FIRST, 2), (FIRST, 1), (FIRST, 2)]);
+        check_assert_eq!(tries, [(FIRST, 1), (FIRST, 2), (FIRST, 1), (FIRST, 2)]);
         let keys: Vec<_> = calls.iter().map(|it| it.idempotency_key).collect();
-        assert!(keys[0] == keys[1] && keys[2] == keys[3] && keys[1] != keys[2]);
-        assert!(calls[1].seq < calls[2].seq);
+        check_condition!(keys[0] == keys[1] && keys[2] == keys[3] && keys[1] != keys[2]);
+        check_condition!(calls[1].seq < calls[2].seq);
         let before = server.db.events_for_run_full(RUN)?;
         for late in &calls[..3] {
             let output = ActionOutputReady {
@@ -512,9 +525,16 @@ fn every_pass_of_a_loop_has_all_its_attempts() -> Check {
                 taint: Taint::Clean,
                 encoded_len: encoded_len(&SlotValue::I64(9)),
             };
-            assert!(server.runtime.complete_action_from_ipc(*late, output).is_err());
-            let refused = server.runtime.fail_action_from_ipc(*late, ActionFailureCode::Timeout.into());
-            assert!(refused.is_err());
+            check_condition!(
+                server
+                    .runtime
+                    .complete_action_from_ipc(*late, output)
+                    .is_err()
+            );
+            let refused = server
+                .runtime
+                .fail_action_from_ipc(*late, ActionFailureCode::Timeout.into());
+            check_condition!(refused.is_err());
         }
         // Not even with the fence of the ticket that is out.
         for late in &calls[..3] {
@@ -522,16 +542,21 @@ fn every_pass_of_a_loop_has_all_its_attempts() -> Check {
                 fencing_token: last.fencing_token,
                 ..*late
             };
-            assert!(server.runtime.fail_action_from_ipc(forged, ActionFailureCode::Timeout.into()).is_err());
+            check_condition!(
+                server
+                    .runtime
+                    .fail_action_from_ipc(forged, ActionFailureCode::Timeout.into())
+                    .is_err()
+            );
         }
         let (instant, wall) = server.clock;
         with_test_time(instant, Some(wall), || server.runtime.tick_all())?;
-        assert!(server.db.events_for_run_full(RUN)? == before);
-        assert_eq!(pending(&server), Some(last));
+        check_condition!(server.db.events_for_run_full(RUN)? == before);
+        check_assert_eq!(pending(&server), Some(last));
         let (server, seen) = step(server, "complete")?;
-        assert_eq!(seen, "Finished|-|1133|-");
+        check_assert_eq!(seen, "Finished|-|1133|-");
         let rows = server.db.events_for_run_full(RUN)?;
-        assert!(matches!(rows.last(), Some(J::RunFinished { .. })));
+        check_condition!(matches!(rows.last(), Some(J::RunFinished { .. })));
     }
     Ok(())
 }
@@ -570,29 +595,29 @@ fn takes(ops: &[&str], change: impl Fn(usize, &mut ActionTicket)) -> Check<bool>
 #[test]
 fn only_a_later_call_may_start_again() -> Check {
     let retried = ["fail", "complete"];
-    assert!(takes(&retried, |_, _| ())?);
+    check_condition!(takes(&retried, |_, _| ())?);
     // The older form: the second pass goes on at the attempt that the first one reached.
     let goes_on = |nth, ticket: &mut ActionTicket| ticket.attempt += u16::from(nth == 3);
-    assert!(takes(&retried, goes_on)?);
+    check_condition!(takes(&retried, goes_on)?);
     // The first pass reached one attempt only, so there is nothing to go on from.
     let skips = |nth, ticket: &mut ActionTicket| ticket.attempt += u16::from(nth == 2);
-    assert!(!takes(&["complete"], skips)?);
+    check_condition!(!takes(&["complete"], skips)?);
     // A retry is no new call.
     let again = |nth, ticket: &mut ActionTicket| ticket.attempt -= u16::from(nth == 2);
-    assert!(!takes(&["fail"], again)?);
+    check_condition!(!takes(&["fail"], again)?);
     // The second pass under the number of the first, or under one that the run did not reach.
     let first = |nth, ticket: &mut ActionTicket| {
         if nth == 3 {
             ticket.seq = SeqNo::new(2);
         }
     };
-    assert!(!takes(&retried, first)?);
+    check_condition!(!takes(&retried, first)?);
     let beyond = |nth, ticket: &mut ActionTicket| {
         if nth == 3 {
             ticket.seq = SeqNo::new(ticket.seq.get() + 1);
         }
     };
-    assert!(!takes(&retried, beyond)?);
+    check_condition!(!takes(&retried, beyond)?);
     Ok(())
 }
 
@@ -603,7 +628,7 @@ fn handler_batch_bytes() -> Check<u64> {
     let (server, _) = step(server, "fail")?;
     let rows = server.db.events_for_run_full(RUN)?;
     let batch = &rows[before..];
-    assert!(matches!(
+    check_condition!(matches!(
         batch,
         [J::ActionFailedEvent { .. }, J::StepStarted { step, .. }, J::ActionScheduledTicket { .. }]
             if step.get() == FIRST + 1
@@ -651,9 +676,9 @@ fn a_failure_without_room_for_its_handler_ends_the_run() -> Check {
             })
             .collect();
         let acting = kinds == ["failure", "handler", "ticket"];
-        assert_eq!(acting, room >= exact, "room={room}, handler needs {exact}");
-        assert_eq!(pending(&server).is_some(), acting);
-        assert_eq!(server.runtime.shards[0].run_state_contains(RUN), acting);
+        check_assert_eq!(acting, room >= exact, "room={room}, handler needs {exact}");
+        check_assert_eq!(pending(&server).is_some(), acting);
+        check_assert_eq!(server.runtime.shards[0].run_state_contains(RUN), acting);
         ends.insert(kinds.join(" "));
         let Server {
             dir, db, runtime, ..
@@ -662,16 +687,16 @@ fn a_failure_without_room_for_its_handler_ends_the_run() -> Check {
         power::lose(dir.path(), db)?;
         let (_db, runtime) = open(&dir)?;
         let product = with_test_time(instant, Some(wall), || runtime.recover_product(RUN))?;
-        assert_eq!(product.is_resumable(), acting);
+        check_assert_eq!(product.is_resumable(), acting);
         if !acting {
             // The immediate retry is valid even when the budget leaves room only
             // for RunFailed and its checkpoint. Neither ending can be resumed.
-            assert_eq!(
+            check_assert_eq!(
                 product.summary().terminal,
                 Some(vb_storage::recovery::RecoveryTerminalState::Failed)
             );
-            assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
-            assert_eq!(
+            check_assert_eq!(product.cannot_resume_reason(), Some("terminal_state"));
+            check_assert_eq!(
                 with_test_time(instant, Some(wall), || runtime.recover_and_resume(RUN)),
                 Err(RuntimeError::RecoveryCannotResume {
                     reason: "terminal_state".to_owned(),
@@ -680,9 +705,13 @@ fn a_failure_without_room_for_its_handler_ends_the_run() -> Check {
         }
     }
     let seen: Vec<&str> = ends.iter().map(String::as_str).collect();
-    assert_eq!(
+    check_assert_eq!(
         seen,
-        ["end checkpoint", "failure end checkpoint", "failure handler ticket"]
+        [
+            "end checkpoint",
+            "failure end checkpoint",
+            "failure handler ticket"
+        ]
     );
     Ok(())
 }

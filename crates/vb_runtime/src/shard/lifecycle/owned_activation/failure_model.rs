@@ -22,18 +22,25 @@ impl RuntimeJournal for RefuseFirstBatch {
         })
     }
     fn append_sequenced_batch(&self, events: &[Event], seq: EventSeq) -> RuntimeResult<()> {
-        assert_eq!(seq, EventSeq::new(50));
-        assert!(events.iter().all(|event| event.run_id() == RUN));
-        assert!(matches!(
-            events.first(),
-            Some(Event::StepStarted {
-                step: vb_core::StepIdx::ZERO,
-                ..
-            })
-        ));
-        assert!(matches!(events.last(), Some(Event::RunFinished { .. })));
+        check_batch(events, seq).map_err(|error| RuntimeError::Recovery {
+            error: error.to_string(),
+        })?;
         Err(RuntimeError::JournalFull { capacity: 0 })
     }
+}
+
+fn check_batch(events: &[Event], seq: EventSeq) -> Check {
+    check_assert_eq!(seq, EventSeq::new(50));
+    check_condition!(events.iter().all(|event| event.run_id() == RUN));
+    check_condition!(matches!(
+        events.first(),
+        Some(Event::StepStarted {
+            step: vb_core::StepIdx::ZERO,
+            ..
+        })
+    ));
+    check_condition!(matches!(events.last(), Some(Event::RunFinished { .. })));
+    Ok(())
 }
 
 fn failed_drive() -> Check<Shard> {
@@ -52,12 +59,12 @@ fn failed_drive() -> Check<Shard> {
     shard.prepare_run_slots(RUN)?;
     shard.charge_admission_quota(RUN, tenant, 5)?;
     let state = make_run_state(finished_workflow().ok_or("workflow")?, RUN).ok_or("state")?;
-    assert_eq!(
+    check_assert_eq!(
         shard.publish_owned_activation(RUN, state, EventSeq::new(50)),
         Err(RuntimeError::JournalFull { capacity: 0 })
     );
-    assert_eq!(shard.runtime_state_get(RUN), Some(RuntimeState::Resumable));
-    assert_eq!(
+    check_assert_eq!(shard.runtime_state_get(RUN), Some(RuntimeState::Resumable));
+    check_assert_eq!(
         shard
             .run_state_get(RUN)
             .ok_or("rollback lost frame")?
@@ -69,7 +76,7 @@ fn failed_drive() -> Check<Shard> {
 }
 
 fn project(shard: &Shard, case: &str, turn: u8) -> Check<String> {
-    assert_eq!(shard.journal_seq_get(OTHER), Some(EventSeq::new(9)));
+    check_assert_eq!(shard.journal_seq_get(OTHER), Some(EventSeq::new(9)));
     let seq = shard.journal_seq_get(RUN).map_or(0, |s| s.get());
     Ok(format!(
         "{case}|{turn}|{}|{}|{}|{}|{}|{seq}|{}",
@@ -97,7 +104,7 @@ fn transfer(shard: &mut Shard, case: &str) -> Check {
         "checked" => shard.runtime_state_terminal_clear(RUN),
         "runtime" => shard.checked_out_run_remove(RUN),
         "terminal" => {
-            assert!(shard.terminal_runs_insert(RUN)?);
+            check_condition!(shard.terminal_runs_insert(RUN)?);
         }
         "free" => (),
         _ => return Err("unknown owner".into()),
@@ -119,6 +126,6 @@ fn owned_drive_failure_replays_tlc_edges() -> Check {
         }
     }
     rows.sort();
-    assert_eq!(rows.join("\n"), ROWS.trim_end());
+    check_assert_eq!(rows.join("\n"), ROWS.trim_end());
     Ok(())
 }
