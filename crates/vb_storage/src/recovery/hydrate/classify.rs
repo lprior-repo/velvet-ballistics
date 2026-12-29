@@ -1,5 +1,10 @@
 #![forbid(unsafe_code)]
 
+pub(super) mod recovery_hydration_refusal;
+
+#[cfg(test)]
+mod refusal_tests;
+
 use std::collections::BTreeSet;
 
 use crate::JournalEvent;
@@ -14,12 +19,11 @@ pub(crate) fn reject_if_cannot_resume(
     run_id: RunId,
 ) -> RecoveryResult<()> {
     let cannot_resume = classify_snapshot_tail_cannot_resume(snapshot, tail_events);
-    if cannot_resume.is_resumable() {
-        return Ok(());
-    }
-    Err(RecoveryError::UnsupportedFrameSeed {
-        run: run_id,
-        reason: String::from(cannot_resume.unsupported_reason()),
+    recovery_hydration_refusal::check_resume(run_id, cannot_resume).map_err(|(run, state)| {
+        RecoveryError::UnsupportedFrameSeed {
+            run,
+            reason: String::from(state.unsupported_reason()),
+        }
     })
 }
 
