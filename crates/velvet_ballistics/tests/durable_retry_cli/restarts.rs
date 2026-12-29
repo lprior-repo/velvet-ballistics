@@ -83,7 +83,12 @@ fn reject_late_results(
     old: &[ActionTicket],
 ) -> ResultOf {
     for &ticket in old {
-        check_assert_ne!(ticket.idempotency_key, current.idempotency_key);
+        // Automatic retries are the same provider call. A redrive is a new call.
+        check_assert_eq!(
+            ticket.idempotency_key == current.idempotency_key,
+            ticket.run_attempt == current.run_attempt,
+            "old={ticket:?}, current={current:?}"
+        );
         let output = ActionOutputReady {
             output_slot: SlotIdx::new(1),
             value: SlotValue::I64(7),

@@ -38,7 +38,7 @@ pub(super) fn select_pristine_resume(
             JournalEvent::RunAdmissionBudget {
                 run: admitted,
                 seq: second,
-                policy: vb_core::RuntimePolicy::Strict,
+                policy: vb_core::RuntimePolicy::Strict | vb_core::RuntimePolicy::Journaled,
                 input_digest: RunInputBinding::Digest(_),
                 policy_pin: RunPolicyPin::Pinned(_),
                 ..
