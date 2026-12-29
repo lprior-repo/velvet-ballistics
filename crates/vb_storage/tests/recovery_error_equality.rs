@@ -21,9 +21,11 @@ fn journal_recovery_equality_is_reflexive_symmetric_and_payload_sensitive() {
         RecoveryError::ArtifactDecodeFailed,
     ];
     let classes = [0, 0, 1, 2, 2, 3, 4];
-    for (i, left) in errors.iter().enumerate() {
-        for (j, right) in errors.iter().enumerate() {
-            assert_eq!(left == right, classes[i] == classes[j], "{i}, {j}");
+    assert_eq!(errors.len(), classes.len());
+    let cases = errors.iter().zip(classes).enumerate();
+    for (i, (left, left_class)) in cases.clone() {
+        for (j, (right, right_class)) in cases.clone() {
+            assert_eq!(left == right, left_class == right_class, "{i}, {j}");
         }
     }
 }
@@ -37,10 +39,7 @@ fn readback_equality_preserves_nested_fault_class_and_variant() {
     assert_ne!(record, wrap(JournalError::BadMagic { found: 2 }));
     assert_ne!(record, store);
     for (error, fault) in [(record, JournalFault::Record), (store, JournalFault::Store)] {
-        let RecoveryError::Journal(inner) = error else {
-            panic!("expected journal")
-        };
-        assert_eq!(inner.fault(), fault);
+        assert!(matches!(error, RecoveryError::Journal(inner) if inner.fault() == fault));
     }
 }
 

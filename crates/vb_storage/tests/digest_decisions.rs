@@ -13,11 +13,15 @@ fn digest_lists_report_the_first_mismatch_through_nineteen_entries() {
                 let mut actions = Vec::new();
                 let mut policies = Vec::new();
                 for i in 0..len {
-                    let original = [i.to_le_bytes()[0]; 32];
-                    let mut found = original;
-                    if i == first || i == first + 1 {
-                        found[byte] ^= 0x80;
-                    }
+                    let value = i.to_le_bytes()[0];
+                    let original = [value; 32];
+                    let found = std::array::from_fn(|offset| {
+                        if offset == byte && (i == first || i == first + 1) {
+                            value ^ 0x80
+                        } else {
+                            value
+                        }
+                    });
                     let expected = WorkflowDigest::from_bytes(original);
                     let actual = WorkflowDigest::from_bytes(found);
                     actions.push((ActionId::new(100 + i), expected, actual));

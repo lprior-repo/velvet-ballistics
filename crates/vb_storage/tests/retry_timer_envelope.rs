@@ -60,21 +60,33 @@ fn retry_timer_envelope_exact_cap_and_one_over() -> Check {
     // This probe and both boundary lengths share the three-byte Vec length prefix.
     let probe = limit / 2;
     for seq in [0, 127, 128, 16_384, u64::MAX - 1, u64::MAX] {
+        let require = |condition: bool, detail: &str| -> Check {
+            if !condition {
+                return Err(format!("retry timer seq={seq}: {detail}").into());
+            }
+            Ok(())
+        };
         let overhead = postcard::to_allocvec(&event(seq, probe))?.len() - probe;
         let cap = limit - overhead;
         let exact = event(seq, cap);
         let bytes = encode(&exact)?;
-        assert_eq!(bytes.len(), RECORD_HEADER_BYTES + limit);
+        require(
+            bytes.len() == RECORD_HEADER_BYTES + limit,
+            "exact record length mismatch",
+        )?;
         let decoded =
             decode_journal_event(&bytes, MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES);
         if seq == u64::MAX {
             // The reserved sequence is invalid independently of record size.
-            assert!(matches!(decoded, Err(JournalError::InvalidEvent)));
+            require(
+                matches!(decoded, Err(JournalError::InvalidEvent)),
+                "reserved sequence not refused as InvalidEvent",
+            )?;
         } else {
-            assert!(decoded?.1 == exact);
+            require(decoded?.1 == exact, "round trip changed exact event")?;
         }
         let over = event(seq, cap + 1);
-        assert!(encode(&over).is_err());
+        require(encode(&over).is_err(), "codec accepted oversized event")?;
         let JournalEvent::RetryTimerScheduled {
             run,
             step,
@@ -93,41 +105,71 @@ fn retry_timer_envelope_exact_cap_and_one_over() -> Check {
             attempt,
             timer,
         ))?;
-        assert_eq!(raw.len(), limit + 1);
-        assert!(postcard::from_bytes::<JournalEvent>(&raw).is_err());
-        assert!(matches!(
-            timer.validate_for_event(*run, over.seq(), *step, *attempt),
-            Err(JournalError::InvalidEvent)
-        ));
+        require(
+            raw.len() == limit + 1,
+            "raw event not exactly one byte over",
+        )?;
+        require(
+            postcard::from_bytes::<JournalEvent>(&raw).is_err(),
+            "postcard decoded oversized event",
+        )?;
+        require(
+            matches!(
+                timer.validate_for_event(*run, over.seq(), *step, *attempt),
+                Err(JournalError::InvalidEvent)
+            ),
+            "oversized timer not refused as InvalidEvent",
+        )?;
         if seq == 0 {
             let dir = tempfile::tempdir()?;
             let db = vb_storage::FjallJournal::open(dir.path(), None)?;
-            assert!(db.append_strict(&over).is_err());
-            assert!(db.get_event_bytes(*run, over.seq())?.is_none());
+            require(
+                db.append_strict(&over).is_err(),
+                "strict append accepted oversized event",
+            )?;
+            require(
+                db.get_event_bytes(*run, over.seq())?.is_none(),
+                "oversized event persisted",
+            )?;
             // The codec caps only the payload. A strict write also charges the
             // header against its independent batch budget.
             let budget = vb_storage::batch::DEFAULT_JOURNAL_BATCH_BYTE_LIMIT;
             let strict_cap = usize::try_from(budget)? - RECORD_HEADER_BYTES - overhead;
             let too_big = event(seq, strict_cap + 1);
-            assert_eq!(u64::try_from(encode(&too_big)?.len())?, budget + 1);
-            assert!(matches!(db.append_strict(&too_big),
+            require(
+                u64::try_from(encode(&too_big)?.len())? == budget + 1,
+                "strict probe not one byte over budget",
+            )?;
+            require(
+                matches!(db.append_strict(&too_big),
                 Err(JournalError::JournalBatchBytesExceeded { attempted, limit })
-                if attempted == budget + 1 && limit == budget));
-            assert!(db.get_event_bytes(*run, exact.seq())?.is_none());
+                if attempted == budget + 1 && limit == budget),
+                "wrong strict budget refusal or byte counts",
+            )?;
+            require(
+                db.get_event_bytes(*run, exact.seq())?.is_none(),
+                "over-budget record persisted",
+            )?;
             let fits = event(seq, strict_cap);
             let record = encode(&fits)?;
-            assert_eq!(u64::try_from(record.len())?, budget);
+            require(
+                u64::try_from(record.len())? == budget,
+                "strict record not at budget",
+            )?;
             db.append_strict(&fits)?;
-            assert!(db.get_event_bytes(*run, fits.seq())?.as_ref() == Some(&record));
-            assert!(
+            require(
+                db.get_event_bytes(*run, fits.seq())?.as_ref() == Some(&record),
+                "stored bytes differ at strict budget",
+            )?;
+            require(
                 matches!(timer.validate(), Err(JournalError::InvalidEvent)),
-                "unencodable timer accepted at {cap}+1"
-            );
+                &format!("unencodable timer accepted at {cap}+1"),
+            )?;
         }
-        assert!(
+        require(
             postcard::to_allocvec(&over).is_err(),
-            "accepted one over for seq={seq}"
-        );
+            "postcard accepted one over",
+        )?;
     }
     Ok(())
 }

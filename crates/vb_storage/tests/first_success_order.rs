@@ -122,10 +122,7 @@ fn check(first: bool, failed: Option<u16>, next: u16, accept: bool) -> Result<()
         match result {
             Ok(()) if accept => (),
             Err(RecoveryError::ReplayDivergence { step, .. })
-                if !accept && *step == StepIdx::new(next) =>
-            {
-                ()
-            }
+                if !accept && *step == StepIdx::new(next) => {}
             _ => {
                 return Err(format!(
                     "first={first} failed={failed:?} next={next} replay={replay:?} summary={summary:?}"
@@ -217,10 +214,7 @@ fn bound_journal_checks_fallback_after_reopen() -> TestResult {
         match result {
             Ok(recovered) if next == 3 && recovered == rows => (),
             Err(RecoveryError::ReplayDivergence { step, .. })
-                if next == 4 && step == StepIdx::new(4) =>
-            {
-                ()
-            }
+                if next == 4 && step == StepIdx::new(4) => {}
             other => return Err(format!("unexpected recovery for {next}: {other:?}").into()),
         }
     }
@@ -275,10 +269,7 @@ fn vb096_redriven_lane_cannot_borrow_a_previous_attempt_failure() -> TestResult 
         match replay_events_for_plan(&events, &mut ActionReplayTracker::new(), &workflow, &[]) {
             Ok(replayed) if attempt == 2 && replayed == events => (),
             Err(RecoveryError::ReplayDivergence { step, .. })
-                if attempt == 1 && step == StepIdx::new(3) =>
-            {
-                ()
-            }
+                if attempt == 1 && step == StepIdx::new(3) => {}
             result => return Err(format!("failure attempt {attempt}: {result:?}").into()),
         }
     }
