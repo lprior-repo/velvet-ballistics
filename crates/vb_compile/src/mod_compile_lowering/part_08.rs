@@ -34,16 +34,13 @@ impl SlotCompiler {
         }
         let slot = self.allocate_slot()?;
         let constant = self.push_constant(ConstValue::I64(value))?;
-        let id = StepIdx::new(u16::try_from(self.nodes.len()).map_err(|_| {
-            CompileError::StepIndexOutOfRange {
-                value: self.nodes.len(),
-            }
-        })?);
-        self.nodes.push(node(
+        let id = step_idx(self.nodes.len())?;
+        let next = checked_step_offset(id, 1, "literal", "next")?;
+        self.push_node(node(
             id,
             CompiledNodeKind::SetConst { value: constant },
             Some(slot),
-            None,
+            Some(next),
         ));
         self.record_slot(slot);
         self.numeric_literals.insert(key, slot);
@@ -51,7 +48,7 @@ impl SlotCompiler {
     }
 
     pub(super) fn numeric_literal_slot(
-        &mut self,
+        &self,
         text: &str,
         step: usize,
         field: &'static str,
@@ -69,7 +66,10 @@ impl SlotCompiler {
                     })
             });
         }
-        self.materialize_numeric_literal(text)?
+        // The layout already contains every initializer. Never insert a node mid-body.
+        self.numeric_literals
+            .get(text)
+            .copied()
             .ok_or(CompileError::StepFieldShape {
                 step,
                 field,

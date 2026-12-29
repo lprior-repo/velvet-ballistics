@@ -46,13 +46,17 @@ pub fn compile_source(source: &WorkflowSource) -> Result<CompiledWorkflow, Compi
     let mut step_outputs: HashMap<String, SlotIdx> = HashMap::new();
     let mut slot_types: HashMap<SlotIdx, ExprType> = HashMap::new();
     let mut for_each_inputs = ForEachInputs::new();
-    let mut step_names = prepare_source_declarations(
+    let mut step_names = vec![Box::<str>::from("$literal"); builder.nodes.len()];
+    for &slot in builder.numeric_literals.values() {
+        slot_types.insert(slot, ExprType::I64);
+    }
+    step_names.extend(prepare_source_declarations(
         source,
         &mut outputs,
         &mut slot_types,
         &mut builder,
         &mut for_each_inputs,
-    )?;
+    )?);
     let layout =
         canonical_layout(steps, builder.nodes.len()).map_err(|e| CompileErrors(vec![e]))?;
     step_names.extend(canonical_step_names(steps, &layout).map_err(|e| CompileErrors(vec![e]))?);

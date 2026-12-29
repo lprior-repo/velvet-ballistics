@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
 use super::{
-    lookup, optional_scalar_text, reject_unknown_fields, require_scalar_in, require_str_in,
-    require_u16,
+    lookup, optional_scalar_text, reject_unknown_fields, require_scalar_in, require_scalar_text_in,
+    require_str_in, require_u16,
 };
 use crate::yaml_ast::types::{ErrorHandlerAst, RetryPolicy, StepAst, StepPrimitive};
 use crate::yaml_error::{YamlError, YamlResult};
@@ -49,7 +49,7 @@ pub(super) fn parse_wait(sub: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
 
 pub(super) fn parse_ask(sub: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
     reject_unknown_fields(sub, &["prompt", "timeout"])?;
-    let prompt = require_str_in(sub, "prompt", "ask.prompt")?;
+    let prompt = require_scalar_text_in(sub, "prompt", "ask.prompt")?;
     let timeout = optional_scalar_text(sub, "timeout", "ask.timeout")?;
     Ok(StepPrimitive::Ask { prompt, timeout })
 }

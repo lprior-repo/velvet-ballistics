@@ -14,7 +14,7 @@ pub(super) fn parse_set(
 ) -> YamlResult<StepPrimitive> {
     reject_unknown_fields(sub, &["output", "value"])?;
     let output = require_str_in(sub, "output", "set.output")?;
-    let value = require_str_in(sub, "value", "set.value")?;
+    let value = require_scalar_text_in(sub, "value", "set.value")?;
     if primitive == "save" && output.is_empty() {
         return Err(YamlError::FieldShape {
             field: "save.output",
