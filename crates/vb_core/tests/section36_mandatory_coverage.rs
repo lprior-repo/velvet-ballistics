@@ -337,7 +337,7 @@ fn run_frame_out_of_bounds_slot_access_returns_typed_error() -> Result<(), Strin
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.read_slot(SlotIdx::new(5));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::SlotOutOfBounds {
             slot: SlotIdx::new(5)
@@ -353,7 +353,7 @@ fn run_frame_out_of_bounds_step_state_returns_typed_error() -> Result<(), String
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.step_state(StepIdx::new(10));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::StepStateOutOfBounds {
             step: StepIdx::new(10)
@@ -369,7 +369,7 @@ fn run_frame_mark_running_on_invalid_step_returns_step_state_error() -> Result<(
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.mark_running(StepIdx::new(50));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::StepStateOutOfBounds {
             step: StepIdx::new(50)
@@ -385,7 +385,7 @@ fn run_frame_mark_succeeded_on_invalid_step_returns_step_state_error() -> Result
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.mark_succeeded(StepIdx::new(50));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::StepStateOutOfBounds {
             step: StepIdx::new(50)
@@ -401,7 +401,7 @@ fn run_frame_mark_failed_on_invalid_step_returns_step_state_error() -> Result<()
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.mark_failed(StepIdx::new(50));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::StepStateOutOfBounds {
             step: StepIdx::new(50)
@@ -417,7 +417,7 @@ fn run_frame_write_slot_out_of_bounds_returns_typed_error() -> Result<(), String
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.write_slot(SlotIdx::new(10), SlotValue::Bool(true));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::SlotOutOfBounds {
             slot: SlotIdx::new(10)
@@ -433,7 +433,7 @@ fn run_frame_uninitialized_slot_read_returns_typed_error() -> Result<(), String>
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     let result = frame.read_slot(SlotIdx::new(0));
-    assert_eq!(
+    check_assert_eq!(
         result,
         Err(CoreError::SlotUninitialized {
             slot: SlotIdx::new(0)
