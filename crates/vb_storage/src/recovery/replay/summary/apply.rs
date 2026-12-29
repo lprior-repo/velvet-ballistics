@@ -6,7 +6,7 @@ use crate::recovery::types::{
     RecoveryRuntimeSummary, RecoveryTerminalState,
 };
 use crate::{EventSeq, JournalEvent};
-use vb_core::{ActionId, RunId, StepIdx};
+use vb_core::{ActionId, RunId, StepIdx, workflow::plan_step_transition_allowed};
 
 mod envelope;
 pub(super) use envelope::ActionCompletionEnvelopeApply;
@@ -118,6 +118,7 @@ fn summarize(
         terminal: None,
     };
     let mut tracker = ActionReplayTracker::new();
+    let mut last_step = None;
     for (i, event) in events.iter().enumerate() {
         if event.run_id() != run {
             return Err(RecoveryError::ReplayDivergence {
@@ -135,12 +136,50 @@ fn summarize(
             });
         }
         summary.last_seq = event.seq();
+        if let JournalEvent::StepStarted { step, .. } = event {
+            if let Some(workflow) = workflow {
+                validate_step_transition(workflow, last_step, *step)?;
+            }
+            last_step = Some(*step);
+        }
         let (prefix, _) = events.split_at(i);
         tracker.observe_new_invocation(prefix, event, workflow);
         apply_summary_event_checked(&mut summary, event, &mut tracker)?;
     }
 
     Ok(RecoveryHydration::from_summary(summary))
+}
+
+fn validate_step_transition(
+    workflow: &vb_core::CompiledWorkflow,
+    previous: Option<StepIdx>,
+    next: StepIdx,
+) -> RecoveryResult<()> {
+    let allowed = match previous {
+        None => next == workflow.entry(),
+        Some(previous) => plan_step_transition_allowed(workflow, previous, next),
+    };
+    if allowed {
+        return Ok(());
+    }
+
+    let detail = match previous.map(StepIdx::get) {
+        None => format!(
+            "the history starts at step {}, not at the workflow's first step",
+            next.get()
+        ),
+        Some(previous) if next.get() < previous => format!(
+            "step {} executed before previous step {}",
+            next.get(),
+            previous
+        ),
+        Some(previous) => format!(
+            "step {} is not a control successor of step {}",
+            next.get(),
+            previous
+        ),
+    };
+    Err(RecoveryError::ReplayDivergence { step: next, detail })
 }
 
 fn apply_summary_event_checked(

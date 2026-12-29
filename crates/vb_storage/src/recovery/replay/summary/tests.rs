@@ -994,3 +994,71 @@ fn retry_check_recovery_requires_execution_policy_authority() -> Result<(), Stri
     );
     Ok(())
 }
+
+#[test]
+fn summarize_with_workflow_rejects_step_started_jump() -> Result<(), String> {
+    use vb_core::workflow::{
+        CompiledNodeKind as K, CompiledWorkflow, ResourceContract, WorkflowParts, node,
+    };
+
+    let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        name: Box::from("summary-step-edge"),
+        digest: digest(91),
+        nodes: Box::from([
+            node(
+                StepIdx::ZERO,
+                K::SetConst {
+                    value: vb_core::ids::ConstIdx::new(0),
+                },
+                Some(SlotIdx::new(2)),
+                Some(StepIdx::new(1)),
+            ),
+            node(StepIdx::new(1), K::Nop, None, Some(StepIdx::new(2))),
+            node(StepIdx::new(2), K::Nop, None, None),
+        ]),
+        expressions: Box::from([]),
+        accessors: Box::from([]),
+        constants: Box::from([vb_core::ConstValue::Null]),
+        slot_count: 3,
+        symbols_count: 0,
+        entry: StepIdx::ZERO,
+        resource_contract: ResourceContract::DEFAULT,
+        step_names: Box::from([]),
+        input_slots: Box::from([]),
+    })
+    .map_err(|error| error.to_string())?;
+    let run = RunId::new(91);
+    let events = [
+        JournalEvent::RunAccepted {
+            run,
+            seq: EventSeq::new(0),
+            workflow: workflow.digest(),
+        },
+        JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(1),
+            step: StepIdx::ZERO,
+            attempt: 1,
+        },
+        JournalEvent::StepStarted {
+            run,
+            seq: EventSeq::new(2),
+            step: StepIdx::new(2),
+            attempt: 1,
+        },
+    ];
+
+    match super::apply::summarize_with_workflow(&events, &workflow) {
+        Err(crate::recovery::types::RecoveryError::ReplayDivergence { step, detail })
+            if step == StepIdx::new(2)
+                && detail == "step 2 is not a control successor of step 0" =>
+        {
+            Ok(())
+        }
+        other => Err(format!(
+            "expected forged StepStarted jump rejection, got {other:?}"
+        )),
+    }
+}
