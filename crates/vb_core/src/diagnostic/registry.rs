@@ -49,3 +49,14 @@ pub(super) const ENTRIES: &[CodeEntry] = &{
     }
     entries
 };
+
+pub(super) const fn numeric_entry(numeric: u16) -> Option<&'static CodeEntry> {
+    let mut entries = super::CODE_REGISTRY;
+    while let [entry, rest @ ..] = entries {
+        if entry.numeric == numeric {
+            return Some(entry);
+        }
+        entries = rest;
+    }
+    None
+}
