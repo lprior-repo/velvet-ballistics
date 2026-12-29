@@ -6,13 +6,13 @@ EXTENDS Naturals, Sequences, TLC
 Writes == << <<1,1>>, <<2,1>>, <<1,2>>, <<3,1>>, <<2,3>>, <<3,2>> >>
 \* Run, reason. Zero releases the run. A refresh moves it to the back.
 Holds == << <<3,1>>, <<2,1>>, <<3,2>>, <<4,1>>, <<3,0>>, <<4,0>> >>
-VARIABLES t, table, e, pending, lost, history, s, held
+VARIABLES t, table, e, pending, lost, history, s, held, waiting
 Ticket == <<t,table>>
 Events == <<e,pending,lost,history>>
-Aside == <<s,held>>
+Aside == <<s,held,waiting>>
 Init == /\ t = 0 /\ table = <<>>
         /\ e = 0 /\ pending = 0 /\ lost = 0 /\ history = <<>>
-        /\ s = 0 /\ held = <<>>
+        /\ s = 0 /\ held = <<>> /\ waiting = 0
 Put(q,x) == Append(IF Len(q) = 2 THEN Tail(q) ELSE q,x)
 Upsert(q,x) ==
     IF \E i \in DOMAIN q : q[i][1] = x[1]
@@ -30,6 +30,7 @@ Emit == /\ e < 5 /\ e # 3
 Drain == /\ e = 3 /\ e' = 4 /\ pending' = 0
          /\ UNCHANGED <<history,lost,Ticket,Aside>>
 Update == /\ s < Len(Holds) /\ s' = s+1
+          /\ waiting' = IF s = 1 THEN 1 ELSE IF s = 3 THEN 0 ELSE waiting
           /\ LET x == Holds[s+1]
                  rest == SelectSeq(held,LAMBDA y: y[1] # x[1])
              IN held' = IF x[2] = 0 THEN rest ELSE Put(rest,x)
@@ -48,6 +49,7 @@ LossSafety == /\ lost + pending + (IF e >= 4 THEN 2 ELSE 0) =
               /\ (e \in 3..4 => history = <<1,2>>)
 Page == SortSeq(SelectSeq(held,LAMBDA x: x[1] >= 2),LAMBDA a,b: a[1] < b[1])
 PageSafety == /\ Len(held) <= 2
+              /\ (waiting = 1) = (s \in 2..3)
               /\ (s = 2 => Head(Page)[1] = 2)
               /\ (s = 3 => held = << <<2,1>>, <<3,2>> >>)
               /\ (s = 4 => held = << <<3,2>>, <<4,1>> >>)
@@ -56,5 +58,5 @@ Observations ==
     /\ (t > 0 => PrintT(<<1,t,Lookup(1),Lookup(2),Lookup(3)>>))
     /\ (e > 0 => PrintT(<<2,e,lost,pending,Head(history),history[Len(history)]>>))
     /\ (s > 0 => LET x == IF Page = <<>> THEN <<0,0>> ELSE Head(Page)
-                 IN PrintT(<<3,s,Len(held),x[1],x[2],IF Len(Page)>1 THEN 1 ELSE 0>>))
+                 IN PrintT(<<3,s,Len(held),x[1],x[2],IF Len(Page)>1 THEN 1 ELSE 0,waiting>>))
 =============================================================================
