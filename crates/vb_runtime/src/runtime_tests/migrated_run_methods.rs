@@ -624,7 +624,7 @@ fn runtime_drain_trace_after_drain_returns_empty() -> proptest::test_runner::Tes
 // records: home wins, otherwise the lowest matching shard wins.
 #[test]
 fn shard_for_run_prefers_home_then_first_owner() -> proptest::test_runner::TestCaseResult {
-    let count = NonZeroUsize::new(4).unwrap();
+    let count = NonZeroUsize::try_from(4_usize)?;
     let mut runtime = Runtime::new_for_tests_and_benchmarks_only(count, runtime_config())?;
     for home in 0..4 {
         let run = RunId::new(4 + home as u64);

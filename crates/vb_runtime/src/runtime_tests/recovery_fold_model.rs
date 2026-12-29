@@ -57,19 +57,19 @@ impl<'a> FoldPath<'a> {
         match result {
             "Refused" => {
                 let error = eligible.err().ok_or("duplicate row did not poison fold")?;
-                assert!(
+                check_condition!(
                     error
                         .to_string()
                         .contains("incomplete bound event sequence"),
                     "{path}: {error}"
                 );
-                assert_eq!(deferred, Err(error), "{path}");
-                assert!(self.fold.image().is_none());
+                check_assert_eq!(deferred, Err(error), "{path}");
+                check_condition!(self.fold.image().is_none());
             }
             "Over" => {
-                assert_eq!(eligible?, None, "{path}");
-                assert_eq!(deferred?, None, "{path}");
-                assert_eq!(
+                check_assert_eq!(eligible?, None, "{path}");
+                check_assert_eq!(deferred?, None, "{path}");
+                check_assert_eq!(
                     source.says(&self.fold),
                     Err("durable recovery failed: only all rows can tell: the run is over".into())
                 );
@@ -81,22 +81,22 @@ impl<'a> FoldPath<'a> {
     }
 
     fn check_image(&self, source: &Story, image: RunImage, path: &str) -> Check {
-        assert_eq!(self.fold.checkpoint_pause(false)?, None, "{path}");
+        check_assert_eq!(self.fold.checkpoint_pause(false)?, None, "{path}");
         let prefix = &source.rows[..self.read];
         let full = source.from_all_rows(prefix);
-        assert!(
+        check_condition!(
             matches!(full, Ok(Ok(_))),
             "{path}: expected resumable prefix"
         );
         same(&source.says(&self.fold), &full, path);
         let runtime = &source.world.runtime;
         let expected = source.at(|| runtime.image_of_rows(RUN, prefix))?;
-        assert_eq!(Some(&image), expected.as_ref(), "{path}");
-        assert_eq!(
+        check_assert_eq!(Some(&image), expected.as_ref(), "{path}");
+        check_assert_eq!(
             image.covers().last,
             prefix.last().ok_or("missing last row")?.seq()
         );
-        assert_eq!(image.covers().rows_digest, RunImage::rows_digest(prefix)?);
+        check_assert_eq!(image.covers().rows_digest, RunImage::rows_digest(prefix)?);
         Ok(())
     }
 }
@@ -104,7 +104,7 @@ impl<'a> FoldPath<'a> {
 fn replay_fold_paths(source: &Story) -> Check {
     let first = *source.pauses.first().ok_or("no first pause")?;
     let last = *source.pauses.last().ok_or("no last pause")?;
-    assert!(first < last && last < source.rows.len());
+    check_condition!(first < last && last < source.rows.len());
     let initial = FoldPath {
         fold: RecoveryFold::new(&source.known),
         read: 0,
@@ -119,11 +119,11 @@ fn replay_fold_paths(source: &Story) -> Check {
         let (parent, action) = path.split_at(path.len().checked_sub(1).ok_or("empty path")?);
         let mut next = paths.get(parent).ok_or("missing parent path")?.clone();
         next.extend(source, action, &[first, last])?;
-        assert_eq!(next.accepted, accepted.parse::<usize>()?, "{row}");
+        check_assert_eq!(next.accepted, accepted.parse::<usize>()?, "{row}");
         next.check(source, result, path)?;
-        assert!(paths.insert(*path, next).is_none(), "duplicate {path}");
+        check_condition!(paths.insert(*path, next).is_none(), "duplicate {path}");
     }
-    assert_eq!(paths.len(), 29);
+    check_assert_eq!(paths.len(), 29);
     Ok(())
 }
 

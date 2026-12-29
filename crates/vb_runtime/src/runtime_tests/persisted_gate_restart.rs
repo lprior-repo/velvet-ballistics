@@ -6,14 +6,14 @@ fn install(world: &mut World, key: vb_storage::EventSeq) -> Check {
     let runtime = &mut world.runtime;
     let full =
         runtime.recover_stored_product_with_checkpoint(RUN, CheckpointStartup::Off, &mut report)?;
-    assert!(full.is_resumable());
+    check_condition!(full.is_resumable());
     let shadow = runtime.recover_stored_product_with_checkpoint(
         RUN,
         CheckpointStartup::Shadow { max_bytes },
         &mut report,
     )?;
-    assert_eq!(shadow, full);
-    assert_eq!(
+    check_assert_eq!(shadow, full);
+    check_assert_eq!(
         report,
         CheckpointReport {
             selected: Some(key),
@@ -22,12 +22,12 @@ fn install(world: &mut World, key: vb_storage::EventSeq) -> Check {
         }
     );
     let on = CheckpointStartup::On { max_bytes };
-    assert_eq!(
+    check_assert_eq!(
         runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?,
         full
     );
     runtime.recover_stored_run_with_checkpoint(RUN, on, &mut report)?;
-    assert_eq!(
+    check_assert_eq!(
         report,
         CheckpointReport {
             selected: Some(key),
@@ -45,7 +45,7 @@ fn restart(live: &World, plan: &CompiledWorkflow, rows: &[J], cut: usize) -> Che
     })?
     .ok_or("no gate image")?;
     let key = pause.covers().last;
-    assert_eq!(key, rows[cut - 1].seq());
+    check_assert_eq!(key, rows[cut - 1].seq());
     saved.db.put_checkpoint(RUN, key, &pause.store()?)?;
     saved.db.persist_strict()?;
     let mut fresh = reopen_checkpoint(saved)?;
@@ -53,15 +53,15 @@ fn restart(live: &World, plan: &CompiledWorkflow, rows: &[J], cut: usize) -> Che
     // Installation drives an unblocked run for one step. Only an open gate
     // must keep the pre-install cursor and journal unchanged.
     if live.runtime.shards[0].open_gate_for(RUN).is_some() {
-        assert_eq!(fresh.db.events_for_run_full(RUN)?, rows);
-        assert_eq!(
+        check_assert_eq!(fresh.db.events_for_run_full(RUN)?, rows);
+        check_assert_eq!(
             fresh.runtime.shards[0].journal_sequence_for(RUN),
             live.runtime.shards[0].journal_sequence_for(RUN)
         );
     }
     let installed = &fresh.runtime.shards[0];
     let expected = &live.runtime.shards[0];
-    assert_eq!(installed.bound_open_gates, expected.bound_open_gates);
+    check_assert_eq!(installed.bound_open_gates, expected.bound_open_gates);
     Ok(fresh)
 }
 
@@ -73,12 +73,12 @@ fn reference(live: &World, plan: &CompiledWorkflow, rows: &[J]) -> Check<World> 
 }
 
 fn installed_equal(fresh: &World, full: &World) -> Check {
-    assert_eq!(parts(fresh), parts(full));
-    assert_eq!(
+    check_assert_eq!(parts(fresh), parts(full));
+    check_assert_eq!(
         fresh.runtime.shards[0].journal_sequence_for(RUN),
         full.runtime.shards[0].journal_sequence_for(RUN)
     );
-    assert_eq!(
+    check_assert_eq!(
         fresh.db.events_for_run_full(RUN)?,
         full.db.events_for_run_full(RUN)?
     );
@@ -97,16 +97,16 @@ fn matrix(case: Case) -> Check {
         .enumerate()
     {
         scripted_turn(&mut live, &plan, case, n)?;
-        assert_eq!(
+        check_assert_eq!(
             live.runtime.shards[0].open_gate_for(RUN),
             id.map(gate::GateId::new)
         );
         let rows = live.db.events_for_run_full(RUN)?;
-        assert!(cuts.last().is_none_or(|last| *last < rows.len()));
+        check_condition!(cuts.last().is_none_or(|last| *last < rows.len()));
         cuts.push(rows.len());
         let full = reference(&live, &plan, &rows)?;
         for next in following.drain(..) {
-            assert_eq!(next, rows);
+            check_assert_eq!(next, rows);
         }
         for &cut in &cuts {
             let mut fresh = restart(&live, &plan, &rows, cut)
@@ -115,7 +115,7 @@ fn matrix(case: Case) -> Check {
             if id.is_some() {
                 scripted_turn(&mut fresh, &plan, case, n + 1)?;
                 let next = fresh.db.events_for_run_full(RUN)?;
-                assert!(next.len() > rows.len());
+                check_condition!(next.len() > rows.len());
                 following.push(next);
             }
         }
@@ -181,19 +181,19 @@ fn check_choice(
     let Some(J::GateDecisionBoundEvent { record, .. }) = rows.get(start) else {
         return Err("decision not journaled at the recovered cursor".into());
     };
-    assert_eq!(record.record.gate, id);
-    assert_eq!(record.record.outcome, expected);
-    assert_eq!(
+    check_assert_eq!(record.record.gate, id);
+    check_assert_eq!(record.record.outcome, expected);
+    check_assert_eq!(
         record.bound_receipt.is_some(),
         matches!(expected, O::Approved | O::BreakGlassApproved)
     );
     let open = matches!(expected, O::MoreEvidenceRequested | O::Delegated);
-    assert_eq!(
+    check_assert_eq!(
         world.runtime.shards[0].open_gate_for(RUN),
         open.then_some(id)
     );
     let failed = matches!(expected, O::Denied | O::Escalated);
-    assert_eq!(
+    check_assert_eq!(
         matches!(rows.get(start + 1), Some(J::RunFailedEvent { .. })),
         failed
     );

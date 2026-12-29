@@ -20,30 +20,30 @@ impl Reading<'_> {
     fn agrees(&self, rows: &[J]) -> Check {
         let read_rows = crate::runtime::RunRows::read(rows, &self.facts);
         let steps = self.plan.node_count();
-        assert_eq!(
+        check_assert_eq!(
             read_rows.action_attempts.of(steps),
             old::action_attempts(rows, steps)
         );
-        assert_eq!(read_rows.tenant.tenant(), old::tenant(rows));
-        assert_eq!(read_rows.bytes.total()?, old::journal_bytes(rows)?);
-        assert_eq!(read_rows.token.token(), old::highest_token(rows));
-        assert_eq!(read_rows.issued.count(), old::issued(rows));
+        check_assert_eq!(read_rows.tenant.tenant(), old::tenant(rows));
+        check_assert_eq!(read_rows.bytes.total()?, old::journal_bytes(rows)?);
+        check_assert_eq!(read_rows.token.token(), old::highest_token(rows));
+        check_assert_eq!(read_rows.issued.count(), old::issued(rows));
         let ending = read(RunEnding::default(), rows);
-        assert_eq!(ending.attempt(), old::current_run_attempt(rows));
-        assert_eq!(ending.is_over(), old::is_over(rows));
+        check_assert_eq!(ending.attempt(), old::current_run_attempt(rows));
+        check_assert_eq!(ending.is_over(), old::is_over(rows));
         let admissions = read(AdmissionRows::default(), rows);
-        assert_eq!(admissions.current(), old::sole_admission(rows));
-        assert_eq!(
+        check_assert_eq!(admissions.current(), old::sole_admission(rows));
+        check_assert_eq!(
             read_rows.charge.started_handler(self.plan),
             old::is_routed_handler_start(rows, self.plan)
         );
-        assert_eq!(
+        check_assert_eq!(
             read_rows.immediate.validate(self.plan),
             old::immediate_retry(rows, self.plan)
         );
         if !ending.is_over() {
             let behind = old::latest_retry_timer(rows).map(|(_, behind)| behind.min(4));
-            assert_eq!(read_rows.timer.rows_behind(), behind);
+            check_assert_eq!(read_rows.timer.rows_behind(), behind);
         }
         self.schedules_agree(&read_rows, rows);
         Ok(())

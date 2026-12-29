@@ -24,7 +24,7 @@ fn server(db: &Arc<FjallJournal>) -> Check<Runtime> {
 fn suspended(db: &Arc<FjallJournal>) -> Check<u64> {
     let workflow = quota_suspended_workflow()?;
     let cost = vb_core::AggregateResourceBudget::from_workflow(&workflow)?.max_cost_units;
-    assert!(cost > 0);
+    check_condition!(cost > 0);
     let mut contracts = crate::shard::tests::test_fixtures::contracts_through(ActionId::new(0));
     let grant = Capability::new("network".into(), ActionId::new(0));
     contracts[0].required_capabilities = Box::new([grant.clone()]);
@@ -44,15 +44,15 @@ fn suspended(db: &Arc<FjallJournal>) -> Check<u64> {
             contracts.clone(),
             TENANT,
         )?;
-        assert!(live.tick_all()?);
-        assert!(live.shards[0].pending_action_get(run).is_some());
+        check_condition!(live.tick_all()?);
+        check_condition!(live.shards[0].pending_action_get(run).is_some());
     }
     Ok(cost)
 }
 
 fn usage(runtime: &Runtime, cost: u64) -> Check {
-    assert_eq!(runtime.global_cost_usage(), cost);
-    assert_eq!(
+    check_assert_eq!(runtime.global_cost_usage(), cost);
+    check_assert_eq!(
         runtime
             .usage_snapshot()
             .tenants()
@@ -84,20 +84,20 @@ fn refused_boundary_releases_only_its_own_charge() -> Check {
     })?;
     runtime.recover_and_resume(PEER)?;
     usage(&runtime, cost * 2)?;
-    assert_eq!(
+    check_assert_eq!(
         runtime.shards[0].tick(),
         Err(RuntimeError::InvalidTimerFire)
     );
     usage(&runtime, cost)?;
     let shard = &runtime.shards[0];
-    assert!(!shard.owns_run(RUN));
-    assert!(shard.aggregate_reservation(RUN).is_none());
-    assert_eq!(shard.command_queue_pending_for(PEER), 1);
-    assert_eq!(db.events_for_run_full(RUN)?, before);
-    assert!(runtime.shards[0].tick()?);
-    assert!(runtime.shards[0].pending_action_get(PEER).is_some());
+    check_condition!(!shard.owns_run(RUN));
+    check_condition!(shard.aggregate_reservation(RUN).is_none());
+    check_assert_eq!(shard.command_queue_pending_for(PEER), 1);
+    check_assert_eq!(db.events_for_run_full(RUN)?, before);
+    check_condition!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].pending_action_get(PEER).is_some());
     runtime.recover_and_resume(RUN)?;
-    assert!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].tick()?);
     usage(&runtime, cost * 2)?;
     Ok(())
 }
@@ -109,30 +109,30 @@ fn terminal_then_stale_recovery_preserves_peer() -> Check {
     let cost = suspended(&db)?;
     let mut runtime = server(&db)?;
     runtime.recover_and_resume(RUN)?;
-    assert!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].tick()?);
     runtime.cancel_run(RUN)?;
     runtime.recover_and_resume(RUN)?;
     runtime.recover_and_resume(PEER)?;
     usage(&runtime, cost * 2)?;
-    assert!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].tick()?);
     usage(&runtime, cost)?;
     let terminal = db.events_for_run_full(RUN)?;
-    assert!(matches!(
+    check_condition!(matches!(
         terminal.last(),
         Some(vb_storage::JournalEvent::RunCancelled { .. })
     ));
     let result = runtime.shards[0].tick();
     usage(&runtime, cost)?;
-    assert_eq!(result, Err(RuntimeError::RunAlreadyExists));
-    assert_eq!(runtime.shards[0].command_queue_pending_for(PEER), 1);
-    assert!(runtime.shards[0].aggregate_reservation(RUN).is_none());
-    assert!(!runtime.shards[0].run_state_contains(RUN));
-    assert!(runtime.shards[0].terminal_runs_contains(RUN));
-    assert!(runtime.shards[0].tick()?);
-    assert!(runtime.shards[0].pending_action_get(PEER).is_some());
-    assert_eq!(db.events_for_run_full(RUN)?, terminal);
+    check_assert_eq!(result, Err(RuntimeError::RunAlreadyExists));
+    check_assert_eq!(runtime.shards[0].command_queue_pending_for(PEER), 1);
+    check_condition!(runtime.shards[0].aggregate_reservation(RUN).is_none());
+    check_condition!(!runtime.shards[0].run_state_contains(RUN));
+    check_condition!(runtime.shards[0].terminal_runs_contains(RUN));
+    check_condition!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].pending_action_get(PEER).is_some());
+    check_assert_eq!(db.events_for_run_full(RUN)?, terminal);
     runtime.kill_run(PEER)?;
-    assert!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].tick()?);
     usage(&runtime, 0)
 }
 
@@ -146,24 +146,24 @@ fn duplicate_recovery_preserves_live_owner_and_queued_peer() -> Check {
         runtime.recover_and_resume(run)?;
     }
     // pending_quota charges once per distinct submission, not once per command.
-    assert_eq!(runtime.shards[0].command_queue_pending_for(RUN), 2);
+    check_assert_eq!(runtime.shards[0].command_queue_pending_for(RUN), 2);
     usage(&runtime, cost * 2)?;
-    assert!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].tick()?);
     let ticket = runtime.shards[0]
         .pending_action_get(RUN)
         .ok_or("missing restored action")?;
-    assert_eq!(
+    check_assert_eq!(
         runtime.shards[0].tick(),
         Err(RuntimeError::RunAlreadyExists)
     );
     usage(&runtime, cost * 2)?;
-    assert_eq!(runtime.shards[0].pending_action_get(RUN), Some(ticket));
-    assert_eq!(runtime.shards[0].command_queue_pending_for(PEER), 1);
-    assert!(runtime.shards[0].tick()?);
-    assert!(runtime.shards[0].pending_action_get(PEER).is_some());
+    check_assert_eq!(runtime.shards[0].pending_action_get(RUN), Some(ticket));
+    check_assert_eq!(runtime.shards[0].command_queue_pending_for(PEER), 1);
+    check_condition!(runtime.shards[0].tick()?);
+    check_condition!(runtime.shards[0].pending_action_get(PEER).is_some());
     for run in [RUN, PEER] {
         runtime.cancel_run(run)?;
-        assert!(runtime.shards[0].tick()?);
+        check_condition!(runtime.shards[0].tick()?);
     }
     usage(&runtime, 0)
 }
