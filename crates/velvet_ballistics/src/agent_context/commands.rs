@@ -231,7 +231,7 @@ fn db_output_flags() -> Value {
 }
 
 fn output_emit_flag() -> Value {
-    serde_json::json!({"type": "enum", "values": ["text", "yaml", "postcard"], "default": "text"})
+    serde_json::json!("text|yaml|postcard")
 }
 
 fn run_id_db_command(summary: &str) -> Value {
