@@ -1,4 +1,5 @@
 use super::support::*;
+use proptest::test_runner::{TestCaseError, TestCaseResult};
 
 fn validate_source(source: &str) -> Result<ValidatedBoundaryInventory, BoundaryInventoryError> {
     let json = format!(
@@ -13,28 +14,39 @@ fn validate_source(source: &str) -> Result<ValidatedBoundaryInventory, BoundaryI
 }
 
 #[test]
-fn parsed_metadata_survives_validation_at_each_local_root() {
+fn parsed_metadata_survives_validation_at_each_local_root() -> TestCaseResult {
     for path in [
         "crates/frame.rs",
         "scripts/check.sh",
         "fuzz/input.rs",
         "Cargo.toml",
     ] {
-        let validated = validate_source(path).expect("valid local source");
+        let validated = validate_source(path).map_err(|error| {
+            TestCaseError::fail(format!(
+                "{path}: expected valid local source, got {error:?}"
+            ))
+        })?;
         let [record] = validated.records.as_slice() else {
-            panic!("expected one boundary")
+            return Err(TestCaseError::fail(format!(
+                "{path}: expected one boundary, got {}",
+                validated.records.len()
+            )));
         };
-        assert_eq!(record.owner, FieldState::Present(Owner("transport".into())));
-        assert_eq!(
-            record.threat,
-            FieldState::Present(ThreatStatement("untrusted frame".into()))
+        proptest::prop_assert_eq!(
+            &record.owner,
+            &FieldState::Present(Owner("transport".into()))
         );
-        assert_eq!(
-            record.review_status,
-            FieldState::Present(ReviewStatus::Approved)
+        proptest::prop_assert_eq!(
+            &record.threat,
+            &FieldState::Present(ThreatStatement("untrusted frame".into()))
         );
-        assert_eq!(record.source_path, PathBuf::from(path));
+        proptest::prop_assert_eq!(
+            &record.review_status,
+            &FieldState::Present(ReviewStatus::Approved)
+        );
+        proptest::prop_assert_eq!(&record.source_path, &PathBuf::from(path));
     }
+    Ok(())
 }
 
 #[test]
