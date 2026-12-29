@@ -404,6 +404,11 @@ PROPERTY
     HistoryFills
 CFG
 
+check_model HydrationSeed 421 217 vb_storage/tests/fixtures/hydration_seed.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK StepRule SlotRule PcRule
+CFG
+
 check_model HydrationAccounting 73 40 vb_storage/tests/fixtures/hydration_accounting.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK InitialRows DuplicateFree TicketIdentity Capacity Settled
@@ -1135,6 +1140,15 @@ check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer en
     's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
 check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant HydrationSeed StepRule 'accept one-past-end step' '/ELSE "StepRefused"/s/< 2/<= 2/'
+check_mutant HydrationSeed StepRule 'reopen a cancelled step' '/^CanRun/s/"Asking"/"Asking", "Cancelled"/'
+check_mutant HydrationSeed StepRule 'skip the running bridge from waiting' '/^CanRun/s/"Waiting", //'
+check_mutant HydrationSeed StepRule 'failed transition changes the mark' '/^Step ==/,/^Slot ==/s/ELSE source/ELSE "Failed"/'
+check_mutant HydrationSeed SlotRule 'accept a slot outside the frame' '/ELSE "SlotRefused"/s/< Width/<= Width/'
+check_mutant HydrationSeed SlotRule 'drop taint when publishing a value' '/^Slot ==/,/^Pc ==/s/THEN wanted./THEN "Clean"/'
+check_mutant HydrationSeed SlotRule 'publish a refused slot' '/^Slot ==/,/^Pc ==/s/ELSE "Unchanged"/ELSE "Secret"/'
+check_mutant HydrationSeed PcRule 'move PC one past the last step' '/ELSE "PcRefused"/s/< 2/<= 2/'
+check_mutant HydrationSeed PcRule 'reset PC on refusal' '/^Pc ==/,/^Apply ==/s/ELSE source/ELSE "0"/'
 check_mutant HydrationAccounting DuplicateFree 'duplicate refused at capacity' '/^Verdict/s/-> "Ok"/-> IF live = limit THEN "Full" ELSE "Ok"/'
 check_mutant HydrationAccounting TicketIdentity 'changed fence misreported as capacity' '/WrongSchedule" ->/s/"Divergent"/"Full"/'
 check_mutant HydrationAccounting TicketIdentity 'wrong completion releases a lane' '/WrongComplete" ->/s/"Mismatch"/"Ok"/'

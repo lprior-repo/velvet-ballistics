@@ -60,3 +60,6 @@ fn seed_transitions_refuse_out_of_bounds_without_moving_pc() -> TestResult {
     check_condition!(frame.pc() == StepIdx::ZERO);
     Ok(())
 }
+
+#[path = "hydration_seed_model.rs"]
+mod hydration_seed_model;
