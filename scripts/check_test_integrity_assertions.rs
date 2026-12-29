@@ -148,6 +148,9 @@ fn classify(name: &str, is_macro: bool, arguments: &[Vec<String>]) -> Assertion 
         Some((left, right)) if has("eq") || has("equal") => {
             Assertion::Equal(join(left), join(right))
         }
+        Some((left, right)) if has("snapshot") && right.first().is_some_and(|t| t == "@") => {
+            Assertion::Equal(format!("{name}!({})", join(left)), join(right))
+        }
         Some((left, right)) if has("ne") => Assertion::Differ(join(left), join(right)),
         _ if is_macro && arguments.len() <= 1
             || is_macro && !has("matches")

@@ -30,9 +30,9 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
                 "policy_pin": format!("{policy_pin:?}")
             })
         }
-        vb_storage::JournalEvent::CompatibilityDecisionEvent { seq, run, decision } => {
+        vb_storage::JournalEvent::CompatibilityDecisionEvent { seq, run, .. } => {
             serde_json::json!({
-                "seq": seq.get(), "type": "CompatibilityDecision", "run": run.get(), "decision": format!("{decision:?}")
+                "seq": seq.get(), "type": "CompatibilityDecisionEvent", "run": run.get()
             })
         }
         vb_storage::JournalEvent::StepStarted { seq, step, .. } => {
@@ -164,10 +164,11 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
         }
         vb_storage::JournalEvent::RunResumed {
             run,
-            seq: _,
+            seq,
             timestamp,
         } => {
             serde_json::json!({
+                "seq": seq.get(),
                 "type": "RunResumed",
                 "run": run.get(),
                 "timestamp": timestamp.to_rfc3339()
@@ -175,10 +176,11 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
         }
         vb_storage::JournalEvent::RunRetried {
             run,
-            seq: _,
+            seq,
             timestamp,
         } => {
             serde_json::json!({
+                "seq": seq.get(),
                 "type": "RunRetried",
                 "run": run.get(),
                 "timestamp": timestamp.to_rfc3339()
@@ -186,16 +188,17 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
         }
         vb_storage::JournalEvent::RunAnswered {
             run,
-            seq: _,
+            seq,
             slot_idx,
-            answer,
+            answer: _,
             timestamp,
         } => {
             serde_json::json!({
+                "seq": seq.get(),
                 "type": "RunAnswered",
                 "run": run.get(),
                 "slot_idx": slot_idx.get(),
-                "answer": format!("{:?}", answer),
+                "answer": "[REDACTED]",
                 "timestamp": timestamp.to_rfc3339()
             })
         }
@@ -211,7 +214,7 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
                 "seq": seq.get(),
                 "type": "ActionScheduledTicket",
                 "run": run.get(),
-                "ticket": format!("{ticket:?}"),
+                "ticket": crate::events::ticket_summary(ticket),
                 "input": input.get(),
                 "output": output.get(),
                 "action_abi_digest": format!("{action_abi_digest:?}")
@@ -234,7 +237,7 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
                 "seq": seq.get(),
                 "type": "ActionCompletedEnvelope",
                 "run": run.get(),
-                "ticket": format!("{ticket:?}"),
+                "ticket": crate::events::ticket_summary(ticket),
                 "output": output.get(),
                 "outcome": format!("{outcome:?}"),
                 "encoded_len": encoded_len,
@@ -248,7 +251,7 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
                 "seq": seq.get(),
                 "type": "ActionAbandoned",
                 "run": run.get(),
-                "ticket": format!("{ticket:?}")
+                "ticket": crate::events::ticket_summary(ticket)
             })
         }
         vb_storage::JournalEvent::WaitResolvedEvent { seq, step, .. } => {
@@ -276,9 +279,9 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
             run,
             step,
             attempt,
-            timer,
+            timer: _,
         } => serde_json::json!({
-            "seq": seq.get(), "type": "RetryTimerScheduled", "run": run.get(), "step": step.get(), "attempt": attempt, "timer": format!("{timer:?}")
+            "seq": seq.get(), "type": "RetryTimerScheduled", "run": run.get(), "step": step.get(), "attempt": attempt, "timer": "[REDACTED]"
         }),
         vb_storage::JournalEvent::RetryCheckpoint {
             seq,
@@ -291,19 +294,19 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
             "seq": seq.get(), "type": "RetryCheckpoint", "run": run.get(), "step": step.get(), "attempt": attempt, "payload_digest": format!("{payload_digest:?}")
         }),
         vb_storage::JournalEvent::PolicyDecisionEvent { seq, run, decision } => {
-            serde_json::json!({"seq": seq.get(), "type": "PolicyDecision", "run": run.get(), "decision": format!("{decision:?}")})
+            serde_json::json!({"seq": seq.get(), "type": "PolicyDecision", "run": run.get(), "decision": format!("{:?}", decision.outcome)})
         }
-        vb_storage::JournalEvent::GateDecisionEvent { seq, run, record } => {
-            serde_json::json!({"seq": seq.get(), "type": "GateDecision", "run": run.get(), "record": format!("{record:?}")})
+        vb_storage::JournalEvent::GateDecisionEvent { seq, run, .. } => {
+            serde_json::json!({"seq": seq.get(), "type": "GateDecision", "run": run.get(), "record": "[REDACTED]"})
         }
         vb_storage::JournalEvent::GateOpenedEvent {
             seq,
             run,
-            gate,
+            gate: _,
             opened_at_ms,
-            requester,
+            requester: _,
         } => {
-            serde_json::json!({"seq": seq.get(), "type": "GateOpened", "run": run.get(), "gate": format!("{gate:?}"), "opened_at_ms": opened_at_ms, "requester": format!("{requester:?}")})
+            serde_json::json!({"seq": seq.get(), "type": "GateOpened", "run": run.get(), "gate": "[REDACTED]", "opened_at_ms": opened_at_ms, "requester": "[REDACTED]"})
         }
         vb_storage::JournalEvent::TenantAdmissionEvent {
             seq,
@@ -316,36 +319,23 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
         vb_storage::JournalEvent::GateOpenedBoundEvent {
             seq,
             run,
-            gate,
+            gate: _,
             opened_at_ms,
-            requester,
+            requester: _,
         } => {
-            serde_json::json!({"seq": seq.get(), "type": "GateOpenedBound", "run": run.get(), "gate": format!("{gate:?}"), "opened_at_ms": opened_at_ms, "requester": format!("{requester:?}")})
+            serde_json::json!({"seq": seq.get(), "type": "GateOpenedBound", "run": run.get(), "gate": "[REDACTED]", "opened_at_ms": opened_at_ms, "requester": "[REDACTED]"})
         }
-        vb_storage::JournalEvent::GateDecisionBoundEvent { seq, run, record } => {
-            serde_json::json!({"seq": seq.get(), "type": "GateDecisionBound", "run": run.get(), "record": format!("{record:?}")})
+        vb_storage::JournalEvent::GateDecisionBoundEvent { seq, run, .. } => {
+            serde_json::json!({"seq": seq.get(), "type": "GateDecisionBound", "run": run.get(), "record": "[REDACTED]"})
         }
-        vb_storage::JournalEvent::RunAdmissionBudget {
-            seq,
-            run,
-            artifact_digest,
-            input_digest,
-            policy_pin,
-            granted_capabilities,
-            policy,
-            budget,
-        } => {
-            serde_json::json!({"seq": seq.get(), "type": "RunAdmissionBudget", "run": run.get(), "artifact_digest": format!("{artifact_digest:?}"), "input_digest": format!("{input_digest:?}"), "policy_pin": format!("{policy_pin:?}"), "granted_capabilities": format!("{granted_capabilities:?}"), "policy": format!("{policy:?}"), "budget": format!("{budget:?}")})
-        }
-        vb_storage::JournalEvent::RunBudgetOriginEvent {
-            seq,
-            run,
-            started_millis,
-        } => {
-            serde_json::json!({"seq": seq.get(), "type": "RunBudgetOrigin", "run": run.get(), "started_millis": started_millis})
-        }
-        vb_storage::JournalEvent::RunContinuation { carrier } => serde_json::json!({
-            "type": "RunContinuation", "carrier": format!("{carrier:?}")
+        vb_storage::JournalEvent::RunAdmissionBudget { seq, run, .. } => serde_json::json!({
+            "seq": seq.get(), "type": "RunAdmissionBudget", "run": run.get()
+        }),
+        vb_storage::JournalEvent::RunBudgetOriginEvent { seq, run, .. } => serde_json::json!({
+            "seq": seq.get(), "type": "RunBudgetOriginEvent", "run": run.get()
+        }),
+        vb_storage::JournalEvent::RunContinuation { .. } => serde_json::json!({
+            "seq": event.seq().get(), "run": event.run_id().get(), "type": "RunContinuation", "carrier": "[REDACTED]"
         }),
     }
 }

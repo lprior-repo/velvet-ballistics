@@ -222,16 +222,35 @@ fn emit_submission(
     output: OutputFormat,
 ) -> ExitCode {
     let digest_hex = workflow_digest_hex(prepared.digest);
-    if output != OutputFormat::Text {
-        emit_json_or_return!(
+    let receipt = if output != OutputFormat::Text {
+        crate::output::json_out(
             &serde_json::json!({
                 "run_id": prepared.run.get(), "digest": digest_hex,
                 "status": "submitted", "step_count": prepared.step_count,
             }),
-            output
-        );
+            output,
+        )
     } else {
-        emit_submission_text(prepared, durability, &digest_hex);
+        emit_submission_text(prepared, durability, &digest_hex)
+    };
+    // Binary receipts need not end with a newline. Observe a buffered write
+    // failure here, not during process shutdown after returning success.
+    let delivered = receipt.and_then(|()| {
+        std::io::Write::flush(&mut std::io::stdout()).map_err(crate::output::OutputError::Stdout)
+    });
+    if let Err(error) = delivered {
+        // Admission already committed. Only the receipt failed: identify the
+        // existing run instead of suggesting a storage retry with a new ID.
+        let run = prepared.run.get();
+        write_contract_error_json(
+            &serde_json::json!({
+                "error": "submission_receipt_failed", "status": "submitted",
+                "run_id": run, "retryable": false,
+                "message": format!("submitted run {run}; receipt failed: {error}. Inspect this run, do not resubmit"),
+            }),
+            output,
+        );
+        return CliExitCode::IpcError.into();
     }
     CliExitCode::Success.into()
 }
@@ -248,12 +267,15 @@ fn emit_submission_text(
     prepared: &PreparedSubmission,
     durability: DurabilityMode,
     digest_hex: &str,
-) {
-    outln!("submitted run {}", prepared.run.get());
-    outln!("  digest:     {digest_hex}");
-    outln!("  steps:      {}", prepared.step_count);
-    outln!("  durability: {}", durability_as_str(durability));
-    outln!("  status:     submitted");
+) -> Result<(), crate::output::OutputError> {
+    write_stdout_line_checked(format_args!("submitted run {}", prepared.run.get()))?;
+    write_stdout_line_checked(format_args!("  digest:     {digest_hex}"))?;
+    write_stdout_line_checked(format_args!("  steps:      {}", prepared.step_count))?;
+    write_stdout_line_checked(format_args!(
+        "  durability: {}",
+        durability_as_str(durability)
+    ))?;
+    write_stdout_line_checked(format_args!("  status:     submitted"))
 }
 
 pub(crate) fn durability_as_str(mode: DurabilityMode) -> &'static str {

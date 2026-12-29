@@ -14,7 +14,9 @@ Init == /\ winner \in {"Answer", "Cancel"}
         /\ net = [link |-> "Up", sent |-> Empty, request |-> Empty, result |-> Empty, ack |-> Empty]
 Input == IF pc \in {2,20} THEN Other ELSE winner
 Scenario == IF refuseFirst THEN winner \o "Refused" ELSE winner
-Result == IF refuseFirst /\ pc = 11 THEN "WriteFailure" ELSE C!JournalResult(durable,net.request)
+Result == CASE refuseFirst /\ pc = 11 -> "WriteFailure"
+            [] durable = "Active" /\ net.request = "Answer" -> "Duplicate"
+            [] OTHER -> C!JournalResult(durable,net.request)
 Detail(op) == CASE op = "Send" -> Input
                 [] op = "Receive" -> net.sent
                 [] op = "Apply" -> Result
@@ -47,11 +49,13 @@ Advance == /\ pc <= Len(Plan)
            /\ pc' = pc + 1 /\ UNCHANGED <<winner, refuseFirst>>
 Next == Advance \/ (pc > Len(Plan) /\ UNCHANGED v)
 Spec == Init /\ [][Next]_v /\ WF_v(Advance)
-Committed == IF winner = "Answer" THEN "Completed" ELSE "Cancelled"
+\* The winner resolves the Ask once. A later Cancel can still stop an
+\* answered, active run. Only the opposite order makes the loser stale.
+Committed == IF winner = "Answer" /\ pc <= 22 THEN "Active" ELSE "Cancelled"
 OneWinner == durable = IF pc <= (IF refuseFirst THEN 17 ELSE 11) THEN "WaitingAnswer" ELSE Committed
 ReplySafety == /\ (net.ack # Empty => durable = Committed)
                /\ (pc = 19 => net.ack = IF refuseFirst THEN C!JournalResult("WaitingAnswer",winner) ELSE "Duplicate")
-               /\ (pc = 24 => net.ack = "Stale")
+               /\ (pc = 24 => net.ack = IF winner = "Answer" THEN "AppendRunCancelled" ELSE "Stale")
                /\ (pc = 13 => net.ack = Empty)
 Drained == <> (pc > Len(Plan) /\ net = [link |-> "Up", sent |-> Empty, request |-> Empty,
                                         result |-> Empty, ack |-> Empty])
