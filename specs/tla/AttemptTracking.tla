@@ -167,4 +167,11 @@ NewCallStartsAtAttemptOne ==
     [][\A r \in RunId, s \in StepId, a \in ActionId, n \in 1..MaxAttempts :
         ScheduleAction(r, s, a, n) => n = 1]_vars
 
+
+\* RedriveCuts instantiates this slice separately from the multi-run graph.
+\* Legacy is a recorded ticket, never an option offered to the new writer.
+FreshCall(epoch, fence) == <<epoch, 1, fence + 1>>
+WithinCall(t) == <<t[1], t[2] + 1, t[3] + 1>>
+AcceptCallback(current, incoming) == current = incoming
+CanApprove(epoch, binding) == epoch = binding
 ====
