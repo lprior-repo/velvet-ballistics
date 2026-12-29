@@ -54,6 +54,8 @@ mod harnesses {
                     Some(code.as_str()),
                     "Round-trip identity must hold"
                 );
+                kani::cover!(i == 0, "first name");
+                kani::cover!(i == CODE_REGISTRY.len() - 1, "last name");
             } else {
                 kani::assert(false, "registered symbolic must construct");
             }
@@ -73,6 +75,7 @@ mod harnesses {
         for s in unknown.iter() {
             let result = deserialize_symbolic_code(s);
             assert!(result.is_err(), "Unknown code '{}' must be rejected", s);
+            kani::cover!(*s == "\"\"" && result.is_err(), "empty name");
         }
     }
 }
