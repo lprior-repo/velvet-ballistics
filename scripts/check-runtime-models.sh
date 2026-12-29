@@ -443,6 +443,10 @@ INVARIANTS TypeOK DispatchSafety
 PROPERTIES CommitMonotone FiniteProgress
 CFG
 
+check_model PendingOutput 33 25 workspace_tests/tests/fixtures/pending_output.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK ColdSnapshot ExactProduct ResumeRefusal ReadOnly
+CFG
 check_model PendingTicket 991 55 vb_runtime/tests/fixtures/pending_ticket.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK SingleOwner ExactSettlement
@@ -1202,6 +1206,12 @@ check_mutant AdmissionStock Stock 'take does not consume capacity' "/idle' = IF/
 check_mutant AdmissionStock Stock 'return loses idle frame' "s/idle' = cache + 1/idle' = cache/"
 check_mutant AdmissionStock Ownership 'check-in keeps ownership' "s/left' = 0/left' = n/"
 check_mutant AdmissionStock Counts 'dequeue drops duplicates' "/^Dequeue/s/n - 1/0/"
+check_mutant PendingOutput ExactProduct 'ignore the scheduled output slot' 's/^SlotMatches == .*/SlotMatches == TRUE/'
+check_mutant PendingOutput ExactProduct 'observe a different pending ticket' 's/THEN journal.ticket ELSE 0/THEN 3 - journal.ticket ELSE 0/'
+check_mutant PendingOutput ResumeRefusal 'resume bypasses pending_actions refusal' 's/THEN "Skipped" ELSE "pending_actions"/THEN "Skipped" ELSE "Skipped"/'
+check_mutant PendingOutput ColdSnapshot 'reopen forgets the ticket' "s/snapshot' = journal/snapshot' = [journal EXCEPT !.ticket = 0]/"
+check_mutant PendingOutput ReadOnly 'recovery rewrites the recorded output' "s/journal' = journal/journal' = [journal EXCEPT !.output = 3 - @]/"
+check_mutant PendingOutput ReadOnly 'recovery installs the pending ticket' "s/installed' = installed/installed' = journal.ticket/"
 check_mutant PendingTicket SingleOwner 'accept a second schedule' 's/o = "Schedule" \/\\ slot # 0/FALSE/'
 check_mutant PendingTicket SingleOwner 'lose scheduled ticket' 's/slot = 0 -> t/slot = 0 -> 0/'
 check_mutant PendingTicket ExactSettlement 'clear an unrelated ticket' 's/t = slot -> 0/TRUE -> 0/'
