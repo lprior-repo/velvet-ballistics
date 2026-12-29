@@ -42,6 +42,6 @@ check_trace "$model" 21 rolling_worker
 reject ResetCursor NoStarvation 7
 reject ChaseHead FrozenPrefix 2
 model=RollingCheckpointPressure
-check_trace "$model" 15 rolling_pressure
+check_trace "$model" 15 fixtures/rolling_pressure
 reject FollowGrowth WithinFence 2
 reject ForgetCooldown Cooldown 9

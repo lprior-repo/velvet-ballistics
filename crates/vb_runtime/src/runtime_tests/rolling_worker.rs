@@ -158,7 +158,7 @@ fn pressure_row(
 fn replay_rolling_pressure() -> Check {
     let (mut live, runs) = pressure_world()?;
     let mut worker = CheckpointWorker::new(2, 1);
-    let rows = include_str!("rolling_pressure.rows");
+    let rows = include_str!("fixtures/rolling_pressure.rows");
     assert_eq!(rows.lines().count(), 15);
     for (index, expected) in rows.lines().enumerate() {
         assert_eq!(
