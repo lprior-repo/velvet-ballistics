@@ -58,13 +58,18 @@ impl Runtime {
         self.record_command_outcome(run, Some(ticket), state);
     }
 
-    pub fn set_waiting_count(&mut self, count: usize) {
-        self.queries.waiting = u64::try_from(count).unwrap_or(u64::MAX);
+    pub fn register_waiting_run(&mut self, run: RunId, reason: String) -> RuntimeResult<()> {
+        if !self.queries.set_aside.register_waiting(run, reason) {
+            return Err(RuntimeError::UnsupportedOperation {
+                operation: "waiting_run_index_mismatch",
+            });
+        }
+        Ok(())
     }
 
     #[must_use]
     pub fn waiting_count(&self) -> u64 {
-        self.queries.waiting
+        self.queries.set_aside.waiting_count()
     }
 
     pub fn set_aside_run(&mut self, run: RunId, reason: String) {

@@ -3,7 +3,7 @@ use vb_core::{RunId, WorkflowDigest};
 use vb_runtime::runtime::RuntimeOccupancy;
 
 /// The most runs that wait for a place. Further ones are set aside by name.
-pub(in crate::ipc_serve) const WAITING_RUN_LIMIT: usize = 65_536;
+pub(in crate::ipc_serve) const WAITING_RUN_LIMIT: usize = vb_runtime::queries::WAITING_RUN_LIMIT;
 
 #[derive(Clone, Copy, Debug)]
 pub(in crate::ipc_serve) struct StoredRun {

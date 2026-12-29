@@ -161,3 +161,41 @@ fn every_tlc_step_is_what_startup_does_with_a_stored_run() -> TestResult {
     check_assert_eq!(rows, 12);
     Ok(())
 }
+
+#[test]
+fn waiting_reasons_survive_more_than_the_refusal_cache() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let service = startup_service(dir.path())?;
+    let mut runtime = meet(&service, "NoPlace")?;
+    let mut report = StartupReport::default();
+    let count = u64::try_from(vb_runtime::queries::SET_ASIDE_LIMIT)?
+        .checked_add(1)
+        .ok_or("count")?;
+    for id in 0..count {
+        let run = RunId::new(1_000_000_u64.checked_add(id).ok_or("id")?);
+        Recovery {
+            service: &service,
+            runtime: &mut runtime,
+            names: &mut Default::default(),
+        }
+        .recover_one(
+            StoredRun {
+                run,
+                artifact: None,
+            },
+            &mut report,
+        )?;
+    }
+    check_assert_eq!(u64::try_from(report.waiting.len())?, count);
+    check_assert_eq!(runtime.waiting_count(), count);
+    let (entries, more, total) = runtime.list_set_aside(RunId::new(0), 1);
+    check_assert_eq!(total, count);
+    check_assert_eq!(more, true);
+    let first = entries.first().ok_or("missing waiting run")?;
+    check_assert_eq!(first.run, RunId::new(1_000_000));
+    let reason = vb_runtime::RuntimeError::ActiveRunCapacityExceeded {
+        capacity: runtime.occupancy().runs,
+    };
+    check_assert_eq!(first.reason.as_str(), reason.to_string().as_str());
+    Ok(())
+}

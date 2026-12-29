@@ -17,7 +17,6 @@ pub const SET_ASIDE_LIMIT: usize = 4096;
 pub struct RuntimeQueries {
     pub(crate) ticket: Option<u64>,
     pub set_aside: SetAsideStore,
-    pub(crate) waiting: u64,
 }
 
 impl RuntimeQueries {
@@ -93,69 +92,9 @@ impl OutcomeTable {
     }
 }
 
-/// One stored run that the server did not take up, with its reason.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SetAsideRecord {
-    pub run: RunId,
-    pub reason: String,
-}
-
-/// The bounded list of stored runs set aside at startup or while waiting.
-#[derive(Debug, Default)]
-pub struct SetAsideStore {
-    entries: VecDeque<SetAsideRecord>,
-}
-
-impl SetAsideStore {
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn record(&mut self, run: RunId, reason: String) {
-        self.remove(run);
-        while self.entries.len() >= SET_ASIDE_LIMIT {
-            if self.entries.pop_front().is_none() {
-                return;
-            }
-        }
-        self.entries.push_back(SetAsideRecord { run, reason });
-    }
-
-    /// Removes a run that is no longer set aside, such as when a deferred run
-    /// gets a place and recovery resumes it.
-    pub fn remove(&mut self, run: RunId) {
-        self.entries.retain(|record| record.run != run);
-    }
-
-    /// Entries from `from_run` onward, at most `limit` of them, and whether
-    /// more remain past the answer.
-    pub fn page(&self, from_run: RunId, limit: u32) -> (Vec<SetAsideRecord>, bool) {
-        let cap = usize::try_from(limit).unwrap_or(usize::MAX);
-        let cap = cap.min(SET_ASIDE_LIMIT);
-        // Keep insertion order for eviction, but page in cursor order.
-        let mut matching: Vec<_> = self.entries.iter().filter(|r| r.run >= from_run).collect();
-        matching.sort_unstable_by_key(|r| r.run);
-        let more = matching.len() > cap;
-        let entries = matching.into_iter().take(cap).cloned().collect();
-        (entries, more)
-    }
-
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    #[must_use]
-    pub fn total(&self) -> u64 {
-        u64::try_from(self.entries.len()).unwrap_or(u64::MAX)
-    }
-}
+#[path = "queries/set_aside.rs"]
+mod set_aside;
+pub use set_aside::{SetAsideRecord, SetAsideStore, WAITING_RUN_LIMIT};
 
 #[cfg(test)]
 mod tests {
@@ -284,3 +223,7 @@ mod query_regressions {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "queries/waiting_tests.rs"]
+mod waiting_tests;
