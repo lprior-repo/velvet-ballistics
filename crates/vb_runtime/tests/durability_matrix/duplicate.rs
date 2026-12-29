@@ -38,10 +38,10 @@ fn duplicate(fresh: bool, flush: bool) -> Check {
     let mut shard = Shard::new_with_journal(config, adapter.clone())?;
     let run = RunId::new(246);
     submit(&shard, run, workflow.clone())?;
-    assert!(shard.tick()?);
-    assert!(shard.terminal_runs_contains(run));
-    assert!(queue.pending_high_water_for_run(run)?.is_some());
-    assert!(db.get_event_bytes(run, EventSeq::ZERO)?.is_none());
+    check_condition!(shard.tick()?);
+    check_condition!(shard.terminal_runs_contains(run));
+    check_condition!(queue.pending_high_water_for_run(run)?.is_some());
+    check_condition!(db.get_event_bytes(run, EventSeq::ZERO)?.is_none());
     if flush {
         queue.drain_all(&db)?;
     }
@@ -63,17 +63,17 @@ fn assert_refusal(
     let submitted = shard.counters().snapshot().runs_submitted;
     let rows = db.events_for_run(run)?;
     let first = db.get_event_bytes(run, EventSeq::ZERO)?;
-    assert_eq!(first.is_some(), flush);
+    check_assert_eq!(first.is_some(), flush);
     let usage = shard.usage_snapshot();
     let pending = queue.pending_events()?;
     submit(shard, run, workflow)?;
-    assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
-    assert_eq!(shard.terminal_runs_contains(run), terminal);
-    assert_eq!(shard.counters().snapshot().runs_submitted, submitted);
-    assert_eq!(db.events_for_run(run)?, rows);
-    assert_eq!(shard.usage_snapshot(), usage);
-    assert_eq!(queue.pending_events()?, pending);
-    assert_eq!(db.get_event_bytes(run, EventSeq::ZERO)?, first);
+    check_assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
+    check_assert_eq!(shard.terminal_runs_contains(run), terminal);
+    check_assert_eq!(shard.counters().snapshot().runs_submitted, submitted);
+    check_assert_eq!(db.events_for_run(run)?, rows);
+    check_assert_eq!(shard.usage_snapshot(), usage);
+    check_assert_eq!(queue.pending_events()?, pending);
+    check_assert_eq!(db.get_event_bytes(run, EventSeq::ZERO)?, first);
     Ok(())
 }
 

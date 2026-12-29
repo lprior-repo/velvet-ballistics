@@ -1,10 +1,8 @@
 #![forbid(unsafe_code)]
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::as_conversions,
-    clippy::get_first,
-    clippy::indexing_slicing
-)]
+
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
 
 use std::sync::Arc;
 use vb_core::action::{ActionContract, ActionName, Idempotency, RetrySafety, SideEffect};
@@ -556,7 +554,7 @@ fn matrix_rows_match_recorded_finished_workflow_journal() -> Result<(), Box<dyn 
     let error = check_step("set", StepIdx::ZERO, &missing_success)
         .err()
         .ok_or("finish success masked a missing set success")?;
-    assert!(
+    check_condition!(
         error
             .to_string()
             .contains("set trace mismatch: observed [StepStarted, SlotWritten]")

@@ -10,14 +10,17 @@ fn step_events(step: StepIdx, events: &[Event]) -> Result<&[Event], TestCaseErro
         .iter()
         .position(|event| matches!(event, Event::StepStarted { step: id, .. } if *id == step))
         .ok_or_else(|| TestCaseError::fail(format!("missing start for {step:?}")))?;
-    let tail = &events[start..];
+    let tail = events
+        .get(start..)
+        .ok_or_else(|| TestCaseError::fail(format!("invalid start for {step:?}")))?;
     let end = tail
         .iter()
         .enumerate()
         .skip(1)
         .find_map(|(i, event)| matches!(event, Event::StepStarted { .. }).then_some(i))
         .unwrap_or(tail.len());
-    Ok(&tail[..end])
+    tail.get(..end)
+        .ok_or_else(|| TestCaseError::fail(format!("invalid end for {step:?}")))
 }
 
 fn record_kinds(events: &[Event]) -> Result<Vec<RecordKind>, TestCaseError> {
