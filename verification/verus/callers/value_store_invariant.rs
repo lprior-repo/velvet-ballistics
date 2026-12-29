@@ -24,3 +24,20 @@ impl ValueStore {
 
 }
 }
+
+#[path = "crates/vb_core/src/value_store/insert.rs"]
+mod insert {
+impl ValueStore {
+    pub fn insert_symbol(&mut self, value: impl Into<Box<str>>) -> CoreResult<SymbolId> {
+        let value = value.into();
+        validate_symbol_len(value.len())?;
+        self.check_arena_cap()?;
+        let charge = self.usage.charge_text(value.len())?;
+        let id = next_symbol_id(self.symbols.len())?;
+        reserve_one(&mut self.symbols)?;
+        self.symbols.push(value);
+        self.usage.add(charge);
+        Ok(id)
+    }
+}
+}
