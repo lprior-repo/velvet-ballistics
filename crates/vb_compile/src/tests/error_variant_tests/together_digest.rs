@@ -505,7 +505,7 @@ steps:
             .map(AsRef::as_ref)
             .collect::<Vec<&str>>(),
         [
-            "fanout", "fanout", "sub-a", "fanout", "fanout", "sub-b", "fanout", "fanout", "done"
+            "fanout", "fanout", "sub-a", "fanout", "fanout", "sub-b", "fanout", "fanout", "done", "done"
         ]
     );
     check_assert_eq!(
@@ -515,7 +515,7 @@ steps:
             .map(AsRef::as_ref)
             .collect::<Vec<&str>>(),
         [
-            "fanout", "fanout", "sub-c", "fanout", "fanout", "sub-d", "fanout", "fanout", "done"
+            "fanout", "fanout", "sub-c", "fanout", "fanout", "sub-d", "fanout", "fanout", "done", "done"
         ]
     );
     parts_ida.step_names = Box::new([]);

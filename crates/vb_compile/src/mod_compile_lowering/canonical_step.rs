@@ -34,7 +34,12 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_step(
     let result = match &step.primitive {
         crate::StepPrimitive::Set { output, value } => {
             validate_output_alias(output).map_err(|e| CompileErrors(vec![e]))?;
-            let slot = slot_idx_for_step(index).map_err(|e| CompileErrors(vec![e]))?;
+            let slot = match parent {
+                Some(_) => builder
+                    .allocate_slot()
+                    .map_err(|e| CompileErrors(vec![e]))?,
+                None => slot_idx_for_step(index).map_err(|e| CompileErrors(vec![e]))?,
+            };
             if outputs.contains_key(output) {
                 return Err(CompileErrors(vec![CompileError::DuplicateOutputName {
                     name: Box::from(output.as_str()),
