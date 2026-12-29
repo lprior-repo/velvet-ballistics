@@ -155,7 +155,7 @@ impl SetAsideStore {
 
     #[must_use]
     pub fn total(&self) -> u64 {
-        self.entries.len() as u64
+        u64::try_from(self.entries.len()).unwrap_or(u64::MAX)
     }
 }
 
