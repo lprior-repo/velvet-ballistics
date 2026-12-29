@@ -40,3 +40,9 @@ pub(crate) const fn after_settled(mode: CallMode, tried_again: bool) -> CallMode
 pub(crate) const fn may_make(mode: CallMode) -> bool {
     matches!(mode, CallMode::Make)
 }
+
+/// A registered effect needs one free command slot for its receipt.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures out == (remaining != 0)))]
+pub(crate) const fn completion_fits(remaining: usize) -> bool {
+    remaining > 0
+}

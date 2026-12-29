@@ -1,4 +1,4 @@
-const CALLS: [&str; 6] = ["call_mode::after_restart", "call_mode::after_settled", "call_mode::may_make", ".after_settled", ".may_execute", "RegisteredExecutionMode::after_restart"];
+const CALLS: [&str; 7] = ["call_mode::after_restart", "call_mode::after_settled", "call_mode::may_make", "call_mode::completion_fits", ".after_settled", ".may_execute", "RegisteredExecutionMode::after_restart"];
 
 #[path = "crates/vb_runtime/src/shard/types/inspect.rs"]
 mod inspect {
@@ -56,6 +56,12 @@ impl Runtime {
         self.verify_scoped_execute(presented, &context, ticket, grant)?;
         if !context.mode.may_execute() {
             return Err(ExecutorError::Unauthorized.into());
+        }
+        // The exclusive runtime borrow keeps the completion route and its free
+        // slot stable: neither policy persistence nor the adapter enqueues.
+        let remaining = self.shard_for_mut(ticket.run)?.remaining_capacity();
+        if !call_mode::completion_fits(remaining) {
+            return Err(RuntimeError::QueueFull.into());
         }
         let eval_ctx = AdmissionEvalContext {
             ticket,
