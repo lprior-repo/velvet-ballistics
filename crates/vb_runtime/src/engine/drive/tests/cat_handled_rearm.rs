@@ -391,12 +391,19 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
         check_assert_eq!(*taint, "Secret");
 
         let (plan, mut run) = replay_case(name, initial_pc, initial_states)?;
+        check_assert_eq!(
+            state_codes(&run)?,
+            *initial_states,
+            "initial states in {name}"
+        );
+        check_handler_edges(name, &plan)?;
         check_failure_witnesses(name, initial_states, &plan, &run)?;
         let before = run.clone();
         let result = loop_body_rearm(&plan, &mut run, CONTROL, BODY);
         if *outcome == "Success" {
             check_assert_eq!(*reason, "-");
             result?;
+            check_assert_eq!(state_codes(&run)?, *final_states, "final states in {name}");
             let (_, expected) = replay_case(name, final_pc, final_states)?;
             check_assert_eq!(run, expected, "unexpected successful frame in {name}");
         } else {
@@ -419,6 +426,27 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
     }
 
     check_assert_eq!(seen.into_iter().collect::<Vec<_>>(), expected_names);
+    Ok(())
+}
+
+// HandlerRearm.InitialHandlers: a direct edge to a successful handler can
+// produce the same final frame as the required chain through a failed one.
+fn check_handler_edges(name: &str, plan: &CompiledWorkflow) -> TestResult {
+    let expected: &[(u16, u16)] = match name {
+        "SucceededBeforeSharedFailures" => &[(2, 4), (3, 4)],
+        "ChainedHandlers" => &[(1, 2), (2, 3)],
+        "ForeignHandler" => &[(1, 5)],
+        _ => &[(1, 3)],
+    };
+    check_assert_eq!(plan.node_count(), 6);
+    let mut edges = Vec::new();
+    for raw in 0..6 {
+        let node = plan.node(StepIdx::new(raw)).ok_or("missing rearm node")?;
+        if let Some(handler) = node.routing.error.handler() {
+            edges.push((raw, handler.get()));
+        }
+    }
+    check_assert_eq!(edges.as_slice(), expected, "handler edges in {name}");
     Ok(())
 }
 
@@ -458,6 +486,7 @@ fn check_failure_witnesses(
                 .enumerate()
                 .map(|(i, code)| if i == index { 'P' } else { code })
                 .collect();
+            check_assert_eq!(state_codes(&candidate)?, next, "{name} step {index}");
             let (_, expected) = replay_case(name, before.pc().get(), &next)?;
             check_assert_eq!(candidate, expected, "{name} step {index}");
         } else {
