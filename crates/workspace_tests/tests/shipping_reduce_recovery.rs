@@ -7,6 +7,8 @@ mod support;
 mod activations;
 #[path = "shipping_reduce_recovery/cold_reopen.rs"]
 mod cold_reopen;
+#[path = "shipping_reduce_recovery/each.rs"]
+mod each;
 #[path = "shipping_reduce_recovery/journal_recovery.rs"]
 mod journal_recovery;
 #[path = "shipping_reduce_recovery/live_parity.rs"]
