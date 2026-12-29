@@ -1,39 +1,60 @@
+enum CommandGroup {
+    BasicSubmit,
+    TenantSubmit,
+    InputSubmit,
+    LegacyGate,
+    BoundGate,
+    ActionCompletion,
+    IpcActionDelivery,
+    Resolution,
+    Activation,
+    IpcDelivery,
+    Lifecycle,
+}
+
 impl Shard {
-    fn dispatch_command(&mut self, cmd: ShardCommand) -> RuntimeResult<bool> {
-        use ShardCommand::*;
+    fn command_group(cmd: &ShardCommand) -> CommandGroup {
+        use {CommandGroup::*, ShardCommand::*};
         match cmd {
-            cmd @ (Submit { .. } | SubmitPrePersisted { .. } | SubmitWithLifetimeCap { .. }) => {
-                self.dispatch_basic_submit(cmd)
-            }
-            cmd @ (SubmitTenantScoped { .. } | SubmitTenantWithInputsAndContracts { .. }) => {
-                self.dispatch_tenant_submit(cmd)
-            }
-            cmd @ (SubmitWithInputs { .. }
+            Submit { .. } | SubmitPrePersisted { .. } | SubmitWithLifetimeCap { .. } => BasicSubmit,
+            SubmitTenantScoped { .. } | SubmitTenantWithInputsAndContracts { .. } => TenantSubmit,
+            SubmitWithInputs { .. }
             | SubmitWithContracts { .. }
-            | SubmitWithInputsAndContracts { .. }) => self.dispatch_input_submit(cmd),
-            cmd @ (OpenGate { .. } | SubmitGateDecision { .. } | EscalateGate { .. }) => {
-                self.dispatch_legacy_gate(cmd)
+            | SubmitWithInputsAndContracts { .. } => InputSubmit,
+            OpenGate { .. } | SubmitGateDecision { .. } | EscalateGate { .. } => LegacyGate,
+            OpenBoundGate { .. } | SubmitBoundGateDecision { .. } | EscalateBoundGate { .. } => {
+                BoundGate
             }
-            cmd @ (OpenBoundGate { .. }
-            | SubmitBoundGateDecision { .. }
-            | EscalateBoundGate { .. }) => self.dispatch_bound_gate(cmd),
-            cmd @ (ActionCompleted { .. }
+            ActionCompleted { .. }
             | RegisteredActionCompleted { .. }
-            | ActionCompletedLegacy { .. }) => self.dispatch_action_completion(cmd),
-            cmd @ (IpcActionCompleted { .. } | IpcActionFailed { .. }) => {
-                self.dispatch_ipc_action_delivery(cmd)
-            }
-            cmd @ (ActionFailed { .. }
+            | ActionCompletedLegacy { .. } => ActionCompletion,
+            IpcActionCompleted { .. } | IpcActionFailed { .. } => IpcActionDelivery,
+            ActionFailed { .. }
             | RuntimeActionFailed { .. }
             | AskAnswered { .. }
-            | IpcAskAnswered { .. }) => self.dispatch_resolution(cmd),
-            cmd @ (ActivateOwnedSubmission { .. } | Recover { .. } | Resume { .. }) => {
-                self.dispatch_activation(cmd)
+            | IpcAskAnswered { .. } => Resolution,
+            ActivateOwnedSubmission { .. } | Recover { .. } | Resume { .. } => Activation,
+            IpcCancel { .. } => IpcDelivery,
+            TimerFired { .. } | Cancel { .. } | Kill { .. } | Inspect { .. } | Shutdown => {
+                Lifecycle
             }
-            cmd @ IpcCancel { .. } => self.dispatch_ipc_delivery(cmd),
-            cmd @ (TimerFired { .. } | Cancel { .. } | Kill { .. } | Inspect { .. } | Shutdown) => {
-                self.dispatch_lifecycle(cmd)
-            }
+        }
+    }
+
+    fn dispatch_command(&mut self, cmd: ShardCommand) -> RuntimeResult<bool> {
+        use CommandGroup::*;
+        match Self::command_group(&cmd) {
+            BasicSubmit => self.dispatch_basic_submit(cmd),
+            TenantSubmit => self.dispatch_tenant_submit(cmd),
+            InputSubmit => self.dispatch_input_submit(cmd),
+            LegacyGate => self.dispatch_legacy_gate(cmd),
+            BoundGate => self.dispatch_bound_gate(cmd),
+            ActionCompletion => self.dispatch_action_completion(cmd),
+            IpcActionDelivery => self.dispatch_ipc_action_delivery(cmd),
+            Resolution => self.dispatch_resolution(cmd),
+            Activation => self.dispatch_activation(cmd),
+            IpcDelivery => self.dispatch_ipc_delivery(cmd),
+            Lifecycle => self.dispatch_lifecycle(cmd),
         }
     }
 }
