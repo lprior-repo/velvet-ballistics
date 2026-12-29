@@ -958,7 +958,9 @@ caller_mutant vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
     '        ticket.attempt,' '        ticket.run_attempt,' validate_failure_adjacency 'confuse run and action attempts'
 caller_mutant vb_runtime/src/run_checkpoint.rs 'admission.run_id().get(),' 'run_id.get(),' validate_admission 'ignore foreign admission run'
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
-    '(workflow.node_count(), workflow.slot_count()),' '(workflow.slot_count(), workflow.node_count()),' validate_checkpoint_identity 'swap plan dimensions'
+    $'usize::from(workflow.node_count()),\n            usize::from(workflow.slot_count()),' \
+    $'usize::from(workflow.slot_count()),\n            usize::from(workflow.node_count()),' \
+    validate_checkpoint_identity 'swap plan dimensions'
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
     'checkpoint.frame.pc.get(),' 'checkpoint.retry_step.get(),' validate_checkpoint_retry_authority 'trust claimed retry instead of frame PC'
 caller_mutant vb_ipc/src/server/connection_io.rs 'Ok(ReadProgress::Incomplete) => Ok(false)' 'Ok(ReadProgress::Incomplete) => Ok(true)' handle_readable 'close partial frames'
@@ -1005,7 +1007,8 @@ caller_mutant vb_storage/src/inputs/owned/retained.rs 'Read::Direct(record.sourc
 caller_mutant vb_storage/src/inputs/owned/retained.rs 'Read::Recovery,' 'Read::Direct(false),' scalar_for_recovery 'reject valid scalar recovery'
 caller_mutant vb_storage/src/inputs/owned/retained.rs 'record.validate_admission(admission)?;' 'let _ = admission;' admitted_run_inputs 'skip scalar admission'
 kernel_mutant payload_bound vb_storage/src/payload_bound.rs '    size <= cap' '    size < cap' 'reject exact cap'
-caller_mutant vb_storage/src/codec/header.rs 'fits_payload(decoded.payload_len,' 'fits_payload(0,' decode_record_header 'ignore declared size'
+caller_mutant vb_storage/src/codec/header.rs 'validate_header_lengths(decoded.header_len, decoded.payload_len, max_payload_len)' \
+    'validate_header_lengths(decoded.header_len, 0, max_payload_len)' validate_header_fields 'ignore declared size'
 caller_mutant vb_storage/src/codec/payload.rs 'fits_payload(payload_len,' 'fits_payload(0,' payload_len_u32 'ignore encoded size'
 kernel_mutant event_parity vb_storage/src/event_parity.rs '    } else if same {' '    } else if !same {' 'invert exact parity'
 kernel_mutant event_parity vb_storage/src/event_parity.rs '    run != 0 && seq' '    run == 0 && seq' 'permit reserved run'
@@ -1073,7 +1076,9 @@ kernel_mutant decode_path vb_storage/src/decode_path.rs '    schema_one && (stab
 caller_mutant vb_storage/src/events/wire_deserialize.rs 'ordinary(envelope.record_kind,' 'ordinary(0,' decode_journal_event_payload_for_envelope 'skip carrier check'
 caller_mutant vb_storage/src/events/wire_deserialize.rs 'stable(envelope.record_kind,' 'stable(0,' decode_journal_event_payload_for_envelope 'skip stable match'
 caller_mutant vb_storage/src/events/wire_deserialize.rs 'return decoded;' 'return decode_legacy_or_decode_error(envelope, payload, error);' decode_journal_event_payload_for_envelope 'retry ordinal decoding after a matching stable ticket tag'
-caller_mutant vb_storage/src/events/wire_deserialize.rs 'if tag != kind.id() {' 'if tag == kind.id() {' decode_stable_tag_legacy_action_ticket 'admit foreign stable ticket tags'
+caller_mutant vb_storage/src/events/wire_deserialize.rs 'stable_ticket_gate::eligible(envelope.record_kind, tag)' \
+    'stable_ticket_gate::eligible(envelope.record_kind, envelope.record_kind)' \
+    decode_stable_tag_legacy_action_ticket 'admit foreign stable ticket tags'
 caller_mutant vb_storage/src/events/wire_deserialize.rs 'Ok(StableTagLegacyActionEvent(event))' 'Err(de::Error::custom("discard ticket"))' deserialize 'discard decoded stable legacy ticket'
 caller_mutant vb_storage/src/events/wire_legacy.rs 'is_schema_one_shared_envelope_compatible(envelope, &event),' 'true,' decode_legacy_journal_event_payload 'permit every legacy alias'
 kernel_mutant register_policy vb_storage/src/register_policy.rs 'timeout <= 60_000' 'timeout < 60_000' 'lose maximum timeout'
@@ -1129,7 +1134,7 @@ kernel_mutant magic_owner vb_storage/src/magic_owner.rs 'None => false' 'None =>
 caller_mutant vb_storage/src/records/kind_magic.rs 'Self::Blob => Some(crate::constants::MAGIC_BLOB)' 'Self::Blob => Some(crate::constants::MAGIC_SNAPSHOT)' belongs_to_magic 'alias blob to snapshot'
 caller_mutant vb_storage/src/codec/validation.rs 'record_kind.belongs_to_magic(magic)' 'true' validate_kind_family 'skip family validation'
 caller_mutant vb_storage/src/journal/admission.rs 'artifact.verification.digest == record.digest,' 'true,' verify_compiled_ir_record_digest 'ignore verification digest'
-caller_mutant vb_storage/src/journal/source.rs 'artifact.source_digest == source_digest,' 'true,' bound_artifact 'look up any source'
+caller_mutant vb_storage/src/journal/source.rs 'workflow.is_none_or(|wanted| artifact.source_digest == wanted),' 'true,' bound_artifact 'look up any source'
 caller_mutant vb_storage/src/journal/source.rs 'newer(held.1.get(),' 'newer(0,' newest_artifact 'forget held sequence'
 caller_mutant vb_storage/src/index_records.rs 'u64::from(record.state)' '0' read_status 'forget the stored status'
 caller_mutant vb_storage/src/index_records.rs 'u64::from(record.workflow_id.get())' '0' read_workflow 'forget the stored workflow'
@@ -1243,8 +1248,8 @@ caller_mutant vb_runtime/src/shard/impl_parts/chunk_001/dispatch_delivery.rs \
     settle_delivery 'every torn refusal is called clean'
 caller_mutant vb_ipc/src/server/reactor.rs 'Ok(step == AcceptStep::Continue)' \
     'Ok(step != AcceptStep::Stop)' accept_step 'a refused accept is tried without end'
-caller_mutant velvet_ballistics/src/ipc_serve/startup.rs 'let result = self.try_recover(stored);' \
-    'let result = self.try_recover(stored).or(Ok(()));' recover_one 'a run that cannot start is called started'
+caller_mutant velvet_ballistics/src/ipc_serve/startup.rs 'let result = self.try_recover(stored, &mut report.checkpoints);' \
+    'let result = self.try_recover(stored, &mut report.checkpoints).or(Ok(()));' recover_one 'a run that cannot start is called started'
 caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'parallel_ledger::after(self.parallel, lanes)?' \
     'parallel_ledger::after(0, lanes)?' observe_group 'recovery forgets the open lanes'
 caller_mutant vb_runtime/src/manual_gate/evaluate.rs 'authorize(authorization_input(gate, requester, input))' \
