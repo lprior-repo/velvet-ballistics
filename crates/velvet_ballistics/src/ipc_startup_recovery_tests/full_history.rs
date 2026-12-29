@@ -69,11 +69,16 @@ fn a_run_near_the_row_limit_never_stops_a_start() -> TestResult {
         CapabilitySet::empty(),
         Box::from([]),
     )?;
+    // Submission is queued. An existing discovery header would reserve the ID
+    // before the shard has a chance to admit the run.
+    check_condition!(runtime.tick_all()?);
+    service.flush_startup_journal()?;
     service
         .journal
         .put_run_header(&startup_header(long, digest))?;
     let nearly = MAX_RUN_EVENTS.saturating_sub(1_043);
-    let mut held = 0;
+    let mut held = held_rows(&service, long)?;
+    check_condition!(held > 0);
     while held < nearly {
         runtime.tick_all()?;
         service.flush_startup_journal()?;
