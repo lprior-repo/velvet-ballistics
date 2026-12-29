@@ -12,7 +12,7 @@ use std::{
 };
 
 const GROUP: &str = "wait_sim_dst";
-const NAMES: [&str; 11] = [
+const NAMES: [&str; 15] = [
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_seeded_histories_match_reference",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_identical_seeds_reproduce_history",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_exhaustive_short_schedules",
@@ -24,6 +24,10 @@ const NAMES: [&str; 11] = [
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_sequence_codes_enumerate_all_ops",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_rejects_malformed_input",
     "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_round_trips_regression_format",
+    "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::two_run_wait_sim_invariants_hold_after_every_random_operation",
+    "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::two_run_wait_sim_covers_real_runtime_operations",
+    "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::two_run_wait_sim_covers_bound_gate",
+    "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::two_run_wait_sim_planted_terminal_gate_bug_is_caught",
 ];
 const REPLAY_NAME: &str = "runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_replays_regression_traces";
 const REPLAY_FILTER: &str = "wait_sim_dst::wait_sim_dst_replays_regression_traces";
