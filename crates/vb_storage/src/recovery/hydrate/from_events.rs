@@ -95,3 +95,7 @@ fn apply_seed_pc(frame: &mut vb_core::RunFrame, pc: vb_core::StepIdx) -> Recover
             detail: "seed pc out of bounds".to_owned(),
         })
 }
+
+#[cfg(test)]
+#[path = "../tests/seed_transitions.rs"]
+mod seed_transitions;
