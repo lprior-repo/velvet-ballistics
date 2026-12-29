@@ -94,16 +94,7 @@ fn admit_run_artifact(
     policy: RuntimePolicy,
     digest: WorkflowDigest,
 ) -> Result<(WorkflowDigest, Option<vb_storage::compat::CompatDecision>), AdmissionError> {
-    let artifact = store
-        .load_artifact_for_admission(digest, policy)
-        .map_err(map_artifact_envelope_error)?;
-    validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;
-    verify_stored_artifact(store, &artifact, Some(policy)).map_err(|_| {
-        AdmissionError::ArtifactInvalidProofFlag {
-            flag: "admission_policy",
-        }
-    })?;
-    let decision = check_artifact_ir_version(&artifact)?;
+    let (artifact, decision) = load_admission_artifact(store, digest, policy)?;
     if !matches!(
         decision::digests(
             artifact.digest == digest,
@@ -118,6 +109,30 @@ fn admit_run_artifact(
         });
     }
     Ok((artifact.digest, Some(decision)))
+}
+
+fn load_admission_artifact(
+    store: &dyn AcceptedArtifactStore,
+    artifact_digest: WorkflowDigest,
+    policy: RuntimePolicy,
+) -> Result<
+    (
+        vb_storage::admission::AcceptedArtifact,
+        vb_storage::compat::CompatDecision,
+    ),
+    AdmissionError,
+> {
+    let artifact = store
+        .load_artifact_for_admission(artifact_digest, policy)
+        .map_err(map_artifact_envelope_error)?;
+    validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;
+    verify_stored_artifact(store, &artifact, Some(policy)).map_err(|_| {
+        AdmissionError::ArtifactInvalidProofFlag {
+            flag: "admission_policy",
+        }
+    })?;
+    let decision = check_artifact_ir_version(&artifact)?;
+    Ok((artifact, decision))
 }
 
 pub fn admit_artifact_run_with_certificate_floor(
