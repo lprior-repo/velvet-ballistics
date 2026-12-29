@@ -15,13 +15,13 @@ mod wait_ask;
 
 use super::super::DurableActionOutcome;
 use super::super::JournalEvent;
-use super::category::{journal_record_category, JournalRecordCategory};
-use super::legacy::{decode_legacy_journal_event_payload, LegacyActionTicket};
+use super::category::{JournalRecordCategory, journal_record_category};
+use super::legacy::{LegacyActionTicket, decode_legacy_journal_event_payload};
 use super::tags::JOURNAL_EVENT_VARIANTS;
-use crate::{types::RecordEnvelope, JournalError, RecordKind};
+use crate::{JournalError, RecordKind, types::RecordEnvelope};
 use serde::{
-    de::{self, EnumAccess, VariantAccess, Visitor},
     Deserialize, Deserializer,
+    de::{self, EnumAccess, VariantAccess, Visitor},
 };
 use std::fmt;
 use vb_core::{RunId, SlotIdx, Taint, WorkflowDigest};
