@@ -57,7 +57,14 @@ fn shard_index_cover_boundaries() {
     let shard_count: u64 = kani::any();
     let run_id = RunId::new(run);
 
-    let _ = run_id.shard_index(shard_count);
+    let index = run_id.shard_index(shard_count);
+    if shard_count <= 1 || run == 0 || run == shard_count {
+        assert_eq!(index, 0);
+    } else if run < shard_count {
+        assert_eq!(index, run);
+    }
+    kani::cover!(run > 0 && run < shard_count, "nonzero first cycle");
+    kani::cover!(run > 1 && run == shard_count, "first wrap");
 
     kani::cover!(run == 0, "run_id 0 reachable");
     kani::cover!(run == u64::MAX, "run_id u64::MAX reachable");
