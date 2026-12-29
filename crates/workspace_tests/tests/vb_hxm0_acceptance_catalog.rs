@@ -77,3 +77,5 @@ fn valid_bad_scenario(id: &'static str) -> Scenario {
 }
 
 mod vb_hxm0_acceptance_catalog_cases;
+
+mod vb_kyyf_cross_run_determinism;
