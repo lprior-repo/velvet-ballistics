@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# From the repository root: ./fuzz/ipc-query-smoke.sh
-# Requires the matching rustc dependency cache, local registry sources and clang compiler-rt.
+# IPC_DEPS=target/debug/deps TMPDIR=/path/to/scratch ./fuzz/ipc-query-smoke.sh
+# Requires matching rustc rlibs, Cargo registry sources and Linux clang compiler-rt.
+# IPC_DEPS must contain a single compatible build per dependency, including plain vb_ipc.
 # Only the current production vb_ipc source gets SanitizerCoverage, never the driver.
 set -euo pipefail
-cd "$(dirname "$0")"
-: "${JCODE_SCRATCH_DIR:?set the scratch root containing vba-ccbcfa875/deps}"
-deps=${IPC_DEPS:-"$JCODE_SCRATCH_DIR/vba-ccbcfa875/deps"}
-work=$(mktemp -d "$JCODE_SCRATCH_DIR/ipc-query.XXXXXXXX")
+: "${IPC_DEPS:?set IPC_DEPS to the matching Rust dependency directory}"
+deps=$(cd -- "$IPC_DEPS" && pwd -P)
+scratch=$(cd -- "${TMPDIR:-/tmp}" && pwd -P)
+registry=$(cd -- "${CARGO_HOME:-$HOME/.cargo}/registry/src" && pwd -P)
+cd -- "$(dirname "$0")"
+work=$(mktemp -d "$scratch/ipc-query.XXXXXXXX")
 echo "IPC query smoke: $work"
 mkdir "$work"/{corpus,control,artifacts,tmp,initial}
 # The regression runs every named case. Start mutation from just the no-loss case
@@ -23,13 +26,13 @@ externs() {
     args=(-L "dependency=$deps" -L "dependency=$work")
     for name in "$@"; do
         files=("$deps"/lib"$name"-*.rlib)
+        if [[ -f $deps/lib$name.rlib ]]; then files+=("$deps/lib$name.rlib"); fi
         [[ ${#files[@]} == 1 ]] || { echo "Expected one $name rlib in $deps" >&2; return 1; }
         args+=(--extern "$name=${files[0]}")
     done
 }
 
 build_driver() {
-    local registry=${CARGO_HOME:-$HOME/.cargo}/registry/src
     local arbitrary=("$registry"/*/arbitrary-1.4.2/src/lib.rs)
     local fuzzer=("$registry"/*/libfuzzer-sys-0.4.13/src/lib.rs)
     [[ ${#arbitrary[@]} == 1 && ${#fuzzer[@]} == 1 ]] || {
@@ -76,8 +79,10 @@ feedback() {
     ' "$1"
 }
 
-runtime=$(clang -print-file-name=libclang_rt.fuzzer-x86_64.a)
-[[ -f $runtime ]] || { echo 'Missing clang x86_64 libFuzzer runtime' >&2; exit 1; }
+arch=$(rustc -vV | awk '/^host:/ {split($2, host, "-"); print host[1]}')
+runtime=$(clang -print-file-name="libclang_rt.fuzzer-$arch.a")
+no_main=$(clang -print-file-name="libclang_rt.fuzzer_no_main-$arch.a")
+[[ -f $runtime && -f $no_main ]] || { echo "Missing clang $arch libFuzzer runtimes" >&2; exit 1; }
 build_driver
 # Same harness and seeds with the uninstrumented cached IPC library.
 externs vb_core vb_runtime vb_compile postcard tempfile vb_ipc
@@ -90,7 +95,6 @@ fi
 build_ipc
 externs vb_core vb_runtime vb_compile postcard tempfile
 args+=(--extern "vb_ipc=$work/libvb_ipc.rlib")
-no_main=$(clang -print-file-name=libclang_rt.fuzzer_no_main-x86_64.a)
 rustc --edition=2024 --test tests/ipc_query.rs "${args[@]}" \
     -C "link-arg=$no_main" -C link-arg=-lstdc++ -o "$work/regression"
 timeout 30s "$work/regression" --exact framed_queries_preserve_loss_and_cursor | tee "$work/test.log"
