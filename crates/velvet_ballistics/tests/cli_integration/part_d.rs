@@ -1264,7 +1264,7 @@ fn cli_events_nonexistent_run_reports_empty_or_not_found() {
 }
 
 #[test]
-fn cli_system_status_legacy_jsonl_flag_emits_status_text() {
+fn cli_system_status_rejects_legacy_jsonl() {
     let output = match run_cli(&[
         std::ffi::OsStr::new("system"),
         std::ffi::OsStr::new("status"),
@@ -1277,7 +1277,28 @@ fn cli_system_status_legacy_jsonl_flag_emits_status_text() {
         Some(output) => output,
         None => return,
     };
-    assert_cli_success(&output, "system status legacy --jsonl");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        first_stderr_line(&output),
+        "invalid argument: --json and --jsonl are unsupported; use --emit text|yaml|postcard"
+    );
+}
+
+#[test]
+fn cli_system_status_defaults_to_status_text() {
+    let output = match run_cli(&[
+        std::ffi::OsStr::new("system"),
+        std::ffi::OsStr::new("status"),
+        std::ffi::OsStr::new("--profile"),
+        std::ffi::OsStr::new("quick"),
+        std::ffi::OsStr::new("--server"),
+        std::ffi::OsStr::new("none"),
+    ]) {
+        Some(output) => output,
+        None => return,
+    };
+    assert_cli_success(&output, "system status default text");
     let stdout = output_stdout(&output);
     assert!(
         stdout.contains("system_status: degraded"),
