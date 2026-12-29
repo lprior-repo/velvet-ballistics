@@ -425,6 +425,11 @@ PROPERTY
     HistoryFills
 CFG
 
+check_model HydrationEnvelope 504 270 vb_storage/tests/fixtures/hydration_envelope.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK Identity Integrity Materialization ExactReplay ReleasedOnce Published
+CFG
+
 check_model HydrationSeed 421 217 vb_storage/tests/fixtures/hydration_seed.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK StepRule SlotRule PcRule
@@ -1188,6 +1193,15 @@ check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer en
     's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
 check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant HydrationEnvelope Identity 'ignore output slot identity' '/^Check/,/^Complete/s/{"Output", "Fence"}/{"Fence"}/'
+check_mutant HydrationEnvelope Integrity 'accept forged payload digest' '/^Check/s/, "Digest"//'
+check_mutant HydrationEnvelope Materialization 'accept a trailing byte' '/a = "Suffix"/s/"Decode"/"Ok"/'
+check_mutant HydrationEnvelope Materialization 'accept an out-of-range slot' '/a = "Outside"/s/-> "Outside"/-> "Ok"/'
+check_mutant HydrationEnvelope ExactReplay 'ignore changed taint' '/THEN "Ok" ELSE "Conflict"/s/= "Repeat"/ # "ChangedValue"/'
+check_mutant HydrationEnvelope ExactReplay 'ignore changed payload' '/THEN "Ok" ELSE "Conflict"/s/= "Repeat"/ # "ChangedTaint"/'
+check_mutant HydrationEnvelope ReleasedOnce 'release a lane on invalid evidence' '/THEN 0 ELSE live/s/ELSE live/ELSE 0/'
+check_mutant HydrationEnvelope Published 'lose the original payload' '/THEN .* = input/s/= input/= "Null"/'
+check_mutant HydrationEnvelope Published 'clear secret taint' '/THEN .* = input/s/= label/= "Clean"/'
 check_mutant HydrationSeed StepRule 'accept one-past-end step' '/ELSE "StepRefused"/s/< 2/<= 2/'
 check_mutant HydrationSeed StepRule 'reopen a cancelled step' '/^CanRun/s/"Asking"/"Asking", "Cancelled"/'
 check_mutant HydrationSeed StepRule 'skip the running bridge from waiting' '/^CanRun/s/"Waiting", //'
