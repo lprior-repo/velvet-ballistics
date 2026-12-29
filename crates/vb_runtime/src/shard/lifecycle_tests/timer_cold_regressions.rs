@@ -254,6 +254,53 @@ fn hydrate_strict_cold_timer(
     })
 }
 
+// This admitted Ask has room for a retry. Like the live TFK commit, its cold
+// timeout must publish the checkpoint in addition to the two failure rows.
+fn assert_cold_ask_failure(
+    suffix: &[vb_storage::JournalEvent],
+    run: RunId,
+    step: StepIdx,
+) -> proptest::test_runner::TestCaseResult {
+    use vb_storage::JournalEvent;
+    let [
+        JournalEvent::AskTimedOutEvent { seq: timeout, .. },
+        JournalEvent::RunFailedEvent { seq: failure, .. },
+        JournalEvent::RetryCheckpoint {
+            run: owner,
+            step: retry,
+            attempt: 2,
+            seq,
+            payload_digest,
+            payload,
+        },
+    ] = suffix
+    else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected exactly AskTimedOut, RunFailed and RetryCheckpoint",
+        ));
+    };
+    proptest::prop_assert!(
+        matches!(
+            suffix.get(..2),
+            Some([
+                JournalEvent::AskTimedOutEvent { run: timed_out, step: expired, attempt: 1, .. },
+                JournalEvent::RunFailedEvent { run: failed, attempt: 1, .. },
+            ]) if *timed_out == run && *failed == run && *expired == step
+        ),
+        "the atomic Ask timeout and failure must immediately follow suspension"
+    );
+    proptest::prop_assert_eq!((*owner, *retry), (run, step));
+    proptest::prop_assert_eq!(timeout.get().checked_add(1), Some(failure.get()));
+    proptest::prop_assert_eq!(failure.get().checked_add(1), Some(seq.get()));
+    proptest::prop_assert_eq!(*blake3::hash(payload).as_bytes(), *payload_digest);
+    let checkpoint = crate::run_checkpoint::decode_checkpoint_payload(payload)?;
+    proptest::prop_assert_eq!(checkpoint.prior_seq, failure.get());
+    proptest::prop_assert_eq!(checkpoint.run_id, run);
+    proptest::prop_assert_eq!(checkpoint.retry_step, step);
+    proptest::prop_assert_eq!(checkpoint.run_attempt.get(), 2);
+    Ok(())
+}
+
 fn strict_cold_timer_case(
     workflow: CompiledWorkflow,
     run: RunId,
@@ -300,17 +347,11 @@ fn strict_cold_timer_case(
         | (PendingTimerKind::Ask, vb_storage::JournalEvent::AskTimedOutEvent { run: found, step: found_step, .. })
             if *found == run && *found_step == step)).count(), 1);
     if kind == PendingTimerKind::Ask {
-        use vb_storage::JournalEvent;
-        proptest::prop_assert!(
-            matches!(
-                events.events.get(suspended.events.len()..),
-                Some([
-                    JournalEvent::AskTimedOutEvent { run: timed_out, step: expired, attempt: 1, .. },
-                    JournalEvent::RunFailedEvent { run: failed, attempt: 1, .. },
-                ]) if *timed_out == run && *failed == run && *expired == step
-            ),
-            "only the atomic Ask timeout and failure may follow suspension"
-        );
+        let suffix = events
+            .events
+            .get(suspended.events.len()..)
+            .ok_or_else(|| proptest::test_runner::TestCaseError::fail("lost suspension prefix"))?;
+        assert_cold_ask_failure(suffix, run, step)?;
     }
     let counters = runtime.counters_snapshot();
     proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
