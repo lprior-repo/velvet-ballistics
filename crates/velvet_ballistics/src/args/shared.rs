@@ -8,15 +8,15 @@ pub(super) use super::flag_validation::validate_known_flags;
 use super::types::OutputFormat;
 
 pub(crate) fn parse_output_format(args: &[OsString]) -> OutputFormat {
+    // Compile owns --emit for its file artifact, including on parse failure.
+    if args.get(1).is_some_and(|command| command == "compile") {
+        return OutputFormat::Text;
+    }
     match named_flag(args, "--emit").as_deref() {
         Some("yaml") => OutputFormat::Yaml,
         Some("postcard") => OutputFormat::Postcard,
         Some("text") | Some(_) | None => OutputFormat::Text,
     }
-}
-
-pub(super) fn parse_compile_output_format(args: &[OsString]) -> OutputFormat {
-    parse_output_format(args)
 }
 
 pub(super) fn strip_flag_value(token: &str) -> &str {
@@ -102,7 +102,7 @@ pub(super) fn has_subcommand_help(args: &[OsString]) -> bool {
 }
 
 fn reject_legacy_json_flags(args: &[OsString]) -> Result<(), ParseError> {
-    for arg in args.iter().skip(2) {
+    for arg in args.iter().skip(2).take_while(|arg| *arg != "--") {
         let Some(token) = arg.to_str() else {
             continue;
         };
