@@ -877,6 +877,28 @@ mod tests {
     }
 
     #[test]
+    fn action_replay_tracker_keeps_outcomes_and_keys_distinct() {
+        let action = ActionId::new(u16::MAX);
+        let step = StepIdx::ZERO;
+        let other_action = ActionId::new(0);
+        let other_step = StepIdx::new(u16::MAX);
+        let mut tracker = ActionReplayTracker::new();
+        tracker.mark_failed(action, step);
+        assert!(tracker.is_resolved(action, step));
+        assert!(tracker.has_failed(action, step));
+        assert!(!tracker.has_completed(action, step));
+        assert!(!tracker.is_resolved(other_action, step));
+        assert!(!tracker.is_resolved(action, other_step));
+        tracker.mark_completed(other_action, other_step);
+        assert!(tracker.is_resolved(other_action, other_step));
+        assert!(tracker.has_completed(other_action, other_step));
+        assert!(!tracker.has_failed(other_action, other_step));
+        assert!(!tracker.is_resolved(other_action, step));
+        assert!(!tracker.is_resolved(action, other_step));
+        assert!(tracker.has_failed(action, step));
+    }
+
+    #[test]
     fn action_replay_tracker_separate_tracks() {
         let mut tracker = ActionReplayTracker::new();
         let action = ActionId::new(6);
