@@ -44,22 +44,58 @@ fn crash_write(world: &World, head: &[J], cut: &str) -> Check {
     Ok(())
 }
 
-// Test adapter until startup owns selection. Only a decode refusal may be
-// skipped in these paths. An unexpected image replay error fails the test.
-fn crash_read(world: &World, rows: &[J]) -> Check<(usize, Outcome)> {
-    let runtime = &world.runtime;
-    for (key, bytes) in world.db.checkpoints(RUN)?.into_iter().rev() {
-        let Ok(image) = RunImage::load(&bytes) else {
-            continue;
-        };
-        assert_eq!(image.covers().last, key);
-        let n = usize::try_from(key.get())? + 1;
-        let (head, tail) = rows.split_at(n);
-        let digest = RunImage::rows_digest(head)?;
-        let product = runtime.recover_product_from_image(RUN, image, head, digest, tail)?;
-        return Ok((n, outcome(Ok(product))));
+use crate::runtime::{CheckpointRejection, CheckpointReport, CheckpointStartup};
+
+fn check_startup_report(
+    path: &CrashPath<'_>,
+    mode: CheckpointStartup,
+    report: CheckpointReport,
+) -> Check {
+    if mode == CheckpointStartup::Off {
+        assert_eq!(report, CheckpointReport::default());
+        return Ok(());
     }
-    Ok((0, outcome(runtime.recover_product(RUN))))
+    let selected = path
+        .selected
+        .checked_sub(1)
+        .map(u64::try_from)
+        .transpose()?
+        .map(vb_storage::EventSeq::new);
+    let rejected = match (path.cut, path.old) {
+        ("Torn", _) => vec![CheckpointRejection::Image(ImageRefusal::Length)],
+        ("Lost", 0) => vec![CheckpointRejection::Missing],
+        _ => vec![],
+    };
+    let shadow = matches!(mode, CheckpointStartup::Shadow { .. });
+    assert_eq!(report.selected, selected, "{mode:?} {}", path.cut);
+    assert_eq!(report.rejected, rejected);
+    assert_eq!(
+        report.shadow_match,
+        (shadow && selected.is_some()).then_some(true)
+    );
+    Ok(())
+}
+
+fn check_startup_modes(
+    world: &World,
+    source: &Story,
+    path: &CrashPath<'_>,
+    expected: &Outcome,
+) -> Check {
+    use CheckpointStartup::{Off, On, Shadow};
+    let max_bytes = usize::try_from(vb_storage::constants::MAX_CHECKPOINT_BYTES)?;
+    for mode in [Off, Shadow { max_bytes }, On { max_bytes }] {
+        let mut report = CheckpointReport::default();
+        let product = source.at(|| {
+            world
+                .runtime
+                .recover_stored_product_with_checkpoint(RUN, mode, &mut report)
+        })?;
+        check_startup_report(path, mode, report)?;
+        let actual = with_values(outcome(Ok(product)), &source.known);
+        same(&actual, expected, &format!("{mode:?} {}", path.cut));
+    }
+    Ok(())
 }
 
 fn reopen_checkpoint(world: World) -> Check<World> {
@@ -99,12 +135,9 @@ fn replay_crash(path: CrashPath<'_>, plan: &CompiledWorkflow, source: &Story) ->
     assert_eq!(world.db.events_for_run_full(RUN)?, rows);
     let count = usize::from(path.old != 0) + usize::from(path.cut != "Lost");
     assert_eq!(world.db.checkpoints(RUN)?.len(), count);
-    let (selected, actual) = source.at(|| crash_read(&world, rows))?;
-    assert_eq!(selected, path.selected, "{}", path.cut);
     let expected = source.from_all_rows(rows);
     assert!(matches!(expected, Ok(Ok(_))), "expected resumable pause");
-    same(&with_values(actual, &source.known), &expected, path.cut);
-    Ok(())
+    check_startup_modes(&world, source, &path, &expected)
 }
 
 #[test]
