@@ -536,3 +536,6 @@ fn a_run_that_fills_its_history_fails_and_the_database_stays_servable() -> TestR
         .then_some(())
         .ok_or_else(|| "the run did not end".into())
 }
+
+#[path = "ipc_serve_availability/submission_outcomes.rs"]
+mod submission_outcomes;
