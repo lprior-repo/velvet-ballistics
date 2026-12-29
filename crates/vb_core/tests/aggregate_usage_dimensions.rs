@@ -8,6 +8,9 @@ use vb_core::{
     AggregateResourceCapacity as Capacity, AggregateResourceUsage as Usage,
 };
 
+#[path = "aggregate_usage_dimensions/reserve_pair.rs"]
+mod reserve_pair;
+
 fn check_limit(usage: &Usage, resource: &'static str, exact: &Capacity, short: &Capacity) {
     assert_eq!(usage.fits_within(exact), Ok(()));
     assert_eq!(
