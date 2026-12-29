@@ -21,7 +21,6 @@ pub struct Shard {
     pub(crate) pending_ask_authorities: IndexMap<RunId, PendingAskAuthority>,
     pub(crate) open_gates: IndexMap<GateId, OpenGate>,
     pub(crate) bound_open_gates: IndexMap<GateId, BoundOpenGate>,
-    pub(crate) accounted_executed_steps: IndexMap<RunId, u64>,
     pub(crate) frame_pools: FramePools,
     pub(crate) trace_ring: TraceRing,
     pub(crate) counters: ShardCounters,
@@ -38,6 +37,7 @@ pub struct Shard {
 }
 
 pub(crate) struct ShardControlState {
+    pub(crate) accounted_executed_steps: IndexMap<RunId, u64>,
     pub(super) inspect_response: Option<InspectResponse>,
     pub(super) shutting_down: bool,
     pub(crate) drain_unfinished: bool,
@@ -52,6 +52,7 @@ pub(crate) struct ShardControlState {
 impl ShardControlState {
     pub(super) fn new() -> Self {
         Self {
+            accounted_executed_steps: IndexMap::new(),
             inspect_response: None,
             shutting_down: false,
             drain_unfinished: false,

@@ -12,6 +12,7 @@ impl Shard {
 
     pub(crate) fn add_executed_step_delta(&mut self, run: RunId, executed: u64) {
         let previous = self
+            .control
             .accounted_executed_steps
             .get(&run)
             .copied()
@@ -23,11 +24,11 @@ impl Shard {
             return;
         }
         self.counters.add_steps(delta);
-        self.accounted_executed_steps.insert(run, executed);
+        self.control.accounted_executed_steps.insert(run, executed);
     }
 
     pub(crate) fn clear_executed_step_accounting(&mut self, run: RunId) {
-        self.accounted_executed_steps.swap_remove(&run);
+        self.control.accounted_executed_steps.swap_remove(&run);
     }
 
     #[must_use]
