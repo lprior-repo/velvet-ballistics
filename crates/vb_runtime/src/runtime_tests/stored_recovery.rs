@@ -184,6 +184,9 @@ fn a_run_of_the_older_release_is_stored_and_goes_on_the_same() -> Check {
         assert_ne!(rows, story.rows, "{name} is written as before");
         story.pauses = story.pauses.iter().copied().filter(|at| rows.get(..*at) == story.rows.get(..*at)).collect();
         let older = rows.iter().zip(&story.rows).position(|(older, new)| older != new);
+        // The older journal, not a fresh submission, owns the admission in every image.
+        let head = read(HeadRows::default(), &rows);
+        story.known = story.world.runtime.run_knowledge(RUN, &head)?;
         story.rows = rows;
         assert!(Some(last_image(&story)?.0) > older, "{name}: no image holds an older row");
         stores_and_goes_on(&story)?;
