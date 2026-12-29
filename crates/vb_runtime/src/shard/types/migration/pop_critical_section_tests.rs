@@ -38,10 +38,10 @@ mod pop_critical_section_tests {
         proptest::prop_assert!(depth_locked);
         proptest::prop_assert!(submissions_locked);
         proptest::prop_assert!(
-            matches!(dequeued, Some(QueuedShardCommand { command, quota: None }) if command == inspect(1)),
+            matches!(dequeued, Some(QueuedShardCommand { command, quota: None, ticket: None }) if command == inspect(1)),
             "assertion failed: {}",
             stringify!(
-                matches!(dequeued, Some(QueuedShardCommand { command, quota: None }) if command == inspect(1))
+                matches!(dequeued, Some(QueuedShardCommand { command, quota: None, ticket: None }) if command == inspect(1))
             )
         );
         proptest::prop_assert_eq!(queue.pending_for(RunId::new(1)), 0);
