@@ -22,6 +22,9 @@ mod plans;
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
 fn old_validate_node(node: &CompiledNode, parts: &WorkflowParts) -> Result<(), WorkflowError> {
+    // Finishability precedes the shared bounds checks, independently of how
+    // often concurrent ownership and lane analysis are performed.
+    validate_finishability(node)?;
     validate_node_common(node, parts)?;
     if crate::workflow::concurrent_ownership::is_start(&node.kind) {
         concurrent_pair::validate_concurrent_pair(parts, node.id)?;
@@ -68,6 +71,20 @@ fn same(parts: &WorkflowParts) -> Result<(), proptest::test_runner::TestCaseErro
         analysis::analyze_raw(parts),
         concurrent_analyze::analyze_raw(parts)
     );
+    Ok(())
+}
+
+#[test]
+fn missing_continuation_precedes_bad_output_slot_in_both_walks() -> TestResult {
+    let mut parts = plans::build(&[], &[]);
+    let terminal = parts.nodes.first_mut().ok_or("missing terminal")?;
+    terminal.kind = CompiledNodeKind::Nop;
+    terminal.output = Some(SlotIdx::new(u16::MAX)).into();
+    let expected = Err(WorkflowError::UnfinishableNode {
+        step: StepIdx::ZERO,
+    });
+    check_assert_eq!(old_nodes(&parts), expected);
+    check_assert_eq!(new_nodes(&parts), expected);
     Ok(())
 }
 
