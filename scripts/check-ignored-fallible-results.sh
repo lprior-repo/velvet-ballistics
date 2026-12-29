@@ -7,7 +7,6 @@ if [[ ! -f "$ROOT/Cargo.toml" || ! -d "$ROOT/crates" ]]; then
   exit 64
 fi
 
-mkdir -p target/gate-tools
-rustup run nightly-2026-04-28 rustc --edition=2024 -O -Adead_code scripts/check_ignored_fallible_results.rs \
-  -o target/gate-tools/check-ignored-fallible-results
-exec target/gate-tools/check-ignored-fallible-results
+exec rustup run nightly-2026-04-28 cargo run --quiet --locked \
+  --manifest-path scripts/fallible-gate/Cargo.toml \
+  --target-dir "${CARGO_TARGET_DIR:-$ROOT/target/gate-tools}"
