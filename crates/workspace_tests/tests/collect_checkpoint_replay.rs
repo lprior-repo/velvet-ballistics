@@ -242,6 +242,52 @@ fn check_cut(
     Ok(())
 }
 
+// A wrong suffix can arrive after evidence has accumulated but before the
+// consumer drains it. Neither rewind nor skip may discard or reorder that batch.
+fn check_pending_cut(
+    plan: &CompiledWorkflow,
+    cuts: &[ReplayImage],
+    rows: &[Event],
+    writes: &[Snapshot],
+) -> Test {
+    let [start, earlier, here, later, _] = cuts else {
+        return Err("expected five collect cuts".into());
+    };
+    let [_, first, second, third, last] = writes else {
+        return Err("expected five retained writes".into());
+    };
+    let mut replay = RunReplay::from_image(plan, start.clone())?;
+    for row in rows
+        .iter()
+        .filter(|row| row.seq().get() > start.last_seq() && row.seq().get() <= here.last_seq())
+    {
+        replay.push(row)?;
+    }
+    try_assert_eq!(replay.image().as_ref(), Some(here))?;
+    ensure!(first.seq.get() < second.seq.get())?;
+    for wrong in [earlier, later] {
+        let foreign = rows
+            .iter()
+            .find(|row| row.seq().get() > wrong.last_seq())
+            .ok_or("missing adjacent suffix")?;
+        let mut probe = replay.clone();
+        ensure!(
+            matches!(probe.push(foreign), Err(RecoveryError::ReplayDivergence { detail, .. })
+            if detail == "incomplete bound event sequence")
+        )?;
+        try_assert_eq!(probe.image().as_ref(), Some(here))?;
+        try_assert_eq!(probe.take_collect_snapshots(), [*first, *second])?;
+        ensure!(probe.take_collect_snapshots().is_empty())?;
+        for row in rows.iter().filter(|row| row.seq().get() > here.last_seq()) {
+            probe.push(row)?;
+        }
+        try_assert_eq!(probe.take_collect_snapshots(), [*third, *last])?;
+        ensure!(probe.take_collect_snapshots().is_empty())?;
+        probe.finish()?;
+    }
+    Ok(())
+}
+
 #[test]
 fn collect_checkpoint_replays_only_the_unconsumed_slot_evidence() -> Test {
     let plan = vb_compile::compile_workflow(SOURCE.as_bytes())?;
@@ -295,6 +341,7 @@ fn collect_checkpoint_replays_only_the_unconsumed_slot_evidence() -> Test {
     }
     try_assert_eq!(observed, model()?)?;
     try_assert_eq!(cuts.len(), writes.len())?;
+    check_pending_cut(&plan, &cuts, &rows, &writes)?;
     for image in cuts {
         check_cut(&plan, image, &rows, &writes)?;
     }
