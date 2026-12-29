@@ -64,6 +64,8 @@ pub(super) use events::unsupported_kind;
 mod image;
 #[path = "driver/rewind.rs"]
 mod rewind;
+#[path = "driver/scalar_ending.rs"]
+mod scalar_ending;
 pub use image::{ReplayImage, RunReplay};
 pub use rewind::RetryRewindPoint;
 
@@ -251,37 +253,28 @@ impl Driver<'_> {
     }
 
     fn validate_final_state(&self, mode: TraceReplayMode) -> RecoveryResult<()> {
-        self.validate_budget_origin()?;
-        if self.active.is_some() && !self.pending_boundary() {
-            return Err(invalid(self.frame.pc(), "incomplete step receipt"));
+        use scalar_ending::Ending;
+        if scalar_ending::missing_origin(self.budgeted_admission, self.origin_seen) {
+            return Err(invalid(self.frame.pc(), "budget origin missing"));
         }
-        validate_parallel_state(&self.frame, mode)?;
-        validate_terminal_receipt(&self.frame, self.finished, self.terminal)
-    }
-
-    fn validate_budget_origin(&self) -> RecoveryResult<()> {
-        if self.budgeted_admission && !self.origin_seen {
-            Err(invalid(self.frame.pc(), "budget origin missing"))
-        } else {
-            Ok(())
-        }
+        let active = self.active.is_some();
+        let reason = match scalar_ending::decide(
+            active,
+            active && self.pending_boundary(),
+            mode == TraceReplayMode::Scalar,
+            self.frame.parallel_in_flight(),
+            self.finished,
+            self.terminal,
+        ) {
+            Ending::Incomplete => "incomplete step receipt",
+            Ending::Parallel => "unknown scalar parallel reservations",
+            Ending::NoTerminal => "terminal receipt missing",
+            Ending::Valid => return Ok(()),
+        };
+        Err(invalid(self.frame.pc(), reason))
     }
 }
 
-fn validate_parallel_state(frame: &RunFrame, mode: TraceReplayMode) -> RecoveryResult<()> {
-    if mode == TraceReplayMode::Scalar && frame.parallel_in_flight() != 0 {
-        return Err(invalid(frame.pc(), "unknown scalar parallel reservations"));
-    }
-    Ok(())
-}
-
-fn validate_terminal_receipt(
-    frame: &RunFrame,
-    finished: bool,
-    terminal: bool,
-) -> RecoveryResult<()> {
-    if finished && !terminal {
-        return Err(invalid(frame.pc(), "terminal receipt missing"));
-    }
-    Ok(())
-}
+#[cfg(test)]
+#[path = "driver/scalar_ending_tests.rs"]
+mod scalar_ending_tests;
