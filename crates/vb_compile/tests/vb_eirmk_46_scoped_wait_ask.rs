@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 use vb_core::workflow::{CompiledRetryPolicy, ErrorRouting, NodeContinuation};
 use vb_core::{CompiledNode, CompiledNodeKind, CompiledWorkflow, SlotIdx, StepIdx};
@@ -176,17 +180,17 @@ fn wait_event_without_timeout_is_refused() -> Result<(), String> {
 fn suspension_numbers_are_values_not_external_slots() -> Result<(), String> {
     for fields in ["prompt: '0', timeout: 65536", "prompt: 0, timeout: '65536'"] {
         let workflow = compile(&steps(&format!("  - id: q\n    ask: {{{fields}}}\n{DONE}")))?;
-        assert!(workflow.input_slots().is_empty());
+        check_condition!(workflow.input_slots().is_empty());
         for (id, expected, next) in [(0, 0, 1), (1, 65536, 2)] {
             let init = node(&workflow, id)?;
             let CompiledNodeKind::SetConst { value } = &init.kind else {
                 return Err(format!("missing literal initializer: {init:?}"));
             };
-            assert_eq!(
+            check_assert_eq!(
                 workflow.constant(*value),
                 Some(&vb_core::ConstValue::I64(expected))
             );
-            assert_eq!(
+            check_assert_eq!(
                 init.routing.next,
                 NodeContinuation::Step(StepIdx::new(next))
             );
@@ -198,9 +202,9 @@ fn suspension_numbers_are_values_not_external_slots() -> Result<(), String> {
         else {
             return Err("missing question after literal initialization".into());
         };
-        assert_eq!(*prompt, out(&workflow, 0)?);
-        assert_eq!(timeout_slot.slot(), Some(out(&workflow, 1)?));
-        assert_ne!(*prompt, out(&workflow, 1)?);
+        check_assert_eq!(*prompt, out(&workflow, 0)?);
+        check_assert_eq!(timeout_slot.slot(), Some(out(&workflow, 1)?));
+        check_assert_ne!(*prompt, out(&workflow, 1)?);
     }
     Ok(())
 }
@@ -212,19 +216,19 @@ fn finish_literals_do_not_read_a_preceding_output_or_require_inputs() -> Result<
             let workflow = compile(&steps(&format!(
                 "{SEED}  - id: done\n    finish: {{result: {spelling}}}\n"
             )))?;
-            assert!(workflow.input_slots().is_empty());
+            check_condition!(workflow.input_slots().is_empty());
             let CompiledNodeKind::SetConst { value: idx } = &node(&workflow, 1)?.kind else {
                 return Err(format!("missing finish literal: {spelling}"));
             };
-            assert_eq!(
+            check_assert_eq!(
                 workflow.constant(*idx),
                 Some(&vb_core::ConstValue::I64(value))
             );
-            assert_ne!(out(&workflow, 0)?, out(&workflow, 1)?);
+            check_assert_ne!(out(&workflow, 0)?, out(&workflow, 1)?);
             let CompiledNodeKind::Finish { result } = &node(&workflow, 2)?.kind else {
                 return Err("missing finish".into());
             };
-            assert_eq!(*result, out(&workflow, 1)?);
+            check_assert_eq!(*result, out(&workflow, 1)?);
         }
     }
     Ok(())

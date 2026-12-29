@@ -1,3 +1,7 @@
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
 fn compile(root: &str, expr: &str) -> Result<vb_core::CompiledWorkflow, CompileErrors> {
     let source = format!(
@@ -39,8 +43,8 @@ fn missing_declarations_cannot_fall_back_to_output_fields() -> Result<(), String
             else {
                 return Err(format!("{path}: {errors:?}"));
             };
-            assert_eq!(*kind, expected);
-            assert_eq!(reference.as_ref(), path);
+            check_assert_eq!(*kind, expected);
+            check_assert_eq!(reference.as_ref(), path);
         }
     }
     Ok(())
