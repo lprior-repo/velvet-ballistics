@@ -84,8 +84,8 @@ pub(crate) fn apply_action_completed_event(
             step: *step,
         });
     }
-    tracker.mark_completed(*action, *step);
     sub_tail_parallel_in_flight(frame, *step)?;
+    tracker.mark_completed(*action, *step);
     Ok(ApplyOutcome::Executed)
 }
 
@@ -123,6 +123,7 @@ pub(crate) fn apply_action_completed_envelope(
         *action_abi_digest,
         expected_action_abi_digests,
     )?;
+    tracker.require_scheduled_ticket(*ticket, *output, *action_abi_digest)?;
     let effect = tracker.mark_completed_envelope_effect(
         *ticket,
         *output,
@@ -175,7 +176,7 @@ pub(crate) fn apply_action_failed(
             step: *step,
         });
     }
-    tracker.mark_failed(*action, *step);
     sub_tail_parallel_in_flight(frame, *step)?;
+    tracker.mark_failed(*action, *step);
     Ok(ApplyOutcome::Executed)
 }

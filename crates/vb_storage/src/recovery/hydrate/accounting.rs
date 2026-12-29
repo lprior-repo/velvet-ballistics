@@ -17,16 +17,11 @@ pub(crate) fn apply_replay_accounting(
 ) -> RecoveryResult<u64> {
     let mut tracker = ActionReplayTracker::new();
     let mut count = 0u64;
-    let mut peak = 0u16;
     for event in events {
         if apply_accounting_event(frame, event, &mut tracker, expected_action_abi_digests)? {
             count = increment_replay_count(count, run_id)?;
         }
-        if frame.parallel_in_flight() > peak {
-            peak = frame.parallel_in_flight();
-        }
     }
-    frame.set_max_parallel_in_flight(peak);
     Ok(count)
 }
 

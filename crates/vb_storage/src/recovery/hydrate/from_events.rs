@@ -29,6 +29,8 @@ pub fn hydrate_run_frame_from_events(
         });
     }
     let mut frame = build_frame_from_seed(&seed, run_id)?;
+    // A seed alone has no workflow budget. Observed concurrency is not authority.
+    frame.set_max_parallel_in_flight(0);
     apply_seed_step_states(&mut frame, &seed.steps)?;
     apply_seed_slots(&mut frame, &seed.slots)?;
     apply_seed_pc(&mut frame, seed.pc)?;
