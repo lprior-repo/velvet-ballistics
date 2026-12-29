@@ -462,6 +462,37 @@ tasks:
       runInCI: true
       cache: false
 
+  verify-decision-kani:
+    command: 'python3 scripts/check-decision-kani.py'
+    inputs:
+      - 'scripts/check-decision-kani.py'
+      - 'verification/kani/**/*.rs'
+      - 'crates/**/*.rs'
+    options:
+      cache: false
+      runInCI: true
+
+  verify-flux-guards:
+    command: 'bash scripts/check-flux-guards.sh'
+    inputs:
+      - 'scripts/check-flux-guards.sh'
+      - 'scripts/flux-derives.py'
+      - 'scripts/dst-replace.rs'
+      - 'verification/flux/**/*.rs'
+      - 'crates/**/*.rs'
+    options:
+      cache: false
+      runInCI: true
+
+  verify-census-selectors:
+    command: 'bash scripts/test-census-coverage.sh'
+    inputs:
+      - 'scripts/test-census-coverage.sh'
+      - 'scripts/census-coverage-run.sh'
+    options:
+      cache: false
+      runInCI: true
+
   verify-dst-models:
     script: |
       set -euo pipefail
@@ -499,6 +530,12 @@ tasks:
       - 'verification/wait-recovery-project.rs'
       - 'crates/vb_runtime/tests/fixtures/wait_recovery.txt'
       - 'scripts/check-runtime-models.sh'
+      - 'scripts/check-run-checkpoint-model.sh'
+      - 'scripts/check-redrive-cuts.sh'
+      - 'scripts/check-reduce-each-model.sh'
+      - 'scripts/check-query-window.sh'
+      - 'specs/tla/ReduceEach.trace'
+      - 'specs/tla/QueryWindow.rows'
       - 'scripts/check-control-inventory-model.sh'
       - 'scripts/check-recovery-inventory-model.sh'
       - 'crates/vb_runtime/tests/fixtures/recovery_inventory.hex'
@@ -1397,6 +1434,10 @@ tasks:
 
   ci:
     deps:
+      - 'verify-decision-kani'
+      - 'verify-flux-guards'
+      - 'verify-census-selectors'
+      - 'verify-verus-production-binding'
       - 'fmt'
       - 'banned-token-gates'
       - 'test-integrity'
