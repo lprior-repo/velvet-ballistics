@@ -317,7 +317,13 @@ fn reserved_seq_max_rejected_at_flush_with_sequence_overflow() -> TestResult {
     let dir = tempfile::tempdir()?;
     let journal = FjallJournal::open(dir.path(), None)?;
     let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
-    queue.enqueue_journaled(checkpoint(u64::MAX, 8))?;
+    // Simulate a corrupt pending entry to keep testing the independent flush guard.
+    queue.enqueue_journaled(checkpoint(u64::MAX - 1, 8))?;
+    {
+        let mut state = queue.state.lock().map_err(|_| "queue lock poisoned")?;
+        let row = state.pending.front_mut().ok_or("expected pending row")?;
+        row.event = checkpoint(u64::MAX, 8);
+    }
     require(
         matches!(
             queue.flush_batch_durable(&journal),
@@ -431,5 +437,54 @@ fn poisoned_writer_stops_both_flush_modes_before_staging_or_retirement() -> Test
         }
         check_assert_eq!(journal.events_for_run(run)?, expected);
     }
+    Ok(())
+}
+
+#[test]
+fn reserved_sequence_rejected_before_reservation() -> TestResult {
+    let queue = JournalWriterQueue::new(4, 2, StorageLimits::DEFAULT)?;
+    let first = checkpoint(0, 8);
+    queue.enqueue_journaled(first.clone())?;
+    for rejection in [
+        queue.enqueue_strict(checkpoint(u64::MAX, 8)),
+        queue.enqueue_journaled(checkpoint(u64::MAX, 8)),
+        queue.enqueue_journaled_batch(vec![checkpoint(1, 8), checkpoint(u64::MAX, 8)]),
+    ] {
+        assert!(
+            matches!(rejection, Err(JournalError::SequenceOverflow)),
+            "{rejection:?}"
+        );
+    }
+    assert_eq!(queue.pending_events()?, vec![first.clone()]);
+    assert_eq!(pending_bytes(&queue)?, record_bytes(&first)?);
+    queue.enqueue_strict(checkpoint(u64::MAX - 1, 8))?;
+    Ok(())
+}
+
+#[test]
+fn journaled_failure_retains_reservation_until_retry_and_reopen() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let journal = FjallJournal::open(dir.path(), None)?;
+    let queue = JournalWriterQueue::new(2, 2, StorageLimits::DEFAULT)?;
+    let rows = vec![checkpoint(0, 8), checkpoint(1, 8)];
+    queue.enqueue_journaled_batch(rows.clone())?;
+    let reserved = pending_bytes(&queue)?;
+    journal.fail_next_batch_commit_for_test();
+    assert!(matches!(
+        queue.flush_batch(&journal),
+        Err(JournalError::Fjall(fjall::Error::Io(_)))
+    ));
+    assert_eq!(queue.pending_events()?, rows);
+    assert_eq!(pending_bytes(&queue)?, reserved);
+    assert!(journal.events_for_run_full(RunId::new(900))?.is_empty());
+    let report = queue.flush_batch(&journal)?;
+    assert_eq!(
+        (report.drained, report.written, pending_bytes(&queue)?),
+        (2, 2, 0)
+    );
+    journal.persist_strict()?;
+    drop(journal);
+    let reopened = FjallJournal::open(dir.path(), None)?;
+    assert_eq!(reopened.events_for_run_full(RunId::new(900))?, rows);
     Ok(())
 }

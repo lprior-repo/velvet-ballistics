@@ -106,7 +106,12 @@ fn commit_prepared(prepared: PreparedBatch, journal: &FjallJournal) -> Result<()
     match (has_strict, batch.is_empty()) {
         (true, true) => journal.persist_strict()?,
         (true, false) => journal.disk.commit_synced(batch)?,
-        (false, _) => batch.durability(None).commit()?,
+        // Buffer drains Fjall's process-local WAL without promising a power-loss barrier.
+        // An idempotent retry can stage no new rows. Fjall skips empty commits.
+        (false, true) => journal.database.persist(fjall::PersistMode::Buffer)?,
+        (false, false) => batch
+            .durability(Some(fjall::PersistMode::Buffer))
+            .commit()?,
     }
     Ok(())
 }
