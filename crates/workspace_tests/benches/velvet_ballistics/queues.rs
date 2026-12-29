@@ -130,29 +130,58 @@ fn trace_ring_benches(c: &mut Criterion) {
     group.finish();
 }
 
+#[path = "queue_timing.rs"]
+mod queue_timing;
+use queue_timing::{Timing, explicit_budget};
+
+// These isolated operations must not inherit a mixed-workload default.
+fn queue_budget() -> Option<u64> {
+    let raw = match std::env::var(super::BENCH_LATENCY_BUDGET_ENV) {
+        Ok(value) => Some(value),
+        Err(std::env::VarError::NotPresent) => None,
+        Err(err) => abort_bench(super::BENCH_LATENCY_BUDGET_ENV, &err),
+    };
+    explicit_budget(raw.as_deref())
+        .unwrap_or_else(|err| abort_bench(super::BENCH_LATENCY_BUDGET_ENV, &err))
+}
+
+fn checked_total(name: &str, timing: Timing, budget: Option<u64>) -> std::time::Duration {
+    if let Some(micros) = budget {
+        super::assert_latency_within_budget(name, timing.maximum(), micros);
+        super::report_latency_budget_success(name, timing.maximum(), micros);
+    }
+    timing.total()
+}
+
+fn measure_enqueues(iterations: u64) -> Timing {
+    let mut timing = Timing::default();
+    for _ in 0..iterations {
+        let queue = build_queue(WRITER_QUEUE_CAPACITY, WRITER_QUEUE_BATCH);
+        let event = black_box(accepted_event(RunId::new(GROUP_RUN), 0));
+        let start = std::time::Instant::now();
+        let result = queue.enqueue_journaled(event);
+        timing.record(start.elapsed());
+        if let Err(err) = result {
+            abort_bench("writer queue enqueue", &err);
+        }
+    }
+    timing
+}
+
 fn journal_writer_queue_benches(c: &mut Criterion) {
     let mut group = c.benchmark_group("journal_writer_queue");
-
+    let name = "journal_writer_queue_enqueue";
     group.bench_function(
         super::metadata(
-            "journal_writer_queue_enqueue",
+            name,
             QUEUE_FIXTURE,
             "fixture=writer_queue;surface=enqueue;capacity=1024;batch=64",
         ),
         |b| {
-            b.iter_batched_ref(
-                || build_queue(WRITER_QUEUE_CAPACITY, WRITER_QUEUE_BATCH),
-                |queue| {
-                    let event = accepted_event(RunId::new(GROUP_RUN), 0);
-                    if let Err(err) = queue.enqueue_journaled(black_box(event)) {
-                        abort_bench("writer queue enqueue", &err);
-                    }
-                },
-                criterion::BatchSize::PerIteration,
-            );
+            let budget = queue_budget();
+            b.iter_custom(|n| checked_total(name, measure_enqueues(n), budget));
         },
     );
-
     group.finish();
 }
 
@@ -163,15 +192,16 @@ fn group_commit_benches(c: &mut Criterion) {
         let bench_name = format!("group_commit_batch_{batch}");
         let extra = format!("fixture=group_commit;surface=flush_batch;batch={batch}");
         group.bench_function(super::metadata(&bench_name, QUEUE_FIXTURE, &extra), |b| {
-            b.iter_custom(|iterations| measure_commits(iterations, batch));
+            let budget = queue_budget();
+            b.iter_custom(|n| checked_total(&bench_name, measure_commits(n, batch), budget));
         });
     }
 
     group.finish();
 }
 
-fn measure_commits(mut iterations: u64, batch: usize) -> std::time::Duration {
-    let mut total = std::time::Duration::ZERO;
+fn measure_commits(mut iterations: u64, batch: usize) -> Timing {
+    let mut timing = Timing::default();
     let queue = build_queue(GROUP_COMMIT_CAPACITY, batch);
     let width = u64::try_from(batch).unwrap_or_else(|err| abort_bench("batch width", &err));
     let limit = 16_384_u64.checked_div(width).unwrap_or_default().max(1);
@@ -186,7 +216,7 @@ fn measure_commits(mut iterations: u64, batch: usize) -> std::time::Duration {
             }
             let start = std::time::Instant::now();
             let report = queue.flush_batch(black_box(&journal));
-            total = total.saturating_add(start.elapsed());
+            timing.record(start.elapsed());
             let report = report.unwrap_or_else(|err| abort_bench("flush_batch", &err));
             assert_eq!((report.drained, report.written), (batch, batch));
         }
@@ -194,7 +224,7 @@ fn measure_commits(mut iterations: u64, batch: usize) -> std::time::Duration {
         verify_group_commit_readback(&dir, RunId::new(count), batch);
         iterations = iterations.saturating_sub(count);
     }
-    total
+    timing
 }
 
 fn verify_group_commit_readback(dir: &tempfile::TempDir, run: RunId, expected: usize) {
