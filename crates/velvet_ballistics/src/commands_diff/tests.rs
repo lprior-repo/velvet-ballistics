@@ -694,3 +694,6 @@ fn collect_slot_values_hides_a_number_the_journal_marks_secret()
     check_assert_eq!(slots.get(&1).map(String::as_str), Some("471100"));
     Ok(())
 }
+
+#[path = "tests/semantic.rs"]
+mod semantic;
