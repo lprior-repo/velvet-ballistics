@@ -8,6 +8,8 @@ mod choice_peak;
 mod compose;
 mod engine;
 mod lane_bounds;
+#[cfg(test)]
+mod lane_bounds_tests;
 mod loop_width;
 mod metrics;
 mod output;
