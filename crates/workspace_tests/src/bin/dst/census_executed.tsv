@@ -317,9 +317,6 @@ quota::quota_model::quota_model_replays_tlc_ledger	vb_runtime/quota/checks.rs::r
 recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	vb_runtime/recovery/full.rs::mark_pending_action_range
 recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	vb_runtime/recovery/full.rs::mark_step_recovery_boundaries
 recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	vb_runtime/recovery/full.rs::mark_step_recovery_boundary
-recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	vb_storage/recovery/replay/core.rs::dispatch_replay_event
-recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	vb_storage/recovery/replay/core.rs::replay_action_completed_envelope_event
-recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	vb_storage/recovery/replay/core.rs::replay_action_event
 recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	vb_storage/recovery/replay/core.rs::replay_events
 recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	vb_storage/recovery/replay/core.rs::replay_events_with_schedule_requirement
 replay::tests::history::history_replays_tlc_edges	vb_core/replay/choose/mod.rs::replay_choose_expr

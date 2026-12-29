@@ -26,7 +26,7 @@ vb_core/engine/node_helpers.rs	bound	ScalarDrive	engine::drive::tests::scalar_dr
 vb_core/engine/repeat.rs	bound	LoopDrive	engine::drive::tests::loop_drive::loop_drive_replays_tlc_edges	-	4	f8bcb06e12e1a51e
 vb_core/engine/signals	bound	DriveBudget	engine::signals::tests::drive_budget_replays_tlc_consumption	-	2	511ac0198b08e4e6
 vb_core/engine/step	bound	CoreSignal	engine::step::tests_state::step_once_signal_maps_to_correct_state	-	3	59e88cd3e11624ee
-vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	3	00ea71b2bc6688c2
+vb_core/frame	bound	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	4	366384e5f1b1068f
 vb_http/decode/	excluded	-	-	decode_integer_field uses only local JSON stack, cursor, number and string scratch, node budget and selected field; no run state	19	9474b50400b35f08
 vb_http/transport	bound	HttpBody	transport::body_model::http_body_replays_tlc_completions	-	1	a6cd7c77c9cb147e
 vb_ipc/client/	excluded	-	-	recv_response and bounded header/payload reads decode replies into caller-local buffers only; sends have individual Ask bindings	4	ea0de76435af12b6
@@ -79,12 +79,12 @@ vb_storage/batch/	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt
 vb_storage/binary.rs	bound	JournalDecode	codec::decode_model::journal_decode_replays_tlc_fault_pairs	-	4	4402eee5d8ea6737
 vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_projection_tests::journal_projection_replays_all_events	-	13	3431ddd1b87c8e36
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
-vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	14	cc69e2c7a5ca8666
+vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	15	4133775e73ae2958
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
 vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
 vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	10	943a15e80fc0afc3
-vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	11	d410d07d90e37e42
+vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	11	5f05741219c9597f
 velvet_ballistics/commands_verify.rs	excluded	-	-	compile verification diagnostics accumulator outside the workflow runtime	2	f20b09d010369073
 velvet_ballistics/commands_workflow/simulate.rs	excluded	-	-	simulate display counters outside the workflow runtime	1	9ab03e0a48c65b51
 velvet_ballistics/workflow_diff/	excluded	-	-	baseline comparison tooling outside the workflow runtime	2	eb9f256f327a0189
@@ -96,7 +96,7 @@ velvet_ballistics/output.rs	excluded	-	-	terminal and pipe output with no state 
 vb_runtime/frame_pool/shapes.rs	excluded	-	-	no TLA+ model: which idle frames stay allocated; both bounds are proved in verification/verus/frame_pool_keep.rs	4	76a359c8e3e0c8bf
 vb_runtime/runtime/readiness.rs	excluded	-	-	hands the notice of a dropped command to the server log; the trace ring that holds it is bound	7	7de705c081534fce
 vb_runtime/runtime/startup_recovery.rs	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	fc259286af7da4e9
-vb_runtime/shard/run_failure.rs	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	8	5e7dd2975ec9bf2b
+vb_runtime/shard/run_failure.rs	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	7	a61e202180bab4e7
 vb_runtime/shard/value_reservation.rs	unmeasured	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	5	f164d3a042868ebb
 vb_core/frame/lane_handled_rearm.rs	unmeasured	LaneRearm	engine::signals::lane_rearm_replay::lane_rearm_replays_tlc_decisions	-	1	bd5ff8d97f4cc95e
 vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm	unmeasured	LaneRearm	engine::signals::lane_rearm_replay::lane_rearm_replays_tlc_decisions	-	1	3d1b57e8fb7839a0
@@ -121,7 +121,7 @@ vb_runtime/shard/impl_parts/chunk_002.rs::Shard::drain_queued_commands	unmeasure
 vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::publish_journal_attempt	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	9f6b9e417d98318b
 vb_runtime/shard/impl_parts/chunk_001/run_slots.rs::Shard::reserve_journal_attempt_slot	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	0d2cb027d2531378
 vb_storage/recovery/complete_scalar/driver/rewind.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	6	fd43a77a3af0a66f
-vb_storage/journal/startup_discovery.rs	unmeasured	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	4	870f3142581789a0
+vb_storage/journal/startup_discovery.rs	unmeasured	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	3	2534f8258ffc3768
 vb_runtime/shard/lifecycle/chunk_001/recover_forget.rs	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	c7cee342bfa023c6
 velvet_ballistics/ipc_serve/startup	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	10	a87e0e898aee1ac8
 velvet_ballistics/ipc_serve.rs::IpcJournalService::serve_waiting	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	78b3fe7e414613a6
@@ -369,7 +369,6 @@ vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_ask
 vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::timed_out_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9bf5974b28b1a1d5
 vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_resolved	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	1b1326c3369e301e
 vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_scheduled	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	7421e94bb009f47f
-vb_storage/recovery/complete_scalar/action_wait.rs::route_action_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	0c5e1583e6f53176
 vb_storage/recovery/complete_scalar/capture.rs::Driver < '_ >::capture	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	df689999a268919b
 vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_action_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	13c876d07e7ab90e
 vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_bound_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ed686ca61a13531f
@@ -941,9 +940,17 @@ velvet_ballistics/ipc_serve.rs::drain_service	unmeasured	ServerExit	ipc_serve::i
 vb_core/replay/mod.rs::record_together_progress	unmeasured	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6da2bdceadff2d4a
 velvet_ballistics/replay/pristine_resume/cleanup.rs::shutdown	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	711356dbcbd345e1
 velvet_ballistics/replay/pristine_resume/cleanup.rs::close_journal	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	853821bacf6ac7bb
-velvet_ballistics/ipc_serve/launch.rs::Session::poll	uncovered	-	-	The service turn replay does not drive the enclosing session poll.	1	bfbbea68e971908b
-velvet_ballistics/ipc_serve/launch.rs::Session::resume_waiting	uncovered	-	-	The checkpoint server replay calls waiting recovery without the session wrapper.	1	974d989fba371f4b
-velvet_ballistics/ipc_serve/launch.rs::maintain	uncovered	-	-	The rolling worker test drives turns directly, not CLI worker maintenance.	1	d17d78ca2b3fd54a
-velvet_ballistics/ipc_serve/launch.rs::recover	uncovered	-	-	The startup replay does not exercise session initialization.	1	e80a4e11b3be4790
-velvet_ballistics/replay/pristine_resume.rs::install_secrets	uncovered	-	-	The pristine replay calls recovery directly after secret installation would occur.	1	394a7294906ad00e
-vb_runtime/trace.rs::TraceRing::restore_pending	uncovered	-	-	IPC dispatch does not replay FIFO restoration after per-run trace draining.	1	058e8a46a2ab8067
+velvet_ballistics/ipc_serve/launch.rs::Session::poll	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	bfbbea68e971908b
+velvet_ballistics/ipc_serve/launch.rs::Session::resume_waiting	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	974d989fba371f4b
+velvet_ballistics/ipc_serve/launch.rs::maintain	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	d17d78ca2b3fd54a
+velvet_ballistics/ipc_serve/launch.rs::recover	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	e80a4e11b3be4790
+velvet_ballistics/replay/pristine_resume.rs::install_secrets	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	394a7294906ad00e
+vb_runtime/trace.rs::TraceRing::restore_pending	unmeasured	TracePending	trace::pending_model::replay_trace_pending	-	1	058e8a46a2ab8067
+vb_storage/recovery/complete_scalar/action_wait/failure_route.rs::route_action_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a492c73efa61f7bb
+vb_runtime/runtime/recovery_product.rs::Runtime::prepare_timer_replay	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	d67419c13fcd8a35
+vb_runtime/shard/run_failure/planning.rs::fail_step	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	50b15858914f061c
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::commit_retryable_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	aa949473fc66fa7a
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_recovered_continuation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	04a9a86e654c136a
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::finish_stopped_run	unmeasured	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	beaf6bb33a297189
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::finish_awaiting_schedule	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	4102901fc93f5a34
+vb_runtime/shard/lifecycle/chunk_005_drive_apply.rs::Shard::apply_drive_action	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	f06095508081de15
