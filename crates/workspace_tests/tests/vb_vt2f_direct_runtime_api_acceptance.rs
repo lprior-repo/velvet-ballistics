@@ -187,6 +187,15 @@ fn action_output(value: SlotValue, taint: Taint) -> ActionOutputReady {
     }
 }
 
+fn absent_result_handles() -> [SlotValue; 4] {
+    [
+        SlotValue::List(vb_core::ListId::new(99)),
+        SlotValue::Object(vb_core::ObjectId::new(99)),
+        SlotValue::Blob(vb_core::BlobId::new(99)),
+        SlotValue::Symbol(vb_core::SymbolId::new(99)),
+    ]
+}
+
 fn ask_answer(ticket: AskTicket, value: SlotValue, taint: Taint) -> AskAnswer {
     AskAnswer {
         ticket,
@@ -428,6 +437,17 @@ fn test_direct_api_action_completion_resumes_correct_run() -> Result<(), String>
     let ticket = runtime
         .lookup_pending_action_ticket(run, 0)
         .ok_or("suspended action must have a runtime-issued ticket")?;
+    for value in absent_result_handles() {
+        for submit in [
+            Runtime::complete_action_with_output,
+            Runtime::complete_action_from_ipc,
+        ] {
+            try_assert_eq!(
+                submit(&mut runtime, ticket, action_output(value, Taint::Clean)),
+                Err(RuntimeError::InvalidActionCompletion)
+            )?;
+        }
+    }
     try_assert_eq!(
         runtime.complete_action_with_output(ticket, action_output(expected_value, expected_taint)),
         Ok(())
@@ -585,6 +605,16 @@ fn test_direct_api_answer_ask_resumes_suspended_run() -> Result<(), String> {
     let ticket = runtime
         .lookup_pending_ask_ticket(run, StepIdx::new(2))
         .ok_or("suspended ask must have a runtime-issued ticket")?;
+    for value in absent_result_handles() {
+        let mut forged = ask_answer(ticket, value, Taint::Clean);
+        forged.encoded_len = u32::try_from(encoded(&value)?.len()).map_err(|e| e.to_string())?;
+        for submit in [Runtime::answer_ask, Runtime::answer_ask_from_ipc] {
+            try_assert_eq!(
+                submit(&runtime, forged),
+                Err(RuntimeError::InvalidActionCompletion)
+            )?;
+        }
+    }
     let answer = ask_answer(ticket, answer_value, answer_taint);
 
     try_assert_eq!(runtime.answer_ask(answer), Ok(()))?;
