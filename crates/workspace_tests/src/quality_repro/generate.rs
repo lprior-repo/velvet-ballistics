@@ -16,53 +16,14 @@ const LOCK_FILE: &str = "generate.lock";
 const PROPTEST_TEMPLATE: &str = r#"#![forbid(unsafe_code)]
 
 use proptest::prelude::*;
-use proptest::test_runner::TestCaseError;
-use vb_core::Taint;
-use vb_storage::slot_extra::{
-    DecodedSlotWrittenExtra, SlotWrittenExtraError, decode_slot_written_extra,
-    encode_slot_written_extra,
-};
-
-fn taint_strategy() -> impl Strategy<Value = Taint> {
-    prop_oneof![
-        Just(Taint::Clean),
-        Just(Taint::DerivedFromSecret),
-        Just(Taint::Secret),
-        Just(Taint::Random),
-        Just(Taint::TimeDependent),
-    ]
-}
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(1000))]
 
     #[test]
-    fn slot_written_extra_round_trips(
-        taint in taint_strategy(),
-        frame_extra in proptest::option::of(proptest::collection::vec(any::<u8>(), 0..256)),
-    ) {
-        let encoded = encode_slot_written_extra(taint, frame_extra.clone())
-            .map_err(|err| TestCaseError::fail(format!("encode failed: {err:?}")))?;
-        match decode_slot_written_extra(&encoded) {
-            Ok(DecodedSlotWrittenExtra::Envelope(envelope)) => {
-                prop_assert_eq!(envelope.taint, taint);
-                prop_assert_eq!(envelope.frame_extra, frame_extra);
-            }
-            other => {
-                return Err(TestCaseError::fail(format!(
-                    "encoded envelope decoded as {other:?}"
-                )));
-            }
-        }
-    }
-
-    #[test]
-    fn arbitrary_bytes_decode_to_value_or_decode_failed(
-        bytes in proptest::collection::vec(any::<u8>(), 0..512),
-    ) {
-        if let Err(err) = decode_slot_written_extra(&bytes) {
-            prop_assert_eq!(err, SlotWrittenExtraError::DecodeFailed);
-        }
+    fn property_@NAME@(_input in any::<u64>()) {
+        // Replace the strategy and this guard with the intended invariant.
+        compile_error!("write property test @NAME@ before enabling it");
     }
 }
 "#;
@@ -155,10 +116,7 @@ fn plan_prop_test(name: &str) -> Plan {
     Plan {
         kind: "prop-test",
         source_path: format!("{WORKSPACE_TESTS_DIR}/{manifest_path}"),
-        source: format!(
-            "compile_error!(\"write property test {name} before enabling it\");\n\n{}",
-            PROPTEST_TEMPLATE.replace(NAME_PLACEHOLDER, name)
-        ),
+        source: PROPTEST_TEMPLATE.replace(NAME_PLACEHOLDER, name),
         manifest_path: WORKSPACE_TESTS_MANIFEST,
         manifest_block: format!("\n[[test]]\nname = \"{stem}\"\npath = \"{manifest_path}\"\n"),
         manifest_claims: [

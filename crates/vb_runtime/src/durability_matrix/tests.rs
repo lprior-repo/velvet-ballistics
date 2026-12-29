@@ -49,8 +49,14 @@ fn do_row_exists_and_is_correct() -> proptest::test_runner::TestCaseResult {
         .find(|r| r.primitive == "do")
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
     proptest::prop_assert_eq!(row.compiled_node_kind, "Do");
-    proptest::prop_assert!(row.journal_events.contains(&RecordKind::ActionScheduled));
-    proptest::prop_assert!(row.journal_events.contains(&RecordKind::ActionCompleted));
+    proptest::prop_assert!(
+        row.journal_events
+            .contains(&RecordKind::ActionScheduledTicket)
+    );
+    proptest::prop_assert!(
+        row.journal_events
+            .contains(&RecordKind::ActionCompletedEnvelope)
+    );
     proptest::prop_assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
     Ok(())
 }
@@ -63,6 +69,7 @@ fn wait_row_names_wait_scheduled_and_wait_resolved() -> proptest::test_runner::T
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))?;
     proptest::prop_assert!(row.journal_events.contains(&RecordKind::WaitScheduled));
     proptest::prop_assert_eq!(row.ack_point, AckPoint::AfterJournalAppend);
+    proptest::prop_assert!(row.journal_events.contains(&RecordKind::WaitResolved));
     Ok(())
 }
 

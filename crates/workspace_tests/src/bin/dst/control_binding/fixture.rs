@@ -33,7 +33,7 @@ fn consistent_effect(
             ("Cancel", "AppendRunCancelled", "Cancelled")
                 | ("Resume", "AppendRunResumed", "Active")
                 | ("Retry", "AppendRunRetried", "Active")
-                | ("Answer", "AppendRunAnswered", "Completed")
+                | ("Answer", "AppendRunAnswered", "Active")
         ),
         ("Shard", _, "Ok") => match op {
             "Fail" | "DriveFinished" | "TerminalRemove" => after == "None",

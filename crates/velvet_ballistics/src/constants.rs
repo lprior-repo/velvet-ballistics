@@ -23,7 +23,7 @@ commands:
   trace      <run_id> --db <path> [--emit text|yaml|postcard]
   retry      <run_id> [--step <u16>] [--from-start] --db <path> [--emit text|yaml|postcard]
   resume     <run_id> --db <path> [--emit text|yaml|postcard]
-  cancel     <run_id> --db <path> [--reason <text>] [--emit text|yaml|postcard]
+  cancel     <run_id> --db <path> [--socket <path>] [--reason <text>] [--emit text|yaml|postcard]
   kill       <run_id> --db <path> [--emit text|yaml|postcard]
   action     <list|inspect <action_name>> [--registry <registered|empty|uninitialized>] [--emit text|yaml|postcard]
   bench-run  <workflow.yaml> [--emit text|yaml|postcard]
