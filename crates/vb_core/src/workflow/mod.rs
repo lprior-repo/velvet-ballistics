@@ -51,7 +51,8 @@ pub use compiled::{
 };
 pub use ir_profile::{WorkflowIrProfile, profile_for_parts, try_from_parts_detected};
 pub use plan_successors::{
-    control_successors, control_successors_parts, first_success_fallback, plan_step_transition_allowed,
+    control_successors, control_successors_parts, first_success_fallback,
+    plan_step_transition_allowed,
 };
 pub use step_edge::step_edge_allowed;
 
