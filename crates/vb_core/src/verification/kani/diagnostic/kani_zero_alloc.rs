@@ -32,6 +32,7 @@ mod harnesses {
                 );
                 if let Some(dc) = dc {
                     assert!(dc.code() != 0, "DiagnosticCode should be non-zero");
+                    assert_eq!(dc.code(), entry.numeric, "typed code must match registry");
                 }
 
                 assert!(core::ptr::eq(s, entry.symbolic));
