@@ -94,8 +94,8 @@ mod tests {
 
     #[test]
     fn cat10_do_awaiting_action() -> Result<(), String> {
-        let wf = mkwf(vec![don(0, 1, 0)], 1, &[0])?;
-        let mut r = mkr(1, 1)?;
+        let wf = mkwf(vec![don(0, 1, 0, 1, 1), fin(1, 1)], 2, &[0])?;
+        let mut r = mkr(2, 2)?;
         ws(&mut r, 0, SlotValue::I64(0))?;
         let mut b = StepBudget::new(10);
         let contracts = [
@@ -154,8 +154,8 @@ mod tests {
 
     #[test]
     fn cat10_do_without_contract_rejects() -> Result<(), String> {
-        let wf = mkwf(vec![don(0, 1, 0)], 1, &[0])?;
-        let mut r = mkr(1, 1)?;
+        let wf = mkwf(vec![don(0, 1, 0, 1, 1), fin(1, 1)], 2, &[0])?;
+        let mut r = mkr(2, 2)?;
         ws(&mut r, 0, SlotValue::I64(0))?;
         let mut b = StepBudget::new(10);
         match dd(&wf, &mut r, &mut b) {

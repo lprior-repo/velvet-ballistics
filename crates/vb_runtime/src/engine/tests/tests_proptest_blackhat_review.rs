@@ -347,10 +347,10 @@ mod blackhat_engine {
                 action: ActionId::new(0),
                 input: SlotIdx::new(0),
             },
-            None,
-            None,
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(1)),
         );
-        let wf = make_workflow(vec![node], 4, &[0])?;
+        let wf = make_workflow(vec![node, finish_node(1, 1)], 4, &[0])?;
         let mut run = make_run(4, 2)?;
         proptest::prop_assert_eq!(
             run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret),
@@ -393,10 +393,10 @@ mod blackhat_engine {
                 action: ActionId::new(0),
                 input: SlotIdx::new(0),
             },
-            None,
-            None,
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(1)),
         );
-        let wf = make_workflow(vec![node], 4, &[0])?;
+        let wf = make_workflow(vec![node, finish_node(1, 1)], 4, &[0])?;
         let mut run = make_run(4, 2)?;
         proptest::prop_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(42)), Ok(()));
         let mut store = ValueStore::new();
@@ -445,10 +445,10 @@ mod blackhat_engine {
                 action: ActionId::new(0),
                 input: SlotIdx::new(0),
             },
-            None,
-            None,
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(1)),
         );
-        let wf = make_workflow(vec![node], 4, &[0])?;
+        let wf = make_workflow(vec![node, finish_node(1, 1)], 4, &[0])?;
         let mut run = make_run(4, 2)?;
         proptest::prop_assert_eq!(
             run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(42), Taint::Secret),
@@ -554,10 +554,10 @@ mod blackhat_engine {
                 action: ActionId::new(0),
                 input: SlotIdx::new(0),
             },
-            None,
-            None,
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(1)),
         );
-        let workflow = make_workflow(vec![node], 2, &[0])?;
+        let workflow = make_workflow(vec![node, finish_node(1, 1)], 2, &[0])?;
         let contract = ActionContract {
             input_slot_count: 1,
             max_input_bytes: 1024,

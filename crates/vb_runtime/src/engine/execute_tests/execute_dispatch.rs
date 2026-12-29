@@ -87,10 +87,10 @@ fn execute_do_without_contract_rejects_without_ticket() -> proptest::test_runner
             action: ActionId::new(5),
             input: SlotIdx::new(0),
         },
-        None,
-        None,
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
     );
-    let wf = make_workflow(vec![node], 4, &[0])?;
+    let wf = make_workflow(vec![node, finish_node(1, 1)], 4, &[0])?;
     let mut run = make_run(4, 2)?;
     proptest::prop_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(0)), Ok(()));
     let mut store = ValueStore::new();
@@ -137,10 +137,10 @@ fn execute_do_with_known_contract_returns_awaiting_action() -> proptest::test_ru
             action: ActionId::new(1),
             input: SlotIdx::new(0),
         },
-        None,
-        None,
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
     );
-    let wf = make_workflow(vec![node], 4, &[0])?;
+    let wf = make_workflow(vec![node, finish_node(1, 1)], 4, &[0])?;
     let mut run = make_run(4, 2)?;
     proptest::prop_assert_eq!(run.write_slot(SlotIdx::new(0), SlotValue::I64(10)), Ok(()));
     let mut store = ValueStore::new();
@@ -213,10 +213,10 @@ fn execute_do_with_unknown_contract_returns_error() -> proptest::test_runner::Te
             action: ActionId::new(99),
             input: SlotIdx::new(0),
         },
-        None,
-        None,
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
     );
-    let wf = make_workflow(vec![node], 4, &[0])?;
+    let wf = make_workflow(vec![node, finish_node(1, 1)], 4, &[0])?;
     let mut run = make_run(4, 2)?;
     let mut store = ValueStore::new();
     let mut cs = CollectStates::new();
@@ -273,10 +273,10 @@ fn execute_do_taint_violation_for_deterministic_pure_with_secret_input()
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        None,
-        None,
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
     );
-    let wf = make_workflow(vec![node], 4, &[0])?;
+    let wf = make_workflow(vec![node, finish_node(1, 1)], 4, &[0])?;
     let mut run = make_run(4, 2)?;
     proptest::prop_assert_eq!(
         run.write_slot_with_taint(SlotIdx::new(0), SlotValue::I64(1), Taint::Secret),
