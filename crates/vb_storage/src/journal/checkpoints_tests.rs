@@ -52,6 +52,36 @@ fn checkpoint_put_prunes_oldest_rows_and_keeps_newest_two_per_run()
 }
 
 #[test]
+fn replacing_either_retained_cut_keeps_both_distinct_sequences()
+-> crate::test_assertions::TestResult {
+    let (dir, journal) = temp_journal()?;
+    let run = RunId::new(59);
+    let (low, high) = (EventSeq::new(10), EventSeq::new(20));
+    journal.put_checkpoint(run, low, b"old")?;
+    journal.put_checkpoint(run, high, b"new")?;
+    journal.put_checkpoint(run, high, b"new")?;
+    assert_eq!(
+        journal.checkpoints(run)?,
+        vec![(low, b"old".to_vec()), (high, b"new".to_vec())]
+    );
+    journal.put_checkpoint(run, low, b"replaced")?;
+    assert_eq!(
+        journal.checkpoints(run)?,
+        vec![(low, b"replaced".to_vec()), (high, b"new".to_vec())]
+    );
+    journal.put_checkpoint(run, high, b"latest")?;
+    journal.put_checkpoint(run, low, b"replaced")?;
+    journal.put_checkpoint(run, EventSeq::new(9), b"too old")?;
+    drop(journal);
+    let reopened = FjallJournal::open(dir.path(), None)?;
+    assert_eq!(
+        reopened.checkpoints(run)?,
+        vec![(low, b"replaced".to_vec()), (high, b"latest".to_vec())]
+    );
+    Ok(())
+}
+
+#[test]
 fn checkpoint_out_of_order_put_still_keeps_newest_two_sequences()
 -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;

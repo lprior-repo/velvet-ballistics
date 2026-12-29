@@ -113,3 +113,7 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "checkpoint_recovery_controls.rs"]
+mod checkpoint_recovery_controls;
