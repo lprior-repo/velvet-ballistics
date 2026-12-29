@@ -119,11 +119,24 @@ impl ValidatedInventory {
         for finding in &findings {
             validate_validated_finding(finding)?;
         }
+        let risky_count = findings.len();
+        let repair_required_count = findings
+            .iter()
+            .filter(|finding| matches!(&finding.disposition, Disposition::RepairRequired(_)))
+            .count();
+        let accepted_exception_count = findings
+            .iter()
+            .filter(|finding| matches!(&finding.disposition, Disposition::AcceptedException(_)))
+            .count();
+        let safe_labeling_count = findings
+            .iter()
+            .filter(|finding| matches!(&finding.disposition, Disposition::SafeLabelingProven { .. }))
+            .count();
         Ok(Self {
-            risky_count: 0,
-            repair_required_count: 0,
-            accepted_exception_count: 0,
-            safe_labeling_count: 0,
+            risky_count,
+            repair_required_count,
+            accepted_exception_count,
+            safe_labeling_count,
             finding_ids: Vec::new(),
             findings,
             mutation_evidence,
@@ -145,5 +158,46 @@ impl ValidatedInventory {
             mutation_improvement_claim: None,
             policy_violation: Some((rule.to_owned(), field.to_owned())),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn report_counts_match_validated_findings() -> Result<(), Box<dyn std::error::Error>> {
+        let repair = ValidatedFinding::repair_required(
+            FindingSummary::new("fixture.rs", "1", LoopPatternKind::TableLoop, RiskReason::MissingCaseIdentity),
+            RepairMetadata::new("reviewer", "repair"),
+        );
+        let exception = ValidatedFinding::accepted_exception(
+            "fixture.rs",
+            "2",
+            ExceptionMetadata::new("documented", "fixture", "reviewer", "recheck")
+                .map_err(|error| format!("exception fixture: {error:?}"))?,
+        );
+        let safe = ValidatedFinding::safe_labeling(
+            "fixture.rs",
+            "3",
+            "behavior evidence",
+            vec!["case evidence".to_owned()],
+        )
+        .map_err(|error| format!("safe fixture: {error:?}"))?;
+        let inventory = ValidatedInventory::with_findings(
+            vec![repair, exception, safe],
+            MutationEvidence::NotProvided,
+            None,
+        )
+        .map_err(|error| format!("validated inventory: {error:?}"))?;
+        crate::try_assert_eq!(inventory.risky_count, 3)?;
+        crate::try_assert_eq!(inventory.repair_required_count, 1)?;
+        crate::try_assert_eq!(inventory.accepted_exception_count, 1)?;
+        crate::try_assert_eq!(inventory.safe_labeling_count, 1)?;
+        let report = render_inventory_report(inventory)
+            .map_err(|error| format!("rendered report: {error:?}"))?;
+        crate::try_assert_eq!(report.risky_count, 3)?;
+        crate::try_assert_eq!(report.findings.len(), 3)?;
+        Ok(())
     }
 }
