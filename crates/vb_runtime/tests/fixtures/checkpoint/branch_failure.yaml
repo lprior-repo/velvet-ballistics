@@ -1,0 +1,26 @@
+version: velvet-ballistics/v1
+name: checkpoint_branch_failure
+when: {manual: {}}
+inputs: {payload: {is: number, secret: true}}
+vars: {prompt: 'what now?', one: 1}
+steps:
+  - id: seed
+    set: {output: seed, value: '$input.payload + 1'}
+  - id: group
+    on_error: {handler: after}
+    together:
+      branches:
+        - label: first
+          steps:
+            - id: act
+              do: {action: '0', input: '$vars.one'}
+            - id: tail
+              set: {output: tail, value: '3'}
+        - label: second
+          steps:
+            - id: question
+              ask: {prompt: '$vars.prompt'}
+  - id: after
+    ask: {prompt: '$vars.prompt'}
+  - id: done
+    finish: {result: '$step.seed'}
