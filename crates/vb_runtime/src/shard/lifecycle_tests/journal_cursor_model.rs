@@ -43,30 +43,7 @@ fn row(run: RunId) -> RuntimeJournalEvent {
     }
 }
 
-/// The two rows of an admission and the inputs that go with them.
-fn admission(run: RunId) -> Check<([RuntimeJournalEvent; 2], RunInputsRecord)> {
-    let workflow = wait_workflow().ok_or("workflow")?;
-    let admission = crate::admission::RunAdmission::with_budget(
-        workflow.digest(),
-        run,
-        CapabilitySet::empty(),
-        vb_core::RuntimePolicy::Strict,
-        journal_bytes_budget(u64::MAX),
-    );
-    let artifact = admission.artifact_digest();
-    let inputs = RunInputsRecord::new(run, artifact, workflow.digest(), &workflow, Box::default())?;
-    let admission = admission
-        .with_input_digest(RunInputBinding::Digest(inputs.input_digest()))
-        .with_policy_pin(RunPolicyPin::Pinned(artifact));
-    let submitted = RuntimeJournalEvent::RunSubmitted {
-        run,
-        workflow: workflow.digest(),
-    };
-    Ok((
-        [submitted, RuntimeJournalEvent::RunAdmission { admission }],
-        inputs,
-    ))
-}
+include!("journal_cursor_admission.rs");
 
 fn shard(journal: &SharedRuntimeJournal, run: RunId) -> Check<Shard> {
     let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
@@ -308,5 +285,7 @@ fn journal_cursor_replays_every_tlc_path() -> Check {
         open(&db, RunId::new(run.replace(run.get() + 1)), "memory")
     };
     check_assert_eq!(replay(&rows, start, step)?, 3710);
+    let admitted = memory_after_admission(&rows)?;
+    check_assert_eq!(replay(&admitted, start, step)?, 19);
     Ok(())
 }
