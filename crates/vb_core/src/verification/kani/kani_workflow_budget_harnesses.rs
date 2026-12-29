@@ -250,27 +250,14 @@ fn kani_harness_fits_within_exact() {
 fn kani_harness_step_budget_consume() {
     let mut budget: StepBudget = kani::any();
     let before = budget.remaining();
+    // Arbitrary goes through new. Raw invalid states are covered by step_budget_transition.
+    assert!(before <= crate::limits::MAX_STEP_BUDGET);
     let result = budget.try_take();
-    match result {
-        Ok(true) => {
-            kani::assert(
-                budget.remaining() == before.saturating_sub(1),
-                "remaining decremented correctly",
-            );
-        }
-        Ok(false) => {
-            kani::assert(
-                before == 0,
-                "try_take returns false only when budget is exhausted",
-            );
-        }
-        Err(_) => {
-            kani::assert(
-                before > crate::limits::MAX_STEP_BUDGET,
-                "invariant violation: remaining exceeds hard ceiling",
-            );
-        }
-    }
-    kani::cover!(result.is_ok(), "try_take returns Ok");
-    kani::cover!(result.is_err(), "try_take returns Err");
+    assert!(matches!(result, Ok(granted) if granted == (before > 0)));
+    assert_eq!(budget.remaining(), before.saturating_sub(1));
+    kani::cover!(
+        matches!(result, Ok(true)),
+        "constructed budget grants a step"
+    );
+    kani::cover!(matches!(result, Ok(false)), "constructed budget is empty");
 }
