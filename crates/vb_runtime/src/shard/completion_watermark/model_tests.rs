@@ -78,3 +78,45 @@ fn completion_watermark_replays_every_tlc_edge() -> Check {
     assert_eq!(rows, 312);
     Ok(())
 }
+
+/// Reach every source through production calls, including both insertion orders
+/// for a full pending queue. Retry reconstructs only the committed prefix.
+#[test]
+fn completion_watermark_replays_retries_from_live_frontiers() -> Check {
+    let mut todo = vec![CompletionWatermark::new(RUN, 2, 1)];
+    let mut seen = Vec::new();
+    while let Some(state) = todo.pop() {
+        if seen.contains(&state) {
+            continue;
+        }
+        let from = show(&state);
+        let edges = include_str!("../../../tests/fixtures/completion_watermark.txt")
+            .lines()
+            .chain(include_str!("../../../tests/fixtures/completion_retry.txt").lines())
+            .filter(|row| row.split('|').next() == Some(from.as_str()));
+        let successors = edges
+            .map(|row| replay_live(&state, row))
+            .collect::<Check<Vec<_>>>()?;
+        assert_eq!(successors.len(), 9, "{from}");
+        todo.extend(successors);
+        seen.push(state);
+    }
+    assert_eq!(seen.len(), 51);
+    Ok(())
+}
+
+fn replay_live(state: &CompletionWatermark, row: &str) -> Check<CompletionWatermark> {
+    let [_, op, reply, after] = row.split('|').collect::<Vec<_>>()[..] else {
+        return Err(row.into());
+    };
+    let mut next = state.clone();
+    if op == "retry" {
+        next = CompletionWatermark::from_boundary(RUN, state.boundary(), 2, 1);
+        assert_eq!(reply, "Ok:");
+        assert_eq!((next.pending_len(), next.waiter_len()), (0, 0));
+    } else {
+        assert_eq!(serve(&mut next, op)?, reply, "{row}");
+    }
+    assert_eq!(show(&next), after, "{row}");
+    Ok(next)
+}
