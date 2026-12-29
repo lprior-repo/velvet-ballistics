@@ -6,6 +6,7 @@ use vb_core::{RunId, WorkflowDigest, WorkflowError};
 
 mod artifact;
 pub(crate) mod codes;
+mod equality;
 mod fault;
 pub mod key_decode;
 pub mod warnings;

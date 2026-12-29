@@ -40,7 +40,7 @@ impl ValueKind {
     }
 }
 
-#[derive(Debug, Error)]
+#[derive(Debug, Error, PartialEq, Eq)]
 pub enum OwnedRootBundleError {
     #[error("cap mismatch: checkpoint {checkpoint_cap} vs workflow {workflow_max_slots}")]
     CapMismatch {
