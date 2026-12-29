@@ -132,6 +132,7 @@ jq -Rse --arg file "$work/false_eq.rs" '
             any(.text[]?; .text | contains("__self_discr == __arg1_discr &&"))))' "$work/false_eq.log" >/dev/null
 printf 'Flux rejected false derived equality\n'
 prepare_mutants
+source scripts/flux-checkpoint.sh
 mutant "$budget" 'if requested > limit' 'if requested < limit' uncapped_budget
 mutant "$dim" '    requested <= available' '    requested < available' exact_capacity
 mutant "$timer" '    current == captured' '    current >= captured' stale_generation

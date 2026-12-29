@@ -14,7 +14,7 @@ fn checked_dimensions(frame: (usize, usize), plan: (u16, u16)) -> (out: Identity
             && frame.0 as u16 == plan.0 && frame.1 as u16 == plan.1),
         !(out is Matches) ==> out is Dimensions,
 {
-    image_identity::classify(3, true, true, true, frame, plan)
+    image_identity::classify(3, true, true, true, frame, (usize::from(plan.0), usize::from(plan.1)))
 }
 
 }

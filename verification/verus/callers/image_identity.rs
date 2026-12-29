@@ -14,7 +14,10 @@ mod support {
             checkpoint.artifact_digest == artifact_digest,
             checkpoint.frame.run_id == checkpoint.run_id,
             (checkpoint.frame.states.len(), checkpoint.frame.slots.len()),
-            (workflow.node_count(), workflow.slot_count()),
+            (
+                usize::from(workflow.node_count()),
+                usize::from(workflow.slot_count()),
+            ),
         ) {
             Identity::Version => Err(RunCheckpointV1Error::UnsupportedVersion),
             Identity::Workflow => Err(RunCheckpointV1Error::WorkflowIdentityMismatch),

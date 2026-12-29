@@ -14,7 +14,8 @@ TYPES = '''account::Reserve authorization::AuthorizationInput
     authorization::AuthorizationKind authorization::AuthorizationRefusal
     connection_policy::Room decision::DigestVerdict lifetime_kernel::Deadline
     move_kernel::Moved move_kernel::Side move_kernel::Target
-    ticket_kernel::AttemptVerdict ticket_kernel::Invocation'''.split()
+    ticket_kernel::AttemptVerdict ticket_kernel::Invocation
+    retry_guard::Position image_identity::Identity'''.split()
 CLONE_ONLY = ['parallel_capacity::Room', 'submission_policy::Requirement']
 METHODS = [('fmt::Debug', 'fmt'), ('cmp::PartialEq', 'eq'),
            ('cmp::Eq', 'assert_receiver_is_total_eq')]
@@ -61,6 +62,15 @@ def evidence(work, name, log):
     require(total == checked + trusted and ignored == 0 and checked == len(paths) == len(set(paths)),
             f'{name}: incomplete or duplicate evidence')
     signatures = {p.name[len(name):]: p.read_bytes() for p in (work / 'log').glob(f'{name}.*.fhir')}
+    # Reflected enums carry rustc-local DefIds and source coordinates. Compare
+    # all variant names, order and indices, omitting only those unstable IDs.
+    # Function contracts remain byte-for-byte identical across both passes.
+    for enum in ('.retry_guard-Position.fhir', '.image_identity-Identity.fhir'):
+        data = signatures.pop(enum).decode()
+        require('refinement: Reflected,' in data, f'{enum}: missing reflected enum')
+        data = re.sub(r'(?m)^            span: [^\n]+$', '            span: <source>', data)
+        data = re.sub(r'DefId\(0:\d+ ~ ' + name + r'\[[0-9a-f]+\]::', 'DefId(', data)
+        signatures[enum] = data.encode()
     return set(paths), trusted, signatures
 
 
@@ -71,7 +81,7 @@ def audit(work):
     require(remaining == 0 and strict == direct | DERIVED, 'expanded method inventory changed')
     require(specs and specs == expanded_specs, 'refinements changed across expansion')
     print(f'Flux checked {len(direct)} source functions and {len(DERIVED)} derive methods, '
-          f'{len(specs)} identical FHIR signatures')
+          f'{len(specs) - 2} identical FHIR signatures and two matching reflected enums')
 
 
 if __name__ == '__main__':

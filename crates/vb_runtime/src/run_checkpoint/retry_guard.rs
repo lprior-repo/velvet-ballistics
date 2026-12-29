@@ -5,6 +5,7 @@ use vstd::prelude::*;
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(flux, flux_rs::reflect)]
 pub(crate) enum Position {
     WrongStep,
     WrongCount,
@@ -17,6 +18,9 @@ pub(crate) enum Position {
     out is WrongCount <==> (pending && pc == retry && attempts != states),
     out is CheckAdmission <==> (pending && pc == retry && attempts == states),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(pending: bool, pc: u16, retry: u16, attempts: usize, states: usize)
+    -> Position[if pc != retry || !pending { Position::WrongStep }
+        else if states != attempts { Position::WrongCount } else { Position::CheckAdmission }]))]
 pub(crate) fn position(
     pending: bool,
     pc: u16,

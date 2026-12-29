@@ -5,6 +5,7 @@ use vstd::prelude::*;
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(flux, flux_rs::reflect)]
 pub(crate) enum Identity {
     Version,
     Workflow,
@@ -14,7 +15,7 @@ pub(crate) enum Identity {
     Matches,
 }
 
-/// Both pairs are (steps, slots). Widen the plan counts instead of narrowing
+/// Both pairs are (steps, slots). The caller widens the plan instead of narrowing
 /// an untrusted length, so a frame larger than u16::MAX cannot wrap to fit.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out is Version <==> version != 3,
@@ -26,13 +27,18 @@ pub(crate) enum Identity {
     out is Matches <==> (version == 3 && workflow && artifact && run
         && frame.0 == plan.0 && frame.1 == plan.1),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(version: u16, workflow: bool, artifact: bool, run: bool,
+       (usize[@steps], usize[@slots]), (usize[@nodes], usize[@values]))
+    -> Identity[if version != 3 { Identity::Version } else if workflow == false { Identity::Workflow }
+        else if !artifact { Identity::Artifact } else if !run { Identity::Run }
+        else if steps != nodes || slots != values { Identity::Dimensions } else { Identity::Matches }]))]
 pub(crate) fn classify(
     version: u16,
     workflow: bool,
     artifact: bool,
     run: bool,
     frame: (usize, usize),
-    plan: (u16, u16),
+    plan: (usize, usize),
 ) -> Identity {
     if version != 3 {
         Identity::Version
@@ -42,7 +48,7 @@ pub(crate) fn classify(
         Identity::Artifact
     } else if !run {
         Identity::Run
-    } else if frame.0 != usize::from(plan.0) || frame.1 != usize::from(plan.1) {
+    } else if frame.0 != plan.0 || frame.1 != plan.1 {
         Identity::Dimensions
     } else {
         Identity::Matches

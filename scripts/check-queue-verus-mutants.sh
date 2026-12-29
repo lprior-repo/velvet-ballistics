@@ -710,7 +710,7 @@ kernel_mutant admission_owner vb_runtime/src/run_checkpoint/admission_owner.rs \
 kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
     'else if !workflow {' 'else if !workflow && artifact {' 'artifact error masks workflow mismatch'
 kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
-    'frame.1 != usize::from(plan.1)' 'frame.1 as u16 != plan.1' 'oversized slot count wraps to fit'
+    'frame.1 != plan.1 {' 'usize::from(frame.1 as u16) != plan.1 {' 'oversized slot count wraps to fit'
 kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
     'if !pending || pc != retry {' 'if !pending && pc != retry {' 'single retry step mismatch admitted'
 kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
