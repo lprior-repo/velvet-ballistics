@@ -58,7 +58,10 @@ fn replay_journal(
 ) -> ExitCode {
     let mut tracker = vb_storage::recovery::ActionReplayTracker::new();
     match vb_storage::recovery::recover_run_for_plan(journal, rid, &mut tracker) {
-        Ok(events) => write_replay_success(run_id, &events, output),
+        Ok(events) => {
+            let events = vb_storage::recovery::current_attempt_events(&events);
+            write_replay_success(run_id, &events, output)
+        }
         Err(error) => write_replay_error(run_id, &error, output),
     }
 }

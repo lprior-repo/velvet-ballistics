@@ -24,6 +24,7 @@ pub(crate) fn cmd_inspect(run_id: &str, db: &std::path::Path, output: OutputForm
 
     match journal.events_for_run(rid) {
         Ok(events) => {
+            let events = vb_storage::recovery::current_attempt_events(&events);
             if events.is_empty() {
                 if output != OutputFormat::Text {
                     json_error(
