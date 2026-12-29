@@ -386,6 +386,30 @@ PROPERTIES
     EventuallyReserved
 CFG
 
+check_model TerminalRollback 12 8 vb_runtime/tests/fixtures/terminal_rollback.tsv <<'CFG'
+INIT Init
+NEXT Next
+INVARIANT Rollback
+INVARIANT Emit
+CFG
+check_model TerminalCheckpointBatch 75 60 vb_storage/tests/fixtures/terminal_checkpoint_batch.txt <<'CFG'
+INIT Init
+NEXT Next
+INVARIANT Atomic
+CFG
+check_model CarrierLoan 53 36 vb_storage/tests/fixtures/carrier_loan.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Bounded FailClosed SingleUse
+PROPERTY Progress
+CFG
+check_model ActionQueue 10361 3044 <<'CFG'
+SPECIFICATION Spec
+CONSTANTS
+    Capacities = {1, 2, 5}
+    Tickets = 9
+INVARIANTS NoSilentLoss Fifo Safety
+PROPERTIES ExactReplies QueueDrains
+CFG
 check_model ActionRace 46 40 workspace_tests/tests/fixtures/action_race.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS Fifo
@@ -1131,6 +1155,12 @@ check_model ReplayImage 335 228 vb_storage/tests/fixtures/replay_image.txt <<'CF
 SPECIFICATION Spec
 INVARIANTS NoReadmission RoundTrip FailClosed
 CFG
+check_mutant TerminalRollback Rollback 'refusal fails to restore the prior marker' "s/marker' = prior/marker' = FALSE/"
+check_mutant TerminalCheckpointBatch Atomic 'terminal commit retains stale checkpoint' "s/IF appended' .* THEN FALSE ELSE retained/retained/"
+check_mutant CarrierLoan FailClosed 'abandoned loan remains open' "s/open' = FALSE/open' = TRUE/"
+check_mutant ActionQueue Fifo 'successful enqueue loses its ticket number' "s/Append(items, accepted')/Append(items, accepted)/"
+check_mutant ActionRace Fifo 'late completion enters the queue' 's/stale == .*/stale == FALSE/'
+check_mutant ActionRace Fifo 'queued cancel retires before tick' 's/owner # "Pending"/first = "Cancel"/'
 check_mutant ReplayImage RoundTrip 'reject exact step budget' '/^Fits/s/<= 3/< 3/'
 check_mutant ReplayImage RoundTrip 'drop pending work on restore' '/held.*IF Fits/s/THEN kind/THEN "Idle"/'
 check_mutant ReplayImage FailClosed 'accept extra executed step' '/^Fits/s/<= 3/<= 4/'

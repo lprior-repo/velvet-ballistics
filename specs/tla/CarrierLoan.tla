@@ -22,7 +22,7 @@ Abandon == /\ phase = "Loaned" /\ available' = available /\ phase' = "Spent"
            /\ open' = FALSE /\ result' = "Dropped"
            /\ UNCHANGED <<a,w,bytes,work>>
 Probe == /\ phase = "Spent" /\ phase' = "Done"
-         /\ PrintT("Loan|" \o ToString(a) \o "|" \o ToString(w) \o "|" \o result
+         /\ PrintT("VBROW:Loan|" \o ToString(a) \o "|" \o ToString(w) \o "|" \o result
                    \o "|" \o ToString(bytes) \o "|" \o ToString(work)
                    \o (IF open THEN "|Open" ELSE "|Closed") \o (IF available THEN "|Loan" ELSE "|NoLoan"))
          /\ UNCHANGED <<a,w,result,bytes,work,open,available>>

@@ -18,5 +18,5 @@ Next == Admit \/ Publish \/ Refuse \/ (Done /\ UNCHANGED vars)
 Rollback == /\ marker = (prior /\ phase \in {"queued", "refused"})
             /\ ticket = (phase = "accepted")
 Bit(b) == IF b THEN "1" ELSE "0"
-Emit == ~Done \/ PrintT(Bit(prior) \o "|" \o phase \o "|" \o Bit(marker) \o "|" \o Bit(ticket))
+Emit == ~Done \/ PrintT("VBROW:" \o Bit(prior) \o "|" \o phase \o "|" \o Bit(marker) \o "|" \o Bit(ticket))
 ====
