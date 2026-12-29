@@ -1,30 +1,26 @@
 use crate::TestSetupError;
+use vb_storage::journal::{TemporaryJournal, TemporaryJournalError};
 
-pub struct TempKeyspace {
-    database: fjall::Database,
-    temp_dir: tempfile::TempDir,
-}
+pub struct TempKeyspace(TemporaryJournal);
 
 impl TempKeyspace {
     pub fn open() -> Result<Self, TestSetupError> {
-        let temp_dir = tempfile::tempdir().map_err(|e| {
-            TestSetupError::TempDirError(format!("failed to create temp dir: {}", e))
-        })?;
-        let database = fjall::Database::builder(temp_dir.path())
-            .open()
-            .map_err(|e| {
-                TestSetupError::FjallOpenError(format!("failed to open database: {}", e))
-            })?;
-
-        Ok(Self { database, temp_dir })
+        TemporaryJournal::open()
+            .map(Self)
+            .map_err(|error| match error {
+                TemporaryJournalError::Directory(_) => {
+                    TestSetupError::TempDirError(error.to_string())
+                }
+                TemporaryJournalError::Open(_) => TestSetupError::FjallOpenError(error.to_string()),
+            })
     }
 
     pub fn path(&self) -> &std::path::Path {
-        self.temp_dir.path()
+        self.0.path()
     }
 
     pub fn database(&self) -> &fjall::Database {
-        &self.database
+        self.0.database()
     }
 }
 

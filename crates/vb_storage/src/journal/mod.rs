@@ -43,3 +43,36 @@ pub use self::readonly::ReadOnlyJournal;
 
 #[cfg(test)]
 pub(crate) mod write_fence;
+
+#[cfg(feature = "test-util")]
+#[derive(Debug, thiserror::Error)]
+pub enum TemporaryJournalError {
+    #[error("failed to create temp dir: {0}")]
+    Directory(#[from] std::io::Error),
+    #[error("failed to open database: {0}")]
+    Open(#[from] crate::error::JournalError),
+}
+
+/// Raw fixtures are restricted to a fresh temporary journal, never a caller's store.
+#[cfg(feature = "test-util")]
+pub struct TemporaryJournal {
+    journal: FjallJournal,
+    directory: tempfile::TempDir,
+}
+
+#[cfg(feature = "test-util")]
+impl TemporaryJournal {
+    pub fn open() -> Result<Self, TemporaryJournalError> {
+        let directory = tempfile::tempdir()?;
+        let journal = FjallJournal::open(directory.path(), None)?;
+        Ok(Self { journal, directory })
+    }
+
+    pub fn path(&self) -> &std::path::Path {
+        self.directory.path()
+    }
+
+    pub fn database(&self) -> &fjall::Database {
+        &self.journal.database
+    }
+}
