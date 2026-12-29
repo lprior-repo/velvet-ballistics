@@ -11,6 +11,26 @@ impl Shard {
             ROWS_PER_UNIT, TRAILER_ROWS, tick_row_limit, units_within,
         };
         let capacity = evidence.capacity();
+        self.require_tick_capacity(capacity)?;
+        // An unreadable room is treated as unknown; the batch append then reports the real error.
+        let room = self
+            .journal
+            .batch_room()
+            .ok()
+            .flatten()
+            .unwrap_or(usize::MAX);
+        let limit = tick_row_limit(capacity, room, TRAILER_ROWS);
+        evidence.limit_tick_rows(limit);
+        let units = units_within(limit, ROWS_PER_UNIT);
+        Ok(u64::try_from(units).map_or(step_budget_per_tick, |units| {
+            step_budget_per_tick.min(units)
+        }))
+    }
+
+    fn require_tick_capacity(&self, capacity: usize) -> RuntimeEngineResult<()> {
+        use crate::engine::drive::loop_step::tick_rows::{
+            ROWS_PER_UNIT, TRAILER_ROWS, tick_row_limit,
+        };
         let journal_capacity = self.journal.batch_capacity().unwrap_or(usize::MAX);
         let static_limit = tick_row_limit(capacity, journal_capacity, TRAILER_ROWS);
         if static_limit < ROWS_PER_UNIT {
@@ -24,14 +44,7 @@ impl Shard {
                 },
             ));
         }
-        // An unreadable room is treated as unknown; the batch append then reports the real error.
-        let room = self.journal.batch_room().ok().flatten().unwrap_or(usize::MAX);
-        let limit = tick_row_limit(capacity, room, TRAILER_ROWS);
-        evidence.limit_tick_rows(limit);
-        let units = units_within(limit, ROWS_PER_UNIT);
-        Ok(u64::try_from(units).map_or(step_budget_per_tick, |units| {
-            step_budget_per_tick.min(units)
-        }))
+        Ok(())
     }
 
     fn drive_state(
@@ -42,13 +55,7 @@ impl Shard {
         evidence: &mut EvidenceCollector,
     ) -> RuntimeEngineResult<RuntimeSignal> {
         let step_budget_per_tick = self.cap_tick_rows(evidence, step_budget_per_tick)?;
-        if let Some(ticket) = self.pending_action_get(run)
-            && evidence.is_empty()
-            && state.frame.pc() == ticket.step
-            && ticket.run == state.frame.run_id()
-            && crate::shard::helpers::validate_action_completion(state, ticket).is_ok()
-            && self.require_current_fencing_token(ticket).is_ok()
-        {
+        if let Some(ticket) = self.matching_pending_action(run, state, evidence) {
             let _budget = Self::transition_tick_budget(state, step_budget_per_tick)?;
             let signal = RuntimeSignal::AwaitingAction(ticket);
             Self::check_drive_signal_budgets(state, self.open_gate_count(run), &signal)?;
@@ -62,6 +69,21 @@ impl Shard {
         )?;
         self.check_issued_actions(state, &signal)?;
         Ok(signal)
+    }
+
+    fn matching_pending_action(
+        &self,
+        run: RunId,
+        state: &RunState,
+        evidence: &EvidenceCollector,
+    ) -> Option<ActionTicket> {
+        let ticket = self.pending_action_get(run)?;
+        (evidence.is_empty()
+            && state.frame.pc() == ticket.step
+            && ticket.run == state.frame.run_id()
+            && crate::shard::helpers::validate_action_completion(state, ticket).is_ok()
+            && self.require_current_fencing_token(ticket).is_ok())
+        .then_some(ticket)
     }
 
     fn drive_state_with_manual_gates(
@@ -151,15 +173,7 @@ impl Shard {
             }
             Ok(RuntimeSignal::Finished(_)) => self.apply_terminal_finished(run, state, evidence),
             Ok(RuntimeSignal::AwaitingAction(ticket)) => {
-                match self.keep_duplicate_action(run, state, ticket, evidence)? {
-                    None => Ok(()),
-                    Some(state)
-                        if self.refuses_call(&state, ticket) =>
-                    {
-                        self.apply_terminal_failed(run, state, evidence)
-                    }
-                    Some(state) => self.apply_awaiting_action(run, state, ticket, evidence),
-                }
+                self.apply_drive_action(run, state, ticket, evidence)
             }
             Ok(RuntimeSignal::AwaitingWait) => {
                 self.apply_awaiting_timer(run, state, PendingTimerKind::Wait, evidence)
@@ -171,6 +185,22 @@ impl Shard {
                 self.apply_terminal_failed(run, state, evidence)
             }
             Err(_) => self.apply_terminal_failed(run, state, evidence),
+        }
+    }
+
+    fn apply_drive_action(
+        &mut self,
+        run: RunId,
+        state: RunState,
+        ticket: ActionTicket,
+        evidence: &mut EvidenceCollector,
+    ) -> Result<(), DriveApplyFailure> {
+        match self.keep_duplicate_action(run, state, ticket, evidence)? {
+            None => Ok(()),
+            Some(state) if self.refuses_call(&state, ticket) => {
+                self.apply_terminal_failed(run, state, evidence)
+            }
+            Some(state) => self.apply_awaiting_action(run, state, ticket, evidence),
         }
     }
 
