@@ -133,7 +133,9 @@ fn open(server: &mut Server) -> Check {
         if refuse.load(Ordering::SeqCst) && !resumed {
             return Err(RuntimeError::JournalFull { capacity: 0 });
         }
-        let ends = events.iter().any(|event| matches!(event, RuntimeJournalEvent::RunFinished { .. }));
+        let ends = events
+            .iter()
+            .any(|event| matches!(event, RuntimeJournalEvent::RunFinished { .. }));
         if half.load(Ordering::SeqCst) && ends {
             return Err(RuntimeError::JournalFull { capacity: 0 });
         }
@@ -187,17 +189,17 @@ fn seed(kind: &str, cut: bool) -> Check<Seed> {
             CapabilitySet::empty(),
             Box::from([contract()]),
         )?;
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         let ticket = runtime
             .lookup_pending_action_ticket(RUN, 1)
             .ok_or("no ticket")?;
         runtime.fail_action(ticket, ActionFailureCode::Rejected.into())?;
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         Ok(())
     })?;
     let mut rows = db.events_for_run_full(RUN)?;
     let at = rows.iter().position(started).ok_or("handler start")?;
-    assert!(matches!(
+    check_condition!(matches!(
         rows.get(at - 1),
         Some(J::ActionFailedEvent { .. })
     ));
@@ -237,7 +239,7 @@ fn drive(server: &mut Server, refused: bool) -> Check<&'static str> {
     if recovers {
         runtime.recover_and_resume(RUN)?;
     } else {
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         runtime.resume_run(RUN)?;
     }
     server.refuse.store(refused, Ordering::SeqCst);
@@ -289,10 +291,10 @@ fn settle(server: &mut Server) -> Check<&'static str> {
     let runtime = server.runtime.as_mut().ok_or("runtime")?;
     let settled = with_test_time(server.clock.0, Some(server.clock.1), || runtime.tick_all());
     if server.half.load(Ordering::SeqCst) {
-        assert!(matches!(settled, Err(RuntimeError::JournalFull { .. })));
+        check_condition!(matches!(settled, Err(RuntimeError::JournalFull { .. })));
         return Ok("Half");
     }
-    assert_eq!(settled, Ok(true));
+    check_assert_eq!(settled, Ok(true));
     Ok("Ok")
 }
 
@@ -307,7 +309,7 @@ fn held(server: &Server) -> Check<bool> {
     if let (Some(entry), Some(db)) = (entry, &server.db) {
         let rows = db.events_for_run_full(RUN)?;
         let row = rows.last().ok_or("no rows")?.seq().get();
-        assert_eq!(entry.generation, row + 1, "a timer counts from its row");
+        check_assert_eq!(entry.generation, row + 1, "a timer counts from its row");
     }
     let ask = runtime.current_pending_ask_ticket(RUN);
     // Whatever happened to the server, it is still the ticket and the question that
@@ -318,11 +320,11 @@ fn held(server: &Server) -> Check<bool> {
             J::ActionScheduledTicket { ticket, .. } => Some(*ticket),
             _ => None,
         });
-        assert_eq!(Some(ticket), stored);
-        assert_eq!(ticket, *server.handed.ticket.get_or_init(|| ticket));
+        check_assert_eq!(Some(ticket), stored);
+        check_assert_eq!(ticket, *server.handed.ticket.get_or_init(|| ticket));
     }
     if let Some(ask) = ask {
-        assert_eq!(ask, *server.handed.ask.get_or_init(|| ask));
+        check_assert_eq!(ask, *server.handed.ask.get_or_init(|| ask));
     }
     let seen = (ticket.is_some(), timer, ask.is_some());
     let own = match server.kind.as_str() {
@@ -402,7 +404,7 @@ fn step(server: &mut Server, op: &str) -> Check<String> {
             "poke" => {
                 let runtime = server.runtime.as_mut().ok_or("runtime")?;
                 runtime.resume_run(RUN)?;
-                assert_eq!(runtime.tick_all(), Ok(true));
+                check_assert_eq!(runtime.tick_all(), Ok(true));
                 Ok("Ok")
             }
             "crash" => {
@@ -441,6 +443,6 @@ fn handler_schedule_replays_every_tlc_path() -> Check {
             Ok((Some(server), seen))
         },
     )?;
-    assert_eq!(walked, 424);
+    check_assert_eq!(walked, 424);
     Ok(())
 }

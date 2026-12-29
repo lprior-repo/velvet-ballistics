@@ -27,7 +27,7 @@ impl Offer {
         let run = self.ticket.run;
         let live = runtime.lookup_pending_action_ticket(run, 0);
         if let Some(ticket) = live {
-            assert!(
+            check_condition!(
                 ticket == self.ticket || Some(ticket) == self.prior,
                 "{ticket:?}"
             );
@@ -35,7 +35,7 @@ impl Offer {
         let events = db.events_for_run_full(run)?;
         let durable = self.durable(&events);
         let orphan = action == "ImportFailureOnly" || action == "Block";
-        assert_eq!(
+        check_assert_eq!(
             events.len(),
             self.before.len()
                 + if durable {
@@ -70,31 +70,46 @@ fn dispatch_cut(attempt: u16, cut: &'static str) -> Case<Vec<String>> {
             return inner.append_sequenced_batch(events, seq);
         }
         let start = usize::from(attempt > 1);
-        assert!(
-            matches!(&events[start..], [
+        if !matches!(&events[start..], [
             RuntimeJournalEvent::StepStarted { run: owner, step: StepIdx::ZERO, attempt: 1 },
             RuntimeJournalEvent::ActionScheduledTicket { .. }
-        ] if *owner == run),
-            "{events:?}"
-        );
-        assert_eq!(
-            (ticket.run, ticket.step, ticket.action),
-            (run, StepIdx::ZERO, ACTION)
-        );
+        ] if *owner == run)
+        {
+            return Err(RuntimeError::Recovery {
+                error: format!("unexpected dispatch batch: {events:?}"),
+            });
+        }
+        if (ticket.run, ticket.step, ticket.action) != (run, StepIdx::ZERO, ACTION) {
+            return Err(RuntimeError::Recovery {
+                error: format!("wrong dispatch ticket: {ticket:?}"),
+            });
+        }
         let store = inner
             .storage_journal()
             .ok_or(RuntimeError::RecoveryNotAvailable)?;
         let before = store.events_for_run_full(run)?;
-        assert_eq!(usize::try_from(seq.get()).ok(), Some(before.len()));
+        if usize::try_from(seq.get()).ok() != Some(before.len()) {
+            return Err(RuntimeError::Recovery {
+                error: format!("sequence {seq:?} after {} rows", before.len()),
+            });
+        }
         let prior = if attempt > 1 {
-            assert!(matches!(events[0], RuntimeJournalEvent::ActionFailed {
+            if !matches!(events[0], RuntimeJournalEvent::ActionFailed {
                 run: owner, step: StepIdx::ZERO, action: ACTION, attempt: n
-            } if owner == run && n == attempt - 1));
+            } if owner == run && n == attempt - 1)
+            {
+                return Err(RuntimeError::Recovery {
+                    error: format!("wrong failure before retry: {events:?}"),
+                });
+            }
             let Some(J::ActionScheduledTicket { ticket: old, .. }) = before.last() else {
                 return Err(RuntimeError::InvalidActionCompletion);
             };
-            assert_eq!(old.attempt, attempt - 1);
-            assert!(ticket.fencing_token > old.fencing_token);
+            if old.attempt != attempt - 1 || ticket.fencing_token <= old.fencing_token {
+                return Err(RuntimeError::Recovery {
+                    error: format!("invalid retry: {old:?} -> {ticket:?}"),
+                });
+            }
             Some(*old)
         } else {
             None
@@ -115,8 +130,13 @@ fn dispatch_cut(attempt: u16, cut: &'static str) -> Case<Vec<String>> {
         let (owner, pending, queued) = crate::shard::impl_::SCHEDULE_OFFER
             .take()
             .ok_or(RuntimeError::InvalidActionCompletion)?;
-        assert_eq!(owner, run);
-        assert_eq!(pending, prior);
+        if owner != run || pending != prior {
+            return Err(RuntimeError::Recovery {
+                error: format!(
+                    "offer owner {owner:?}, pending {pending:?}, expected {run:?}, {prior:?}"
+                ),
+            });
+        }
         let observe = |phase, action: &str| -> crate::RuntimeResult<String> {
             let durable = offer.durable(&store.events_for_run_full(run)?);
             Ok(format!(
@@ -130,23 +150,26 @@ fn dispatch_cut(attempt: u16, cut: &'static str) -> Case<Vec<String>> {
             inner.append_sequenced_batch(events, seq)?;
             rows.push(observe(2, "Sync")?);
         }
-        assert!(
-            capture
-                .lock()
-                .map_err(|_| fault())?
-                .replace((offer, rows))
-                .is_none()
-        );
+        if capture
+            .lock()
+            .map_err(|_| fault())?
+            .replace((offer, rows))
+            .is_some()
+        {
+            return Err(RuntimeError::Recovery {
+                error: "duplicate dispatch capture".into(),
+            });
+        }
         if cut == "Ack" { Ok(()) } else { Err(fault()) }
     });
     let mut runtime = open_runtime(port)?;
     submit(&db, &runtime, run)?;
     for ordinal in 1..attempt {
-        assert!(runtime.tick_all()?);
+        check_condition!(runtime.tick_all()?);
         let old = runtime
             .lookup_pending_action_ticket(run, 0)
             .ok_or("missing earlier attempt")?;
-        assert_eq!(old.attempt, ordinal);
+        check_assert_eq!(old.attempt, ordinal);
         runtime.fail_action(old, ActionFailureCode::Timeout.into())?;
     }
     crate::shard::impl_::SCHEDULE_OFFER.set(None);
@@ -194,7 +217,7 @@ fn dispatch_cut(attempt: u16, cut: &'static str) -> Case<Vec<String>> {
         Ok(()) => {
             rows.push(offer.observe(5, "Enqueue", &runtime, &db)?);
             let stored = offer.durable(&db.events_for_run_full(run)?);
-            assert!(runtime.tick_all()?);
+            check_condition!(runtime.tick_all()?);
             rows.push(offer.observe(
                 6,
                 if stored || offer.prior.is_some() {
@@ -225,6 +248,6 @@ fn journal_before_dispatch_replays_commit_cuts() -> Case {
         }
     }
     let expected = include_str!("../../tests/fixtures/dispatch_cuts.txt");
-    assert_eq!(actual, expected.lines().collect::<Vec<_>>());
+    check_assert_eq!(actual, expected.lines().collect::<Vec<_>>());
     Ok(())
 }
