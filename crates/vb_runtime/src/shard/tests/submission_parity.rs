@@ -129,6 +129,14 @@ fn nop_then_do() -> Result<vb_core::workflow::CompiledWorkflow, Box<dyn Error>> 
             input: SlotIdx::ZERO,
         },
         Some(SlotIdx::ZERO),
+        Some(vb_core::ids::StepIdx::new(2)),
+    );
+    let finish = node(
+        vb_core::ids::StepIdx::new(2),
+        super::CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
         None,
     );
     let parts = super::WorkflowParts {
@@ -136,7 +144,7 @@ fn nop_then_do() -> Result<vb_core::workflow::CompiledWorkflow, Box<dyn Error>> 
         source_metadata: None,
         name: Box::from("nop_then_do"),
         digest: vb_core::ids::WorkflowDigest::from_bytes([2; 32]),
-        nodes: Box::from([nop_node, do_node]),
+        nodes: Box::from([nop_node, do_node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),

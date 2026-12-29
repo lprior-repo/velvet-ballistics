@@ -112,6 +112,8 @@ fn cancelled_run_releases_frame_to_dimension_pool() -> proptest::test_runner::Te
     let mut shard = Shard::new(config)?;
     let workflow = workflow_fixture(suspended_workflow(), "suspended_workflow")
         .map_err(proptest::test_runner::TestCaseError::fail)?;
+    let shape = (workflow.node_count(), workflow.slot_count());
+    proptest::prop_assert_eq!(shape, (2, 1));
     let run = super::RunId::new(11);
 
     proptest::prop_assert_eq!(
@@ -126,7 +128,7 @@ fn cancelled_run_releases_frame_to_dimension_pool() -> proptest::test_runner::Te
     );
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(
-        shard.frame_pools.get(&(1, 1)).map(FramePool::available),
+        shard.frame_pools.get(&shape).map(FramePool::available),
         Some(3)
     );
 
@@ -136,7 +138,7 @@ fn cancelled_run_releases_frame_to_dimension_pool() -> proptest::test_runner::Te
     );
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(
-        shard.frame_pools.get(&(1, 1)).map(FramePool::available),
+        shard.frame_pools.get(&shape).map(FramePool::available),
         Some(4)
     );
     Ok(())
