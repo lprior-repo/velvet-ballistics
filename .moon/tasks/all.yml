@@ -518,7 +518,7 @@ tasks:
         check-checkpoint-worker-model check-command-drain check-compile-publication-model
         check-dropped-command check-fencing-restore-model check-ipc-reporter-queue
         check-journal-attempt-slots check-owned-continuation check-pristine-resume-model
-        check-recovery-fold-model check-retry-retention check-scalar-rewind
+        check-recovery-fold-model check-retry-retention check-rolling-checkpoint-worker check-scalar-rewind
         check-server-exit check-shutdown-poll check-startup-expiration
         check-value-failure check-writer-boundary test-startup-retry-tail
         test-vb166-fairness
@@ -541,6 +541,7 @@ tasks:
       - 'crates/**/*.rs'
       - 'crates/**/fixtures/**/*'
       - 'crates/velvet_ballistics/src/compile/CompilePublication.rows'
+      - 'crates/vb_runtime/src/runtime_tests/rolling_worker.rows'
       - 'Cargo.lock'
     options:
       cache: false
