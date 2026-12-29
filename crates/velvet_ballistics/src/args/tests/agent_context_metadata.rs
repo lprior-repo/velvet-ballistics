@@ -29,16 +29,38 @@ fn answer_metadata_matches_current_slot_route_and_rejects_legacy_flags() -> Test
     check_assert_eq!(flags.get("--step"), None);
     check_assert_eq!(flags.get("--value-file"), None);
     check_assert_eq!(flags.pointer("/--db/required"), Some(&json!(true)));
-    check_assert_eq!(
-        flags.get("--emit"),
-        Some(&json!({
-            "type": "enum",
-            "values": ["text", "yaml", "postcard"],
-            "default": "text"
-        }))
-    );
+    // The bounded command schema encodes output choices as a pipe-separated string.
+    check_assert_eq!(flags.get("--emit"), Some(&json!("text|yaml|postcard")));
+    assert_answer_emit_routes()?;
     assert_legacy_parser_flags_are_rejected()?;
     assert_slot_parser_route()?;
+    Ok(())
+}
+
+fn assert_answer_emit_routes() -> TestResult {
+    for (name, expected) in [
+        ("text", OutputFormat::Text),
+        ("yaml", OutputFormat::Yaml),
+        ("postcard", OutputFormat::Postcard),
+    ] {
+        let Ok(Command::Answer { output, .. }) = parsed(&[
+            "answer",
+            "17",
+            "--slot",
+            "2",
+            "--boundary-seq",
+            "123",
+            "--value",
+            "answer.bin",
+            "--db",
+            "state",
+            "--emit",
+            name,
+        ]) else {
+            return Err("expected answer command".into());
+        };
+        check_assert_eq!(output, expected);
+    }
     Ok(())
 }
 
