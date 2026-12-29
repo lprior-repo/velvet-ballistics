@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 use super::origin_kernel::{self, Prefix, PrefixRow};
+use super::recovery_accounting_clock;
 use crate::recovery::readers::{RowReader, read};
 use crate::{RuntimeError, RuntimeResult};
 use serde::{Deserialize, Serialize};
@@ -133,11 +134,9 @@ pub(crate) fn resolve_run_started_millis(
     recovered: Option<u64>,
 ) -> RuntimeResult<Option<u64>> {
     let budgeted = admission.is_some_and(|admission| admission.budget().is_some());
-    match (recovered, budgeted) {
-        (Some(started), _) => Ok(Some(started)),
-        (None, true) => Err(RuntimeError::RecoveryCannotResume {
+    recovery_accounting_clock::resolve(recovered, budgeted).map_err(|()| {
+        RuntimeError::RecoveryCannotResume {
             reason: String::from("budget_origin_missing"),
-        }),
-        (None, false) => Ok(None),
-    }
+        }
+    })
 }
