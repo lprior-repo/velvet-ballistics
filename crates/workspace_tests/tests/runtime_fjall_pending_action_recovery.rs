@@ -2216,20 +2216,33 @@ fn pending_output_replays_tlc_recovery() -> Result<(), Box<dyn std::error::Error
     Ok(())
 }
 
+enum PendingOutcome {
+    ReadOnly,
+    Resume,
+    Refused(&'static str),
+}
+
 fn replay_pending_output(corrupt: bool) -> Result<(), Box<dyn std::error::Error>> {
-    check_pending_schedule(corrupt, false, corrupt.then_some("pending_actions"))
+    // PendingOutput.Recover skips successful installation at the cold cut.
+    let expected = if corrupt {
+        PendingOutcome::Refused("pending_actions")
+    } else {
+        PendingOutcome::ReadOnly
+    };
+    check_pending_schedule(corrupt, false, expected)
 }
 
 #[test]
 fn pending_action_abi_mismatch_precedes_wrong_output() -> Result<(), Box<dyn std::error::Error>> {
+    use PendingOutcome::{Refused, Resume};
     let cases = [
-        (false, false, None),
-        (true, false, Some("pending_actions")),
-        (false, true, Some("action_abi_digest_mismatch")),
-        (true, true, Some("action_abi_digest_mismatch")),
+        (false, false, Resume),
+        (true, false, Refused("pending_actions")),
+        (false, true, Refused("action_abi_digest_mismatch")),
+        (true, true, Refused("action_abi_digest_mismatch")),
     ];
-    for (wrong_output, wrong_abi, refusal) in cases {
-        check_pending_schedule(wrong_output, wrong_abi, refusal)?;
+    for (wrong_output, wrong_abi, expected) in cases {
+        check_pending_schedule(wrong_output, wrong_abi, expected)?;
     }
     Ok(())
 }
@@ -2237,7 +2250,7 @@ fn pending_action_abi_mismatch_precedes_wrong_output() -> Result<(), Box<dyn std
 fn check_pending_schedule(
     wrong_output: bool,
     wrong_abi: bool,
-    refusal: Option<&str>,
+    expected: PendingOutcome,
 ) -> Result<(), Box<dyn std::error::Error>> {
     use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
     let run = RunId::new(7_715);
@@ -2299,7 +2312,7 @@ fn check_pending_schedule(
         Ok(())
     };
     let product = runtime.recover_product(run);
-    if let Some(reason) = refusal {
+    if let PendingOutcome::Refused(reason) = expected {
         let refusal = RuntimeError::RecoveryCannotResume {
             reason: reason.into(),
         };
@@ -2312,6 +2325,9 @@ fn check_pending_schedule(
         };
         try_assert_eq!(live.pending_action_ticket(), Some(ticket))?;
         unchanged()?;
+        if matches!(expected, PendingOutcome::ReadOnly) {
+            return Ok(());
+        }
         runtime.recover_and_resume(run)?;
         try_assert_eq!(journal.events_for_run_full(run)?, before)?;
         let mut runtime = runtime;
