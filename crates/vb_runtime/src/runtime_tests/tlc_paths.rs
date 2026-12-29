@@ -20,22 +20,20 @@ pub(crate) fn replay<S>(
         let (path, seen) = row.split_once('|').ok_or("row without observation")?;
         model.entry(path).or_default().insert(seen);
     }
-    let paths: Vec<&str> = model.keys().copied().collect();
-    let mut walked = 0;
+    let mut paths = model.keys().copied().peekable();
+    let mut walked = 0usize;
     let mut wrong = BTreeSet::new();
-    for (index, path) in paths.iter().enumerate() {
+    while let Some(path) = paths.next() {
         // A comma sorts before every other character used, so a longer path that
         // starts with this one comes next.
-        let longer = paths
-            .get(index + 1)
-            .and_then(|next| next.strip_prefix(path));
+        let longer = paths.peek().and_then(|next| next.strip_prefix(path));
         if longer.is_some_and(|rest| rest.starts_with(',')) {
             continue;
         }
         if let Err(error) = walk(path, &model, start()?, &step) {
             wrong.insert(error.to_string());
         }
-        walked += 1;
+        walked = walked.checked_add(1).ok_or("path count overflow")?;
     }
     if wrong.is_empty() {
         return Ok(walked);
