@@ -1944,6 +1944,16 @@ verus_registry:
     verus: verification/verus/query_bounds.rs
     production: crates/vb_runtime/src/queries/query_bounds.rs
 
+  - id: PO-VERUS-194
+    description: "An image is due only at a pause after a positive interval of new rows, including the exact threshold and excluding a regressed cursor"
+    verus: verification/verus/checkpoint_due.rs
+    production: crates/vb_runtime/src/shard/checkpoint_due.rs
+
+  - id: PO-VERUS-195
+    description: "A nonempty worker slice advances at most 256 rows, never past the synced frontier, and exhausts a short suffix"
+    verus: verification/verus/checkpoint_due.rs
+    production: crates/vb_runtime/src/shard/checkpoint_due.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

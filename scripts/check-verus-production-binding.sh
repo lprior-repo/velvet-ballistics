@@ -343,6 +343,8 @@ verify_kernel run_lifetime vb_core/src/budget/lifetime.rs vb_core/src/budget/lif
     lifetime_kernel::deadline lifetime_kernel::is_over first_overdue
 verify_kernel queue_depth vb_runtime/src/shard/mod.rs vb_runtime/src/shard/queue_depth.rs \
     queue_depth::tighter queue_depth::one_more queue_depth::one_less serve order
+verify_kernel checkpoint_due vb_runtime/src/shard/mod.rs vb_runtime/src/shard/checkpoint_due.rs \
+    checkpoint_due::due checkpoint_due::end eligible slice
 verify_kernel await_deadline vb_runtime/src/shard/mod.rs vb_runtime/src/shard/await_deadline.rs \
     await_deadline::due_at await_deadline::remaining_ms restart_keeps_the_deadline two_restarts_do_not_add_up any_clock_is_bounded
 verify_kernel action_key vb_core/src/action/ticket.rs vb_core/src/action/key_round.rs \
