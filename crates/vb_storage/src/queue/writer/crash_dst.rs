@@ -90,7 +90,7 @@ fn flush_legacy_duplicate(journal: &FjallJournal) -> TestResult {
     )?;
     batch.durability(None).commit()?;
     let report = workload(1)?.flush_batch(journal)?;
-    assert_eq!((report.written, report.drained), (1, 1));
+    check_assert_eq!((report.written, report.drained), (1, 1));
     Ok(())
 }
 

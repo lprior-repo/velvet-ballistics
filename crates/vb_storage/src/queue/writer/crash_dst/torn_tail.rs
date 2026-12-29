@@ -141,8 +141,8 @@ fn journaled_pair_survives_process_exit_without_destructors() -> TestResult {
         },
         1,
     )?;
-    let reopened = FjallJournal::open(&temp.path().join("journal"), None)?;
-    assert_eq!(
+    let reopened = FjallJournal::open(temp.path().join("journal"), None)?;
+    check_assert_eq!(
         reopened.events_for_run_full(RunId::new(73))?,
         (0..3).map(event).collect::<Vec<_>>()
     );
@@ -161,8 +161,8 @@ fn journaled_duplicate_flushes_visible_but_unbuffered_row() -> TestResult {
         },
         1,
     )?;
-    let reopened = FjallJournal::open(&temp.path().join("journal"), None)?;
-    assert_eq!(
+    let reopened = FjallJournal::open(temp.path().join("journal"), None)?;
+    check_assert_eq!(
         reopened.events_for_run_full(RunId::new(73))?,
         vec![event(0)]
     );
