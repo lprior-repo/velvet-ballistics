@@ -169,7 +169,8 @@ impl ValueStore {
 }
 
 fn validate_label(claimed: Taint, stored: Taint) -> CoreResult<()> {
-    if covers_taint(claimed, stored) {
+    // Each stored label is a minimum the outer claim must cover.
+    if covers_taint(stored, claimed) {
         Ok(())
     } else {
         Err(CoreError::InternalInvariantViolation {
