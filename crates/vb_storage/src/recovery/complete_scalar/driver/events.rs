@@ -262,3 +262,7 @@ pub(in crate::recovery::complete_scalar) fn unsupported_kind(
         format!("unsupported or out-of-order bound event {kind:?}"),
     )
 }
+
+#[cfg(test)]
+#[path = "events/barrier_tests.rs"]
+mod barrier_tests;
