@@ -993,8 +993,18 @@ caller_mutant vb_core/src/frame/parts/impl_003_slots_taints.rs 'classify(initial
     'classify(initialized, false)' read_taint_cell 'ignore live markers'
 caller_mutant vb_core/src/value_store/transport/cursor.rs 'accepted(u64::from_le_bytes(bytes))' \
     'accepted(u64::from_be_bytes(bytes))' value 'wrong endian float'
-caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, nodes.len())' \
-    'eligible(idx, idx, nodes.len())' visit_together_node 'walk never visits a start'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, parts.nodes.len())' \
+    'eligible(idx, idx, parts.nodes.len())' visit_together_node 'walk never visits a start'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'endpoints(entry_idx, join.as_usize(), parts.nodes.len())' \
+    'endpoints(entry_idx, entry_idx, parts.nodes.len())' find_nested_together_in_branch 'ignore join bounds'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'inner(step.get(), outer.get(), together_set.contains(&step))' \
+    'inner(step.get(), step.get(), together_set.contains(&step))' visit_together_node 'every start looks like the owner'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'control_successors_parts(parts, step)' \
+    'control_successors_parts(parts, outer)' visit_together_node 'walk only the outer successors'
+caller_mutant vb_core/src/workflow/plan_successors.rs 'targets.extend(node.routing.error.handler());' \
+    'targets.extend(node.routing.next.step());' push_node_successors 'miss nesting reached through a handler'
+caller_mutant vb_core/src/workflow/plan_successors.rs 'push_node_successors(owner_node, &mut targets);' \
+    'push_node_successors(node, &mut targets);' control_successors_parts 'omit lane owner successors'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())' \
     'transport_guard::clear(self.entries.is_empty(), true)' transport_tables_empty 'ignore retained lineage'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
