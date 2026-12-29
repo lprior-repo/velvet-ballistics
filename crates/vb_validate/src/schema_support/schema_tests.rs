@@ -748,16 +748,9 @@ fn get_mapping_returns_some_for_existing_mapping() -> Result<(), String> {
         "when",
         FieldValue::Mapping(vec![("manual".to_owned(), FieldValue::Empty)]),
     )]);
-    let result = doc.get_mapping("when");
-    assert!(result.is_some());
-    let Some(mapping) = result else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(mapping.len(), 1);
-    let Some((field, _)) = mapping.first() else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(field, "manual");
+    if !matches!(doc.get_mapping("when"), Some([(field, _)]) if field == "manual") {
+        return Err("expected exactly one manual trigger".to_owned());
+    }
     Ok(())
 }
 
@@ -776,12 +769,9 @@ fn get_sequence_returns_some_for_existing_sequence() -> Result<(), String> {
             FieldValue::String("s1".to_owned()),
         )])]),
     )]);
-    let result = doc.get_sequence("steps");
-    assert!(result.is_some());
-    let Some(seq) = result else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(seq.len(), 1);
+    if !matches!(doc.get_sequence("steps"), Some([_])) {
+        return Err("expected exactly one entry in steps".to_owned());
+    }
     Ok(())
 }
 
@@ -825,17 +815,10 @@ fn get_mapping_with_nested_data_returns_correct_mapping() -> Result<(), String> 
             FieldValue::String("test".to_owned()),
         )]),
     )]);
-    let result = doc.get_mapping("when");
-    assert!(result.is_some());
-    let Some(mapping) = result else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(mapping.len(), 1);
-    let Some((field, value)) = mapping.first() else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(field, "manual");
-    assert!(matches!(value, FieldValue::String(s) if s == "test"));
+    if !matches!(doc.get_mapping("when"), Some([(field, FieldValue::String(value))]) if field == "manual" && value == "test")
+    {
+        return Err("expected exactly one manual trigger with string value test".to_owned());
+    }
     Ok(())
 }
 
@@ -848,20 +831,12 @@ fn get_sequence_with_multiple_entries_returns_correct_one() -> Result<(), String
             make_step(vec![("id", FieldValue::String("s2".to_owned()))]),
         ]),
     )]);
-    let result = doc.get_sequence("steps");
-    assert!(result.is_some());
-    let Some(seq) = result else {
-        return Err("the test could not be set up".to_owned());
+    let Some([first, second]) = doc.get_sequence("steps") else {
+        return Err("expected exactly two steps".to_owned());
     };
-    assert_eq!(seq.len(), 2);
-    let Some(first) = seq.first() else {
-        return Err("the test could not be set up".to_owned());
-    };
-    let Some(second) = seq.get(1) else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(first.get_string("id"), Some("s1"));
-    assert_eq!(second.get_string("id"), Some("s2"));
+    if (first.get_string("id"), second.get_string("id")) != (Some("s1"), Some("s2")) {
+        return Err("expected step IDs s1 then s2".to_owned());
+    }
     Ok(())
 }
 
