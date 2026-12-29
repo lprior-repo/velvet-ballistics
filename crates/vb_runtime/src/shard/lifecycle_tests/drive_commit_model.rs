@@ -494,3 +494,5 @@ fn drive_commit_replays_every_tlc_row() -> Check {
         Ok(())
     })
 }
+
+include!("byte_failure_order.rs");
