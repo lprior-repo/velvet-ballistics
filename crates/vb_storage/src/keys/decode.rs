@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
-use std::ops::Range;
+mod fields;
+
+use fields::{key_array, key_byte};
 use vb_core::{ActionId, RunId, WorkflowId};
 
 use crate::{
@@ -83,32 +85,6 @@ pub fn try_key_prefix(bytes: &[u8]) -> Result<KeyPrefix, KeyDecodeError> {
         PREFIX_INDEX_ACTION => Ok(KeyPrefix::IndexAction),
         unknown => Err(KeyDecodeError::UnknownPrefix { prefix: unknown }),
     }
-}
-
-fn key_length_mismatch(prefix: KeyPrefix, actual: usize) -> KeyDecodeError {
-    KeyDecodeError::KeyLengthMismatch {
-        prefix: prefix.to_u8(),
-        expected: prefix.expected_key_len(),
-        actual,
-    }
-}
-
-fn key_array<const N: usize>(
-    bytes: &[u8],
-    prefix: KeyPrefix,
-    range: Range<usize>,
-) -> Result<[u8; N], KeyDecodeError> {
-    let slice = bytes
-        .get(range)
-        .ok_or_else(|| key_length_mismatch(prefix, bytes.len()))?;
-    <[u8; N]>::try_from(slice).map_err(|_| key_length_mismatch(prefix, bytes.len()))
-}
-
-fn key_byte(bytes: &[u8], prefix: KeyPrefix, index: usize) -> Result<u8, KeyDecodeError> {
-    bytes
-        .get(index)
-        .copied()
-        .ok_or_else(|| key_length_mismatch(prefix, bytes.len()))
 }
 
 #[doc = r###"```
@@ -248,6 +224,7 @@ mod properties {
             (0x10, KeyPrefix::RunHeader),
             (0x11, KeyPrefix::RunEvent),
             (0x12, KeyPrefix::RunSnapshot),
+            (0x13, KeyPrefix::RunCheckpoint),
             (0x20, KeyPrefix::Blob),
             (0x30, KeyPrefix::IndexStatus),
             (0x31, KeyPrefix::IndexWorkflow),
