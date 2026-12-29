@@ -44,3 +44,6 @@ mod tick_admission;
 
 #[cfg(test)]
 mod native_boundary_queue;
+
+#[cfg(all(test, not(kani)))]
+mod native_boundary_terminal;
