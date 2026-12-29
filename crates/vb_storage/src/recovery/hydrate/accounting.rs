@@ -108,8 +108,10 @@ pub(crate) fn reject_resolved_action(
     action: vb_core::ActionId,
     step: vb_core::StepIdx,
 ) -> RecoveryResult<()> {
-    if tracker.is_resolved(action, step) {
-        return Err(RecoveryError::NonIdempotentActionBlocked { action, step });
-    }
-    Ok(())
+    super::classify::recovery_hydration_refusal::check_action(
+        tracker.is_resolved(action, step),
+        action,
+        step,
+    )
+    .map_err(|(action, step)| RecoveryError::NonIdempotentActionBlocked { action, step })
 }

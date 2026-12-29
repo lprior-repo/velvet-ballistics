@@ -337,7 +337,7 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
 /// ignored.
 const REVIEWED_RULES: (u32, &str) = (
     3,
-    "333316f7655370df953307c7472b5a84eb315946686850a1ce03dc05e771ee4c",
+    "41c9f7110165c5aff487b4d0368d54de484ecbf3995677c35f3cfdffec80ea78",
 );
 
 fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {
@@ -377,7 +377,9 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
         "../vb_storage/src/recovery/complete_scalar",
         "../vb_storage/src/recovery/complete_scalar.rs",
         "../vb_storage/src/recovery/hydrate_support.rs",
+        "../vb_storage/src/recovery/hydrate_support/provenance.rs",
         "../vb_storage/src/recovery/hydrate/accounting.rs",
+        "../vb_storage/src/recovery/hydrate/classify/recovery_hydration_refusal.rs",
         "../vb_storage/src/recovery/replay/core/full.rs",
         "../vb_storage/src/recovery/replay/core/full",
         "../vb_storage/src/recovery/replay/owned_for_each_summary.rs",
