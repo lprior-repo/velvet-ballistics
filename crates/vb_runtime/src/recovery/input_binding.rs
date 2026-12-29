@@ -6,6 +6,8 @@ use vb_storage::{FjallJournal, JournalEvent, RetainedRunInputs, RunInputsRecord}
 use super::readers::AdmissionRows;
 use crate::{RuntimeError, RuntimeResult};
 
+mod recovery_input_scope;
+
 pub fn validate_input_record_binding(
     record: &RunInputsRecord,
     run: RunId,
@@ -64,14 +66,18 @@ pub fn validate_input_record_artifact(
 }
 
 pub fn admission_is_new_bound(event: &JournalEvent) -> bool {
-    matches!(
-        event,
+    let budget = match event {
         JournalEvent::RunAdmissionBudget {
-            input_digest: vb_storage::RunInputBinding::Digest(_),
-            policy_pin: vb_storage::RunPolicyPin::Pinned(_),
+            input_digest,
+            policy_pin,
             ..
-        }
-    )
+        } => Some((
+            matches!(input_digest, vb_storage::RunInputBinding::Digest(_)),
+            matches!(policy_pin, vb_storage::RunPolicyPin::Pinned(_)),
+        )),
+        _ => None,
+    };
+    recovery_input_scope::bound(budget)
 }
 
 #[derive(Clone)]
@@ -129,17 +135,17 @@ fn current_admission_for_run(
     admissions: &AdmissionRows,
     run: RunId,
 ) -> RuntimeResult<&JournalEvent> {
-    let admission_event = admissions
+    let row = admissions
         .current()
-        .ok_or(RuntimeError::RecoveryCannotResume {
-            reason: String::from("current_admission_missing_or_invalid"),
-        })?;
-    if admission_event.run_id() != run {
-        return Err(RuntimeError::RecoveryCannotResume {
-            reason: String::from("admission_run_mismatch"),
-        });
-    }
-    Ok(admission_event)
+        .map(|event| (event.run_id().get(), event));
+    recovery_input_scope::current(row, run.get()).map_err(|error| {
+        RuntimeError::RecoveryCannotResume {
+            reason: String::from(match error {
+                recovery_input_scope::Rejection::Missing => "current_admission_missing_or_invalid",
+                recovery_input_scope::Rejection::WrongRun => "admission_run_mismatch",
+            }),
+        }
+    })
 }
 
 fn scalar_retained_inputs(
@@ -222,10 +228,7 @@ fn roots_with_taints(
         .try_reserve_exact(record.inputs().len())
         .map_err(|_| invalid("retained input capacity"))?;
     record.inputs().iter().try_for_each(|(slot, value)| {
-        let taint = taints
-            .get(slot.as_usize())
-            .copied()
-            .flatten()
+        let taint = recovery_input_scope::marker(taints, slot.as_usize())
             .ok_or_else(|| invalid("retained input declaration missing"))?;
         roots.push((*slot, *value, taint));
         Ok::<(), RuntimeError>(())
@@ -238,3 +241,6 @@ fn invalid(error: &str) -> RuntimeError {
         error: error.into(),
     }
 }
+
+#[cfg(test)]
+mod tests;
