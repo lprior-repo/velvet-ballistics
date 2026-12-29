@@ -14,7 +14,11 @@ impl Runtime {
         crate::shard::impl_::validate_command_queue_capacity(config.command_queue_capacity)?;
         let count = shard_count.get();
         let quota = crate::quota::SharedQuotaLedger::new();
-        let shards = Self::build_shards(shard_count, config, &journal, &quota)?;
+        let mut shards = Self::build_shards(shard_count, config, &journal, &quota)?;
+        let queries = crate::queries::RuntimeQueries::new();
+        for shard in &mut shards {
+            shard.trace_ring_mut().outcomes = queries.outcomes.clone();
+        }
         Ok(Self {
             shards,
             shard_count: count,
@@ -22,7 +26,7 @@ impl Runtime {
             policy: config.policy,
             live_policy: crate::policy::LivePolicy::new(),
             quota,
-            queries: crate::queries::RuntimeQueries::new(),
+            queries,
         })
     }
 

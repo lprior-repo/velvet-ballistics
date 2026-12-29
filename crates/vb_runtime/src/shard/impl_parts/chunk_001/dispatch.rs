@@ -1,5 +1,40 @@
 impl Shard {
+    fn ipc_outcome_key(cmd: &ShardCommand) -> Option<crate::queries::OutcomeKey> {
+        use ShardCommand::*;
+        let (run, ticket) = match cmd {
+            IpcCancel { run } => (*run, u64::MAX),
+            IpcActionCompleted { ticket, .. } | IpcActionFailed { ticket, .. } => {
+                (ticket.run, ticket.seq.get())
+            }
+            IpcAskAnswered { answer } => (answer.ticket.run(), answer.ticket.boundary_seq().get()),
+            SubmitBoundGateDecision {
+                run,
+                input,
+                operator_trust: vb_core::manual_gate::OperatorTrust::LocalSocketClaim,
+            } => (*run, input.gate.get()),
+            _ => return None,
+        };
+        Some(crate::queries::OutcomeKey {
+            run,
+            ticket: Some(ticket),
+        })
+    }
+
     fn dispatch_command(&mut self, cmd: ShardCommand) -> RuntimeResult<bool> {
+        let Some(key) = Self::ipc_outcome_key(&cmd) else {
+            return self.dispatch_group(cmd);
+        };
+        let before = self.trace_ring.drop_count();
+        let result = self.dispatch_group(cmd);
+        let outcome = match &result {
+            Ok(_) => self.trace_ring.delivery_result(before),
+            Err(_) => crate::queries::CommandOutcome::Unknown,
+        };
+        self.trace_ring.outcomes.record(key, outcome);
+        result
+    }
+
+    fn dispatch_group(&mut self, cmd: ShardCommand) -> RuntimeResult<bool> {
         use ShardCommand::*;
         match cmd {
             cmd @ (Submit { .. } | SubmitPrePersisted { .. } | SubmitWithLifetimeCap { .. }) => {

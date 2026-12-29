@@ -20,8 +20,15 @@ impl Shard {
         } else {
             self.pending_submission_quota(&cmd)?
         };
+        let key = Self::ipc_outcome_key(&cmd);
         self.command_queue
-            .enqueue_with_reservation(cmd, limit, quota, Some(&self.quota))
+            .enqueue_with_reservation(cmd, limit, quota, Some(&self.quota))?;
+        if let Some(key) = key {
+            self.trace_ring
+                .outcomes
+                .record(key, crate::queries::CommandOutcome::Queued);
+        }
+        Ok(())
     }
 
     fn prepare_submission_inputs(&self, cmd: &ShardCommand) -> RuntimeResult<()> {

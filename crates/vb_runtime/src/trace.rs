@@ -29,6 +29,7 @@ pub struct TraceRing {
     recorded: u64,
     commands_dropped: u64,
     latest_dropped: Option<DroppedCommand>,
+    pub(crate) outcomes: crate::queries::SharedOutcomes,
 }
 
 pub(crate) fn validate_trace_capacity(capacity: usize) -> crate::RuntimeResult<()> {
@@ -62,6 +63,7 @@ impl TraceRing {
             recorded: 0,
             commands_dropped: 0,
             latest_dropped: None,
+            outcomes: crate::queries::SharedOutcomes::default(),
         }
     }
 
@@ -126,6 +128,22 @@ impl TraceRing {
             reason,
             total: self.commands_dropped,
         });
+    }
+
+    pub(crate) fn drop_count(&self) -> u64 {
+        self.commands_dropped
+    }
+
+    pub(crate) fn delivery_result(&self, before: u64) -> crate::queries::CommandOutcome {
+        use crate::queries::CommandOutcome;
+        if self.commands_dropped != before
+            && let Some(drop) = &self.latest_dropped
+        {
+            return CommandOutcome::Dropped {
+                reason: drop.reason.clone(),
+            };
+        }
+        CommandOutcome::Applied
     }
 
     pub(crate) fn take_dropped_command(&mut self) -> Option<DroppedCommand> {
