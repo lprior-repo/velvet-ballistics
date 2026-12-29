@@ -197,7 +197,7 @@
 
         let decoded = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
 
-        assert!(matches!(decoded, Err(JournalError::HeaderChecksumMismatch)));
+        check_condition!(matches!(decoded, Err(JournalError::HeaderChecksumMismatch)));
         Ok(())
     }
 
@@ -224,7 +224,7 @@
 
         let decoded = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 128);
 
-        assert!(matches!(decoded, Err(JournalError::PayloadDigestMismatch)));
+        check_condition!(matches!(decoded, Err(JournalError::PayloadDigestMismatch)));
         Ok(())
     }
 
@@ -248,7 +248,7 @@
 
         let decoded = decode_record::<JournalEvent>(&encoded, MAGIC_JOURNAL_EVENT, 1);
 
-        assert!(matches!(decoded, Err(JournalError::PayloadTooLarge { .. })));
+        check_condition!(matches!(decoded, Err(JournalError::PayloadTooLarge { .. })));
         Ok(())
     }
 
@@ -278,7 +278,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(matches!(decoded, Err(JournalError::BadMagic { .. })));
+        check_condition!(matches!(decoded, Err(JournalError::BadMagic { .. })));
 
         let encoded = encode_record(
             MAGIC_JOURNAL_EVENT,
@@ -302,7 +302,7 @@
             MAGIC_JOURNAL_EVENT,
             MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
         );
-        assert!(matches!(
+        check_condition!(matches!(
             decoded,
             Err(JournalError::UnknownRecordKind { .. })
         ));

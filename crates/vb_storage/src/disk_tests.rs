@@ -74,13 +74,13 @@ const SYNCED: [(&str, Path); 12] = [
     ("flush_batch_durable", |journal| {
         let queue = queue()?;
         queue.enqueue_journaled(row(RUN, 0))?;
-        assert_eq!(queue.flush_batch_durable(journal)?.written, 1);
+        check_assert_eq!(queue.flush_batch_durable(journal)?.written, 1);
         Ok(())
     }),
     ("shutdown_durable", |journal| {
         let queue = queue()?;
         queue.enqueue_journaled(row(RUN, 0))?;
-        assert_eq!(queue.shutdown_durable(journal)?.written, 1);
+        check_assert_eq!(queue.shutdown_durable(journal)?.written, 1);
         Ok(())
     }),
     ("persist_strict", |journal| Ok(journal.persist_strict()?)),
@@ -93,16 +93,16 @@ fn every_strict_path_leaves_nothing_without_a_sync() -> Check {
         let dir = tempfile::tempdir()?;
         let mut journal = FjallJournal::open(dir.path(), None)?;
         journal.append_journaled(&row(RunId::new(9), 0))?;
-        assert!(journal.unsynced_bytes()? > 0, "{name}: the row in front");
+        check_condition!(journal.unsynced_bytes()? > 0, "{name}: the row in front");
         write(&mut journal).map_err(|error| format!("{name}: {error}"))?;
-        assert_eq!(journal.unsynced_bytes()?, 0, "{name}");
+        check_assert_eq!(journal.unsynced_bytes()?, 0, "{name}");
         let end = journal.synced_end();
         let rows = journal.events_for_run(RUN)?;
         drop(journal);
         crate::lose_power(dir.path(), end)?;
         let journal = FjallJournal::open(dir.path(), None)?;
-        assert_eq!(journal.events_for_run(RUN)?, rows, "{name}");
-        assert_eq!(journal.events_for_run(RunId::new(9))?.len(), 1, "{name}");
+        check_assert_eq!(journal.events_for_run(RUN)?, rows, "{name}");
+        check_assert_eq!(journal.events_for_run(RunId::new(9))?.len(), 1, "{name}");
     }
     Ok(())
 }
@@ -117,11 +117,11 @@ fn a_power_loss_takes_the_rows_without_a_sync() -> Check {
     let queue = queue()?;
     queue.enqueue_journaled(row(RUN, 2))?;
     queue.flush_batch(&journal)?;
-    assert!(journal.unsynced_bytes()? > 0);
+    check_condition!(journal.unsynced_bytes()? > 0);
     let end = journal.synced_end();
     drop(journal);
     crate::lose_power(dir.path(), end)?;
     let journal = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(journal.events_for_run(RUN)?, vec![row(RUN, 0)]);
+    check_assert_eq!(journal.events_for_run(RUN)?, vec![row(RUN, 0)]);
     Ok(())
 }

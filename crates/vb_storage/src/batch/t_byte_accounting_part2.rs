@@ -3,7 +3,10 @@ use super::*;
 
 fn frame_bytes(event: &JournalEvent) -> crate::test_assertions::TestResult<u64> {
     let payload = postcard::to_allocvec(event)?;
-    Ok(u64::try_from(RECORD_HEADER_BYTES + payload.len())?)
+    let bytes = RECORD_HEADER_BYTES
+        .checked_add(payload.len())
+        .ok_or("journal frame size overflow")?;
+    Ok(u64::try_from(bytes)?)
 }
 
 #[test]
