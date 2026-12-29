@@ -178,7 +178,10 @@ impl<'a> ReplayEngine<'a> {
             .node(current)
             .ok_or(ReplayError::StepNotFound { step: current })?;
         match step::replay_step_with_collect(node, run, store, self.plan, collect_states)? {
-            step::ReplayAction::Continue(next) => Ok(Some(next)),
+            step::ReplayAction::Continue(next) => {
+                record_together_progress(node, run)?;
+                Ok(Some(next))
+            }
             step::ReplayAction::Finished => Ok(None),
             step::ReplayAction::Suspended { step, kind } => match outcome(node) {
                 Some(outcome) => suspension::apply(self.plan, node, run, kind, outcome).map(Some),
@@ -186,6 +189,24 @@ impl<'a> ReplayEngine<'a> {
             },
         }
     }
+}
+
+// Unlike trace replay, summary replay has no subsequent StepSucceeded row.
+// Scope abandonment needs both ends of each active group, not just the PC.
+fn record_together_progress(node: &CompiledNode, run: &mut RunFrame) -> Result<(), ReplayError> {
+    use crate::workflow::CompiledNodeKind as K;
+    if !matches!(node.kind, K::TogetherStart { .. } | K::TogetherJoin { .. }) {
+        return Ok(());
+    }
+    // A routed failure also returns Continue, but acquired no new scope.
+    if run.step_state(node.id).map_err(engine_to_replay_err)? == crate::StepState::Failed {
+        return Ok(());
+    }
+    if let K::TogetherStart { join, .. } = node.kind {
+        // A loop may enter the same group again after a successful join.
+        run.mark_pending(join).map_err(engine_to_replay_err)?;
+    }
+    run.mark_succeeded(node.id).map_err(engine_to_replay_err)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
