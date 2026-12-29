@@ -12,7 +12,9 @@ impl Shard {
                 }
             }
             ShardCommand::IpcActionFailed { ticket, failure } => {
-                match self.require_pending_action_ownership(ticket) {
+                match self.require_pending_action_ownership(ticket)
+                    .and_then(|()| self.preflight_ipc_failure(ticket, &failure))
+                {
                     Ok(()) => self.handle_action_failure(ticket, failure)?,
                     Err(error) if error.is_action_ownership_refusal() => {
                         self.trace_ring

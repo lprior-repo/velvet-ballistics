@@ -326,7 +326,18 @@ fn arm_calls(body: &Expr, name: &str) -> Result<Vec<String>, String> {
         return Err("unmodeled dispatch block".into());
     }
     if let Expr::Match(m) = body {
-        return ownership_calls(m);
+        let calls = ownership_calls(m)?;
+        if calls
+            .last()
+            .is_some_and(|handler| handler == "handle_action_failure")
+        {
+            let mut unchecked = m.clone();
+            unchecked.expr = syn::parse_quote!(self.require_pending_action_ownership(ticket));
+            if ownership_calls(&unchecked).is_ok() {
+                return Err("failure accepted without frame preflight".into());
+            }
+        }
+        return Ok(calls);
     }
     let expr = match body {
         Expr::Try(t) if t.attrs.is_empty() => &*t.expr,
@@ -387,27 +398,33 @@ fn ownership_calls(m: &syn::ExprMatch) -> Result<Vec<String>, String> {
         return Err("missing ownership outcome".into());
     };
     if !m.attrs.is_empty()
-        || *m.expr != syn::parse_quote!(self.require_pending_action_ownership(ticket))
         || !success.attrs.is_empty()
         || success.guard.is_some()
         || success.pat != syn::parse_quote!(Ok(()))
         || *refusal
             != syn::parse_quote!(Err(error) if error.is_action_ownership_refusal() => {
                 self.trace_ring
-                    .record_dropped_command(ticket.run, error.to_string());
+                    .record_dropped_command_with_ticket(ticket.run, Some(ticket.seq.get()), error.to_string());
             })
         || *fatal != syn::parse_quote!(Err(error) => return Err(error),)
     {
         return Err("unmodeled ownership decision".into());
     }
-    let handler =
-        if *success.body == syn::parse_quote!(self.handle_action_completion(ticket, output)?) {
-            "handle_action_completion"
-        } else if *success.body == syn::parse_quote!(self.handle_action_failure(ticket, failure)?) {
-            "handle_action_failure"
-        } else {
-            return Err("owned delivery not propagated".into());
-        };
+    let handler = if *m.expr == syn::parse_quote!(self.require_pending_action_ownership(ticket))
+        && *success.body == syn::parse_quote!(self.handle_action_completion(ticket, output)?)
+    {
+        "handle_action_completion"
+    } else if *m.expr
+        == syn::parse_quote!(
+            self.require_pending_action_ownership(ticket)
+                .and_then(|()| self.preflight_ipc_failure(ticket, &failure))
+        )
+        && *success.body == syn::parse_quote!(self.handle_action_failure(ticket, failure)?)
+    {
+        "handle_action_failure"
+    } else {
+        return Err("owned delivery not propagated".into());
+    };
     Ok(vec![
         "require_pending_action_ownership".into(),
         handler.into(),

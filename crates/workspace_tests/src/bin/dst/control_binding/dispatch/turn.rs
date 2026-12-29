@@ -99,9 +99,15 @@ fn consume() -> Block {
             .map(|(reservation, run)| (run, reservation));
         let cmd = queued.command;
         let submit_run = submission_run(&cmd);
+        if let Some((run, ticket)) = pending_run.zip(queued.ticket) {
+            self.trace_ring.begin_delivery(run, ticket);
+        }
         let result = self
             .make_history_room_for(&cmd)
             .and_then(|()| self.dispatch_command(cmd));
+        if queued.ticket.is_some() {
+            self.trace_ring.finish_delivery(result.is_ok());
+        }
         self.finish_queued_quota(submit_run, result)
     })
 }
@@ -138,7 +144,7 @@ fn bound(source: &syn::File) -> Result<(), String> {
 /// Every planted change of the shipped file must be refused by name.
 fn reject_planted_bugs(source: &syn::File) -> Result<(), String> {
     type Edit = fn(&mut Vec<syn::Stmt>);
-    let edits: [(&str, &str, Edit); 8] = [
+    let edits: [(&str, &str, Edit); 10] = [
         ("run lifetime not expired", "tick_inner", |body| {
             body.remove(2);
         }),
@@ -173,6 +179,12 @@ fn reject_planted_bugs(source: &syn::File) -> Result<(), String> {
                 body.remove(1);
             },
         ),
+        ("ticket not associated", "serve_command", |body| {
+            body.remove(5);
+        }),
+        ("delivery not settled", "serve_command", |body| {
+            body.remove(7);
+        }),
         ("quota left open", "serve_command", |body| {
             body.pop();
         }),
