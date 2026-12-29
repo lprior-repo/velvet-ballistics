@@ -276,15 +276,15 @@ mod tests {
         let body = format!(
             "bead: vb-kyyf\nscenario_id: BDD-KYYF-001\npublic_surface: vb_runtime public API\nevidence_artifact: {target}\nthen: normalized digest\nnormalized_digest_or_mismatch: normalized digest\nraw_observation_summary:\n"
         );
-        assert!(!evidence_matches(row, target, "catalog evidence fixture\n"));
-        assert!(!evidence_matches(row, target, &body));
+        crate::ensure!(!evidence_matches(row, target, "catalog evidence fixture\n"))?;
+        crate::ensure!(!evidence_matches(row, target, &body))?;
         let complete = format!("{body}comparison=Ok\n");
-        assert!(evidence_matches(row, target, &complete));
-        assert!(!evidence_matches(
+        crate::ensure!(evidence_matches(row, target, &complete))?;
+        crate::ensure!(!evidence_matches(
             row,
             target,
             &complete.replace("normalized digest", "ReplayPolicyBlocked")
-        ));
+        ))?;
         Ok(())
     }
 }
