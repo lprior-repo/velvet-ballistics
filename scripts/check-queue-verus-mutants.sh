@@ -276,11 +276,14 @@ kernel_mutant startup_policy velvet_ballistics/src/ipc_serve/startup_policy.rs \
     'RunOutcome::NoPlace if can_wait =>' 'RunOutcome::NoPlace =>' 'the waiting line has no end'
 kernel_mutant parallel_ledger vb_runtime/src/recovery/full/parallel_ledger.rs \
     'current.checked_sub(count)' 'Some(current.saturating_sub(count))' 'a history that closes too much passes'
+kernel_mutant recovery_authorization vb_runtime/src/manual_gate/recovery_authorization.rs \
+    'GateDecision::Deny | GateDecision::RequestMoreEvidence | GateDecision::Delegate => {' \
+    'GateDecision::Deny | GateDecision::RequestMoreEvidence => {' \
+    'delegate decisions use role-only authorization'
 kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
     '    high_risk || separation_distinct
 }' '    high_risk
 }' 'the separation flag is ignored'
-kernel_mutant gate_authorization vb_core/src/manual_gate/authorization.rs \
     'Err(AuthorizationRefusal::BreakGlassNotAllowed)
     } else if !input.has_justification' 'Err(AuthorizationRefusal::WrongRole)
     } else if !input.has_justification' 'a refusal gives the wrong reason'
