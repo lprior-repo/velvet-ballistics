@@ -18,7 +18,8 @@ TypeOK ==
 Init == /\ setAside = <<>> /\ outcomes = <<>> /\ dropped = 0
 
 AppendBounded(seq, item, bound) ==
-    IF Len(seq) < bound THEN Append(seq, item)
+    IF bound = 0 THEN <<>>
+    ELSE IF Len(seq) < bound THEN Append(seq, item)
     ELSE Tail(seq) \o <<item>>
 
 RecordSetAside(run, reason) ==

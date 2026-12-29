@@ -369,6 +369,8 @@ verify_kernel evidence_route vb_runtime/src/engine/drive/mod.rs vb_runtime/src/e
     evidence_route::iteration evidence_route::emit evidence_route::local emissions body_prefix
 verify_kernel action_bounds vb_core/src/action.rs vb_core/src/action/action_bounds.rs \
     action_bounds::payload action_bounds::declared action_bounds::addressable action_bounds::reported action_bounds::incrementable batch
+verify_kernel query_bounds vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/queries.rs \
+    query_bounds::clamp_set_aside_limit clamp
 verify_kernel dispatch_guard vb_runtime/src/action.rs vb_runtime/src/action/dispatch_guard.rs \
     dispatch_guard::input_fits dispatch_guard::identity dispatch_guard::another dispatch_guard::permits chain
 verify_kernel value_bounds vb_core/src/value_store.rs vb_core/src/value_store/value_bounds.rs \

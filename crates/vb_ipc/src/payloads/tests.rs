@@ -2,6 +2,58 @@ use super::IpcPayload;
 use crate::server::IpcResponse;
 use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx};
 
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+enum OldQueryPayload {
+    _0,
+    _1,
+    _2,
+    _3,
+    _4,
+    _5,
+    _6,
+    _7,
+    _8,
+    _9,
+    _10,
+    _11,
+    _12,
+    _13,
+    _14,
+    _15,
+    ListSetAside { from_run: RunId, limit: u32 },
+    CommandOutcome { run_id: RunId, ticket: u64 },
+    ListEventsWithStats { run_id: RunId, from_sequence: u64 },
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+enum OldQueryResponse {
+    _0,
+    _1,
+    _2,
+    _3,
+    _4,
+    _5,
+    _6,
+    _7,
+    _8,
+    _9,
+    _10,
+    _11,
+    _12,
+    _13,
+    _14,
+    _15,
+    _16,
+    _17,
+    CommandOutcome {
+        outcome: crate::payloads::CommandOutcome,
+    },
+    EventsWithStats {
+        events: Vec<IpcTraceEvent>,
+        dropped: u64,
+    },
+}
+
 #[test]
 fn ask_boundary_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
     let run_id = RunId::new(1);
@@ -161,5 +213,57 @@ fn query_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
             (response.clone(), &[][..])
         );
     }
+    Ok(())
+}
+
+#[test]
+fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture() -> Result<(), postcard::Error>
+{
+    let run_id = RunId::new(7);
+    let old_request_bytes = [18, 7, 9];
+    let current_request = postcard::take_from_bytes::<IpcPayload>(&old_request_bytes)?.0;
+    assert_eq!(
+        current_request,
+        IpcPayload::ListEventsWithStats {
+            run_id,
+            from_sequence: 9,
+        }
+    );
+
+    let current_request = IpcPayload::ListEventsWithStats {
+        run_id,
+        from_sequence: 9,
+    };
+    let encoded = postcard::to_allocvec(&current_request)?;
+    assert_eq!(
+        postcard::take_from_bytes::<OldQueryPayload>(&encoded)?.0,
+        OldQueryPayload::ListEventsWithStats {
+            run_id,
+            from_sequence: 9,
+        }
+    );
+
+    let old_response_bytes = [19, 0, 3];
+    let current_response = postcard::take_from_bytes::<IpcResponse>(&old_response_bytes)?.0;
+    assert_eq!(
+        current_response,
+        IpcResponse::EventsWithStats {
+            events: vec![],
+            dropped: 3,
+        }
+    );
+
+    let current_response = IpcResponse::EventsWithStats {
+        events: vec![],
+        dropped: 3,
+    };
+    let encoded = postcard::to_allocvec(&current_response)?;
+    assert_eq!(
+        postcard::take_from_bytes::<OldQueryResponse>(&encoded)?.0,
+        OldQueryResponse::EventsWithStats {
+            events: vec![],
+            dropped: 3,
+        }
+    );
     Ok(())
 }

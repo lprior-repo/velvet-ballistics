@@ -26,6 +26,10 @@ impl Runtime {
         self.queries.set_aside.record(run, reason);
     }
 
+    pub fn remove_set_aside_run(&mut self, run: RunId) {
+        self.queries.set_aside.remove(run);
+    }
+
     #[must_use]
     pub fn list_set_aside(
         &self,

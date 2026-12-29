@@ -99,7 +99,6 @@ pub struct SetAsideRecord {
 #[derive(Debug, Default)]
 pub struct SetAsideStore {
     entries: VecDeque<SetAsideRecord>,
-    total: u64,
 }
 
 impl SetAsideStore {
@@ -109,13 +108,19 @@ impl SetAsideStore {
     }
 
     pub fn record(&mut self, run: RunId, reason: String) {
-        self.total = self.total.saturating_add(1);
+        self.remove(run);
         while self.entries.len() >= SET_ASIDE_LIMIT {
             if self.entries.pop_front().is_none() {
                 return;
             }
         }
         self.entries.push_back(SetAsideRecord { run, reason });
+    }
+
+    /// Removes a run that is no longer set aside, such as when a deferred run
+    /// gets a place and recovery resumes it.
+    pub fn remove(&mut self, run: RunId) {
+        self.entries.retain(|record| record.run != run);
     }
 
     /// Entries from `from_run` onward, at most `limit` of them, and whether
@@ -149,8 +154,43 @@ impl SetAsideStore {
     }
 
     #[must_use]
-    pub const fn total(&self) -> u64 {
-        self.total
+    pub fn total(&self) -> u64 {
+        self.entries.len() as u64
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SET_ASIDE_LIMIT, SetAsideStore};
+    use vb_core::RunId;
+
+    #[test]
+    fn set_aside_count_tracks_current_entries_after_eviction() {
+        let mut store = SetAsideStore::new();
+        for id in 0..=SET_ASIDE_LIMIT {
+            store.record(RunId::new(id as u64), format!("reason-{id}"));
+        }
+
+        assert_eq!(store.total(), SET_ASIDE_LIMIT as u64);
+        assert_eq!(store.page(RunId::new(0), 1).0.len(), 0);
+        assert_eq!(store.page(RunId::new(1), 1).0[0].run, RunId::new(1));
+    }
+
+    #[test]
+    fn removing_a_deferred_run_updates_count_and_pages() {
+        let mut store = SetAsideStore::new();
+        store.record(RunId::new(10), "waiting".to_owned());
+        store.record(RunId::new(20), "waiting".to_owned());
+
+        store.remove(RunId::new(10));
+
+        assert_eq!(store.total(), 1);
+        let (entries, more) = store.page(RunId::new(0), 10);
+        assert!(!more);
+        assert_eq!(
+            entries.iter().map(|entry| entry.run).collect::<Vec<_>>(),
+            [RunId::new(20)]
+        );
     }
 }
 
@@ -161,15 +201,4 @@ pub struct SetAsidePageRequest {
     pub limit: u32,
 }
 
-/// The most set-aside entries one answer may carry, no matter what `limit` says.
-pub const MAX_SET_ASIDE_PAGE: u32 = 256;
-
-/// Clamps a client's requested page size into the answer bound.
-#[must_use]
-pub const fn clamp_set_aside_limit(limit: u32) -> u32 {
-    if limit > MAX_SET_ASIDE_PAGE {
-        MAX_SET_ASIDE_PAGE
-    } else {
-        limit
-    }
-}
+pub use crate::query_bounds::{MAX_SET_ASIDE_PAGE, clamp_set_aside_limit};

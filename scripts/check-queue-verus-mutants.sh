@@ -450,6 +450,8 @@ kernel_mutant evidence_route vb_runtime/src/engine/drive/evidence_route.rs \
     '    present && !duplicate' '    present || !duplicate' 'absent slot emitted'
 kernel_mutant action_bounds vb_core/src/action/action_bounds.rs \
     '    size <= limit' '    size < limit' 'boundary violation in payload'
+kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs \
+    'if limit > MAX_SET_ASIDE_PAGE' 'if limit >= MAX_SET_ASIDE_PAGE' 'boundary page limit rejected'
 kernel_mutant dispatch_guard vb_runtime/src/action/dispatch_guard.rs \
     '    actual <= limit' '    actual < limit' 'boundary violation in input_fits'
 kernel_mutant value_bounds vb_core/src/value_store/value_bounds.rs \

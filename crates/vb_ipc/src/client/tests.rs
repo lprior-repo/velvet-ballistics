@@ -10,6 +10,46 @@ use std::time::Duration;
 use vb_runtime::runtime::Runtime;
 use vb_runtime::shard::ShardConfig;
 
+fn query_workflow() -> Result<vb_core::workflow::CompiledWorkflow, vb_core::WorkflowError> {
+    use vb_core::WorkflowDigest;
+    use vb_core::ids::{SlotIdx, StepIdx};
+    use vb_core::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts, node};
+
+    vb_core::workflow::CompiledWorkflow::try_from_parts(WorkflowParts {
+        semantic_source_identity: None,
+        source_metadata: None,
+        name: Box::from("ipc-query"),
+        digest: WorkflowDigest::from_bytes([8; 32]),
+        nodes: Box::from([
+            node(
+                StepIdx::ZERO,
+                CompiledNodeKind::SetConst {
+                    value: vb_core::ConstIdx::ZERO,
+                },
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]),
+        expressions: Box::from([]),
+        accessors: Box::from([]),
+        constants: Box::from([vb_core::ConstValue::I64(1)]),
+        slot_count: 1,
+        symbols_count: 0,
+        entry: StepIdx::ZERO,
+        step_names: Box::from([]),
+        input_slots: Box::new([]),
+        resource_contract: ResourceContract::DEFAULT,
+    })
+}
+
 #[test]
 fn connect_ipc_rejects_nonexistent_socket() -> proptest::test_runner::TestCaseResult {
     let error = IpcClient::connect(&temp_socket_path("absent"))
@@ -216,6 +256,15 @@ fn make_runtime() -> Result<Runtime, vb_runtime::RuntimeError> {
     Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
 }
 
+fn make_query_runtime() -> Result<Runtime, vb_runtime::RuntimeError> {
+    let config = ShardConfig {
+        policy: vb_core::policy::RuntimePolicy::Relaxed,
+        trace_capacity: 1,
+        ..ShardConfig::default()
+    };
+    Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)
+}
+
 #[test]
 fn send_command_with_valid_payload_succeeds() -> proptest::test_runner::TestCaseResult {
     let path = temp_socket_path("client");
@@ -233,6 +282,43 @@ fn send_command_with_valid_payload_succeeds() -> proptest::test_runner::TestCase
     proptest::prop_assert_eq!(header.command, crate::IpcCommand::Health);
     proptest::prop_assert_eq!(header.correlation, 1);
     proptest::prop_assert_eq!(response, IpcResponse::Healthy);
+    Ok(())
+}
+
+#[test]
+fn list_events_with_stats_uses_real_ipc_and_reports_drops_with_monotonic_sequences()
+-> proptest::test_runner::TestCaseResult {
+    let path = temp_socket_path("events-with-stats");
+    let _cleanup = CleanupPath(&path);
+    let mut server = IpcServer::bind(&path)?;
+    let mut runtime = make_query_runtime()?;
+    runtime.submit_direct(vb_core::RunId::new(41), query_workflow()?)?;
+    runtime.tick_all()?;
+
+    let mut client = IpcClient::connect(&path)?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
+    client.send_command(
+        crate::IpcCommand::ListEventsWithStats,
+        41,
+        &crate::IpcPayload::ListEventsWithStats {
+            run_id: vb_core::RunId::new(41),
+            from_sequence: 0,
+        },
+    )?;
+    server.poll_once(&mut runtime, Some(Duration::from_millis(100)))?;
+    let (header, response) = client.recv_response(crate::MaxPayloadBytes::DEFAULT)?;
+
+    proptest::prop_assert_eq!(header.command, crate::IpcCommand::ListEventsWithStats);
+    proptest::prop_assert_eq!(header.correlation, 41);
+    let crate::server::IpcResponse::EventsWithStats { events, dropped } = response else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "expected EventsWithStats response",
+        ));
+    };
+    proptest::prop_assert!(dropped > 0, "small trace ring should report dropped events");
+    for pair in events.windows(2) {
+        proptest::prop_assert!(pair[0].sequence < pair[1].sequence);
+    }
     Ok(())
 }
 
