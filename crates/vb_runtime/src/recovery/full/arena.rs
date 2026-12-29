@@ -1,3 +1,7 @@
+#[path = "arena/handle_bounds.rs"]
+mod handle_bounds;
+
+use handle_bounds::Value;
 use vb_core::value::SlotValue;
 use vb_storage::recovery::RecoveryFrameSeed;
 
@@ -18,18 +22,28 @@ pub(super) fn recovered_arena_handles_resolve(
     handles.all(|value| arena_handle_resolves(store, value))
 }
 
-const fn slot_value_requires_value_store(value: SlotValue) -> bool {
-    matches!(
-        value,
-        SlotValue::List(_) | SlotValue::Object(_) | SlotValue::Blob(_)
-    )
+fn projected(value: SlotValue) -> Value {
+    match value {
+        SlotValue::Symbol(_) => Value::Symbol,
+        SlotValue::List(id) => Value::List(usize::try_from(id.get()).ok()),
+        SlotValue::Object(id) => Value::Object(usize::try_from(id.get()).ok()),
+        SlotValue::Blob(id) => Value::Blob(usize::try_from(id.get()).ok()),
+        _ => Value::Inline,
+    }
+}
+
+fn slot_value_requires_value_store(value: SlotValue) -> bool {
+    handle_bounds::requires_store(projected(value))
 }
 
 fn arena_handle_resolves(store: &vb_core::ValueStore, value: SlotValue) -> bool {
-    match value {
-        SlotValue::List(id) => store.list(id).is_ok(),
-        SlotValue::Object(id) => store.object(id).is_ok(),
-        SlotValue::Blob(id) => store.blob(id).is_ok(),
-        _ => true,
-    }
+    handle_bounds::resolves(
+        projected(value),
+        store.list_count(),
+        store.object_count(),
+        store.blob_count(),
+    )
 }
+
+#[cfg(test)]
+mod tests;
