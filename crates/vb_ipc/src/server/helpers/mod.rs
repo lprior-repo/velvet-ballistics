@@ -129,7 +129,17 @@ pub fn send_response(
         return Err(IpcServerError::ResponsePending);
     }
     super::response_io::prepare_response(write_buffer, request_header, response)?;
-    super::response_io::write_response_once(stream, write_buffer)?;
+    // An accepted completion only enqueued a command. Leave its frame for
+    // the next poll so ipc-serve can tick and persist before writing a byte.
+    if !matches!(
+        (request_header.command, response),
+        (
+            crate::IpcCommand::CompleteAction,
+            IpcResponse::AcceptedRun { .. }
+        )
+    ) {
+        super::response_io::write_response_once(stream, write_buffer)?;
+    }
     super::response_io::finish_write(stream, write_buffer, registry, token)
 }
 

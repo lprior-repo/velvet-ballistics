@@ -318,7 +318,7 @@ impl IpcJournalService {
             return Ok(false);
         }
         let alive = runtime.tick_all().map_err(IpcServiceError::Runtime)?;
-        self.flush_batch()?;
+        self.flush_turn_journal()?;
         match after_turn(
             alive,
             server.has_pending_responses(),
@@ -330,11 +330,25 @@ impl IpcJournalService {
         }
     }
 
-    fn flush_batch(&self) -> Result<(), IpcServiceError> {
+    // A tick may enqueue far more than a single batch. Each nonempty flush
+    // retires at least one row, even when atomic groups shorten the batch.
+    // Never return to the socket writer with an uncommitted tail.
+    fn flush_turn_journal(&self) -> Result<(), IpcServiceError> {
+        for _ in 0..=SERVER_QUEUE_ROWS {
+            if self.flush_batch()? == 0 {
+                return Ok(());
+            }
+        }
+        Err(IpcServiceError::Storage(
+            vb_storage::JournalError::QueueFull,
+        ))
+    }
+
+    fn flush_batch(&self) -> Result<usize, IpcServiceError> {
         self.queue
             .flush_batch_durable(&self.journal)
-            .map_err(IpcServiceError::Storage)?;
-        Ok(())
+            .map(|report| report.drained)
+            .map_err(IpcServiceError::Storage)
     }
 }
 

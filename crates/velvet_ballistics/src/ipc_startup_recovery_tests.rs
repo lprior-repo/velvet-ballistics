@@ -619,3 +619,6 @@ mod settle_rows;
 
 #[path = "ipc_startup_recovery_tests/checkpoint_retry.rs"]
 mod checkpoint_retry;
+
+#[path = "ipc_startup_recovery_tests/loaded_completion.rs"]
+mod loaded_completion;
