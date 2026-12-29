@@ -49,16 +49,16 @@ fn take_returns_preallocated_frame() {
 fn release_and_reuse_frame() -> Result<(), String> {
     let mut pool = new_pool(2, 1, 4);
     let frame = pool.take(RunId::new(1), StepIdx::new(0));
-    assert_eq!(frame.as_ref().map(|f| f.run_id()), Ok(RunId::new(1)));
+    check_assert_eq!(frame.as_ref().map(|f| f.run_id()), Ok(RunId::new(1)));
     let frame = match frame {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool.release(frame);
-    assert_eq!(pool.available(), 4);
+    check_assert_eq!(pool.available(), 4);
 
     let reused = pool.take(RunId::new(2), StepIdx::new(0));
-    assert_eq!(reused.map(|f| f.run_id()), Ok(RunId::new(2)));
+    check_assert_eq!(reused.map(|f| f.run_id()), Ok(RunId::new(2)));
     Ok(())
 }
 
@@ -66,9 +66,9 @@ fn release_and_reuse_frame() -> Result<(), String> {
 fn release_drops_when_at_capacity() -> Result<(), String> {
     let mut pool = new_pool(2, 1, 1);
     let frame1 = pool.take(RunId::new(1), StepIdx::new(0));
-    assert_eq!(frame1.as_ref().map(|f| f.run_id()), Ok(RunId::new(1)));
+    check_assert_eq!(frame1.as_ref().map(|f| f.run_id()), Ok(RunId::new(1)));
     let frame2 = pool.take(RunId::new(2), StepIdx::new(0));
-    assert!(matches!(
+    check_condition!(matches!(
         frame2,
         Err(vb_core::errors::CoreError::AllocationFailed)
     ));
@@ -77,7 +77,7 @@ fn release_drops_when_at_capacity() -> Result<(), String> {
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool.release(frame1);
-    assert_eq!(pool.available(), 1);
+    check_assert_eq!(pool.available(), 1);
     Ok(())
 }
 
@@ -95,7 +95,7 @@ fn is_empty_returns_false_for_new_pool() {
 #[test]
 fn is_empty_returns_true_after_taking_all() -> Result<(), String> {
     let mut pool = new_pool(2, 1, 4);
-    assert_eq!(pool.is_empty(), false);
+    check_assert_eq!(pool.is_empty(), false);
     for i in 1u64..=4 {
         let frame = match pool.take(RunId::new(i), StepIdx::new(0)) {
             Ok(f) => f,
@@ -103,7 +103,7 @@ fn is_empty_returns_true_after_taking_all() -> Result<(), String> {
         };
         drop(frame);
     }
-    assert_eq!(pool.is_empty(), true);
+    check_assert_eq!(pool.is_empty(), true);
     Ok(())
 }
 
@@ -176,15 +176,15 @@ fn frame_pool_acquire_returns_frame_when_available() {
 fn frame_pool_release_returns_frame_to_pool() -> Result<(), String> {
     let mut pool = new_pool(2, 1, 4);
     let frame = pool.take(RunId::new(1), StepIdx::new(0));
-    assert_eq!(frame.as_ref().map(|f| f.run_id()), Ok(RunId::new(1)));
+    check_assert_eq!(frame.as_ref().map(|f| f.run_id()), Ok(RunId::new(1)));
     let frame = match frame {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool.release(frame);
-    assert_eq!(pool.available(), 4);
+    check_assert_eq!(pool.available(), 4);
     let reused = pool.take(RunId::new(2), StepIdx::new(0));
-    assert_eq!(reused.is_ok(), true);
+    check_assert_eq!(reused.is_ok(), true);
     Ok(())
 }
 
@@ -192,13 +192,13 @@ fn frame_pool_release_returns_frame_to_pool() -> Result<(), String> {
 fn frame_pool_is_empty_when_all_acquired() -> Result<(), String> {
     let mut pool = new_pool(2, 1, 1);
     let frame = pool.take(RunId::new(1), StepIdx::new(0));
-    assert_eq!(pool.is_empty(), true);
+    check_assert_eq!(pool.is_empty(), true);
     let frame = match frame {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool.release(frame);
-    assert_eq!(pool.is_empty(), false);
+    check_assert_eq!(pool.is_empty(), false);
     Ok(())
 }
 
@@ -210,8 +210,8 @@ fn frame_pool_is_not_empty_after_release() -> Result<(), String> {
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool.release(frame);
-    assert_eq!(pool.is_empty(), false);
-    assert_eq!(pool.available(), 4);
+    check_assert_eq!(pool.is_empty(), false);
+    check_assert_eq!(pool.available(), 4);
     Ok(())
 }
 
@@ -226,11 +226,9 @@ fn frame_pool_release_then_acquire_yields_recycled_frame() -> Result<(), String>
     let recycled = pool.take(RunId::new(2), StepIdx::new(0));
     match recycled {
         Ok(f) => {
-            assert_eq!(f.run_id(), RunId::new(2));
+            check_assert_eq!(f.run_id(), RunId::new(2));
         }
-        Err(_) => {
-            assert!(false);
-        }
+        Err(error) => return Err(format!("reacquire: {error:?}")),
     }
     Ok(())
 }
@@ -265,10 +263,10 @@ fn frame_pool_multiple_release_and_take_cycle() -> Result<(), String> {
     };
     pool.release(f1);
     pool.release(f2);
-    assert_eq!(pool.available(), 4);
+    check_assert_eq!(pool.available(), 4);
     let recycled = pool.take(RunId::new(3), StepIdx::new(0));
-    assert_eq!(recycled.is_ok(), true);
-    assert_eq!(pool.available(), 3);
+    check_assert_eq!(recycled.is_ok(), true);
+    check_assert_eq!(pool.available(), 3);
     Ok(())
 }
 
@@ -337,13 +335,13 @@ fn frame_pool_release_at_capacity_drops_frame() -> Result<(), String> {
     };
     pool.release(f1);
     pool.release(f2);
-    assert_eq!(pool.available(), 2);
+    check_assert_eq!(pool.available(), 2);
     let f3 = match pool.take(RunId::new(3), StepIdx::new(0)) {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool.release(f3);
-    assert_eq!(pool.available(), 2);
+    check_assert_eq!(pool.available(), 2);
     Ok(())
 }
 
@@ -355,11 +353,11 @@ fn frame_pool_capacity_one_works() -> Result<(), String> {
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool.release(frame);
-    assert_eq!(pool.available(), 1);
-    assert_eq!(pool.is_empty(), false);
+    check_assert_eq!(pool.available(), 1);
+    check_assert_eq!(pool.is_empty(), false);
     let again = pool.take(RunId::new(2), StepIdx::new(0));
-    assert_eq!(again.is_ok(), true);
-    assert_eq!(pool.available(), 0);
+    check_assert_eq!(again.is_ok(), true);
+    check_assert_eq!(pool.available(), 0);
     Ok(())
 }
 
@@ -374,11 +372,9 @@ fn frame_pool_reused_frame_gets_new_pc() -> Result<(), String> {
     let reused = pool.take(RunId::new(2), StepIdx::new(3));
     match reused {
         Ok(f) => {
-            assert_eq!(f.pc(), StepIdx::new(3));
+            check_assert_eq!(f.pc(), StepIdx::new(3));
         }
-        Err(_) => {
-            assert!(false);
-        }
+        Err(error) => return Err(format!("reacquire: {error:?}")),
     }
     Ok(())
 }
@@ -390,16 +386,16 @@ fn frame_pool_reused_frame_clears_prior_state() -> Result<(), String> {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(frame.mark_succeeded(StepIdx::new(1)), Ok(()));
-    assert_eq!(
+    check_assert_eq!(frame.mark_succeeded(StepIdx::new(1)), Ok(()));
+    check_assert_eq!(
         frame.write_slot(SlotIdx::ZERO, vb_core::SlotValue::Bool(true)),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         frame.write_taint(SlotIdx::ZERO, vb_core::Taint::Secret),
         Ok(())
     );
-    assert_eq!(frame.increment_executed(), Ok(()));
+    check_assert_eq!(frame.increment_executed(), Ok(()));
     pool.release(frame);
 
     let reused = match pool.take(RunId::new(2), StepIdx::new(3)) {
@@ -407,20 +403,20 @@ fn frame_pool_reused_frame_clears_prior_state() -> Result<(), String> {
         Err(error) => return Err(format!("setup: {error:?}")),
     };
 
-    assert_eq!(reused.run_id(), RunId::new(2));
-    assert_eq!(reused.pc(), StepIdx::new(3));
-    assert_eq!(reused.executed(), 0);
-    assert_eq!(
+    check_assert_eq!(reused.run_id(), RunId::new(2));
+    check_assert_eq!(reused.pc(), StepIdx::new(3));
+    check_assert_eq!(reused.executed(), 0);
+    check_assert_eq!(
         reused.step_state(StepIdx::new(1)),
         Ok(vb_core::StepState::Pending)
     );
-    assert_eq!(
+    check_assert_eq!(
         reused.read_slot(SlotIdx::ZERO),
         Err(vb_core::CoreError::SlotUninitialized {
             slot: SlotIdx::ZERO
         })
     );
-    assert_eq!(
+    check_assert_eq!(
         reused.read_taint(SlotIdx::ZERO),
         Err(vb_core::CoreError::SlotUninitialized {
             slot: SlotIdx::ZERO
@@ -458,17 +454,17 @@ fn frame_pool_exhausted_take_returns_error_no_fresh_alloc() {
 #[test]
 fn frame_pool_release_wrong_dimension_frame_is_silently_dropped() -> Result<(), String> {
     let mut pool_a = new_pool(2, 1, 4);
-    assert_eq!(pool_a.available(), 4);
+    check_assert_eq!(pool_a.available(), 4);
     let mut pool_b = new_pool(4, 2, 4);
-    assert_eq!(pool_b.available(), 4);
+    check_assert_eq!(pool_b.available(), 4);
     let frame = match pool_b.take(RunId::new(1), StepIdx::new(0)) {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(pool_a.available(), 4);
+    check_assert_eq!(pool_a.available(), 4);
     pool_a.release(frame);
-    assert_eq!(pool_a.available(), 4);
-    assert_eq!(pool_b.available(), 3);
+    check_assert_eq!(pool_a.available(), 4);
+    check_assert_eq!(pool_b.available(), 3);
     Ok(())
 }
 
@@ -482,7 +478,7 @@ fn frame_pool_release_never_panics_or_overflows_capacity() -> Result<(), String>
         };
         pool.release(frame);
     }
-    assert_eq!(pool.available(), 1);
+    check_assert_eq!(pool.available(), 1);
     Ok(())
 }
 
@@ -513,11 +509,11 @@ fn frame_pool_reused_frame_has_clean_taint_state() -> Result<(), String> {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(
+    check_assert_eq!(
         frame.write_slot(SlotIdx::ZERO, vb_core::SlotValue::I64(42)),
         Ok(())
     );
-    assert_eq!(
+    check_assert_eq!(
         frame.write_taint(SlotIdx::ZERO, vb_core::Taint::Secret),
         Ok(())
     );
@@ -526,7 +522,7 @@ fn frame_pool_reused_frame_has_clean_taint_state() -> Result<(), String> {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(
+    check_assert_eq!(
         reused.read_taint(SlotIdx::ZERO),
         Err(vb_core::CoreError::SlotUninitialized {
             slot: SlotIdx::ZERO
@@ -546,16 +542,14 @@ fn frame_pool_take_release_take_preserves_pool_consistency_under_rapid_cycle() -
         };
         pool.release(frame);
     }
-    assert_eq!(pool.available(), 1);
+    check_assert_eq!(pool.available(), 1);
     let reused = pool.take(RunId::new(99), StepIdx::new(0));
     match reused {
         Ok(f) => {
-            assert_eq!(f.run_id(), RunId::new(99));
-            assert_eq!(f.pc(), StepIdx::new(0));
+            check_assert_eq!(f.run_id(), RunId::new(99));
+            check_assert_eq!(f.pc(), StepIdx::new(0));
         }
-        Err(_) => {
-            assert!(false);
-        }
+        Err(error) => return Err(format!("reacquire: {error:?}")),
     }
     Ok(())
 }
@@ -584,13 +578,13 @@ fn frame_pool_zero_slot_count_allocates_successfully() {
 #[test]
 fn frame_pool_large_capacity_at_boundary_succeeds() -> Result<(), String> {
     let result = FramePool::new(2, 1, 4096);
-    assert_eq!(result.as_ref().map(|_| ()), Ok(()));
+    check_assert_eq!(result.as_ref().map(|_| ()), Ok(()));
     let pool = match result {
         Ok(p) => p,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(pool.capacity(), 4096);
-    assert_eq!(pool.available(), 4096, "all frames pre-allocated");
+    check_assert_eq!(pool.capacity(), 4096);
+    check_assert_eq!(pool.available(), 4096, "all frames pre-allocated");
     Ok(())
 }
 
@@ -601,14 +595,14 @@ fn frame_pool_reused_frame_step_count_matches_pool_config() -> Result<(), String
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(frame.step_count(), 8);
+    check_assert_eq!(frame.step_count(), 8);
     pool.release(frame);
     let reused = match pool.take(RunId::new(2), StepIdx::new(0)) {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(reused.step_count(), 8);
-    assert_eq!(reused.slot_count(), 2);
+    check_assert_eq!(reused.step_count(), 8);
+    check_assert_eq!(reused.slot_count(), 2);
     Ok(())
 }
 
@@ -616,21 +610,21 @@ fn frame_pool_reused_frame_step_count_matches_pool_config() -> Result<(), String
 fn frame_pool_concurrent_dimension_pools_do_not_interfere() -> Result<(), String> {
     let mut pool_a = new_pool(2, 1, 4);
     let mut pool_b = new_pool(4, 2, 4);
-    assert_eq!(pool_a.available(), 4);
-    assert_eq!(pool_b.available(), 4);
+    check_assert_eq!(pool_a.available(), 4);
+    check_assert_eq!(pool_b.available(), 4);
     let frame_b = match pool_b.take(RunId::new(1), StepIdx::new(0)) {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool_a.release(frame_b);
-    assert_eq!(pool_a.available(), 4);
-    assert_eq!(pool_b.available(), 3);
+    check_assert_eq!(pool_a.available(), 4);
+    check_assert_eq!(pool_b.available(), 3);
     let frame_a = match pool_a.take(RunId::new(2), StepIdx::new(0)) {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     pool_a.release(frame_a);
-    assert_eq!(pool_a.available(), 4);
+    check_assert_eq!(pool_a.available(), 4);
     Ok(())
 }
 
@@ -654,16 +648,16 @@ fn frame_pool_reused_frame_has_zero_executed_count() -> Result<(), String> {
         Err(error) => return Err(format!("setup: {error:?}")),
     };
     for _ in 0..10 {
-        let _ = frame.increment_executed();
+        check_assert_eq!(frame.increment_executed(), Ok(()));
     }
-    assert_eq!(frame.executed(), 10);
+    check_assert_eq!(frame.executed(), 10);
     pool.release(frame);
 
     let reused = match pool.take(RunId::new(2), StepIdx::new(0)) {
         Ok(f) => f,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(
+    check_assert_eq!(
         reused.executed(),
         0,
         "reused frame must have clean executed counter"
@@ -681,7 +675,7 @@ fn frame_pool_capacity_one_never_exceeds_limit() -> Result<(), String> {
         };
         pool.release(frame);
     }
-    assert_eq!(pool.available(), 1);
-    assert_eq!(pool.capacity(), 1);
+    check_assert_eq!(pool.available(), 1);
+    check_assert_eq!(pool.capacity(), 1);
     Ok(())
 }
