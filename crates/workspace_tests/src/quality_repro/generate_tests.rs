@@ -238,3 +238,27 @@ fn unknown_kind_is_rejected() -> Result<(), String> {
     }
     Ok(())
 }
+
+#[test]
+fn refuses_directory_form_property_target() -> Result<(), String> {
+    let root = repo_root()?;
+    let tests = root.path().join(WORKSPACE_TESTS_DIR).join("tests");
+    let target = tests.join("proptest_foo");
+    fs::create_dir(&target).map_err(|err| err.to_string())?;
+    fs::write(target.join("main.rs"), "// existing target").map_err(|err| err.to_string())?;
+    let manifest = root.path().join(WORKSPACE_TESTS_MANIFEST);
+    let before = fs::read(&manifest).map_err(|err| err.to_string())?;
+    let error = create_at(root.path(), "prop-test", "foo")
+        .err()
+        .ok_or("accepted duplicate target")?;
+    velvet_ballistics_workspace_tests::ensure!(error.contains("proptest_foo"), "{error}")?;
+    velvet_ballistics_workspace_tests::ensure!(
+        !tests.join("proptest_foo.rs").exists(),
+        "created sibling"
+    )?;
+    velvet_ballistics_workspace_tests::try_assert_eq!(
+        fs::read(&manifest).map_err(|err| err.to_string())?,
+        before
+    )?;
+    Ok(())
+}
