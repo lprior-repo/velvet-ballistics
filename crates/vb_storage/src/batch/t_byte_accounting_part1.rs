@@ -74,7 +74,7 @@ fn encoded_length_exceeds_postcard_payload_length() -> crate::test_assertions::T
 
 #[test]
 fn accounting_uses_full_encoded_length_not_payload_length() -> crate::test_assertions::TestResult {
-    let (_temp, _journal) = temp_journal()?;
+    let (_temp, journal) = temp_journal()?;
     let run = RunId::new(3);
     let event = make_event(run, 0);
     let value = encode_record(
@@ -90,6 +90,9 @@ fn accounting_uses_full_encoded_length_not_payload_length() -> crate::test_asser
         full_len > postcard_len,
         "full encoded len {full_len} must be greater than payload-only len {postcard_len}"
     );
+    let mut batch = journal.batch();
+    batch.append_event(&event)?;
+    check_assert_eq!(batch.staged_event_bytes(), u64::try_from(full_len)?);
     Ok(())
 }
 
@@ -115,19 +118,16 @@ fn encode_record_rejects_oversize_payload_with_payload_too_large()
 
 #[test]
 fn encode_record_accepts_payload_at_exact_cap() -> crate::test_assertions::TestResult {
-    let (_temp, _journal) = temp_journal()?;
     let run = RunId::new(5);
     let event = make_event(run, 0);
-    let result = encode_record(
-        MAGIC_JOURNAL_EVENT,
-        RecordKind::RunAccepted,
-        0,
-        &event,
-        MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
-    );
+    let cap = u32::try_from(postcard::to_allocvec(&event)?.len())?;
+    let encode = |max| encode_record(MAGIC_JOURNAL_EVENT, RecordKind::RunAccepted, 0, &event, max);
+    let encoded = encode(cap)?;
+    check_assert_eq!(encoded.len() - RECORD_HEADER_BYTES, usize::try_from(cap)?);
+    let result = encode(cap - 1);
     check_condition!(
-        result.is_ok(),
-        "encode_record must accept payload at exact cap, got {result:?}"
+        matches!(result, Err(JournalError::PayloadTooLarge { len, max }) if len == cap && max == cap - 1),
+        "one byte below payload size: {result:?}"
     );
     Ok(())
 }
