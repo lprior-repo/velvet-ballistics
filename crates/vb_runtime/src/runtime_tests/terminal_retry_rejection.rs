@@ -72,3 +72,8 @@ fn assert_terminal_retry_state(server: &mut Server, rows: &[JournalEvent]) -> Ch
     check_assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 0), None);
     Ok(())
 }
+
+mod terminal_rollback {
+    use super::*;
+    include!("terminal_rollback.rs");
+}
