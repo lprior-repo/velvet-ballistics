@@ -22,8 +22,9 @@ pub fn current_attempt(events: &[vb_storage::JournalEvent]) -> u16 {
 #[must_use]
 pub fn run_is_over(events: &[vb_storage::JournalEvent]) -> bool {
     use vb_storage::JournalEvent;
-    let attempt = current_attempt(events);
-    for event in events.iter().rev() {
+    let current_events = vb_storage::recovery::current_attempt_events(events);
+    let attempt = current_attempt(&current_events);
+    for event in current_events.iter().rev() {
         match event {
             JournalEvent::RunResumed { .. } | JournalEvent::RunRetried { .. } => return false,
             JournalEvent::RunAnswered { .. } => return true,

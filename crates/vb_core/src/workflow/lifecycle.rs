@@ -51,7 +51,8 @@ fn workflow_commands() {
     let permitted = check_lifecycle_transition(state, command);
     let allowed = match command {
         Cancel => matches!(state, Active | WaitingAnswer),
-        Resume | Answer => state == WaitingAnswer,
+        Resume => matches!(state, Active),
+        Answer => state == WaitingAnswer,
         Retry => state == Failed,
     };
     kani::assert(
@@ -88,7 +89,7 @@ mod tests {
         for (lifecycle, terminal, allowed) in [
             (Pending, false, &[][..]),
             (Active, false, &[Cancel]),
-            (WaitingAnswer, false, &[Cancel, Resume, Answer]),
+            (WaitingAnswer, false, &[Cancel, Answer]),
             (Cancelled, true, &[]),
             (Completed, true, &[]),
             (Failed, false, &[Retry]),

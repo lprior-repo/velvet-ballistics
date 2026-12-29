@@ -64,6 +64,8 @@ pub(crate) fn cmd_diff(
         }
     };
 
+    let events_a = vb_storage::recovery::current_attempt_events(&events_a);
+    let events_b = vb_storage::recovery::current_attempt_events(&events_b);
     let result = commands_diff::compute_diff(&events_a, &events_b);
 
     match output {

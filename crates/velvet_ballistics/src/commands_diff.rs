@@ -20,6 +20,9 @@ pub fn compute_diff(events_a: &[JournalEvent], events_b: &[JournalEvent]) -> Dif
     let len_b = events_b.len();
     let max_len = len_a.max(len_b);
     let mut diffs: Vec<serde_json::Value> = Vec::new();
+    if len_a == 0 && len_b == 0 {
+        diffs.push(serde_json::json!({"kind": "missing_run"}));
+    }
 
     for idx in 0..max_len {
         let ev_a = events_a.get(idx);
@@ -193,9 +196,94 @@ pub fn events_differ(a: &JournalEvent, b: &JournalEvent) -> bool {
             },
         ) => sa != sb || va != vb,
         (
-            JournalEvent::RunFinished { result: ra, .. },
-            JournalEvent::RunFinished { result: rb, .. },
+            JournalEvent::RunFinished {
+                result: ra,
+                attempt: aa,
+                ..
+            },
+            JournalEvent::RunFinished {
+                result: rb,
+                attempt: ab,
+                ..
+            },
+        ) => ra != rb || aa != ab,
+
+        (
+            JournalEvent::RunCancelled { reason: ra, .. },
+            JournalEvent::RunCancelled { reason: rb, .. },
         ) => ra != rb,
+
+        (
+            JournalEvent::RunFailedEvent { attempt: aa, .. },
+            JournalEvent::RunFailedEvent { attempt: ab, .. },
+        ) => aa != ab,
+        (
+            JournalEvent::RunKilled { attempt: aa, .. },
+            JournalEvent::RunKilled { attempt: ab, .. },
+        ) => aa != ab,
+
+        (
+            JournalEvent::StepFailed {
+                step: sa,
+                attempt: aa,
+                ..
+            },
+            JournalEvent::StepFailed {
+                step: sb,
+                attempt: ab,
+                ..
+            },
+        ) => sa != sb || aa != ab,
+        (
+            JournalEvent::RetryTimerScheduled {
+                step: sa,
+                attempt: aa,
+                timer: ta,
+                ..
+            },
+            JournalEvent::RetryTimerScheduled {
+                step: sb,
+                attempt: ab,
+                timer: tb,
+                ..
+            },
+        ) => sa != sb || aa != ab || ta != tb,
+        (
+            JournalEvent::WaitScheduledEvent {
+                step: sa,
+                attempt: aa,
+                ..
+            },
+            JournalEvent::WaitScheduledEvent {
+                step: sb,
+                attempt: ab,
+                ..
+            },
+        ) => sa != sb || aa != ab,
+        (
+            JournalEvent::AskScheduledEvent {
+                step: sa,
+                attempt: aa,
+                ..
+            },
+            JournalEvent::AskScheduledEvent {
+                step: sb,
+                attempt: ab,
+                ..
+            },
+        ) => sa != sb || aa != ab,
+        (
+            JournalEvent::AskTimedOutEvent {
+                step: sa,
+                attempt: aa,
+                ..
+            },
+            JournalEvent::AskTimedOutEvent {
+                step: sb,
+                attempt: ab,
+                ..
+            },
+        ) => sa != sb || aa != ab,
         _ => event_name(a) != event_name(b),
     }
 }

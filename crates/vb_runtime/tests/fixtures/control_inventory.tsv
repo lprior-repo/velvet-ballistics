@@ -68,7 +68,7 @@ Journal	Lifecycle	Pending	Resume	Invalid	Pending
 Journal	Lifecycle	Pending	Retry	Invalid	Pending
 Journal	Lifecycle	WaitingAnswer	Answer	AppendRunAnswered	Completed
 Journal	Lifecycle	WaitingAnswer	Cancel	AppendRunCancelled	Cancelled
-Journal	Lifecycle	WaitingAnswer	Resume	AppendRunResumed	Active
+Journal	Lifecycle	WaitingAnswer	Resume	Invalid	WaitingAnswer
 Journal	Lifecycle	WaitingAnswer	Retry	Invalid	WaitingAnswer
 Lifecycle	Workflow	Active	Answer	Invalid	Nonterminal
 Lifecycle	Workflow	Active	Cancel	Ok	Nonterminal
@@ -92,7 +92,7 @@ Lifecycle	Workflow	Pending	Resume	Invalid	Nonterminal
 Lifecycle	Workflow	Pending	Retry	Invalid	Nonterminal
 Lifecycle	Workflow	WaitingAnswer	Answer	Ok	Nonterminal
 Lifecycle	Workflow	WaitingAnswer	Cancel	Ok	Nonterminal
-Lifecycle	Workflow	WaitingAnswer	Resume	Ok	Nonterminal
+Lifecycle	Workflow	WaitingAnswer	Resume	Invalid	Nonterminal
 Lifecycle	Workflow	WaitingAnswer	Retry	Invalid	Nonterminal
 Shard	CheckedOut	Initial	AwaitAction	Ok	Resumable
 Shard	CheckedOut	Initial	AwaitTimer	Ok	Resumable

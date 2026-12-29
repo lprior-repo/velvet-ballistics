@@ -93,9 +93,20 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         }
     };
 
+    let terminate = match register_termination_signals() {
+        Ok(flag) => flag,
+        Err(error) => {
+            errln!("error registering IPC termination signals: {error}");
+            return CliExitCode::IpcError.into();
+        }
+    };
+
     outln!("ipc server listening on {}", socket.display());
 
     loop {
+        if terminate.load(std::sync::atomic::Ordering::Relaxed) {
+            return finish_signal_shutdown(&mut runtime);
+        }
         let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
         if let Some(error) = server.take_client_error() {
             reporter.client_error(error);
@@ -128,6 +139,29 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
     }
 
     ExitCode::SUCCESS
+}
+
+fn register_termination_signals() -> Result<Arc<std::sync::atomic::AtomicBool>, std::io::Error> {
+    let terminate = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    signal_hook::flag::register(signal_hook::consts::SIGINT, Arc::clone(&terminate))?;
+    signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&terminate))?;
+    Ok(terminate)
+}
+
+fn finish_signal_shutdown(runtime: &mut vb_runtime::runtime::Runtime) -> ExitCode {
+    match runtime.shutdown_graceful() {
+        Ok(report) => {
+            outln!(
+                "shutdown completed after signal ({} commands drained)",
+                report.commands_drained()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            errln!("IPC shutdown after signal failed: {error}");
+            CliExitCode::IpcError.into()
+        }
+    }
 }
 
 /// Prints what became of stored runs since the last call.

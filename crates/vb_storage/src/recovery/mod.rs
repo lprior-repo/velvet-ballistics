@@ -54,4 +54,4 @@ pub use recover::{
     recover_all_incomplete_runs, recover_raw_runtime_frame_seed, recover_runtime_frame_seed,
     recover_runtime_summary, recover_runtime_summary_with_expected, verify_digests,
 };
-pub use replay::attempt::run_attempt;
+pub use replay::attempt::{current_attempt_events, run_attempt};

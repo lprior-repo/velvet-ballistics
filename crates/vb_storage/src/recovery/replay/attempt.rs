@@ -11,6 +11,18 @@ pub fn run_attempt(events: &[JournalEvent]) -> u16 {
     events.iter().filter_map(run_attempt_of).fold(1, u16::max)
 }
 
+/// Keep rows that belong to the current run attempt and rows with no attempt.
+/// Rows without an attempt are run lifecycle metadata and apply to every attempt.
+#[must_use]
+pub fn current_attempt_events(events: &[JournalEvent]) -> Vec<JournalEvent> {
+    let current = run_attempt(events);
+    events
+        .iter()
+        .filter(|event| run_attempt_of(event).is_none_or(|attempt| attempt == current))
+        .cloned()
+        .collect()
+}
+
 /// The run attempt a row carries, or `None` when it is not a run attempt.
 /// An action's own attempt (`ActionScheduled`, `ActionCompletedEvent`, `ActionFailedEvent`)
 /// and the next-attempt number on `RetryCheckpoint` are not run attempts.
