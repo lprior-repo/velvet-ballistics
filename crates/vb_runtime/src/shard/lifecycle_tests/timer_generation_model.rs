@@ -81,7 +81,7 @@ fn observe(state: &ArmedShard, reply: &str) -> Check<String> {
                     && timer.matches_authority(*generation, state.deadline, PendingTimerKind::Wait)
             });
             let latest = state.spent.iter().rev().find(|(owner, _)| *owner == run);
-            assert!(!accepts || latest == Some(&(run, *generation)));
+            check_condition!(!accepts || latest == Some(&(run, *generation)));
         }
         armed.push_str(&timer.map_or(0, |timer| timer.generation).to_string());
         let after = state.shard.next_pending_timer_generation(run);
@@ -116,6 +116,6 @@ fn timer_generations_replay_every_tlc_edge() -> Check {
         let seen = observe(&state, reply)?;
         Ok((state, seen))
     })?;
-    assert_eq!(walked, 5_285);
+    check_assert_eq!(walked, 5_285);
     Ok(())
 }

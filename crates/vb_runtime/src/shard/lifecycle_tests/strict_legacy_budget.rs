@@ -72,21 +72,21 @@ fn legacy_open_strict_byte_boundary() -> Check {
     let before = written(shard)?;
     let exact = before + u64::try_from(postcard::to_allocvec(&row)?.len())?;
     set_limit(shard, exact - 1)?;
-    assert_eq!(
+    check_assert_eq!(
         shard.open_gate(gate.clone(), 100, requester.clone()),
         Err(RuntimeError::GateJournalBudgetExceeded { gate: gate.id })
     );
-    assert_eq!(shard.open_gate_for(RUN), None);
-    assert_eq!(shard.journal_sequence_for(RUN), seq);
-    assert_eq!(written(shard)?, before);
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(shard.open_gate_for(RUN), None);
+    check_assert_eq!(shard.journal_sequence_for(RUN), seq);
+    check_assert_eq!(written(shard)?, before);
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     set_limit(shard, exact)?;
     shard.open_gate(gate.clone(), 100, requester)?;
-    assert_eq!(shard.open_gate_for(RUN), Some(gate.id));
-    assert_eq!(written(shard)?, exact);
-    assert_eq!(shard.journal_sequence_for(RUN).get(), seq.get() + 1);
+    check_assert_eq!(shard.open_gate_for(RUN), Some(gate.id));
+    check_assert_eq!(written(shard)?, exact);
+    check_assert_eq!(shard.journal_sequence_for(RUN).get(), seq.get() + 1);
     rows.push(row);
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     Ok(())
 }
 
@@ -108,7 +108,7 @@ fn policy_strict_byte_boundary() -> Check {
     let before = written(shard)?;
     let exact = before + u64::try_from(postcard::to_allocvec(&row)?.len())?;
     set_limit(shard, exact - 1)?;
-    assert_eq!(
+    check_assert_eq!(
         shard.append_policy_decision_strict(decision.clone()),
         Err(RuntimeError::ResourceQuotaExceeded {
             resource: "max_journal_bytes_total",
@@ -116,15 +116,15 @@ fn policy_strict_byte_boundary() -> Check {
             available: exact - 1
         })
     );
-    assert_eq!(shard.pending_action_get(RUN), Some(ticket));
-    assert_eq!(shard.journal_sequence_for(RUN), seq);
-    assert_eq!(written(shard)?, before);
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(shard.pending_action_get(RUN), Some(ticket));
+    check_assert_eq!(shard.journal_sequence_for(RUN), seq);
+    check_assert_eq!(written(shard)?, before);
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     set_limit(shard, exact)?;
     shard.append_policy_decision_strict(decision)?;
-    assert_eq!(written(shard)?, exact);
-    assert_eq!(shard.journal_sequence_for(RUN).get(), seq.get() + 1);
+    check_assert_eq!(written(shard)?, exact);
+    check_assert_eq!(shard.journal_sequence_for(RUN).get(), seq.get() + 1);
     rows.push(row);
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     Ok(())
 }

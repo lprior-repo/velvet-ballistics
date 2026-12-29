@@ -69,7 +69,7 @@ fn standing(owner: &str) -> Check<Server> {
         CapabilitySet::empty(),
         contracts,
     )?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     Ok(Server {
         dir,
         db,
@@ -127,9 +127,9 @@ fn stop(server: &mut Server, op: &str, io: &str) -> Check<[String; 3]> {
     for row in written {
         match row {
             JournalEvent::ActionAbandoned { ticket: named, .. } => {
-                assert_eq!(Some(*named), ticket);
+                check_assert_eq!(Some(*named), ticket);
             }
-            JournalEvent::RunCancelled { reason: named, .. } => assert_eq!(*named, reason),
+            JournalEvent::RunCancelled { reason: named, .. } => check_assert_eq!(*named, reason),
             _ => {}
         }
     }
@@ -150,19 +150,22 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
         refuse,
     } = server;
     let shard = runtime.shard_for_test(RUN)?;
-    let held = (shard.pending_action_get(RUN), shard.run_state_get(RUN).cloned());
+    let held = (
+        shard.pending_action_get(RUN),
+        shard.run_state_get(RUN).cloned(),
+    );
     let rows = db.events_for_run_full(RUN)?;
     drop(runtime);
     power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir, &refuse)?;
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     let result = match runtime.recover_and_resume(RUN) {
         Ok(()) => {
-            assert_eq!(runtime.tick_all(), Ok(true));
+            check_assert_eq!(runtime.tick_all(), Ok(true));
             let shard = runtime.shard_for_test(RUN)?;
             let frame = |state: Option<&crate::shard::RunState>| state.map(|it| it.frame.clone());
-            assert_eq!(shard.pending_action_get(RUN), held.0);
-            assert_eq!(frame(shard.run_state_get(RUN)), frame(held.1.as_ref()));
+            check_assert_eq!(shard.pending_action_get(RUN), held.0);
+            check_assert_eq!(frame(shard.run_state_get(RUN)), frame(held.1.as_ref()));
             "Recovered"
         }
         Err(RuntimeError::RecoveryCannotResume { reason }) if reason == "terminal_state" => "Over",
@@ -195,23 +198,26 @@ fn a_stopped_run_stays_stopped_after_a_power_loss() -> Check {
     }) {
         let mut server = standing(source)?;
         let mut at = owner(&mut server)?.to_owned();
-        assert_eq!(at, source);
+        check_assert_eq!(at, source);
         let stopped = |[result, _, written, after]: &[String; 4]| {
             [result.clone(), written.clone(), after.clone()]
         };
         let seen = stop(&mut server, first, io)?;
-        assert_eq!(seen, stopped(expected(&at, first, io)?));
+        check_assert_eq!(seen, stopped(expected(&at, first, io)?));
         at.clone_from(&seen[2]);
         let [result, _, _, after] = expected(&at, "Restart", "NoIO")?;
         let (restarted, reply) = restart(server)?;
         server = restarted;
-        assert_eq!((reply, owner(&mut server)?), (result.as_str(), after.as_str()));
+        check_assert_eq!(
+            (reply, owner(&mut server)?),
+            (result.as_str(), after.as_str())
+        );
         at.clone_from(after);
         let io = if at == "Missing" { "NoIO" } else { "Commit" };
         let seen = stop(&mut server, second, io)?;
-        assert_eq!(seen, stopped(expected(&at, second, io)?));
+        check_assert_eq!(seen, stopped(expected(&at, second, io)?));
         walked += 1;
     }
-    assert_eq!(walked, 16);
+    check_assert_eq!(walked, 16);
     Ok(())
 }

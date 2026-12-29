@@ -64,18 +64,18 @@ fn timer_dst_checkout_refusal_precedes_wait_resolution() -> proptest::test_runne
     let before = shard.run_state_get(run).cloned();
     let events = journal.snapshot()?;
     let seq = shard.journal_seq_get(run);
-    assert_eq!(
+    proptest::prop_assert_eq!(
         shard.handle_timer(run, timer.generation, timer.deadline, timer.kind),
         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 1 })
     );
-    assert_eq!(journal.snapshot()?, events);
-    assert_eq!(shard.journal_seq_get(run), seq);
-    assert_eq!(shard.run_state_get(run), before.as_ref());
-    assert_eq!(shard.pending_timer_get(run), Some(timer));
+    proptest::prop_assert_eq!(journal.snapshot()?, events);
+    proptest::prop_assert_eq!(shard.journal_seq_get(run), seq);
+    proptest::prop_assert_eq!(shard.run_state_get(run), before.as_ref());
+    proptest::prop_assert_eq!(shard.pending_timer_get(run), Some(timer));
     shard.checked_out_run_remove(other);
     shard.handle_timer(run, timer.generation, timer.deadline, timer.kind)?;
-    assert!(shard.terminal_runs_contains(run));
-    assert_eq!(count_events(&journal.snapshot()?, run, is_wait_resolved), 1);
+    proptest::prop_assert!(shard.terminal_runs_contains(run));
+    proptest::prop_assert_eq!(count_events(&journal.snapshot()?, run, is_wait_resolved), 1);
     Ok(())
 }
 
