@@ -418,3 +418,6 @@ fn one_oversized_run_is_named_and_the_others_are_served() -> TestResult {
         Ok(())
     })
 }
+
+#[path = "earlier_error.rs"]
+mod earlier_error;
