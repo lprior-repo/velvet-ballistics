@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod event;
+mod selection;
 
 pub use event::TraceEvent;
 
@@ -174,7 +175,12 @@ impl TraceRing {
             let Ok(event) = self.consumer.pop() else {
                 break;
             };
-            if event.run_id() == target && events.len() < bounded_limit {
+            if selection::should_drain(
+                event.run_id().get(),
+                target.get(),
+                events.len(),
+                bounded_limit,
+            ) {
                 events.push(event);
             } else {
                 preserved.push_back(event);
