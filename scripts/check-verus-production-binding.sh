@@ -595,6 +595,84 @@ verify_kernel expression_failure vb_core/src/engine/expression_failure.rs \
 verify_kernel recovery_store vb_runtime/src/shard/lifecycle/recovery_store.rs \
     vb_runtime/src/shard/lifecycle/recovery_store_kernel.rs \
     recovery_store_kernel::decide no_checkpoint_stays_absent retry_rejects_checkpoint non_retry_checkpoint_restores
+verify_kernel recovery_accounting_clock vb_runtime/src/recovery/accounting.rs \
+    vb_runtime/src/recovery/accounting/recovery_accounting_clock.rs \
+    recovery_accounting_clock::resolve recovery_accounting_clock::terminal origin_contract
+verify_kernel recovery_arena_use vb_runtime/src/recovery/full/arena.rs \
+    vb_runtime/src/recovery/full/arena/handle_bounds.rs \
+    handle_bounds::requires_store handle_bounds::resolves accepted
+verify_kernel recovery_charge_match vb_runtime/src/recovery/full/frame_counters.rs \
+    vb_runtime/src/recovery/full/frame_counters/recovery_charge_match.rs \
+    recovery_charge_match::same_charge recovery_charge_match::exits_group unique_match nested_exit
+verify_kernel recovery_completed_tail vb_runtime/src/recovery/full/completed_continuation.rs \
+    vb_runtime/src/recovery/full/completed_continuation/recovery_completed_tail.rs \
+    recovery_completed_tail::select exact_tail
+verify_kernel recovery_handler_prefix vb_runtime/src/recovery/full/action_failure_routing.rs \
+    vb_runtime/src/recovery/full/action_failure_routing/recovery_handler_prefix.rs \
+    recovery_handler_prefix::restorable recovery_handler_prefix::ticket_fits recovery_handler_prefix::on_route recovery_handler_prefix::precedes_ask scheduled_failure candidate
+verify_kernel recovery_hydration_metadata vb_storage/src/recovery/hydrate/preconditions.rs \
+    vb_storage/src/recovery/hydrate/preconditions/metadata_rules.rs \
+    metadata_rules::same_run metadata_rules::after_snapshot metadata_rules::has_evidence accepts_metadata
+verify_kernel recovery_hydration_refusal vb_storage/src/recovery/hydrate/classify.rs \
+    vb_storage/src/recovery/hydrate/classify/recovery_hydration_refusal.rs \
+    recovery_hydration_refusal::check_action recovery_hydration_refusal::check_resume action_evidence resume_evidence unsupported::RecoveryCannotResumeState::is_resumable unsupported::RecoveryCannotResumeState::priority_class
+verify_kernel recovery_immediate_left vb_runtime/src/runtime/recovery_product/immediate_retry.rs \
+    vb_runtime/src/runtime/recovery_product/immediate_retry/input_scope.rs \
+    input_scope::immediate_left remaining_for_ticket retry::can_advance
+verify_kernel recovery_input_scope vb_runtime/src/recovery/input_binding.rs \
+    vb_runtime/src/recovery/input_binding/recovery_input_scope.rs \
+    recovery_input_scope::bound recovery_input_scope::current recovery_input_scope::marker retained
+verify_kernel recovery_optional_header vb_storage/src/recovery/complete_scalar/driver/events/admission.rs \
+    vb_storage/src/recovery/complete_scalar/driver/events/admission/prefix_guard.rs \
+    prefix_guard::optional prefix_guard::origin eligible prefix_guard::open
+verify_kernel recovery_owned_candidate vb_runtime/src/runtime/recovery_seed/owned.rs \
+    vb_runtime/src/runtime/recovery_seed/owned/recovery_owned_candidate.rs \
+    recovery_owned_candidate::immediate recovery_owned_candidate::eligible extend
+verify_kernel recovery_owned_eligibility vb_storage/src/recovery/replay/owned_for_each.rs \
+    vb_storage/src/recovery/replay/owned_for_each/owned_eligibility.rs \
+    owned_eligibility::advance owned_eligibility::needs_store owned_eligibility::selected extend retained replay
+verify_kernel recovery_pause_step vb_runtime/src/recovery/full/boundary.rs \
+    vb_runtime/src/recovery/full/boundary/pause_step.rs \
+    pause_step::matches_step exclusive
+verify_kernel recovery_pending_capacity vb_runtime/src/runtime/recovery_product/attempts.rs \
+    vb_runtime/src/runtime/recovery_product/attempts/recovery_pending_capacity.rs \
+    recovery_pending_capacity::permits unique_capacity slot_equivalence
+verify_kernel recovery_pending_effect vb_runtime/src/recovery/full/pending/events.rs \
+    vb_runtime/src/recovery/full/pending/events/pending_effect.rs \
+    pending_effect::same_action pending_effect::resolves first_resolution
+verify_kernel recovery_pending_layout vb_runtime/src/recovery/full/pending/validate.rs \
+    vb_runtime/src/recovery/full/pending/validate/recovery_pending_layout.rs \
+    recovery_pending_layout::slots recovery_pending_layout::abi restore
+verify_kernel recovery_replay_step_limit vb_storage/src/recovery/complete_scalar/driver/events.rs \
+    vb_storage/src/recovery/complete_scalar/driver/events/recovery_replay_step_limit.rs \
+    recovery_replay_step_limit::within wait_row trace operand_policy::numeric
+verify_kernel recovery_scalar_ending vb_storage/src/recovery/complete_scalar/driver.rs \
+    vb_storage/src/recovery/complete_scalar/driver/scalar_ending.rs \
+    scalar_ending::missing_origin scalar_ending::decide first_refusal
+verify_kernel recovery_scalar_need vb_storage/src/recovery/complete_scalar.rs \
+    vb_storage/src/recovery/complete_scalar/scalar_need.rs \
+    scalar_need::wait_evidence scalar_need::wait_permits scalar_need::select_replay classify
+verify_kernel recovery_scheduled_match vb_storage/src/recovery/types/replay.rs \
+    vb_storage/src/recovery/types/replay/recovery_scheduled_match.rs \
+    recovery_scheduled_match::completion recovery_scheduled_match::failure replay_checks
+verify_kernel recovery_seed_shape vb_runtime/src/recovery/frame.rs \
+    vb_runtime/src/recovery/frame/seed_shape.rs \
+    seed_shape::dimensions seed_shape::within_caps seed_shape::in_range seed_shape::same_key seed_extents distinct_cells
+verify_kernel recovery_selected_route vb_storage/src/recovery/replay/owned_for_each/supported_route.rs \
+    vb_storage/src/recovery/replay/owned_for_each/supported_route/selected_route.rs \
+    selected_route::selected selected_route::retry selected_route::immediate selected_route::checkpoint retry_exists roots_need_checkpoint
+verify_kernel recovery_slot_provenance vb_storage/src/recovery/hydrate_support.rs \
+    vb_storage/src/recovery/hydrate_support/provenance.rs \
+    provenance::resolve_slot_taint_read provenance::legacy_label legacy_write
+verify_kernel recovery_summary_taint vb_storage/src/recovery/replay/summary/hydrate/taint.rs \
+    vb_storage/src/recovery/replay/summary/hydrate/taint/metadata.rs \
+    metadata::resolve metadata::after_write recover
+verify_kernel recovery_suspension_range vb_runtime/src/recovery/full/suspended.rs \
+    vb_runtime/src/recovery/full/suspended/recovery_suspension_range.rs \
+    recovery_suspension_range::contains recovery_suspension_range::open_event recovery_suspension_range::timer scheduled_wait event_wait
+verify_kernel recovery_timed_receipt vb_storage/src/recovery/replay/summary/hydrate/receipts/evidence.rs \
+    vb_storage/src/recovery/replay/summary/hydrate/receipts/evidence/refusal.rs \
+    refusal::timed refusal::answer_matches exclusive neighbors
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

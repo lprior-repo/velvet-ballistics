@@ -877,6 +877,32 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+source verification/verus/mutants/recovery_accounting_clock.sh
+source verification/verus/mutants/recovery_arena_use.sh
+source verification/verus/mutants/recovery_charge_match.sh
+source verification/verus/mutants/recovery_completed_tail.sh
+source verification/verus/mutants/recovery_handler_prefix.sh
+source verification/verus/mutants/recovery_hydration_metadata.sh
+source verification/verus/mutants/recovery_hydration_refusal.sh
+source verification/verus/mutants/recovery_immediate_left.sh
+source verification/verus/mutants/recovery_input_scope.sh
+source verification/verus/mutants/recovery_optional_header.sh
+source verification/verus/mutants/recovery_owned_candidate.sh
+source verification/verus/mutants/recovery_owned_eligibility.sh
+source verification/verus/mutants/recovery_pause_step.sh
+source verification/verus/mutants/recovery_pending_capacity.sh
+source verification/verus/mutants/recovery_pending_effect.sh
+source verification/verus/mutants/recovery_pending_layout.sh
+source verification/verus/mutants/recovery_replay_step_limit.sh
+source verification/verus/mutants/recovery_scalar_ending.sh
+source verification/verus/mutants/recovery_scalar_need.sh
+source verification/verus/mutants/recovery_scheduled_match.sh
+source verification/verus/mutants/recovery_seed_shape.sh
+source verification/verus/mutants/recovery_selected_route.sh
+source verification/verus/mutants/recovery_slot_provenance.sh
+source verification/verus/mutants/recovery_summary_taint.sh
+source verification/verus/mutants/recovery_suspension_range.sh
+source verification/verus/mutants/recovery_timed_receipt.sh
 source verification/verus/mutants/expression_failure.sh
 source verification/verus/mutants/call_mode.sh
 
