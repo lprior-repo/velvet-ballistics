@@ -76,7 +76,7 @@ fn matching_baseline_and_evidence_produce_no_failures() -> Result<()> {
     let env = environment();
     let claims = vec![claim("a", "ns", 100, 5, &env)];
     let base = base(COMMIT, &env, vec![record("a", "ns", 100, 5)]);
-    let failures = cross_check(&base, COMMIT, &claims);
+    let failures = cross_check(&base, &claims);
     if !failures.is_empty() {
         bail!("expected no failures, got {failures:?}");
     }
@@ -84,12 +84,19 @@ fn matching_baseline_and_evidence_produce_no_failures() -> Result<()> {
 }
 
 #[test]
-fn stale_baseline_commit_is_reported() -> Result<()> {
+fn pinned_baseline_commit_does_not_require_current_main() -> Result<()> {
     let env = environment();
     let claims = vec![claim("a", "ns", 100, 5, &env)];
-    let base = base("stale", &env, vec![record("a", "ns", 100, 5)]);
-    let failures = cross_check(&base, COMMIT, &claims);
-    require_failure(&failures, "stale baseline")
+    let base = base(
+        "fedcba9876543210fedcba9876543210fedcba98",
+        &env,
+        vec![record("a", "ns", 100, 5)],
+    );
+    let failures = cross_check(&base, &claims);
+    if !failures.is_empty() {
+        bail!("expected pinned baseline to be accepted, got {failures:?}");
+    }
+    Ok(())
 }
 
 #[test]
@@ -99,7 +106,7 @@ fn environment_mismatch_is_reported() -> Result<()> {
     other.rustc_version = String::from("rustc 0.0.0");
     let claims = vec![claim("a", "ns", 100, 5, &env)];
     let base = base(COMMIT, &other, vec![record("a", "ns", 100, 5)]);
-    let failures = cross_check(&base, COMMIT, &claims);
+    let failures = cross_check(&base, &claims);
     require_failure(&failures, "environment mismatch")
 }
 
@@ -108,7 +115,7 @@ fn regression_is_reported() -> Result<()> {
     let env = environment();
     let claims = vec![claim("a", "ns", 200, 5, &env)];
     let base = base(COMMIT, &env, vec![record("a", "ns", 100, 5)]);
-    let failures = cross_check(&base, COMMIT, &claims);
+    let failures = cross_check(&base, &claims);
     require_failure(&failures, "regressed")
 }
 
@@ -117,7 +124,7 @@ fn metric_missing_from_baseline_is_reported() -> Result<()> {
     let env = environment();
     let claims = vec![claim("a", "ns", 100, 5, &env)];
     let base = base(COMMIT, &env, vec![]);
-    let failures = cross_check(&base, COMMIT, &claims);
+    let failures = cross_check(&base, &claims);
     require_failure(&failures, "missing from baseline")
 }
 
@@ -126,7 +133,7 @@ fn metric_missing_from_evidence_is_reported() -> Result<()> {
     let env = environment();
     let claims: Vec<EvidenceClaim> = vec![];
     let base = base(COMMIT, &env, vec![record("a", "ns", 100, 5)]);
-    let failures = cross_check(&base, COMMIT, &claims);
+    let failures = cross_check(&base, &claims);
     require_failure(&failures, "missing from evidence")
 }
 
@@ -135,7 +142,7 @@ fn unit_mismatch_is_reported() -> Result<()> {
     let env = environment();
     let claims = vec![claim("a", "ns", 100, 5, &env)];
     let base = base(COMMIT, &env, vec![record("a", "bytes", 100, 5)]);
-    let failures = cross_check(&base, COMMIT, &claims);
+    let failures = cross_check(&base, &claims);
     require_failure(&failures, "unit mismatch")
 }
 
@@ -144,6 +151,6 @@ fn threshold_mismatch_is_reported() -> Result<()> {
     let env = environment();
     let claims = vec![claim("a", "ns", 100, 5, &env)];
     let base = base(COMMIT, &env, vec![record("a", "ns", 100, 10)]);
-    let failures = cross_check(&base, COMMIT, &claims);
+    let failures = cross_check(&base, &claims);
     require_failure(&failures, "threshold mismatch")
 }

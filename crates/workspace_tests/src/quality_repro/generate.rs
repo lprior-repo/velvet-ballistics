@@ -155,7 +155,10 @@ fn plan_prop_test(name: &str) -> Plan {
     Plan {
         kind: "prop-test",
         source_path: format!("{WORKSPACE_TESTS_DIR}/{manifest_path}"),
-        source: PROPTEST_TEMPLATE.replace(NAME_PLACEHOLDER, name),
+        source: format!(
+            "compile_error!(\"write property test {name} before enabling it\");\n\n{}",
+            PROPTEST_TEMPLATE.replace(NAME_PLACEHOLDER, name)
+        ),
         manifest_path: WORKSPACE_TESTS_MANIFEST,
         manifest_block: format!("\n[[test]]\nname = \"{stem}\"\npath = \"{manifest_path}\"\n"),
         manifest_claims: [
