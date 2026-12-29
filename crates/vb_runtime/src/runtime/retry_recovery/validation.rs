@@ -13,6 +13,9 @@ mod reschedule_kernel;
 mod retry_tail;
 #[path = "validation/tail_kernel.rs"]
 mod tail_kernel;
+#[cfg(test)]
+#[path = "validation/timer_guard_tests.rs"]
+mod timer_guard_tests;
 use super::timer_rows::FailureRow;
 pub(super) use retry_tail::{ScheduledRetryAction, scheduled_action};
 use retry_tail::{

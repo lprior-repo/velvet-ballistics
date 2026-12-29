@@ -809,3 +809,26 @@ fn checkpoint_rejects_foreign_admission_before_artifact_mismatch()
     }
     Ok(())
 }
+
+pub(crate) fn timer_image() -> Result<(vb_core::CompiledWorkflow, RunCheckpointV1), String> {
+    let mut parts = workflow().ok_or("plan")?.to_parts();
+    parts.nodes.first_mut().ok_or("no action")?.retry =
+        Some(vb_core::workflow::CompiledRetryPolicy {
+            max_attempts: 3,
+            delay_ms: 25,
+        });
+    let plan = vb_core::CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())?;
+    let run = RunId::new(41);
+    let mut state = failed_state(plan.clone(), run).ok_or("state")?;
+    state.action_attempts = Box::from([2]);
+    let image = RunCheckpointV1::capture(
+        run,
+        WorkflowDigest::from_bytes([7; 32]),
+        NonZeroU16::MIN,
+        StepIdx::ZERO,
+        8,
+        &state,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok((plan, image))
+}
