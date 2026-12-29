@@ -1,6 +1,7 @@
 use super::*;
 use vb_core::{ActionId, RunId, SlotIdx, SlotValue, StepIdx};
 use vb_storage::EventSeq;
+use vb_storage::retry_timer::RetryTimerV1;
 
 fn mk_seq(n: u64) -> EventSeq {
     EventSeq::new(n)
@@ -526,11 +527,73 @@ fn collect_slot_values_shows_byte_count_for_undecodable_bytes() {
 }
 
 #[test]
-fn compute_diff_returns_empty_for_identical_empty_streams() {
+fn compute_diff_reports_missing_run_for_identical_empty_streams() {
     let result = compute_diff(&[], &[]);
     assert_eq!(result.events_a, 0);
     assert_eq!(result.events_b, 0);
-    assert!(!result.diffs.is_empty(), "two missing runs must not match");
+    assert_eq!(result.diffs.len(), 1);
+    assert_eq!(
+        result
+            .diffs
+            .first()
+            .and_then(|diff| diff.get("kind"))
+            .and_then(serde_json::Value::as_str),
+        Some("missing_run")
+    );
+}
+
+#[test]
+fn diff_event_summary_returns_retry_timer_scheduled() {
+    let timer = RetryTimerV1 {
+        version: 1,
+        failed_ticket: vb_core::ActionTicket {
+            run: mk_run(1),
+            step: mk_step(2),
+            seq: vb_core::SeqNo::new(3),
+            action: mk_action(4),
+            run_attempt: 1,
+            attempt: 1,
+            idempotency_key: 5,
+            capacity: 2,
+            fencing_token: 6,
+        },
+        next_attempt: 2,
+        generation: 7,
+        scheduled_unix_ms: 8,
+        deadline_unix_ms: 9,
+        checkpoint_digest: [0; 32],
+        checkpoint: vec![1],
+    };
+    let event = JournalEvent::RetryTimerScheduled {
+        run: mk_run(1),
+        seq: mk_seq(10),
+        step: mk_step(2),
+        attempt: 1,
+        timer,
+    };
+    let summary = diff_event_summary(&event);
+    assert_eq!(
+        summary.get("type").and_then(serde_json::Value::as_str),
+        Some("RetryTimerScheduled")
+    );
+    assert_eq!(
+        summary.get("seq").and_then(serde_json::Value::as_u64),
+        Some(10)
+    );
+    assert_eq!(
+        summary.get("step").and_then(serde_json::Value::as_u64),
+        Some(2)
+    );
+    assert_eq!(
+        summary.get("attempt").and_then(serde_json::Value::as_u64),
+        Some(1)
+    );
+    assert!(
+        summary
+            .get("timer")
+            .and_then(serde_json::Value::as_str)
+            .is_some()
+    );
 }
 
 #[test]
