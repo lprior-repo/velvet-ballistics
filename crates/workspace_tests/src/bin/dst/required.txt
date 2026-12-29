@@ -298,3 +298,6 @@ runtime::tests::scenarios::checkpoint_differential::recovery_fold_replays_tlc_pa
 recovery::complete_scalar::driver::image::replay_image_model::replay_image_model_replays_tlc_seeds
 compile::publication_tests::retry_after_every_compile_publication_cut
 ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain
+recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path
+ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting
+runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns
