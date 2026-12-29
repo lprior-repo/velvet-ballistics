@@ -53,6 +53,14 @@ fn corrupt_candidates_and_duplicate_recovery_drain_once() -> Check {
     let new = source.image_of_rows(RUN, &rows)?.ok_or("delay cut")?;
     assert!(new.covers().last > old.covers().last);
     db.put_checkpoint(RUN, new.covers().last, &corrupt(&new)?)?;
+    // Between-step installation legitimately runs the next step. Stop at
+    // the wait so all three installs must leave the full journal unchanged.
+    source.tick_all()?;
+    let rows = db.events_for_run_full(RUN)?;
+    assert!(matches!(
+        rows.last(),
+        Some(vb_storage::JournalEvent::WaitScheduledEvent { .. })
+    ));
     db.persist_strict()?;
     drop(source);
     drop(db);

@@ -71,6 +71,8 @@ impl FjallJournal {
             .collect::<Result<Vec<_>, JournalError>>()?;
         rows.push((seq, run_checkpoint_key(run, seq)?.to_vec()));
         rows.sort_by_key(|row| std::cmp::Reverse(row.0));
+        // Replacing a cut consumes its existing slot, not a second one.
+        rows.dedup_by_key(|row| row.0);
         Ok(rows
             .into_iter()
             .skip(KEEP_NEWEST)
