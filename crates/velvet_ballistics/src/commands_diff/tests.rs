@@ -526,11 +526,11 @@ fn collect_slot_values_shows_byte_count_for_undecodable_bytes() {
 }
 
 #[test]
-fn compute_diff_returns_empty_for_identical_empty_streams() {
+fn compute_diff_reports_missing_run_for_identical_empty_streams() {
     let result = compute_diff(&[], &[]);
     assert_eq!(result.events_a, 0);
     assert_eq!(result.events_b, 0);
-    assert!(!result.diffs.is_empty(), "two missing runs must not match");
+    assert_eq!(result.diffs, [serde_json::json!({"kind": "missing_run"})]);
 }
 
 #[test]
