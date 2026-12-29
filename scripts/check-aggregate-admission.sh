@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify the production admission decisions, not IndexMap or its callers.
-# Then replay terminal insertion using the separate single-key abstraction.
+# Then replay terminal insertion using the separate bounded storage abstraction.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d "${JCODE_SCRATCH_DIR:-${TMPDIR:-/tmp}}/aggregate-admission.XXXXXXXX")
@@ -35,5 +35,5 @@ check_guard() (
 
 check_guard kani_terminal_pending_admission 's/!terminal && member()/member()/' '!live'
 check_guard kani_terminal_runtime_admission 's/if terminal() {/if false {/' 'result == Err(Rejected::Terminal)'
-echo 'Admission decisions: 2 verified. Next: single-key membership only, not full map coverage.'
+echo 'Admission decisions: 2 verified. Next: single-key membership and two-key positions, not full map coverage.'
 scripts/check-terminal-membership.sh
