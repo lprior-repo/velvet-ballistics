@@ -493,3 +493,37 @@ fn full_pause_product_names_the_exact_source_store_without_test_normalization() 
     assert_eq!(product.into_recover_command().restored_store, Some(expected.checkpoint_v1()));
     Ok(())
 }
+
+#[test]
+fn raw_question_pause_keeps_nonempty_source_symbols_and_capacity() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let here = story(find("question")?)?;
+    let (cut, image) = last_image(&here)?;
+    let rows = &here.rows[..cut];
+    let plan = &here.known.recovered.workflow;
+    let symbols = plan.source_metadata().ok_or("missing source")?.symbols();
+    assert!(symbols.iter().any(|symbol| symbol.as_ref() == "go on?"));
+    let runtime = &here.world.runtime;
+    let full = here.at(|| {
+        runtime.recover_product_from(
+            RUN,
+            rows.to_vec(),
+            here.world.db.clone(),
+            PolicyAuthority::Runtime,
+        )
+    })?;
+    let digest = RunImage::rows_digest(rows)?;
+    let resumed = here.at(|| runtime.recover_product_from_image(RUN, image, rows, digest, &[]))?;
+    assert_eq!(full, resumed);
+    let RuntimeRecoveryProduct::Resumable(mut product) = full else {
+        return Err("question pause did not resume".into());
+    };
+    let original = product.clone();
+    // A second application must leave even a store unlike the supplied source intact.
+    product.materialize_source_store(&load(find("wait")?.hex)?)?;
+    assert_eq!(product, original);
+    let values = product.into_recover_command().restored_store.ok_or("no values")?;
+    assert_eq!(values.symbols.as_slice(), symbols);
+    assert_eq!(values.max_arena_entries, u64::from(plan.resource_contract().max_slots));
+    Ok(())
+}

@@ -157,6 +157,8 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel source_store vb_runtime/src/recovery/full/product.rs vb_runtime/src/recovery/full/product/source_store.rs \
+    source_store::needs_source materialized
 verify_kernel checkpoint_fit vb_runtime/src/runtime/checkpoint_startup.rs vb_runtime/src/runtime/checkpoint_startup/fit.rs \
     fit::fits fit::boundary accepted_cut
 verify_kernel checkpoint_choice vb_runtime/src/runtime/checkpoint_startup.rs vb_runtime/src/runtime/checkpoint_startup/choice.rs \
