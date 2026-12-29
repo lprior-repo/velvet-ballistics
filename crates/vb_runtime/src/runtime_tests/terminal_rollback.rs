@@ -41,11 +41,26 @@ fn retry(server: &mut Server, prior: bool, accept: bool) -> Check<String> {
             StorageRuntimeJournal::shared_strict(server.db.clone());
     }
     let next = vb_storage::EventSeq::new(seq.get().checked_add(1).ok_or("overflow")?);
-    runtime.recover_retry(
-        RUN,
-        crate::run_checkpoint::decode_checkpoint_payload(payload)?,
-        next,
-    )?;
+    // These are admission controls, not additional TLC outcomes. One copy of
+    // the common first-attempt history suffices for the malformed journal.
+    if prior && !accept {
+        check_wrong_predecessor(&rows)?;
+    }
+    let checkpoint = crate::run_checkpoint::decode_checkpoint_payload(payload)?;
+    check_assert_eq!(
+        runtime.recover_retry(RUN, checkpoint.clone(), *seq),
+        Err(RuntimeError::Recovery {
+            error: "retry next_seq does not match durable RetryCheckpoint position".into(),
+        })
+    );
+    check_assert_eq!(runtime.shard_status(0)?.command_queue_depth, 0);
+    check_assert_eq!(
+        runtime.shard_for_test(RUN)?.terminal_runs_contains(RUN),
+        prior
+    );
+    check_assert_eq!(server.db.events_for_run_full(RUN)?, rows);
+    runtime.recover_retry(RUN, checkpoint, next)?;
+    check_assert_eq!(runtime.shard_status(0)?.command_queue_depth, 1);
     check_assert_eq!(
         runtime.shard_for_test(RUN)?.terminal_runs_contains(RUN),
         prior
@@ -136,4 +151,32 @@ fn retry_schedule(ticket: ActionTicket, started: vb_storage::EventSeq) -> Check<
         output: SlotIdx::new(1),
         action_abi_digest: crate::recovery::action_contract_abi_digest(&contract)?,
     })
+}
+
+// Keep the checkpoint bytes and matching failure, but place the same checkpoint
+// one row later. Its successor is correct, only its predecessor claim is stale.
+fn check_wrong_predecessor(rows: &[JournalEvent]) -> Check {
+    let mut misplaced = rows.last().ok_or("missing checkpoint")?.clone();
+    let JournalEvent::RetryCheckpoint { seq, payload, .. } = &mut misplaced else {
+        return Err("expected checkpoint".into());
+    };
+    let checkpoint = crate::run_checkpoint::decode_checkpoint_payload(payload)?;
+    *seq = vb_storage::EventSeq::new(seq.get().checked_add(1).ok_or("overflow")?);
+    let next = vb_storage::EventSeq::new(seq.get().checked_add(1).ok_or("overflow")?);
+    let dir = tempfile::tempdir()?;
+    let (db, runtime) = open(&dir, &Arc::new(AtomicBool::new(false)))?;
+    db.append_strict_batch(rows)?;
+    db.append_strict(&misplaced)?;
+    let before = db.events_for_run_full(RUN)?;
+    check_assert_eq!(before.last(), Some(&misplaced));
+    check_assert_eq!(
+        runtime.recover_retry(RUN, checkpoint, next),
+        Err(RuntimeError::Recovery {
+            error: "retry checkpoint prior_seq does not match durable RetryCheckpoint position"
+                .into(),
+        })
+    );
+    check_assert_eq!(runtime.shard_status(0)?.command_queue_depth, 0);
+    check_assert_eq!(db.events_for_run_full(RUN)?, before);
+    Ok(())
 }
