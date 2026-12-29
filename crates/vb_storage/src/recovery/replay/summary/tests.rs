@@ -1016,7 +1016,14 @@ fn summarize_with_workflow_rejects_step_started_jump() -> Result<(), String> {
                 Some(StepIdx::new(1)),
             ),
             node(StepIdx::new(1), K::Nop, None, Some(StepIdx::new(2))),
-            node(StepIdx::new(2), K::Nop, None, None),
+            node(
+                StepIdx::new(2),
+                K::Finish {
+                    result: SlotIdx::new(2),
+                },
+                None,
+                None,
+            ),
         ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
@@ -1049,6 +1056,17 @@ fn summarize_with_workflow_rejects_step_started_jump() -> Result<(), String> {
             attempt: 1,
         },
     ];
+
+    let [accepted, first, _] = events.clone();
+    let started = |seq, step| JournalEvent::StepStarted {
+        run,
+        seq: EventSeq::new(seq),
+        step: StepIdx::new(step),
+        attempt: 1,
+    };
+    let legal = [accepted, first, started(2, 1), started(3, 2)];
+    super::apply::summarize_with_workflow(&legal, &workflow)
+        .map_err(|error| format!("legal path through step 1 rejected: {error:?}"))?;
 
     match super::apply::summarize_with_workflow(&events, &workflow) {
         Err(crate::recovery::types::RecoveryError::ReplayDivergence { step, detail })
