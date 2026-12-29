@@ -683,3 +683,6 @@ fn real_ipc_process_recovers_timed_ask_after_sigkill() -> TestResult {
     fixture.delete_copy()?;
     fixture.finish()
 }
+
+#[path = "support/answered_restart.rs"]
+mod answered_restart;

@@ -1554,6 +1554,8 @@ check_mutant StartupIsolation SetAsideRunsAreUntouched 'a refusal that changed t
     's/^    \/\\ kind'"'"' = IF step = "FailRun" THEN/    \/\\ kind'"'"' = IF step \\in {"FailRun", "SetAside"} THEN/'
 check_mutant ReactorLifecycle SweepLeavesNoIdleClient 'a client is kept at the exact deadline' \
     's/^Overdue == .*/Overdue == now - lastActivity > IdleLimit/'
+check_mutant JournalProjection RunOutcomeEndsTheRun 'an answer completes a run without Finish' \
+    's/v = "RunFinished" -> "Completed"/v \\in {"RunFinished", "RunAnswered"} -> "Completed"/'
 check_mutant JournalProjection ACheckpointKeepsTheEnding 'a retry checkpoint makes a failed run active' \
     's/"SuspensionDeadlineEvent", "RetryCheckpoint"}/"SuspensionDeadlineEvent"}/'
 

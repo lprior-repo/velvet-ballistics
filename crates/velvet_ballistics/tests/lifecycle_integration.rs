@@ -713,6 +713,22 @@ fn answer_returns_duplicate_request_when_called_twice() -> TestResult {
         4,
         "duplicate answer must not double-write journal"
     );
+    check_assert_eq!(events_after_second, events_after_first);
+    let stale = velvet_ballistics::lifecycle::answer(
+        run,
+        &compiled,
+        EventSeq::new(1),
+        AnswerValue::Bool(false),
+        &journal,
+    );
+    check_condition!(matches!(
+        stale,
+        Err(vb_core::errors::CoreError::LifecycleStaleRequest {
+            command: Some("answer"),
+            ..
+        })
+    ));
+    check_assert_eq!(journal.events_for_run_full(run)?, events_after_first);
     Ok(())
 }
 
