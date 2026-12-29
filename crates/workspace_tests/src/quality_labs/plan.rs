@@ -6,6 +6,17 @@ use std::process::Command as Process;
 
 const WORKSPACE_TESTS: &str = "velvet-ballistics-workspace-tests";
 
+const SUPPORTED_CRASH_POINTS: &[(Workflow, &[CrashPoint])] = &[
+    (Workflow::Minimal, &[CrashPoint::Dispatch]),
+    (
+        Workflow::IssueTriage,
+        &[
+            CrashPoint::ActionScheduled,
+            CrashPoint::ActionCompletedBeforeSlotWrite,
+        ],
+    ),
+];
+
 pub(crate) struct Selector {
     package: &'static str,
     binary: Option<&'static str>,
@@ -145,6 +156,7 @@ fn crash_plan(workflow: Workflow, selection: CrashSelection) -> Result<Plan, Fai
         .iter()
         .filter(|row| row.0 == workflow && selection.admits(row.1))
         .collect();
+    validate_crash_rows(workflow, selection, &rows)?;
     if rows.is_empty() {
         let point = match selection {
             CrashSelection::All => "--all-crash-points".to_owned(),
@@ -170,6 +182,29 @@ fn crash_plan(workflow: Workflow, selection: CrashSelection) -> Result<Plan, Fai
         label,
         selectors: rows.iter().flat_map(|row| row.2.iter()).collect(),
     })
+}
+
+fn validate_crash_rows(
+    workflow: Workflow,
+    selection: CrashSelection,
+    rows: &[&(Workflow, CrashPoint, &[Selector])],
+) -> Result<(), Failure> {
+    if selection != CrashSelection::All {
+        return Ok(());
+    }
+    let expected = SUPPORTED_CRASH_POINTS
+        .iter()
+        .find(|(candidate, _)| *candidate == workflow)
+        .map_or(&[][..], |(_, points)| *points);
+    let actual: BTreeSet<_> = rows.iter().map(|row| row.1).collect();
+    let expected_set: BTreeSet<_> = expected.iter().copied().collect();
+    if actual != expected_set {
+        return Err(unsupported(format!(
+            "crash-lab workflow `{}` is missing crash-point coverage",
+            workflow.name()
+        )));
+    }
+    Ok(())
 }
 
 fn expression(selectors: &[&'static Selector]) -> String {
@@ -214,33 +249,57 @@ pub(crate) fn execute(root: &Path, plan: &Plan) -> Result<Outcome, Failure> {
         .into_iter()
         .collect();
     let filter = expression(&plan.selectors);
-    let mut process = Process::new("cargo");
-    process
-        .current_dir(root)
-        .args(["nextest", "run", "--no-fail-fast", "--no-tests=fail"]);
-    for package in &packages {
-        process.args(["-p", *package]);
+    let mut executed = 0usize;
+    let mut exit = Some(0);
+    for selector in &plan.selectors {
+        let status = run_selector(root, selector)?;
+        if !status.success() {
+            exit = status.code();
+            break;
+        }
+        executed = executed
+            .checked_add(selector.tests.len())
+            .ok_or_else(|| Failure::Usage("selector count overflow".to_owned()))?;
     }
-    if plan
+    let expected = plan
         .selectors
         .iter()
-        .all(|selector| selector.binary.is_some())
-    {
-        for binary in plan
-            .selectors
-            .iter()
-            .filter_map(|selector| selector.binary)
-            .collect::<BTreeSet<_>>()
-        {
-            process.args(["--test", binary]);
-        }
-    } else {
-        process.arg("--lib");
+        .try_fold(0usize, |count, selector| {
+            count.checked_add(selector.tests.len())
+        })
+        .ok_or_else(|| Failure::Usage("selector count overflow".to_owned()))?;
+    if executed != expected {
+        return Err(Failure::Unsupported(format!(
+            "quality-labs executed {executed} tests, expected {expected}"
+        )));
     }
-    let status = process.args(["-E", filter.as_str()]).status()?;
     Ok(Outcome {
         filter,
         packages,
-        exit: status.code(),
+        exit,
     })
+}
+
+fn run_selector(root: &Path, selector: &Selector) -> Result<std::process::ExitStatus, Failure> {
+    let mut process = Process::new("cargo");
+    process.current_dir(root).args([
+        "nextest",
+        "run",
+        "--no-fail-fast",
+        "--no-tests=fail",
+        "-p",
+        selector.package,
+    ]);
+    if let Some(binary) = selector.binary {
+        process.args(["--test", binary]);
+    } else {
+        process.arg("--lib");
+    }
+    let tests = selector
+        .tests
+        .iter()
+        .map(|test| format!("test(={test})"))
+        .collect::<Vec<_>>()
+        .join(" | ");
+    Ok(process.args(["-E", tests.as_str()]).status()?)
 }

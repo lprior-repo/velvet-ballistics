@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 use std::{fs::File, io::Read, path::Path};
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(900);
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
-const OUTPUT_TAIL_BYTES: usize = 8_192;
 pub(super) struct Captured {
     pub(super) exit_code: Option<i32>,
     signal: Option<i32>,
@@ -170,6 +169,17 @@ fn read_output(log: &Path) -> Result<String, String> {
 }
 
 pub(super) fn tail(text: &str) -> String {
-    let start = text.ceil_char_boundary(text.len().saturating_sub(OUTPUT_TAIL_BYTES));
-    text.get(start..).map_or_else(String::new, str::to_owned)
+    text.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::tail;
+
+    #[test]
+    fn preserves_signature_before_eight_kibibytes() {
+        let text = format!("signature\n{}", "x".repeat(8_192));
+        assert!(tail(&text).starts_with("signature"));
+        assert_eq!(tail(&text).len(), text.len());
+    }
 }

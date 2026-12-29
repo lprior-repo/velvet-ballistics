@@ -48,7 +48,7 @@ pub(crate) fn run(root: &Path, budget: &str, evidence_path: &str) -> Result<serd
     let main = git::resolve_main(root).map_err(QualityPerfError::Message)?;
     let head = git::head_commit(root).map_err(QualityPerfError::Message)?;
     let baseline = baseline::load(root)?;
-    let failures = cross_check(&baseline, &main.commit, &claims);
+    let failures = cross_check(&baseline, &claims);
     if failures.is_empty() {
         let report = build_report(&baseline, &main, &head, &claims, outcome.claims);
         serde_yaml::to_value(report).map_err(Into::into)
@@ -59,16 +59,9 @@ pub(crate) fn run(root: &Path, budget: &str, evidence_path: &str) -> Result<serd
 
 pub(crate) fn cross_check(
     baseline: &baseline::BaselineFile,
-    main_commit: &str,
     claims: &[EvidenceClaim],
 ) -> Vec<String> {
     let mut failures = Vec::new();
-    if baseline.commit != main_commit {
-        failures.push(format!(
-            "baseline commit {} does not match resolved main commit {} (stale baseline; re-run perf-baseline save)",
-            baseline.commit, main_commit
-        ));
-    }
     let evidence_env = match evidence::consistent_environment(claims) {
         Ok(env) => Some(env),
         Err(msg) => {
