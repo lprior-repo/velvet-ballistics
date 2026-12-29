@@ -6,9 +6,11 @@ use crate::recovery::types::{
     RecoveryRuntimeSummary, RecoveryTerminalState,
 };
 use crate::{EventSeq, JournalEvent};
-use vb_core::{ActionId, RunId, StepIdx, workflow::plan_step_transition_allowed};
+use vb_core::{RunId, StepIdx, workflow::plan_step_transition_allowed};
 
+mod action_guard;
 mod envelope;
+use action_guard::reject_resolved_summary_action;
 pub(super) use envelope::ActionCompletionEnvelopeApply;
 
 pub fn apply_summary_event(summary: &mut RecoveryRuntimeSummary, event: &JournalEvent) {
@@ -288,17 +290,6 @@ fn apply_summary_event_checked(
             Ok(())
         }
     }
-}
-
-fn reject_resolved_summary_action(
-    tracker: &ActionReplayTracker,
-    action: ActionId,
-    step: StepIdx,
-) -> RecoveryResult<()> {
-    if tracker.is_resolved(action, step) {
-        return Err(RecoveryError::NonIdempotentActionBlocked { action, step });
-    }
-    Ok(())
 }
 
 #[cfg(test)]
