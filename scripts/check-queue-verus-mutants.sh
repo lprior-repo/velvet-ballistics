@@ -1538,6 +1538,11 @@ expect_rejected_binding 'adapter reverses terminal batch' 'terminal batch wiring
 mv original.rs "$batch"
 
 cp "$control" original.rs
+replace_once "$control" 'self.add_executed_step_delta(run, state.frame.executed());' 'self.add_executed_step_delta(run, 0);'
+expect_rejected_binding 'terminal commit discards restored execution delta' 'terminal decision wiring mismatch'
+mv original.rs "$control"
+
+cp "$control" original.rs
 replace_once "$control" 'terminal::decide(live, !live' 'terminal::decide(true, !live'
 expect_rejected_binding 'adapter bypasses live ownership' 'terminal decision wiring mismatch'
 mv original.rs "$control"

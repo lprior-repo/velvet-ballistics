@@ -96,6 +96,7 @@ pub(super) fn check(caller: &Path, proof: &str) -> Check {
             self.checked_out_run_remove(run);
             return Err(RuntimeError::RunNotFound);
         };
+        self.add_executed_step_delta(run, state.frame.executed());
         self.release_state_quota(run)?;
         self.release_frame(state.frame);
         self.terminal_runs_insert(run)?;
