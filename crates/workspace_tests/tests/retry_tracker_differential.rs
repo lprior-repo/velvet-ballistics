@@ -4,11 +4,20 @@ use retry_timer::RetryTimerV1;
 use vb_core::action::compute_action_idempotency_key;
 use vb_core::{ActionId, ActionTicket, RunId, SeqNo, SlotIdx, StepIdx, Taint, WorkflowDigest};
 use vb_storage::recovery::{RecoveryError, RecoveryResult};
-pub use vb_storage::{EventSeq, JournalEvent, retry_timer};
+pub use vb_storage::{EventSeq, JournalEvent, recovery, retry_timer};
 
-#[path = "../../vb_storage/src/recovery/types/replay.rs"]
-#[allow(dead_code)]
-pub mod actual;
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
+// Load replay by its real module name so Rust resolves replay/*.rs.
+#[path = "../../vb_storage/src/recovery/types"]
+mod production {
+    use super::{RecoveryError, RecoveryResult};
+    #[allow(dead_code)]
+    pub mod replay;
+}
+pub use production::replay as actual;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Outcome {
