@@ -640,3 +640,6 @@ fn vb124_blocked_stderr_does_not_stall_service_or_shutdown() -> TestResult {
     assert!(status.success());
     Ok(())
 }
+
+#[path = "ipc_serve_availability/submission_outcomes.rs"]
+mod submission_outcomes;
