@@ -263,3 +263,30 @@ fn extended_sensitive_auth_and_cookie_headers_are_stripped_and_validated()
     proptest::prop_assert!(matches!(observed(&invalid), Err(AttemptFailure::Transport)));
     Ok(())
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(512))]
+
+    #[test]
+    fn mixed_capture_preserves_only_benign_occurrences(
+        secrets in proptest::collection::vec((proptest::sample::select(vec![
+            "Set-Cookie", "Set-Cookie2", "Cookie", "WWW-Authenticate", "Proxy-Authenticate",
+            "Authorization", "Proxy-Authorization", "Authentication-Info", "Proxy-Authentication-Info",
+        ]), "[A-Za-z0-9._:/;=, -]{1,32}"), 1..=12),
+        mut benign in proptest::collection::vec((proptest::sample::select(vec![
+            "content-type", "cache-control", "etag", "x-request-id", "x-ratelimit-remaining", "x-safe-observer",
+        ]), "[A-Za-z0-9._:/;=, -]{1,32}"), 1..=8),
+    ) {
+        let mut headers = HeaderMap::new();
+        for index in 0..secrets.len().max(benign.len()) {
+            for (name, value) in secrets.get(index).into_iter().chain(benign.get(index)) {
+                append(&mut headers, name, value.as_bytes()).map_err(crate::fixture_error)?;
+            }
+        }
+        let capture = observed(&headers).map_err(crate::fixture_error)?;
+        let mut actual = capture.headers().map(|h| (h.name, h.value.to_owned())).collect::<Vec<_>>();
+        actual.sort_unstable();
+        benign.sort_unstable();
+        proptest::prop_assert_eq!(actual, benign);
+    }
+}
