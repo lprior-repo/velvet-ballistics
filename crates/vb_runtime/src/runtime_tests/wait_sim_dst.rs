@@ -759,6 +759,32 @@ fn case_seed(first: u64, offset: u64) -> u64 {
 }
 
 #[test]
+fn wait_sim_dst_terminal_identity_survives_reopen() -> TestCaseResult {
+    use Op::{FireSecond, Reopen, Submit, Tick};
+    let trace = run_reproduction(
+        3,
+        &[
+            Submit, Tick, Tick, Tick, Submit, Tick, FireSecond, Reopen, Submit, Tick, FireSecond,
+        ],
+        "-terminal-identity",
+    )?;
+    let [_, _, _, finished, _, warm, stale, _, _, cold, missing] = trace.steps.as_slice() else {
+        return Err(TestCaseError::fail("unexpected terminal replay length"));
+    };
+    prop_assert!(finished.observation.completed);
+    for rejected in [warm, cold] {
+        prop_assert_eq!(
+            &rejected.outcome,
+            &Outcome::Rejected("RunAlreadyExists".into())
+        );
+        prop_assert_eq!(&rejected.observation, &finished.observation);
+    }
+    prop_assert_eq!(&stale.outcome, &Outcome::InvalidTimerFire);
+    prop_assert_eq!(&missing.outcome, &Outcome::RunNotFound);
+    Ok(())
+}
+
+#[test]
 fn wait_sim_dst_seeded_histories_match_reference() -> TestCaseResult {
     let first_seed = env_u64("VB_DST_SEED", 0)?;
     let cases = env_u64("VB_DST_CASES", 128)?.min(4096);
