@@ -376,6 +376,26 @@ impl Archive {
         matches!(self.timeline.get(10), Some((_, Event::WriteRefused(..))))
     }
 
+    // Emit only replay-checked steps, not a second projection of the fixture.
+    // The dedicated TLC comparison runs this test with --nocapture.
+    pub(super) fn print_network_effects(&self) -> Result {
+        let winner = name(self.winner)?;
+        let suffix = if self.write_refused() { "Refused" } else { "" };
+        for step in &self.steps {
+            let op = match step.action_id.as_str() {
+                "network.apply" => "Apply",
+                "network.reopen" => "Reopen",
+                _ => continue,
+            };
+            let effects = step.ordered_effects.join("|");
+            println!(
+                "\nNetworkFX {winner}{suffix} E{} {op} {effects}",
+                step.order
+            );
+        }
+        Ok(())
+    }
+
     pub(super) fn record_steps(&mut self) -> Result {
         let (expected, actual) = self.build_step_records()?;
         replay_exact::compare(TLA_MODEL, NETWORK_ACTION_BINDINGS, &expected, &actual)
