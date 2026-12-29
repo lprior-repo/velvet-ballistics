@@ -9,7 +9,11 @@ use startup::recover_startup;
 
 pub(crate) const SERVER_QUEUE_ROWS: u16 = 1024;
 
-pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> ExitCode {
+pub(crate) fn cmd_ipc_serve(
+    socket: &std::path::Path,
+    db: &std::path::Path,
+    checkpoint: crate::checkpoint_config::CheckpointConfig,
+) -> ExitCode {
     let journal = match vb_storage::FjallJournal::open(db, None) {
         Ok(j) => j,
         Err(e) => {

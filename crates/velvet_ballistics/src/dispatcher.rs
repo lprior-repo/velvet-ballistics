@@ -77,7 +77,11 @@ pub(crate) fn run_from_env() -> ExitCode {
             db.as_deref(),
             output,
         ),
-        Ok(Command::IpcServe { socket, db }) => crate::ipc_serve::cmd_ipc_serve(&socket, &db),
+        Ok(Command::IpcServe {
+            socket,
+            db,
+            checkpoint,
+        }) => crate::ipc_serve::cmd_ipc_serve(&socket, &db, checkpoint),
         Ok(Command::Inspect { run_id, db, output }) => {
             crate::inspect::cmd_inspect(&run_id, &db, output)
         }

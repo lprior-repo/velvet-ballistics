@@ -140,7 +140,14 @@ pub(super) fn parse_ipc_serve(args: &[OsString]) -> Result<Command, ParseError> 
     validate_known_flags(args, "ipc-serve")?;
     let socket = named_flag(args, "--socket").ok_or(ParseError::MissingArgument("--socket"))?;
     let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
+    let checkpoint = crate::checkpoint_config::CheckpointConfig::parse(
+        named_flag(args, "--checkpoint-every-rows").as_deref(),
+        named_flag(args, "--checkpoint-max-bytes").as_deref(),
+        named_flag(args, "--checkpoint-mode").as_deref(),
+    )
+    .map_err(|message| ParseError::InvalidArgument(message.into()))?;
     Ok(Command::IpcServe {
+        checkpoint,
         socket: PathBuf::from(socket),
         db: PathBuf::from(db),
     })
