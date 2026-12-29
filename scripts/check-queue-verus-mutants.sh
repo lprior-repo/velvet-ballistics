@@ -813,7 +813,8 @@ caller_mutant vb_runtime/src/run_checkpoint/support.rs \
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
     'checkpoint.frame.pc.get(),' 'checkpoint.retry_step.get(),' validate_checkpoint_retry_authority 'trust claimed retry instead of frame PC'
 caller_mutant vb_ipc/src/server/connection_io.rs 'Ok(ReadProgress::Incomplete) => Ok(false)' 'Ok(ReadProgress::Incomplete) => Ok(true)' handle_readable 'close partial frames'
-caller_mutant vb_ipc/src/server/dispatch.rs 'SubmitRun => handle_submit_run(header, payload, runtime, resolver)' 'SubmitRun => handle_submit_run(header, payload, runtime, None)' dispatch_command_with_resolver 'lose the named workflow resolver'
+caller_mutant vb_ipc/src/server/dispatch.rs 'SubmitRun => handle_submit_run(header, payload, runtime, resolver)' 'SubmitRun => handle_submit_run(header, payload, runtime, None)' dispatch_payload 'lose the named workflow resolver'
+caller_mutant vb_ipc/src/server/dispatch.rs '    dispatch_payload(header, payload, runtime, resolver)' '    dispatch_payload(header, payload, runtime, None)' dispatch_command_with_resolver 'drop resolver before dispatch'
 caller_mutant vb_ipc/src/server/handlers/runs.rs 'if !super::submission_identity::matches_digest' 'if super::submission_identity::matches_digest' resolve_submission 'invert workflow identity'
 caller_mutant vb_http/src/transport/body.rs 'b"identity", b"IDENTITY"' 'b"identity", b"identity"' check_encoding 'reject uppercase encoding'
 caller_mutant vb_ipc/src/server/reactor.rs 'WouldBlock => AcceptOutcome::WouldBlock' 'WouldBlock => AcceptOutcome::Broken' accept_outcome 'idle listener misclassified as broken'
