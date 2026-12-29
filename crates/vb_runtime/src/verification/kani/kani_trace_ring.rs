@@ -42,6 +42,20 @@ fn arbitrary_trace_event(run: RunId, variant_selector: u8) -> crate::TraceEvent 
     }
 }
 
+// A refused terminal push still replaces the one retained history entry.
+#[kani::proof]
+#[kani::unwind(4)]
+fn verify_zero_capacity_terminal_history() {
+    let mut ring = ManuallyDrop::new(crate::TraceRing::new(0));
+    let run = RunId::new(kani::any());
+    assert_eq!(ring.capacity(), 1);
+    assert!(ring.push(crate::TraceEvent::RunSubmitted { run }));
+    assert!(!ring.push(crate::TraceEvent::RunFinished { run }));
+    assert_eq!(ring.pending_len(), 1);
+    assert_eq!(ring.history_len(), 1);
+    assert!(ring.has_terminal_event_for_run(run));
+}
+
 // Eight pushes, at most eight history entries and eight payload bytes.
 // Capacity reserves uninitialized storage. Count one extra exit check.
 #[kani::proof]

@@ -123,11 +123,21 @@ fn check_join(count: u16, in_flight: u16) {
     ));
     if count > in_flight {
         assert!(result.is_err());
+        assert!(matches!(run.read_slot(out), Ok(SlotValue::I64(99))));
+        assert!(matches!(run.read_slot(acc), Ok(SlotValue::List(id)) if *id == list));
         assert_eq!(run.parallel_in_flight(), in_flight);
         assert_eq!(run.pc(), StepIdx::ZERO);
     } else {
         assert!(matches!(&*result, Ok(EngineSignal::Continue)));
         assert_eq!(run.pc(), next);
         assert_eq!(run.parallel_in_flight(), in_flight - count);
+        let Ok(SlotValue::List(joined)) = run.read_slot(out) else {
+            panic!("join did not publish its output")
+        };
+        assert!(matches!(run.read_slot(acc), Ok(SlotValue::List(id)) if id == joined));
+        assert!(matches!(
+            store.list(*joined),
+            Ok([SlotValue::I64(1), SlotValue::I64(2), SlotValue::I64(99)])
+        ));
     }
 }
