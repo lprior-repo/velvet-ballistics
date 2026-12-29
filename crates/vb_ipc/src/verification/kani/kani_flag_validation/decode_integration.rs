@@ -24,7 +24,6 @@ fn decode_roundtrip_valid_flags() {
             bytes
         }
         Err(_) => {
-            kani::cover!(true, "decode_valid: encode failed (should not happen)");
             kani::assert(false, "encode failed unexpectedly for valid-flag header");
             return;
         }
@@ -63,10 +62,6 @@ fn decode_roundtrip_valid_flags() {
             );
         }
         Err(_e) => {
-            kani::cover!(
-                true,
-                "decode_valid: decode Err path — valid flags rejected (regression)"
-            );
             kani::assert(false, "decode rejected model-valid flags (should succeed)");
         }
     }
@@ -127,10 +122,6 @@ fn decode_rejects_invalid_flags() {
                     "decode_reject: Valid path — model and production agree"
                 );
             } else {
-                kani::cover!(
-                    true,
-                    "decode_reject: model-invalid flags but decode returned Ok (mismatch)"
-                );
                 kani::assert(
                     false,
                     "decode accepted model-invalid flags (flag validation mismatch)",
@@ -174,10 +165,6 @@ fn decode_rejects_invalid_flags() {
                     "InvalidFlags predicted → decode returned InvalidCommandFlags with matching fields",
                 );
             } else {
-                kani::cover!(
-                    true,
-                    "decode_reject: model-valid flags but decode returned Err (mismatch)"
-                );
                 kani::assert(
                     false,
                     "decode rejected model-valid flags for a freshly encoded header",

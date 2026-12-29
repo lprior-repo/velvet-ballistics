@@ -1,59 +1,67 @@
 #![forbid(unsafe_code)]
 
-use crate::diagnostic::{CODE_REGISTRY, DiagnosticCode, category_from_numeric};
+use crate::diagnostic::{CODE_REGISTRY, CodeCategory, DiagnosticCode, category_from_numeric};
 
 #[cfg(kani)]
 mod harnesses {
     use super::*;
 
+    // Each row evaluates both production paths on its own numeric input.
+    // Select only after evaluation so CBMC never follows a symbolic string pointer.
+    #[derive(Clone, Copy)]
+    struct Check {
+        expected: CodeCategory,
+        direct: CodeCategory,
+        typed: Option<CodeCategory>,
+        raw: u16,
+    }
+
+    const fn check(i: usize) -> Check {
+        let entry = CODE_REGISTRY[i];
+        Check {
+            expected: entry.category,
+            direct: category_from_numeric(entry.numeric),
+            typed: DiagnosticCode::new(entry.numeric).category(),
+            raw: entry.numeric,
+        }
+    }
+
+    fn row() -> Check {
+        const CHECKS: [Check; CODE_REGISTRY.len()] = {
+            let mut checks = [check(0); CODE_REGISTRY.len()];
+            let mut i = 1;
+            while i < checks.len() {
+                checks[i] = check(i);
+                i += 1;
+            }
+            checks
+        };
+        CHECKS[kani::any::<usize>() % CHECKS.len()]
+    }
+
     #[kani::proof]
-    // A lookup scans at most 286 entries plus loop exit.
-    #[kani::unwind(287)]
     fn kani_registry_category_match() {
-        {
-            // Every registered entry is reachable without a second registry traversal.
-            let i = kani::any::<usize>() % CODE_REGISTRY.len();
-            let entry = &CODE_REGISTRY[i];
-            assert_eq!(
-                category_from_numeric(entry.numeric),
-                entry.category,
-                "Production category_from_numeric must return the registry category"
-            );
-        }
+        let c = row();
+        assert_eq!(c.direct, c.expected, "registry category mismatch");
     }
 
     #[kani::proof]
-    // A lookup scans at most 286 entries plus loop exit.
-    #[kani::unwind(287)]
     fn kani_diagnostic_code_category_match() {
-        {
-            // Every registered entry is reachable without a second registry traversal.
-            let i = kani::any::<usize>() % CODE_REGISTRY.len();
-            let entry = &CODE_REGISTRY[i];
-            let dc = DiagnosticCode::new(entry.numeric);
-            assert_eq!(
-                dc.category(),
-                Some(entry.category),
-                "Production DiagnosticCode::category must match the registry"
-            );
-        }
+        let c = row();
+        assert_eq!(
+            c.typed,
+            Some(c.expected),
+            "typed diagnostic category mismatch"
+        );
     }
 
     #[kani::proof]
-    // A lookup scans at most 286 entries plus loop exit.
-    #[kani::unwind(287)]
     fn kani_registry_schema_low_byte_nonzero() {
-        {
-            // Every registered entry is reachable without a second registry traversal.
-            let i = kani::any::<usize>() % CODE_REGISTRY.len();
-            let entry = &CODE_REGISTRY[i];
-            assert_eq!(category_from_numeric(entry.numeric), entry.category);
-            let low_byte = entry.numeric & 0xFF;
-            assert!(
-                low_byte != 0,
-                "Entry '{}': low byte must be non-zero (reserved for sentinel)",
-                entry.symbolic
-            );
-        }
+        let c = row();
+        assert_eq!(c.direct, c.expected, "registry category mismatch");
+        assert!(
+            c.raw & 0xff != 0,
+            "low byte must be non-zero (reserved for sentinel)"
+        );
     }
 }

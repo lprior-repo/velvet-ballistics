@@ -1,7 +1,14 @@
 #![forbid(unsafe_code)]
+#[cfg(test)]
 use super::ReplayError;
+#[cfg(test)]
 use crate::frame::{CheckpointStepState, RunFrameCheckpointV1};
-use crate::ids::{RunId, SlotIdx, StepIdx};
+#[cfg(test)]
+use crate::ids::RunId;
+use crate::ids::{SlotIdx, StepIdx};
+#[cfg(kani)]
+use crate::replay::choose::ChoiceError;
+#[cfg(test)]
 use crate::value::{SlotValue, Taint};
 use crate::workflow::SlotBranch;
 #[cfg(test)]
@@ -36,23 +43,28 @@ impl Shape {
         self.otherwise
             .then_some(StepIdx::new(self.branch_count().saturating_add(1)))
     }
+    fn branch_array(self) -> [SlotBranch; 2] {
+        [
+            SlotBranch {
+                condition: self.root(false),
+                target: StepIdx::new(1),
+            },
+            SlotBranch {
+                condition: self.root(true),
+                target: StepIdx::new(2),
+            },
+        ]
+    }
+    #[cfg(test)]
     pub(super) fn branches(self) -> Box<[SlotBranch]> {
-        let first = SlotBranch {
-            condition: self.root(false),
-            target: StepIdx::new(1),
-        };
+        let [first, second] = self.branch_array();
         if self.two_branches {
-            Box::new([
-                first,
-                SlotBranch {
-                    condition: self.root(true),
-                    target: StepIdx::new(2),
-                },
-            ])
+            Box::new([first, second])
         } else {
             Box::new([first])
         }
     }
+    #[cfg(test)]
     pub(super) fn checkpoint(self, a: bool, b: bool) -> RunFrameCheckpointV1 {
         let (first, second) = if self.reverse_roots { (b, a) } else { (a, b) };
         let first = Some(SlotValue::Bool(first));
@@ -114,7 +126,19 @@ impl Shape {
             otherwise: otherwise.step().is_some(),
         })
     }
+    #[cfg(test)]
     pub(super) fn expected(self, a: bool, b: bool) -> Result<StepIdx, ReplayError> {
+        self.expected_target(a, b).ok_or(ReplayError::Internal {
+            reason: "choose_slot no branch matched and no otherwise",
+        })
+    }
+    #[cfg(kani)]
+    pub(super) fn expected_choice(self, a: bool, b: bool) -> Result<StepIdx, ChoiceError> {
+        self.expected_target(a, b).ok_or(ChoiceError::Internal {
+            reason: "choose_slot no branch matched and no otherwise",
+        })
+    }
+    fn expected_target(self, a: bool, b: bool) -> Option<StepIdx> {
         let target = if a {
             Some(1)
         } else if self.two_branches && b {
@@ -124,9 +148,7 @@ impl Shape {
         } else {
             None
         };
-        target.map(StepIdx::new).ok_or(ReplayError::Internal {
-            reason: "choose_slot no branch matched and no otherwise",
-        })
+        target.map(StepIdx::new)
     }
 }
 impl Shape {
@@ -212,9 +234,12 @@ pub(super) fn materialize(
     selected: Shape,
     mut check: impl FnMut(Shape, &[SlotBranch], Option<StepIdx>),
 ) {
-    let branches = selected.branches();
+    let array = selected.branch_array();
+    let Some(branches) = array.get(..usize::from(selected.branch_count())) else {
+        unreachable!("at most two branches")
+    };
     let otherwise = selected.otherwise_target();
-    let observed = observe_view(&branches, otherwise, selected.slot_count());
+    let observed = observe_view(branches, otherwise, selected.slot_count());
     assert_eq!(observed, Some(selected));
     assert_eq!(observed.map(|actual| actual == selected), Some(true));
     assert_eq!(observed.map(|actual| selected == actual), Some(true));
@@ -223,7 +248,7 @@ pub(super) fn materialize(
         check(shape, branches, otherwise);
         matches += 1;
     };
-    checked(selected, &branches, otherwise);
+    checked(selected, branches, otherwise);
     assert_eq!(
         matches, 1,
         "symbolic shape must reach exactly one checked case"

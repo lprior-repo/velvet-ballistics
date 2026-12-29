@@ -29,7 +29,7 @@ pub struct RunFrame {
     cells: Box<[SlotCell]>,
 }
 
-fn assign_pc(current: &mut StepIdx, count: u16, target: StepIdx) -> Option<()> {
+pub(crate) fn assign_pc(current: &mut StepIdx, count: u16, target: StepIdx) -> Option<()> {
     if target.get() >= count {
         return None;
     }

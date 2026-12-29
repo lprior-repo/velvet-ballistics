@@ -11,6 +11,9 @@ mod harnesses {
     #[kani::unwind(287)]
     fn kani_symbolic_code_determinism() {
         let raw: u16 = kani::any();
+        let member = super::super::registered(raw);
+        assert_eq!(crate::diagnostic::is_registered_numeric(raw), member);
+
         let dc = DiagnosticCode::new(raw);
 
         let result1 = dc.symbolic_code();
@@ -22,7 +25,9 @@ mod harnesses {
             "symbolic_code() must be deterministic: two calls must return same result"
         );
 
+        assert_eq!(result1.is_some(), member);
         if let Some(sym) = result1 {
+            assert_eq!(sym.numeric_code(), Some(raw));
             let found_in_registry = CODE_REGISTRY.iter().any(|e| e.symbolic == sym.as_str());
             assert!(
                 found_in_registry,

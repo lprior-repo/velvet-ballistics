@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod identity;
+
 pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Value {
     match event {
         vb_storage::JournalEvent::RunAccepted { seq, run, workflow } => {
@@ -36,11 +38,7 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
             })
         }
         vb_storage::JournalEvent::StepStarted { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "StepStarted",
-                "step": step.get()
-            })
+            identity::step(*seq, "StepStarted", *step)
         }
         vb_storage::JournalEvent::StepSucceeded {
             seq,
@@ -55,47 +53,16 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
             })
         }
         vb_storage::JournalEvent::StepFailed { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "StepFailed",
-                "step": step.get()
-            })
+            identity::step(*seq, "StepFailed", *step)
         }
-        vb_storage::JournalEvent::ActionScheduled {
-            seq,
-            step: _,
-            action,
-            ..
-        } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "ActionScheduled",
-                "action": action.get()
-            })
+        vb_storage::JournalEvent::ActionScheduled { seq, action, .. } => {
+            identity::action(*seq, "ActionScheduled", *action)
         }
-        vb_storage::JournalEvent::ActionCompletedEvent {
-            seq,
-            step: _,
-            action,
-            ..
-        } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "ActionCompleted",
-                "action": action.get()
-            })
+        vb_storage::JournalEvent::ActionCompletedEvent { seq, action, .. } => {
+            identity::action(*seq, "ActionCompleted", *action)
         }
-        vb_storage::JournalEvent::ActionFailedEvent {
-            seq,
-            step: _,
-            action,
-            ..
-        } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "ActionFailed",
-                "action": action.get()
-            })
+        vb_storage::JournalEvent::ActionFailedEvent { seq, action, .. } => {
+            identity::action(*seq, "ActionFailed", *action)
         }
         vb_storage::JournalEvent::SlotWrittenEvent { seq, slot, .. } => {
             serde_json::json!({
@@ -116,38 +83,19 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
             "deadline_unix_ms": deadline_unix_ms
         }),
         vb_storage::JournalEvent::WaitScheduledEvent { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "WaitScheduled",
-                "step": step.get()
-            })
+            identity::step(*seq, "WaitScheduled", *step)
         }
         vb_storage::JournalEvent::AskScheduledEvent { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "AskScheduled",
-                "step": step.get()
-            })
+            identity::step(*seq, "AskScheduled", *step)
         }
         vb_storage::JournalEvent::AskAnsweredEvent { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "AskAnswered",
-                "step": step.get()
-            })
+            identity::step(*seq, "AskAnswered", *step)
         }
         vb_storage::JournalEvent::RetryScheduledEvent { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "RetryScheduled",
-                "step": step.get()
-            })
+            identity::step(*seq, "RetryScheduled", *step)
         }
         vb_storage::JournalEvent::RunCancelled { seq, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "RunCancelled"
-            })
+            identity::terminal(*seq, "RunCancelled")
         }
         vb_storage::JournalEvent::RunFinished { seq, result, .. } => {
             serde_json::json!({
@@ -157,10 +105,7 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
             })
         }
         vb_storage::JournalEvent::RunFailedEvent { seq, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "RunFailed"
-            })
+            identity::terminal(*seq, "RunFailed")
         }
         vb_storage::JournalEvent::RunResumed {
             run,
@@ -255,24 +200,11 @@ pub(crate) fn event_to_json(event: &vb_storage::JournalEvent) -> serde_json::Val
             })
         }
         vb_storage::JournalEvent::WaitResolvedEvent { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "WaitResolved",
-                "step": step.get()
-            })
+            identity::step(*seq, "WaitResolved", *step)
         }
-        vb_storage::JournalEvent::RunKilled { seq, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "RunKilled"
-            })
-        }
+        vb_storage::JournalEvent::RunKilled { seq, .. } => identity::terminal(*seq, "RunKilled"),
         vb_storage::JournalEvent::AskTimedOutEvent { seq, step, .. } => {
-            serde_json::json!({
-                "seq": seq.get(),
-                "type": "AskTimedOut",
-                "step": step.get()
-            })
+            identity::step(*seq, "AskTimedOut", *step)
         }
         vb_storage::JournalEvent::RetryTimerScheduled {
             seq,

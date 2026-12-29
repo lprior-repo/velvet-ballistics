@@ -230,3 +230,6 @@ pub(super) fn validate_node_common(
 #[cfg(test)]
 #[path = "concurrent/old_analysis_tests/mod.rs"]
 mod old_analysis;
+
+#[cfg(any(test, kani))]
+mod index_contract;

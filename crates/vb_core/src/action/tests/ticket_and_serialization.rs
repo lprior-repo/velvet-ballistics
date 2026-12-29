@@ -605,3 +605,35 @@ fn a_ticket_key_is_valid_in_the_step_form_and_in_the_older_form()
     }
     Ok(())
 }
+
+#[test]
+fn ticket_accepts_either_format_but_not_an_unrelated_key() {
+    for (run, seq, action) in [(0, 0, 0), (1, 0, 1), (0, 1, 2), (255, 255, 255)] {
+        for step in [0, 1, u16::MAX] {
+            let mut ticket =
+                input_len_ticket(RunId::new(run), StepIdx::new(step), ActionId::new(action));
+            ticket.seq = SeqNo::new(seq);
+            ticket.run_attempt = u16::MAX;
+            let legacy = compute_action_idempotency_key(
+                ticket.run,
+                ticket.run_attempt,
+                ticket.seq,
+                ticket.action,
+            );
+            let current = compute_step_action_key(
+                ticket.run,
+                ticket.run_attempt,
+                ticket.step,
+                ticket.seq,
+                ticket.action,
+            );
+            for candidate in [legacy, current, legacy ^ 1, current ^ 1, 0, u128::MAX] {
+                ticket.idempotency_key = candidate;
+                assert_eq!(
+                    action_ticket_has_valid_key(ticket),
+                    [legacy, current].contains(&candidate)
+                );
+            }
+        }
+    }
+}

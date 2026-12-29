@@ -75,14 +75,21 @@ fn check_prefix(
         .shards
         .first()
         .ok_or_else(|| TestCaseError::fail("missing shard"))?;
-    // Legacy reconstruction reads only gate rows. Without a decision, a
-    // budget failure retires the run, not the legacy ledger entry.
+    // A budget failure closes the opening without a decision row.
     if row.next_writes == "OF" {
-        assert_eq!(legacy.len(), 1);
+        let Some((JournalEvent::RunFailedEvent { run, .. }, prefix)) = events.split_last() else {
+            return Err(TestCaseError::fail("missing legacy budget failure"));
+        };
+        let pending = reconstruct_open_gates(prefix)?;
+        assert!(
+            matches!(pending.as_slice(), [open] if open.gate.run == *run),
+            "{}",
+            row.case_id
+        );
+        assert!(legacy.is_empty(), "{}", row.case_id);
         assert!(live.open_gates.is_empty());
-    } else {
-        assert!(live.open_gates.values().eq(&legacy), "{}", row.case_id);
     }
+    assert!(live.open_gates.values().eq(&legacy), "{}", row.case_id);
     assert!(live.bound_open_gates.values().eq(&bound), "{}", row.case_id);
     if let Some(JournalEvent::GateDecisionBoundEvent { record, .. }) = events.last()
         && record.bound_receipt.is_some()

@@ -50,6 +50,113 @@ fn stored(error: &JournalError) -> RecoveryFault {
     }
 }
 
+// Pattern helpers keep the match exhaustive while grouping related errors.
+// Only leaf_fault decides how a family affects recovery.
+macro_rules! engine_failures {
+    () => {
+        RuntimeError::ShardAllocationFailed { .. }
+            | RuntimeError::TraceCapacityOverflow { .. }
+            | RuntimeError::ShutdownInProgress
+            | RuntimeError::JournalPoisoned
+            | RuntimeError::JournalFull { .. }
+            | RuntimeError::RollbackFailed { .. }
+            | RuntimeError::UnsupportedAsyncStrictAck
+            | RuntimeError::CommandQueueCapacityExceeded { .. }
+            | RuntimeError::ActiveRunCapacityZero
+            | RuntimeError::OpenGateCapacityZero
+            | RuntimeError::ShardNotFound { .. }
+            | RuntimeError::UnsupportedDurabilityProfile { .. }
+            | RuntimeError::IntrospectionEpochExhausted
+            | RuntimeError::RecoveryNotAvailable
+    };
+}
+
+macro_rules! run_state_failures {
+    () => {
+        RuntimeError::SecretUnavailable
+            | RuntimeError::PerRunQueueDepthExceeded { .. }
+            | RuntimeError::RunNotFound
+            | RuntimeError::NotResumable { .. }
+            | RuntimeError::RunAlreadyExists
+            | RuntimeError::UnsupportedOperation { .. }
+            | RuntimeError::Core { .. }
+            | RuntimeError::InvalidActionCompletion
+    };
+}
+
+macro_rules! gate_failures {
+    () => {
+        RuntimeError::InvalidGateDecisionRecord
+            | RuntimeError::InvalidGateOpenedRecord
+            | RuntimeError::GateAlreadyOpen { .. }
+            | RuntimeError::GateNotOpen { .. }
+            | RuntimeError::GateEvaluationFailed { .. }
+            | RuntimeError::GateRunNotSuspendable { .. }
+            | RuntimeError::GateJournalBudgetExceeded { .. }
+            | RuntimeError::GateWrongDelegate { .. }
+            | RuntimeError::GateRunMismatch { .. }
+            | RuntimeError::GateOpenBlocksResume { .. }
+    };
+}
+
+macro_rules! attempt_failures {
+    () => {
+        RuntimeError::StaleAttempt { .. }
+            | RuntimeError::StaleFencingToken { .. }
+            | RuntimeError::AttemptBeyondMax { .. }
+            | RuntimeError::RetryBlockedOnUndrainedJournal { .. }
+            | RuntimeError::InvalidTimerFire
+            | RuntimeError::UnsupportedFullRecoveryHydration
+            | RuntimeError::InvalidRecoveryHydration
+    };
+}
+
+macro_rules! admission_failures {
+    () => {
+        RuntimeError::AdmissionArtifactNotFound { .. }
+            | RuntimeError::AdmissionArtifactInvalid { .. }
+            | RuntimeError::ResourceAccountingUnderflow { .. }
+            | RuntimeError::AdmissionArtifactDigestMismatch { .. }
+            | RuntimeError::AdmissionCapabilityDenied { .. }
+            | RuntimeError::AdmissionCapabilityCountMismatch { .. }
+            | RuntimeError::AdmissionActionRegistryMismatch { .. }
+            | RuntimeError::AdmissionActionAbiDigestMismatch { .. }
+            | RuntimeError::AdmissionArtifactStale { .. }
+            | RuntimeError::CompatGateBlocked { .. }
+            | RuntimeError::AdmissionDigestMismatch { .. }
+    };
+}
+
+macro_rules! journal_failures {
+    () => {
+        RuntimeError::EncodeFailed
+            | RuntimeError::UnsupportedRuntimeJournalEventMapping { .. }
+            | RuntimeError::RuntimeJournalTimestampOutOfRange { .. }
+    };
+}
+
+macro_rules! output_failures {
+    () => {
+        RuntimeError::ActionOutputLengthMismatch { .. }
+            | RuntimeError::ActionOutputTooLarge { .. }
+            | RuntimeError::ActionOutputBlobTooLarge { .. }
+            | RuntimeError::ActionTaintDowngrade { .. }
+            | RuntimeError::SecretResultNotAllowed
+            | RuntimeError::IpcPayloadSizeExceeded { .. }
+    };
+}
+
+macro_rules! execution_failures {
+    () => {
+        RuntimeError::EngineDriveFailed { .. }
+            | RuntimeError::MigrateSelf
+            | RuntimeError::RecoveryCannotResume { .. }
+            | RuntimeError::Recovery { .. }
+            | RuntimeError::RuntimeInputSlotKindMismatch { .. }
+            | RuntimeError::ContractValidationError { .. }
+    };
+}
+
 /// Every variant is named, so a new one has to be placed. A rollback failure
 /// inside another one is taken as a fault of the engine.
 fn leaf_fault(error: &RuntimeError) -> RecoveryFault {
@@ -63,71 +170,14 @@ fn leaf_fault(error: &RuntimeError) -> RecoveryFault {
         | E::FramePoolUnavailable
         | E::ResourceQuotaExceeded { .. }
         | E::OpenGateCapacityExceeded { .. } => RecoveryFault::Capacity,
-        E::ShardAllocationFailed { .. }
-        | E::TraceCapacityOverflow { .. }
-        | E::ShutdownInProgress
-        | E::JournalPoisoned
-        | E::JournalFull { .. }
-        | E::RollbackFailed { .. }
-        | E::UnsupportedAsyncStrictAck
-        | E::CommandQueueCapacityExceeded { .. }
-        | E::ActiveRunCapacityZero
-        | E::OpenGateCapacityZero
-        | E::ShardNotFound { .. }
-        | E::UnsupportedDurabilityProfile { .. }
-        | E::IntrospectionEpochExhausted
-        | E::RecoveryNotAvailable => RecoveryFault::Engine,
-        E::SecretUnavailable
-        | E::PerRunQueueDepthExceeded { .. }
-        | E::RunNotFound
-        | E::NotResumable { .. }
-        | E::RunAlreadyExists
-        | E::UnsupportedOperation { .. }
-        | E::Core { .. }
-        | E::InvalidActionCompletion
-        | E::InvalidGateDecisionRecord
-        | E::InvalidGateOpenedRecord
-        | E::GateAlreadyOpen { .. }
-        | E::GateNotOpen { .. }
-        | E::GateEvaluationFailed { .. }
-        | E::GateRunNotSuspendable { .. }
-        | E::GateJournalBudgetExceeded { .. }
-        | E::GateWrongDelegate { .. }
-        | E::GateRunMismatch { .. }
-        | E::GateOpenBlocksResume { .. }
-        | E::StaleAttempt { .. }
-        | E::StaleFencingToken { .. }
-        | E::AttemptBeyondMax { .. }
-        | E::RetryBlockedOnUndrainedJournal { .. }
-        | E::InvalidTimerFire
-        | E::UnsupportedFullRecoveryHydration
-        | E::InvalidRecoveryHydration
-        | E::AdmissionArtifactNotFound { .. }
-        | E::AdmissionArtifactInvalid { .. }
-        | E::ResourceAccountingUnderflow { .. }
-        | E::AdmissionArtifactDigestMismatch { .. }
-        | E::AdmissionCapabilityDenied { .. }
-        | E::AdmissionCapabilityCountMismatch { .. }
-        | E::AdmissionActionRegistryMismatch { .. }
-        | E::AdmissionActionAbiDigestMismatch { .. }
-        | E::AdmissionArtifactStale { .. }
-        | E::CompatGateBlocked { .. }
-        | E::AdmissionDigestMismatch { .. }
-        | E::EncodeFailed
-        | E::UnsupportedRuntimeJournalEventMapping { .. }
-        | E::RuntimeJournalTimestampOutOfRange { .. }
-        | E::ActionOutputLengthMismatch { .. }
-        | E::ActionOutputTooLarge { .. }
-        | E::ActionOutputBlobTooLarge { .. }
-        | E::ActionTaintDowngrade { .. }
-        | E::SecretResultNotAllowed
-        | E::IpcPayloadSizeExceeded { .. }
-        | E::EngineDriveFailed { .. }
-        | E::MigrateSelf
-        | E::RecoveryCannotResume { .. }
-        | E::Recovery { .. }
-        | E::RuntimeInputSlotKindMismatch { .. }
-        | E::ContractValidationError { .. } => RecoveryFault::Run,
+        engine_failures!() => RecoveryFault::Engine,
+        run_state_failures!()
+        | gate_failures!()
+        | attempt_failures!()
+        | admission_failures!()
+        | journal_failures!()
+        | output_failures!()
+        | execution_failures!() => RecoveryFault::Run,
     }
 }
 
