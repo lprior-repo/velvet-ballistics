@@ -89,7 +89,7 @@ pub fn handle_list_set_aside(payload: &[u8], runtime: &Runtime) -> IpcResponse {
     };
     let (entries, more, total) =
         runtime.list_set_aside(from_run, vb_runtime::queries::clamp_set_aside_limit(limit));
-    let waiting = u64::try_from(entries.len()).unwrap_or(u64::MAX);
+    let waiting = total;
     IpcResponse::SetAside {
         entries: entries
             .into_iter()
