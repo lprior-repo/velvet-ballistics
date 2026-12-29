@@ -6,3 +6,5 @@
 101|0|reject+owner
 110|0|reject+queue
 111|0|reject+queue+owner
+secret0|0|secret
+secret1|1|
