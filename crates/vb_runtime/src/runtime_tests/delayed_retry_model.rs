@@ -292,6 +292,22 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 }
 
 #[test]
+fn recovered_delay_advances_attempt_and_fence_together() -> Check {
+    let server = first_attempt(100)?;
+    let first = *server.handed.first().ok_or("no first ticket")?;
+    let (server, _) = step(server, "fail")?;
+    let (server, _) = step(server, "crash")?;
+    let (server, _) = step(server, "expire")?;
+    let (server, seen) = step(server, "tick")?;
+    assert_eq!(seen, "Ok|Acting2|1011200");
+    let retry = ActionTicket { attempt: 2, fencing_token: 2, ..first };
+    assert_eq!(server.handed, [first, retry]);
+    let (server, _) = step(server, "late")?;
+    assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 0), Some(retry));
+    Ok(())
+}
+
+#[test]
 fn delayed_retry_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/delayed_retry.txt");
     let walked = replay(
