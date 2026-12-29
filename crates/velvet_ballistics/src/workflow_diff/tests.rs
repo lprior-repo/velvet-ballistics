@@ -15,7 +15,7 @@ steps:
   - id: seed
     set: {output: base, value: '1'}
   - id: act
-    do: {action: '1', input: '0'}
+    do: {action: '1', input: '$step.seed'}
     try_again: {max_attempts: 3, delay: 1s}
   - id: done
     finish: {result: '$base'}
