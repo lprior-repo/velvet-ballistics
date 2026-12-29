@@ -52,7 +52,9 @@ steps:
   - id: done
     finish: {result: "$total"}
 "#;
-    let error = crate::compile_workflow(yaml.as_bytes()).expect_err("collision must be rejected");
+    let error = crate::compile_workflow(yaml.as_bytes())
+        .err()
+        .ok_or("collision must be rejected")?;
     check_condition!(error.0.iter().any(
         |e| matches!(e, CompileError::DuplicateOutputName { name } if name.as_ref() == "total")
     ));
@@ -77,8 +79,9 @@ steps:
   - id: done
     finish: {result: "$total"}
 "#;
-    let error =
-        crate::compile_workflow(yaml.as_bytes()).expect_err("invalid name must be rejected");
+    let error = crate::compile_workflow(yaml.as_bytes())
+        .err()
+        .ok_or("invalid name must be rejected")?;
     check_condition!(error.0.iter().any(|e| matches!(
         e,
         CompileError::InvalidName {
@@ -107,7 +110,9 @@ steps:
   - id: done
     finish: {result: "$price"}
 "#;
-    let error = crate::compile_workflow(yaml.as_bytes()).expect_err("each must be body scoped");
+    let error = crate::compile_workflow(yaml.as_bytes())
+        .err()
+        .ok_or("each must be body scoped")?;
     check_condition!(!error.0.is_empty());
     Ok(())
 }

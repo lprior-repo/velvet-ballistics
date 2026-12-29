@@ -38,10 +38,10 @@ fn check_repeats(workflow: &CompiledWorkflow) -> Result<Vec<u16>, String> {
             continue;
         };
         let counter: SlotIdx = start.output.slot().ok_or("repeat without a counter")?;
-        assert!(counters.insert(counter), "two repeats count in {counter:?}");
+        check_condition!(counters.insert(counter), "two repeats count in {counter:?}");
         attempts.push(max_attempts.get());
         let finish = node(workflow, *done)?;
-        assert!(
+        check_condition!(
             matches!(finish.kind, CompiledNodeKind::RepeatFinish { .. }),
             "{finish:?}"
         );
@@ -53,10 +53,10 @@ fn check_repeats(workflow: &CompiledWorkflow) -> Result<Vec<u16>, String> {
                 }
         });
         let checks = checks.collect::<Vec<_>>();
-        assert_eq!(checks.len(), 1, "one check counts in {counter:?}");
+        check_assert_eq!(checks.len(), 1, "one check counts in {counter:?}");
         for check in checks {
-            assert_eq!(check.routing.next, NodeContinuation::Step(*body));
-            assert_eq!(check.output, NodeOutput::Slot(counter));
+            check_assert_eq!(check.routing.next, NodeContinuation::Step(*body));
+            check_assert_eq!(check.output, NodeOutput::Slot(counter));
         }
     }
     let writes = nodes.iter().filter(|node| {
@@ -67,7 +67,7 @@ fn check_repeats(workflow: &CompiledWorkflow) -> Result<Vec<u16>, String> {
     });
     for other in writes {
         if let Some(slot) = other.output.slot() {
-            assert!(!counters.contains(&slot), "{other:?} overwrites a counter");
+            check_condition!(!counters.contains(&slot), "{other:?} overwrites a counter");
         }
     }
     Ok(attempts)
@@ -78,7 +78,7 @@ fn repeat_under_for_each_keeps_its_routes() -> Result<(), String> {
     let text = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 4}}\nsteps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: outer\n    for_each:\n      input: '$input.items'\n      variable: entry\n      steps:\n        - id: inner\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: tick\n                set: {{output: ticked, value: '$entry'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
-    assert_eq!(check_repeats(&compile(&text)?)?, [2]);
+    check_assert_eq!(check_repeats(&compile(&text)?)?, [2]);
     Ok(())
 }
 
@@ -87,7 +87,7 @@ fn repeat_under_collect_keeps_its_routes() -> Result<(), String> {
     let text = format!(
         "{HEADER}inputs:\n  items: {{is: list, of: any, max: 4}}\nsteps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: outer\n    collect:\n      source: '$input.items'\n      variable: entry\n      pages: 2\n      steps:\n        - id: inner\n          repeat:\n            max_attempts: 1\n            steps:\n              - id: tick\n                set: {{output: ticked, value: '$entry'}}\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
-    assert_eq!(check_repeats(&compile(&text)?)?, [1]);
+    check_assert_eq!(check_repeats(&compile(&text)?)?, [1]);
     Ok(())
 }
 
@@ -97,7 +97,7 @@ fn repeat_in_a_choose_branch_rejoins_after_the_choice() -> Result<(), String> {
         "{HEADER}steps:\n  - id: s\n    set: {{output: seed, value: '1'}}\n  - id: flag\n    set: {{output: go, value: 'true'}}\n  - id: outer\n    choose:\n      branches:\n        - when: '$flag'\n          steps:\n            - id: inner\n              repeat:\n                max_attempts: 2\n                steps:\n                  - id: tick\n                    set: {{output: ticked, value: '7'}}\n      otherwise: done\n  - id: done\n    finish: {{result: '$seed'}}\n"
     );
     let workflow = compile(&text)?;
-    assert_eq!(check_repeats(&workflow)?, [2]);
+    check_assert_eq!(check_repeats(&workflow)?, [2]);
     let nodes = workflow.to_parts().nodes;
     let choice = nodes.iter().find_map(|node| match &node.kind {
         CompiledNodeKind::Choose {
@@ -109,7 +109,7 @@ fn repeat_in_a_choose_branch_rejoins_after_the_choice() -> Result<(), String> {
     let Some((Some(branch), BranchContinuation::Target(after))) = choice else {
         return Err(format!("unexpected choice {choice:?}"));
     };
-    assert!(matches!(
+    check_condition!(matches!(
         node(&workflow, branch)?.kind,
         CompiledNodeKind::RepeatStart { .. }
     ));
@@ -117,14 +117,14 @@ fn repeat_in_a_choose_branch_rejoins_after_the_choice() -> Result<(), String> {
         .iter()
         .find(|node| matches!(node.kind, CompiledNodeKind::RepeatFinish { .. }))
         .ok_or("no repeat finish")?;
-    assert_eq!(finish.routing.next, NodeContinuation::Step(after));
+    check_assert_eq!(finish.routing.next, NodeContinuation::Step(after));
     Ok(())
 }
 
 #[test]
 fn three_nested_repeats_keep_their_routes_and_counters_apart() -> Result<(), String> {
     let body = "        - id: mid\n          repeat:\n            max_attempts: 2\n            steps:\n              - id: inner\n                repeat:\n                  max_attempts: 1\n                  steps:\n                    - id: leaf\n                      set: {output: picked, value: '7'}\n";
-    assert_eq!(
+    check_assert_eq!(
         check_repeats(&compile(&repeat_source(body, 3))?)?,
         [3, 2, 1]
     );
@@ -134,7 +134,7 @@ fn three_nested_repeats_keep_their_routes_and_counters_apart() -> Result<(), Str
 #[test]
 fn the_largest_number_of_attempts_is_kept() -> Result<(), String> {
     let body = "        - id: a\n          set: {output: x, value: '1'}\n";
-    assert_eq!(
+    check_assert_eq!(
         check_repeats(&compile(&repeat_source(body, 65535))?)?,
         [65535]
     );

@@ -45,13 +45,13 @@ fn is_refused(max: &str, step: &str) -> bool {
 fn a_declared_maximum_gets_an_arena_that_the_loop_can_finish_in() -> TestResult {
     let default = ResourceContract::DEFAULT.max_slots;
     // The input, the empty results, the seed, the first cursor, then two for each item.
-    assert_eq!(plan(", max: 500", &for_each("a", 1))?, (default, vec![500]));
-    assert_eq!(plan(", max: 511", &for_each("a", 1))?, (1_026, vec![511]));
-    assert_eq!(
+    check_assert_eq!(plan(", max: 500", &for_each("a", 1))?, (default, vec![500]));
+    check_assert_eq!(plan(", max: 511", &for_each("a", 1))?, (1_026, vec![511]));
+    check_assert_eq!(
         plan(", max: 1000", &for_each("a", 1))?,
         (2_004, vec![1_000])
     );
-    assert_eq!(
+    check_assert_eq!(
         plan(", max: 1000", &for_each("a", 2))?,
         (default, vec![1_000])
     );
@@ -61,11 +61,11 @@ fn a_declared_maximum_gets_an_arena_that_the_loop_can_finish_in() -> TestResult 
 #[test]
 fn a_maximum_that_no_run_can_finish_is_refused() -> TestResult {
     for at_once in [1, 2] {
-        assert!(plan(", max: 1400", &for_each("a", at_once)).is_ok());
-        assert!(is_refused(", max: 1420", &for_each("a", at_once)));
+        check_condition!(plan(", max: 1400", &for_each("a", at_once)).is_ok());
+        check_condition!(is_refused(", max: 1420", &for_each("a", at_once)));
         let two = for_each("a", at_once) + &for_each("b", at_once);
-        assert!(plan(", max: 900", &two).is_ok());
-        assert!(is_refused(", max: 1000", &two));
+        check_condition!(plan(", max: 900", &two).is_ok());
+        check_condition!(is_refused(", max: 1000", &two));
     }
     Ok(())
 }
@@ -75,21 +75,21 @@ fn a_list_without_a_maximum_gives_a_loop_a_bound_it_can_finish() -> TestResult {
     let reduce = "  - id: a\n    reduce:\n      variable: total\n      input: '$input.nums'\n      initial: '0'\n      steps:\n        - id: add\n          set: {output: next, value: '$total + 1'}\n";
     let default = ResourceContract::DEFAULT.max_slots;
     for open in ["", ", max: 65535"] {
-        assert_eq!(
+        check_assert_eq!(
             plan(open, &for_each("a", 1))?,
             (default, vec![OPEN_FOR_EACH_ITEMS])
         );
-        assert_eq!(plan(open, reduce)?, (default, vec![OPEN_REDUCE_ITEMS]));
+        check_assert_eq!(plan(open, reduce)?, (default, vec![OPEN_REDUCE_ITEMS]));
         let two = for_each("a", 1) + &for_each("b", 1);
-        assert_eq!(plan(open, &two)?.1, [OPEN_FOR_EACH_ITEMS; 2]);
+        check_assert_eq!(plan(open, &two)?.1, [OPEN_FOR_EACH_ITEMS; 2]);
     }
-    assert_eq!((loop_items(65_534, 7), loop_items(65_535, 7)), (65_534, 7));
+    check_assert_eq!((loop_items(65_534, 7), loop_items(65_535, 7)), (65_534, 7));
     Ok(())
 }
 
 #[test]
 fn a_plan_without_a_loop_keeps_its_contract() -> TestResult {
-    assert_eq!(
+    check_assert_eq!(
         plan(", max: 65535", "")?.0,
         ResourceContract::DEFAULT.max_slots
     );
