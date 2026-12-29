@@ -92,7 +92,7 @@ impl RuntimeJournal for RecordingJournal {
     }
 }
 
-fn test_decision_record(ticket: ActionTicket) -> DecisionRecord {
+pub(super) fn test_decision_record(ticket: ActionTicket) -> DecisionRecord {
     DecisionRecord {
         ticket,
         admission: PinnedAdmissionPolicy::Artifact(PolicyDigest::from_bytes([3; 32])),
