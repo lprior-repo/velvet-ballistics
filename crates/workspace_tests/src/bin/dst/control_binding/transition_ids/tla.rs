@@ -163,3 +163,7 @@ pub(super) fn require_next_action(root: &Path, model: &str, action: &str) -> Res
         ))
     }
 }
+
+#[cfg(test)]
+#[path = "discovery.rs"]
+mod discovery;
