@@ -222,3 +222,6 @@ fn startup_discovery_matches_every_tlc_row() -> TestResult {
     }
     Ok(())
 }
+
+#[path = "startup_discovery_replay/expiration.rs"]
+mod expiration;
