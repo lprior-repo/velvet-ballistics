@@ -73,19 +73,21 @@ impl FjallJournal {
 
     /// Keys the image at `seq` leaves behind: everything but the newest two.
     fn stale_checkpoints(&self, run: RunId, seq: EventSeq) -> Result<Vec<Vec<u8>>, JournalError> {
-        let mut seen = 0usize;
-        let mut stale = Vec::new();
-        for row in self.run_checkpoint.prefix(run_prefix(run)?).rev() {
-            let (key, _) = row.into_inner()?;
-            if checkpoint_seq(key.as_ref())? == seq {
-                continue;
-            }
-            seen = seen.saturating_add(1);
-            if seen >= KEEP_NEWEST {
-                stale.push(key.to_vec());
-            }
-        }
-        Ok(stale)
+        let mut rows = self
+            .run_checkpoint
+            .prefix(run_prefix(run)?)
+            .map(|row| {
+                let (key, _) = row.into_inner()?;
+                Ok((checkpoint_seq(key.as_ref())?, key.to_vec()))
+            })
+            .collect::<Result<Vec<_>, JournalError>>()?;
+        rows.push((seq, run_checkpoint_key(run, seq)?.to_vec()));
+        rows.sort_by(|left, right| right.0.cmp(&left.0));
+        Ok(rows
+            .into_iter()
+            .skip(KEEP_NEWEST)
+            .map(|(_, key)| key)
+            .collect())
     }
 }
 

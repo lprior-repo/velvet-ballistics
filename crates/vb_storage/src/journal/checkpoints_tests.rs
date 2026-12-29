@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 use super::FjallJournal;
-use crate::{constants::MAX_CHECKPOINT_BYTES, JournalError, JournalWriteBatch};
+use crate::{JournalError, JournalWriteBatch, constants::MAX_CHECKPOINT_BYTES};
 use vb_core::RunId;
 
 use crate::types::EventSeq;
@@ -36,8 +36,8 @@ fn checkpoint_put_read_and_newest_checkpoint_keep_payloads() -> crate::test_asse
 }
 
 #[test]
-fn checkpoint_put_prunes_oldest_rows_and_keeps_newest_two_per_run(
-) -> crate::test_assertions::TestResult {
+fn checkpoint_put_prunes_oldest_rows_and_keeps_newest_two_per_run()
+-> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(52);
 
@@ -48,6 +48,26 @@ fn checkpoint_put_prunes_oldest_rows_and_keeps_newest_two_per_run(
     assert_eq!(
         journal.checkpoints(run)?,
         vec![(EventSeq::new(3), vec![3]), (EventSeq::new(4), vec![4]),]
+    );
+    Ok(())
+}
+
+#[test]
+fn checkpoint_out_of_order_put_still_keeps_newest_two_sequences()
+-> crate::test_assertions::TestResult {
+    let (_temp, journal) = temp_journal()?;
+    let run = RunId::new(57);
+
+    journal.put_checkpoint(run, EventSeq::new(10), b"ten")?;
+    journal.put_checkpoint(run, EventSeq::new(20), b"twenty")?;
+    journal.put_checkpoint(run, EventSeq::new(15), b"fifteen")?;
+
+    assert_eq!(
+        journal.checkpoints(run)?,
+        vec![
+            (EventSeq::new(15), b"fifteen".to_vec()),
+            (EventSeq::new(20), b"twenty".to_vec()),
+        ]
     );
     Ok(())
 }
@@ -72,8 +92,8 @@ fn checkpoint_pruning_does_not_remove_another_runs_rows() -> crate::test_asserti
 }
 
 #[test]
-fn checkpoint_put_rejects_payload_over_limit_without_storing_it(
-) -> crate::test_assertions::TestResult {
+fn checkpoint_put_rejects_payload_over_limit_without_storing_it()
+-> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(71);
     let payload = vec![0xA5; MAX_CHECKPOINT_BYTES as usize + 1];
