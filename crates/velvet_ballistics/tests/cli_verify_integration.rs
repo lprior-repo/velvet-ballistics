@@ -57,18 +57,30 @@ fn report(profile: &str) -> Result<Value> {
 }
 
 fn check_formats(path: &Path, code: i32) -> Result {
-    // --json and --jsonl are legacy flags, not selectors for structured output.
     for flags in [
         &["--emit", "text"][..],
         &["--emit", "yaml"],
         &["--emit", "postcard"],
-        &["--json"],
-        &["--jsonl"],
     ] {
         let output = verify(path, "quick", flags, code)?;
         if code == 0 {
             check_condition!(!output.stdout.is_empty(), "no output for {flags:?}");
         }
+    }
+    check_legacy_flags(path, "quick")
+}
+
+fn check_legacy_flags(path: &Path, profile: &str) -> Result {
+    for flag in ["--json", "--jsonl"] {
+        let output = verify(path, profile, &[flag], 2)?;
+        check_condition!(output.stdout.is_empty(), "unexpected stdout for {flag}");
+        check_assert_eq!(
+            std::str::from_utf8(&output.stderr)?.lines().next(),
+            Some(
+                "invalid argument: --json and --jsonl are unsupported; use --emit text|yaml|postcard"
+            ),
+            "{profile} {flag}"
+        );
     }
     Ok(())
 }
@@ -140,10 +152,18 @@ fn bdd_full_yaml_report_has_artifact_and_durability_evidence() -> Result {
 }
 
 #[test]
-fn legacy_json_flag_keeps_success_output_nonempty_and_utf8() -> Result {
+fn explicit_yaml_success_is_nonempty_and_utf8_for_all_profiles() -> Result {
     for profile in ["quick", "standard", "full"] {
-        let output = verify(&fixture(MINIMAL), profile, &["--json"], 0)?;
+        let output = verify(&fixture(MINIMAL), profile, &["--emit", "yaml"], 0)?;
         check_condition!(!std::str::from_utf8(&output.stdout)?.trim().is_empty());
+    }
+    Ok(())
+}
+
+#[test]
+fn both_legacy_json_flags_are_rejected_for_all_profiles() -> Result {
+    for profile in ["quick", "standard", "full"] {
+        check_legacy_flags(&fixture(MINIMAL), profile)?;
     }
     Ok(())
 }
