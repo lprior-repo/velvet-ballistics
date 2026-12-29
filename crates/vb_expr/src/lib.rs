@@ -118,7 +118,10 @@ mod core_error_conversion_tests {
 
     #[test]
     fn core_integer_overflow_is_not_an_unexpected_end_of_input() {
-        assert_eq!(ExprError::from(vb_core::CoreError::IntegerOverflow), ExprError::IntegerOverflow);
+        assert_eq!(
+            ExprError::from(vb_core::CoreError::IntegerOverflow),
+            ExprError::IntegerOverflow
+        );
     }
 
     #[test]

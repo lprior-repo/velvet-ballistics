@@ -185,7 +185,10 @@ mod arithmetic_names {
             (EngineError::DivisionByZero, "division_by_zero"),
             (EngineError::NonFiniteNumber, "non_finite_number"),
             (EngineError::StepCounterOverflow, "step_counter_overflow"),
-            (EngineError::InvalidCompiledWorkflow { reason: "bad IR" }, "internal_error"),
+            (
+                EngineError::InvalidCompiledWorkflow { reason: "bad IR" },
+                "internal_error",
+            ),
         ] {
             assert_eq!(error_name(&error), name);
         }

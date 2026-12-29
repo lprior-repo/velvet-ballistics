@@ -4,9 +4,9 @@ use std::str::FromStr;
 use std::sync::Arc;
 use vb_core::DiagnosticCode;
 
+mod core_mapping;
 #[cfg(test)]
 mod proptest_vb_edvbj_diagnostic_code;
-mod core_mapping;
 
 #[test]
 fn wrapped_core_errors_keep_their_own_codes() {

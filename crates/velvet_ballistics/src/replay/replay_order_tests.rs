@@ -196,7 +196,10 @@ fn finished_repeat_action_run() -> TestResult<(tempfile::TempDir, Arc<FjallJourn
         .find(|node| matches!(node.kind, CompiledNodeKind::Do { .. }))
         .ok_or("no compiled repeat action")?;
     let step = u64::from(action.id.get());
-    let output_slot = action.output.slot().ok_or("repeat action discards output")?;
+    let output_slot = action
+        .output
+        .slot()
+        .ok_or("repeat action discards output")?;
     let contracts = Box::<[ActionContract]>::from([action_contract()?]);
     vb_storage::submit_artifact_with_contracts(
         &journal,

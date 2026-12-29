@@ -293,10 +293,16 @@ fn startup_falls_back_through_stored_candidates_and_resets_report() -> Check {
     }
     let off = CheckpointStartup::default();
     assert_eq!(off, CheckpointStartup::Off);
-    assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, off, &mut report)?, full);
+    assert_eq!(
+        runtime.recover_stored_product_with_checkpoint(RUN, off, &mut report)?,
+        full
+    );
     assert_eq!(report, CheckpointReport::default());
     let tiny = CheckpointStartup::On { max_bytes: 1 };
-    assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, tiny, &mut report)?, full);
+    assert_eq!(
+        runtime.recover_stored_product_with_checkpoint(RUN, tiny, &mut report)?,
+        full
+    );
     assert_eq!(report.selected, None);
     assert_eq!(report.rejected.len(), 2);
     runtime.recover_stored_run_with_checkpoint(RUN, on, &mut report)?;
