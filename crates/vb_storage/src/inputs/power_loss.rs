@@ -1,5 +1,6 @@
 //! A power loss for tests: a copy of a Fjall database without the end of its journal file.
 use crate::FjallJournal;
+use crate::test_checks::require;
 use std::io::Read;
 use std::path::Path;
 
@@ -32,7 +33,10 @@ impl Ends {
 }
 
 fn written(journal: &FjallJournal) -> Check<u64> {
-    Ok(journal.synced_end() + journal.unsynced_bytes()?)
+    journal
+        .synced_end()
+        .checked_add(journal.unsynced_bytes()?)
+        .ok_or_else(|| "journal length overflow".into())
 }
 
 /// A database that no other path uses.
@@ -52,13 +56,21 @@ impl Own {
         ends: &Ends,
         batches: usize,
     ) -> Check<(Self, FjallJournal, Ends)> {
-        let (kept, lost) = ends.0.split_at(ends.0.len() - batches);
+        let split = ends
+            .0
+            .len()
+            .checked_sub(batches)
+            .ok_or("too many lost batches")?;
+        let (kept, lost) = ends
+            .0
+            .split_at_checked(split)
+            .ok_or("invalid batch split")?;
         let end = *kept.last().ok_or("no start")?;
         let synced = journal.synced_end();
-        assert!(synced <= end, "the model takes a batch that was synced");
+        require(synced <= end, "the model takes a batch that was synced")?;
         let dir = tempfile::tempdir()?;
         copy(self.dir.path(), dir.path())?;
-        let cut = lost.first().map_or(end, |next| end + (next - end) / 2);
+        let cut = lost.first().map_or(end, |next| end.midpoint(*next));
         let mut file = std::fs::File::open(self.dir.path().join(FILE))?.take(cut);
         std::io::copy(
             &mut file,

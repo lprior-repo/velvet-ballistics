@@ -4,6 +4,7 @@ use super::power_loss::{Ends, Own};
 use super::submission_tests::submission;
 use super::*;
 use crate::journal::artifact_acceptance::LAST_ISSUED_KEY;
+use crate::test_checks::{compare, require};
 use crate::{
     AcceptedArtifact, EventSeq, IndexStatusState, JournalEvent, RetainedRunInputs, RunHeaderRecord,
     WorkflowSourceRecord,
@@ -108,7 +109,7 @@ fn assert_run(store: &Store) -> Check {
         return Ok(());
     };
     let workflow = super::tests::workflow()?;
-    assert_eq!(
+    compare(
         header,
         RunHeaderRecord {
             run: RUN,
@@ -116,18 +117,18 @@ fn assert_run(store: &Store) -> Check {
             compiled_digest: workflow.digest(),
             status: 0,
             accepted_at_ms: ORIGIN,
-        }
-    );
+        },
+    )?;
     let rows = store.journal.events_for_run_full(RUN)?;
     if store.policy == RuntimePolicy::Relaxed {
-        assert_eq!(rows, []);
+        compare(rows, Vec::new())?;
         return Ok(());
     }
     let [accepted, admission, compatibility, origin] = rows.as_slice() else {
         return Err(format!("admission rows {rows:?}").into());
     };
     let at = EventSeq::new;
-    assert_eq!(
+    compare(
         (accepted, origin),
         (
             &JournalEvent::RunAccepted {
@@ -139,9 +140,9 @@ fn assert_run(store: &Store) -> Check {
                 run: RUN,
                 seq: at(3),
                 started_millis: ORIGIN,
-            }
-        )
-    );
+            },
+        ),
+    )?;
     let JournalEvent::RunAdmissionBudget {
         run: RUN,
         seq,
@@ -167,25 +168,26 @@ fn assert_run(store: &Store) -> Check {
     let slot = SlotIdx::new(0);
     let inputs = match stored.ok_or("the inputs belong to another artifact")? {
         RetainedRunInputs::Scalar(record) => {
-            assert_eq!(record.inputs(), &[(slot, SlotValue::I64(73))]);
+            compare(record.inputs(), &[(slot, SlotValue::I64(73))])?;
             record.input_digest()
         }
         RetainedRunInputs::Owned(record) => record.input_digest(),
     };
-    assert_eq!((*seq, *policy), (at(1), store.policy));
+    compare((*seq, *policy), (at(1), store.policy))?;
     let whole = vb_core::AggregateResourceBudget::from_workflow(&workflow)?;
-    assert_eq!(*budget, whole);
-    assert_eq!(*input_digest, crate::RunInputBinding::Digest(inputs));
-    assert_eq!(
-        *policy_pin,
-        crate::RunPolicyPin::Pinned(artifact.policy_digest)
-    );
-    assert_eq!(*granted_capabilities, vb_core::CapabilitySet::empty());
-    assert!(matches!(
-        compatibility,
-        JournalEvent::CompatibilityDecisionEvent { run: RUN, seq, decision }
-            if *seq == at(2) && decision.authorize_live_effect().is_ok()
-    ));
+    compare(*budget, whole)?;
+    compare(*input_digest, crate::RunInputBinding::Digest(inputs))?;
+    let pinned = crate::RunPolicyPin::Pinned(artifact.policy_digest);
+    compare(*policy_pin, pinned)?;
+    compare(granted_capabilities, &vb_core::CapabilitySet::empty())?;
+    require(
+        matches!(
+            compatibility,
+            JournalEvent::CompatibilityDecisionEvent { run: RUN, seq, decision }
+                if *seq == at(2) && decision.authorize_live_effect().is_ok()
+        ),
+        format_args!("invalid compatibility decision: {compatibility:?}"),
+    )?;
     Ok(())
 }
 
@@ -197,7 +199,9 @@ fn mark(seen: bool, code: char) -> char {
 fn seen(journal: &FjallJournal) -> Check<String> {
     let workflow = super::tests::workflow()?;
     let kept = journal.workflow_source(source().digest)?;
-    assert!(kept.as_ref().is_none_or(|kept| *kept == source()));
+    if let Some(stored) = &kept {
+        compare(stored, &source())?;
+    }
     let last = match journal.artifact_acceptance.get(LAST_ISSUED_KEY)? {
         Some(value) => u64::from_be_bytes(value.as_ref().try_into()?),
         None => 0,
@@ -205,20 +209,21 @@ fn seen(journal: &FjallJournal) -> Check<String> {
     let (mut numbers, mut digests, mut plain) = (BTreeSet::new(), Vec::new(), false);
     for row in journal.compiled_ir.iter() {
         let (key, _) = row.into_inner()?;
-        let digest = WorkflowDigest::from_bytes(key[key.len() - 32..].try_into()?);
+        let suffix = key.last_chunk().ok_or("short artifact key")?;
+        let digest = WorkflowDigest::from_bytes(*suffix);
         let record = journal.compiled_ir(digest)?.ok_or("compiled form")?;
         match postcard::from_bytes::<AcceptedArtifact>(&record.ir) {
             Ok(artifact) if artifact.digest == digest => {
-                assert!(
-                    numbers.insert(artifact.accepted_at_seq.get()),
-                    "number twice"
-                );
+                let number = artifact.accepted_at_seq.get();
+                require(numbers.insert(number), "number twice")?;
                 digests.push(digest);
             }
             _ => plain = true,
         }
     }
-    assert!(numbers.iter().all(|number| (1..=last).contains(number)));
+    let issued = 1..=last;
+    let all_issued = numbers.iter().all(|n| issued.contains(n));
+    require(all_issued, "unissued sequence")?;
     let inputs = journal
         .run_inputs
         .contains_key(crate::keys::run_header_key(RUN)?)?;
@@ -226,11 +231,11 @@ fn seen(journal: &FjallJournal) -> Check<String> {
         let read = journal.retained_run_inputs(RUN, *digest, source().digest, &workflow);
         matches!(read, Ok(Some(_)))
     });
-    assert_eq!(readable, inputs, "the inputs name an artifact in the store");
+    compare(readable, inputs)?;
     let by_workflow = crate::keys::index_workflow_key(WorkflowId::new(0), RUN)?;
     let by_status = crate::keys::index_status_key(IndexStatusState::Submitted, ORIGIN, RUN)?;
     let rows = journal.events_for_run_full(RUN)?.len();
-    assert!(matches!(rows, 0 | 4), "{rows} admission rows");
+    require(matches!(rows, 0 | 4), format_args!("{rows} admission rows"))?;
     Ok(format!(
         "{}|{last}{}{}|{}{}{}{}{}",
         mark(kept.is_some(), 'S'),
@@ -282,16 +287,13 @@ fn submission_commit_replays_every_tlc_path() -> Check {
         let dir = tempfile::tempdir()?;
         let journal = FjallJournal::open(dir.path(), None)?;
         let ends = Ends::new(&journal)?;
-        let own = Own::new(dir);
-        let policy = RuntimePolicy::Strict;
         Ok(Store {
             journal,
             ends,
-            own,
-            policy,
+            own: Own::new(dir),
+            policy: RuntimePolicy::Strict,
         })
     };
     let paths = include_str!("../../tests/fixtures/submission_commit.txt");
-    assert_eq!(replay(paths, start, step)?, 252);
-    Ok(())
+    compare(replay(paths, start, step)?, 252).map_err(Into::into)
 }
