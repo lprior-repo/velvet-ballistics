@@ -179,7 +179,10 @@ fn saved_result_is_valid_for_its_own_measurement_only() -> Result<()> {
     let env = environment();
     let claims = [claim("a", "ns", 101, 5, &env)];
     let mut saved = crate::quality_perf::baseline::build_baseline(&claims, COMMIT)?;
-    assert!(cross_check(&saved, &claims).is_empty());
+    let failures = cross_check(&saved, &claims);
+    if !failures.is_empty() {
+        bail!("expected saved measurement to match, got {failures:?}");
+    }
     saved.commit = String::from("fedcba9876543210fedcba9876543210fedcba98");
     require_failure(&cross_check(&saved, &claims), "baseline value mismatch")
 }
