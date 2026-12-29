@@ -10,6 +10,7 @@ impl FjallJournal {
         let snap = self.database.snapshot();
 
         let mut terminal = false;
+        let mut newest_attempt = 1;
         for item in snap.prefix(&self.events, prefix) {
             let (key, value) = item.into_inner().map_err(TrimError::from)?;
             let key_seq = decode_event_seq_for_trim(key.as_ref(), run, 0)?;
@@ -29,7 +30,13 @@ impl FjallJournal {
             }
             crate::codec::validate_replayed_event(run, event.seq(), &event)
                 .map_err(TrimError::from)?;
-            if let Some(over) = crate::journal::startup_discovery::terminal_update(&event) {
+            // Match startup's forward scan. Action retries and the next-attempt
+            // number on a checkpoint do not advance the run attempt.
+            let attempt = crate::recovery::run_attempt(std::slice::from_ref(&event));
+            newest_attempt = newest_attempt.max(attempt);
+            if let Some(over) = crate::journal::startup_discovery::terminal_update(&event)
+                && (!over || attempt == newest_attempt)
+            {
                 terminal = over;
             }
         }

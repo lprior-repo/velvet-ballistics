@@ -508,3 +508,6 @@ mod step_transition;
 
 #[path = "paused_checkpoint_restart/terminal_recovery.rs"]
 mod terminal_recovery;
+
+#[path = "paused_checkpoint_restart/retry_blob.rs"]
+mod retry_blob;
