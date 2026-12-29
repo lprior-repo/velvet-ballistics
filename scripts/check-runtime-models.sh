@@ -186,6 +186,12 @@ PROPERTY
     FiniteProgress
 CFG
 
+check_model ConcurrentLaneScope 64 52 vb_runtime/tests/fixtures/concurrent_lane_scope.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Scoped Balanced Outcome
+PROPERTY Progress
+CFG
+
 check_model ParallelDrive 55 48 vb_runtime/tests/fixtures/parallel_drive.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT TypeOK
@@ -1045,6 +1051,8 @@ check_mutant() (
 check_mutant FrameAccounting LaneAccounting 'limit write lost' 's/!\.limit = n/!.limit = @/'
 check_mutant FrameAccounting LaneAccounting 'admission does not reserve lanes' 's/!\.active = @ + n/!.active = @/'
 check_mutant FrameAccounting LaneAccounting 'departure does not release lanes' 's/!\.active = @ - n/!.active = @/'
+check_mutant ConcurrentLaneScope Scoped 'enter loses the enclosing lane' 's/saved\x27 = active/saved\x27 = "none"/'
+check_mutant ConcurrentLaneScope Balanced 'error leaks the active lane' 's/active\x27 = saved/active\x27 = IF result = "error" THEN active ELSE saved/'
 check_mutant DriveBudget Accounting 'grant does not consume budget' 's/THEN remaining - 1 ELSE/THEN remaining ELSE/'
 check_mutant CollectRestore Retained 'finalization leaves the collector live' 's/(op\x27 # "Finish")/TRUE/'
 check_mutant CollectRestore CountOnce 'restore loses the page count' 's/pages\x27 = 1/pages\x27 = 0/'
