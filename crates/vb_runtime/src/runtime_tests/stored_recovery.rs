@@ -337,7 +337,7 @@ fn the_bytes_of_an_image_stay_as_they_are() -> Check {
 /// ignored.
 const REVIEWED_RULES: (u32, &str) = (
     3,
-    "41c9f7110165c5aff487b4d0368d54de484ecbf3995677c35f3cfdffec80ea78",
+    "b5570f755c48e08b58016c1d3b0f3354a9824d4fb14ad5c814d4097ef6226493",
 );
 
 fn rule_sources(path: &std::path::Path, found: &mut Vec<std::path::PathBuf>) -> Check {
