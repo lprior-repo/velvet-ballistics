@@ -1,5 +1,6 @@
 use super::{SharedQuotaLedger, TenantId};
 use crate::RuntimeError;
+use crate::test_assertions::TestResult as Case;
 use std::{collections::BTreeSet, sync::Barrier};
 
 const A: TenantId = TenantId::new(1);
@@ -7,7 +8,6 @@ const B: TenantId = TenantId::new(2);
 const GLOBAL: &str = "global_quota_cost_units";
 const TENANT: &str = "tenant_quota_cost_units";
 const ROWS: &str = include_str!("../tests/fixtures/shared_quota.txt");
-type Case<T = ()> = Result<T, Box<dyn std::error::Error>>;
 type State = [u64; 6];
 
 fn state(raw: &str) -> Case<State> {
@@ -23,8 +23,8 @@ fn state(raw: &str) -> Case<State> {
         };
     }
     let [a, b, n, total, _, _] = out;
-    assert_eq!(values.next(), None);
-    assert_eq!(total, a + b + n);
+    check_assert_eq!(values.next(), None);
+    check_assert_eq!(total, a + b + n);
     Ok(out)
 }
 
@@ -33,12 +33,12 @@ fn observe(ledger: &SharedQuotaLedger, expected: State) -> Case {
     let a = usage.tenants().tenant_cost_usage(A)?;
     let b = usage.tenants().tenant_cost_usage(B)?;
     let entries = usage.tenants().tenant_entries();
-    assert_eq!(entries.len(), usize::from(a > 0) + usize::from(b > 0));
+    check_assert_eq!(entries.len(), usize::from(a > 0) + usize::from(b > 0));
     for &(id, cost) in entries {
-        assert!(cost > 0 && ((id == A && cost == a) || (id == B && cost == b)));
+        check_condition!(cost > 0 && ((id == A && cost == a) || (id == B && cost == b)));
     }
     let inner = ledger.lock();
-    assert_eq!(
+    check_assert_eq!(
         [
             a,
             b,
@@ -68,7 +68,7 @@ fn response(code: &str) -> Case<Result<(), RuntimeError>> {
             };
             let requested = values.next().ok_or("missing request")?.parse()?;
             let available = values.next().ok_or("missing limit")?.parse()?;
-            assert_eq!(values.next(), None);
+            check_assert_eq!(values.next(), None);
             Err(RuntimeError::ResourceQuotaExceeded {
                 resource,
                 requested,
@@ -85,7 +85,7 @@ fn quota_model_replays_tlc_ledger() -> Case {
         let mut fields = line.split('|');
         let [source, shard, op, who, x, y, result, target] =
             std::array::from_fn(|_| fields.next().unwrap_or(""));
-        assert_eq!(fields.next(), None);
+        check_assert_eq!(fields.next(), None);
         let before = state(source)?;
         let after = state(target)?;
         let [a, b, n, _, tenant, global] = before;
@@ -107,7 +107,7 @@ fn quota_model_replays_tlc_ledger() -> Case {
         } else {
             Some(y.parse::<u64>()?)
         };
-        assert!(
+        check_condition!(
             inputs.insert((before, shard, op, who, x, y)),
             "duplicate input: {line}"
         );
@@ -133,14 +133,14 @@ fn quota_model_replays_tlc_ledger() -> Case {
             }
             _ => return Err(line.into()),
         };
-        assert_eq!(actual, response(result)?, "{line}");
+        check_assert_eq!(actual, response(result)?, "{line}");
         if actual.is_err() || (y.is_none() && x == 0) {
-            assert_eq!(before, after, "{line}");
+            check_assert_eq!(before, after, "{line}");
         }
         observe(&first, after)?;
         observe(&second, after)?;
     }
-    assert_eq!(inputs.len(), 20 * 4 * 4 * 2 * (2 * 3 * 3 + 2 * 4 * 4));
+    check_assert_eq!(inputs.len(), 20 * 4 * 4 * 2 * (2 * 3 * 3 + 2 * 4 * 4));
     Ok(())
 }
 
@@ -165,11 +165,11 @@ fn last_global_units_have_one_winner() -> Case {
         available: 3,
     });
     if left.is_ok() {
-        assert_eq!(right, refused);
+        check_assert_eq!(right, refused);
         observe(&ledger, [2, 0, 0, 2, 3, 3])
     } else {
-        assert_eq!(left, refused);
-        assert_eq!(right, Ok(()));
+        check_assert_eq!(left, refused);
+        check_assert_eq!(right, Ok(()));
         observe(&ledger, [0, 2, 0, 2, 3, 3])
     }
 }

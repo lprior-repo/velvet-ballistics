@@ -3,7 +3,7 @@
 
 use crate::shard::turn::{PATIENCE, Passed};
 
-type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
+use crate::test_assertions::TestResult as Check;
 
 /// A ready run gives way `PATIENCE` ticks and a due timer one more, so the tick after
 /// that serves it. A command gives way twice.
@@ -35,8 +35,8 @@ fn executed(runtime: &Runtime, run: RunId) -> Check<Option<u64>> {
 
 fn finish_one(runtime: &mut Runtime, run: RunId) -> Check {
     admit(runtime, run, finished_workflow().ok_or("workflow")?)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(executed(runtime, run)?, None);
+    check_assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(executed(runtime, run)?, None);
     Ok(())
 }
 
@@ -82,7 +82,7 @@ fn ticks_until(
     let mut ticks = 0;
     while !done(runtime)? && ticks < 100 {
         before_each(runtime)?;
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         ticks += 1;
     }
     Ok(ticks)
@@ -102,7 +102,7 @@ fn commands_without_pause_leave_turns_for_a_ready_run() -> Check {
         |runtime| Ok(runtime.inspect_run(victim, 0)?),
         |runtime| Ok(executed(runtime, victim)? != Some(0)),
     )?;
-    assert!(ticks <= TURN_BOUND, "first driven at tick {ticks}");
+    check_condition!(ticks <= TURN_BOUND, "first driven at tick {ticks}");
     Ok(())
 }
 
@@ -111,14 +111,14 @@ fn commands_without_pause_leave_turns_for_a_due_timer() -> Check {
     let mut runtime = one_shard(runtime_config())?;
     let victim = RunId::new(602);
     admit(&mut runtime, victim, zero_waits(1)?)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert!(runtime.shards[0].pending_timer_contains(victim));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
+    check_condition!(runtime.shards[0].pending_timer_contains(victim));
     let ticks = ticks_until(
         &mut runtime,
         |runtime| Ok(runtime.inspect_run(victim, 0)?),
         |runtime| Ok(!runtime.shards[0].pending_timer_contains(victim)),
     )?;
-    assert!(ticks <= TURN_BOUND, "due timer fired at tick {ticks}");
+    check_condition!(ticks <= TURN_BOUND, "due timer fired at tick {ticks}");
     Ok(())
 }
 
@@ -127,7 +127,7 @@ fn a_timer_that_is_always_due_leaves_turns_for_a_ready_run() -> Check {
     let mut runtime = one_shard(runtime_config())?;
     let (hog, victim) = (RunId::new(603), RunId::new(604));
     admit(&mut runtime, hog, zero_waits(60)?)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     admit(
         &mut runtime,
         victim,
@@ -138,7 +138,7 @@ fn a_timer_that_is_always_due_leaves_turns_for_a_ready_run() -> Check {
         |_| Ok(()),
         |runtime| Ok(executed(runtime, victim)? != Some(0)),
     )?;
-    assert!(
+    check_condition!(
         ticks <= TURN_BOUND,
         "ready run first driven at tick {ticks}"
     );
@@ -150,7 +150,7 @@ fn due_timers_and_ready_runs_leave_turns_for_a_command() -> Check {
     let mut runtime = one_shard(runtime_config())?;
     let (hog, chain) = (RunId::new(605), RunId::new(606));
     admit(&mut runtime, hog, zero_waits(60)?)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     admit(
         &mut runtime,
         chain,
@@ -162,7 +162,7 @@ fn due_timers_and_ready_runs_leave_turns_for_a_command() -> Check {
         |_| Ok(()),
         |runtime| Ok(executed(runtime, hog)?.is_none()),
     )?;
-    assert!(ticks <= COMMAND_BOUND, "cancel ran at tick {ticks}");
+    check_condition!(ticks <= COMMAND_BOUND, "cancel ran at tick {ticks}");
     Ok(())
 }
 
@@ -172,9 +172,9 @@ fn a_cancel_of_a_finished_run_is_answered_without_queueing() -> Check {
     let over = RunId::new(607);
     finish_one(&mut runtime, over)?;
     for _ in 0..100 {
-        assert_eq!(runtime.cancel_run_from_ipc(over), Ok(()));
+        check_assert_eq!(runtime.cancel_run_from_ipc(over), Ok(()));
     }
-    assert_eq!(runtime.shards[0].command_queue_len(), 0);
+    check_assert_eq!(runtime.shards[0].command_queue_len(), 0);
     admit(
         &mut runtime,
         RunId::new(608),
@@ -187,20 +187,20 @@ fn cancels_left_behind_by_a_finished_run_do_not_keep_it_queueable() -> Check {
     let mut runtime = one_shard(runtime_config())?;
     let run = RunId::new(609);
     admit(&mut runtime, run, zero_waits(1)?)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     runtime.cancel_run_from_ipc(run)?;
     runtime.cancel_run_from_ipc(run)?;
     let queued = runtime.shards[0].command_queue_len();
-    assert_eq!(queued, 2);
+    check_assert_eq!(queued, 2);
     let _ticks = ticks_until(
         &mut runtime,
         |_| Ok(()),
         |runtime| Ok(executed(runtime, run)?.is_none()),
     )?;
     let left = runtime.shards[0].command_queue_len();
-    assert_eq!(left, 1);
-    assert_eq!(runtime.cancel_run_from_ipc(run), Ok(()));
-    assert_eq!(runtime.shards[0].command_queue_len(), left);
+    check_assert_eq!(left, 1);
+    check_assert_eq!(runtime.cancel_run_from_ipc(run), Ok(()));
+    check_assert_eq!(runtime.shards[0].command_queue_len(), left);
     Ok(())
 }
 
@@ -267,13 +267,13 @@ fn a_bad_retry_limit_in_an_input_fails_the_run_and_not_the_tick() -> Check {
             crate::shard::tests::test_fixtures::contract_capability_for(ActionId::new(0)),
             &crate::shard::tests::test_fixtures::contracts_through(ActionId::new(0)),
         )?;
-        assert_eq!(runtime.tick_all(), Ok(true), "limit {limit:?}");
-        assert_eq!(
+        check_assert_eq!(runtime.tick_all(), Ok(true), "limit {limit:?}");
+        check_assert_eq!(
             runtime.counters_snapshot().runs_failed,
             failed,
             "limit {limit:?}"
         );
-        assert_eq!(
+        check_assert_eq!(
             executed(&runtime, run)?.is_none(),
             failed == 1,
             "limit {limit:?}"
@@ -283,8 +283,8 @@ fn a_bad_retry_limit_in_an_input_fails_the_run_and_not_the_tick() -> Check {
             .iter()
             .filter(|event| matches!(event, RuntimeJournalEvent::RunFailed { .. }))
             .count();
-        assert_eq!(u64::try_from(rows)?, failed, "limit {limit:?}");
-        assert_eq!(runtime.tick_all(), Ok(true), "limit {limit:?}");
+        check_assert_eq!(u64::try_from(rows)?, failed, "limit {limit:?}");
+        check_assert_eq!(runtime.tick_all(), Ok(true), "limit {limit:?}");
     }
     Ok(())
 }
@@ -310,9 +310,9 @@ fn run_with_gates(run: RunId, gates: &[u64]) -> Check<(Runtime, Arc<GateDecision
         ])),
         crate::shard::tests::test_fixtures::contracts_through(ActionId::new(1)),
     )?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     let shard = runtime.shards.first_mut().ok_or("shard")?;
-    assert!(shard.pending_action_get(run).is_some());
+    check_condition!(shard.pending_action_get(run).is_some());
     let state = shard.run_state_get_mut(run).ok_or("state")?;
     let admission = state.admission.take().ok_or("admission")?;
     state.admission = Some(admission.with_policy_pin(vb_storage::RunPolicyPin::Pinned(
@@ -322,7 +322,7 @@ fn run_with_gates(run: RunId, gates: &[u64]) -> Check<(Runtime, Arc<GateDecision
         let mut gate = bound_gate_fixture(&runtime, run, *id).map_err(text)?;
         gate.gate.action = ActionId::new(1);
         runtime.open_bound_gate(run, gate, 0, gate_person("bob").map_err(text)?)?;
-        assert_eq!(runtime.tick_all(), Ok(true), "open {id}");
+        check_assert_eq!(runtime.tick_all(), Ok(true), "open {id}");
     }
     Ok((runtime, journal))
 }
@@ -341,13 +341,13 @@ fn approving_one_of_two_gates_keeps_the_run_suspended_and_the_shard_serving() ->
             } else {
                 runtime.submit_bound_gate_decision(run, input)?;
             }
-            assert_eq!(runtime.tick_all(), Ok(true), "approve {id}");
+            check_assert_eq!(runtime.tick_all(), Ok(true), "approve {id}");
             let shard = &runtime.shards[0];
-            assert_eq!(shard.open_gate_for(run), left);
-            assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
-            assert_eq!(shard.pending_action_get(run), ticket);
+            check_assert_eq!(shard.open_gate_for(run), left);
+            check_assert_eq!(shard.runtime_state_get(run), Some(RuntimeState::Resumable));
+            check_assert_eq!(shard.pending_action_get(run), ticket);
         }
-        assert_eq!(journal.bound_decisions()?.len(), 2);
+        check_assert_eq!(journal.bound_decisions()?.len(), 2);
     }
     Ok(())
 }
@@ -365,7 +365,7 @@ fn a_gate_reason_too_large_for_the_journal_is_refused_before_anything_is_written
         let mut input = gate_input_fixture(7, decision).map_err(text)?;
         input.reason = Some("x".repeat(1_048_000));
         let refused = runtime.submit_bound_gate_decision_from_local_socket(run, input.clone());
-        assert!(
+        check_condition!(
             matches!(refused, Err(RuntimeError::GateEvaluationFailed { .. })),
             "{decision:?}: {refused:?}"
         );
@@ -376,12 +376,12 @@ fn a_gate_reason_too_large_for_the_journal_is_refused_before_anything_is_written
             input,
             operator_trust: OperatorTrust::LocalSocketClaim,
         })?;
-        assert_eq!(runtime.tick_all(), Ok(true), "{decision:?}");
+        check_assert_eq!(runtime.tick_all(), Ok(true), "{decision:?}");
         let shard = &runtime.shards[0];
-        assert_eq!(shard.journal_sequence_for(run), sequence);
-        assert_eq!(shard.open_gate_for(run), Some(GateId::new(7)));
-        assert!(shard.run_state_contains(run));
-        assert_eq!(journal.bound_decisions()?.len(), 0);
+        check_assert_eq!(shard.journal_sequence_for(run), sequence);
+        check_assert_eq!(shard.open_gate_for(run), Some(GateId::new(7)));
+        check_condition!(shard.run_state_contains(run));
+        check_assert_eq!(journal.bound_decisions()?.len(), 0);
     }
     Ok(())
 }
@@ -399,7 +399,7 @@ fn shard_with(commands: usize, timers: usize, runs: usize) -> Check<Runtime> {
     for index in 0..timers {
         let run = RunId::new(700 + u64::try_from(index)?);
         admit(&mut runtime, run, long_wait()?)?;
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         let shard = runtime.shards.first_mut().ok_or("shard")?;
         let mut timer = shard.pending_timer_get(run).ok_or("timer")?;
         timer.deadline = std::time::Instant::now();
@@ -427,7 +427,7 @@ fn waiting_work(runtime: &Runtime) -> [usize; 3] {
 
 #[test]
 fn tick_turns_replay_every_tlc_tick_on_a_real_shard() -> Check {
-    assert_eq!(PATIENCE, 8, "specs/tla/TickTurns.cfg checks this patience");
+    check_assert_eq!(PATIENCE, 8, "specs/tla/TickTurns.cfg checks this patience");
     let mut rows = 0;
     for line in include_str!("../../tests/fixtures/tick_turns.txt").lines() {
         let fields = line.split('|').collect::<Vec<_>>();
@@ -443,11 +443,11 @@ fn tick_turns_replay_every_tlc_tick_on_a_real_shard() -> Check {
         };
         let (passed, [commands, timers, runs]) = state(*before)?;
         let mut runtime = shard_with(commands, timers, runs)?;
-        assert_eq!(waiting_work(&runtime), [commands, timers, runs], "{line}");
+        check_assert_eq!(waiting_work(&runtime), [commands, timers, runs], "{line}");
         runtime.shards[0].control.passed = passed;
-        assert_eq!(runtime.tick_all(), Ok(true), "{line}");
+        check_assert_eq!(runtime.tick_all(), Ok(true), "{line}");
         let left = waiting_work(&runtime);
-        assert_eq!(
+        check_assert_eq!(
             (runtime.shards[0].control.passed, left),
             state(after)?,
             "{line}"
@@ -456,10 +456,10 @@ fn tick_turns_replay_every_tlc_tick_on_a_real_shard() -> Check {
             .into_iter()
             .zip([commands, timers, runs].into_iter().zip(left))
             .find_map(|(class, (before, after))| (before != after).then_some(class));
-        assert_eq!(taken.unwrap_or("None"), *served, "{line}");
+        check_assert_eq!(taken.unwrap_or("None"), *served, "{line}");
         rows += 1;
     }
-    assert_eq!(rows, 204);
+    check_assert_eq!(rows, 204);
     Ok(())
 }
 /// Two clients decide the same gate before the shard runs either decision. Both
@@ -490,10 +490,10 @@ fn a_socket_gate_decision_that_lost_its_gate_is_dropped_and_the_shard_serves_on(
             runtime.submit_bound_gate_decision_from_local_socket(run, second)?;
         }
         for _ in 0..3 {
-            assert_eq!(runtime.tick_all(), Ok(true), "{first:?} {wrong_role}");
+            check_assert_eq!(runtime.tick_all(), Ok(true), "{first:?} {wrong_role}");
         }
-        assert_eq!(runtime.shards[0].command_queue_len(), 0);
-        assert_eq!(
+        check_assert_eq!(runtime.shards[0].command_queue_len(), 0);
+        check_assert_eq!(
             journal.bound_decisions()?.len(),
             1,
             "{first:?} {wrong_role}"
@@ -554,12 +554,16 @@ fn two_open_gates_replay_every_tlc_history() -> Check {
             (true, 0) => "Acting",
             (true, _) => "Gated",
         };
-        assert_eq!((last, after), (*told, *state), "{row}");
-        assert_eq!(left, open.parse::<u64>()?, "{row}");
-        assert_eq!(journal.bound_decisions()?.len(), written.parse::<usize>()?, "{row}");
+        check_assert_eq!((last, after), (*told, *state), "{row}");
+        check_assert_eq!(left, open.parse::<u64>()?, "{row}");
+        check_assert_eq!(
+            journal.bound_decisions()?.len(),
+            written.parse::<usize>()?,
+            "{row}"
+        );
         let wanted_ticket = if after == "Failed" { None } else { ticket };
-        assert_eq!(shard.pending_action_get(run), wanted_ticket, "{row}");
+        check_assert_eq!(shard.pending_action_get(run), wanted_ticket, "{row}");
     }
-    assert_eq!(fixture.lines().count(), 150);
+    check_assert_eq!(fixture.lines().count(), 150);
     Ok(())
 }
