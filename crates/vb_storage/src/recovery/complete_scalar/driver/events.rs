@@ -8,6 +8,8 @@ use crate::recovery::types::RecoveryError;
 mod admission;
 #[path = "events/prefix_barrier.rs"]
 mod prefix_barrier;
+#[path = "events/recovery_replay_step_limit.rs"]
+mod recovery_replay_step_limit;
 #[path = "events/row_sequence.rs"]
 mod row_sequence;
 
@@ -240,7 +242,7 @@ impl Driver<'_> {
     }
 
     fn validate_step_budget(&self) -> RecoveryResult<()> {
-        if self.frame.executed() > self.max_total_steps {
+        if !recovery_replay_step_limit::within(self.frame.executed(), self.max_total_steps) {
             return Err(invalid(
                 self.frame.pc(),
                 "bound trace exceeds workflow step budget",
