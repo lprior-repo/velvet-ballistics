@@ -162,10 +162,10 @@ impl Walk {
             });
         }
         let page = if let Some(it) = self.pages.snapshot(s(1)) {
-            assert_eq!(*run.read_slot(s(0))?, SlotValue::List(it.source));
-            assert_eq!(*run.read_slot(s(1))?, SlotValue::List(it.current_page));
-            assert_eq!(it.taint, run.read_taint(s(0))?);
-            assert_eq!((it.page_size, it.item_count, it.limit), (1, 2, 2));
+            check_assert_eq!(*run.read_slot(s(0))?, SlotValue::List(it.source));
+            check_assert_eq!(*run.read_slot(s(1))?, SlotValue::List(it.current_page));
+            check_assert_eq!(it.taint, run.read_taint(s(0))?);
+            check_assert_eq!((it.page_size, it.item_count, it.limit), (1, 2, 2));
             it.cursor
         } else {
             0
@@ -298,7 +298,7 @@ fn history_replays_tlc_edges() -> Fallible<()> {
                 let before = ReplayEngine::new(&plan)
                     .replay_frame_up_to(p(2), &mut walk.store)
                     .map_err(|e| format!("before {e:?}"))?;
-                assert_eq!(
+                check_assert_eq!(
                     walk.snapshot(&before, result)?,
                     walk.snapshot(&run, result)?
                 );
@@ -310,7 +310,7 @@ fn history_replays_tlc_edges() -> Fallible<()> {
                 let folded = ReplayEngine::new(&plan)
                     .replay_frame_at_boundary_with_inputs(p(4), &mut walk.store, &[input], |_| None)
                     .map_err(|e| format!("collect boundary {e:?}"))?;
-                assert_eq!(
+                check_assert_eq!(
                     walk.snapshot(&folded, result)?,
                     walk.snapshot(&run, result)?
                 );
@@ -324,7 +324,7 @@ fn history_replays_tlc_edges() -> Fallible<()> {
             }
         }
     }
-    assert!(remaining.is_empty(), "missing: {remaining:?}");
+    check_condition!(remaining.is_empty(), "missing: {remaining:?}");
     Ok(())
 }
 
@@ -678,7 +678,7 @@ impl Walk {
                 },
             )
             .map_err(|e| format!("boundary {target}: {e:?}"))?;
-        assert_eq!(
+        check_assert_eq!(
             receipts,
             [0, 1, 3]
                 .into_iter()
