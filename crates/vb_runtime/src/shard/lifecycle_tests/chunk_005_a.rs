@@ -1270,7 +1270,7 @@ fn drive_state_fails_when_timer_entries_exceed_admitted_limit() -> Result<(), St
     ));
     let mut evidence = EvidenceCollector::new();
     let result = Shard::drive_state_with_manual_gates(&mut state, 100, 0, &mut evidence);
-    assert!(matches!(
+    check_condition!(matches!(
         result,
         Err(RuntimeEngineError::Core(EngineError::BudgetExceeded {
             budget: "timer_entries",
