@@ -109,3 +109,6 @@ fn sequence_barrier_allows_nonzero_first_but_never_wraps() -> TestResult {
 
 #[path = "scalar_replay.rs"]
 mod scalar_replay;
+
+#[path = "rewind_replay.rs"]
+mod rewind_replay;
