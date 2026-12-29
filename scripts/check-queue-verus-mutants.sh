@@ -68,7 +68,12 @@ replace_once() {
     ./replace-once "$1" "$1" "$2" "$3"
 }
 
-audit_binding "$PWD"
+record_verified_pairs=1 audit_binding "$PWD" 3>verified-pairs.tsv
+declare -A verified_bodies=()
+while IFS=$'\t' read -r pins body; do
+    verified_bodies["$pins"]=$body
+done <verified-pairs.tsv
+[[ ${#verified_bodies[@]} == 0 ]] && exit 1
 echo 'Baseline passed'
 
 unbound=verification/verus/unbound.rs
@@ -844,11 +849,31 @@ kernel_mutant gate_preflight vb_runtime/src/shard/lifecycle/gate_preflight.rs \
     'if registered || repeated' 'if registered && repeated' 'miss a single conflict'
 kernel_mutant gate_binding vb_runtime/src/shard/helpers/gate_binding.rs \
     '} else if compared.bound_attempt != compared.run_attempt {' '} else if compared.bound_attempt > compared.run_attempt {' 'an approval outlives a retry'
+# Recheck the same pin and kernel pairs that passed the full baseline. The
+# file name is only a prefilter: dst-verus must reject the named function.
+# Non-caller fault injections still exercise the whole wiring audit.
+reject_changed_caller() {
+    local file=$1 name=$2 label=$3 pins
+    while IFS= read -r pins; do
+        [[ -n ${verified_bodies[$pins]:-} ]] || exit 1
+        if ! gate callers "$PWD" "$pins" "${verified_bodies[$pins]}" >audit.log 2>&1; then
+            if grep -Fxq "ERROR: $name in $file differs from its pinned use" audit.log; then
+                echo "Killed: $label"
+                return 0
+            fi
+            cat audit.log >&2
+            exit 1
+        fi
+    done < <(grep -Fl -- "\"$file\"" "${!verified_bodies[@]}")
+    echo "Survived or missing caller pin: $label ($name in $file)" >&2
+    exit 1
+}
+
 caller_mutant() {
     local file="crates/$1"
     cp "$file" original.rs
     replace_once "$file" "$2" "$3"
-    expect_rejected_binding "$5" "$4 in $file differs from its pinned use"
+    reject_changed_caller "$file" "$4" "$5"
     mv original.rs "$file"
 }
 

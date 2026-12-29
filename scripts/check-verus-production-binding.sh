@@ -162,6 +162,10 @@ verify_kernel() {
     verify_production_body kernel "$proof" "$body" "$@" || return 1
     strong_files+=("${proof#"$REPO_ROOT"/}")
     pinned+=("${pins#"$REPO_ROOT"/}")
+    # Only the mutation driver requests a record of the exact pairs that passed.
+    if [[ ${record_verified_pairs:-0} == 1 ]]; then
+        printf '%s\t%s\n' "$pins" "$body" >&3
+    fi
 }
 
 pinned=()
