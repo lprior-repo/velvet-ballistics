@@ -63,6 +63,33 @@ mod edge_tests {
     use super::*;
 
     #[test]
+    fn consecutive_turns_only_restart_the_interval_after_a_save() {
+        let max = u64::MAX;
+        for (mut saved, mut cursor, synced, every, paused, expected) in [
+            (
+                0,
+                max - 256,
+                max,
+                max,
+                [true, true],
+                [(max, true), (max, false)],
+            ),
+            (0, 255, 512, 257, [false, true], [(511, false), (512, true)]),
+            (0, 0, 0, 0, [true, false], [(0, false), (0, false)]),
+            (2, 1, 1, 2, [true, true], [(1, false), (1, false)]),
+        ] {
+            for (pause, outcome) in paused.into_iter().zip(expected) {
+                cursor = end(cursor, synced);
+                let write = due(cursor, saved, every, pause);
+                assert_eq!((cursor, write), outcome);
+                if write {
+                    saved = cursor;
+                }
+            }
+        }
+    }
+
+    #[test]
     fn interval_and_slice_boundaries() {
         assert!(!due(u64::MAX, 0, 0, true));
         assert!(!due(4096, 0, 4096, false));
