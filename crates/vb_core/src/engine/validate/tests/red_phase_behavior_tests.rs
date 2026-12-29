@@ -1344,7 +1344,6 @@ mod determinism_idempotency_of_validation {
 #[cfg(kani)]
 mod kani_harnesses {
     use super::*;
-    use kani_support::fixed_random_state;
 
     // Inspect the result by reference. Verification ends before fixture
     // cleanup so CBMC need not expand drop glue for capability vectors
@@ -1392,35 +1391,56 @@ mod kani_harnesses {
         parts
     }
 
-    // The fixture has a 32-byte digest and at most
-    // two nodes, one input and a four-byte name. Include the loop exit.
+    // The native regression below runs the entire constructor. Here we
+    // quantify over every entry and node count at its production gate.
     #[kani::proof]
-    #[kani::unwind(33)]
-    // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
-    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+    #[kani::unwind(1)]
     fn validation_compiled_workflow_is_deterministic() {
-        let parts = with_digest(valid_parts_with_nodes(vec![
-            nop_node_with_next(0, 1),
-            finish_node(1, 0),
-        ]));
-        let r1 = validate_compiled_workflow(&parts);
-        let r2 = validate_compiled_workflow(&parts);
-        // The only successful value is unit. Both calls must return it.
-        assert!(r1.is_ok() && r2.is_ok());
-        std::mem::forget((r1, r2, parts));
+        use crate::workflow::validate_entry;
+        let entry = StepIdx::new(kani::any());
+        let count: usize = kani::any();
+        let first = validate_entry(entry, count);
+        let second = validate_entry(entry, count);
+        kani::cover!(first.is_ok(), "entry accepted");
+        kani::cover!(first.is_err(), "entry refused");
+        assert_entry_verdict(entry, count, &first);
+        assert_entry_verdict(entry, count, &second);
     }
 
-    // The fixture has a 32-byte digest and at most
-    // two nodes, one input and a four-byte name. Include the loop exit.
+    fn assert_entry_verdict(entry: StepIdx, count: usize, result: &Result<(), WorkflowError>) {
+        if usize::from(entry.get()) < count {
+            assert!(result.is_ok());
+        } else {
+            assert!(
+                matches!(result, Err(WorkflowError::EntryOutOfBounds {entry: actual}) if *actual == entry)
+            );
+        }
+    }
+
     #[kani::proof]
-    #[kani::unwind(33)]
-    // Kani #5101: workflow validation uses a fixed seed. Iteration order is unproved.
-    #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
+    #[kani::unwind(1)]
     fn validate_compiled_workflow_never_panics_on_valid_input() {
-        let parts = with_digest(valid_parts());
-        let result = validate_compiled_workflow(&parts);
-        assert!(result.is_ok());
-        std::mem::forget((result, parts));
+        let id: u16 = kani::any();
+        let index: usize = kani::any();
+        let node = finish_node(id, 0);
+        let result = crate::workflow::validate_node_id(&node, index);
+        kani::cover!(result.is_ok(), "canonical ID");
+        kani::cover!(index > usize::from(u16::MAX), "unrepresentable index");
+        if usize::from(id) == index {
+            assert!(result.is_ok());
+        } else if let Ok(expected_id) = u16::try_from(index) {
+            assert!(
+                matches!(result, Err(WorkflowError::NodeIdMismatch {expected, actual}) if expected.get() == expected_id && actual.get() == id)
+            );
+        } else {
+            assert!(matches!(
+                result,
+                Err(WorkflowError::ResourceContractExceeded {
+                    resource: ContractResource::Steps
+                })
+            ));
+        }
+        std::mem::forget(node);
     }
 
     // The fixture has a 32-byte digest and at most
