@@ -9,7 +9,7 @@ use vb_storage::journal::startup_discovery::{StartupDiscoveryError, StartupRun, 
 mod startup_policy;
 #[path = "startup_waiting.rs"]
 mod startup_waiting;
-pub(super) use startup_waiting::{StoredRun, WAITING_RUN_LIMIT, WaitingRuns};
+pub(super) use startup_waiting::{StoredRun, WaitingRuns, WAITING_RUN_LIMIT};
 
 /// The most encoded bytes that one stored run may have to be resumed. There is no
 /// limit for all runs together, because they are read one by one.
@@ -195,9 +195,11 @@ impl Recovery<'_> {
                 fail_expired(self.service, stored.run)?;
                 report.expired.push(stored.run);
             }
-            (StartupStep::Wait, Err(reason)) => {
-                self.runtime.set_aside_run(stored.run, reason.to_string());
-                report.waiting.push(stored);
+            (StartupStep::Wait, result) => {
+                if let Err(reason) = result {
+                    self.runtime.set_aside_run(stored.run, reason.to_string());
+                    report.waiting.push(stored);
+                }
             }
             (StartupStep::SetAside, Err(reason)) => report.set_aside(stored.run, reason),
             (StartupStep::Next | StartupStep::SetAside, _) => {}

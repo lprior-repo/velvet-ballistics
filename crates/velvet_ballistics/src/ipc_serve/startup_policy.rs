@@ -49,7 +49,7 @@ pub(super) const fn next(outcome: RunOutcome, can_wait: bool) -> StartupStep {
 
 #[cfg(test)]
 mod tests {
-    use super::{RunOutcome, StartupStep, next};
+    use super::{next, RunOutcome, StartupStep};
 
     #[test]
     fn startup_decisions_match_the_tlc_rows() -> Result<(), Box<dyn std::error::Error>> {
