@@ -48,7 +48,7 @@ impl<'a> SmallLinearGraph<'a> {
             max_result_bytes: contract.max_output_bytes,
             max_total_slots_written: u32::from(contract.max_slots),
             max_timer_entries: metrics.timers,
-            max_trace_events: derived.max_transitions,
+            max_trace_events: derived.max_trace_events,
             max_journal_batch_bytes: contract.max_journal_batch_bytes,
             max_queue_depth: contract.max_queue_depth,
             max_ipc_payload_bytes: contract.max_ipc_payload_bytes,

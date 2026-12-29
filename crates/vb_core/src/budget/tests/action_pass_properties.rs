@@ -248,7 +248,13 @@ fn not_below_the_older_count(nodes: &[CompiledNode]) -> proptest::test_runner::T
         proptest::prop_assert!(now.max_action_tickets >= before.max_action_tickets);
         proptest::prop_assert!(now.max_cost_units >= before.max_cost_units);
     }
+    // The old oracle replaces actions with Nops. Restore their retry headroom,
+    // independently of the implementation that computes the two reservations.
+    let tickets = u64::from(now.max_action_tickets);
+    let trace = before.max_total_steps + (now.max_cost_units - tickets);
     let rest = WholeWorkflowBudget {
+        max_trace_events: trace,
+        max_journal_bytes_total: trace * 1_048_576,
         max_action_tickets: now.max_action_tickets,
         max_cost_units: now.max_cost_units,
         max_parallel_in_flight: now.max_parallel_in_flight,

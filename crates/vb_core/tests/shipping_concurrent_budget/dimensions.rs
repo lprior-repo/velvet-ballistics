@@ -19,7 +19,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
     max_result_bytes: 262144,
     max_total_slots_written: 1024,
     max_timer_entries: 0,
-    max_trace_events: 36,
+    max_trace_events: 18,
     max_journal_batch_bytes: 1048576,
     max_queue_depth: 1024,
     max_ipc_payload_bytes: 1048576,
@@ -29,7 +29,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
     max_signal_subscriptions: 0,
     max_incident_emissions: 9,
     max_transitions: 36,
-    max_journal_bytes_total: 37748736,
+    max_journal_bytes_total: 18874368,
     max_value_store_entries: 66568,
     max_cost_units: 12,
 };
@@ -45,26 +45,26 @@ fn retry_caps_accept_equality_and_reject_one_less() -> Result<(), Box<dyn std::e
     use super::{BoundednessPolicy, BudgetError};
     let budget = compute(&group(Some(3), 2))?;
     let mut policy = BoundednessPolicy {
-        absolute_max_trace_events: 36,
-        absolute_max_journal_bytes_total: 37_748_736,
+        absolute_max_trace_events: 18,
+        absolute_max_journal_bytes_total: 18_874_368,
         ..BoundednessPolicy::DEFAULT
     };
     check_assert_eq!(policy.validate(&budget), Ok(()));
-    policy.absolute_max_trace_events = 35;
+    policy.absolute_max_trace_events = 17;
     check_assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::TraceEventsExceeded {
-            actual: 36,
-            limit: 35
+            actual: 18,
+            limit: 17
         })
     );
-    policy.absolute_max_trace_events = 36;
-    policy.absolute_max_journal_bytes_total = 37_748_735;
+    policy.absolute_max_trace_events = 18;
+    policy.absolute_max_journal_bytes_total = 18_874_367;
     check_assert_eq!(
         policy.validate(&budget),
         Err(BudgetError::JournalBytesTotalExceeded {
-            actual: 37_748_736,
-            limit: 37_748_735
+            actual: 18_874_368,
+            limit: 18_874_367
         })
     );
     Ok(())
@@ -74,19 +74,19 @@ fn retry_caps_accept_equality_and_reject_one_less() -> Result<(), Box<dyn std::e
 fn retry_envelope_exact_u64_and_typed_overflow() -> Result<(), Box<dyn std::error::Error>> {
     use super::{ResourceContract, StepIdx, WorkflowError};
     let contract = ResourceContract {
-        max_retry_attempts: 640,
-        max_journal_batch_bytes: u32::MAX,
+        max_retry_attempts: 4_094,
+        max_journal_batch_bytes: u32::MAX / 3,
         ..ResourceContract::DEFAULT
     };
-    // This group has 2 * limit + 3 steps. 6_700_417 * 641 = 2^32 + 1.
+    // 2 * limit + 3 steps and 4_094 retries per action give 3 * (2^32 + 1) events.
     let run =
         |limit| WholeWorkflowBudget::compute(&group(Some(limit), 1), StepIdx::new(0), &contract);
     check_assert_eq!(
-        run(3_350_207).map(|b| (b.max_trace_events, b.max_journal_bytes_total)),
-        Ok((4_294_967_297, u64::MAX))
+        run(3_145_728).map(|b| (b.max_trace_events, b.max_journal_bytes_total)),
+        Ok((12_884_901_891, u64::MAX))
     );
     check_assert_eq!(
-        run(3_350_208),
+        run(3_145_729),
         Err(WorkflowError::StepCountOverflow { actual: u64::MAX })
     );
     Ok(())
