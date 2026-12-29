@@ -164,6 +164,8 @@ mod classification_cases;
 mod discovery_cases;
 #[path = "vb_5xs4_test_loop_inventory_red/disposition_cases.rs"]
 mod disposition_cases;
+#[path = "vb_5xs4_test_loop_inventory_red/label_controls.rs"]
+mod label_controls;
 #[path = "vb_5xs4_test_loop_inventory_red/property_cases.rs"]
 mod property_cases;
 #[path = "vb_5xs4_test_loop_inventory_red/report_cases.rs"]

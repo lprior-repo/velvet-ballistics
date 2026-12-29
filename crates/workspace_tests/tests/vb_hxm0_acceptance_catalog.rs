@@ -51,7 +51,7 @@ const REQUIRED_BEHAVIOR_ROWS: &[(&str, &str)] = &[
         "VB-BDD-CATALOG-009",
     ),
     (
-        "test evidence must be executable and assertion-strong",
+        "table-loop labels require behavior and case identity",
         "VB-BDD-CATALOG-010",
     ),
 ];
@@ -77,3 +77,14 @@ fn valid_bad_scenario(id: &'static str) -> Scenario {
 }
 
 mod vb_hxm0_acceptance_catalog_cases;
+
+#[test]
+fn loop_inventory_claim_is_limited_to_label_identity() {
+    let row = catalog()
+        .iter()
+        .find(|scenario| scenario.id == "VB-BDD-CATALOG-010");
+    assert_eq!(
+        row.map(|scenario| scenario.master_behavior),
+        Some("table-loop labels require behavior and case identity")
+    );
+}
