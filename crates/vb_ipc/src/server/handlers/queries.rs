@@ -28,6 +28,12 @@ pub fn handle_inspect_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         return IpcResponse::BadRequest;
     };
 
+    // A terminal run can already be absent from the live snapshot table.
+    if runtime.retry_withheld(run_id) == Some(vb_runtime::shard::RetryWithheld::HistoryFull) {
+        return IpcResponse::RuntimeError {
+            message: String::from("history full: cannot redrive, use retry --from-start"),
+        };
+    }
     match runtime.snapshot_run(run_id, 0) {
         Ok(vb_runtime::shard::InspectResponse::Found(snapshot)) => IpcResponse::Inspected {
             run_id: snapshot.run.get(),
