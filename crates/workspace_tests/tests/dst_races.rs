@@ -94,9 +94,9 @@ fn contract() -> Result<ActionContract> {
     })
 }
 
-fn enqueue(r: &mut Runtime, ticket: ActionTicket, cancel: bool) -> Result {
+fn enqueue(r: &mut Runtime, ticket: ActionTicket, cancel: bool) -> vb_runtime::RuntimeResult<()> {
     if cancel {
-        r.cancel_run(ticket.run)?;
+        r.cancel_run(ticket.run)
     } else {
         r.complete_action_with_output(
             ticket,
@@ -106,9 +106,8 @@ fn enqueue(r: &mut Runtime, ticket: ActionTicket, cancel: bool) -> Result {
                 taint: Taint::Clean,
                 encoded_len: 2,
             },
-        )?;
+        )
     }
-    Ok(())
 }
 
 fn consequences(ticket: ActionTicket, cancelled: bool, abi: WorkflowDigest) -> (Vec<J>, Vec<T>) {
@@ -307,6 +306,9 @@ fn race(cancel_first: bool, second_at: u8) -> Result<Vec<u8>> {
     let mut expected = prefix.clone();
     expected.extend(suffix);
     let second_tick = second_at.max(1);
+    // A completion already behind a cancellation retains its FIFO slot. A
+    // completion delivered after cancellation must not acquire one at all.
+    let late_completion = cancel_first && second_at > 0;
     let last_tick = second_tick.checked_add(1).ok_or("logical time overflow")?;
     let mut ticks = 0..=last_tick;
     let schedule = deliveries(cancel_first, second_at, last_tick)
@@ -315,13 +317,22 @@ fn race(cancel_first: bool, second_at: u8) -> Result<Vec<u8>> {
         let now = row.clock.elapsed();
         match row.event {
             Delivery::Cancel | Delivery::Complete => {
-                enqueue(&mut r, ticket, matches!(row.event, Delivery::Cancel))?;
+                let result = enqueue(&mut r, ticket, matches!(row.event, Delivery::Cancel));
+                if late_completion && now == second_at {
+                    compare(result, Err(RuntimeError::RunNotFound))?;
+                    check_retired(&r, run, true, 0)?;
+                    compare(&j.snapshot()?, &expected)?;
+                    compare(r.drain_trace(), vec![])?;
+                } else {
+                    result?;
+                }
                 continue;
             }
             Delivery::Tick => compare(Some(now), ticks.next())?,
         }
-        let depth = usize::from(now == 0)
-            .saturating_add(usize::from(now >= second_at && now <= second_tick));
+        let depth = usize::from(now == 0).saturating_add(usize::from(
+            !late_completion && now >= second_at && now <= second_tick,
+        ));
         compare(r.shard_status(0)?.command_queue_depth, depth)?;
         if now == 0 {
             compare(&j.snapshot()?, &prefix)?;
@@ -330,7 +341,7 @@ fn race(cancel_first: bool, second_at: u8) -> Result<Vec<u8>> {
         } else {
             check_retired(&r, run, cancel_first, depth)?;
         }
-        let expected_tick = if now == second_tick && cancel_first {
+        let expected_tick = if now == second_tick && cancel_first && second_at == 0 {
             Err(RuntimeError::RunNotFound)
         } else {
             Ok(true)

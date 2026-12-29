@@ -19,6 +19,9 @@ use vb_runtime::shard::InspectResponse;
 
 #[path = "common/mod.rs"]
 mod common;
+#[path = "cancel_kill_lattice_tests/retirement.rs"]
+mod retirement;
+use retirement::check_retired_rejection;
 
 use common::runtime_fixture::{relaxed_config, shard_count, tick_and_drain, tick_count};
 use common::workflow_fixture::{action_then_finish_workflow, finished_workflow};
@@ -197,12 +200,7 @@ fn hp3_cancel_action_suspended_run_removes_pending_action() -> Result<(), String
         detail: None,
         encoded_len: 0,
     };
-    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
-    let tick_result = runtime.tick_all();
-    try_assert_eq!(
-        tick_result,
-        Err(vb_runtime::RuntimeError::InvalidActionCompletion)
-    )?;
+    check_retired_rejection(runtime.fail_action(ticket, failure), &mut runtime)?;
 
     let journal_after = journal
         .snapshot()
@@ -249,12 +247,10 @@ fn hp4_action_after_cancel_returns_error() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    try_assert_eq!(
+    check_retired_rejection(
         runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42))),
-        Ok(())
+        &mut runtime,
     )?;
-    let tick_result = runtime.tick_all();
-    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let journal_after = journal
         .snapshot()
@@ -550,13 +546,10 @@ fn action_completion_after_cancel_returns_error() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    try_assert_eq!(
-        runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42)),),
-        Ok(())
+    check_retired_rejection(
+        runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42))),
+        &mut runtime,
     )?;
-
-    let tick_result = runtime.tick_all();
-    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let journal_after = journal
         .snapshot()
@@ -610,13 +603,7 @@ fn action_failure_after_cancel_returns_error() -> Result<(), String> {
         detail: None,
         encoded_len: 0,
     };
-    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
-
-    let tick_result = runtime.tick_all();
-    try_assert_eq!(
-        tick_result,
-        Err(vb_runtime::RuntimeError::InvalidActionCompletion)
-    )?;
+    check_retired_rejection(runtime.fail_action(ticket, failure), &mut runtime)?;
 
     let journal_after = journal
         .snapshot()
@@ -664,12 +651,10 @@ fn stale_action_after_cancel_does_not_mutate_state() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    try_assert_eq!(
-        runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(99)),),
-        Ok(())
+    check_retired_rejection(
+        runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(99))),
+        &mut runtime,
     )?;
-    let tick_result = runtime.tick_all();
-    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let counters_after = runtime.counters_snapshot();
     try_assert_eq!(
@@ -888,13 +873,10 @@ fn action_completion_after_kill_returns_error() -> Result<(), String> {
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
 
-    try_assert_eq!(
-        runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42)),),
-        Ok(())
+    check_retired_rejection(
+        runtime.complete_action_with_output(ticket, action_output(SlotValue::I64(42))),
+        &mut runtime,
     )?;
-
-    let tick_result = runtime.tick_all();
-    try_assert_eq!(tick_result, Err(vb_runtime::RuntimeError::RunNotFound))?;
 
     let journal_after = journal
         .snapshot()
@@ -1008,11 +990,7 @@ fn action_failure_after_kill_returns_error() -> Result<(), String> {
         detail: None,
         encoded_len: 0,
     };
-    try_assert_eq!(runtime.fail_action(ticket, failure), Ok(()))?;
-    try_assert_eq!(
-        runtime.tick_all(),
-        Err(vb_runtime::RuntimeError::InvalidActionCompletion)
-    )?;
+    check_retired_rejection(runtime.fail_action(ticket, failure), &mut runtime)?;
     let after = journal
         .snapshot()
         .map_err(|e| format!("journal snapshot failed: {e:?}"))?;
