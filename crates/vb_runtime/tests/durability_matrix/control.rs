@@ -30,7 +30,7 @@ fn record(name: &str, step: StepIdx, nodes: Vec<CompiledNode>) -> Check {
         shard.tick()?;
     }
     let events = journal.snapshot()?;
-    assert!(
+    check_condition!(
         matches!(events.last(), Some(RuntimeJournalEvent::RunFinished { .. })),
         "{name}: {events:?}"
     );
