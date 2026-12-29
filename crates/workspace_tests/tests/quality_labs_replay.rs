@@ -5,7 +5,9 @@ use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 use vb_core::{RunId, SlotIdx, SlotValue, StepIdx, WorkflowDigest};
 use vb_storage::recovery::{
     ActionReplayTracker, RunSnapshot, hydrate_run_frame, load_snapshot, recover_full_journal,
-    recover_raw_runtime_frame_seed, recover_snapshot_plus_tail, summarize_recovery_events,
+    recover_raw_runtime_frame_seed, recover_raw_runtime_frame_seed_from_events,
+    recover_runtime_frame_seed, recover_runtime_frame_seed_from_events, recover_snapshot_plus_tail,
+    summarize_recovery_events,
 };
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 
@@ -187,6 +189,20 @@ fn fjall_reopened_snapshot_cut_plus_tail_rebuilds_full_journal_frame_seeds() -> 
             &[],
         ))?;
         try_assert_eq!(replayed.as_slice(), expected_tail)?;
+
+        // Hydrated slots alone cannot detect lost step counts or terminal classification.
+        let mut combined = events.get(..=cut).ok_or("missing journal prefix")?.to_vec();
+        combined.extend_from_slice(&replayed);
+        try_assert_eq!(
+            debug_err(recover_raw_runtime_frame_seed_from_events(&combined))?,
+            full_raw,
+            "raw frame seed after cut {watermark}"
+        )?;
+        try_assert_eq!(
+            debug_err(recover_runtime_frame_seed_from_events(&combined))?,
+            debug_err(recover_runtime_frame_seed(&reopened, run()))?,
+            "product frame seed after cut {watermark}"
+        )?;
 
         if watermark < 6 {
             let frame = hydrate_run_frame(&loaded, &replayed, run())?;
