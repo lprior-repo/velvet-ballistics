@@ -8,6 +8,7 @@ use crate::mod_compile_validation::{
 };
 use saphyr::Yaml;
 use std::collections::HashMap;
+use vb_core::workflow::node;
 use vb_core::{
     AccessorProgram, CompiledInputConstraint, CompiledInputSlot, CompiledNode, CompiledNodeKind,
     CompiledWorkflow, ConstIdx, ConstValue, ExprIdx, ExprProgram, InputSlotKind, ResourceContract,
@@ -17,6 +18,64 @@ use vb_core::{
 mod local_resource_contract;
 
 impl SlotCompiler {
+    pub(super) fn materialize_numeric_literal(
+        &mut self,
+        text: &str,
+    ) -> Result<Option<SlotIdx>, CompileError> {
+        if !self.source_literals {
+            return Ok(None);
+        }
+        let Ok(value) = text.parse::<i64>() else {
+            return Ok(None);
+        };
+        let key = Box::<str>::from(text);
+        if let Some(slot) = self.numeric_literals.get(&key) {
+            return Ok(Some(*slot));
+        }
+        let slot = self.allocate_slot()?;
+        let constant = self.push_constant(ConstValue::I64(value))?;
+        let id = StepIdx::new(u16::try_from(self.nodes.len()).map_err(|_| {
+            CompileError::StepIndexOutOfRange {
+                value: self.nodes.len(),
+            }
+        })?);
+        self.nodes.push(node(
+            id,
+            CompiledNodeKind::SetConst { value: constant },
+            Some(slot),
+            None,
+        ));
+        self.record_slot(slot);
+        self.numeric_literals.insert(key, slot);
+        Ok(Some(slot))
+    }
+
+    pub(super) fn numeric_literal_slot(
+        &mut self,
+        text: &str,
+        step: usize,
+        field: &'static str,
+    ) -> Result<SlotIdx, CompileError> {
+        if !self.source_literals {
+            return super::slot_from_text(text, step, field).map_err(|errors| {
+                errors
+                    .0
+                    .into_iter()
+                    .next()
+                    .unwrap_or(CompileError::StepFieldShape {
+                        step,
+                        field,
+                        expected: "integer string",
+                    })
+            });
+        }
+        self.materialize_numeric_literal(text)?
+            .ok_or(CompileError::StepFieldShape {
+                step,
+                field,
+                expected: "integer string or slot reference",
+            })
+    }
     pub fn intern(&mut self, text: &str) -> Result<vb_core::SymbolId, CompileError> {
         self.symbols
             .intern(text)

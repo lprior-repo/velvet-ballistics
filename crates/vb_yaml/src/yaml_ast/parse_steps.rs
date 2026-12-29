@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 
+pub(super) use super::parse::optional_scalar_text;
 use super::parse::{
     MAX_AST_DEPTH, lookup, mapping, opt_control_str, opt_str, opt_u32, reject_unknown_fields,
-    require_scalar_in, require_str_in, require_u16, sequence,
+    require_scalar_in, require_scalar_text_in, require_str_in, require_u16, sequence,
 };
 use super::types::*;
 use crate::yaml_error::{YamlError, YamlResult};

@@ -39,15 +39,21 @@ pub(super) fn lower_canonical_wait(
 ) -> Result<(), CompileErrors> {
     let mut node = match (event, timeout) {
         (Some(event_text), timeout_text) => {
-            let event = resolve_suspension_slot(event_text, index, "wait.event", scope)?;
-            let timeout =
-                resolve_optional_suspension_slot(timeout_text, index, "wait.timeout", scope)?
-                    .ok_or_else(|| endless_event_wait(index))?;
+            let event = resolve_suspension_slot(event_text, index, "wait.event", scope, builder)?;
+            let timeout = resolve_optional_suspension_slot(
+                timeout_text,
+                index,
+                "wait.timeout",
+                scope,
+                builder,
+            )?
+            .ok_or_else(|| endless_event_wait(index))?;
             let timeout = Some(timeout);
             lower_wait(id, WaitKind::Event { event, timeout }, builder)
         }
         (None, Some(timeout_text)) => {
-            let deadline = resolve_suspension_slot(timeout_text, index, "wait.timeout", scope)?;
+            let deadline =
+                resolve_suspension_slot(timeout_text, index, "wait.timeout", scope, builder)?;
             lower_wait(id, WaitKind::Until { deadline }, builder)
         }
         (None, None) => {
@@ -81,8 +87,8 @@ pub(super) fn lower_canonical_ask(
     scope: CanonicalScope<'_>,
     builder: &mut SlotCompiler,
 ) -> Result<SlotIdx, CompileErrors> {
-    let prompt = resolve_suspension_slot(prompt, index, "ask.prompt", scope)?;
-    let timeout = resolve_optional_suspension_slot(timeout, index, "ask.timeout", scope)?;
+    let prompt = resolve_suspension_slot(prompt, index, "ask.prompt", scope, builder)?;
+    let timeout = resolve_optional_suspension_slot(timeout, index, "ask.timeout", scope, builder)?;
     builder.record_slot(prompt);
     if let Some(timeout_slot) = timeout {
         builder.record_slot(timeout_slot);

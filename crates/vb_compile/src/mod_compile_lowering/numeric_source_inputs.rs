@@ -1,7 +1,6 @@
 use super::SlotCompiler;
-use crate::{CompileError, ScalarValue, StepAst, StepPrimitive, WorkflowSource};
+use crate::{CompileError, StepAst, StepPrimitive, WorkflowSource};
 use std::collections::BTreeSet;
-use vb_core::{CompiledInputConstraint, InputSlotKind, SlotIdx};
 
 pub(super) fn record_numeric_inputs(
     source: &WorkflowSource,
@@ -32,20 +31,20 @@ fn visit<'a>(
     pending: &mut Vec<&'a StepAst>,
 ) -> Result<(), CompileError> {
     match &step.primitive {
-        StepPrimitive::Do { input, .. } => record(input, InputSlotKind::Any, produced, builder)?,
+        StepPrimitive::Do { input, .. } => record(input, produced, builder)?,
         StepPrimitive::ForEach { input, body, .. }
         | StepPrimitive::Aggregate { input, body, .. } => {
-            record(input, InputSlotKind::List, produced, builder)?;
+            record(input, produced, builder)?;
             pending.extend(body.iter().rev());
         }
         StepPrimitive::Collect { source, body, .. } => {
-            record(source, InputSlotKind::List, produced, builder)?;
+            record(source, produced, builder)?;
             pending.extend(body.iter().rev());
         }
         StepPrimitive::Repeat { body, .. } => pending.extend(body.iter().rev()),
         StepPrimitive::Choose { branches, .. } => {
             for branch in branches {
-                record(&branch.when, InputSlotKind::Bool, produced, builder)?;
+                record(&branch.when, produced, builder)?;
                 pending.extend(branch.steps.iter().rev());
             }
         }
@@ -56,19 +55,14 @@ fn visit<'a>(
         }
         StepPrimitive::Wait { event, timeout } => {
             for text in [event, timeout].into_iter().flatten() {
-                record(text, InputSlotKind::I64, produced, builder)?;
+                record(text, produced, builder)?;
             }
         }
         StepPrimitive::Ask { prompt, timeout } => {
-            record(prompt, InputSlotKind::Any, produced, builder)?;
+            record(prompt, produced, builder)?;
             if let Some(timeout) = timeout {
-                record(timeout, InputSlotKind::I64, produced, builder)?;
+                record(timeout, produced, builder)?;
             }
-        }
-        StepPrimitive::Finish {
-            result: ScalarValue::Integer(value),
-        } => {
-            record(&value.to_string(), InputSlotKind::Any, produced, builder)?;
         }
         _ => {}
     }
@@ -77,33 +71,13 @@ fn visit<'a>(
 
 fn record(
     text: &str,
-    kind: InputSlotKind,
     produced: &BTreeSet<u16>,
     builder: &mut SlotCompiler,
 ) -> Result<(), CompileError> {
-    let Ok(raw) = text.parse::<u16>() else {
-        return Ok(());
-    };
-    if produced.contains(&raw) {
+    if text.starts_with('$') || text.parse::<i64>().is_err() {
         return Ok(());
     }
-    let slot = SlotIdx::new(raw);
-    if let Some(input) = builder
-        .input_slots
-        .iter_mut()
-        .find(|input| input.slot == slot)
-    {
-        if input.kind == InputSlotKind::Any {
-            input.kind = kind;
-        }
-        if kind != InputSlotKind::Any && input.kind != kind {
-            return Err(CompileError::InvalidInputSchema {
-                field: "numeric source input",
-                expected: "consistent input value kinds",
-            });
-        }
-    } else {
-        builder.record_input_slot(slot, kind, CompiledInputConstraint::required());
-    }
+    let _ = produced;
+    builder.materialize_numeric_literal(text)?;
     Ok(())
 }
