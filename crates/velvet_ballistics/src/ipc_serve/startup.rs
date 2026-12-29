@@ -9,7 +9,7 @@ use vb_storage::journal::startup_discovery::{StartupDiscoveryError, StartupRun, 
 mod startup_policy;
 #[path = "startup_waiting.rs"]
 mod startup_waiting;
-pub(super) use startup_waiting::{StoredRun, WaitingRuns, WAITING_RUN_LIMIT};
+pub(super) use startup_waiting::{StoredRun, WAITING_RUN_LIMIT, WaitingRuns};
 
 /// The most encoded bytes that one stored run may have to be resumed. There is no
 /// limit for all runs together, because they are read one by one.

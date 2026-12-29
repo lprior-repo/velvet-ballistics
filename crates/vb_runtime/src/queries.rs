@@ -161,7 +161,7 @@ impl SetAsideStore {
 
 #[cfg(test)]
 mod tests {
-    use super::{SetAsideStore, SET_ASIDE_LIMIT};
+    use super::{SET_ASIDE_LIMIT, SetAsideStore};
     use vb_core::RunId;
 
     #[test]
@@ -200,4 +200,4 @@ pub struct SetAsidePageRequest {
     pub limit: u32,
 }
 
-pub use crate::query_bounds::{clamp_set_aside_limit, MAX_SET_ASIDE_PAGE};
+pub use crate::query_bounds::{MAX_SET_ASIDE_PAGE, clamp_set_aside_limit};
