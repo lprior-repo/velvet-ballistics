@@ -9,7 +9,7 @@ use vb_ipc::{
 };
 
 #[test]
-fn query_tags_have_no_aliases_in_the_wire_namespace() -> Result<(), IpcError> {
+fn query_tags_have_no_aliases_in_the_wire_namespace() -> TestCaseResult {
     use IpcCommand::*;
     let known = [
         (1, SubmitRun),
@@ -32,8 +32,8 @@ fn query_tags_have_no_aliases_in_the_wire_namespace() -> Result<(), IpcError> {
     for tag in 0..=u16::MAX {
         let decoded = IpcCommand::from_u16(tag)?;
         let expected = known.iter().find(|(id, _)| *id == tag);
-        assert_eq!(decoded, expected.map_or(UnknownCommand(tag), |pair| pair.1));
-        assert_eq!(decoded.as_u16(), tag);
+        prop_assert_eq!(decoded, expected.map_or(UnknownCommand(tag), |pair| pair.1));
+        prop_assert_eq!(decoded.as_u16(), tag);
     }
     Ok(())
 }
@@ -51,7 +51,16 @@ fn check_cuts(frame: &[u8], header: IpcFrameHeader, body: &[u8]) -> TestCaseResu
         } else {
             IpcError::PayloadDecodeFailed
         };
-        prop_assert_eq!(read_query(&frame[..cut]), Err(error), "frame cut {}", cut);
+        prop_assert_eq!(
+            read_query(
+                frame
+                    .get(..cut)
+                    .ok_or_else(|| TestCaseError::fail("frame cut outside frame"))?
+            ),
+            Err(error),
+            "frame cut {}",
+            cut
+        );
     }
     // Even a sender that adjusts the declared length cannot turn a prefix into a query.
     for cut in 0..body.len() {
@@ -60,7 +69,11 @@ fn check_cuts(frame: &[u8], header: IpcFrameHeader, body: &[u8]) -> TestCaseResu
             ..header
         };
         prop_assert_eq!(
-            decode_frame_payload(&short, &body[..cut]),
+            decode_frame_payload(
+                &short,
+                body.get(..cut)
+                    .ok_or_else(|| TestCaseError::fail("body cut outside payload"))?
+            ),
             Err(IpcError::PayloadDecodeFailed)
         );
     }
@@ -84,7 +97,9 @@ fn check_malformed(header: IpcFrameHeader, body: &[u8], extra: u8) -> TestCaseRe
         Err(IpcError::PayloadDecodeFailed)
     );
     let mut invalid = body.to_vec();
-    invalid[0] = 0x7f;
+    *invalid
+        .first_mut()
+        .ok_or_else(|| TestCaseError::fail("missing query tag"))? = 0x7f;
     prop_assert_eq!(
         decode_frame_payload(&header, &invalid),
         Err(IpcError::PayloadDecodeFailed)
