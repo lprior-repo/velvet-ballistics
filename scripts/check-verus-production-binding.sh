@@ -253,6 +253,8 @@ verify_kernel startup_policy velvet_ballistics/src/ipc_serve/startup.rs \
     velvet_ballistics/src/ipc_serve/startup_policy.rs startup_policy::next start expiry_happens_once
 verify_kernel parallel_ledger vb_runtime/src/recovery/full/frame_counters.rs \
     vb_runtime/src/recovery/full/parallel_ledger.rs parallel_ledger::after recover
+verify_kernel recovery_authorization vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/recovery_authorization.rs \
+    recovery_authorization::recovery_authorization_kind recovery_authorization::authorize_recovered authorize_recovered_decision
 verify_kernel gate_authorization vb_core/src/manual_gate.rs vb_core/src/manual_gate/authorization.rs \
     authorization::authorize authorization::separation_applies no_self_approval break_glass_waives_role_only
 verify_kernel lane_rearm vb_core/src/engine/signals.rs vb_core/src/engine/signals/lane_rearm.rs \
