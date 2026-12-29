@@ -19,6 +19,7 @@ use crate::trace::TraceEvent;
 use crate::{RuntimeError, RuntimeQuotaUsage, RuntimeResult};
 
 pub mod completion_observation;
+mod home;
 mod owned_activation;
 mod shutdown;
 pub use shutdown::{ShutdownFailure, ShutdownPhase, ShutdownReport};

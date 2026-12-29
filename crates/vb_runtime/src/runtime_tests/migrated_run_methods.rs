@@ -1,4 +1,35 @@
 #[test]
+fn runtime_new_run_has_exactly_one_owner_at_its_home() -> proptest::test_runner::TestCaseResult {
+    let Some(count) = NonZeroUsize::new(3) else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "invalid shard count",
+        ));
+    };
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(count, runtime_config())?;
+    // Expected homes are independent of both shard_index and the owner lookup.
+    for (id, home) in [(3, 0), (4, 1), (5, 2)] {
+        let run = RunId::new(id);
+        let Some(workflow) = ask_waiting_workflow() else {
+            return Err(proptest::test_runner::TestCaseError::fail(
+                "missing ask fixture",
+            ));
+        };
+        submit_ask_waiting(&runtime, run, workflow)?;
+        proptest::prop_assert!(runtime.tick_all()?);
+        let owners: Vec<_> = runtime
+            .shards
+            .iter()
+            .enumerate()
+            .filter(|(_, shard)| shard.run_state_contains(run) || shard.terminal_runs_contains(run))
+            .map(|(index, _)| index)
+            .collect();
+        proptest::prop_assert_eq!(owners.as_slice(), &[home], "run {}", id);
+        proptest::prop_assert!(runtime.shards[home].run_state_contains(run));
+    }
+    Ok(())
+}
+
+#[test]
 fn runtime_capture_timer_entry_finds_run_on_migrated_shard() -> proptest::test_runner::TestCaseResult
 {
     let Some(shard_count) = NonZeroUsize::new(2) else {
