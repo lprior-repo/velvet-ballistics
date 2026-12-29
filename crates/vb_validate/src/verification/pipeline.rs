@@ -91,6 +91,9 @@ fn sentinel_precedes_invalid_entry() {
     } else if entry.as_usize() < 3 {
         assert!(result.is_ok());
     } else {
-        assert!(matches!(result, Err(crate::ValidationError::LoopBodyStepOutOfRange { .. })));
+        assert!(matches!(
+            result,
+            Err(crate::ValidationError::LoopBodyStepOutOfRange { .. })
+        ));
     }
 }
