@@ -1,11 +1,82 @@
 use super::{max_slots, slot_above_max, slot_below_max, yaml_with_steps};
-use crate::compile_source;
+use crate::mod_compile_lowering::{
+    SlotCompiler, canonical_finish_slot_with_step_outputs, lower_finish, lower_set,
+    lower_steps_to_ir,
+};
 use proptest::prelude::*;
-use vb_core::workflow::ContractResource;
+use vb_core::{
+    CompiledNodeKind, ConstIdx, ConstValue, SlotIdx, StepIdx, WorkflowDigest,
+    workflow::ContractResource,
+};
 
-fn compile_and_expect_max_slots_error(yaml: &str) -> Result<(), String> {
-    let source = crate::parse_workflow_source(yaml).map_err(|e| format!("parse error: {e:?}"))?;
-    let result = compile_source(&source);
+// Explicit step references bind to allocated slots, independently of source literals.
+fn explicit_finish(slot: u16) -> Result<vb_core::CompiledWorkflow, crate::CompileErrors> {
+    let output = SlotIdx::new(slot);
+    let result = canonical_finish_slot_with_step_outputs(
+        &crate::ScalarValue::String("$step.seed".into()),
+        &Default::default(),
+        &[(String::from("seed"), output)].into(),
+    )?;
+    assert_eq!(result, output);
+    let mut builder = SlotCompiler::new();
+    let terminal = StepIdx::new(1);
+    let init = lower_set(StepIdx::new(0), output, ConstIdx::new(0), Some(terminal));
+    let finish = lower_finish(terminal, result, &mut builder);
+    lower_steps_to_ir(
+        vec![init, finish],
+        vec![],
+        vec![],
+        vec![ConstValue::I64(7)],
+        builder.slot_count()?,
+        0,
+        "explicit",
+        WorkflowDigest::from_bytes([0; 32]),
+    )
+}
+
+fn literal_finish(value: i64) -> Result<(), String> {
+    for token in [
+        value.to_string(),
+        format!("'{value}'"),
+        format!("\"{value}\""),
+    ] {
+        let yaml = yaml_with_steps(&format!("  - id: step_a\n    finish: {{result: {token}}}"));
+        let workflow =
+            crate::compile_workflow(yaml.as_bytes()).map_err(|e| format!("{token}: {e:?}"))?;
+        let parts = workflow.to_parts();
+        assert!(parts.input_slots.is_empty());
+        assert_eq!(parts.slot_count, 1);
+        assert_eq!(&*parts.constants, &[ConstValue::I64(value)]);
+        let [init, finish] = &*parts.nodes else {
+            return Err(format!("wrong plan for {token}"));
+        };
+        assert_eq!(
+            init,
+            &lower_set(
+                StepIdx::new(0),
+                SlotIdx::ZERO,
+                ConstIdx::new(0),
+                Some(StepIdx::new(1))
+            )
+        );
+        assert_eq!(
+            finish,
+            &vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO
+                },
+                None,
+                None
+            )
+        );
+    }
+    Ok(())
+}
+
+fn compile_and_expect_max_slots_error(slot: u16) -> Result<(), String> {
+    literal_finish(i64::from(slot))?;
+    let result = explicit_finish(slot);
     match result {
         Err(errors) => {
             let slice = errors.as_slice();
@@ -33,9 +104,9 @@ fn compile_and_expect_max_slots_error(yaml: &str) -> Result<(), String> {
     }
 }
 
-fn compile_and_expect_slot_index_out_of_range(yaml: &str) -> Result<(), String> {
-    let source = crate::parse_workflow_source(yaml).map_err(|e| format!("parse error: {e:?}"))?;
-    let result = compile_source(&source);
+fn compile_and_expect_slot_index_out_of_range() -> Result<(), String> {
+    literal_finish(i64::from(u16::MAX))?;
+    let result = explicit_finish(u16::MAX);
     match result {
         Err(errors) => {
             let slice = errors.as_slice();
@@ -64,69 +135,37 @@ fn compile_and_expect_slot_index_out_of_range(yaml: &str) -> Result<(), String> 
 #[test]
 fn slot_at_max_minus_one_compiles() -> Result<(), String> {
     let slot = slot_below_max()?;
-    let yaml = yaml_with_steps(&format!(
-        "  - id: step_a\n    finish:\n      result: {}",
-        slot
-    ));
-    super::digest_from_yaml(&yaml)
-        .map(|_| ())
-        .map_err(|e| format!("slot {} must compile: {}", slot, e))
+    literal_finish(i64::from(slot))?;
+    let plan = explicit_finish(slot).map_err(|e| format!("{e:?}"))?;
+    assert_eq!(plan.to_parts().slot_count, max_slots());
+    Ok(())
 }
-
+#[test]
+fn finish_literal_extremes() -> Result<(), String> {
+    for value in [i64::MIN, -1, 0, 65536, i64::MAX] {
+        literal_finish(value)?;
+    }
+    Ok(())
+}
 #[test]
 fn slot_at_max_fails_with_max_slots_error() -> Result<(), String> {
-    let slot = max_slots();
-    let yaml = yaml_with_steps(&format!(
-        "  - id: step_a\n    finish:\n      result: {}",
-        slot
-    ));
-    compile_and_expect_max_slots_error(&yaml)
-        .map_err(|e| format!("slot {} must produce max_slots error: {}", slot, e))
+    compile_and_expect_max_slots_error(max_slots())
 }
-
 #[test]
 fn slot_at_max_plus_one_fails_with_max_slots_error() -> Result<(), String> {
-    let slot = slot_above_max()?;
-    let yaml = yaml_with_steps(&format!(
-        "  - id: step_a\n    finish:\n      result: {}",
-        slot
-    ));
-    compile_and_expect_max_slots_error(&yaml)
-        .map_err(|e| format!("slot {} must produce max_slots error: {}", slot, e))
+    compile_and_expect_max_slots_error(slot_above_max()?)
 }
-
 #[test]
 fn slot_at_u16_max_fails_with_slot_index_out_of_range() -> Result<(), String> {
-    let yaml = yaml_with_steps(&format!(
-        "  - id: step_a\n    finish:\n      result: {}",
-        u16::MAX
-    ));
-    compile_and_expect_slot_index_out_of_range(&yaml).map_err(|e| {
-        format!(
-            "slot {} must produce SlotIndexOutOfRange error: {}",
-            u16::MAX,
-            e
-        )
-    })
+    compile_and_expect_slot_index_out_of_range()
 }
-
 #[test]
 fn slot_5000_fails_with_max_slots_error() -> Result<(), String> {
-    let yaml = yaml_with_steps("  - id: step_a\n    finish:\n      result: 5000");
-    compile_and_expect_max_slots_error(&yaml)
-        .map_err(|e| format!("slot 5000 must produce max_slots error: {}", e))
+    compile_and_expect_max_slots_error(5000)
 }
-
 proptest! {
     #[test]
-    fn invalid_slot_values_rejected(
-        slot in max_slots()..u16::MAX,
-    ) {
-        let yaml = yaml_with_steps(&format!(
-            "  - id: step_a\n    finish:\n      result: {}",
-            slot
-        ));
-        compile_and_expect_max_slots_error(&yaml)
-            .map_err(|e| TestCaseError::fail(format!("slot {}: {}", slot, e)))?;
+    fn invalid_slot_values_rejected(slot in max_slots()..u16::MAX) {
+        compile_and_expect_max_slots_error(slot).map_err(TestCaseError::fail)?;
     }
 }

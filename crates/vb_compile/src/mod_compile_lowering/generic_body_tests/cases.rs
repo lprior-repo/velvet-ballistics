@@ -109,11 +109,38 @@ fn generic_body_preparation_error_keeps_its_actual_partial_effects() {
             expected: "an action step"
         }]))
     );
-    assert_eq!(builder.nodes.len(), 3);
-    assert_eq!(builder.max_slot, Some(2));
+    // Non-actions reject with before materializing the payload.
+    assert_eq!(builder.nodes.len(), 2);
+    assert_eq!(builder.max_slot, Some(1));
     assert_eq!(
-        builder.constants.last(),
-        Some(&vb_core::ConstValue::I64(11))
+        builder.constants,
+        vec![vb_core::ConstValue::I64(-19), vb_core::ConstValue::I64(7)]
+    );
+
+    let mut bad_action = step(1, 3);
+    bad_action.with = Some(crate::AuthorValue::I64(11));
+    let (result, builder) = compare(&[step(0, 0), bad_action, step(2, 0)], 1, 0);
+    assert_eq!(
+        result,
+        Err(CompileErrors(vec![CompileError::StepFieldShape {
+            step: 3,
+            field: "action",
+            expected: "numeric action ID (u16)"
+        }]))
+    );
+    assert_eq!(builder.nodes.len(), 3);
+    assert_eq!(
+        builder.nodes.last().and_then(|n| n.output.slot()),
+        Some(SlotIdx::new(2))
+    );
+    assert_eq!(builder.max_slot, Some(3));
+    assert_eq!(
+        builder.constants,
+        vec![
+            vb_core::ConstValue::I64(-19),
+            vb_core::ConstValue::I64(7),
+            vb_core::ConstValue::I64(11)
+        ]
     );
 }
 

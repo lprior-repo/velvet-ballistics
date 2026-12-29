@@ -180,9 +180,9 @@ fn wait_inside_loop_body_stays_rejected() -> Result<(), String> {
         matches!(
             e,
             CompileError::StepFieldShape {
+                step: 4,
                 field: "wait.event",
-                expected: "integer string",
-                ..
+                expected: "integer string or slot reference",
             }
         )
     })
