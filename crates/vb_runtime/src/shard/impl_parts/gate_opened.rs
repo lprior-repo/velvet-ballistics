@@ -29,6 +29,12 @@ impl Shard {
             .ok_or(crate::RuntimeError::RunNotFound)?
             .checked_add(event_bytes)
             .ok_or(crate::RuntimeError::EncodeFailed)?;
+        let state = self
+            .run_state_get(run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        if Self::journal_bytes_exceeds_budget(state, projected) {
+            return Err(crate::RuntimeError::GateJournalBudgetExceeded { gate: gate.id });
+        }
         self.journal
             .append_gate_opened_strict(gate, opened_at_ms, requester, seq)?;
         let _previous = self.journal_sequences.insert(run, next);
