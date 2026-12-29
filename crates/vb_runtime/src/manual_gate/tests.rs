@@ -147,6 +147,9 @@ mod authorization_replay {
     include!("tests_authorization_replay.rs");
 }
 
+#[path = "tests_window_edges.rs"]
+mod window_edges;
+
 mod failed_run {
     use super::*;
     use vb_storage::{EventSeq, JournalEvent};
