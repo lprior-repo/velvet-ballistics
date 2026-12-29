@@ -97,7 +97,9 @@ fn lifecycle_derives_do_not_permit_conditional_domains() -> Result<(), String> {
             enum_variants(&file, name, path)
         };
         let derives = "#[cfg_attr(not(verus_keep_ghost), derive(Debug, PartialEq, Eq))]";
-        assert_eq!(parse(derives, "")?, ["Active"]);
+        if parse(derives, "")? != ["Active"] {
+            return Err(format!("unexpected domain for {name}"));
+        }
         for attr in [
             "#[cfg(test)]",
             "#[cfg_attr(not(verus_keep_ghost), cfg(test))]",
@@ -106,9 +108,15 @@ fn lifecycle_derives_do_not_permit_conditional_domains() -> Result<(), String> {
             "#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]",
         ] {
             let result = parse(&format!("{derives} {attr}"), "");
-            assert!(matches!(result, Err(error) if error.contains("conditional enum domains")));
+            if !matches!(result, Err(error) if error.contains("conditional enum domains")) {
+                return Err(format!(
+                    "missing conditional enum diagnostic for {name}: {attr}"
+                ));
+            }
         }
-        assert!(matches!(parse("", derives), Err(error) if error.contains("variant")));
+        if !matches!(parse("", derives), Err(error) if error.contains("variant")) {
+            return Err(format!("missing variant diagnostic for {name}"));
+        }
     }
     Ok(())
 }
