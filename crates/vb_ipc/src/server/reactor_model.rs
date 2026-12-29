@@ -32,9 +32,10 @@ fn fill_send_buffer(reactor: &mut Reactor) -> Check<usize> {
         .server
         .client_stream_mut(1)
         .ok_or_else(|| TestCaseError::fail("missing accepted client"))?;
+    let zeros = vec![0; 65_536];
     let mut total = 0usize;
     for _ in 0..512 {
-        match stream.write(&[0; 65_536]) {
+        match stream.write(&zeros) {
             Ok(0) => return Err(TestCaseError::fail("closed during fill")),
             Ok(n) => {
                 total = total
@@ -114,7 +115,7 @@ fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Line
                 );
             }
             "Drain" => {
-                let mut scratch = [0; 65_536];
+                let mut scratch = vec![0; 65_536];
                 while filler != 0 {
                     let count = filler.min(scratch.len());
                     let bytes = scratch
