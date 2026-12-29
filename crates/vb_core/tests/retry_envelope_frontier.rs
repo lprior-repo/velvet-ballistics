@@ -37,3 +37,17 @@ fn mixed_counts_charge_only_attempts_above_the_initial_tickets() {
     assert_eq!(exact, Some((u64::MAX, u64::MAX)));
     assert_eq!(retry_envelope::mixed(steps, 2, 5, 0), None);
 }
+
+#[test]
+fn mixed_rejects_ticket_deficits_and_preserves_wide_costs() {
+    use retry_envelope::mixed;
+
+    // Spare steps cannot pay for an unfunded ticket.
+    assert_eq!(mixed(255, 256, 255, 255), None);
+    // Even the intermediate sum 1 + MAX would overflow before cancellation.
+    assert_eq!(mixed(1, 1, u64::MAX, 1), Some((u64::MAX, u64::MAX)));
+    // (2^32 + 1) * (2^32 - 1) exactly fills the byte budget.
+    let cost = 1_u64 << 32;
+    assert_eq!(mixed(1, 0, cost, u32::MAX), Some((cost + 1, u64::MAX)));
+    assert_eq!(mixed(2, 0, cost, u32::MAX), None);
+}
