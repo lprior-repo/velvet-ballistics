@@ -18,6 +18,8 @@ use crate::recovery::types::{
     RecoveryRuntimeSummary, UnsupportedRecoveryState,
 };
 
+#[path = "owned_for_each/owned_eligibility.rs"]
+mod owned_eligibility;
 #[path = "owned_for_each/supported_route.rs"]
 mod supported_route;
 
@@ -159,7 +161,8 @@ fn can_replay_owned_trace(
     store_checkpoint: Option<&ValueStoreCheckpointV1>,
 ) -> bool {
     let routed = supported_route::routed_a_failure(events) && eligibility(plan).is_some();
-    (routed || only_replay_recovers(events, plan, initial_inputs, store_checkpoint))
+    let mandatory = !routed && only_replay_recovers(events, plan, initial_inputs, store_checkpoint);
+    owned_eligibility::selected(routed, mandatory)
         && replays_rows(events, plan, initial_inputs, store_checkpoint)
 }
 
@@ -217,9 +220,11 @@ fn replay_evidence(
 
 fn retained_handles_require_store(initial_inputs: &[(SlotIdx, SlotValue, Taint)]) -> bool {
     initial_inputs.iter().any(|(_, value, _)| {
-        matches!(
-            value,
-            SlotValue::Symbol(_) | SlotValue::List(_) | SlotValue::Object(_) | SlotValue::Blob(_)
+        owned_eligibility::needs_store(
+            matches!(value, SlotValue::Symbol(_)),
+            matches!(value, SlotValue::List(_)),
+            matches!(value, SlotValue::Object(_)),
+            matches!(value, SlotValue::Blob(_)),
         )
     })
 }
@@ -228,8 +233,12 @@ fn eligibility(plan: &CompiledWorkflow) -> Option<bool> {
     (0..plan.node_count()).try_fold(false, |saw_control, raw| {
         let node = plan.node(StepIdx::new(raw))?;
         let valid_route = supported_route::supports(node);
-        valid_route.then_some(())?;
-        Some(saw_control || owned_node_kind(&node.kind)?)
+        let kind = if valid_route && !saw_control {
+            owned_node_kind(&node.kind)
+        } else {
+            None
+        };
+        owned_eligibility::advance(saw_control, valid_route, kind)
     })
 }
 
