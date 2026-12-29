@@ -288,3 +288,13 @@ recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_
 replay_query_windows
 runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match_tlc
 recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds
+runtime::checkpoint_cleanup_tests::checkpoint_cleanup_replays_tlc_endings
+replay::pristine_resume::model::pristine_resume_replays_tlc_edges
+ipc_serve::checkpoint_stats::checkpoint_stats_replay::all_checkpoint_stats_prefixes
+ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue
+owned_continuation_replay
+runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc
+runtime::tests::scenarios::checkpoint_differential::recovery_fold_replays_tlc_paths
+recovery::complete_scalar::driver::image::replay_image_model::replay_image_model_replays_tlc_seeds
+compile::publication_tests::retry_after_every_compile_publication_cut
+ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain
