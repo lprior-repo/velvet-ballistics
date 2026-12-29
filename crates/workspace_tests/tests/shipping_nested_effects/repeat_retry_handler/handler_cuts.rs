@@ -55,7 +55,7 @@ pub(super) fn expected(
     ensure!(rows.next().is_none())?;
     let history_tickets: &[_] =
         if name == "abandoned" || name == "foreign_handler" || name == "foreign_backedge" {
-            &row.tickets[..2]
+            row.tickets.get(..2).ok_or("missing two-ticket prefix")?
         } else {
             &row.tickets
         };
@@ -72,7 +72,8 @@ pub(super) fn expected(
     let mut observed = Vec::with_capacity(suffix.len());
     for (offset, event) in suffix.iter().enumerate() {
         try_assert_eq!(event.run_id(), case.run)?;
-        try_assert_eq!(event.seq().get(), u64::try_from(start + offset)?)?;
+        let index = start.checked_add(offset).ok_or("handler index overflow")?;
+        try_assert_eq!(event.seq().get(), u64::try_from(index)?)?;
         observed.push(match event {
             JournalEvent::ActionScheduledTicket { ticket, .. } if *ticket == retry => "RetryIssued",
             JournalEvent::ActionScheduledTicket { ticket, .. } => {
