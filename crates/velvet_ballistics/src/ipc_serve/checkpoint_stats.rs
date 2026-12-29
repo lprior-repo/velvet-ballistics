@@ -47,6 +47,15 @@ impl CheckpointStats {
         lines
     }
 }
+/// Emit at counts 1, 2, 4, ... independently for each category. Persistent
+/// faults cannot flood stderr or expose journal data, errors or run IDs.
+pub(super) fn worker_notice(before: (u64, u64), after: (u64, u64)) -> Option<String> {
+    let crossed = |old, new: u64| new > old && new.is_power_of_two();
+    let (oversized, failures) = after;
+    (crossed(before.0, oversized) || crossed(before.1, failures))
+        .then(|| format!("checkpoint worker: oversized={oversized} failures={failures}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,5 +81,29 @@ mod tests {
             stats.take_lines(),
             ["checkpoint startup: attempts=1 selected=1 shadow_matches=0 shadow_mismatches=0"]
         );
+    }
+}
+
+#[cfg(test)]
+mod worker_tests {
+    use super::worker_notice;
+
+    #[test]
+    fn worker_thresholds_are_independent_and_quiet_between_failures() {
+        assert_eq!(worker_notice((0, 0), (0, 0)), None);
+        assert_eq!(
+            worker_notice((0, 0), (1, 0)).as_deref(),
+            Some("checkpoint worker: oversized=1 failures=0")
+        );
+        assert_eq!(worker_notice((1, 0), (1, 0)), None);
+        assert!(worker_notice((1, 0), (2, 0)).is_some());
+        assert_eq!(worker_notice((2, 0), (3, 0)), None);
+        assert_eq!(
+            worker_notice((3, 0), (3, 1)).as_deref(),
+            Some("checkpoint worker: oversized=3 failures=1")
+        );
+        assert_eq!(worker_notice((3, 1), (3, 1)), None);
+        assert!(worker_notice((3, 1), (4, 1)).is_some());
+        assert_eq!(worker_notice((4, u64::MAX), (4, u64::MAX)), None);
     }
 }

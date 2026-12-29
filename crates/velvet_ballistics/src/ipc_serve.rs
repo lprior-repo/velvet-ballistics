@@ -136,7 +136,12 @@ pub(crate) fn cmd_ipc_serve(
                 // Both durable flushes succeeded. Maintenance never decides
                 // whether the server can keep serving the journal.
                 if let Some(worker) = &mut worker {
+                    let before = (worker.oversized(), worker.failures());
                     let _maintenance = worker.turn(&runtime);
+                    let after = (worker.oversized(), worker.failures());
+                    if let Some(line) = checkpoint_stats::worker_notice(before, after) {
+                        errln!("{line}");
+                    }
                 }
             }
             Ok(false) => {
