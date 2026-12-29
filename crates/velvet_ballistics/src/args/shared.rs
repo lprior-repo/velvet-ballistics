@@ -140,79 +140,52 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         .to_str()
         .ok_or_else(|| ParseError::InvalidArgument("invalid UTF-8 argument".into()))?;
 
-    match subcommand {
-        "help" | "--help" | "-h" => Ok(super::types::Command::Help { command: None }),
-        "version" | "--version" | "-V" => Ok(super::types::Command::Version),
-        "agent-context"
-        | "ai-context"
-        | "status"
-        | "system"
-        | "action"
-        | "verify"
-        | "validate"
-        | "explain"
-        | "compile"
-        | "run"
-        | "run-compiled"
-        | "ipc-serve"
-        | "inspect"
-        | "events"
-        | "replay"
-        | "trace"
-        | "retry"
-        | "resume"
-        | "bench-run"
-        | "doctor"
-        | "answer"
-        | "graph"
-        | "diff"
-        | "incident"
-        | "simulate"
-        | "submit"
-        | "cancel"
-        | "kill"
-        | "inspect-pending-ask"
-        | "list-set-aside"
-        | "command-outcome"
-        | "events-with-stats"
-            if has_subcommand_help(args) =>
-        {
-            Ok(super::types::Command::Help {
-                command: Some(subcommand.into()),
-            })
-        }
-        "agent-context" => super::other::parse_agent_context(args),
-        "ai-context" => super::other::parse_ai_context(args),
-        "status" => super::status::parse_status(args),
-        "system" => super::system_status::parse_system(args),
-        "action" => super::action::parse_action(args),
-        "verify" => super::workflow::parse_verify(args),
-        "validate" => super::workflow::parse_validate(args),
-        "explain" => super::workflow::parse_explain(args),
-        "compile" => super::workflow::parse_compile(args),
-        "run" => super::workflow::parse_run(args),
-        "run-compiled" => super::workflow::parse_run_compiled(args),
-        "ipc-serve" => super::workflow::parse_ipc_serve(args),
-        "inspect" => super::run_ops::parse_inspect(args),
-        "events" => super::run_ops::parse_events(args),
-        "replay" => super::run_ops::parse_replay(args),
-        "trace" => super::trace::parse_trace(args),
-        "retry" => super::run_ops::parse_retry(args),
-        "resume" => super::run_ops::parse_resume(args),
-        "bench-run" => super::workflow::parse_bench_run(args),
-        "doctor" => super::other::parse_doctor(args),
-        "answer" => super::run_ops::parse_answer(args),
-        "inspect-pending-ask" => super::run_ops::parse_inspect_pending_ask(args),
-        "list-set-aside" => super::run_ops::parse_list_set_aside(args),
-        "command-outcome" => super::run_ops::parse_command_outcome(args),
-        "events-with-stats" => super::run_ops::parse_events_with_stats(args),
-        "graph" => super::workflow::parse_graph(args),
-        "diff" => super::other::parse_diff(args),
-        "incident" => super::run_ops::parse_incident(args),
-        "simulate" => super::workflow::parse_simulate(args),
-        "submit" => super::workflow::parse_submit(args),
-        "cancel" => super::run_ops::parse_cancel(args),
-        "kill" => super::run_ops::parse_kill(args),
-        other => Err(ParseError::UnknownCommand(other.into())),
+    use crate::command_registry::Verb;
+    let canonical = match subcommand {
+        "--help" | "-h" => "help",
+        "--version" | "-V" => "version",
+        other => other,
+    };
+    let (verb, _) = Verb::entries()
+        .find(|(_, name)| *name == canonical)
+        .ok_or_else(|| ParseError::UnknownCommand(subcommand.into()))?;
+    match verb {
+        Verb::Help => Ok(super::types::Command::Help { command: None }),
+        Verb::Version => Ok(super::types::Command::Version),
+        _ if has_subcommand_help(args) => Ok(super::types::Command::Help {
+            command: Some(subcommand.into()),
+        }),
+        Verb::AgentContext => super::other::parse_agent_context(args),
+        Verb::AiContext => super::other::parse_ai_context(args),
+        Verb::Status => super::status::parse_status(args),
+        Verb::System => super::system_status::parse_system(args),
+        Verb::Action => super::action::parse_action(args),
+        Verb::Validate => super::workflow::parse_validate(args),
+        Verb::Verify => super::workflow::parse_verify(args),
+        Verb::Explain => super::workflow::parse_explain(args),
+        Verb::Compile => super::workflow::parse_compile(args),
+        Verb::Run => super::workflow::parse_run(args),
+        Verb::RunCompiled => super::workflow::parse_run_compiled(args),
+        Verb::IpcServe => super::workflow::parse_ipc_serve(args),
+        Verb::Inspect => super::run_ops::parse_inspect(args),
+        Verb::Events => super::run_ops::parse_events(args),
+        Verb::Replay => super::run_ops::parse_replay(args),
+        Verb::Trace => super::trace::parse_trace(args),
+        Verb::Retry => super::run_ops::parse_retry(args),
+        Verb::Resume => super::run_ops::parse_resume(args),
+        Verb::BenchRun => super::workflow::parse_bench_run(args),
+        Verb::Doctor => super::other::parse_doctor(args),
+        Verb::InspectPendingAsk => super::run_ops::parse_inspect_pending_ask(args),
+        Verb::ListSetAside => super::run_ops::parse_list_set_aside(args),
+        Verb::CommandOutcome => super::run_ops::parse_command_outcome(args),
+        Verb::EventsWithStats => super::run_ops::parse_events_with_stats(args),
+        Verb::Answer => super::run_ops::parse_answer(args),
+        Verb::Graph => super::workflow::parse_graph(args),
+        Verb::Diff => super::other::parse_diff(args),
+        Verb::Incident => super::run_ops::parse_incident(args),
+        Verb::Submit => super::workflow::parse_submit(args),
+        Verb::Simulate => super::workflow::parse_simulate(args),
+        Verb::Cancel => super::run_ops::parse_cancel(args),
+        Verb::Kill => super::run_ops::parse_kill(args),
     }
 }

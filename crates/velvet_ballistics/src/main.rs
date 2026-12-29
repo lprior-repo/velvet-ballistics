@@ -43,6 +43,7 @@ mod bench_run;
 mod checkpoint_config;
 mod cli_envelope;
 mod cli_postcard;
+mod command_registry;
 mod commands_ai_context;
 mod commands_diff;
 mod commands_incident;

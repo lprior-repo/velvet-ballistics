@@ -129,3 +129,84 @@ fn agent_context_envelope_fits_with_maximal_version_escaping() -> Result<(), ser
     );
     Ok(())
 }
+
+#[test]
+fn agent_context_covers_parser_and_query_flags() -> Result<(), Box<dyn std::error::Error>> {
+    let output = run_cli(&[OsStr::new("agent-context")]);
+    check_condition!(output.status.success());
+    check_condition!(output.stderr.is_empty());
+    check_condition!(output.stdout.len() <= 8192 && output.stdout.ends_with(b"\n"));
+    let schema: Value = serde_json::from_slice(&output.stdout)?;
+    let commands = schema["commands"].as_object().ok_or("commands")?;
+    let expected = "help version agent-context ai-context status system action validate verify explain compile run run-compiled ipc-serve inspect events replay trace retry resume bench-run doctor inspect-pending-ask list-set-aside command-outcome events-with-stats answer graph diff incident submit simulate cancel kill";
+    check_assert_eq!(commands.len(), expected.split_whitespace().count());
+    for name in expected.split_whitespace() {
+        check_condition!(commands.contains_key(name), "missing {name}");
+        let help = run_cli(&[OsStr::new(name), OsStr::new("--help")]);
+        check_condition!(help.status.success(), "parser rejected {name}");
+    }
+    for (name, flag, spec) in [
+        ("ipc-serve", "--checkpoint-every-rows", "u64"),
+        ("ipc-serve", "--checkpoint-max-bytes", "1..=1048576"),
+        ("ipc-serve", "--checkpoint-mode", "shadow|on"),
+        ("inspect-pending-ask", "--socket", "path"),
+        ("cancel", "--socket", "path"),
+        ("answer", "--socket", "path"),
+        ("list-set-aside", "--limit", "u32"),
+        ("command-outcome", "--ticket", "u64!"),
+        ("events-with-stats", "--from-sequence", "u64"),
+    ] {
+        check_assert_eq!(commands[name]["flags"][flag], spec, "{name} {flag}");
+    }
+    for name in [
+        "list-set-aside",
+        "command-outcome",
+        "events-with-stats",
+        "kill",
+    ] {
+        check_assert_eq!(commands[name]["positionals"], serde_json::json!(["run_id"]));
+        check_assert_eq!(commands[name]["flags"]["--db"], "path!");
+    }
+    Ok(())
+}
+
+#[test]
+fn advertised_checkpoint_and_query_domains_reject_invalid_cli_values()
+-> Result<(), Box<dyn std::error::Error>> {
+    for (args, expected) in [
+        (
+            "ipc-serve --socket /dev/null/socket --db /dev/null/db --checkpoint-mode unsafe",
+            "--checkpoint-mode must be shadow or on",
+        ),
+        (
+            "ipc-serve --socket /dev/null/socket --db /dev/null/db --checkpoint-max-bytes 1048577",
+            "--checkpoint-max-bytes must be in 1..=1048576",
+        ),
+        (
+            "ipc-serve --socket /dev/null/socket --db /dev/null/db --checkpoint-every-rows bad",
+            "--checkpoint-every-rows requires a nonnegative u64",
+        ),
+        (
+            "list-set-aside 7 --db /dev/null/db --limit 4294967296",
+            "--limit must be an unsigned integer",
+        ),
+        (
+            "events-with-stats 7 --db /dev/null/db --from-sequence bad",
+            "--from-sequence must be an unsigned integer",
+        ),
+        (
+            "command-outcome 7 --db /dev/null/db --ticket bad",
+            "--ticket must be an unsigned integer",
+        ),
+    ] {
+        let output = run_cli(&args.split_whitespace().map(OsStr::new).collect::<Vec<_>>());
+        check_assert_eq!(output.status.code(), Some(2), "{args}");
+        check_condition!(output.stdout.is_empty());
+        let stderr = String::from_utf8(output.stderr)?;
+        check_condition!(
+            stderr.starts_with(&format!("invalid argument: {expected}\n")),
+            "{args}: {stderr}"
+        );
+    }
+    Ok(())
+}
