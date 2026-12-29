@@ -82,14 +82,23 @@ async fn serve(
         let now = clock(log.borrow_mut().record(Event::Receive(request)))?;
         let history = journal.lifecycle_events(RUN)?;
         let mut refused = None;
+        let mut effects = vec![format!("journal.execute:{}", name(request)?)];
         let result = command(request, &artifact)?.execute(RUN, &history, now, |event| {
+            let kind = effect(event).map_err(|_| JournalError::WriteLockPoisoned)?;
+            effects.push(format!("journal.append:{kind}"));
             if refuse_first && delivery == 0 {
+                effects.push(format!("journal.refuse:{kind}"));
                 refused = Some(event.clone());
                 return Err(JournalError::WriteLockPoisoned);
             }
-            journal.append_strict(event)
+            journal.append_strict(event)?;
+            effects.push(format!("journal.commit:{kind}"));
+            Ok(())
         });
         let durable = journal.lifecycle_events(RUN)?;
+        if durable != history {
+            effects.push("journal.durable_state.changed".into());
+        }
         let outcome = match (result, refused) {
             (Err(CoreError::JournalWriteFailure { .. }), Some(event)) => {
                 log.borrow_mut()
@@ -99,13 +108,18 @@ async fn serve(
             (result, None) => {
                 let label = match result {
                     Ok(event) => effect(&event)?,
-                    Err(error) => refusal(error)?,
+                    Err(error) => {
+                        let decision = refusal(error)?;
+                        effects.push(format!("journal.decision:{decision}"));
+                        decision
+                    }
                 };
                 log.borrow_mut().record(Event::Apply(label.into(), durable));
                 label
             }
             _ => return Err("write refusal acknowledged as success".into()),
         };
+        log.borrow_mut().live_effects.push(effects);
         let payload = outcome.as_bytes();
         sent(payload, socket.send_to(payload, peer).await?)?;
         log.borrow_mut().record(Event::Reply(outcome.into()));
@@ -196,9 +210,10 @@ fn campaign(first: u8, second: u8, refuse_first: bool) -> Result<Archive> {
     let artifact = Rc::new(authority::artifact()?);
     let log = Rc::new(RefCell::new(Archive::new(first, &artifact)));
     let result = simulate(&log, artifact, first, second, refuse_first);
-    let archive = Rc::into_inner(log)
+    let mut archive = Rc::into_inner(log)
         .ok_or("owner retained network trace")?
         .into_inner();
+    let result = result.and_then(|()| archive.record_steps());
     let bytes = postcard::to_allocvec(&archive)?;
     let checked = result.and_then(|()| trace::replay(&bytes));
     if checked.is_err() || std::env::var_os("VB_DST_ARTIFACT_DIR").is_some() {

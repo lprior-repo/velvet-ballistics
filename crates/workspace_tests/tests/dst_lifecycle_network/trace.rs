@@ -88,6 +88,29 @@ fn model_action_id(op: &str) -> Result<&'static str> {
     })
 }
 
+fn model_apply(request: &str, outcome: &str) -> Result<Vec<String>> {
+    let append = match request {
+        "Answer" => "AppendRunAnswered",
+        "Cancel" => "AppendRunCancelled",
+        _ => return Err("unknown model request".into()),
+    };
+    let mut effects = vec![format!("journal.execute:{request}")];
+    match outcome {
+        "Duplicate" | "Stale" => effects.push(format!("journal.decision:{outcome}")),
+        "WriteFailure" => {
+            effects.push(format!("journal.append:{append}"));
+            effects.push(format!("journal.refuse:{append}"));
+        }
+        label if label == append => {
+            effects.push(format!("journal.append:{append}"));
+            effects.push(format!("journal.commit:{append}"));
+            effects.push("journal.durable_state.changed".into());
+        }
+        _ => return Err("model append differs from request".into()),
+    }
+    Ok(effects)
+}
+
 fn model_effects(op: &str, detail: &str) -> Result<Vec<String>> {
     let effect = match op {
         "Partition" => "network.partition".to_owned(),
@@ -99,7 +122,7 @@ fn model_effects(op: &str, detail: &str) -> Result<Vec<String>> {
         "Timeout" => "timer.timeout".to_owned(),
         "Send" => format!("network.send:{detail}"),
         "Receive" => format!("network.receive:{detail}"),
-        "Apply" => format!("journal.apply:{detail}"),
+
         "Reply" => format!("network.reply:{detail}"),
         "Ack" => format!("network.ack:{detail}"),
         "Reopen" => "journal.reopen".to_owned(),
@@ -108,7 +131,7 @@ fn model_effects(op: &str, detail: &str) -> Result<Vec<String>> {
     Ok(vec![effect])
 }
 
-fn observed_effects(event: &Event, detail: &str) -> Vec<String> {
+fn observed_effects(event: &Event, detail: &str, apply: Vec<String>) -> Vec<String> {
     let effect = match event {
         Event::Partition => "network.partition".to_owned(),
         Event::Repair => "network.repair".to_owned(),
@@ -119,7 +142,7 @@ fn observed_effects(event: &Event, detail: &str) -> Vec<String> {
         Event::Timeout => "timer.timeout".to_owned(),
         Event::Send(_) => format!("network.send:{detail}"),
         Event::Receive(_) => format!("network.receive:{detail}"),
-        Event::Apply(..) | Event::WriteRefused(..) => format!("journal.apply:{detail}"),
+        Event::Apply(..) | Event::WriteRefused(..) => return apply,
         Event::Reply(_) => format!("network.reply:{detail}"),
         Event::Ack(_) => format!("network.ack:{detail}"),
     };
@@ -142,7 +165,7 @@ fn model_io_completions(op: &str, detail: &str) -> Vec<String> {
     }
 }
 
-fn observed_io_completions(event: &Event, detail: &str) -> Vec<String> {
+fn observed_io_completions(event: &Event) -> Vec<String> {
     match event {
         Event::Send(_) | Event::Reply(_) => vec!["udp.send_to.completed".into()],
         Event::Receive(_) | Event::Ack(_) => vec!["udp.recv_from.completed".into()],
@@ -151,7 +174,7 @@ fn observed_io_completions(event: &Event, detail: &str) -> Vec<String> {
         }
         Event::WriteRefused(..) => vec!["journal.append_strict.refused".into()],
         Event::Timeout => vec!["timer.timeout.elapsed".into()],
-        _ if detail.starts_with("AppendRun") => vec!["journal.append_strict.completed".into()],
+
         _ => Vec::new(),
     }
 }
@@ -326,6 +349,8 @@ pub(super) struct Archive {
     timeline: Vec<(Duration, Event)>,
     pub(super) reopened: Vec<JournalEvent>,
     steps: Vec<StepRecord>,
+    #[serde(skip)]
+    pub(super) live_effects: Vec<Vec<String>>,
 }
 
 impl Archive {
@@ -336,6 +361,7 @@ impl Archive {
             initial: authority::history(RUN, artifact),
             timeline: Vec::with_capacity(24),
             reopened: Vec::new(),
+            live_effects: Vec::new(),
             steps: Vec::with_capacity(25),
         }
     }
@@ -354,6 +380,10 @@ impl Archive {
         let (expected, actual) = self.build_step_records()?;
         replay_exact::compare(TLA_MODEL, NETWORK_ACTION_BINDINGS, &expected, &actual)
             .map_err(|error| -> Box<dyn std::error::Error> { error.into() })?;
+        let applies = actual.iter().filter(|s| s.action_id == "network.apply");
+        if !applies.map(|s| &s.ordered_effects).eq(&self.live_effects) {
+            return Err("live journal effects differ from replay".into());
+        }
         self.steps = actual;
         Ok(())
     }
@@ -409,6 +439,7 @@ impl Archive {
             }
             let observed_pre =
                 state_bytes(first, order, &before_label, &observed_net, refuse_first)?;
+            let mut apply = Vec::new();
             match event {
                 Event::Send(_) => {
                     waiting = *at;
@@ -427,6 +458,7 @@ impl Archive {
                     if pending_reply.is_some() {
                         return Err(format!("second effect before reply at E{ordinal}").into());
                     }
+                    apply.push(format!("journal.execute:{}", name(r)?));
                     let now = clock(received)?;
                     let mut attempted = None;
                     let result = command(r, &artifact)?.execute(RUN, &history, now, |row| {
@@ -439,6 +471,8 @@ impl Archive {
                     });
                     let actual = match (attempted, result) {
                         (Some(row), result) => {
+                            let kind = effect(&row)?;
+                            apply.push(format!("journal.append:{kind}"));
                             // A later cancel is a separate transition after a
                             // successful answer, not a second Ask resolution.
                             let seq =
@@ -466,7 +500,8 @@ impl Archive {
                             }
                             match (event, result) {
                                 (Event::Apply(..), Ok(committed)) if row == committed => {
-                                    let kind = effect(&row)?;
+                                    apply.push(format!("journal.commit:{kind}"));
+                                    apply.push("journal.durable_state.changed".into());
                                     history.push(row);
                                     kind
                                 }
@@ -478,6 +513,7 @@ impl Archive {
                                         ..
                                     }),
                                 ) if timestamp == now && observed.as_ref() == &row => {
+                                    apply.push(format!("journal.refuse:{kind}"));
                                     "WriteFailure"
                                 }
                                 _ => {
@@ -487,7 +523,11 @@ impl Archive {
                                 }
                             }
                         }
-                        (None, Err(error)) => refusal(error)?,
+                        (None, Err(error)) => {
+                            let decision = refusal(error)?;
+                            apply.push(format!("journal.decision:{decision}"));
+                            decision
+                        }
                         (None, Ok(_)) => return Err("acknowledged without append".into()),
                     };
                     if received != *at || actual != detail || &history != durable {
@@ -513,6 +553,17 @@ impl Archive {
                 }
                 _ => {}
             }
+            let expected_effects = if row.op == "Apply" {
+                model_apply(
+                    model_net
+                        .request
+                        .as_deref()
+                        .ok_or("missing model request")?,
+                    row.detail,
+                )?
+            } else {
+                model_effects(row.op, row.detail)?
+            };
             model_net.apply_model(row.op, row.detail)?;
             observed_net.apply_observed(event, detail)?;
             let after = derive_lifecycle_state_from_events(&history);
@@ -535,7 +586,7 @@ impl Archive {
                 action_id: model_action_id(row.op)?,
                 pre_state: &model_pre,
                 post_state: &model_post,
-                ordered_effects: model_effects(row.op, row.detail)?,
+                ordered_effects: expected_effects,
                 durable_outcome: durable_outcome(row.op, row.detail),
                 virtual_time: *at,
                 rng_seed: self.seed,
@@ -547,12 +598,12 @@ impl Archive {
                 action_id: event.action_id(),
                 pre_state: &observed_pre,
                 post_state: &observed_post,
-                ordered_effects: observed_effects(event, detail),
+                ordered_effects: observed_effects(event, detail, apply),
                 durable_outcome: durable_outcome(op, detail),
                 virtual_time: *at,
                 rng_seed: self.seed,
                 inputs: &input,
-                io_completions: observed_io_completions(event, detail),
+                io_completions: observed_io_completions(event),
             })?);
             previous = *at;
         }
@@ -669,13 +720,11 @@ impl Archive {
 }
 
 pub(super) fn replay(bytes: &[u8]) -> Result<Archive> {
-    let (mut trace, tail) = postcard::take_from_bytes::<Archive>(bytes)?;
+    let (trace, tail) = postcard::take_from_bytes::<Archive>(bytes)?;
     if !tail.is_empty() {
         return Err("trailing trace data".into());
     }
-    if trace.steps.is_empty() {
-        trace.record_steps()?;
-    }
+
     trace.check()?;
     Ok(trace)
 }
@@ -692,11 +741,6 @@ pub(super) fn read(path: &std::ffi::OsStr) -> Result<Archive> {
 }
 
 pub(super) fn retain(bytes: &[u8]) -> Result<PathBuf> {
-    let encoded = replay(bytes)
-        .ok()
-        .and_then(|archive| postcard::to_allocvec(&archive).ok())
-        .filter(|archive| u64::try_from(archive.len()).is_ok_and(|length| length <= LIMIT));
-    let retained = encoded.as_deref().unwrap_or(bytes);
     let dir = std::env::var_os("VB_DST_ARTIFACT_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir);
@@ -705,6 +749,26 @@ pub(super) fn retain(bytes: &[u8]) -> Result<PathBuf> {
         .prefix("lifecycle-")
         .suffix(".trace")
         .tempfile_in(dir)?;
-    file.write_all(retained)?;
+    file.write_all(bytes)?;
     Ok(file.keep()?.1)
+}
+
+#[test]
+fn persisted_network_requires_correlated_effects_and_nonempty_steps() -> Result {
+    let mut archive = campaign(b'A', b'C', false)?;
+    let step = archive.steps.get_mut(10).ok_or("missing answer")?;
+    try_assert_eq!(
+        step.ordered_effects.as_slice(),
+        [
+            "journal.execute:Answer",
+            "journal.append:AppendRunAnswered",
+            "journal.commit:AppendRunAnswered",
+            "journal.durable_state.changed"
+        ]
+    )?;
+    step.ordered_effects.swap(1, 2);
+    ensure!(replay(&postcard::to_allocvec(&archive)?).is_err())?;
+    archive.steps.clear();
+    ensure!(replay(&postcard::to_allocvec(&archive)?).is_err())?;
+    Ok(())
 }
