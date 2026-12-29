@@ -7,6 +7,16 @@ use crate::records::{BlobRecord, CompiledIrRecord, RunHeaderRecord, WorkflowSour
 use crate::recovery::{self, ActionReplayTracker, RunSnapshot};
 use crate::types::JournalWriterFlushReport;
 
+pub use crate::admission::{
+    AcceptedArtifact, VerificationProof, VerificationWarning, admit_compiled_artifact,
+    submit_artifact, submit_artifact_with_contracts,
+};
+
+pub use crate::inputs::{
+    ExecutorCatalogSubmissionContext, OwnedInputError, OwnedRunInputsRecordV1, RetainedRunInputs,
+    RunInputBinding, RunInputsRecord, RunPolicyPin, RunSubmission,
+};
+
 pub fn open_store(path: impl AsRef<std::path::Path>) -> Result<FjallJournal, JournalError> {
     FjallJournal::open(path, None)
 }
