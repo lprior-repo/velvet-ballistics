@@ -24,6 +24,12 @@ rm -f "$input"
 - Use `--db <path>` with `--durability strict` or `journaled` for persistence.
 - `diff` returns 0 for equivalent workflows (`1s` vs `1000ms`), 1 for semantic changes including executable strings or required capabilities, and 2 on error. Use `--db <path>` for a stored baseline.
 
+## Workflow inputs and collection limits
+
+Input slots follow YAML declaration order. Supply positional values in that order. Swapping two declarations changes the workflow’s semantic identity even when both inputs have the same type.
+
+For `collect`, `pages` limits the number of pages and `items` limits the number of entries per page. Specify at least one positive bound. The omitted bound defaults to **one**. With `pages: 3` alone, a five-entry list fails with `CollectItemLimitExceeded` before the body runs. Add `items: 2` to process it in three batches of 2, 2 and 1.
+
 ## Workspace
 
 | Change | Crates under `crates/` |
