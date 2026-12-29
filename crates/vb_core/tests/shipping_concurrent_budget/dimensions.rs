@@ -69,3 +69,25 @@ fn retry_caps_accept_equality_and_reject_one_less() -> Result<(), Box<dyn std::e
     );
     Ok(())
 }
+
+#[test]
+fn retry_envelope_exact_u64_and_typed_overflow() -> Result<(), Box<dyn std::error::Error>> {
+    use super::{ResourceContract, StepIdx, WorkflowError};
+    let contract = ResourceContract {
+        max_retry_attempts: 640,
+        max_journal_batch_bytes: u32::MAX,
+        ..ResourceContract::DEFAULT
+    };
+    // This group has 2 * limit + 3 steps. 6_700_417 * 641 = 2^32 + 1.
+    let run =
+        |limit| WholeWorkflowBudget::compute(&group(Some(limit), 1), StepIdx::new(0), &contract);
+    check_assert_eq!(
+        run(3_350_207).map(|b| (b.max_trace_events, b.max_journal_bytes_total)),
+        Ok((4_294_967_297, u64::MAX))
+    );
+    check_assert_eq!(
+        run(3_350_208),
+        Err(WorkflowError::StepCountOverflow { actual: u64::MAX })
+    );
+    Ok(())
+}
