@@ -1,7 +1,11 @@
 """Offline gate regressions. No fixture output is Kani evidence."""
 from pathlib import Path
 import hashlib
+import json
 import runpy
+import subprocess
+import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -78,6 +82,64 @@ class GateTests(unittest.TestCase):
             if row['stubbing'] == 'yes':
                 flags.extend(['-Z', 'stubbing'])
             self.assertEqual(cmd[8:], flags)
+
+    def run_fake_gate(self, args, scoped, status):
+        run = self.api['run_command']
+        with tempfile.TemporaryDirectory(prefix='gate with spaces ') as directory:
+            root = Path(directory).resolve()
+            (root / 'scripts').mkdir()
+            runner = root / 'scripts/kani-checked.sh'
+            solver = root / 'z3'
+            runner.write_text(f'#!{sys.executable}\n' + '''
+import json, os, shutil, sys
+print(json.dumps([os.getcwd(), sys.argv[1:], os.environ['PATH'], shutil.which('z3')]), flush=True)
+os.execvp('z3', ['z3', '-smt2', 'query with spaces.smt2', '-st'])
+''')
+            solver.write_text(f'#!{sys.executable}\n' + '''
+import json, os, sys
+print(json.dumps(sys.argv[1:]))
+sys.exit(int(os.environ['FAKE_STATUS']))
+''')
+            for executable in (runner, solver):
+                executable.chmod(0o700)
+            for shell in ('bash', 'sh'):
+                (root / shell).symlink_to('/bin/' + shell)
+            env = {'PATH': str(root), 'FAKE_STATUS': str(status)}
+            with patch.dict(run.__globals__, ROOT=root):
+                result = run(args.copy(), env)
+            self.assertIsInstance(result, subprocess.CompletedProcess)
+            self.assertEqual(result.args, args)
+            self.assertEqual(result.returncode, status)
+            self.assertIsInstance(result.stdout, str)
+            self.assertEqual(env, {'PATH': str(root), 'FAKE_STATUS': str(status)})
+            gate_line, solver_line = result.stdout.splitlines()
+            cwd, forwarded, path, selected = json.loads(gate_line)
+            self.assertEqual((cwd, forwarded), (str(root), args[1:]))
+            actual = json.loads(solver_line)
+            if scoped:
+                actual.remove('smt.bv.solver=2')
+                wrapper = Path(selected)
+                self.assertEqual(path, f'{wrapper.parent}:{root}')
+                self.assertFalse(wrapper.parent.exists())
+            else:
+                self.assertEqual((path, selected), (str(root), str(solver)))
+            self.assertEqual(actual, ['-smt2', 'query with spaces.smt2', '-st'])
+
+    def test_shard_max_z3_scope_and_cleanup(self):
+        harness = 'ids::kani_shard_index_bounds::shard_index_u64_max'
+        args, = [cmd for cmd in self.api['commands'](self.select(self.raw)) if harness in cmd]
+        for status in (0, 37):
+            with self.subTest(status=status):
+                self.run_fake_gate(args, True, status)
+
+    def test_other_gates_leave_solver_path_and_arguments_alone(self):
+        harness = 'ids::kani_shard_index_bounds::shard_index_u64_max'
+        args, = [cmd for cmd in self.api['commands'](self.select(self.raw)) if harness in cmd]
+        for other in (args[:3] + ['vb_runtime'] + args[4:],
+                      args[:7] + [harness + '_other'] + args[8:],
+                      args[:5] + args[6:], args[:-2], args[:-1] + ['cadical']):
+            with self.subTest(command=other):
+                self.run_fake_gate(other, False, 37)
 
     def test_duplicate(self):
         with self.assertRaisesRegex(SystemExit, 'duplicate proof'):
