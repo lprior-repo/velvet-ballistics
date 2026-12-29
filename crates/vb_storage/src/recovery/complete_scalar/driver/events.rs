@@ -267,3 +267,7 @@ pub(in crate::recovery::complete_scalar) fn unsupported_kind(
 #[cfg(test)]
 #[path = "events/barrier_tests.rs"]
 mod barrier_tests;
+
+#[cfg(test)]
+#[path = "events/step_limit_tests.rs"]
+mod step_limit_tests;
