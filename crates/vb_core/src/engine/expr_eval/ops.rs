@@ -232,3 +232,7 @@ proptest::proptest! {
         }
     }
 }
+
+#[cfg(kani)]
+#[path = "../../verification/kani/expr_eval_integer_transition.rs"]
+mod integer_transition;

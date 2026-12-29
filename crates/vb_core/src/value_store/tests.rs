@@ -22,3 +22,39 @@ include!("tests/blackhat.rs");
 include!("tests/additional_coverage_taint_blob_arena.rs");
 
 include!("tests/additional_coverage_validators_default.rs");
+
+#[test]
+fn stored_label_is_a_requirement_not_a_claim() {
+    use Taint::{Clean, DerivedFromSecret, Random, Secret, TimeDependent};
+    let labels = [Clean, Random, TimeDependent, DerivedFromSecret, Secret];
+    for (minimum, stored) in labels.into_iter().enumerate() {
+        for (actual, claimed) in labels.into_iter().enumerate() {
+            let result = super::validate_label(claimed, stored);
+            if actual >= minimum {
+                assert!(result.is_ok(), "claim {claimed:?} should cover {stored:?}");
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(CoreError::InternalInvariantViolation { .. })
+                ));
+            }
+        }
+    }
+}
+
+#[test]
+fn nested_secret_requires_secret_even_through_a_clean_object_field() -> Result<(), CoreError> {
+    let mut store = ValueStore::new();
+    let inner =
+        store.insert_list_with_taint(Box::new([SlotValue::I64(1)]), Box::new([Taint::Secret]))?;
+    let key = store.insert_symbol("nested")?;
+    let outer = store.insert_object([ObjectField::clean(key, SlotValue::List(inner))])?;
+    let value = SlotValue::Object(outer);
+    for claimed in [Taint::Clean, Taint::DerivedFromSecret] {
+        assert!(matches!(
+            store.validate_slot_value_taint(value, claimed),
+            Err(CoreError::InternalInvariantViolation { .. })
+        ));
+    }
+    store.validate_slot_value_taint(value, Taint::Secret)
+}
