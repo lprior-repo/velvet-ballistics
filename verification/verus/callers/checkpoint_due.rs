@@ -3,9 +3,33 @@ const CALLS: [&str; 2] = ["checkpoint_due::due", "checkpoint_due::end"];
 #[path = "crates/vb_runtime/src/runtime/checkpoint_worker.rs"]
 mod checkpoint_worker {
     impl CheckpointWorker {
+        fn step(&mut self, runtime: &Runtime) -> RuntimeResult<CheckpointTurn> {
+            if let Some(mut job) = self.job.take() {
+                if !job.live(runtime) {
+                    return Ok(CheckpointTurn::Discarded);
+                }
+                if job.next == job.target.rows {
+                    let outcome = job.write(self.cap)?;
+                    if outcome == CheckpointTurn::Stored
+                        && let Some(image) = job.pause.as_ref()
+                        && let Some(progress) = self.progress.get_mut(&job.target.run)
+                    {
+                        progress.published(image.covers().last.get().saturating_add(1));
+                    }
+                    return Ok(outcome);
+                }
+                let rows = job.advance()?;
+                self.job = Some(job);
+                return Ok(CheckpointTurn::Replayed(rows));
+            }
+            let Some(target) = self.pick(runtime) else {
+                return Ok(CheckpointTurn::Idle);
+            };
+            self.begin(runtime, target)
+        }
         fn begin(&mut self, runtime: &Runtime, target: Target) -> RuntimeResult<CheckpointTurn> {
-            let last = self.attempted.get(&target.run).copied().unwrap_or_default();
-            if !checkpoint_due::due(target.rows, last, self.every, true) {
+            let mut progress = self.progress.get(&target.run).copied().unwrap_or_default();
+            if !progress.ready(target.rows, self.every) {
                 return Ok(CheckpointTurn::Idle);
             }
             let db = runtime.recovery_storage_journal()?;
@@ -14,12 +38,22 @@ mod checkpoint_worker {
             if db.get_event_bytes(target.run, end)?.is_none() {
                 return Ok(CheckpointTurn::Idle);
             }
+            // Back off only this exact prefix on failure or a mid-step ending.
+            progress.started(target.rows);
+            self.remember(target.run, progress);
             db.persist_strict()?;
-            self.remember(target);
-            let job = Job::start(runtime, db, target, last, self.every)?;
+            let job = Job::start(runtime, db, target, progress.saved, self.every)?;
             let count = job.next;
             self.job = Some(Box::new(job));
             Ok(CheckpointTurn::Replayed(count))
+        }
+        fn remember(&mut self, run: RunId, progress: Progress) {
+            // A forgotten entry only costs a later replay. Refresh in FIFO order.
+            let _old = self.progress.shift_remove(&run);
+            if self.progress.len() >= 4096 {
+                let _evicted = self.progress.shift_remove_index(0);
+            }
+            let _old = self.progress.insert(run, progress);
         }
     }
     impl Job {
@@ -51,6 +85,18 @@ mod checkpoint_worker {
             job.through(checkpoint_due::end(0, target.rows))?;
             Ok(job)
         }
+        fn live(&self, runtime: &Runtime) -> bool {
+            let target = self.target;
+            runtime
+                .recovery_storage_journal()
+                .is_ok_and(|db| Arc::ptr_eq(&self.db, &db))
+                && runtime.shard_for_run(target.run).is_ok_and(|shard| {
+                    shard
+                        .run_state_get(target.run)
+                        .is_some_and(|state| state.run_attempt.get() == target.attempt)
+                        && shard.journal_sequence_for(target.run).get() >= target.rows
+                })
+        }
         fn advance(&mut self) -> RuntimeResult<u64> {
             let start = self.next;
             self.through(checkpoint_due::end(start, self.target.rows))?;
@@ -81,6 +127,20 @@ mod checkpoint_worker {
             self.db
                 .put_checkpoint(self.target.run, image.covers().last, &bytes)?;
             Ok(CheckpointTurn::Stored)
+        }
+    }
+}
+#[path = "crates/vb_runtime/src/runtime/checkpoint_worker/progress.rs"]
+mod progress {
+    impl Progress {
+        fn ready(self, rows: u64, every: u64) -> bool {
+            rows > self.attempted && checkpoint_due::due(rows, self.saved, every, true)
+        }
+        fn started(&mut self, rows: u64) {
+            self.attempted = self.attempted.max(rows);
+        }
+        fn published(&mut self, rows: u64) {
+            self.saved = self.saved.max(rows);
         }
     }
 }

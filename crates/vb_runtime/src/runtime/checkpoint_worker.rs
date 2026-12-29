@@ -12,6 +12,8 @@ use std::sync::Arc;
 use vb_storage::{EventSeq, FjallJournal, JournalEvent};
 
 use crate::shard::checkpoint_due;
+mod progress;
+use progress::Progress;
 
 // The driver borrows its validated plan. Keep both across turns, including
 // turns that end mid-step where a serializable image would be invalid.
@@ -57,7 +59,7 @@ pub struct CheckpointWorker {
     cap: usize,
     shard: usize,
     slot: usize,
-    attempted: IndexMap<RunId, u64>,
+    progress: IndexMap<RunId, Progress>,
     job: Option<Box<Job>>,
     oversized: u64,
     failures: u64,
@@ -111,11 +113,9 @@ impl CheckpointWorker {
                 let outcome = job.write(self.cap)?;
                 if outcome == CheckpointTurn::Stored
                     && let Some(image) = job.pause.as_ref()
+                    && let Some(progress) = self.progress.get_mut(&job.target.run)
                 {
-                    self.remember(Target {
-                        rows: image.covers().last.get().saturating_add(1),
-                        ..job.target
-                    });
+                    progress.published(image.covers().last.get().saturating_add(1));
                 }
                 return Ok(outcome);
             }
@@ -151,8 +151,8 @@ impl CheckpointWorker {
     }
 
     fn begin(&mut self, runtime: &Runtime, target: Target) -> RuntimeResult<CheckpointTurn> {
-        let last = self.attempted.get(&target.run).copied().unwrap_or_default();
-        if !checkpoint_due::due(target.rows, last, self.every, true) {
+        let mut progress = self.progress.get(&target.run).copied().unwrap_or_default();
+        if !progress.ready(target.rows, self.every) {
             return Ok(CheckpointTurn::Idle);
         }
         let db = runtime.recovery_storage_journal()?;
@@ -161,21 +161,23 @@ impl CheckpointWorker {
         if db.get_event_bytes(target.run, end)?.is_none() {
             return Ok(CheckpointTurn::Idle);
         }
+        // Back off only this exact prefix on failure or a mid-step ending.
+        progress.started(target.rows);
+        self.remember(target.run, progress);
         db.persist_strict()?;
-        self.remember(target);
-        let job = Job::start(runtime, db, target, last, self.every)?;
+        let job = Job::start(runtime, db, target, progress.saved, self.every)?;
         let count = job.next;
         self.job = Some(Box::new(job));
         Ok(CheckpointTurn::Replayed(count))
     }
 
-    fn remember(&mut self, target: Target) {
+    fn remember(&mut self, run: RunId, progress: Progress) {
         // A forgotten entry only costs a later replay. Refresh in FIFO order.
-        let _old = self.attempted.shift_remove(&target.run);
-        if self.attempted.len() >= 4096 {
-            let _evicted = self.attempted.shift_remove_index(0);
+        let _old = self.progress.shift_remove(&run);
+        if self.progress.len() >= 4096 {
+            let _evicted = self.progress.shift_remove_index(0);
         }
-        self.attempted.insert(target.run, target.rows);
+        let _old = self.progress.insert(run, progress);
     }
 }
 
