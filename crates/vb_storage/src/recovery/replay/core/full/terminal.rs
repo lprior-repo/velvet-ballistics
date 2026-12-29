@@ -1,6 +1,8 @@
 use crate::JournalEvent;
 use crate::recovery::replay::attempt::run_attempt;
 
+mod ending;
+
 #[must_use]
 pub fn is_terminal_event(event: &JournalEvent) -> bool {
     matches!(
@@ -17,7 +19,7 @@ pub fn extract_terminal(events: &[JournalEvent]) -> Option<&JournalEvent> {
     events
         .iter()
         .rev()
-        .find(|event| is_terminal_event(event) && event.attempt().unwrap_or(1) == max_attempt)
+        .find(|event| ending::eligible(is_terminal_event(event), event.attempt(), max_attempt))
 }
 
 #[cfg(test)]
