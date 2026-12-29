@@ -20,7 +20,7 @@ const CRATES: [&str; 10] = [
 pub(super) struct Function {
     pub(super) id: String,
     pub(super) name: String,
-pub(super) line: usize,
+    pub(super) line: usize,
     pub(super) mutator: bool,
 }
 
@@ -49,7 +49,7 @@ fn record(
     functions.push(Function {
         id: format!("{prefix}::{owner}{name}"),
         name,
-line: sig.fn_token.span.start().line,
+        line: sig.fn_token.span.start().line,
         mutator: mutating(sig) || writes_shared_state(sig, body),
     });
 }

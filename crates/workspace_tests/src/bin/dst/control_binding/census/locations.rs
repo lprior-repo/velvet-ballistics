@@ -8,7 +8,9 @@ struct SignatureCounts(BTreeMap<usize, usize>);
 
 impl<'ast> Visit<'ast> for SignatureCounts {
     fn visit_signature(&mut self, sig: &'ast syn::Signature) {
-        *self.0.entry(sig.fn_token.span.start().line).or_default() += 1;
+        // Only a count of one is eligible; any collision stays ambiguous.
+        let count = self.0.entry(sig.fn_token.span.start().line).or_default();
+        *count = count.saturating_add(1);
         syn::visit::visit_signature(self, sig);
     }
 }
