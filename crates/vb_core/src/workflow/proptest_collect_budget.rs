@@ -168,3 +168,16 @@ proptest! {
         check_collect_budget(limit, page_size)?;
     }
 }
+
+#[test]
+fn collect_without_actions_reserves_only_one_batch_per_step() -> TestCaseResult {
+    let parts = make_collect_workflow(125_000, 0);
+    let budget = WholeWorkflowBudget::compute(&parts.nodes, parts.entry, &parts.resource_contract)
+        .map_err(|err| TestCaseError::fail(format!("collect budget: {err:?}")))?;
+    prop_assert_eq!(budget.max_action_tickets, 0);
+    prop_assert_eq!(budget.max_transitions, 1_000_008);
+    prop_assert_eq!(budget.max_trace_events, 250_002);
+    prop_assert_eq!(budget.max_journal_bytes_total, 250_002 * 1_048_576_u64);
+    prop_assert_eq!(BoundednessPolicy::DEFAULT.validate(&budget), Ok(()));
+    Ok(())
+}

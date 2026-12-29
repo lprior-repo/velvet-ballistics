@@ -1,8 +1,10 @@
-const CALLS: [&str; 4] = [
+const CALLS: [&str; 6] = [
     "finalize::limits",
     "retry_envelope::factor",
     "retry_envelope::limits",
+    "retry_envelope::mixed",
     "derive_budget_dimensions",
+    "charged_dimensions",
 ];
 
 #[path = "crates/vb_core/src/budget/compute.rs"]
@@ -12,10 +14,27 @@ pub(super) fn derive_budget_dimensions(
     max_action_tickets: u32,
     contract: &ResourceContract,
 ) -> Result<DerivedBudgetDimensions, BudgetTraversalError> {
+    let actions = ActionLimits {
+        tickets: max_action_tickets,
+        cost: u64::from(max_action_tickets)
+            * super::retry_envelope::factor(contract.max_retry_attempts),
+    };
+    charged_dimensions(max_total_steps, actions, contract)
+}
+
+fn charged_dimensions(
+    max_total_steps: u64,
+    actions: ActionLimits,
+    contract: &ResourceContract,
+) -> Result<DerivedBudgetDimensions, BudgetTraversalError> {
     let retry_factor = super::retry_envelope::factor(contract.max_retry_attempts);
-    let (max_transitions, max_journal_bytes_total) = super::retry_envelope::limits(
+    let max_transitions = max_total_steps
+        .checked_mul(retry_factor)
+        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
+    let (max_trace_events, max_journal_bytes_total) = super::retry_envelope::mixed(
         max_total_steps,
-        retry_factor,
+        actions.tickets,
+        actions.cost,
         contract.max_journal_batch_bytes,
     )
     .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
@@ -23,15 +42,13 @@ pub(super) fn derive_budget_dimensions(
         .checked_add(u64::from(contract.max_slots))
         .and_then(|value| value.checked_add(u64::from(contract.max_constants)))
         .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
-    let max_cost_units = u64::from(max_action_tickets)
-        .checked_mul(retry_factor)
-        .ok_or(BudgetTraversalError::StepCountOverflow { actual: u64::MAX })?;
     Ok(DerivedBudgetDimensions {
         max_transitions,
+        max_trace_events,
         max_journal_bytes_total,
         max_value_store_entries,
         max_incident_emissions: max_total_steps,
-        max_cost_units,
+        max_cost_units: actions.cost,
     })
 }
 
@@ -102,12 +119,13 @@ impl WholeWorkflowBudget {
             let max_nesting_depth = compute_structural_depth(nodes, &visited)?;
             let (max_total_slots, max_run_time_seconds) = finalize::limits(contract.max_slots);
 
-            let derived = derive_budget_dimensions(max_total_steps, max_action_tickets, contract)?;
             let once = ActionLimits {
                 tickets: max_action_tickets,
-                cost: derived.max_cost_units,
+                cost: u64::from(max_action_tickets)
+                    * super::retry_envelope::factor(contract.max_retry_attempts),
             };
             let actions = super::action_passes::limits(nodes, entry, contract, once);
+            let derived = charged_dimensions(max_total_steps, actions, contract)?;
 
             Ok(Self {
                 max_total_steps,
@@ -127,7 +145,7 @@ impl WholeWorkflowBudget {
                 max_result_bytes: contract.max_output_bytes,
                 max_total_slots_written: u32::from(contract.max_slots),
                 max_timer_entries,
-                max_trace_events: derived.max_transitions,
+                max_trace_events: derived.max_trace_events,
                 max_journal_batch_bytes: contract.max_journal_batch_bytes,
                 max_queue_depth: contract.max_queue_depth,
                 max_ipc_payload_bytes: contract.max_ipc_payload_bytes,
@@ -157,7 +175,7 @@ fn apply_derived(
     let d = derive_budget_dimensions(m.steps, narrow(m.actions)?, c)?;
     b.max_incident_emissions = d.max_incident_emissions;
     b.max_transitions = d.max_transitions;
-    b.max_trace_events = d.max_transitions;
+    b.max_trace_events = d.max_trace_events;
     b.max_journal_bytes_total = d.max_journal_bytes_total;
     b.max_value_store_entries = d.max_value_store_entries;
     b.max_cost_units = d.max_cost_units;
@@ -218,7 +236,7 @@ impl<'a> SmallLinearGraph<'a> {
             max_result_bytes: contract.max_output_bytes,
             max_total_slots_written: u32::from(contract.max_slots),
             max_timer_entries: metrics.timers,
-            max_trace_events: derived.max_transitions,
+            max_trace_events: derived.max_trace_events,
             max_journal_batch_bytes: contract.max_journal_batch_bytes,
             max_queue_depth: contract.max_queue_depth,
             max_ipc_payload_bytes: contract.max_ipc_payload_bytes,

@@ -147,12 +147,12 @@ fn derived_dimensions_foreach3_cap2() -> Result<(), Box<dyn std::error::Error>> 
     let nodes = group(Some(3), 2);
     let b = compute(&nodes)?;
     check_condition!(
-        !(b.max_trace_events != 36
+        !(b.max_trace_events != 18
             || b.max_incident_emissions != 9
             || b.max_run_time_seconds != 2_592_000
             || b.max_transitions != 36
             || b.max_cost_units != 12
-            || b.max_journal_bytes_total != 37748736)
+            || b.max_journal_bytes_total != 18874368)
     );
     let contract = ResourceContract::DEFAULT;
     let expected_value = 9u64

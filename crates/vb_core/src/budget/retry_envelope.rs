@@ -23,6 +23,22 @@ pub(crate) fn limits(steps: u64, factor: u64, batch: u32) -> Option<(u64, u64)> 
     Some((transitions, transitions.checked_mul(u64::from(batch))?))
 }
 
+/// Each ticket's first attempt is in `steps`. Reserve only the extra calls
+/// permitted by the attempt budget, which may already include a loop ceiling.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (if cost < tickets || steps + (cost - tickets) > u64::MAX
+        || (steps + (cost - tickets)) * batch > u64::MAX {
+        None
+    } else {
+        Some(((steps + (cost - tickets)) as u64,
+            ((steps + (cost - tickets)) * batch) as u64))
+    }),
+))]
+pub(crate) fn mixed(steps: u64, tickets: u32, cost: u64, batch: u32) -> Option<(u64, u64)> {
+    let extra = cost.checked_sub(u64::from(tickets))?;
+    limits(steps.checked_add(extra)?, 1, batch)
+}
+
 #[cfg(kani)]
 #[kani::proof]
 fn retry_envelope_exact_cap() {
@@ -45,4 +61,18 @@ fn retry_envelope_small_batches() {
         limits(steps, factor(input.into()), batch.into())
             == Some((events, events * u64::from(batch)))
     );
+}
+
+#[cfg(kani)]
+#[kani::proof]
+fn retry_envelope_mixed_counts() {
+    let retries = kani::any::<u16>();
+    let batch = kani::any::<u32>();
+    let events = 14 + 3 * u64::from(retries);
+    let cost = 3 * factor(retries);
+    assert!(mixed(14, 3, cost, batch) == Some((events, events * u64::from(batch))));
+    assert!(mixed(250_002, 0, 0, batch) == Some((250_002, 250_002 * u64::from(batch))));
+    assert!(mixed(u64::MAX, 1, 2, 0).is_none());
+    assert!(mixed(1 << 63, 1, 1, 2).is_none());
+    assert!(mixed(1, 1, 0, 0).is_none());
 }

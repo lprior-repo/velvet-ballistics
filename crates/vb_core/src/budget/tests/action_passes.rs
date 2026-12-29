@@ -185,6 +185,9 @@ fn a_loop_past_the_ceiling_is_accepted_and_held_to_the_ceiling() -> Result<(), S
         let budget = whole(&repeated(passes))?;
         ensure_equal(budget.max_action_tickets, tickets)?;
         ensure_equal(budget.max_cost_units, cost)?;
+        let trace = budget.max_total_steps + (cost - u64::from(tickets));
+        ensure_equal(budget.max_trace_events, trace)?;
+        ensure_equal(budget.max_journal_bytes_total, trace * 1_048_576)?;
         BoundednessPolicy::DEFAULT
             .validate(&budget)
             .map_err(|error| error.to_string())?;
@@ -329,4 +332,14 @@ fn loop_limits_replay_tlc_ceilings() -> Result<(), Box<dyn std::error::Error>> {
     }
     assert_eq!(replayed, 336);
     Ok(())
+}
+
+#[test]
+fn retry_reservation_scales_only_action_passes() -> Result<(), String> {
+    // Start, three passes (Do, Copy, Copy, Next), Finish. Three extra attempts per Do.
+    let budget = whole(&action_in_for_each(3, 2))?;
+    ensure_equal(budget.max_total_steps, 14)?;
+    ensure_equal(budget.max_transitions, 56)?;
+    ensure_equal(budget.max_trace_events, 23)?;
+    ensure_equal(budget.max_journal_bytes_total, 23 * 1_048_576)
 }
