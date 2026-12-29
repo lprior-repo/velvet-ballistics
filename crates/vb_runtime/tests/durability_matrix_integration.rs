@@ -595,3 +595,6 @@ fn gate_fails_when_row_claims_ack_before_persist() {
 
 #[path = "durability_matrix/control.rs"]
 mod control;
+
+#[path = "durability_matrix/duplicate.rs"]
+mod duplicate;
