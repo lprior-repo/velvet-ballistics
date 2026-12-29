@@ -10,12 +10,25 @@ impl Runtime {
         output: ActionOutputReady,
     ) -> RuntimeResult<()> {
         let shard = self.shard_for_mut(ticket.run)?;
+        shard.require_pending_action_ownership(ticket)?;
         shard.reject_unregistered_completion(ticket)?;
         if let Some(state) = shard.run_state_get(ticket.run) {
             crate::shard::lifecycle::preflight_action_completion(state, ticket, output)?;
         }
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output })
     }
+    pub fn validate_slot_value(
+        &self,
+        run: RunId,
+        value: vb_core::SlotValue,
+        taint: vb_core::Taint,
+    ) -> RuntimeResult<()> {
+        let shard = self.shard_for_run(run)?;
+        let state = shard.run_state_get(run).ok_or(RuntimeError::RunNotFound)?;
+        state.store.validate_slot_value_taint(value, taint)?;
+        Ok(())
+    }
+
     pub fn complete_action_from_ipc(
         &mut self,
         ticket: ActionTicket,
@@ -32,6 +45,7 @@ impl Runtime {
 
     pub fn fail_action(&self, ticket: ActionTicket, failure: ActionFailure) -> RuntimeResult<()> {
         let shard = self.shard_for(ticket.run)?;
+        shard.require_pending_action_ownership(ticket)?;
         shard.enqueue(ShardCommand::RuntimeActionFailed { ticket, failure })
     }
 

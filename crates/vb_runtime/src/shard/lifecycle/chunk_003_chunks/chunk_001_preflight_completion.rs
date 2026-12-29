@@ -75,6 +75,10 @@ fn validate_completion_output(
     output: ActionOutputReady,
 ) -> RuntimeResult<()> {
     let input = do_input_slot(state, ticket)?;
+    state
+        .store
+        .validate_slot_value_taint(output.value, output.taint)
+        .map_err(|_| RuntimeError::InvalidActionCompletion)?;
     if output.output_slot != do_output_slot(state, ticket)? {
         return Err(RuntimeError::InvalidActionCompletion);
     }

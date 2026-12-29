@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
 use super::inventory::BoundaryInventory;
-use super::record::{BoundaryRecord, BoundaryRecordParts, FieldState};
-use super::types::{BoundaryClass, BoundaryInventoryError, FreshnessMarker};
+use super::record::{BoundaryRecord, BoundaryRecordParts};
+use super::types::{BoundaryClass, BoundaryInventoryError, FreshnessMarker, ReviewStatus};
+use super::validation::parse_evidence_reference;
 
 pub fn parse_inventory(bytes: &[u8]) -> Result<BoundaryInventory, BoundaryInventoryError> {
     let value: serde_json::Value = serde_json::from_slice(bytes)
@@ -42,16 +43,43 @@ fn parse_record(value: &serde_json::Value) -> Result<BoundaryRecord, BoundaryInv
         return Err(BoundaryInventoryError::InventoryParseFailure);
     }
     let class = parse_class(required_str(object.get("class"))?)?;
+    let owner = object
+        .get("owner")
+        .and_then(serde_json::Value::as_str)
+        .map(|value| super::record::Owner(value.to_owned()))
+        .into();
+    let threat = object
+        .get("threat")
+        .and_then(serde_json::Value::as_str)
+        .map(|value| super::record::ThreatStatement(value.to_owned()))
+        .into();
+    let evidence = object
+        .get("evidence")
+        .and_then(serde_json::Value::as_str)
+        .map(parse_evidence_reference)
+        .transpose()?
+        .into();
+    let review_status = object
+        .get("review_status")
+        .and_then(serde_json::Value::as_str)
+        .map(ReviewStatus::from_serialized)
+        .into();
+    let waiver = object
+        .get("waiver")
+        .and_then(serde_json::Value::as_str)
+        .map(parse_evidence_reference)
+        .transpose()?
+        .into();
     Ok(BoundaryRecord::new(BoundaryRecordParts {
         id,
         class,
         source_path,
-        owner: FieldState::Missing,
-        threat: FieldState::Missing,
-        evidence: FieldState::Missing,
+        owner,
+        threat,
+        evidence,
         freshness: FreshnessMarker::new(1, 1, 1),
-        review_status: FieldState::Missing,
-        waiver: FieldState::Missing,
+        review_status,
+        waiver,
     }))
 }
 

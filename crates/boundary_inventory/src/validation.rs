@@ -14,6 +14,12 @@ pub fn validate_evidence_reference_bytes(
     evidence_reference_from_text(text)
 }
 
+pub(crate) fn parse_evidence_reference(
+    text: &str,
+) -> Result<EvidenceReference, BoundaryInventoryError> {
+    evidence_reference_from_text(text)
+}
+
 fn evidence_reference_from_text(text: &str) -> Result<EvidenceReference, BoundaryInventoryError> {
     if text.starts_with("external:") && text.contains("#sha256=") {
         return Ok(EvidenceReference::ExternalProvenance(text.to_owned()));
@@ -83,8 +89,12 @@ fn field_text_is_missing(field: FieldState<&str>) -> bool {
 }
 
 fn validate_source_path(path: &Path) -> Result<(), BoundaryInventoryError> {
-    if path.as_os_str().is_empty() {
-        return Err(BoundaryInventoryError::InventoryParseFailure);
+    if path.as_os_str().is_empty()
+        || path
+            .components()
+            .any(|component| matches!(component, std::path::Component::ParentDir))
+    {
+        return Err(BoundaryInventoryError::WorkspaceNotDiscoverable);
     }
     let allowed = ["crates", "scripts", "fuzz", "Cargo.toml"];
     if allowed.iter().any(|prefix| path.starts_with(prefix)) {

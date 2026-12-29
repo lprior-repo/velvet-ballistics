@@ -109,6 +109,18 @@ mod tests {
     fn approver_text_validation_rejects_empty_and_overlong() -> Result<(), String> {
         check_condition!(ApproverRole::new(String::new()).is_none());
         check_condition!(ApproverId::new(String::new()).is_none());
+        check_condition!(
+            ApproverId::new(String::from("  alice  "))
+                .map(|id| id.value().to_owned())
+                .as_deref()
+                == Some("alice")
+        );
+        check_condition!(
+            ApproverRole::new(String::from("  operator  "))
+                .map(|role| role.name().to_owned())
+                .as_deref()
+                == Some("operator")
+        );
         let long = "x".repeat(MAX_APPROVER_TEXT_LEN + 1);
         check_condition!(ApproverRole::new(long.clone()).is_none());
         check_condition!(ApproverId::new(long).is_none());

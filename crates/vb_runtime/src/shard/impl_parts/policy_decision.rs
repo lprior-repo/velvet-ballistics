@@ -20,6 +20,21 @@ impl Shard {
             .checked_add(event_bytes)
             .ok_or(crate::RuntimeError::EncodeFailed)?;
 
+        let state = self
+            .run_state_get(run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        if Self::journal_bytes_exceeds_budget(state, projected) {
+            return Err(crate::RuntimeError::ResourceQuotaExceeded {
+                resource: "max_journal_bytes_total",
+                requested: projected,
+                available: state
+                    .admission
+                    .as_ref()
+                    .and_then(|a| a.budget())
+                    .map_or(u64::MAX, |b| b.max_journal_bytes_total),
+            });
+        }
+
         self.journal.append_policy_decision_strict(decision, seq)?;
 
         let _previous = self.journal_sequences.insert(run, next);

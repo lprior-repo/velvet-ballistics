@@ -2,8 +2,7 @@
 
 use crate::errors::{CoreError, CoreResult};
 use crate::ids::SymbolId;
-
-use crate::value::{SlotValue, Taint};
+use crate::value::{SlotValue, Taint, covers_taint};
 use bytes::Bytes;
 use indexmap::IndexMap;
 
@@ -111,6 +110,38 @@ impl ValueStore {
         self.blobs.len()
     }
 
+    pub fn validate_slot_value_taint(&self, value: SlotValue, claimed: Taint) -> CoreResult<()> {
+        let mut pending = vec![(value, claimed)];
+        let mut visited = std::collections::HashSet::new();
+        while let Some((current, label)) = pending.pop() {
+            validate_label(claimed, label)?;
+            match current {
+                SlotValue::Null | SlotValue::Bool(_) | SlotValue::I64(_) | SlotValue::F64(_) => {}
+                SlotValue::Symbol(id) => {
+                    self.symbol(id)?;
+                }
+                SlotValue::Blob(id) => {
+                    self.blob(id)?;
+                }
+                SlotValue::List(id) => {
+                    if visited.insert((0_u8, u64::from(id.get()))) {
+                        for (item, taint) in self.list_items_with_taint(id)? {
+                            pending.push((item, taint));
+                        }
+                    }
+                }
+                SlotValue::Object(id) => {
+                    if visited.insert((1_u8, u64::from(id.get()))) {
+                        for field in self.object(id)? {
+                            pending.push((field.value, field.taint));
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn total_arena_count(&self) -> u64 {
         let mut total = 0u64;
@@ -133,6 +164,16 @@ impl ValueStore {
         Err(CoreError::BudgetExceeded {
             budget: "max_slots",
             limit: self.max_arena_entries,
+        })
+    }
+}
+
+fn validate_label(claimed: Taint, stored: Taint) -> CoreResult<()> {
+    if covers_taint(claimed, stored) {
+        Ok(())
+    } else {
+        Err(CoreError::InternalInvariantViolation {
+            reason: "slot handle taint exceeds claimed taint".into(),
         })
     }
 }

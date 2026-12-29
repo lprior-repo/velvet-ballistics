@@ -219,6 +219,11 @@ fn decode_current_schema_one_payload(
 ) -> Result<(JournalEvent, &[u8]), JournalError> {
     let (legacy, remainder) = postcard::take_from_bytes::<LegacyJournalEvent>(payload)
         .map_err(JournalError::PostcardDecodeFailed)?;
+    if !remainder.is_empty() {
+        return Err(JournalError::PostcardDecodeFailed(
+            postcard::Error::DeserializeBadEncoding,
+        ));
+    }
     Ok((legacy.into_current(), remainder))
 }
 

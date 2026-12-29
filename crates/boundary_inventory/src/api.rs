@@ -192,8 +192,11 @@ fn collect_file_markers(
     relative: &Path,
     candidates: &mut Vec<BoundaryCandidate>,
 ) -> Result<(), BoundaryInventoryError> {
-    let content = fs::read_to_string(absolute)
-        .map_err(|_error| BoundaryInventoryError::WorkspaceNotDiscoverable)?;
+    let content = match fs::read(absolute) {
+        Ok(bytes) => String::from_utf8(bytes)
+            .map_err(|_error| BoundaryInventoryError::WorkspaceNotDiscoverable)?,
+        Err(_error) => return Err(BoundaryInventoryError::WorkspaceNotDiscoverable),
+    };
     for marker in marker_set() {
         if content.lines().any(|line| line.contains(marker)) {
             candidates.push(BoundaryCandidate::new(relative.to_path_buf(), marker));
