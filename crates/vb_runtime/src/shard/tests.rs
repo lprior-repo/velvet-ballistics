@@ -37,3 +37,5 @@ include!("tests/tick_shard_tests.rs");
 
 #[path = "tests/submission_parity.rs"]
 mod submission_parity;
+#[cfg(test)]
+mod journal_attempt_slots;
