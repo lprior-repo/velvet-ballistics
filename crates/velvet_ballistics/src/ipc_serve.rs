@@ -1,5 +1,9 @@
 use crate::app_impl::prelude::*;
 use vb_core::policy::RuntimePolicy;
+#[path = "ipc_serve/checkpoint_stats.rs"]
+mod checkpoint_stats;
+#[path = "ipc_serve/checkpoints.rs"]
+mod checkpoints;
 #[path = "ipc_serve/reporter.rs"]
 mod reporter;
 #[path = "ipc_serve/startup.rs"]
@@ -70,13 +74,14 @@ pub(crate) fn cmd_ipc_serve(
     };
 
     let persistence = IpcJournalService { journal, queue };
-    let mut recovered = match startup::recover_stored_runs(&persistence, &mut runtime, stored) {
-        Ok(report) => report,
-        Err(error) => {
-            errln!("error recovering startup runs: {error}");
-            return CliExitCode::IpcError.into();
-        }
-    };
+    let mut recovered =
+        match startup::recover_configured(&persistence, &mut runtime, stored, checkpoint) {
+            Ok(report) => report,
+            Err(error) => {
+                errln!("error recovering startup runs: {error}");
+                return CliExitCode::IpcError.into();
+            }
+        };
     for skipped in &recovered.set_aside {
         runtime.set_aside_run(skipped.run, skipped.cause());
     }
@@ -183,6 +188,9 @@ fn finish_signal_shutdown(runtime: &mut vb_runtime::runtime::Runtime) -> ExitCod
 
 /// Prints what became of stored runs since the last call.
 fn report_startup(report: &mut startup::StartupReport) {
+    for line in report.checkpoints.take_lines() {
+        errln!("{line}");
+    }
     let (expired, set_aside) = report.take_news();
     for run in expired {
         errln!(

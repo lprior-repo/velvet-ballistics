@@ -8,7 +8,7 @@ impl Recovery<'_> {
         stored: StoredRun,
         report: &mut StartupReport,
     ) -> Result<(), RuntimeError> {
-        let result = self.try_recover(stored);
+        let result = self.try_recover(stored, &mut report.checkpoints);
         // What the run wrote is durable before the next run needs the queue.
         self.service.flush_startup_journal()?;
         let can_wait = report.waiting.len() < WAITING_RUN_LIMIT;

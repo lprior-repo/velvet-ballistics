@@ -161,3 +161,22 @@ fn every_tlc_step_is_what_startup_does_with_a_stored_run() -> TestResult {
     check_assert_eq!(rows, 12);
     Ok(())
 }
+
+#[test]
+fn enabled_startup_counts_missing_image_and_still_installs_full_replay() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let service = startup_service(dir.path())?;
+    seed_startup_run(&service, RUN, true)?;
+    let mut runtime = startup_runtime(&service)?;
+    let stored = startup::find_stored_runs(&service.journal, STARTUP_HEADER_SCAN_LIMIT)?;
+    let config = crate::checkpoint_config::CheckpointConfig::parse(None, None, Some("shadow"))?;
+    let mut report = startup::recover_configured(&service, &mut runtime, stored, config)?;
+    check_assert_eq!(runtime.lookup_pending_action_ticket(RUN, 0).is_some(), true);
+    let lines = report.checkpoints.take_lines();
+    check_assert_eq!(
+        lines.last().map(String::as_str),
+        Some("checkpoint rejected: reason=Missing count=1")
+    );
+    check_assert_eq!(report.checkpoints.take_lines().is_empty(), true);
+    Ok(())
+}
