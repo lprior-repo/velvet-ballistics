@@ -174,9 +174,8 @@ impl Model {
     fn dispatch(&mut self, cmd: Cmd) -> Outcome {
         match cmd {
             Cmd::Submit => {
-                if self.phase == Phase::Done {
-                    return Outcome::Rejected("AdmissionHeaderPersistenceFailed".to_owned());
-                }
+                // Strict admission checks durable identity even when reopening a
+                // finished run discarded its in-memory timer authority (VB-246).
                 if self.phase != Phase::New {
                     return Outcome::Rejected("RunAlreadyExists".to_owned());
                 }
