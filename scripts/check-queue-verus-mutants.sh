@@ -471,7 +471,7 @@ kernel_mutant evidence_route vb_runtime/src/engine/drive/evidence_route.rs \
 kernel_mutant action_bounds vb_core/src/action/action_bounds.rs \
     '    size <= limit' '    size < limit' 'boundary violation in payload'
 kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs \
-    'if limit > MAX_SET_ASIDE_PAGE' 'if limit >= MAX_SET_ASIDE_PAGE' 'boundary page limit rejected'
+    '        MAX_SET_ASIDE_PAGE' '        MAX_SET_ASIDE_PAGE - 1' 'shorten oversized pages by one'
 kernel_mutant dispatch_guard vb_runtime/src/action/dispatch_guard.rs \
     '    actual <= limit' '    actual < limit' 'boundary violation in input_fits'
 kernel_mutant value_bounds vb_core/src/value_store/value_bounds.rs \
@@ -792,6 +792,8 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
+kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs '    if limit > MAX_SET_ASIDE_PAGE {' '    if limit < MAX_SET_ASIDE_PAGE {' 'reverse the set-aside limit'
+caller_mutant vb_ipc/src/server/handlers/queries.rs 'vb_runtime::queries::clamp_set_aside_limit(limit)' 'limit' handle_list_set_aside 'allow an unbounded set-aside page'
 caller_mutant vb_storage/src/keys/decode.rs 'Ok(StorageKey::RunCheckpoint { run, seq })' 'Ok(StorageKey::RunSnapshot { run, seq })' decode_storage_key 'confuse checkpoint with legacy snapshot'
 caller_mutant vb_runtime/src/recovery/full/pending/validate.rs 'event.ticket.attempt, event.ticket.capacity' 'event.ticket.attempt, event.ticket.attempt' validate_pending_action_ticket_event 'ignore pending ticket capacity'
 caller_mutant vb_runtime/src/recovery/full.rs 'state.pending_asks, ask, first, last' 'state.pending_asks, timer, first, last' mark_pending_action_range 'use timer evidence for an ask'

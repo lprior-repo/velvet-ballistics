@@ -13,4 +13,3 @@ fn clamp(limit: u32) -> (out: u32)
 }
 
 }
-const CALLS: [&str; 1] = ["query_bounds::clamp_set_aside_limit"];
