@@ -68,7 +68,39 @@ fn checkpoint_derived_authority_requires_compatibility_for_durable_policies() ->
         {
             return Err("missing compatibility was not rejected".into());
         }
-        validate_derived_admission(&bare.with_ir_compat_decision(decision.clone()), &artifact)?;
+        validate_derived_admission(&bare.with_ir_compat_decision(decision), &artifact)?;
+    }
+    validate_derived_admission(
+        &admitted(artifact.digest, RuntimePolicy::Relaxed),
+        &artifact,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn wrong_attestation_precedes_an_unreadable_artifact_version() -> Check {
+    let mut artifact = recovered_plan()?.artifact;
+    artifact.artifact_version = vb_storage::compat::SchemaVersion::new(u16::MAX, 0, 0);
+    let wrong = RunAdmission::with_idempotency_evidence(
+        artifact.digest,
+        RunId::new(77),
+        CapabilitySet::empty(),
+        RuntimePolicy::Strict,
+        Box::from([vb_core::ActionId::new(42)]),
+    );
+    let missing = admitted(artifact.digest, RuntimePolicy::Strict);
+    for (admission, reason) in [
+        (
+            wrong,
+            "retry timer: checkpoint derived admission authority differs from artifact",
+        ),
+        (missing, "retry timer: artifact compatibility decision"),
+    ] {
+        if !matches!(validate_derived_admission(&admission, &artifact),
+            Err(RuntimeError::Recovery { error }) if error == reason)
+        {
+            return Err("wrong artifact evidence rejection precedence".into());
+        }
     }
     validate_derived_admission(
         &admitted(artifact.digest, RuntimePolicy::Relaxed),

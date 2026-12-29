@@ -661,6 +661,14 @@ kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
     '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
 kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant durable_admission vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
+    '    a.artifact && a.policy && a.pin' '    a.artifact && a.policy' 'different policy pin accepted'
+kernel_mutant durable_admission vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
+    '    a.artifact && a.policy && a.pin && a.budget && a.grants && a.tenant' '    a.artifact && a.policy && a.pin && a.budget && a.grants' 'ignore tenant row'
+kernel_mutant derived_admission vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs \
+    'if !strict && !journaled {' 'if !strict {' 'journaled policy skips evidence'
+kernel_mutant derived_admission vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs \
+    'Evidence::CheckCompatibility => same_decision,' 'Evidence::CheckCompatibility => true,' 'ignore compatibility mismatch'
 kernel_mutant admission_owner vb_runtime/src/run_checkpoint/admission_owner.rs \
     'if admitted != run {' 'if admitted > run {' 'accept smaller foreign run'
 kernel_mutant admission_owner vb_runtime/src/run_checkpoint/admission_owner.rs \
@@ -759,6 +767,10 @@ caller_mutant vb_core/src/workflow/source_metadata/secrets.rs '            runti
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'src.retry.is_some(),' 'false,' validate_concurrent_pair 'discard start retry'
 caller_mutant vb_core/src/workflow/expr_program.rs 'observe(required, depth)' 'observe(0, depth)' check_expr_stack_bound 'forget earlier peak'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs \
+    'pin: admission.policy_pin() == recorded.policy_pin(),' 'pin: true,' validate_admission_matches_rows 'trust checkpoint policy pin'
+caller_mutant vb_runtime/src/runtime/retry_recovery/validation.rs \
+    'admission.policy() == RuntimePolicy::Journaled,' 'false,' validate_derived_admission 'skip journaled authority'
 caller_mutant vb_runtime/src/run_checkpoint.rs 'admission.run_id().get(),' 'run_id.get(),' validate_admission 'ignore foreign admission run'
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
     '(workflow.node_count(), workflow.slot_count()),' '(workflow.slot_count(), workflow.node_count()),' validate_checkpoint_identity 'swap plan dimensions'

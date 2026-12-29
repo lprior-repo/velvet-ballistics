@@ -1879,6 +1879,16 @@ verus_registry:
     verus: verification/verus/admission_owner.rs
     production: crates/vb_runtime/src/run_checkpoint/admission_owner.rs
 
+  - id: PO-VERUS-175
+    description: "Checkpoint admission agrees with durable artifact, policy, pin, budget, capabilities and the independent tenant row"
+    verus: verification/verus/durable_admission.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs
+
+  - id: PO-VERUS-176
+    description: "Strict and journaled retry admission require both artifact attestations and compatibility decision, checking compatibility only after attestation matches"
+    verus: verification/verus/derived_admission.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
