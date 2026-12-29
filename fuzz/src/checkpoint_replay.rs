@@ -1,5 +1,7 @@
 //! Differential recovery on a strict journal. Up to six input bytes supply the
 //! owned list. The control byte chooses a pause and how far to continue.
+#![deny(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
+
 use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{CompiledWorkflow, RunId, RuntimePolicy};
 use vb_runtime::journal::StorageRuntimeJournal;
@@ -59,6 +61,15 @@ struct Restart<'a> {
     tail: &'a [JournalEvent],
 }
 
+fn flip(bytes: &mut [u8], offset: usize) -> Check<()> {
+    let at = offset
+        .checked_rem(bytes.len())
+        .ok_or("empty mutation input")?;
+    let byte = bytes.get_mut(at).ok_or("invalid mutation position")?;
+    *byte ^= 1;
+    Ok(())
+}
+
 impl Restart<'_> {
     // Selection belongs to the harness until startup consumes images. Record the
     // path so falling back unconditionally cannot satisfy the differential check.
@@ -78,23 +89,32 @@ impl Restart<'_> {
         assert!(full.is_resumable(), "expected a live pause: {full:?}");
         let mut digest = RunImage::rows_digest(self.head)?;
         assert_eq!(self.recover(&bytes, digest)?, (true, full.clone()));
-        let at = offset % bytes.len();
-        bytes[at] ^= 1;
+        flip(&mut bytes, offset)?;
         assert!(RunImage::load(&bytes).is_err());
         assert_eq!(self.recover(&bytes, digest)?, (false, full.clone()));
-        bytes[at] ^= 1;
-        digest[offset % 32] ^= 1;
+        flip(&mut bytes, offset)?;
+        flip(&mut digest, offset)?;
         assert_eq!(self.recover(&bytes, digest)?, (false, full));
         Ok(())
+    }
+}
+
+fn pauses(control: u8) -> (usize, usize) {
+    match control & 7 {
+        0 => (1, 1),
+        1 => (2, 2),
+        2 | 6 => (1, 2),
+        4 => (1, 3),
+        _ => (2, 3),
     }
 }
 
 fn exercise(control: u8, values: &[u8]) -> Check<()> {
     let dir = tempfile::tempdir()?;
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
-    let run = RunId::new(u64::from(control) + 1);
+    let run = RunId::new(u64::from(control) | 0x100);
     let mut runtime = start(&db, run, plan(values)?)?;
-    let cut = 1 + usize::from(control & 1);
+    let (cut, end) = pauses(control);
     for _ in 0..cut {
         runtime.tick_all()?;
     }
@@ -103,7 +123,6 @@ fn exercise(control: u8, values: &[u8]) -> Check<()> {
         .image_of_rows(run, &head)?
         .ok_or("missing pause image")?;
     let bytes = image.store()?;
-    let end = cut + usize::from(control >> 1) % (4 - cut);
     for _ in cut..end {
         runtime.tick_all()?;
     }
@@ -112,7 +131,8 @@ fn exercise(control: u8, values: &[u8]) -> Check<()> {
         .strip_prefix(head.as_slice())
         .ok_or("journal prefix changed")?;
     assert_eq!(tail.is_empty(), end == cut);
-    let offset = usize::from(u16::from_le_bytes([control, values[0]]));
+    let first = values.first().ok_or("empty list")?;
+    let offset = usize::from(u16::from_le_bytes([control, *first]));
     Restart {
         runtime: &runtime,
         run,
@@ -124,11 +144,8 @@ fn exercise(control: u8, values: &[u8]) -> Check<()> {
 
 pub fn fuzz_checkpoint_replay(data: &[u8]) {
     let (control, rest) = data.split_first().unwrap_or((&0, &[]));
-    let values = if rest.is_empty() {
-        &[0, 1][..]
-    } else {
-        &rest[..rest.len().min(6)]
-    };
+    let rest = if rest.is_empty() { &[0, 1] } else { rest };
+    let values = rest.get(..6).unwrap_or(rest);
     let result = exercise(*control, values);
     assert!(result.is_ok(), "checkpoint replay: {result:?}");
 }
