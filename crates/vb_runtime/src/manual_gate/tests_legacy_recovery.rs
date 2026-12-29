@@ -247,3 +247,57 @@ fn recovery_refuses_legacy_receipt_whose_approver_changed_after_signing()
     proptest::prop_assert_eq!(err, GateError::ReplayReceiptMismatch);
     Ok(())
 }
+
+#[test]
+fn padded_public_identity_cannot_bypass_live_separation() -> proptest::test_runner::TestCaseResult {
+    let gate = gate()?;
+    let requester = person("bob")?;
+    let mut submitted = input(GateDecision::Approve)?;
+    submitted.approver.value = "bob ".into();
+    let rejected = evaluate_decision(&gate, 0, &requester, &submitted);
+    proptest::prop_assert_eq!(rejected, Err(GateError::InvalidApprover));
+    submitted.approver = person("alice")?;
+    submitted.approver_role.name.insert(0, ' ');
+    let rejected = evaluate_decision(&gate, 0, &requester, &submitted);
+    proptest::prop_assert_eq!(rejected, Err(GateError::InvalidRole));
+    Ok(())
+}
+
+#[test]
+fn legacy_escalation_rechecks_actual_timeout_without_human_authorization()
+-> proptest::test_runner::TestCaseResult {
+    let gate = gate()?;
+    let requester = person("bob")?;
+    let opening = gate_opened_event(
+        gate.clone(),
+        0,
+        requester.clone(),
+        vb_storage::EventSeq::new(1),
+    );
+    let mut record = evaluate_timeout(&gate, &requester, 0, 1001)?;
+    let decision = gate_decision_event(gate.run, vb_storage::EventSeq::new(2), record.clone());
+    proptest::prop_assert!(reconstruct_open_gates(&[opening.clone(), decision])?.is_empty());
+    record.decided_at_ms = 1;
+    let early = gate_decision_event(gate.run, vb_storage::EventSeq::new(2), record);
+    let result = reconstruct_open_gates(&[opening, early]);
+    proptest::prop_assert_eq!(result, Err(GateError::NotTimedOut));
+    Ok(())
+}
+
+#[test]
+fn recovered_approval_cannot_fall_back_to_role_only() -> proptest::test_runner::TestCaseResult {
+    let gate = gate()?;
+    let requester = person("bob")?;
+    let opening = gate_opened_event(
+        gate.clone(),
+        0,
+        requester.clone(),
+        vb_storage::EventSeq::new(1),
+    );
+    let mut record = evaluate_decision(&gate, 0, &requester, &input(GateDecision::Approve)?)?;
+    record.evidence_shown = false;
+    let decision = gate_decision_event(gate.run, vb_storage::EventSeq::new(2), record);
+    let result = reconstruct_open_gates(&[opening, decision]);
+    proptest::prop_assert_eq!(result, Err(GateError::EvidenceNotShown));
+    Ok(())
+}
