@@ -207,3 +207,27 @@ fn tail_replay_legacy_completion_cannot_release_an_empty_frame() -> TestResult {
     check_condition!(frame.parallel_in_flight() == 0);
     Ok(())
 }
+
+#[test]
+fn tail_replay_over_cap_ticket_never_becomes_schedule_evidence() -> TestResult {
+    let run = RunId::new(97);
+    let step = StepIdx::ZERO;
+    let mut frame = RunFrame::new(run, step, 1, 2)?;
+    frame.set_max_parallel_in_flight(0);
+    let mut tracker = ActionReplayTracker::new();
+    let ticket = action_ticket(run, step, ActionId::new(1));
+    let abi = [(ticket.action, sample_digest(0xA1))];
+    let output = SlotIdx::new(1);
+    for seq in [1, 2] {
+        let event =
+            action_scheduled_ticket_event(run, EventSeq::new(seq), ticket, SlotIdx::ZERO, output);
+        check_condition!(
+            matches!(apply_tail_events(&mut frame, &[event], &mut tracker, &abi),
+            Err(RecoveryError::ReplayDivergence { step: at, detail })
+            if at == step && detail == "parallel_in_flight overflow")
+        );
+        check_condition!(tracker.scheduled_slots(ticket.action, step).is_none());
+        check_condition!(frame.parallel_in_flight() == 0);
+    }
+    Ok(())
+}
