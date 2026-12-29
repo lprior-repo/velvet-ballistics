@@ -480,6 +480,11 @@ INVARIANT OutcomeCoherent
 PROPERTY FiniteProgress
 CFG
 
+check_model OwnedDriveFailure 30 25 vb_runtime/tests/fixtures/owned_drive_failure.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS Rollback Retain Release
+PROPERTY Progress
+CFG
 check_model OwnedActivation 28 26 vb_runtime/tests/fixtures/owned_activation.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS
@@ -1053,6 +1058,9 @@ check_mutant CollectRestore Retained 'finalization leaves the collector live' 's
 check_mutant CollectRestore CountOnce 'restore loses the page count' 's/pages\x27 = 1/pages\x27 = 0/'
 check_mutant CollectRestore Refusal 'accept a mismatched page' 's/{"Duplicate", "Finish"}/{"Duplicate", "Finish", "WrongPage"}/'
 check_mutant CollectRestore Progress 'restore cycles without reaching a successor' 's/op\x27 = "Restore"/op\x27 = "Seed"/;s/live\x27 = TRUE/live\x27 = FALSE/'
+check_mutant OwnedDriveFailure Release 'an unowned run leaks its quota' 's/IF Owned THEN cost ELSE 3/cost/'
+check_mutant OwnedDriveFailure Release 'an unowned run leaks its sequence' 's/IF Owned THEN seq ELSE 0/seq/'
+check_mutant OwnedDriveFailure Retain 'a checked-out run loses its quota' 's/IF Owned THEN cost/IF held THEN cost/'
 check_mutant CoreResume Publication 'completion skips the output' "s/value' = 99/value' = 0/"
 check_mutant CoreResume Journal 'failure returns a completion' "s/event' = \"Failed\"/event' = \"Completed\"/"
 check_mutant EmptyPage Retire 'accept an early empty page' '/IF seed = "Early" THEN.*result/s/IF seed = "Early"/IF FALSE/'
