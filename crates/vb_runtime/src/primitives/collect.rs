@@ -4,7 +4,9 @@
 use std::collections::BTreeMap as Map;
 #[cfg(not(kani))]
 use std::collections::HashMap as Map;
-use vb_core::time::{DeterministicTimeSource, RealTimeSource, TimeError, TimeSource};
+#[cfg(any(test, feature = "test-util"))]
+use vb_core::time::DeterministicTimeSource;
+use vb_core::time::{RealTimeSource, TimeError, TimeSource};
 
 use serde::{Deserialize, Serialize};
 use vb_core::errors::{

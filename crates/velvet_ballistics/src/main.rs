@@ -58,8 +58,6 @@ mod incident_ops;
 mod inspect;
 mod io_helpers;
 mod ipc_serve;
-#[cfg(test)]
-mod mode_error;
 mod output;
 mod output_utils;
 mod replay;
