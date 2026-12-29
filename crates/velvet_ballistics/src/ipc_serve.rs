@@ -107,18 +107,12 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         if terminate.load(std::sync::atomic::Ordering::Relaxed) {
             return finish_signal_shutdown(&mut runtime);
         }
+        runtime.set_waiting_count(recovered.waiting.len());
         let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
         if let Some(error) = server.take_client_error() {
             reporter.client_error(error);
         }
         if let Some(dropped) = runtime.take_dropped_command() {
-            runtime.record_command_outcome(
-                dropped.run,
-                dropped.ticket,
-                vb_runtime::queries::CommandOutcome::Dropped {
-                    reason: dropped.reason.clone(),
-                },
-            );
             reporter.dropped_command(dropped);
         }
         match result {

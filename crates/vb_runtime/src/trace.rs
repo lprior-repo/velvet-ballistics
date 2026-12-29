@@ -29,6 +29,8 @@ pub struct TraceRing {
     recorded: u64,
     commands_dropped: u64,
     latest_dropped: Option<DroppedCommand>,
+    pub(crate) outcomes: crate::queries::OutcomeTable,
+    delivery: Option<crate::queries::OutcomeKey>,
 }
 
 pub(crate) fn validate_trace_capacity(capacity: usize) -> crate::RuntimeResult<()> {
@@ -62,6 +64,8 @@ impl TraceRing {
             recorded: 0,
             commands_dropped: 0,
             latest_dropped: None,
+            outcomes: crate::queries::OutcomeTable::new(),
+            delivery: None,
         }
     }
 
@@ -118,6 +122,15 @@ impl TraceRing {
         ticket: Option<u64>,
         reason: String,
     ) {
+        if let Some(key) = self.delivery.filter(|key| key.run == run) {
+            self.outcomes.record(
+                key,
+                crate::queries::CommandOutcome::Dropped {
+                    reason: reason.clone(),
+                },
+            );
+            self.delivery = None;
+        }
         self.push(TraceEvent::CommandDropped { run });
         self.commands_dropped = self.commands_dropped.saturating_add(1);
         self.latest_dropped = Some(DroppedCommand {
@@ -126,6 +139,25 @@ impl TraceRing {
             reason,
             total: self.commands_dropped,
         });
+    }
+
+    pub(crate) fn begin_delivery(&mut self, run: RunId, ticket: u64) {
+        self.delivery = Some(crate::queries::OutcomeKey {
+            run,
+            ticket: Some(ticket),
+        });
+    }
+
+    pub(crate) fn finish_delivery(&mut self, success: bool) {
+        use crate::queries::CommandOutcome;
+        if let Some(key) = self.delivery.take() {
+            let outcome = if success {
+                CommandOutcome::Applied
+            } else {
+                CommandOutcome::Unknown
+            };
+            self.outcomes.record(key, outcome);
+        }
     }
 
     pub(crate) fn take_dropped_command(&mut self) -> Option<DroppedCommand> {

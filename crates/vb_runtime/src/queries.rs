@@ -15,8 +15,9 @@ pub const SET_ASIDE_LIMIT: usize = 4096;
 /// Query state owned by one runtime instance.
 #[derive(Debug, Default)]
 pub struct RuntimeQueries {
-    pub outcomes: OutcomeTable,
+    pub(crate) ticket: Option<u64>,
     pub set_aside: SetAsideStore,
+    pub(crate) waiting: u64,
 }
 
 impl RuntimeQueries {
@@ -247,13 +248,14 @@ mod query_regressions {
     use super::*;
 
     #[test]
-    fn completing_a_ticket_does_not_evict_an_unrelated_ticket() {
+    fn completing_a_ticket_does_not_evict_an_unrelated_ticket()
+    -> Result<(), std::num::TryFromIntError> {
         let mut table = OutcomeTable::new();
         let key = |ticket| OutcomeKey {
             run: RunId::new(7),
             ticket: Some(ticket),
         };
-        for ticket in 0..OUTCOME_TABLE_LIMIT as u64 {
+        for ticket in 0..u64::try_from(OUTCOME_TABLE_LIMIT)? {
             table.record(key(ticket), CommandOutcome::Queued);
         }
         table.record(key(1), CommandOutcome::Applied);
@@ -262,6 +264,7 @@ mod query_regressions {
         table.record(key(u64::MAX), CommandOutcome::Queued);
         assert_eq!(table.lookup(key(0)), CommandOutcome::Unknown);
         assert_eq!(table.len(), OUTCOME_TABLE_LIMIT);
+        Ok(())
     }
 
     #[test]
@@ -272,7 +275,7 @@ mod query_regressions {
         }
         let (first, more) = store.page(RunId::new(0), 1);
         assert!(more);
-        assert_eq!(first[0].run, RunId::new(10));
+        assert_eq!(first.first().map(|entry| entry.run), Some(RunId::new(10)));
         let (rest, more) = store.page(RunId::new(11), 2);
         assert!(!more);
         assert_eq!(

@@ -93,6 +93,22 @@ impl IpcClient {
             .map_err(|source| IpcClientError::FrameError { source })
     }
 
+    /// Interpret a matching v1 BadRequest without altering legacy response handling.
+    pub fn recv_query_response(
+        &mut self,
+        command: IpcCommand,
+        correlation: u64,
+    ) -> Result<(crate::IpcFrameHeader, IpcResponse), IpcClientError> {
+        let (header, response) = self.recv_response(MaxPayloadBytes::DEFAULT)?;
+        if header.command == command
+            && header.correlation == correlation
+            && matches!(response, IpcResponse::BadRequest)
+        {
+            return Err(IpcClientError::QueryRefused { command });
+        }
+        Ok((header, response))
+    }
+
     pub fn recv_response(
         &mut self,
         max_payload: MaxPayloadBytes,
@@ -168,5 +184,68 @@ mod wire_properties {
                 prop_assert!(refused);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod query_compatibility {
+    use super::*;
+    use std::io::Read;
+    use std::os::unix::net::UnixStream;
+    use vb_core::RunId;
+
+    #[test]
+    fn old_v1_bad_request_is_a_clear_query_refusal() -> Result<(), Box<dyn std::error::Error>> {
+        let run_id = RunId::new(7);
+        for (command, payload, id, variant) in [
+            (
+                IpcCommand::ListSetAside,
+                IpcPayload::ListSetAside {
+                    from_run: run_id,
+                    limit: 5,
+                },
+                20,
+                16,
+            ),
+            (
+                IpcCommand::CommandOutcome,
+                IpcPayload::CommandOutcome { run_id, ticket: 5 },
+                21,
+                17,
+            ),
+            (
+                IpcCommand::ListEventsWithStats,
+                IpcPayload::ListEventsWithStats {
+                    run_id,
+                    from_sequence: 5,
+                },
+                22,
+                18,
+            ),
+        ] {
+            let (stream, mut old) = UnixStream::pair()?;
+            let mut client = IpcClient { stream };
+            client.send_command(command, 9, &payload)?;
+            client.stream.shutdown(std::net::Shutdown::Write)?;
+            let mut request = Vec::new();
+            old.read_to_end(&mut request)?;
+            assert_eq!(
+                request,
+                [
+                    84, 76, 66, 86, 1, 0, id, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0,
+                    variant, 7, 5
+                ]
+            );
+            // v1 echoes UnknownCommand(id) and correlation, with BadRequest tag 6.
+            old.write_all(&[
+                84, 76, 66, 86, 1, 0, id, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 6,
+            ])?;
+            drop(old);
+            let result = client.recv_query_response(command, 9);
+            assert!(
+                matches!(result, Err(IpcClientError::QueryRefused { command: refused }) if refused == command)
+            );
+        }
+        Ok(())
     }
 }
