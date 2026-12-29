@@ -204,7 +204,9 @@ mod tests {
             node_count: 5,
             checks: vec!["yaml_parse", "compilation"],
             warnings: vec!["note: old format".into()],
+            replay: ReplayVerification::NotPerformed,
         };
+        assert_eq!(ok.replay, ReplayVerification::NotPerformed);
         assert_eq!(ok.digest_hex, "abcdef");
         assert_eq!(ok.node_count, 5);
         assert_eq!(ok.checks.len(), 2);
@@ -218,10 +220,28 @@ mod tests {
             node_count: 0,
             checks: vec![],
             warnings: vec![],
+            replay: ReplayVerification::NotPerformed,
         };
+        assert_eq!(ok.replay, ReplayVerification::NotPerformed);
         assert!(ok.checks.is_empty());
         assert!(ok.warnings.is_empty());
         assert_eq!(ok.node_count, 0);
+    }
+
+    #[test]
+    fn full_verification_does_not_claim_replay() -> Result<(), String> {
+        let source = include_str!("../../../examples/minimal.yaml");
+        let mut diagnostics = Vec::new();
+        let ok = run_verification(
+            source,
+            source.as_bytes(),
+            VerifyProfile::Full,
+            &mut diagnostics,
+        )
+        .map_err(|error| format!("verification failed: {:?}", exit_code_for_error(&error)))?;
+        check_condition!(ok.checks.contains(&"boundedness_policy"));
+        check_assert_eq!(ok.replay, ReplayVerification::NotPerformed);
+        Ok(())
     }
 }
 
