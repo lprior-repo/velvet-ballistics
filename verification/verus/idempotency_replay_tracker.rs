@@ -193,6 +193,27 @@ fn reissued_after_failure(
     )
 }
 
+/// The two scalar acceptance paths together. An unchanged call sequence can
+/// only move backwards under an exhausted post-checkpoint reset. A retained
+/// higher attempt at that same sequence remains readable in older journals.
+fn scalar_reissue(
+    epoch: u16, offered: Schedule, last: u16, call: u64, executed: u64,
+) -> (accepted: bool)
+    ensures
+        accepted && offered.attempt < last ==> offered.attempt == 1,
+        accepted && offered.attempt < last ==> (
+            (offered.sequence > call && offered.sequence == executed)
+            || (epoch > 1 && epoch == offered.run_attempt && offered.sequence == call
+                && last == offered.capacity)),
+        last > 0 && offered.attempt == last ==> accepted,
+        epoch > 1 && epoch == offered.run_attempt && offered.sequence == call
+            && last == offered.capacity && last > 0 && offered.attempt == 1 ==> accepted,
+{
+    let new_call = offered.sequence > call && offered.sequence == executed;
+    invocation::attempt_follows(last, offered.attempt, new_call)
+        || invocation::scalar_reset(epoch, offered, last, call)
+}
+
 /// One step of a run, ticket by ticket, as the full replay judges it: the sequence number and
 /// the attempt of each. A ticket that no retry was selected for begins a call at its first
 /// attempt or goes on at the last one, and only a later sequence number can take the count back.

@@ -4,7 +4,8 @@
 use vstd::prelude::*;
 
 /// An action may be issued again under a new ticket only when its last
-/// invocation is over and a loop has gone round since. All four must hold.
+/// invocation is settled and a loop edge or a validated operator reset
+/// separates the calls. Neither path may skip dispatch or settlement.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (settled && continues && dispatches && crossed),
 ))]
@@ -57,7 +58,8 @@ pub(super) struct Schedule {
 
 /// The attempt of the next ticket of a step that no retry was selected for, behind a ticket that
 /// stood at `last`. A new call starts at the first attempt. In the journals of older releases
-/// it goes on at the attempt reached, and so does a call that an operator starts again.
+/// it can keep the attempt reached, including at an old operator redrive.
+/// The new same-sequence operator path is checked separately by `scalar_reset`.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (offered == (if last == 0 { 1 } else { last }) || (new_call && offered == 1)),
 ))]
