@@ -136,21 +136,24 @@ mod checkpoint_worker {
 }
 #[path = "crates/vb_runtime/src/runtime/checkpoint_worker/progress.rs"]
 mod progress {
+    fn high_water(left: u64, right: u64) -> u64 {
+        if left > right { left } else { right }
+    }
     impl Progress {
         fn interval_base(self) -> u64 {
-            self.saved.max(self.too_large)
+            high_water(self.saved, self.too_large)
         }
         fn oversized(&mut self, rows: u64) {
-            self.too_large = self.too_large.max(rows);
+            self.too_large = high_water(self.too_large, rows);
         }
         fn ready(self, rows: u64, every: u64) -> bool {
             rows > self.attempted && checkpoint_due::due(rows, self.interval_base(), every, true)
         }
         fn started(&mut self, rows: u64) {
-            self.attempted = self.attempted.max(rows);
+            self.attempted = high_water(self.attempted, rows);
         }
         fn published(&mut self, rows: u64) {
-            self.saved = self.saved.max(rows);
+            self.saved = high_water(self.saved, rows);
         }
     }
 }
