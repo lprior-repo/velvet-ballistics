@@ -1,3 +1,4 @@
+use super::super::provenance;
 use super::super::{decode_postcard_exact, resolve_slot_taint_or_fail};
 use super::ApplyOutcome;
 use crate::JournalEvent;
@@ -41,11 +42,7 @@ fn resolve_slot_written_taint(
         Err(vb_core::CoreError::SlotUninitialized { .. })
     );
     let taint = resolve_slot_taint_or_fail(frame, slot)?;
-    if uninitialized {
-        Ok(vb_core::Taint::Secret)
-    } else {
-        Ok(taint)
-    }
+    Ok(provenance::legacy_label(uninitialized, taint))
 }
 
 pub(super) fn apply_slot_written(
@@ -84,3 +81,6 @@ fn write_slot_with_replay_divergence(
             detail: "slot write out of bounds".to_owned(),
         })
 }
+
+#[cfg(test)]
+mod tests;

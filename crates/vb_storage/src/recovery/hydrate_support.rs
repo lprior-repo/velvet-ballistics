@@ -26,29 +26,8 @@ pub(crate) fn decode_postcard_exact<T: serde::de::DeserializeOwned>(
 
 use crate::recovery::types::{RecoveryError, RecoveryResult};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SlotTaintReadObservation {
-    Existing(vb_core::Taint),
-    Uninitialized,
-    Failed,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SlotTaintResolution {
-    Use(vb_core::Taint),
-    FailClosed,
-}
-
-#[must_use]
-pub(crate) const fn resolve_slot_taint_read(
-    observation: SlotTaintReadObservation,
-) -> SlotTaintResolution {
-    match observation {
-        SlotTaintReadObservation::Existing(taint) => SlotTaintResolution::Use(taint),
-        SlotTaintReadObservation::Uninitialized => SlotTaintResolution::Use(vb_core::Taint::Clean),
-        SlotTaintReadObservation::Failed => SlotTaintResolution::FailClosed,
-    }
-}
+mod provenance;
+use provenance::{SlotTaintReadObservation, SlotTaintResolution};
 
 fn observe_slot_taint_read(
     result: Result<vb_core::Taint, vb_core::CoreError>,
@@ -66,7 +45,7 @@ pub(crate) fn resolve_slot_taint_or_fail(
     frame: &vb_core::RunFrame,
     slot: vb_core::SlotIdx,
 ) -> RecoveryResult<vb_core::Taint> {
-    match resolve_slot_taint_read(observe_slot_taint_read(frame.read_taint(slot))) {
+    match provenance::resolve_slot_taint_read(observe_slot_taint_read(frame.read_taint(slot))) {
         SlotTaintResolution::Use(taint) => Ok(taint),
         SlotTaintResolution::FailClosed => Err(RecoveryError::SlotTaintReadFailed { slot }),
     }
