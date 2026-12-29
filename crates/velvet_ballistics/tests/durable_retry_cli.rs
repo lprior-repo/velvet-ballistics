@@ -397,6 +397,12 @@ fn retried_run_survives_the_command(run: RunId, tries: u16) -> Result<(), String
         let mut runtime = resume(path, run)?;
         let ticket = pending_ticket(&runtime, run)?;
         check_assert_eq!((ticket.run_attempt, ticket.attempt), (attempt, 1));
+        for next in 2..=tries {
+            fail_pending_action(&mut runtime, run, tries)?;
+            check_assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+            let ticket = pending_ticket(&runtime, run)?;
+            check_assert_eq!((ticket.run_attempt, ticket.attempt), (attempt, next));
+        }
         fail_pending_action(&mut runtime, run, tries)?;
         check_assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     }
