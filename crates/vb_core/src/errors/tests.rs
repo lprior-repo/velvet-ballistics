@@ -8,7 +8,7 @@ use crate::ids::{
 };
 
 #[test]
-fn core_error_diagnostic_codes_are_unique() {
+fn core_error_diagnostic_codes_are_unique() -> Result<(), String> {
     let codes = [
         CoreError::INVALID_PROGRAM_COUNTER_CODE,
         CoreError::MISSING_NEXT_STEP_CODE,
@@ -66,11 +66,12 @@ fn core_error_diagnostic_codes_are_unique() {
         CoreError::INVALID_SPAN_CODE,
     ];
     for (index, code) in codes.iter().enumerate() {
-        assert!(
-            !codes[..index].contains(code),
+        check_condition!(
+            !codes.iter().take(index).any(|previous| previous == code),
             "duplicate CoreError code: {code}"
         );
     }
+    Ok(())
 }
 
 #[test]

@@ -30,10 +30,7 @@ fn check_write(
     let result = frame.rearm(target);
     match (expected, result, frame.step_state(last)?) {
         ("F", Err(CoreError::StepStateOutOfBounds { step }), StepState::Failed)
-            if step == target =>
-        {
-            ()
-        }
+            if step == target => {}
         ("P", Ok(()), StepState::Pending) => (),
         other => return Err(format!("{row}: unexpected {other:?}").into()),
     }
