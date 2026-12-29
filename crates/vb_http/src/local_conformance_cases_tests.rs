@@ -1,11 +1,12 @@
 use super::*;
+use crate::fixture_error;
+use proptest::{prop_assert, prop_assert_eq, prop_assert_ne, test_runner::TestCaseResult};
 
 #[test]
-fn closed_public_runner_requires_all_cases_and_binds_source() -> Result<(), LocalConformanceFailure>
-{
-    let progress = crate::run_local_conformance()?;
-    assert_eq!(
-        progress.receipts,
+fn closed_public_runner_requires_all_cases_and_binds_source() -> TestCaseResult {
+    let progress = crate::run_local_conformance().map_err(fixture_error)?;
+    prop_assert_eq!(
+        progress.receipts.as_slice(),
         [
             "zero count",
             "positive count",
@@ -25,12 +26,12 @@ fn closed_public_runner_requires_all_cases_and_binds_source() -> Result<(), Loca
             "pre-header failure marker false"
         ]
     );
-    assert_eq!(progress.schema(), SCHEMA);
-    assert_eq!(
+    prop_assert_eq!(progress.schema(), SCHEMA);
+    prop_assert_eq!(
         *progress.source_fingerprint(),
-        independent_source_fingerprint().map_err(LocalConformanceFailure::from)?
+        independent_source_fingerprint().map_err(fixture_error)?
     );
-    assert_eq!(progress.case_receipts(), progress.receipts.as_slice());
+    prop_assert_eq!(progress.case_receipts(), progress.receipts.as_slice());
     Ok(())
 }
 
@@ -58,7 +59,7 @@ fn independent_source_fingerprint() -> Result<[u8; 32], CaseFailure> {
 }
 
 #[test]
-fn fingerprint_binds_schema_path_content_order_and_inventory() -> Result<(), CaseFailure> {
+fn fingerprint_binds_schema_path_content_order_and_inventory() -> TestCaseResult {
     let expected = [
         "actions.rs",
         "decode/error.rs",
@@ -90,27 +91,39 @@ fn fingerprint_binds_schema_path_content_order_and_inventory() -> Result<(), Cas
         "transport/origin_policy.rs",
         "local_conformance_cases_tests.rs",
     ];
-    assert_eq!(
+    prop_assert_eq!(
         SOURCE_FILES
             .iter()
             .map(|(name, _)| *name)
             .collect::<Vec<_>>(),
         expected
     );
-    assert!(SOURCE_FILES.iter().all(|(_, content)| !content.is_empty()));
-    assert_eq!(source_fingerprint()?, independent_source_fingerprint()?);
-    let base = fingerprint("schema", &[("path", b"content")])?;
-    assert_ne!(base, fingerprint("schema2", &[("path", b"content")])?);
-    assert_ne!(base, fingerprint("schema", &[("path2", b"content")])?);
-    assert_ne!(base, fingerprint("schema", &[("path", b"content2")])?);
-    assert_ne!(base, fingerprint("schema", &[])?);
-    assert_ne!(
-        fingerprint("schema", &[("a", b"bc")])?,
-        fingerprint("schema", &[("ab", b"c")])?
+    prop_assert!(SOURCE_FILES.iter().all(|(_, content)| !content.is_empty()));
+    prop_assert_eq!(
+        source_fingerprint().map_err(fixture_error)?,
+        independent_source_fingerprint().map_err(fixture_error)?
     );
-    assert_ne!(
-        fingerprint("schema", &[("a", b"x"), ("b", b"y")])?,
-        fingerprint("schema", &[("b", b"y"), ("a", b"x")])?
+    let base = fingerprint("schema", &[("path", b"content")]).map_err(fixture_error)?;
+    prop_assert_ne!(
+        base,
+        fingerprint("schema2", &[("path", b"content")]).map_err(fixture_error)?
+    );
+    prop_assert_ne!(
+        base,
+        fingerprint("schema", &[("path2", b"content")]).map_err(fixture_error)?
+    );
+    prop_assert_ne!(
+        base,
+        fingerprint("schema", &[("path", b"content2")]).map_err(fixture_error)?
+    );
+    prop_assert_ne!(base, fingerprint("schema", &[]).map_err(fixture_error)?);
+    prop_assert_ne!(
+        fingerprint("schema", &[("a", b"bc")]).map_err(fixture_error)?,
+        fingerprint("schema", &[("ab", b"c")]).map_err(fixture_error)?
+    );
+    prop_assert_ne!(
+        fingerprint("schema", &[("a", b"x"), ("b", b"y")]).map_err(fixture_error)?,
+        fingerprint("schema", &[("b", b"y"), ("a", b"x")]).map_err(fixture_error)?
     );
     Ok(())
 }
