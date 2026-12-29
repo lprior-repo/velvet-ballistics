@@ -252,14 +252,19 @@ pub(crate) fn execute(root: &Path, plan: &Plan) -> Result<Outcome, Failure> {
     let mut executed = 0usize;
     let mut exit = Some(0);
     for selector in &plan.selectors {
-        let status = run_selector(root, selector)?;
-        if !status.success() {
-            exit = status.code();
+        for test in selector.tests {
+            let status = run_test(root, selector, test)?;
+            if !status.success() {
+                exit = status.code();
+                break;
+            }
+            executed = executed
+                .checked_add(1)
+                .ok_or_else(|| Failure::Usage("test count overflow".to_owned()))?;
+        }
+        if exit != Some(0) {
             break;
         }
-        executed = executed
-            .checked_add(selector.tests.len())
-            .ok_or_else(|| Failure::Usage("selector count overflow".to_owned()))?;
     }
     let expected = plan
         .selectors
@@ -280,7 +285,11 @@ pub(crate) fn execute(root: &Path, plan: &Plan) -> Result<Outcome, Failure> {
     })
 }
 
-fn run_selector(root: &Path, selector: &Selector) -> Result<std::process::ExitStatus, Failure> {
+fn run_test(
+    root: &Path,
+    selector: &Selector,
+    test: &str,
+) -> Result<std::process::ExitStatus, Failure> {
     let mut process = Process::new("cargo");
     process.current_dir(root).args([
         "nextest",
@@ -295,11 +304,6 @@ fn run_selector(root: &Path, selector: &Selector) -> Result<std::process::ExitSt
     } else {
         process.arg("--lib");
     }
-    let tests = selector
-        .tests
-        .iter()
-        .map(|test| format!("test(={test})"))
-        .collect::<Vec<_>>()
-        .join(" | ");
-    Ok(process.args(["-E", tests.as_str()]).status()?)
+    let expression = format!("test(={test})");
+    Ok(process.args(["-E", expression.as_str()]).status()?)
 }
