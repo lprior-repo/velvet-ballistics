@@ -21,7 +21,10 @@ fn retry_identity_contract(
         accepted ==> attempt == authorized && offered.run == scheduled.run && offered.incarnation == scheduled.incarnation,
         accepted ==> offered.capacity == scheduled.capacity && offered.sequence == scheduled.sequence && offered.key == scheduled.key,
         accepted ==> offered.input == scheduled.input && offered.output == scheduled.output,
-        failed && !completed && same_abi && attempt == authorized && offered == scheduled ==> accepted,
+        accepted ==> offered.fence > scheduled.fence,
+        failed && !completed && same_abi && attempt == authorized
+            && offered.fence > scheduled.fence
+            && offered == (Identity { fence: offered.fence, ..scheduled }) ==> accepted,
 {
     production::accepts(failed, completed, attempt, authorized, offered, scheduled, same_abi)
 }

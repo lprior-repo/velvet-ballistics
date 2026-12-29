@@ -10,12 +10,15 @@ pub(super) struct Identity {
     pub(super) capacity: u16,
     pub(super) sequence: u64,
     pub(super) key: u128,
+    pub(super) fence: u64,
     pub(super) input: u16,
     pub(super) output: u16,
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
-    out == (failed && !completed && attempt == authorized && offered == scheduled && same_abi),
+    out == (failed && !completed && attempt == authorized && same_abi
+        && offered.fence > scheduled.fence
+        && offered == (Identity { fence: offered.fence, ..scheduled })),
 ))]
 pub(super) fn accepts(
     failed: bool,
@@ -34,6 +37,7 @@ pub(super) fn accepts(
         && offered.capacity == scheduled.capacity
         && offered.sequence == scheduled.sequence
         && offered.key == scheduled.key
+        && offered.fence > scheduled.fence
         && offered.input == scheduled.input
         && offered.output == scheduled.output
         && same_abi
