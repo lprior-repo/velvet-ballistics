@@ -1,0 +1,10 @@
+default|FALSE|quiet|quiet|quiet
+default|TRUE|quiet|quiet|quiet
+on|FALSE|selected|missing|refused
+on|TRUE|selected|selected|refused
+shadow|FALSE|match|missing|refused
+shadow|TRUE|match|match|refused
+tiny|FALSE|large|missing|refused
+tiny|TRUE|large|large|refused
+zeroOn|FALSE|quiet|quiet|quiet
+zeroOn|TRUE|quiet|quiet|quiet
