@@ -75,7 +75,7 @@ fn secret_frame_replays_tlc_rows() -> TestResult {
     let workflow = workflow()?;
     let mut shard = Shard::new(ShardConfig::default())?;
     let rows = include_str!("../../tests/fixtures/secret_frame.txt");
-    assert_eq!(rows.lines().count(), 32);
+    check_assert_eq!(rows.lines().count(), 32);
     for row in rows.lines() {
         let fields = row.split('|').collect::<Vec<_>>();
         let [availability, first, second, result, a, b] = fields[..] else {
@@ -105,19 +105,19 @@ fn secret_frame_replays_tlc_rows() -> TestResult {
             "Accepted" => Ok(()),
             _ => return Err(row.into()),
         };
-        assert_eq!(
+        check_assert_eq!(
             shard.initialize_secret_frame(&workflow, &mut frame),
             expected,
             "{row}"
         );
         for (slot, id, _, state) in slots {
             match binding(state, id)? {
-                Some(pair) => assert_eq!(
+                Some(pair) => check_assert_eq!(
                     (*frame.read_slot(slot)?, frame.read_taint(slot)?),
                     pair,
                     "{row}"
                 ),
-                None => assert!(
+                None => check_condition!(
                     matches!(
                         frame.read_slot(slot),
                         Err(CoreError::SlotUninitialized { .. })

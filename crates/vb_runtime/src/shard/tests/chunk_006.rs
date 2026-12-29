@@ -193,7 +193,7 @@ fn shard_command_equality_submit() -> Result<(), String> {
         workflow: wf,
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
-    assert_eq!(a, b);
+    check_assert_eq!(a, b);
     Ok(())
 }
 

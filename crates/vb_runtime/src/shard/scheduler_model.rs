@@ -39,16 +39,16 @@ fn parse(s: &str) -> Case<State> {
         processed: number()?,
         draining: flag(number()?)?,
     };
-    assert!(fields.next().is_none());
-    assert!(state.accepted <= ACCEPT_LIMIT);
+    check_condition!(fields.next().is_none());
+    check_condition!(state.accepted <= ACCEPT_LIMIT);
     let mut total = usize::from(state.processed);
     for (q, stopped) in state.queues.into_iter().zip(state.stopped) {
-        assert!(commands(q).all(|c| (1..=3).contains(&c)));
+        check_condition!(commands(q).all(|c| (1..=3).contains(&c)));
         let count = commands(q).count();
-        assert!(count + usize::from(stopped) <= CAPACITY);
+        check_condition!(count + usize::from(stopped) <= CAPACITY);
         total += count;
     }
-    assert_eq!(total, usize::from(state.accepted));
+    check_assert_eq!(total, usize::from(state.accepted));
     Ok(state)
 }
 
@@ -96,18 +96,18 @@ fn seed(shard: &mut Shard, i: usize, state: State) -> Case {
         shard.enqueue(command(i, code))?;
     }
     if state.stopped[i] {
-        assert!(!shard.tick()?);
+        check_condition!(!shard.tick()?);
     }
     Ok(())
 }
 
 fn check(shard: &mut Shard, i: usize, state: State, consumed: u8) -> Case {
-    assert_eq!(shard.is_shutting_down(), state.stopped[i], "{state:?}");
-    assert_eq!(shard.take_inspect_response(), response(i, consumed));
+    check_assert_eq!(shard.is_shutting_down(), state.stopped[i], "{state:?}");
+    check_assert_eq!(shard.take_inspect_response(), response(i, consumed));
     let queue = state.queues[i];
-    assert_eq!(shard.command_queue_len(), commands(queue).count());
+    check_assert_eq!(shard.command_queue_len(), commands(queue).count());
     for code in 1..=2 {
-        assert_eq!(
+        check_assert_eq!(
             usize::try_from(shard.command_queue_pending_for(run(i, code)))?,
             commands(queue).filter(|c| *c == code).count()
         );
@@ -118,7 +118,7 @@ fn check(shard: &mut Shard, i: usize, state: State, consumed: u8) -> Case {
                 run: id,
                 correlation,
             }) if code < 3 => {
-                assert_eq!((id, correlation), (run(i, code), u64::from(code)));
+                check_assert_eq!((id, correlation), (run(i, code), u64::from(code)));
             }
             Some(ShardCommand::Shutdown) if code == 3 => (),
             other => {
@@ -126,7 +126,7 @@ fn check(shard: &mut Shard, i: usize, state: State, consumed: u8) -> Case {
             }
         }
     }
-    assert!(shard.command_queue.pop().is_none());
+    check_condition!(shard.command_queue.pop().is_none());
     Ok(())
 }
 
@@ -156,7 +156,7 @@ fn graph() -> Case<(BTreeSet<State>, Graph)> {
         let fields = line.split('|').collect::<Vec<_>>();
         let (before, input, after, consumed) = match fields.as_slice() {
             ["S", state] => {
-                assert!(states.insert(parse(state)?));
+                check_condition!(states.insert(parse(state)?));
                 continue;
             }
             ["R", kind, s, src] => {
@@ -181,7 +181,7 @@ fn graph() -> Case<(BTreeSet<State>, Graph)> {
             }
             _ => return Err(line.into()),
         };
-        assert!(
+        check_condition!(
             edges.insert((before, input), (after, consumed)).is_none(),
             "{line}"
         );
@@ -190,7 +190,7 @@ fn graph() -> Case<(BTreeSet<State>, Graph)> {
 }
 
 fn graceful(before: State, mut state: State, edges: &Graph) -> Case {
-    assert_eq!(
+    check_assert_eq!(
         state,
         State {
             draining: true,
@@ -210,22 +210,22 @@ fn graceful(before: State, mut state: State, edges: &Graph) -> Case {
     }
     for i in 0..2 {
         for code in 1..=2 {
-            assert_eq!(runtime.shard_index(run(i, code)), i);
+            check_assert_eq!(runtime.shard_index(run(i, code)), i);
         }
     }
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(
+    check_assert_eq!(
         report.commands_drained(),
         usize::from(state.processed - before.processed)
     );
-    assert_eq!(state.stopped, [true, true]);
+    check_assert_eq!(state.stopped, [true, true]);
     let remaining = report.remaining();
-    assert_eq!(remaining.shards().len(), 2);
-    assert_eq!(
+    check_assert_eq!(remaining.shards().len(), 2);
+    check_assert_eq!(
         remaining.command_queue_depth(),
         usize::from(state.accepted - state.processed)
     );
-    assert_eq!(
+    check_assert_eq!(
         (
             remaining.active_run_count(),
             remaining.pending_timer_count(),
@@ -237,11 +237,11 @@ fn graceful(before: State, mut state: State, edges: &Graph) -> Case {
     );
     for (i, shard) in runtime.shards.iter_mut().enumerate() {
         let snapshot = &remaining.shards()[i];
-        assert_eq!(
+        check_assert_eq!(
             snapshot.command_queue_depth(),
             commands(state.queues[i]).count()
         );
-        assert_eq!(
+        check_assert_eq!(
             (
                 snapshot.active_run_count(),
                 snapshot.pending_timer_count(),
@@ -279,13 +279,13 @@ fn runtime_round(before: State, edges: &Graph, observed: bool) -> Case {
         let outcome = runtime
             .tick_all_observed(&mut slots)
             .map_err(|e| format!("{e:?}"))?;
-        assert_eq!(outcome.observation, Ok(()));
-        assert_eq!(slots, empty);
+        check_assert_eq!(outcome.observation, Ok(()));
+        check_assert_eq!(slots, empty);
         outcome.execution?
     } else {
         runtime.tick_all()?
     };
-    assert_eq!(alive, !after.stopped.contains(&true), "{before:?}");
+    check_assert_eq!(alive, !after.stopped.contains(&true), "{before:?}");
     for (i, shard) in runtime.shards.iter_mut().enumerate() {
         check(shard, i, after, consumed[i])?;
     }
@@ -298,7 +298,7 @@ fn shutdown_directive(before: State, after: State, target: usize, consumed: u8) 
     for (i, shard) in runtime.shards.iter_mut().enumerate() {
         seed(shard, i, before)?;
     }
-    assert!(!runtime.tick_shard(u32::try_from(target)?, super::ShardDirective::Shutdown)?);
+    check_condition!(!runtime.tick_shard(u32::try_from(target)?, super::ShardDirective::Shutdown)?);
     for (i, shard) in runtime.shards.iter_mut().enumerate() {
         check(shard, i, after, if i == target { consumed } else { 0 })?;
     }
@@ -325,15 +325,15 @@ fn replay(before: State, input: Input, edges: &Graph) -> Case<State> {
             i
         }
         Input::Tick(i, code) => {
-            assert_eq!(shards[i].tick()?, code != 3);
+            check_assert_eq!(shards[i].tick()?, code != 3);
             expected.processed += 1;
             i
         }
         Input::Quiesce(i) => {
             shutdown_directive(before, after, i, consumed)?;
             let count = shards[i].quiesce_for_shutdown()?.commands;
-            assert_eq!(count, commands(consumed).count());
-            assert!(
+            check_assert_eq!(count, commands(consumed).count());
+            check_condition!(
                 commands(before.queues[i])
                     .take(count)
                     .eq(commands(consumed))
@@ -348,7 +348,7 @@ fn replay(before: State, input: Input, edges: &Graph) -> Case<State> {
                 RuntimeError::QueueFull
             };
             for code in 1..=3 {
-                assert_eq!(
+                check_assert_eq!(
                     shards[i].enqueue(command(i, code)).as_ref().err(),
                     Some(&error)
                 );
@@ -359,7 +359,7 @@ fn replay(before: State, input: Input, edges: &Graph) -> Case<State> {
     };
     expected.queues[target] = after.queues[target];
     expected.stopped[target] = after.stopped[target];
-    assert_eq!(after, expected);
+    check_assert_eq!(after, expected);
     for (i, shard) in shards.iter_mut().enumerate() {
         check(shard, i, after, if target == i { consumed } else { 0 })?;
     }
@@ -412,8 +412,8 @@ fn scheduler_model_replays_tlc_queues() -> Case {
             }
         }
     }
-    assert_eq!(count, edges.len());
-    assert_eq!(seen, states);
-    assert_eq!(states.len(), 1585);
+    check_assert_eq!(count, edges.len());
+    check_assert_eq!(seen, states);
+    check_assert_eq!(states.len(), 1585);
     Ok(())
 }

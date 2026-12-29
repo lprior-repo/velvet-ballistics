@@ -13,7 +13,7 @@ fn shard_command_submit_inequality_different_run_id() -> Result<(), String> {
         workflow: wf,
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
-    assert_ne!(a, b);
+    check_assert_ne!(a, b);
     Ok(())
 }
 
@@ -36,7 +36,7 @@ fn shard_command_submit_with_inputs_equality() -> Result<(), String> {
         inputs,
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
-    assert_eq!(a, b);
+    check_assert_eq!(a, b);
     Ok(())
 }
 
@@ -57,7 +57,7 @@ fn shard_command_submit_with_inputs_inequality_different_inputs() -> Result<(), 
         inputs: Box::from([(SlotIdx::new(0), vb_core::value::SlotValue::I64(2))]),
         caps: test_fixtures::contract_capability_for(ActionId::new(0)),
     };
-    assert_ne!(a, b);
+    check_assert_ne!(a, b);
     Ok(())
 }
 

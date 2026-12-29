@@ -37,12 +37,12 @@ fn replay(row: [u16; 9]) -> Result {
     let run = RunId::new(id.into());
     let result = shard.reserve_journal_attempt_slot(run);
     check(&shard, [a, b, c]);
-    assert!(accepted <= 1);
+    check_condition!(accepted <= 1);
     if accepted == 1 {
         result?;
         shard.publish_journal_attempt(run, NonZeroU16::try_from(n)?);
     } else {
-        assert!(matches!(
+        check_condition!(matches!(
             result,
             Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 2 })
         ));
@@ -61,9 +61,9 @@ fn journal_attempt_slot_edges() -> Result {
             .collect::<std::result::Result<Vec<u16>, _>>()?;
         let row: [u16; 9] = fields.try_into().map_err(|_| "bad edge")?;
         let [a, b, c, id, n, ..] = row;
-        assert!(seen.insert((a, b, c, id, n)));
+        check_condition!(seen.insert((a, b, c, id, n)));
         replay(row)?;
     }
-    assert_eq!(seen.len(), 19 * 3 * 3);
+    check_assert_eq!(seen.len(), 19 * 3 * 3);
     Ok(())
 }

@@ -210,7 +210,7 @@ fn run_state_equality() -> Result<(), String> {
         journal_bytes_written: 0,
         action_contracts: Box::new([]),
     };
-    assert_eq!(state, state2);
+    check_assert_eq!(state, state2);
     Ok(())
 }
 
