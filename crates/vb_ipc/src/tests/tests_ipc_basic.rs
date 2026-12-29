@@ -29,14 +29,12 @@ fn bounded_queue_applies_backpressure() -> Result<(), String> {
         Bytes::from_static(b"{}"),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame, "test frame should fit default payload bound");
-    let Ok(frame) = frame else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let frame =
+        frame.map_err(|error| format!("test frame should fit default payload bound: {error:?}"))?;
 
-    assert_eq!(queue.try_submit(frame.clone()), Ok(()));
-    assert_eq!(queue.try_submit(frame), Err(IpcError::Full));
-    assert_eq!(queue.len(), 1);
+    check_assert_eq!(queue.try_submit(frame.clone()), Ok(()));
+    check_assert_eq!(queue.try_submit(frame), Err(IpcError::Full));
+    check_assert_eq!(queue.len(), 1);
     Ok(())
 }
 
@@ -90,26 +88,21 @@ fn command_ids_cover_required_surface() {
 fn header_roundtrips_little_endian_fields() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::CompleteAction, 0, 42, 3);
     let encoded = header.encode();
-    assert_ok!(encoded, "header should encode to fixed width");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded =
+        encoded.map_err(|error| format!("header should encode to fixed width: {error:?}"))?;
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
-    assert_eq!(decoded, Ok(header));
+    check_assert_eq!(decoded, Ok(header));
     Ok(())
 }
 
 #[test]
 fn decoder_rejects_bad_magic_before_payload_use() -> Result<(), String> {
     let encoded = header_bytes(0, IPC_VERSION, IpcCommand::Health.as_u16(), 0, 0, 1, 0);
-    assert_ok!(encoded, "test header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("test header should encode: {error:?}"))?;
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(decoded, Err(IpcError::InvalidMagic { actual: 0 }));
+    check_assert_eq!(decoded, Err(IpcError::InvalidMagic { actual: 0 }));
     Ok(())
 }
 
@@ -151,13 +144,10 @@ fn decoder_rejects_non_zero_reserved_field() -> Result<(), String> {
         1,
         0,
     );
-    assert_ok!(encoded, "test header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("test header should encode: {error:?}"))?;
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(decoded, Err(IpcError::ReservedNonZero { actual: 9 }));
+    check_assert_eq!(decoded, Err(IpcError::ReservedNonZero { actual: 9 }));
     Ok(())
 }
 
@@ -165,10 +155,8 @@ fn decoder_rejects_non_zero_reserved_field() -> Result<(), String> {
 fn frame_decode_requires_payload_length_match() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4);
     let encoded = header.encode();
-    assert_ok!(encoded, "header should encode to fixed width");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded =
+        encoded.map_err(|error| format!("header should encode to fixed width: {error:?}"))?;
 
     let decoded = decode_frame(
         &encoded,
@@ -176,7 +164,7 @@ fn frame_decode_requires_payload_length_match() -> Result<(), String> {
         MaxPayloadBytes::DEFAULT,
     );
 
-    assert_eq!(
+    check_assert_eq!(
         decoded,
         Err(IpcError::PayloadLengthMismatch {
             header: 4,
@@ -195,12 +183,10 @@ fn postcard_payload_roundtrips_as_typed_command() -> Result<(), String> {
     });
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode under default bound");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded =
+        encoded.map_err(|error| format!("payload should encode under default bound: {error:?}"))?;
 
-    assert_eq!(decode_payload(&encoded), Ok(payload));
+    check_assert_eq!(decode_payload(&encoded), Ok(payload));
     Ok(())
 }
 
@@ -213,13 +199,10 @@ fn from_u16_rejects_zero_command() {
 #[test]
 fn unsupported_version_rejects_when_version_is_two() -> Result<(), String> {
     let encoded = header_bytes(IPC_MAGIC, 2, IpcCommand::Health.as_u16(), 0, 0, 1, 0);
-    assert_ok!(encoded, "test header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("test header should encode: {error:?}"))?;
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(decoded, Err(IpcError::UnsupportedVersion { actual: 2 }));
+    check_assert_eq!(decoded, Err(IpcError::UnsupportedVersion { actual: 2 }));
     Ok(())
 }
 
@@ -243,12 +226,10 @@ fn memory_ingress_is_empty_after_construction() {
 fn bounded_payload_bytes_returns_inner_slice() -> Result<(), String> {
     let data = Bytes::from_static(b"hello");
     let bounded = BoundedPayload::new(data.clone(), MaxPayloadBytes::DEFAULT);
-    assert_ok!(bounded, "payload should fit default bound");
-    let Ok(bounded) = bounded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let bounded =
+        bounded.map_err(|error| format!("payload should fit default bound: {error:?}"))?;
 
-    assert_eq!(bounded.bytes(), &data);
+    check_assert_eq!(bounded.bytes(), &data);
     Ok(())
 }
 
@@ -258,14 +239,11 @@ fn ingress_frame_accessors_return_correct_values() -> Result<(), String> {
     let workflow = WorkflowDigest::from_bytes([0xAB; 32]);
     let data = Bytes::from_static(b"payload");
     let frame = IngressFrame::new(run_id, workflow, data, MaxPayloadBytes::DEFAULT);
-    assert_ok!(frame, "frame should construct");
-    let Ok(frame) = frame else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let frame = frame.map_err(|error| format!("frame should construct: {error:?}"))?;
 
-    assert_eq!(frame.run_id(), run_id);
-    assert_eq!(frame.workflow(), workflow);
-    assert_eq!(frame.payload().bytes().as_ref(), b"payload");
+    check_assert_eq!(frame.run_id(), run_id);
+    check_assert_eq!(frame.workflow(), workflow);
+    check_assert_eq!(frame.payload().bytes().as_ref(), b"payload");
     Ok(())
 }
 
@@ -338,12 +316,9 @@ fn ingress_frame_rejects_payload_exceeding_max() {
 fn decode_payload_returns_decode_failed_on_garbage() -> Result<(), String> {
     let garbage = Bytes::from_static(b"\xff\xff\xff\xff");
     let bounded = BoundedPayload::new(garbage, MaxPayloadBytes::DEFAULT);
-    assert_ok!(bounded, "garbage should fit in bound");
-    let Ok(bounded) = bounded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let bounded = bounded.map_err(|error| format!("garbage should fit in bound: {error:?}"))?;
 
-    assert_eq!(decode_payload(&bounded), Err(IpcError::PayloadDecodeFailed));
+    check_assert_eq!(decode_payload(&bounded), Err(IpcError::PayloadDecodeFailed));
     Ok(())
 }
 
@@ -352,12 +327,9 @@ fn encode_header_always_produces_fixed_width() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Shutdown, 0xFFFF, 0xDEAD_BEEF_CAFE, 1024);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
-    assert_eq!(encoded.len(), IPC_HEADER_LEN);
+    check_assert_eq!(encoded.len(), IPC_HEADER_LEN);
     Ok(())
 }
 
@@ -366,13 +338,10 @@ fn encode_header_produces_correct_magic_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
     let magic_bytes = encoded.get(..4);
-    assert_eq!(magic_bytes, Some(IPC_MAGIC.to_le_bytes().as_slice()));
+    check_assert_eq!(magic_bytes, Some(IPC_MAGIC.to_le_bytes().as_slice()));
     Ok(())
 }
 
@@ -381,13 +350,10 @@ fn encode_header_produces_correct_version_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
     let version_bytes = encoded.get(4..6);
-    assert_eq!(version_bytes, Some(IPC_VERSION.to_le_bytes().as_slice()));
+    check_assert_eq!(version_bytes, Some(IPC_VERSION.to_le_bytes().as_slice()));
     Ok(())
 }
 
@@ -396,13 +362,10 @@ fn encode_header_produces_correct_command_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::CancelRun, 0, 1, 0);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
     let command_bytes = encoded.get(6..8);
-    assert_eq!(command_bytes, Some(3u16.to_le_bytes().as_slice()));
+    check_assert_eq!(command_bytes, Some(3u16.to_le_bytes().as_slice()));
     Ok(())
 }
 
@@ -411,13 +374,10 @@ fn encode_header_produces_correct_flags_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0x1234, 1, 0);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
     let flags_bytes = encoded.get(8..10);
-    assert_eq!(flags_bytes, Some(0x1234u16.to_le_bytes().as_slice()));
+    check_assert_eq!(flags_bytes, Some(0x1234u16.to_le_bytes().as_slice()));
     Ok(())
 }
 
@@ -426,13 +386,10 @@ fn encode_header_produces_zero_reserved_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 0);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
     let reserved_bytes = encoded.get(10..12);
-    assert_eq!(reserved_bytes, Some(0u16.to_le_bytes().as_slice()));
+    check_assert_eq!(reserved_bytes, Some(0u16.to_le_bytes().as_slice()));
     Ok(())
 }
 
@@ -442,13 +399,10 @@ fn encode_header_produces_correct_correlation_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, correlation, 0);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
     let corr_bytes = encoded.get(12..20);
-    assert_eq!(corr_bytes, Some(correlation.to_le_bytes().as_slice()));
+    check_assert_eq!(corr_bytes, Some(correlation.to_le_bytes().as_slice()));
     Ok(())
 }
 
@@ -457,13 +411,10 @@ fn encode_header_produces_correct_payload_len_bytes() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 4096);
 
     let encoded = header.encode();
-    assert_ok!(encoded, "header encode should succeed");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header encode should succeed: {error:?}"))?;
 
     let plen_bytes = encoded.get(20..24);
-    assert_eq!(plen_bytes, Some(4096u32.to_le_bytes().as_slice()));
+    check_assert_eq!(plen_bytes, Some(4096u32.to_le_bytes().as_slice()));
     Ok(())
 }
 
@@ -471,21 +422,15 @@ fn encode_header_produces_correct_payload_len_bytes() -> Result<(), String> {
 fn frame_decode_succeeds_when_payload_length_matches() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 3);
     let encoded = header.encode();
-    assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header should encode: {error:?}"))?;
     let payload = Bytes::from_static(b"abc");
 
     let result = decode_frame(&encoded, payload, MaxPayloadBytes::DEFAULT);
 
-    assert_ok!(result, "frame should decode");
-    let Ok(frame) = result else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(frame.header().command, IpcCommand::Health);
-    assert_eq!(frame.header().payload_len, 3);
-    assert_eq!(frame.payload().bytes().as_ref(), b"abc");
+    let frame = result.map_err(|error| format!("frame should decode: {error:?}"))?;
+    check_assert_eq!(frame.header().command, IpcCommand::Health);
+    check_assert_eq!(frame.header().payload_len, 3);
+    check_assert_eq!(frame.payload().bytes().as_ref(), b"abc");
     Ok(())
 }
 
@@ -501,11 +446,9 @@ fn memory_ingress_len_reflects_queue_depth() -> Result<(), String> {
         Bytes::new(),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame_zero, "frame zero should construct");
-    let Ok(frame_zero) = frame_zero else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(queue.try_submit(frame_zero), Ok(()));
+    let frame_zero =
+        frame_zero.map_err(|error| format!("frame zero should construct: {error:?}"))?;
+    check_assert_eq!(queue.try_submit(frame_zero), Ok(()));
 
     let frame_one = IngressFrame::new(
         RunId::new(1),
@@ -513,11 +456,8 @@ fn memory_ingress_len_reflects_queue_depth() -> Result<(), String> {
         Bytes::new(),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame_one, "frame one should construct");
-    let Ok(frame_one) = frame_one else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(queue.try_submit(frame_one), Ok(()));
+    let frame_one = frame_one.map_err(|error| format!("frame one should construct: {error:?}"))?;
+    check_assert_eq!(queue.try_submit(frame_one), Ok(()));
 
     let frame_two = IngressFrame::new(
         RunId::new(2),
@@ -525,14 +465,11 @@ fn memory_ingress_len_reflects_queue_depth() -> Result<(), String> {
         Bytes::new(),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame_two, "frame two should construct");
-    let Ok(frame_two) = frame_two else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(queue.try_submit(frame_two), Ok(()));
+    let frame_two = frame_two.map_err(|error| format!("frame two should construct: {error:?}"))?;
+    check_assert_eq!(queue.try_submit(frame_two), Ok(()));
 
-    assert_eq!(queue.len(), 3);
-    assert!(!queue.is_empty());
+    check_assert_eq!(queue.len(), 3);
+    check_condition!(!queue.is_empty());
     Ok(())
 }
 
@@ -553,30 +490,22 @@ fn memory_ingress_try_recv_returns_frames_in_fifo_order() -> Result<(), String> 
         Bytes::new(),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame1, "first frame should construct");
-    assert_ok!(frame2, "second frame should construct");
-    let Ok(frame1) = frame1 else {
-        return Err("the test could not be set up".to_owned());
-    };
-    let Ok(frame2) = frame2 else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(queue.try_submit(frame1), Ok(()));
-    assert_eq!(queue.try_submit(frame2), Ok(()));
+    let frame1 = frame1.map_err(|error| format!("first frame should construct: {error:?}"))?;
+    let frame2 = frame2.map_err(|error| format!("second frame should construct: {error:?}"))?;
+    check_assert_eq!(queue.try_submit(frame1), Ok(()));
+    check_assert_eq!(queue.try_submit(frame2), Ok(()));
 
     let recv1 = queue.try_recv();
     let recv2 = queue.try_recv();
 
-    assert_ok!(recv1, "first recv should succeed");
-    assert_ok!(recv2, "second recv should succeed");
-    let Ok(Some(f1)) = recv1 else {
-        return Err("the test could not be set up".to_owned());
-    };
-    let Ok(Some(f2)) = recv2 else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(f1.run_id(), RunId::new(1));
-    assert_eq!(f2.run_id(), RunId::new(2));
+    let f1 = recv1
+        .map_err(|error| format!("first recv should succeed: {error:?}"))?
+        .ok_or("first recv should succeed: missing frame")?;
+    let f2 = recv2
+        .map_err(|error| format!("second recv should succeed: {error:?}"))?
+        .ok_or("second recv should succeed: missing frame")?;
+    check_assert_eq!(f1.run_id(), RunId::new(1));
+    check_assert_eq!(f2.run_id(), RunId::new(2));
     Ok(())
 }
 
@@ -591,17 +520,16 @@ fn memory_ingress_is_empty_after_draining_all_frames() -> Result<(), String> {
         Bytes::new(),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame, "frame should construct");
-    let Ok(frame) = frame else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(queue.try_submit(frame), Ok(()));
+    let frame = frame.map_err(|error| format!("frame should construct: {error:?}"))?;
+    check_assert_eq!(queue.try_submit(frame), Ok(()));
 
-    let drained = queue.try_recv();
-    assert_ok!(drained, "queued frame should drain");
+    let drained = queue
+        .try_recv()
+        .map_err(|error| format!("queued frame should drain: {error:?}"))?;
+    check_condition!(drained.is_some(), "queued frame should drain");
 
-    assert!(queue.is_empty());
-    assert_eq!(queue.len(), 0);
+    check_condition!(queue.is_empty());
+    check_assert_eq!(queue.len(), 0);
     Ok(())
 }
 
@@ -612,13 +540,10 @@ fn payload_roundtrip_preserves_cancel_run_variant() -> Result<(), String> {
     };
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -630,13 +555,10 @@ fn payload_roundtrip_preserves_list_events_variant() -> Result<(), String> {
     };
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -650,13 +572,10 @@ fn payload_roundtrip_preserves_answer_ask_variant() -> Result<(), String> {
     };
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -669,13 +588,10 @@ fn payload_roundtrip_preserves_complete_action_variant() -> Result<(), String> {
     };
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -688,13 +604,10 @@ fn payload_roundtrip_preserves_fail_action_variant() -> Result<(), String> {
     };
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -706,13 +619,10 @@ fn payload_roundtrip_preserves_drain_trace_variant() -> Result<(), String> {
     };
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -721,13 +631,10 @@ fn payload_roundtrip_preserves_health_variant() -> Result<(), String> {
     let payload = IpcPayload::Health;
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -736,13 +643,10 @@ fn payload_roundtrip_preserves_shutdown_variant() -> Result<(), String> {
     let payload = IpcPayload::Shutdown;
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -753,13 +657,10 @@ fn payload_roundtrip_preserves_inspect_run_variant() -> Result<(), String> {
     };
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
@@ -772,41 +673,32 @@ fn payload_roundtrip_preserves_submit_run_inline_variant() -> Result<(), String>
     });
 
     let encoded = encode_payload(&payload, MaxPayloadBytes::DEFAULT);
-    assert_ok!(encoded, "payload should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("payload should encode: {error:?}"))?;
     let decoded = decode_payload(&encoded);
 
-    assert_eq!(decoded, Ok(payload));
+    check_assert_eq!(decoded, Ok(payload));
     Ok(())
 }
 
 #[test]
 fn header_decode_rejects_unsupported_version_zero() -> Result<(), String> {
     let encoded = header_bytes(IPC_MAGIC, 0, IpcCommand::Health.as_u16(), 0, 0, 1, 0);
-    assert_ok!(encoded, "test header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("test header should encode: {error:?}"))?;
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(decoded, Err(IpcError::UnsupportedVersion { actual: 0 }));
+    check_assert_eq!(decoded, Err(IpcError::UnsupportedVersion { actual: 0 }));
     Ok(())
 }
 
 #[test]
 fn header_decode_accepts_unknown_command_id() -> Result<(), String> {
     let encoded = header_bytes(IPC_MAGIC, IPC_VERSION, 200, 0, 0, 1, 0);
-    assert_ok!(encoded, "test header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("test header should encode: {error:?}"))?;
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_eq!(
+    check_assert_eq!(
         decoded,
         Ok(IpcFrameHeader::new(
             IpcCommand::UnknownCommand(200),
@@ -874,12 +766,9 @@ fn bounded_payload_rejects_one_over_max() {
 fn bounded_payload_bytes_returns_correct_length() -> Result<(), String> {
     let data = Bytes::from(vec![0u8; 7]);
     let bounded = BoundedPayload::new(data, MaxPayloadBytes::DEFAULT);
-    assert_ok!(bounded, "should create bounded payload");
-    let Ok(bounded) = bounded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let bounded = bounded.map_err(|error| format!("should create bounded payload: {error:?}"))?;
 
-    assert_eq!(bounded.bytes().len(), 7);
+    check_assert_eq!(bounded.bytes().len(), 7);
     Ok(())
 }
 
@@ -943,18 +832,12 @@ fn ut_header_reserved_field_is_zero() -> proptest::test_runner::TestCaseResult {
 fn header_encode_decode_roundtrip_preserves_flags() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::SubmitRun, 0x00CD, 999, 10);
     let encoded = header.encode();
-    assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header should encode: {error:?}"))?;
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_ok!(decoded, "header should decode");
-    let Ok(decoded) = decoded else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(decoded.flags, 0x00CD);
+    let decoded = decoded.map_err(|error| format!("header should decode: {error:?}"))?;
+    check_assert_eq!(decoded.flags, 0x00CD);
     Ok(())
 }
 
@@ -962,18 +845,12 @@ fn header_encode_decode_roundtrip_preserves_flags() -> Result<(), String> {
 fn header_encode_decode_roundtrip_preserves_payload_len() -> Result<(), String> {
     let header = IpcFrameHeader::new(IpcCommand::Health, 0, 1, 256);
     let encoded = header.encode();
-    assert_ok!(encoded, "header should encode");
-    let Ok(encoded) = encoded else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let encoded = encoded.map_err(|error| format!("header should encode: {error:?}"))?;
 
     let decoded = IpcFrameHeader::decode(&encoded, MaxPayloadBytes::DEFAULT);
 
-    assert_ok!(decoded, "header should decode");
-    let Ok(decoded) = decoded else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(decoded.payload_len, 256);
+    let decoded = decoded.map_err(|error| format!("header should decode: {error:?}"))?;
+    check_assert_eq!(decoded.payload_len, 256);
     Ok(())
 }
 
@@ -1004,19 +881,15 @@ fn memory_ingress_submit_and_recv_single_frame() -> Result<(), String> {
         Bytes::from_static(b"data"),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame, "frame should construct");
-    let Ok(frame) = frame else {
-        return Err("the test could not be set up".to_owned());
-    };
+    let frame = frame.map_err(|error| format!("frame should construct: {error:?}"))?;
 
-    assert_eq!(queue.try_submit(frame), Ok(()));
+    check_assert_eq!(queue.try_submit(frame), Ok(()));
     let recv = queue.try_recv();
 
-    assert_ok!(recv, "recv should succeed");
-    let Ok(Some(f)) = recv else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(f.run_id(), RunId::new(42));
+    let f = recv
+        .map_err(|error| format!("recv should succeed: {error:?}"))?
+        .ok_or("recv should succeed: missing frame")?;
+    check_assert_eq!(f.run_id(), RunId::new(42));
     Ok(())
 }
 
@@ -1031,12 +904,9 @@ fn try_submit_returns_full_when_at_capacity() -> Result<(), String> {
         Bytes::new(),
         MaxPayloadBytes::DEFAULT,
     );
-    assert_ok!(frame, "frame should construct");
-    let Ok(frame) = frame else {
-        return Err("the test could not be set up".to_owned());
-    };
-    assert_eq!(queue.try_submit(frame.clone()), Ok(()));
+    let frame = frame.map_err(|error| format!("frame should construct: {error:?}"))?;
+    check_assert_eq!(queue.try_submit(frame.clone()), Ok(()));
 
-    assert_eq!(queue.try_submit(frame), Err(IpcError::Full));
+    check_assert_eq!(queue.try_submit(frame), Err(IpcError::Full));
     Ok(())
 }
