@@ -84,3 +84,57 @@ fn failed_retry_replays_tlc_rows() -> crate::RuntimeResult<()> {
     );
     Ok(())
 }
+
+#[test]
+fn older_restore_changes_authority_without_lowering_the_next_fence() -> crate::RuntimeResult<()> {
+    let mut tokens = FencingTokens::new();
+    tokens.restore(RUN, 10);
+    tokens.restore(RUN, 0);
+    assert!(tokens.accepts(RUN, 10));
+    tokens.restore(RUN, 7);
+    assert!(!tokens.accepts(RUN, 10));
+    assert!(tokens.accepts(RUN, 7));
+    tokens.remove(RUN);
+    let next = tokens.prepare_mint(RUN)?;
+    assert_eq!(next, 11);
+    tokens.restore(RUN, next);
+    assert!(tokens.accepts(RUN, 11));
+    Ok(())
+}
+
+#[test]
+fn exhausted_counter_survives_lower_restore_and_removal() {
+    let mut tokens = FencingTokens::new();
+    tokens.restore(RUN, u64::MAX);
+    tokens.restore(RUN, 1);
+    assert!(!tokens.accepts(RUN, u64::MAX));
+    assert!(tokens.accepts(RUN, 1));
+    tokens.remove(RUN);
+    assert_eq!(
+        tokens.prepare_mint(RUN),
+        Err(crate::RuntimeError::UnsupportedOperation {
+            operation: "action_fencing_exhausted",
+        })
+    );
+    assert!(tokens.accepts(RUN, 0));
+    assert!(tokens.accepts(RUN, u64::MAX));
+    assert!(tokens.accepts(RUN, 1));
+}
+
+#[test]
+fn forgotten_publication_still_bounds_mint_after_stale_restore() -> crate::RuntimeResult<()> {
+    let mut tokens = FencingTokens::new();
+    tokens.restore(RUN, 2);
+    let published = tokens.prepare_mint(RUN)?;
+    tokens.restore(RUN, published);
+    assert!(!tokens.accepts(RUN, 2));
+    tokens.remove(RUN);
+    tokens.restore(RUN, 0);
+    tokens.restore(RUN, 1);
+    let next = tokens.prepare_mint(RUN)?;
+    assert_eq!(next, 4);
+    tokens.restore(RUN, next);
+    assert!(tokens.accepts(RUN, 4));
+    assert!(!tokens.accepts(RUN, published));
+    Ok(())
+}
