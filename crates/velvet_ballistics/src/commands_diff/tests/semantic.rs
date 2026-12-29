@@ -5,7 +5,7 @@ use std::slice::from_ref;
 use vb_storage::JournalEvent;
 
 #[path = "catalog.rs"]
-mod catalog;
+pub(crate) mod catalog;
 #[path = "drift.rs"]
 mod drift;
 #[path = "fixtures.rs"]

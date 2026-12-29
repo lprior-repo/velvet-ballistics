@@ -306,7 +306,7 @@ fn repeat_plan_successors_match_the_model() -> TestResult {
     let plan = compile(REPEAT)?;
     let expected: [&[u16]; 7] = [&[1], &[2, 5], &[3], &[4], &[2, 5], &[6], &[]];
     for (step, want) in expected.iter().enumerate() {
-        let mut got: Vec<u16> = control_successors(&plan, StepIdx::new(step as u16))
+        let mut got: Vec<u16> = control_successors(&plan, StepIdx::new(u16::try_from(step)?))
             .into_iter()
             .map(StepIdx::get)
             .collect();
@@ -323,7 +323,11 @@ fn parse_row(row: &str) -> TestResult<(Vec<u16>, bool)> {
     let (digits, accepted) = row.split_once('|').ok_or("row without separator")?;
     let steps = digits
         .chars()
-        .map(|c| c.to_digit(10).map(|d| d as u16).ok_or("non-digit step"))
+        .map(|c| {
+            c.to_digit(10)
+                .and_then(|d| u16::try_from(d).ok())
+                .ok_or("non-digit step")
+        })
         .collect::<Result<Vec<u16>, _>>()?;
     let accepted = match accepted {
         "1" => true,
@@ -334,12 +338,11 @@ fn parse_row(row: &str) -> TestResult<(Vec<u16>, bool)> {
 }
 
 fn started_events(run: RunId, steps: &[u16]) -> Vec<JournalEvent> {
-    steps
-        .iter()
-        .enumerate()
+    (0_u64..)
+        .zip(steps)
         .map(|(index, step)| JournalEvent::StepStarted {
             run,
-            seq: EventSeq::new(index as u64),
+            seq: EventSeq::new(index),
             step: StepIdx::new(*step),
             attempt: 1,
         })
@@ -440,11 +443,11 @@ fn seeded_run(
 }
 
 fn append_steps(journal: &FjallJournal, run: RunId, steps: &[u16]) -> TestResult {
-    let first = journal.events_for_run_full(run)?.len() as u64;
+    let first = u64::try_from(journal.events_for_run_full(run)?.len())?;
     for (offset, step) in steps.iter().enumerate() {
         journal.append_strict(&JournalEvent::StepStarted {
             run,
-            seq: EventSeq::new(first.saturating_add(offset as u64)),
+            seq: EventSeq::new(first.saturating_add(u64::try_from(offset)?)),
             step: StepIdx::new(*step),
             attempt: 1,
         })?;
@@ -560,7 +563,7 @@ fn a_wrong_action_abi_digest_is_refused_with_the_exit_eight_class() -> TestResul
     let run = RunId::new(4);
     let contracts = [action_contract()?];
     seeded_run(&journal, &action_workflow()?, &contracts, run)?;
-    let base = journal.events_for_run_full(run)?.len() as u64;
+    let base = u64::try_from(journal.events_for_run_full(run)?.len())?;
     journal.append_strict(&JournalEvent::StepStarted {
         run,
         seq: EventSeq::new(base),
