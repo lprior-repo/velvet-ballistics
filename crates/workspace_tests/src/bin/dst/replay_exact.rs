@@ -160,10 +160,18 @@ pub fn record_step(
     bindings: &[ActionBinding],
     seen: Observation<'_>,
 ) -> Result<StepRecord, String> {
-    let binding = bindings
+    let mut matches = bindings
         .iter()
-        .find(|binding| binding.action_id == seen.action_id)
+        .filter(|binding| binding.action_id == seen.action_id);
+    let binding = matches
+        .next()
         .ok_or_else(|| format!("unmapped production action: {}", seen.action_id))?;
+    if matches.next().is_some() {
+        return Err(format!(
+            "duplicate replay action binding: {}",
+            seen.action_id
+        ));
+    }
     StepRecord::new(binding.tla_action, seen)
 }
 
