@@ -486,6 +486,9 @@ verify_kernel checkpoint_place vb_runtime/src/runtime/retry_recovery.rs \
 verify_kernel gate_answer vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_answer.rs \
     gate_answer::find gate_answer::from_future gate_answer::may_answer decide a_bound_gate_needs_a_bound_answer
+verify_kernel gate_preflight vb_runtime/src/shard/lifecycle.rs \
+    vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    gate_preflight::remaining gate_preflight::decide admit
 verify_kernel gate_pause vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_pause.rs \
     gate_pause::may_open gate_pause::guards gate_pause::may_restore hold an_old_gate_guards_nothing
@@ -539,7 +542,7 @@ verify_kernel resume_helpers_kernels vb_runtime/src/shard/lifecycle/chunk_001/re
     has_live_suspension validate_run_exists
 verify_kernel recovery_store vb_runtime/src/shard/lifecycle/recovery_store.rs \
     vb_runtime/src/shard/lifecycle/recovery_store_kernel.rs \
-    decide
+    recovery_store_kernel::decide no_checkpoint_stays_absent retry_rejects_checkpoint non_retry_checkpoint_restores
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
