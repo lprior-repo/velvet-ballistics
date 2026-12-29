@@ -91,6 +91,17 @@ fn timed_cold_workflow(
     duration: std::time::Duration,
 ) -> Result<CompiledWorkflow, proptest::test_runner::TestCaseError> {
     let mut parts = workflow.to_parts();
+    // Both Ask fixtures store SymbolId(1) in the suspended frame. A symbol
+    // count bounds the ID but only the artifact's source table seeds the store.
+    if let Some(ConstValue::Symbol(prompt)) = parts.constants.first() {
+        use vb_core::workflow::source_metadata::WorkflowSourceMetadata;
+        proptest::prop_assert_eq!(*prompt, vb_core::SymbolId::new(1));
+        proptest::prop_assert_eq!(parts.symbols_count, 2);
+        parts.source_metadata = Some(Box::new(WorkflowSourceMetadata::try_new(
+            Box::new(["answer".into(), "Continue?".into()]),
+            Box::new([]),
+        )?));
+    }
     proptest::prop_assert_eq!(
         parts
             .constants
