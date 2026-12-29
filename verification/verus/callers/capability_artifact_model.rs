@@ -48,6 +48,23 @@ fn load_admission_artifact(
     Ok((artifact, decision))
 }
 
+pub fn admit_artifact_run(
+    store: &dyn AcceptedArtifactStore,
+    policy: RuntimePolicy,
+    run_id: RunId,
+    artifact_digest: WorkflowDigest,
+    caps: CapabilitySet,
+) -> Result<RunAdmission, AdmissionError> {
+    admit_artifact_run_with_certificate_floor(
+        store,
+        policy,
+        run_id,
+        artifact_digest,
+        caps,
+        EventSeq::ZERO,
+    )
+}
+
 fn admit_strict_artifact_run(
     store: &dyn AcceptedArtifactStore,
     run_id: RunId,

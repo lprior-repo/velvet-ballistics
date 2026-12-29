@@ -128,6 +128,11 @@ postcondition_mutant verification/verus/budget_finalize.rs "$core/budget/retry_e
     'u64::from(retries) + 1' 'u64::from(retries)' 'budget omits the initial attempt'
 postcondition_mutant "$recovery" "$unsupported" \
     '&& !self.pending_timers' '&& self.pending_timers' 'recovery accepts pending timer'
+postcondition_mutant "$recovery" "$unsupported" \
+    'slot_taint: self.slot_taint || other.slot_taint,' 'slot_taint: self.slot_taint,' 'union drops right taint'
+postcondition_mutant "$recovery" "$unsupported" \
+    '        !self.slot_values && !self.slot_taint && !self.action_payloads && !self.pending_actions' \
+    '        !self.slot_values && !self.slot_taint && !self.action_payloads' 'support ignores pending actions'
 postcondition_mutant "$taint" "$core/value/taint.rs" \
     'if a_disc >= b_disc' 'if a_disc <= b_disc' 'taint join downgrades operands'
 postcondition_mutant "$identity" "$admission/identity.rs" \
@@ -1252,6 +1257,22 @@ caller_mutant vb_storage/src/journal/startup_discovery.rs 'self.damage.is_some()
     describe 'damaged rows are not reported to the verdict'
 caller_mutant vb_core/src/workflow/plan_successors.rs 'next.get(), successor_found)' 'next.get(), true)' \
     plan_step_transition_allowed 'replay accepts any jump'
+caller_mutant vb_runtime/src/primitives/together.rs 'run.sub_parallel_in_flight(count)?;' \
+    'run.sub_parallel_in_flight(0)?;' together_join 'completed lanes never release capacity'
+caller_mutant vb_runtime/src/runtime/home.rs 'hash.checked_rem(count)' \
+    'hash.checked_rem(1)' home_index 'the home calculation always chooses shard zero'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs 'home::home_index(run.get(), self.shard_count)' \
+    'home::home_index(0, self.shard_count)' shard_index 'the routing caller discards the run identifier'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs 'return Ok(shard);' \
+    'return Err(RuntimeError::RunNotFound);' shard_for_run 'reads reject the home owner'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs '*idx != home_index && shard.has_or_had_run(run)' \
+    '*idx != home_index' shard_for_run 'reads choose a non-owner after migration'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs $'let home_index = self.shard_index(run);\n        let owner_index = {' \
+    $'let home_index = 0;\n        let owner_index = {' shard_for_run_mut 'writes discard the calculated home'
+caller_mutant vb_runtime/src/runtime/shutdown_shard.rs $'            }\n        };\n        self.shards\n            .get_mut(owner_index)' \
+    $'            }\n        };\n        self.shards\n            .get_mut(0)' shard_for_run_mut 'writes ignore the selected owner'
+caller_mutant vb_core/src/value_store/insert.rs 'self.symbols.push(value);' \
+    'self.symbols.push(Box::from("x"));' insert_symbol 'the arena stores the wrong symbol'
 caller_mutant vb_core/src/value_store.rs 'arena_cap::has_room(self.total_arena_count(), self.max_arena_entries)' \
     'arena_cap::has_room(0, self.max_arena_entries)' check_arena_cap 'the store counts no entry'
 caller_mutant vb_storage/src/journal/replay.rs 'Some(crate::codec::next_seq(expected_seq)?)' 'Some(event.seq())' \
@@ -1262,6 +1283,14 @@ caller_mutant vb_storage/src/recovery/types/cannot_resume.rs 'Some(class) => pri
     'Some(_) => "resumable"' unsupported_reason 'a refused run is called resumable'
 caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'artifact.verification.digest == artifact.digest,' \
     'true,' verify_admission_digest 'the stored proof is not compared'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'EventSeq::ZERO,' \
+    'EventSeq::new(1),' admit_artifact_run 'default admission changes the certificate floor'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'validate_accepted_artifact_envelope(store, &artifact).map_err(map_artifact_envelope_error)?;' \
+    'let _ = validate_accepted_artifact_envelope(store, &artifact);' load_admission_artifact 'a mismatching envelope reaches admission'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'verify_stored_artifact(store, &artifact, Some(policy))' \
+    'verify_stored_artifact(store, &artifact, None)' load_admission_artifact 'stored proof ignores runtime policy'
+caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'verify_certificate_floor(&artifact, artifact_digest, required_at_least)?;' \
+    'let _ = verify_certificate_floor(&artifact, artifact_digest, required_at_least);' admit_strict_artifact_run 'a stale certificate is admitted'
 caller_mutant vb_storage/src/recovery/retry_authority.rs 'event, self.failed.contains(&key)' 'event, true' \
     observe_new_invocation 'treat a completed ticket as a failed redrive'
 caller_mutant vb_storage/src/recovery/retry_authority.rs 'old, same_payload, failed)' 'old, true, failed)' \
