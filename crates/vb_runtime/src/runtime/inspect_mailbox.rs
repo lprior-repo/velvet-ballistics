@@ -9,9 +9,9 @@ fn inspect_mailbox_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>>
     let workflow = waiting_workflow()?;
     accept_workflow(&journal, &workflow, &[])?;
     runtime.submit_direct(run, workflow)?;
-    assert!(runtime.tick_all()?);
+    check_condition!(runtime.tick_all()?);
     let rows = include_str!("../../tests/fixtures/inspect_mailbox.txt");
-    assert_eq!(rows.lines().count(), 9);
+    check_assert_eq!(rows.lines().count(), 9);
     for row in rows.lines() {
         let values = row
             .split('|')
@@ -32,9 +32,9 @@ fn inspect_mailbox_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>>
             runtime.shard_for_run_mut(run)?.handle_inspect(run, request);
             None
         };
-        assert_eq!(taken, reply, "{row}");
-        assert_eq!(runtime.take_inspect_response(run)?, pending, "{row}");
-        assert_eq!(runtime.take_inspect_response(run)?, None, "{row}");
+        check_assert_eq!(taken, reply, "{row}");
+        check_assert_eq!(runtime.take_inspect_response(run)?, pending, "{row}");
+        check_assert_eq!(runtime.take_inspect_response(run)?, None, "{row}");
     }
     Ok(())
 }

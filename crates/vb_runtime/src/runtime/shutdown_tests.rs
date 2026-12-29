@@ -344,13 +344,13 @@ fn a_shutdown_with_a_backlog_larger_than_the_journal_queue_runs_every_command()
         runtime.cancel_run_from_ipc(*run)?;
     }
     let report = runtime.shutdown_graceful()?;
-    assert_eq!(report.commands_drained(), runs.len());
-    assert_eq!(report.remaining().command_queue_depth(), 0);
-    assert_eq!(report.remaining().active_run_count(), 0);
-    assert_eq!(report.journal().drained, runs.len());
+    check_assert_eq!(report.commands_drained(), runs.len());
+    check_assert_eq!(report.remaining().command_queue_depth(), 0);
+    check_assert_eq!(report.remaining().active_run_count(), 0);
+    check_assert_eq!(report.journal().drained, runs.len());
     for run in runs {
         let last = journal.events_for_run(run)?.pop();
-        assert!(
+        check_condition!(
             matches!(last, Some(JournalEvent::RunCancelled { .. })),
             "accepted cancel of {run:?} was lost: {last:?}"
         );
@@ -383,7 +383,7 @@ fn a_failure_batch_leaves_out_a_checkpoint_that_would_not_fit_it()
                 BudgetGate::Waived,
             )?
             .ok_or("waived")?;
-        assert_eq!(plan.tail.len(), rows, "{bytes}");
+        check_assert_eq!(plan.tail.len(), rows, "{bytes}");
     }
     Ok(())
 }

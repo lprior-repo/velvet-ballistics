@@ -85,7 +85,7 @@ fn pending_ticket_replays_tlc_scan() -> Result<(), Box<dyn std::error::Error>> {
         let [before, op, id, after, result] = fields[..] else {
             return Err(row.into());
         };
-        assert!(seen.insert((before, op, id)), "duplicate edge {row}");
+        check_condition!(seen.insert((before, op, id)), "duplicate edge {row}");
         let mut pending = slot(before.parse()?);
         let event = event(op, id.parse()?)?;
         let actual = advance_pending_ticket(&mut pending, &event, OPENING, ActionId::new(7));
@@ -94,9 +94,9 @@ fn pending_ticket_replays_tlc_scan() -> Result<(), Box<dyn std::error::Error>> {
             Err(RegisteredExecutionError::Executor(ExecutorError::Unauthorized)) => "Refused",
             Err(error) => return Err(error.into()),
         };
-        assert_eq!(status, result, "{row}");
-        assert_eq!(pending, slot(after.parse()?), "{row}");
+        check_assert_eq!(status, result, "{row}");
+        check_assert_eq!(pending, slot(after.parse()?), "{row}");
     }
-    assert_eq!(seen.len(), 54);
+    check_assert_eq!(seen.len(), 54);
     Ok(())
 }

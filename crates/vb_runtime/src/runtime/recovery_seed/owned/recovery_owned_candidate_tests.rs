@@ -28,7 +28,7 @@ fn immediate_retry_is_an_independent_owned_replay_route() -> Result<(), Box<dyn 
         ),
     ] {
         let hex = hex.split_whitespace().collect::<String>();
-        assert_eq!(hex.len() % 2, 0);
+        check_assert_eq!(hex.len() % 2, 0);
         let bytes = hex
             .as_bytes()
             .chunks_exact(2)
@@ -37,16 +37,16 @@ fn immediate_retry_is_an_independent_owned_replay_route() -> Result<(), Box<dyn 
             })
             .collect::<Result<Vec<_>, _>>()?;
         let plan = vb_core::workflow::try_from_parts_detected(postcard::from_bytes(&bytes)?)?;
-        assert_eq!(
+        check_assert_eq!(
             vb_storage::recovery::is_owned_for_each_contract(&plan),
             owned_contract
         );
-        assert!(!vb_storage::recovery::is_owned_input_replay_contract(
+        check_condition!(!vb_storage::recovery::is_owned_input_replay_contract(
             &plan,
             retained.initial_inputs(),
             None
         ));
-        assert_eq!(is_owned_replay_candidate(&plan, &retained, None), candidate);
+        check_assert_eq!(is_owned_replay_candidate(&plan, &retained, None), candidate);
     }
     Ok(())
 }
@@ -62,7 +62,10 @@ fn only_zero_delay_actions_add_an_owned_route() {
         for delay in [None, Some(0), Some(1), Some(u64::MAX)] {
             let hit = immediate(action, delay);
             assert_eq!(hit, action && delay == Some(0));
-            assert_eq!(eligible(controls, inputs, seen || hit), mask & 7 != 0 || hit);
+            assert_eq!(
+                eligible(controls, inputs, seen || hit),
+                mask & 7 != 0 || hit
+            );
         }
     }
 }

@@ -414,7 +414,7 @@ mod drain_model {
                     '2' => submit_action(&self.runtime, &self.journal, run)?,
                     other => return Err(other.to_string().into()),
                 }
-                assert!(self.runtime.tick_all()?);
+                check_condition!(self.runtime.tick_all()?);
                 self.port.inner.drain_all()?;
                 self.cancelled.push(run);
                 queued.push(Some(run));
@@ -432,13 +432,13 @@ mod drain_model {
 
         fn finish(mut self, before: usize, [applied, stored]: [usize; 2]) -> Check {
             let report = self.runtime.shutdown_graceful()?;
-            assert_eq!(before + report.commands_drained(), applied);
-            assert_eq!(report.remaining().command_queue_depth(), 0);
-            assert_eq!(report.remaining().active_run_count(), 0);
-            assert_eq!(self.stored()?, FILLER + stored);
+            check_assert_eq!(before + report.commands_drained(), applied);
+            check_assert_eq!(report.remaining().command_queue_depth(), 0);
+            check_assert_eq!(report.remaining().active_run_count(), 0);
+            check_assert_eq!(self.stored()?, FILLER + stored);
             for run in &self.cancelled {
                 let last = self.journal.events_for_run(*run)?.pop();
-                assert!(
+                check_condition!(
                     matches!(last, Some(JournalEvent::RunCancelled { .. })),
                     "accepted cancel of {run:?} was lost: {last:?}"
                 );
@@ -454,11 +454,11 @@ mod drain_model {
                 .shutdown_graceful()
                 .err()
                 .ok_or("the refused write-out must fail the shutdown")?;
-            assert_eq!(failure.phase(), ShutdownPhase::ShardDrain { shard: 0 });
-            assert_eq!(failure.remaining().command_queue_depth(), left);
+            check_assert_eq!(failure.phase(), ShutdownPhase::ShardDrain { shard: 0 });
+            check_assert_eq!(failure.remaining().command_queue_depth(), left);
             let filler = if applied == 0 { 0 } else { FILLER };
-            assert_eq!(self.stored()?, filler + stored);
-            assert_eq!(self.runtime.tick_all(), Ok(false), "the shard has stopped");
+            check_assert_eq!(self.stored()?, filler + stored);
+            check_assert_eq!(self.runtime.tick_all(), Ok(false), "the shard has stopped");
             Ok(())
         }
     }
@@ -492,7 +492,7 @@ mod drain_model {
                 drain.finish(0, [applied, stored])?;
             }
         }
-        assert_eq!((rows.len(), failures), (111, 42));
+        check_assert_eq!((rows.len(), failures), (111, 42));
         Ok(())
     }
 }
