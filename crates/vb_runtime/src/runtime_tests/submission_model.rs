@@ -48,6 +48,14 @@ impl<'a> Submission<'a> {
                     input: SlotIdx::ZERO,
                 },
                 Some(SlotIdx::new(1)),
+                Some(StepIdx::new(2)),
+            ),
+            node(
+                StepIdx::new(2),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(1),
+                },
+                None,
                 None,
             ),
         ]);
