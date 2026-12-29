@@ -129,7 +129,7 @@ steps:
       value: true
   - id: route
     choose:
-      condition: 0
+      condition: true
       on_true: 3
       on_false: 2
   - id: done
@@ -226,7 +226,7 @@ steps:
       value: true
   - id: route
     choose:
-      condition: 0
+      condition: true
       on_true: 3
       on_false: 3
   - id: skipped
@@ -253,7 +253,7 @@ steps:
       value: true
   - id: route
     choose:
-      condition: 0
+      condition: true
       on_true: 3
       on_false: 3
   - id: skipped
@@ -280,7 +280,7 @@ steps:
       value: true
   - id: route
     choose:
-      condition: 0
+      condition: true
       on_true: 3
       on_false: 3
   - id: skipped

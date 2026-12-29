@@ -30,7 +30,7 @@ pub(super) fn validate_for_each_shape(
         validate_scoped_body_steps(body, index, "for_each.steps")?;
         return Ok(());
     }
-    required_slot(body, index, "input")?;
+    crate::ast::required_numeric_input(body, index, "input")?;
     required_slot(body, index, "item")?;
     required_u32_field(body, index, "for_each", "limit")?;
     Ok(())
@@ -93,7 +93,7 @@ pub(super) fn validate_collect_shape(
         validate_scoped_body_steps(body, index, "collect.steps")?;
         return Ok(());
     }
-    required_slot(body, index, "source")?;
+    crate::ast::required_numeric_input(body, index, "source")?;
     required_u32_field(body, index, "collect", "limit")?;
     required_u32_field(body, index, "collect", "page_size")?;
     Ok(())
@@ -128,7 +128,7 @@ pub(super) fn validate_aggregate_shape(
         validate_scoped_body_steps(body, index, "reduce.steps")?;
         return Ok(());
     }
-    required_slot(body, index, "input")?;
+    crate::ast::required_numeric_input(body, index, "input")?;
     required_slot(body, index, "accumulator")?;
     let initial = required_step_field(body, index, "initial")?;
     slot_value(initial, index)?;

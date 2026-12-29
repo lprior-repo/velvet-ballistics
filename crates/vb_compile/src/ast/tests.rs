@@ -534,3 +534,116 @@ steps:
         )),
     }
 }
+
+fn numeric_step_source(step: &str) -> String {
+    format!(
+        "version: velvet-ballistics/v1\nname: numeric\nwhen:\n  manual: {{}}\nsteps:\n  - id: probe\n    {step}\n  - id: done\n    finish: {{result: 0}}\n"
+    )
+}
+
+fn check_numeric_step(step: &str, expected: StepKindAst) -> Result<(), String> {
+    let ast = parse(numeric_step_source(step).as_bytes())?;
+    let actual = ast.steps.first().map(|step| &step.kind);
+    if actual == Some(&expected) {
+        Ok(())
+    } else {
+        Err(format!("{step}: expected {expected:?}, got {actual:?}"))
+    }
+}
+
+#[test]
+fn parse_ast_numeric_inputs_do_not_read_uninitialized_slots() -> Result<(), String> {
+    use StepInputAst::Integer;
+    for primitive in ["run", "do"] {
+        for n in [0, -1, 65536, i64::MIN, i64::MAX] {
+            for token in [n.to_string(), format!("\"{n}\"")] {
+                check_numeric_step(
+                    &format!("{primitive}: {{action: 1, input: {token}}}"),
+                    StepKindAst::Run {
+                        action: vb_core::ActionId::new(1),
+                        input: Integer(n),
+                    },
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn parse_ast_preserves_numeric_suspension_operands() -> Result<(), String> {
+    use StepInputAst::Integer;
+    check_numeric_step(
+        "ask: {prompt: -1, answer: 1, timeout: 65536}",
+        StepKindAst::Ask {
+            prompt: Integer(-1),
+            answer: vb_core::SlotIdx::new(1),
+            timeout: Some(Integer(65536)),
+        },
+    )?;
+    check_numeric_step(
+        "wait: {event: \"0\", timeout: -1}",
+        StepKindAst::Wait {
+            slot: Integer(0),
+            timeout: Some(Integer(-1)),
+            is_event: true,
+        },
+    )?;
+    check_numeric_step(
+        "wait: {until: -9223372036854775808}",
+        StepKindAst::Wait {
+            slot: Integer(i64::MIN),
+            timeout: None,
+            is_event: false,
+        },
+    )
+}
+
+#[test]
+fn parse_ast_separates_numeric_iteration_inputs_from_outputs() -> Result<(), String> {
+    use StepInputAst::Integer;
+    let output = vb_core::SlotIdx::new(1);
+    check_numeric_step(
+        "for_each: {input: -1, item: 1, limit: 2}",
+        StepKindAst::ForEach {
+            input: Integer(-1),
+            item: output,
+            limit: 2,
+        },
+    )?;
+    check_numeric_step(
+        "collect: {source: \"65536\", limit: 3, page_size: 1}",
+        StepKindAst::Collect {
+            source: Integer(65536),
+            limit: 3,
+            page_size: 1,
+        },
+    )?;
+    check_numeric_step(
+        "reduce: {input: 0, accumulator: 1, initial: -1}",
+        StepKindAst::Reduce {
+            input: Integer(0),
+            accumulator: output,
+            initial: AstValue::I64(-1),
+        },
+    )
+}
+
+#[test]
+fn parse_ast_numeric_conditions_are_not_boolean_slots() -> Result<(), String> {
+    for token in ["0", "\"0\"", "-1", "65536"] {
+        let step = format!("choose: {{condition: {token}, on_true: 1, on_false: 1}}");
+        ensure(
+            matches!(
+                parse_err(numeric_step_source(&step).as_bytes())?,
+                CompileError::TypeMismatch {
+                    field: "choose.condition",
+                    expected: "boolean",
+                    found: "number"
+                }
+            ),
+            "numeric condition must report number",
+        )?;
+    }
+    Ok(())
+}

@@ -74,12 +74,19 @@ pub enum StepPrimitiveAst {
     Finish,
 }
 
+/// Numeric source operands are values. Only constructed ASTs can read slots here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepInputAst {
+    Integer(i64),
+    Slot(SlotIdx),
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StepKindAst {
     Run {
         action: ActionId,
-        input: SlotIdx,
+        input: StepInputAst,
     },
     Save {
         fields: Vec<AstMapEntry<AstValue>>,
@@ -90,7 +97,7 @@ pub enum StepKindAst {
         on_false: StepIdx,
     },
     ForEach {
-        input: SlotIdx,
+        input: StepInputAst,
         item: SlotIdx,
         limit: u32,
     },
@@ -98,12 +105,12 @@ pub enum StepKindAst {
         branches: Vec<StepIdx>,
     },
     Collect {
-        source: SlotIdx,
+        source: StepInputAst,
         limit: u32,
         page_size: u32,
     },
     Reduce {
-        input: SlotIdx,
+        input: StepInputAst,
         accumulator: SlotIdx,
         initial: AstValue,
     },
@@ -111,14 +118,14 @@ pub enum StepKindAst {
         max_attempts: u16,
     },
     Wait {
-        slot: SlotIdx,
-        timeout: Option<SlotIdx>,
+        slot: StepInputAst,
+        timeout: Option<StepInputAst>,
         is_event: bool,
     },
     Ask {
-        prompt: SlotIdx,
+        prompt: StepInputAst,
         answer: SlotIdx,
-        timeout: Option<SlotIdx>,
+        timeout: Option<StepInputAst>,
     },
     Finish {
         result: AstExpression,
