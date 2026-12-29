@@ -145,7 +145,8 @@ proptest::proptest! {
     #[test]
     fn expression_successor(index: usize) {
         for i in [index, 0, usize::MAX] {
-            proptest::prop_assert_eq!(next_expr_index(i).ok(), usize::try_from(i as u128 + 1).ok());
+            let (next, overflow) = i.overflowing_add(1);
+            proptest::prop_assert_eq!(next_expr_index(i).ok(), (!overflow).then_some(next));
         }
     }
 }
