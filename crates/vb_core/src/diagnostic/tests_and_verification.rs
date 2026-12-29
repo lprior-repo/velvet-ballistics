@@ -562,3 +562,19 @@ fn numeric_lookup_and_parser_match_registry_including_gaps() -> Result<(), Strin
     }
     Ok(())
 }
+
+#[test]
+fn e_code_requires_ascii_digits_but_accepts_lowercase_hex() -> Result<(), String> {
+    use crate::diagnostic::{DiagnosticCode, DiagnosticCodeParseError};
+    check_assert_eq!(
+        "E010b".parse(),
+        Ok::<_, DiagnosticCodeParseError>(DiagnosticCode::new(0x010b))
+    );
+    for malformed in ["E01é", "E０101", "Ｅ0101", "E010\0", "e0101", "E0101\n"] {
+        check_assert_eq!(
+            malformed.parse::<DiagnosticCode>(),
+            Err(DiagnosticCodeParseError::InvalidFormat)
+        );
+    }
+    Ok(())
+}

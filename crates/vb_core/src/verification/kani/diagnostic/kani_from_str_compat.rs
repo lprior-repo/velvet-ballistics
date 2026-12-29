@@ -1,16 +1,22 @@
 #![forbid(unsafe_code)]
 
-use core::str::FromStr as _;
-
 use crate::diagnostic::{
     CODE_REGISTRY, DiagnosticCode, DiagnosticCodeParseError, is_registered_numeric,
 };
 
-fn format_e_code(code: u16) -> String {
-    use std::fmt::Write;
-    let mut s = String::with_capacity(5);
-    let _ = write!(s, "E{:04X}", code);
-    s
+// Construct the five canonical bytes without invoking the formatting runtime.
+// FromStr delegates these same bytes to this production decoder.
+fn parse_e_code(code: u16) -> Result<DiagnosticCode, DiagnosticCodeParseError> {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let [hi, lo] = code.to_be_bytes();
+    let bytes = [
+        b'E',
+        HEX[usize::from(hi >> 4)],
+        HEX[usize::from(hi & 15)],
+        HEX[usize::from(lo >> 4)],
+        HEX[usize::from(lo & 15)],
+    ];
+    DiagnosticCode::parse_bytes(&bytes)
 }
 
 #[cfg(kani)]
@@ -25,8 +31,7 @@ mod harnesses {
             // Every registered entry is reachable without a second registry traversal.
             let i = kani::any::<usize>() % CODE_REGISTRY.len();
             let code = CODE_REGISTRY[i].numeric;
-            let e_str = format_e_code(code);
-            let result = DiagnosticCode::from_str(&e_str);
+            let result = parse_e_code(code);
             match result {
                 Ok(parsed) => {
                     assert_eq!(
@@ -35,11 +40,7 @@ mod harnesses {
                         "Parsed code must match the registry numeric value"
                     );
                 }
-                Err(_) => {
-                    if is_registered_numeric(code) {
-                        kani::assert(false, "registered code rejected by production from_str");
-                    }
-                }
+                Err(_) => kani::assert(false, "registered code rejected by production from_str"),
             }
         }
     }
@@ -52,9 +53,8 @@ mod harnesses {
         let member = super::super::registered(raw);
         assert_eq!(crate::diagnostic::is_registered_numeric(raw), member);
 
-        let e_str = format_e_code(raw);
-        let result = DiagnosticCode::from_str(&e_str);
-        if is_registered_numeric(raw) {
+        let result = parse_e_code(raw);
+        if member {
             match result {
                 Ok(parsed) => {
                     assert_eq!(parsed.code(), raw, "Registered code must parse to itself");
@@ -90,8 +90,7 @@ mod harnesses {
                 "Anchor {:04X} became registered; refresh the anchor list",
                 code
             );
-            let e_str = format_e_code(*code);
-            let result = DiagnosticCode::from_str(&e_str);
+            let result = parse_e_code(*code);
             assert_eq!(
                 result,
                 Err(DiagnosticCodeParseError::UnsupportedCode),
