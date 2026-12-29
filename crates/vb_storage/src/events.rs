@@ -77,4 +77,61 @@ mod validity_tests {
         };
         assert!(!invalid_scheduled.is_valid());
     }
+    fn ticket_events(run: RunId) -> [JournalEvent; 3] {
+        let ticket = make_ticket(1, 1);
+        let seq = EventSeq::new(2);
+        let output = SlotIdx::new(1);
+        let action_abi_digest = WorkflowDigest::from_bytes([1; 32]);
+        [
+            JournalEvent::ActionScheduledTicket {
+                run,
+                seq,
+                ticket,
+                input: SlotIdx::new(0),
+                output,
+                action_abi_digest,
+            },
+            JournalEvent::ActionCompletedEnvelope {
+                run,
+                seq,
+                ticket,
+                output,
+                outcome: DurableActionOutcome::Ready,
+                value: vec![],
+                encoded_len: 0,
+                taint: vb_core::Taint::Clean,
+                value_digest: *blake3::hash(&[]).as_bytes(),
+                action_abi_digest,
+            },
+            JournalEvent::ActionAbandoned { run, seq, ticket },
+        ]
+    }
+
+    #[test]
+    fn ticket_event_decode_requires_matching_run() -> crate::test_assertions::TestResult {
+        use crate::constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};
+        for id in [7, 8] {
+            for event in ticket_events(RunId::new(id)) {
+                let bytes = crate::encode_record(
+                    MAGIC_JOURNAL_EVENT,
+                    event.record_kind(),
+                    event.seq().get(),
+                    &event,
+                    MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+                )?;
+                let result = crate::decode_record::<JournalEvent>(
+                    &bytes,
+                    MAGIC_JOURNAL_EVENT,
+                    MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+                );
+                if id == 7 {
+                    check_assert_eq!(result?.1, event);
+                } else {
+                    check_condition!(matches!(result, Err(crate::JournalError::InvalidEvent)));
+                    check_condition!(!event.is_valid());
+                }
+            }
+        }
+        Ok(())
+    }
 }

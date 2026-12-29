@@ -109,3 +109,4 @@ include!("tests/batch_and_fail_closed.rs");
 include!("tests/retention_and_replay.rs");
 include!("tests/diagnostics.rs");
 include!("tests/retention_corruption.rs");
+include!("tests/retry_retention.rs");

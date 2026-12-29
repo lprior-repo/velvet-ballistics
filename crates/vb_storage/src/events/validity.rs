@@ -80,7 +80,9 @@ impl JournalEvent {
             Self::ActionScheduledTicket { ticket, .. }
             | Self::ActionCompletedEnvelope { ticket, .. }
             | Self::ActionAbandoned { ticket, .. } => {
-                ticket.attempt != 0 && ticket.run_attempt != 0
+                ticket.attempt != 0
+                    && ticket.run_attempt != 0
+                    && ticket.run.get() == self.run_id().get()
             }
             Self::RunAccepted { .. }
             | Self::RunAdmission { .. }

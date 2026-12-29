@@ -113,12 +113,12 @@ impl ShardCommandQueue {
 
     #[must_use]
     pub fn remaining_capacity(&self) -> usize {
-        self.capacity.saturating_sub(self.len())
+        queue_capacity::remaining(self.capacity, self.len())
     }
 
     #[must_use]
     pub fn is_full(&self) -> bool {
-        self.len() == self.capacity
+        queue_capacity::full(self.capacity, self.len())
     }
 
     #[must_use]

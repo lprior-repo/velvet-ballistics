@@ -29,10 +29,12 @@ FAULTS = [
 
 
 def check(model, invariant=None):
+    jar = os.getenv('TLA2TOOLS_JAR')
+    runner = ['java', '-Xmx384m', '-cp', str(Path(jar).resolve()), 'tlc2.TLC'] if jar else ['tlc']
     with tempfile.TemporaryDirectory(dir=os.getenv('JCODE_SCRATCH_DIR')) as tmp:
         (Path(tmp) / MODEL.name).write_text(model)
         shutil.copy(MODEL.with_suffix('.cfg'), tmp)
-        run = subprocess.run(['tlc', '-workers', '1', 'CheckpointServer'], cwd=tmp,
+        run = subprocess.run([*runner, '-workers', '1', '-seed', '0', '-fp', '0', 'CheckpointServer'], cwd=tmp,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, timeout=90)
     if invariant:

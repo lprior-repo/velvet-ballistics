@@ -10,7 +10,12 @@ impl VerifiedWorkflow {
         store: Option<ValueStore>,
     ) -> RuntimeResult<RunState> {
         if let Some(checkpoint) = command.retry_checkpoint.take() {
-            let mut state = self.retry_state(checkpoint, command.run, command.artifact_digest)?;
+            let mut state = self.retry_state(
+                checkpoint,
+                command.run,
+                command.artifact_digest,
+                command.boundary.kind(),
+            )?;
             state.registered_execution = execution_mode(command.boundary);
             shard.restore_retry_boundary_frame(&mut state, command.boundary)?;
             state.run_started_millis = origin;
@@ -31,12 +36,20 @@ impl VerifiedWorkflow {
         checkpoint: RunCheckpointV1,
         run: RunId,
         digest: WorkflowDigest,
+        boundary: RecoveredRunBoundaryKind,
     ) -> RuntimeResult<RunState> {
-        let (state, _, _, _) = checkpoint
-            .restore(self.workflow, digest, &self.artifact.action_contracts)
-            .map_err(|error| RuntimeError::Recovery {
-                error: format!("retry checkpoint validation failed: {error}"),
-            })?;
+        let contracts = &self.artifact.action_contracts;
+        let state = match boundary {
+            RecoveredRunBoundaryKind::RetryTimer | RecoveredRunBoundaryKind::PendingAction => {
+                checkpoint.restore_continuation(self.workflow, digest, contracts)
+            }
+            _ => checkpoint
+                .restore(self.workflow, digest, contracts)
+                .map(|(state, ..)| state),
+        }
+        .map_err(|error| RuntimeError::Recovery {
+            error: format!("retry checkpoint validation failed: {error}"),
+        })?;
         if state.frame.run_id() != run {
             return Err(RuntimeError::Recovery {
                 error: "retry checkpoint run identity mismatch".to_string(),

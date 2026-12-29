@@ -643,3 +643,38 @@ fn vb124_blocked_stderr_does_not_stall_service_or_shutdown() -> TestResult {
 
 #[path = "ipc_serve_availability/submission_outcomes.rs"]
 mod submission_outcomes;
+
+fn close_and_read_reporter(mut server: Server) -> TestResult<String> {
+    signal(&server, "-TERM")?;
+    let status = until(|| Ok(server.child.try_wait()?))?;
+    let mut log = String::new();
+    let mut stderr = server.child.stderr.take().ok_or("missing reporter pipe")?;
+    std::io::Read::read_to_string(&mut stderr, &mut log)?;
+    assert!(status.success(), "shutdown failed: {status}: {log}");
+    Ok(log)
+}
+
+#[test]
+fn vb124_two_servers_isolate_reporters_through_close_and_restart() -> TestResult {
+    let clean = tempfile::tempdir()?;
+    let damaged = tempfile::tempdir()?;
+    let run = submit_question(damaged.path())?;
+    FjallJournal::open(&damaged.path().join("db"), None)?.inject_damaged_run_inputs(run)?;
+    let healthy = Server::start(clean.path(), "clean")?;
+    let noisy = Server::start(damaged.path(), "damaged")?;
+    healthy.health()?;
+    let warning = format!(
+        "run {} was not resumed and stays as it is in the journal:",
+        run.get()
+    );
+    let log = close_and_read_reporter(noisy)?;
+    assert_eq!(log.matches(&warning).count(), 1, "{log}");
+    healthy.health()?;
+    let restarted = Server::start(damaged.path(), "restarted")?;
+    let isolated = close_and_read_reporter(healthy)?;
+    assert!(!isolated.contains(&warning), "{isolated}");
+    restarted.health()?;
+    let again = close_and_read_reporter(restarted)?;
+    assert_eq!(again.matches(&warning).count(), 1, "{again}");
+    Ok(())
+}

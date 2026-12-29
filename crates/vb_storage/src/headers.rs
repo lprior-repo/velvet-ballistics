@@ -103,12 +103,6 @@ pub(crate) fn decode_header_of(
         MAGIC_INDEX_RECORD,
         crate::constants::MAX_RUN_HEADER_BYTES,
     )?;
-    if envelope.record_kind != crate::records::RecordKind::RunHeader.id() {
-        return Err(JournalError::RecordKindPayloadMismatch {
-            envelope_kind: envelope.record_kind,
-            payload_kind: crate::records::RecordKind::RunHeader.id(),
-        });
-    }
     validate_run_header_read(&envelope, run, &header)?;
     Ok(header)
 }

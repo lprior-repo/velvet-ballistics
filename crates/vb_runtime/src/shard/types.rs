@@ -40,6 +40,8 @@ include!("types/inspect.rs");
 
 include!("types/introspection.rs");
 
+#[path = "types/queue_capacity.rs"]
+mod queue_capacity;
 include!("types/command_queue.rs");
 
 include!("types/command_queue_quota.rs");
@@ -58,6 +60,10 @@ include!("types/resume.rs");
 include!("types/timers.rs");
 
 include!("types/tests.rs");
+
+#[cfg(test)]
+#[path = "types/terminal_membership_tests.rs"]
+mod terminal_membership_tests;
 
 include!("types/format_snapshot_tests.rs");
 

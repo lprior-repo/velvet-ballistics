@@ -11,8 +11,7 @@ type Row = [u64; 10];
 const WAIT: Duration = Duration::from_secs(5);
 const ROWS: &str = include_str!("../../../../specs/tla/IpcReporterQueue.rows");
 
-#[test]
-fn replay_ipc_reporter_queue() -> Result<()> {
+fn fixture() -> Result<Vec<Row>> {
     let mut rows = Vec::<Row>::new();
     for line in ROWS.lines() {
         let fields = line
@@ -21,6 +20,12 @@ fn replay_ipc_reporter_queue() -> Result<()> {
             .collect::<std::result::Result<Vec<u64>, _>>()?;
         rows.push(fields.try_into().map_err(|_| "invalid reporter row")?);
     }
+    Ok(rows)
+}
+
+#[test]
+fn replay_ipc_reporter_queue() -> Result<()> {
+    let rows = fixture()?;
     let traces = rows.chunk_by(|a, b| a[..3] == b[..3]);
     assert_eq!(rows.len(), 188);
     let mut count = 0;
@@ -107,38 +112,104 @@ fn send(reporter: &mut IpcReporter, op: u64, step: u64, now: Instant) -> Result<
     Ok(text)
 }
 
-fn replay(trace: &[Row]) -> Result<()> {
-    let (mut sink, reporter) = Sink::start()?;
-    let mut live = Some(reporter);
-    let mut base = Instant::now();
-    for (index, &[_, _, _, step, op, tick, last, queued, delivered, tail]) in
-        trace.iter().enumerate()
-    {
-        assert_eq!(step, u64::try_from(index)? + 1);
+struct Instance {
+    sink: Sink,
+    live: Option<IpcReporter>,
+    base: Instant,
+    next: u64,
+}
+
+impl Instance {
+    fn start() -> Result<Self> {
+        let (sink, reporter) = Sink::start()?;
+        assert_eq!(reporter.0.last_report(), None);
+        Ok(Self {
+            sink,
+            live: Some(reporter),
+            base: Instant::now(),
+            next: 1,
+        })
+    }
+
+    fn advance(&mut self, row: Row) -> Result<()> {
+        let [_, _, _, step, op, tick, last, queued, delivered, tail] = row;
+        assert_eq!(step, self.next);
+        self.next += 1;
         if op <= 5 {
-            let log = live.as_mut().ok_or("send after shutdown")?;
-            let text = send(log, op, step, base + Duration::from_millis(tick))?;
-            let stamp = log.0.last_report().ok_or("missing rate timestamp")?;
-            if step == 1 {
-                base = stamp;
-            }
-            assert_eq!(stamp, base + Duration::from_millis(last));
-            if queued > u64::try_from(sink.expected.len())? {
-                sink.expected.push_back((step, text));
-            }
+            self.produce(step, op, tick, last, queued)?;
         } else {
-            lifecycle(op, &mut live, &mut sink)?;
+            lifecycle(op, &mut self.live, &mut self.sink)?;
         }
         assert_eq!(
             (
-                u64::try_from(sink.expected.len())?,
-                sink.delivered,
-                sink.last
+                u64::try_from(self.sink.expected.len())?,
+                self.sink.delivered,
+                self.sink.last
             ),
             (queued, delivered, tail)
         );
+        Ok(())
     }
-    assert!(live.is_none() && sink.permits.is_none());
+
+    fn produce(&mut self, step: u64, op: u64, tick: u64, last: u64, queued: u64) -> Result<()> {
+        let log = self.live.as_mut().ok_or("send after shutdown")?;
+        let text = send(log, op, step, self.base + Duration::from_millis(tick))?;
+        let stamp = log.0.last_report().ok_or("missing rate timestamp")?;
+        if step == 1 {
+            self.base = stamp;
+        }
+        assert_eq!(stamp, self.base + Duration::from_millis(last));
+        if queued > u64::try_from(self.sink.expected.len())? {
+            self.sink.expected.push_back((step, text));
+        }
+        Ok(())
+    }
+
+    fn through(&mut self, rows: &[Row], key: [u64; 3], end: u64) -> Result<()> {
+        let start = self.next;
+        for &row in rows
+            .iter()
+            .filter(|r| r[..3] == key && (start..=end).contains(&r[3]))
+        {
+            self.advance(row)?;
+        }
+        assert_eq!(self.next, end + 1);
+        Ok(())
+    }
+
+    fn closed(&self) -> bool {
+        self.live.is_none() && self.sink.permits.is_none()
+    }
+}
+
+fn replay(trace: &[Row]) -> Result<()> {
+    let mut instance = Instance::start()?;
+    for &row in trace {
+        instance.advance(row)?;
+    }
+    assert!(instance.closed());
+    Ok(())
+}
+
+// Compose two independently checked TLC traces. B starts while A is full,
+// sends after A drops its sender, then drains before A's blocked writer resumes.
+#[test]
+fn replay_ipc_reporter_isolation() -> Result<()> {
+    let rows = fixture()?;
+    for (first, second) in [(1, 2), (2, 1)] {
+        let stalled = [first, 0, 1];
+        let flowing = [second, 1, 0];
+        let mut a = Instance::start()?;
+        a.through(&rows, stalled, 17)?;
+        let mut b = Instance::start()?;
+        b.through(&rows, flowing, 4)?;
+        a.through(&rows, stalled, 23)?;
+        assert!(a.live.is_none() && b.live.is_some());
+        b.through(&rows, flowing, 23)?;
+        assert!(b.closed());
+        a.through(&rows, stalled, 24)?;
+        assert!(a.closed());
+    }
     Ok(())
 }
 

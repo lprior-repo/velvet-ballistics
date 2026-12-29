@@ -9,6 +9,7 @@ mod test_assertion_tests;
 
 pub(crate) mod agent_context;
 pub mod cli_postcard;
+mod command_registry;
 pub mod commands_diff;
 pub mod commands_incident;
 pub(crate) mod exit_code;

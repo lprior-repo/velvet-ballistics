@@ -131,6 +131,10 @@ impl GateLedger {
             vb_storage::JournalEvent::GateDecisionEvent { record, .. } => {
                 apply_recovery_decision(&mut self.0, record)
             }
+            vb_storage::JournalEvent::RunFailedEvent { run, .. } => {
+                self.0.retain(|_, open| open.gate.run != *run);
+                Ok(())
+            }
             _ => Ok(()),
         }
     }
@@ -166,7 +170,7 @@ fn insert_open_gate(
     Ok(())
 }
 
-fn authorize_recovered_decision(
+pub(super) fn authorize_recovered_decision(
     gate: &ManualGate,
     requester: &ApproverId,
     record: &GateOutcomeRecord,

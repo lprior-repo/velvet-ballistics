@@ -97,3 +97,7 @@ proptest::proptest! {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "frame/rearm_write_tests.rs"]
+mod rearm_write_tests;

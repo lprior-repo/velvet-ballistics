@@ -90,6 +90,7 @@ pub(crate) mod tests {
     include!("lifecycle_tests/secret_recovery_tests.rs");
     include!("lifecycle_tests/lifetime_clock_regressions.rs");
     include!("lifecycle_tests/fix_e_terminal_commit.rs");
+    include!("lifecycle_tests/failed_step_metrics.rs");
     include!("lifecycle_tests/legacy_completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/issued_action_tests.rs");
@@ -109,6 +110,10 @@ pub(crate) mod tests {
     #[cfg(not(kani))]
     mod ended_runs_model {
         include!("lifecycle_tests/ended_runs_model.rs");
+    }
+    #[cfg(not(kani))]
+    mod tick_evidence {
+        include!("lifecycle_tests/tick_evidence.rs");
     }
     #[cfg(not(kani))]
     mod journal_cursor_model {
@@ -156,6 +161,11 @@ pub(crate) mod tests {
     include!("lifecycle_tests/chunk_014.rs");
     include!("lifecycle_tests/stale_run_attempt_tests.rs");
     include!("lifecycle_tests/unstartable_step_tests.rs");
+
+    #[cfg(not(kani))]
+    mod strict_legacy_budget {
+        include!("lifecycle_tests/strict_legacy_budget.rs");
+    }
 
     mod strict_policy_sequence {
         include!("lifecycle_tests/strict_policy_sequence.rs");

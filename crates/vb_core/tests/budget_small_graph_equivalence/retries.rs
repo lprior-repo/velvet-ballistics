@@ -126,3 +126,25 @@ fn retry_metadata_preserves_exact_invalid_edge_and_entry_errors() {
         }
     }
 }
+
+proptest! {
+    #[test]
+    fn retry_envelope_reserves_one_batch_and_trace_per_attempt(
+        retries in any::<u16>(), batch in any::<u32>()
+    ) {
+        let contract = ResourceContract {
+            max_retry_attempts: retries,
+            max_journal_batch_bytes: batch,
+            ..ResourceContract::DEFAULT
+        };
+        let mut action = make_node(0, 1, Some(1), None);
+        action.retry = policy(Some((retries, 1)));
+        let nodes = [action, make_node(1, 5, None, None), make_node(2, 0, None, None)];
+        let attempts = 2 * (1 + u64::from(retries));
+        for graph in [&nodes[..2], &nodes[..]] {
+            let result = WholeWorkflowBudget::compute(graph, StepIdx::new(0), &contract);
+            prop_assert_eq!(result.map(|b| (b.max_trace_events, b.max_journal_bytes_total)),
+                Ok((attempts, attempts * u64::from(batch))));
+        }
+    }
+}

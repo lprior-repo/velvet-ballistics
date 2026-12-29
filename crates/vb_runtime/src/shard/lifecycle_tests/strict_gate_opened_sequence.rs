@@ -109,7 +109,10 @@ fn person(value: &str) -> Result<ApproverId, proptest::test_runner::TestCaseErro
         .ok_or_else(|| proptest::test_runner::TestCaseError::fail("expected a value"))
 }
 
-fn test_gate(run: RunId, id: u64) -> Result<ManualGate, proptest::test_runner::TestCaseError> {
+pub(super) fn test_gate(
+    run: RunId,
+    id: u64,
+) -> Result<ManualGate, proptest::test_runner::TestCaseError> {
     Ok(ManualGate {
         id: GateId::new(id),
         run,

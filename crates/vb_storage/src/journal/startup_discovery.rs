@@ -325,11 +325,14 @@ fn decode_event_of(run: RunId, seq: EventSeq, value: &[u8]) -> Result<RowMeaning
     validate_replayed_event(run, seq, &event)?;
     Ok(RowMeaning::Event {
         admission: admission_of(&event),
-        // A failed run keeps a checkpoint for an operator retry after its last row. It is
-        // still over until a step of the next attempt starts.
-        over: (!matches!(event, JournalEvent::RetryCheckpoint { .. }))
-            .then(|| crate::recovery::is_terminal_event(&event)),
+        over: terminal_update(&event),
     })
+}
+
+/// A retry checkpoint stores metadata without changing the preceding run state.
+pub(crate) fn terminal_update(event: &JournalEvent) -> Option<bool> {
+    (!matches!(event, JournalEvent::RetryCheckpoint { .. }))
+        .then(|| crate::recovery::is_terminal_event(event))
 }
 
 fn admission_of(event: &JournalEvent) -> Option<StartupAdmission> {

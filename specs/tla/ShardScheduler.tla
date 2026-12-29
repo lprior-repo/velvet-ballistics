@@ -52,8 +52,7 @@ Tick(s) ==
     /\ UNCHANGED <<accepted, draining>>
     /\ Edge("T", s, CommandCode(Head(queues[s])))
 
-NormalTick == /\ ~draining
-              /\ \E s \in ShardId : Tick(s)
+NormalTick(s) == ~draining /\ Tick(s)
 
 ShutdownGraceful ==
     /\ ~draining
@@ -75,11 +74,11 @@ AllDrained == \A s \in ShardId : Len(queues[s]) = 0 \/ shard_status[s]
 
 Next ==
     \/ \E s \in ShardId : SubmitCommand(s)
-    \/ NormalTick
+    \/ \E s \in ShardId : NormalTick(s)
     \/ ShutdownGraceful
     \/ DrainStep
     \/ /\ draining /\ AllStopped /\ UNCHANGED vars
-Spec == Init /\ [][Next]_vars /\ WF_vars(NormalTick) /\ WF_vars(DrainStep)
+Spec == Init /\ [][Next]_vars /\ (\A s \in ShardId : WF_vars(NormalTick(s))) /\ WF_vars(DrainStep)
 
 TypeOK ==
     /\ queues \in [ShardId -> Seq(Command)]

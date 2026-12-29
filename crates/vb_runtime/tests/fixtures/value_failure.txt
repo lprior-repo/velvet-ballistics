@@ -1,0 +1,16 @@
+3|0|1|Stored|3
+3|0|2|Stored|3
+3|1|1|Stored|3
+3|1|2|Stored|3
+3|2|1|Stored|3
+3|2|2|Refused|0
+3|3|1|Refused|0
+3|3|2|Refused|0
+6|0|1|Stored|6
+6|0|2|Stored|6
+6|1|1|Stored|6
+6|1|2|Stored|6
+6|2|1|Stored|6
+6|2|2|Refused|3
+6|3|1|Refused|3
+6|3|2|Refused|3

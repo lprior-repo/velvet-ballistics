@@ -38,11 +38,34 @@
   ],
   "cli": "velvet-ballistics",
   "commands": {
+    "action": {
+      "flags": {
+        "--emit": "text|yaml|postcard",
+        "--registry": "registered|empty|uninitialized"
+      },
+      "positionals": [
+        "list|inspect <action>"
+      ],
+      "summary": "Actions"
+    },
     "agent-context": {
+      "flags": {
+        "--deliver": "stdout|file:<absolute-path>"
+      },
       "outputs": [
         "json"
       ],
       "summary": "CLI schema"
+    },
+    "ai-context": {
+      "flags": {
+        "--db": "path!",
+        "--emit": "text|yaml|postcard"
+      },
+      "positionals": [
+        "run_id"
+      ],
+      "summary": "AI context"
     },
     "answer": {
       "flags": {
@@ -54,19 +77,12 @@
           "required": true,
           "type": "path"
         },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
+        "--emit": "text|yaml|postcard",
         "--slot": {
           "required": true,
           "type": "u16"
         },
+        "--socket": "path",
         "--value": {
           "required": true,
           "type": "path"
@@ -79,20 +95,35 @@
     },
     "bench-run": {
       "flags": {
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "workflow.yaml"
       ],
       "summary": "Timing"
+    },
+    "cancel": {
+      "flags": {
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
+        "--reason": "string",
+        "--socket": "path"
+      },
+      "positionals": [
+        "run_id"
+      ],
+      "summary": "Cancel"
+    },
+    "command-outcome": {
+      "flags": {
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
+        "--ticket": "u64!"
+      },
+      "positionals": [
+        "run_id"
+      ],
+      "summary": "Outcome"
     },
     "compile": {
       "flags": {
@@ -105,10 +136,7 @@
             "postcard"
           ]
         },
-        "--out": {
-          "required": true,
-          "type": "path"
-        }
+        "--out": "path!"
       },
       "positionals": [
         "workflow.yaml"
@@ -117,19 +145,8 @@
     },
     "diff": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--db": "path!",
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "run_a",
@@ -144,23 +161,9 @@
             "2": "error"
           },
           "flags": {
-            "--against": {
-              "baseline": true,
-              "type": "path"
-            },
-            "--db": {
-              "baseline": true,
-              "type": "path"
-            },
-            "--emit": {
-              "default": "text",
-              "type": "enum",
-              "values": [
-                "text",
-                "yaml",
-                "postcard"
-              ]
-            }
+            "--against": "path",
+            "--db": "path",
+            "--emit": "text|yaml|postcard"
           },
           "mutually_exclusive": [
             [
@@ -181,37 +184,15 @@
     },
     "doctor": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--db": "path",
+        "--emit": "text|yaml|postcard"
       },
       "summary": "Health"
     },
     "events": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
         "--limit": {
           "type": "i64"
         },
@@ -232,17 +213,20 @@
       ],
       "summary": "Run log"
     },
+    "events-with-stats": {
+      "flags": {
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
+        "--from-sequence": "u64"
+      },
+      "positionals": [
+        "run_id"
+      ],
+      "summary": "Log stats"
+    },
     "explain": {
       "flags": {
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "workflow.yaml"
@@ -251,36 +235,20 @@
     },
     "graph": {
       "flags": {
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "workflow.yaml"
       ],
       "summary": "Graph"
     },
+    "help": {
+      "summary": "Usage"
+    },
     "incident": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--db": "path!",
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "run_id"
@@ -289,19 +257,8 @@
     },
     "inspect": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--db": "path!",
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "run_id"
@@ -310,19 +267,9 @@
     },
     "inspect-pending-ask": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
+        "--socket": "path"
       },
       "positionals": [
         "run_id"
@@ -331,6 +278,9 @@
     },
     "ipc-serve": {
       "flags": {
+        "--checkpoint-every-rows": "u64",
+        "--checkpoint-max-bytes": "1..=1048576",
+        "--checkpoint-mode": "shadow|on",
         "--db": {
           "required": true,
           "type": "path"
@@ -340,23 +290,33 @@
           "type": "path"
         }
       },
-      "summary": "Serve IPC"
+      "summary": "IPC"
+    },
+    "kill": {
+      "flags": {
+        "--db": "path!",
+        "--emit": "text|yaml|postcard"
+      },
+      "positionals": [
+        "run_id"
+      ],
+      "summary": "Kill"
+    },
+    "list-set-aside": {
+      "flags": {
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
+        "--limit": "u32"
+      },
+      "positionals": [
+        "run_id"
+      ],
+      "summary": "Set aside"
     },
     "replay": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--db": "path!",
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "run_id"
@@ -365,19 +325,8 @@
     },
     "resume": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--db": "path!",
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "run_id"
@@ -386,21 +335,11 @@
     },
     "retry": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
+        "--from-start": "bool",
         "--step": {
-          "required": true,
+          "required": false,
           "type": "u16"
         }
       },
@@ -412,24 +351,8 @@
     "run": {
       "flags": {
         "--db": "path",
-        "--durability": {
-          "required": true,
-          "type": "enum",
-          "values": [
-            "strict",
-            "journaled",
-            "none"
-          ]
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
+        "--durability": "strict|journaled|none!",
+        "--emit": "text|yaml|postcard",
         "--input-bin": {
           "required": true,
           "type": "path"
@@ -445,28 +368,9 @@
     "run-compiled": {
       "flags": {
         "--db": "path",
-        "--durability": {
-          "required": true,
-          "type": "enum",
-          "values": [
-            "strict",
-            "journaled",
-            "none"
-          ]
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
-        "--input-bin": {
-          "required": true,
-          "type": "path"
-        }
+        "--durability": "strict|journaled|none!",
+        "--emit": "text|yaml|postcard",
+        "--input-bin": "path!"
       },
       "positionals": [
         "workflow.vbir"
@@ -475,27 +379,25 @@
     },
     "simulate": {
       "flags": {
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "workflow.yaml"
       ],
       "summary": "Dry run"
     },
+    "status": {
+      "flags": {
+        "--active-runs": "usize",
+        "--emit": "text|yaml|postcard",
+        "--queue-depth": "usize",
+        "--trace-dropped": "u64"
+      },
+      "summary": "Status"
+    },
     "submit": {
       "flags": {
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
+        "--db": "path!",
         "--durability": {
           "required": true,
           "type": "enum",
@@ -505,43 +407,32 @@
             "none"
           ]
         },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
-        "--input-bin": {
-          "required": true,
-          "type": "path"
-        }
+        "--emit": "text|yaml|postcard",
+        "--input-bin": "path!"
       },
       "positionals": [
         "workflow.yaml"
       ],
       "summary": "Queue"
     },
+    "system": {
+      "flags": {
+        "--emit": "text|yaml",
+        "--profile": "quick|standard|full",
+        "--server": "none"
+      },
+      "positionals": [
+        "status"
+      ],
+      "summary": "System"
+    },
     "trace": {
       "flags": {
         "--action": {
           "type": "u16"
         },
-        "--db": {
-          "required": true,
-          "type": "path"
-        },
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
         "--limit": {
           "type": "usize"
         },
@@ -573,15 +464,7 @@
     },
     "validate": {
       "flags": {
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        }
+        "--emit": "text|yaml|postcard"
       },
       "positionals": [
         "workflow.yaml"
@@ -590,15 +473,7 @@
     },
     "verify": {
       "flags": {
-        "--emit": {
-          "default": "text",
-          "type": "enum",
-          "values": [
-            "text",
-            "yaml",
-            "postcard"
-          ]
-        },
+        "--emit": "text|yaml|postcard",
         "--profile": {
           "default": "standard",
           "type": "enum",
@@ -613,6 +488,9 @@
         "workflow.yaml"
       ],
       "summary": "Verify"
+    },
+    "version": {
+      "summary": "Version"
     }
   },
   "enums": {
