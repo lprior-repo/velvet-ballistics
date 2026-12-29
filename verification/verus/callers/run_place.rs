@@ -146,9 +146,29 @@ fn release_unowned_submission_after_drive_failure(
 }
 }
 
+#[path = "crates/vb_runtime/src/runtime/home.rs"]
+mod home {
+pub(crate) fn home_index(hash: u64, shard_count: usize) -> usize {
+    let Ok(count) = u64::try_from(shard_count) else {
+        return 0;
+    };
+    let Some(remainder) = hash.checked_rem(count) else {
+        return 0;
+    };
+    let Ok(index) = usize::try_from(remainder) else {
+        return 0;
+    };
+    index
+}
+}
+
 #[path = "crates/vb_runtime/src/runtime/shutdown_shard.rs"]
 mod shutdown_shard {
 impl Runtime {
+    fn shard_index(&self, run: RunId) -> usize {
+        home::home_index(run.get(), self.shard_count)
+    }
+
     fn shard_for_mut(&mut self, run: RunId) -> Result<&mut Shard, RuntimeError> {
         let owner_index = self
             .shards
