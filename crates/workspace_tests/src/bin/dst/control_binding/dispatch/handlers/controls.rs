@@ -206,7 +206,7 @@ impl<'ast> Visit<'ast> for Controls {
             && pat.ident == "budget_exceeded"
         {
             let expected: syn::Stmt = syn::parse_quote! {
-                let budget_exceeded = self.append_retryable_action_failure(run, &preflight, retry_timer.as_ref())?;
+                let budget_exceeded = self.append_retryable_action_failure(run, preflight, retry_timer.as_ref())?;
             };
             if !matches!(&expected, syn::Stmt::Local(binding) if binding == local) {
                 self.mark("unsupported");
