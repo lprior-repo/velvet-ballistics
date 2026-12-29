@@ -93,20 +93,21 @@ fn exercise_retry(mode: &str) -> TestResult {
     let stored = startup::find_stored_runs(&service.journal, STARTUP_HEADER_SCAN_LIMIT)?;
     let config = crate::checkpoint_config::CheckpointConfig::parse(None, None, Some(mode))?;
     let mut report = startup::recover_configured(&service, &mut runtime, stored, config)?;
-    report_startup(&mut report);
+    let reporter = IpcReporter::new()?;
+    report_startup(&mut report, &reporter);
     let mut resolver = StorageWorkflowResolver {
         journal: Arc::clone(&service.journal),
         available_names: std::mem::take(&mut report.available_names),
     };
-    service.serve_waiting(&mut runtime, &mut resolver, &mut report)?;
+    service.serve_waiting(&mut runtime, &mut resolver, &mut report, &reporter)?;
     check_assert_eq!(report.waiting.first(), Some(SECOND));
     check_assert_eq!(runtime.waiting_count(), 1);
     check_condition!(runtime.lookup_pending_action_ticket(FIRST, 0).is_some());
     check_condition!(runtime.lookup_pending_action_ticket(SECOND, 0).is_none());
     runtime.cancel_run(FIRST)?;
     runtime.tick_all()?;
-    service.serve_waiting(&mut runtime, &mut resolver, &mut report)?;
-    service.serve_waiting(&mut runtime, &mut resolver, &mut report)?;
+    service.serve_waiting(&mut runtime, &mut resolver, &mut report, &reporter)?;
+    service.serve_waiting(&mut runtime, &mut resolver, &mut report, &reporter)?;
     check_assert_eq!(runtime.waiting_count(), 0);
     check_assert_eq!(report.waiting.len(), 0);
     check_condition!(runtime.lookup_pending_action_ticket(SECOND, 0).is_some());

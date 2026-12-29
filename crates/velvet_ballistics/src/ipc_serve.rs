@@ -6,6 +6,7 @@ mod checkpoint_stats;
 mod checkpoints;
 #[path = "ipc_serve/reporter.rs"]
 mod reporter;
+use reporter::IpcReporter;
 #[path = "ipc_serve/startup.rs"]
 mod startup;
 #[cfg(test)]
@@ -18,10 +19,18 @@ pub(crate) fn cmd_ipc_serve(
     db: &std::path::Path,
     checkpoint: crate::checkpoint_config::CheckpointConfig,
 ) -> ExitCode {
+    let mut reporter = match reporter::IpcReporter::new() {
+        Ok(reporter) => reporter,
+        Err(error) => {
+            errln!("error starting IPC diagnostic reporter: {error}");
+            return CliExitCode::IpcError.into();
+        }
+    };
+
     let journal = match vb_storage::FjallJournal::open(db, None) {
         Ok(j) => j,
         Err(e) => {
-            errln!("error opening journal at {}: {e}", db.display());
+            reporter.notice(format!("error opening journal at {}: {e}", db.display()));
             return CliExitCode::StorageError.into();
         }
     };
@@ -33,8 +42,8 @@ pub(crate) fn cmd_ipc_serve(
     ) {
         Ok(q) => Arc::new(q),
         Err(e) => {
-            errln!("error creating journal queue: {e}");
-            return CliExitCode::IpcError.into();
+            reporter.notice(format!("error creating journal queue: {e}"));
+            return CliExitCode::StorageError.into();
         }
     };
     let runtime_journal = match vb_runtime::journal::RuntimeJournalConfig::new(
@@ -44,8 +53,8 @@ pub(crate) fn cmd_ipc_serve(
     {
         Ok(j) => j,
         Err(e) => {
-            errln!("error creating runtime journal: {e}");
-            return CliExitCode::IpcError.into();
+            reporter.notice(format!("error creating runtime journal: {e}"));
+            return runtime_exit(&e).into();
         }
     };
 
@@ -56,7 +65,7 @@ pub(crate) fn cmd_ipc_serve(
     let stored = match startup::find_stored_runs(&journal, STARTUP_HEADER_SCAN_LIMIT) {
         Ok(stored) => stored,
         Err(error) => {
-            errln!("error reading the stored runs: {error}");
+            reporter.notice(format!("error reading the stored runs: {error}"));
             return CliExitCode::StorageError.into();
         }
     };
@@ -68,8 +77,8 @@ pub(crate) fn cmd_ipc_serve(
     {
         Ok(runtime) => runtime,
         Err(error) => {
-            errln!("error creating runtime: {error}");
-            return CliExitCode::IpcError.into();
+            reporter.notice(format!("error creating runtime: {error}"));
+            return runtime_exit(&error).into();
         }
     };
 
@@ -78,15 +87,15 @@ pub(crate) fn cmd_ipc_serve(
         match startup::recover_configured(&persistence, &mut runtime, stored, checkpoint) {
             Ok(report) => report,
             Err(error) => {
-                errln!("error recovering startup runs: {error}");
-                return CliExitCode::IpcError.into();
+                reporter.notice(format!("error recovering startup runs: {error}"));
+                return runtime_exit(&error).into();
             }
         };
     for skipped in &recovered.set_aside {
         runtime.set_aside_run(skipped.run, skipped.cause());
     }
-    report_startup(&mut recovered);
-    report_waiting(&recovered.waiting);
+    report_startup(&mut recovered, &reporter);
+    report_waiting(&recovered.waiting, &reporter);
     let mut resolver = StorageWorkflowResolver {
         journal: Arc::clone(&persistence.journal),
         available_names: std::mem::take(&mut recovered.available_names),
@@ -95,22 +104,19 @@ pub(crate) fn cmd_ipc_serve(
     let mut server = match vb_ipc::server::IpcServer::bind(socket) {
         Ok(s) => s,
         Err(e) => {
-            errln!("error binding IPC socket at {}: {e}", socket.display());
+            reporter.notice(format!(
+                "error binding IPC socket at {}: {e}",
+                socket.display()
+            ));
             return CliExitCode::IpcError.into();
         }
     };
-    let mut reporter = match reporter::IpcReporter::new() {
-        Ok(reporter) => reporter,
-        Err(error) => {
-            errln!("error starting IPC diagnostic reporter: {error}");
-            return CliExitCode::IpcError.into();
-        }
-    };
-
     let terminate = match register_termination_signals() {
         Ok(flag) => flag,
         Err(error) => {
-            errln!("error registering IPC termination signals: {error}");
+            reporter.notice(format!(
+                "error registering IPC termination signals: {error}"
+            ));
             return CliExitCode::IpcError.into();
         }
     };
@@ -121,10 +127,10 @@ pub(crate) fn cmd_ipc_serve(
     outln!("ipc server listening on {}", socket.display());
 
     loop {
-        if let Some(exit) = shutdown_on_signal(&terminate, &mut runtime) {
+        if let Some(exit) = shutdown_on_signal(&terminate, &mut runtime, &reporter) {
             return exit;
         }
-        let result = persistence.turn_or_drain(&mut server, &mut runtime, &mut resolver);
+        let result = persistence.turn_or_drain(&mut server, &mut runtime, &mut resolver, &reporter);
         if let Some(error) = server.take_client_error() {
             reporter.client_error(error);
         }
@@ -140,7 +146,7 @@ pub(crate) fn cmd_ipc_serve(
                     let _maintenance = worker.turn(&runtime);
                     let after = (worker.oversized(), worker.failures());
                     if let Some(line) = checkpoint_stats::worker_notice(before, after) {
-                        errln!("{line}");
+                        reporter.notice(line);
                     }
                 }
             }
@@ -149,14 +155,16 @@ pub(crate) fn cmd_ipc_serve(
                 break;
             }
             Err(e) => {
-                errln!("ipc service error: {e}");
-                return CliExitCode::IpcError.into();
+                reporter.notice(format!("ipc service error: {e}"));
+                return e.exit_code().into();
             }
         }
-        if let Err(error) = persistence.serve_waiting(&mut runtime, &mut resolver, &mut recovered) {
-            drain_after_failure(&mut runtime);
-            errln!("error recovering a waiting run: {error}");
-            return CliExitCode::IpcError.into();
+        if let Err(error) =
+            persistence.serve_waiting(&mut runtime, &mut resolver, &mut recovered, &reporter)
+        {
+            drain_after_failure(&mut runtime, &reporter);
+            reporter.notice(format!("error recovering a waiting run: {error}"));
+            return runtime_exit(&error).into();
         }
     }
 
@@ -173,21 +181,27 @@ fn register_termination_signals() -> Result<Arc<std::sync::atomic::AtomicBool>, 
 fn shutdown_on_signal(
     terminate: &std::sync::atomic::AtomicBool,
     runtime: &mut vb_runtime::runtime::Runtime,
+    reporter: &IpcReporter,
 ) -> Option<ExitCode> {
     terminate
         .load(std::sync::atomic::Ordering::Relaxed)
-        .then(|| finish_signal_shutdown(runtime))
+        .then(|| finish_signal_shutdown(runtime, reporter))
 }
 
 /// A fatal service error still wins, even if the remaining accepted work drains.
 /// Never resume polling, retry indefinitely, or send a successful shutdown reply.
-fn drain_after_failure(runtime: &mut vb_runtime::runtime::Runtime) {
+fn drain_after_failure(runtime: &mut vb_runtime::runtime::Runtime, reporter: &IpcReporter) {
     if let Err(error) = runtime.shutdown_graceful() {
-        errln!("IPC shutdown after service failure also failed: {error}");
+        reporter.notice(format!(
+            "IPC shutdown after service failure also failed: {error}"
+        ));
     }
 }
 
-fn finish_signal_shutdown(runtime: &mut vb_runtime::runtime::Runtime) -> ExitCode {
+fn finish_signal_shutdown(
+    runtime: &mut vb_runtime::runtime::Runtime,
+    reporter: &IpcReporter,
+) -> ExitCode {
     match runtime.shutdown_graceful() {
         Ok(report) => {
             outln!(
@@ -197,40 +211,40 @@ fn finish_signal_shutdown(runtime: &mut vb_runtime::runtime::Runtime) -> ExitCod
             ExitCode::SUCCESS
         }
         Err(error) => {
-            errln!("IPC shutdown after signal failed: {error}");
-            CliExitCode::IpcError.into()
+            reporter.notice(format!("IPC shutdown after signal failed: {error}"));
+            runtime_exit(error.cause()).into()
         }
     }
 }
 
 /// Prints what became of stored runs since the last call.
-fn report_startup(report: &mut startup::StartupReport) {
+fn report_startup(report: &mut startup::StartupReport, reporter: &IpcReporter) {
     for line in report.checkpoints.take_lines() {
-        errln!("{line}");
+        reporter.notice(line);
     }
     let (expired, set_aside) = report.take_news();
     for run in expired {
-        errln!(
+        reporter.notice(format!(
             "run {} passed its lifetime while the server was down and was failed",
             run.get()
-        );
+        ));
     }
     for skipped in set_aside {
-        errln!(
+        reporter.notice(format!(
             "run {} was not resumed and stays as it is in the journal: {}",
             skipped.run.get(),
             skipped.cause()
-        );
+        ));
     }
 }
 
-fn report_waiting(waiting: &startup::WaitingRuns) {
+fn report_waiting(waiting: &startup::WaitingRuns, reporter: &IpcReporter) {
     if let Some(first) = waiting.first() {
-        errln!(
+        reporter.notice(format!(
             "{} stored runs wait for a free place, run {} first",
             waiting.len(),
             first.get()
-        );
+        ));
     }
 }
 
@@ -258,9 +272,10 @@ impl IpcJournalService {
         server: &mut vb_ipc::server::IpcServer,
         runtime: &mut vb_runtime::runtime::Runtime,
         resolver: &mut StorageWorkflowResolver,
+        reporter: &IpcReporter,
     ) -> Result<bool, IpcServiceError> {
         self.turn(server, runtime, resolver, Some(TURN_LIMIT))
-            .inspect_err(|_| drain_after_failure(runtime))
+            .inspect_err(|_| drain_after_failure(runtime, reporter))
     }
 
     fn turn(
@@ -326,6 +341,35 @@ enum IpcServiceError {
     Runtime(vb_runtime::RuntimeError),
     Storage(vb_storage::JournalError),
     ShutdownUnfinished,
+}
+
+fn runtime_exit(error: &vb_runtime::RuntimeError) -> CliExitCode {
+    use vb_runtime::RuntimeError as E;
+    match error {
+        E::JournalPoisoned
+        | E::JournalFull { .. }
+        | E::StorageJournalAppend { .. }
+        | E::AdmissionHeaderPersistenceFailed { .. }
+        | E::UnsupportedOperation {
+            operation: "startup_journal_count_overflow" | "startup_journal_not_drained",
+        } => CliExitCode::StorageError,
+        E::UnsupportedDurabilityProfile { .. }
+        | E::UnsupportedAsyncStrictAck
+        | E::AdmissionCapabilityDenied { .. } => CliExitCode::ActionPolicyError,
+        _ => CliExitCode::RuntimeFailed,
+    }
+}
+
+impl IpcServiceError {
+    fn exit_code(&self) -> CliExitCode {
+        match self {
+            Self::Ipc(vb_ipc::server::IpcServerError::SubmissionFailed { source })
+            | Self::Runtime(source) => runtime_exit(source),
+            Self::Ipc(_) => CliExitCode::IpcError,
+            Self::Storage(_) => CliExitCode::StorageError,
+            Self::ShutdownUnfinished => CliExitCode::RuntimeFailed,
+        }
+    }
 }
 
 impl std::fmt::Display for IpcServiceError {
@@ -439,6 +483,7 @@ impl IpcJournalService {
         runtime: &mut vb_runtime::runtime::Runtime,
         resolver: &mut StorageWorkflowResolver,
         report: &mut startup::StartupReport,
+        reporter: &IpcReporter,
     ) -> Result<(), vb_runtime::RuntimeError> {
         startup::Recovery {
             service: self,
@@ -449,7 +494,7 @@ impl IpcJournalService {
         for skipped in &report.set_aside {
             runtime.set_aside_run(skipped.run, skipped.cause());
         }
-        report_startup(report);
+        report_startup(report, reporter);
         Ok(())
     }
 
