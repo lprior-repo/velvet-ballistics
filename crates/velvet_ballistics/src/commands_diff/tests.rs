@@ -530,7 +530,7 @@ fn compute_diff_returns_empty_for_identical_empty_streams() {
     let result = compute_diff(&[], &[]);
     assert_eq!(result.events_a, 0);
     assert_eq!(result.events_b, 0);
-    assert!(result.diffs.is_empty());
+    assert!(!result.diffs.is_empty(), "two missing runs must not match");
 }
 
 #[test]
