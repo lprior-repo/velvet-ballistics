@@ -18,6 +18,14 @@ pub(in crate::mod_compile_lowering) fn validate_reduce_capture(
         if each == variable {
             return Err(duplicate(each));
         }
+        // The legacy public-name list reserves only the aliases aggregate and
+        // parallel. Enforce the canonical spellings for the new binding alone.
+        if matches!(each, "reduce" | "together") {
+            return Err(CompileErrors(vec![CompileError::InvalidName {
+                field: "reduce.each",
+                value: each.into(),
+            }]));
+        }
         crate::mod_compile_validation::validate_public_name("reduce.each", each)
             .map_err(|error| CompileErrors(vec![error]))?;
         validate_capture_bindings(&[variable, each], body)
