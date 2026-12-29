@@ -28,33 +28,76 @@ pub fn decode_record_header(
     expected_magic: u32,
     max_payload_len: u32,
 ) -> Result<RecordHeader, JournalError> {
-    let header = header
-        .get(..RECORD_HEADER_BYTES)
-        .ok_or(JournalError::UnexpectedEof)?;
+    decode_with_checksum(header, expected_magic, max_payload_len, crc32c::crc32c)
+}
+
+// Delay checksum computation until the whole structural prefix is admitted.
+pub(crate) fn decode_with_checksum(
+    header: &[u8],
+    expected_magic: u32,
+    max_payload_len: u32,
+    checksum: impl FnOnce(&[u8]) -> u32,
+) -> Result<RecordHeader, JournalError> {
+    let header = record_header_bytes(header)?;
     let decoded = decode_record_header_unchecked_len(header)?;
-    if decoded.magic != expected_magic {
-        return Err(JournalError::BadMagic {
-            found: decoded.magic,
-        });
-    }
-    validate_schema_version(decoded.schema_version)?;
+    validate_header_fields(&decoded, expected_magic, max_payload_len)?;
+    let calculated = checksum(header_prefix_for_crc(header)?);
+    validate_header_checksum(calculated, decoded.header_checksum)?;
+    Ok(decoded)
+}
+
+// Preserve the first structural error. CRC work is only valid after admission.
+pub(crate) fn validate_header_fields(
+    decoded: &RecordHeader,
+    expected_magic: u32,
+    max_payload_len: u32,
+) -> Result<(), JournalError> {
+    validate_magic_and_schema(decoded.magic, expected_magic, decoded.schema_version)?;
     validate_known_kind(decoded.record_kind)?;
     validate_kind_family(decoded.magic, decoded.record_kind)?;
-    if decoded.header_len != RECORD_HEADER_LEN {
-        return Err(JournalError::HeaderLengthMismatch {
-            found: decoded.header_len,
-        });
+    validate_header_lengths(decoded.header_len, decoded.payload_len, max_payload_len)
+}
+
+pub(crate) fn validate_header_checksum(calculated: u32, stored: u32) -> Result<(), JournalError> {
+    if calculated != stored {
+        return Err(JournalError::HeaderChecksumMismatch);
     }
-    if !crate::payload_bound::fits_payload(decoded.payload_len, max_payload_len) {
+    Ok(())
+}
+
+pub(crate) fn record_header_bytes(header: &[u8]) -> Result<&[u8], JournalError> {
+    match header.get(..RECORD_HEADER_BYTES) {
+        Some(bytes) => Ok(bytes),
+        None => Err(JournalError::UnexpectedEof),
+    }
+}
+
+pub(crate) fn validate_magic_and_schema(
+    found: u32,
+    expected: u32,
+    version: u16,
+) -> Result<(), JournalError> {
+    if found != expected {
+        return Err(JournalError::BadMagic { found });
+    }
+    validate_schema_version(version)
+}
+
+pub(crate) fn validate_header_lengths(
+    header_len: u32,
+    payload_len: u32,
+    max_payload_len: u32,
+) -> Result<(), JournalError> {
+    if header_len != RECORD_HEADER_LEN {
+        return Err(JournalError::HeaderLengthMismatch { found: header_len });
+    }
+    if !crate::payload_bound::fits_payload(payload_len, max_payload_len) {
         return Err(JournalError::PayloadTooLarge {
-            len: decoded.payload_len,
+            len: payload_len,
             max: max_payload_len,
         });
     }
-    if crc32c::crc32c(header_prefix_for_crc(header)?) != decoded.header_checksum {
-        return Err(JournalError::HeaderChecksumMismatch);
-    }
-    Ok(decoded)
+    Ok(())
 }
 
 pub(crate) fn build_record_header(
