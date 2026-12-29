@@ -191,6 +191,12 @@ fn finished_repeat_action_run() -> TestResult<(tempfile::TempDir, Arc<FjallJourn
     let dir = tempfile::tempdir()?;
     let journal = open(dir.path())?;
     let workflow = compile(REPEAT_ACTION)?;
+    let action = (0..workflow.node_count())
+        .filter_map(|index| workflow.node(StepIdx::new(index)))
+        .find(|node| matches!(node.kind, CompiledNodeKind::Do { .. }))
+        .ok_or("no compiled repeat action")?;
+    let step = u64::from(action.id.get());
+    let output_slot = action.output.slot().ok_or("repeat action discards output")?;
     let contracts = Box::<[ActionContract]>::from([action_contract()?]);
     vb_storage::submit_artifact_with_contracts(
         &journal,
@@ -215,13 +221,15 @@ fn finished_repeat_action_run() -> TestResult<(tempfile::TempDir, Arc<FjallJourn
         )
         .map_err(|e| e.to_string())?;
     runtime.tick_all().map_err(|e| e.to_string())?;
-    let mut served = 0usize;
-    while let Some(ticket) = runtime.shards[0].pending_action_get(run) {
+    for _ in 0..2 {
+        let ticket = runtime
+            .lookup_pending_action_ticket(run, step)
+            .ok_or("missing repeat action ticket")?;
         runtime
             .complete_action_from_ipc(
                 ticket,
                 ActionOutputReady {
-                    output_slot: SlotIdx::new(1),
+                    output_slot,
                     value: SlotValue::I64(6),
                     taint: Taint::Clean,
                     encoded_len: 2,
@@ -229,10 +237,9 @@ fn finished_repeat_action_run() -> TestResult<(tempfile::TempDir, Arc<FjallJourn
             )
             .map_err(|e| e.to_string())?;
         runtime.tick_all().map_err(|e| e.to_string())?;
-        served = served.saturating_add(1);
     }
-    if served < 2 {
-        return Err(format!("expected the loop body to act twice, served {served}").into());
+    if runtime.lookup_pending_action_ticket(run, step).is_some() {
+        return Err("repeat exceeded its two-action limit".into());
     }
     if !journal
         .events_for_run(run)?

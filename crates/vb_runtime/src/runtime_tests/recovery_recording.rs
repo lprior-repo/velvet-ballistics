@@ -63,7 +63,6 @@ fn numbered(row: &J, number: u64) -> J {
         | J::GateDecisionBoundEvent { seq, .. }
         | J::RunBudgetOriginEvent { seq, .. }
         | J::SuspensionDeadlineEvent { seq, .. } => *seq = vb_storage::EventSeq::new(number),
-        other => panic!("a new kind of row: {other:?}"),
     }
     row
 }
