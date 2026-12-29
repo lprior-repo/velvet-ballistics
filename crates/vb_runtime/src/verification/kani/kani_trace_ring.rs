@@ -49,11 +49,29 @@ fn verify_zero_capacity_terminal_history() {
     let mut ring = ManuallyDrop::new(crate::TraceRing::new(0));
     let run = RunId::new(kani::any());
     assert_eq!(ring.capacity(), 1);
+    assert_eq!(ring.pending_len(), 0);
     assert!(ring.push(crate::TraceEvent::RunSubmitted { run }));
+    assert_eq!(ring.pending_len(), 1);
     assert!(!ring.push(crate::TraceEvent::RunFinished { run }));
     assert_eq!(ring.pending_len(), 1);
     assert_eq!(ring.history_len(), 1);
     assert!(ring.has_terminal_event_for_run(run));
+}
+
+// Unlike the mixed-event sweep, successive submissions can repeat an owner.
+#[kani::proof]
+#[kani::unwind(4)]
+fn verify_one_slot_repeated_submission_drops() {
+    let mut ring = ManuallyDrop::new(crate::TraceRing::new(1));
+    assert_eq!(ring.dropped(), 0);
+    for i in 0..3 {
+        let run = RunId::new(kani::any());
+        let before = ring.dropped();
+        let accepted = ring.push(crate::TraceEvent::RunSubmitted { run });
+        assert_eq!(accepted, i == 0);
+        assert_eq!(ring.dropped(), before + u64::from(!accepted));
+    }
+    assert_eq!(ring.dropped(), 2);
 }
 
 // Eight pushes, at most eight history entries and eight payload bytes.
