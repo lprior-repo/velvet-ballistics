@@ -18,7 +18,15 @@ fn minimal_workflow_with_constant(
         source_metadata: None,
         name: Box::from("reduce_test"),
         digest: vb_core::ids::WorkflowDigest::from_bytes([5; 32]),
-        nodes: vec![node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: vec![node(
+            StepIdx::ZERO,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![cv].into_boxed_slice(),
@@ -27,7 +35,11 @@ fn minimal_workflow_with_constant(
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
         resource_contract: ResourceContract::DEFAULT,
-        input_slots: Box::from([]),
+        input_slots: Box::from([vb_core::CompiledInputSlot {
+            slot: SlotIdx::new(0),
+            kind: vb_core::InputSlotKind::Any,
+            constraint: vb_core::CompiledInputConstraint::required(),
+        }]),
     };
     Ok(CompiledWorkflow::try_from_parts(parts)?)
 }

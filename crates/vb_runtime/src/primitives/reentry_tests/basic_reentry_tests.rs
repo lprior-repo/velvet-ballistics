@@ -260,7 +260,15 @@ fn minimal_workflow()
         source_metadata: None,
         name: Box::from("reentry_test"),
         digest: vb_core::ids::WorkflowDigest::from_bytes([7; 32]),
-        nodes: vec![node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: vec![node(
+            StepIdx::ZERO,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![ConstValue::I64(0)].into_boxed_slice(),
@@ -269,7 +277,11 @@ fn minimal_workflow()
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
         resource_contract: ResourceContract::DEFAULT,
-        input_slots: Box::from([]),
+        input_slots: Box::from([vb_core::CompiledInputSlot {
+            slot: SlotIdx::new(0),
+            kind: vb_core::InputSlotKind::Any,
+            constraint: vb_core::CompiledInputConstraint::required(),
+        }]),
     };
     Ok(CompiledWorkflow::try_from_parts(parts)?)
 }
