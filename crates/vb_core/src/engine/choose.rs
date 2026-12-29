@@ -140,10 +140,11 @@ fn slot_scan_decisions() {
     );
     let choice = selected(condition.is_true(), target);
     kani::assert(
-        choice == match condition {
-            SlotValue::Bool(true) => Some(target),
-            _ => None,
-        },
+        choice
+            == match condition {
+                SlotValue::Bool(true) => Some(target),
+                _ => None,
+            },
         "only a true slot selects the unchanged target",
     );
     kani::cover!(index == count && !scanning, "scan stops at end");
