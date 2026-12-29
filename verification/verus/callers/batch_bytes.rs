@@ -37,6 +37,9 @@ impl<'j> JournalWriteBatch<'j> {
 
         let encoded_len = u64::try_from(value.len()).map_err(|_| JournalError::SequenceOverflow)?;
         let next_staged_bytes = self.staged_bytes_with(encoded_len)?;
+        if event.is_terminal() {
+            self.delete_checkpoints(event.run_id())?;
+        }
 
         self.journal
             .stage_recovery_index_ops(&mut self.inner, event)?;
