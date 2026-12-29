@@ -13,6 +13,7 @@ struct History {
     offered: String,
     accepted: String,
     refuse: bool,
+    refused_row: Option<char>,
 }
 
 struct Journal {
@@ -41,8 +42,12 @@ impl RuntimeJournal for Journal {
         assert!(events.iter().all(|event| event.run_id() == RUN));
         let failure_with_checkpoint = match events {
             [
-                E::ActionFailed { .. },
-                E::RunFailed { .. },
+                E::ActionFailed {
+                    step: StepIdx::ZERO,
+                    attempt: 1,
+                    ..
+                },
+                E::RunFailed { attempt: 1, .. },
                 E::RetryCheckpoint {
                     attempt: 2,
                     payload,
@@ -123,7 +128,16 @@ impl Journal {
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?;
         history.offered.push_str(codes);
-        if codes.starts_with(['S', 'C', 'F']) && std::mem::take(&mut history.refuse) {
+        // Reject the actual checkpoint, not the failure prefix. A split append
+        // would make F visible before K is refused, which replay must detect.
+        let target = match events.last() {
+            Some(E::RetryCheckpoint { .. }) => Some('K'),
+            Some(E::ActionScheduledTicket { .. }) => Some('S'),
+            Some(E::ActionCompletedEnvelope { .. }) => Some('C'),
+            _ => None,
+        };
+        if target.is_some() && std::mem::take(&mut history.refuse) {
+            history.refused_row = target;
             return Err(FULL);
         }
         self.inner.append_sequenced_batch(events, seq)?;
@@ -187,9 +201,11 @@ fn replay<'a>(path: &'a str, model: &BTreeMap<&str, &str>, seen: &mut BTreeSet<&
         let start = {
             let mut history = journal.history.lock().map_err(|_| "history lock")?;
             history.offered.clear();
+            history.refused_row = None;
             history.refuse = matches!(op, b's' | b'x');
             history.accepted.len()
         };
+        let durable = journal.inner.snapshot()?;
         let result = step(&mut runtime, op, index == 0)?;
         let trace = runtime
             .drain_trace()
@@ -242,6 +258,10 @@ fn replay<'a>(path: &'a str, model: &BTreeMap<&str, &str>, seen: &mut BTreeSet<&
         }
         let history = journal.history.lock().map_err(|_| "history lock")?;
         assert!(!history.refuse);
+        if prefix.ends_with("Fx") {
+            assert_eq!(journal.inner.snapshot()?, durable, "{prefix}");
+            assert_eq!(history.refused_row, Some('K'), "{prefix}");
+        }
         let actual = format!(
             "{result}|{}|{}|{trace}|{phase}|{}|{queued}|{}|{}",
             history.offered,
