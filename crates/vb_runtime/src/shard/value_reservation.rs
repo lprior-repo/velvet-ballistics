@@ -170,3 +170,7 @@ fn node_bytes(workflow: &CompiledWorkflow, kind: &K) -> Option<u64> {
 #[cfg(test)]
 #[path = "value_reservation_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "value_pool_replay.rs"]
+mod pool_replay;
