@@ -406,8 +406,10 @@ mod owned_list {
             kind: InputSlotKind::List,
             constraint: CompiledInputConstraint::required(),
         }]);
-        parts.digest = digest;
+        parts.digest = WorkflowDigest::from_bytes([0; 32]);
         parts.semantic_source_identity = None;
+        let canonical = postcard::to_allocvec(&parts)?;
+        parts.digest = WorkflowDigest::from_bytes(blake3::hash(&canonical).into());
         let plan = vb_core::workflow::try_from_parts_detected(parts)?;
         Ok((plan, slot, WorkflowSourceRecord { digest, source }))
     }
