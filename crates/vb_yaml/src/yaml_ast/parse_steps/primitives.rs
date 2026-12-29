@@ -3,7 +3,8 @@
 use super::super::types::*;
 use super::tail::parse_body_steps;
 use super::{
-    lookup, opt_control_str, opt_u32, reject_unknown_fields, require_str_in, require_u16, sequence,
+    lookup, opt_control_str, opt_u32, reject_unknown_fields, require_scalar_text_in,
+    require_str_in, require_u16, sequence,
 };
 use crate::yaml_error::{YamlError, YamlResult};
 
@@ -27,7 +28,7 @@ pub(super) fn parse_do(sub: &saphyr::Yaml<'_>, primitive: &str) -> YamlResult<St
     reject_unknown_fields(sub, &["action", "input", "with"])?;
     let action = require_str_in(sub, "action", "do.action")?;
     let input = match lookup(sub, "input") {
-        Some(_) => require_str_in(sub, "input", "do.input")?,
+        Some(_) => require_scalar_text_in(sub, "input", "do.input")?,
         None => String::new(),
     };
     if primitive == "run" && action.is_empty() {
@@ -45,7 +46,7 @@ pub(super) fn parse_choose(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<St
     if let Some(seq) = lookup(node, "branches") {
         for item in sequence(seq, "choose.branches")? {
             reject_unknown_fields(item, &["when", "steps"])?;
-            let when = require_str_in(item, "when", "choose.branches[].when")?;
+            let when = require_scalar_text_in(item, "when", "choose.branches[].when")?;
             let steps = parse_body_steps(item, depth)?;
             branches.push(ChooseBranch { when, steps });
         }
@@ -60,7 +61,7 @@ pub(super) fn parse_choose(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<St
 pub(super) fn parse_foreach(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<StepPrimitive> {
     reject_unknown_fields(node, &["variable", "input", "at_once", "steps"])?;
     let variable = require_str_in(node, "variable", "foreach.variable")?;
-    let input = require_str_in(node, "input", "foreach.input")?;
+    let input = require_scalar_text_in(node, "input", "foreach.input")?;
     let at_once = opt_u32(node, "at_once")?;
     let body = parse_body_steps(node, depth)?;
     Ok(StepPrimitive::ForEach {
@@ -88,7 +89,7 @@ pub(super) fn parse_together(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<
 pub(super) fn parse_collect(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<StepPrimitive> {
     reject_unknown_fields(node, &["variable", "source", "pages", "items", "steps"])?;
     let variable = require_str_in(node, "variable", "collect.variable")?;
-    let source = require_str_in(node, "source", "collect.source")?;
+    let source = require_scalar_text_in(node, "source", "collect.source")?;
     let pages = opt_u32(node, "pages")?;
     let items = opt_u32(node, "items")?;
     let body = parse_body_steps(node, depth)?;
@@ -104,7 +105,7 @@ pub(super) fn parse_collect(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<S
 pub(super) fn parse_reduce(node: &saphyr::Yaml<'_>, depth: u16) -> YamlResult<StepPrimitive> {
     reject_unknown_fields(node, &["variable", "input", "initial", "steps"])?;
     let variable = require_str_in(node, "variable", "reduce.variable")?;
-    let input = require_str_in(node, "input", "reduce.input")?;
+    let input = require_scalar_text_in(node, "input", "reduce.input")?;
     let initial = require_str_in(node, "initial", "reduce.initial")?;
     let body = parse_body_steps(node, depth)?;
     Ok(StepPrimitive::Aggregate {

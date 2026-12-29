@@ -43,7 +43,12 @@ fn resolve_input(
 ) -> Result<(SlotIdx, StepIdx, u32), CompileErrors> {
     let prelude = list_input::source_width(config.input);
     let init = offset(id, prelude, "init")?;
-    let (input, ty) = if prelude == 0 {
+    let (input, ty) = if prelude == 0 && config.input.parse::<i64>().is_ok() {
+        let input = builder
+            .numeric_literal_slot(config.input, index, "for_each.input")
+            .map_err(|e| CompileErrors(vec![e]))?;
+        (input, ExprType::List)
+    } else if prelude == 0 {
         let input = resolve_slot_reference_scoped(config.input, config.scope)
             .map_err(|e| CompileErrors(vec![e]))?;
         (

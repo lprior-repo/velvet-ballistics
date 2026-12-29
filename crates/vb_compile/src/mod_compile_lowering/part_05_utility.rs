@@ -43,17 +43,6 @@ pub(in crate::mod_compile_lowering) fn slot_from_text(
     Ok(SlotIdx::new(raw))
 }
 
-pub(in crate::mod_compile_lowering) fn optional_slot_from_text(
-    text: Option<&str>,
-    step: usize,
-    field: &'static str,
-) -> Result<Option<SlotIdx>, CompileErrors> {
-    match text {
-        Some(value) => slot_from_text(value, step, field).map(Some),
-        None => Ok(None),
-    }
-}
-
 pub(in crate::mod_compile_lowering) fn canonical_finish_slot(
     result: &crate::ScalarValue,
     outputs: &HashMap<String, SlotIdx>,

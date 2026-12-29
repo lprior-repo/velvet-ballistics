@@ -1,5 +1,5 @@
 use super::super::part_14::emit_scoped_flat_body;
-use super::super::{SlotCompiler, body_width, checked_step_offset, slot_from_text};
+use super::super::{SlotCompiler, body_width, checked_step_offset};
 use super::{CanonicalScope, resolve_slot_reference_scoped, validate_output_alias};
 use crate::mod_compile_validation::validate_public_name;
 use crate::{CompileError, CompileErrors};
@@ -36,12 +36,18 @@ fn bounds_error(index: usize) -> CompileErrors {
     }])
 }
 
-fn resolve_source(index: usize, config: &CollectLowering<'_>) -> Result<SlotIdx, CompileErrors> {
+fn resolve_source(
+    index: usize,
+    config: &CollectLowering<'_>,
+    builder: &mut SlotCompiler,
+) -> Result<SlotIdx, CompileErrors> {
     if config.source.starts_with('$') {
         resolve_slot_reference_scoped(config.source, config.scope)
             .map_err(|e| CompileErrors(vec![e]))
     } else {
-        slot_from_text(config.source, index, "collect.source")
+        Ok(builder
+            .numeric_literal_slot(config.source, index, "collect.source")
+            .map_err(|e| CompileErrors(vec![e]))?)
     }
 }
 
@@ -139,7 +145,7 @@ fn plan_build(
     config: &CollectLowering<'_>,
     builder: &mut SlotCompiler,
 ) -> Result<CollectPlan, CompileErrors> {
-    let source = resolve_source(index, config)?;
+    let source = resolve_source(index, config, builder)?;
     builder.record_slot(source);
     let width = body_width(config.body, 0).map_err(|e| CompileErrors(vec![e]))?;
     let (body, advance, done) = plan_compute_edges(id, width)?;

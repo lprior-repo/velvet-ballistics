@@ -38,6 +38,7 @@ pub fn compile_source(source: &WorkflowSource) -> Result<CompiledWorkflow, Compi
         .checked_sub(1)
         .ok_or(CompileErrors(vec![CompileError::EmptySteps]))?;
     let mut builder = SlotCompiler::new();
+    builder.source_literals = true;
     reserve_source_slots(source, &mut builder).map_err(|e| CompileErrors(vec![e]))?;
     super::numeric_source_inputs::record_numeric_inputs(source, &mut builder)
         .map_err(|e| CompileErrors(vec![e]))?;

@@ -20,7 +20,13 @@ pub(super) fn lower_canonical_do(
 ) -> Result<Option<SlotIdx>, CompileErrors> {
     let action_id = resolve_action_id(action, step_index)?;
 
-    let input_slot = resolve_do_input(input_expr, scope)?;
+    let input_slot = if input_expr.parse::<i64>().is_ok() {
+        builder
+            .numeric_literal_slot(input_expr, step_index, "do.input")
+            .map_err(|e| CompileErrors(vec![e]))?
+    } else {
+        resolve_do_input(input_expr, scope)?
+    };
     builder.record_slot(input_slot);
 
     let output_slot = Some(slot_idx_for_step(step_index).map_err(|e| CompileErrors(vec![e]))?);

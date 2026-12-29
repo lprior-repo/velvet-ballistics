@@ -41,8 +41,14 @@ pub(in crate::mod_compile_lowering) fn lower_canonical_aggregate(
     super::super::part_02::for_each_capture::validate_reduce_capture(config.variable, config.body)?;
     super::super::part_02::validate_output_alias(config.variable)
         .map_err(|e| CompileErrors(vec![e]))?;
-    let input = resolve_slot_reference_scoped(config.input, config.scope)
-        .map_err(|e| CompileErrors(vec![e]))?;
+    let input = if config.input.parse::<i64>().is_ok() {
+        builder
+            .numeric_literal_slot(config.input, index, "reduce.input")
+            .map_err(|e| CompileErrors(vec![e]))?
+    } else {
+        resolve_slot_reference_scoped(config.input, config.scope)
+            .map_err(|e| CompileErrors(vec![e]))?
+    };
     builder.record_slot(input);
     let limit = loop_items(input_limit(input, builder)?, OPEN_REDUCE_ITEMS);
     let initial_input = builder
