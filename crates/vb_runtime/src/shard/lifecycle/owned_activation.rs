@@ -138,6 +138,10 @@ impl Shard {
 }
 
 #[cfg(test)]
+#[path = "owned_activation/failure_model.rs"]
+mod failure_model;
+
+#[cfg(test)]
 mod drive_failure_cleanup_tests {
     use super::*;
     use crate::shard::ShardConfig;

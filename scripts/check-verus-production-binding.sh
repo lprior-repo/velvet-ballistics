@@ -157,6 +157,14 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events.rs vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
+    row_sequence::follows advance
+verify_kernel scalar_prefix vb_storage/src/recovery/complete_scalar/driver/events.rs vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs \
+    prefix_barrier::after_row scan
+verify_kernel recovered_evidence vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/evidence.rs \
+    evidence::current evidence::policy admissible
+verify_kernel replay_ending vb_storage/src/recovery/replay/core/full/terminal.rs vb_storage/src/recovery/replay/core/full/terminal/ending.rs \
+    ending::eligible latest
 verify_kernel encoding_policy vb_http/src/transport.rs vb_http/src/transport/encoding_policy.rs encoding_policy::identity headers
 verify_kernel poll_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/poll_policy.rs poll_policy::mode poll_policy::earlier poll_policy::replace earliest turn
 verify_kernel submission_identity vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submission_identity.rs submission_identity::matches_digest retries
@@ -249,6 +257,8 @@ verify_kernel startup_policy velvet_ballistics/src/ipc_serve/startup.rs \
     velvet_ballistics/src/ipc_serve/startup_policy.rs startup_policy::next start expiry_happens_once
 verify_kernel parallel_ledger vb_runtime/src/recovery/full/frame_counters.rs \
     vb_runtime/src/recovery/full/parallel_ledger.rs parallel_ledger::after recover
+verify_kernel recovery_authorization vb_runtime/src/manual_gate.rs vb_runtime/src/manual_gate/recovery_authorization.rs \
+    recovery_authorization::recovery_authorization_kind recovery_authorization::authorize_recovered authorize_recovered_decision
 verify_kernel gate_authorization vb_core/src/manual_gate.rs vb_core/src/manual_gate/authorization.rs \
     authorization::authorize authorization::separation_applies no_self_approval break_glass_waives_role_only
 verify_kernel lane_rearm vb_core/src/engine/signals.rs vb_core/src/engine/signals/lane_rearm.rs \
@@ -324,7 +334,7 @@ verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/e
 verify_kernel journal_ledger vb_runtime/src/shard/mod.rs vb_runtime/src/shard/journal_ledger.rs \
     journal_ledger::advance journal_ledger::over_budget write retry_timer
 verify_kernel run_limits vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_limits.rs \
-    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on attempts_allowed run
+    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on redrive attempts_allowed run
 verify_kernel migration_merge vb_runtime/src/shard/types/migration/index_plan.rs vb_runtime/src/shard/types/migration/merge_kernel.rs \
     merge_kernel::merge merge_kernel::lower merge_kernel::queues_fit travel fits
 verify_kernel snapshot_tail vb_storage/src/recovery/hydrate/mod.rs vb_storage/src/recovery/hydrate/tail_kernel.rs \
@@ -369,7 +379,7 @@ verify_kernel evidence_route vb_runtime/src/engine/drive/mod.rs vb_runtime/src/e
     evidence_route::iteration evidence_route::emit evidence_route::local emissions body_prefix
 verify_kernel action_bounds vb_core/src/action.rs vb_core/src/action/action_bounds.rs \
     action_bounds::payload action_bounds::declared action_bounds::addressable action_bounds::reported action_bounds::incrementable batch
-verify_kernel query_bounds vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/queries.rs \
+verify_kernel query_bounds vb_runtime/src/lib.rs vb_runtime/src/queries/query_bounds.rs \
     query_bounds::clamp_set_aside_limit clamp
 verify_kernel dispatch_guard vb_runtime/src/action.rs vb_runtime/src/action/dispatch_guard.rs \
     dispatch_guard::input_fits dispatch_guard::identity dispatch_guard::another dispatch_guard::permits chain
@@ -442,6 +452,10 @@ verify_kernel retry_decision vb_runtime/src/runtime/recovery_product/immediate_r
     decision_kernel::after decision_kernel::is_taken decided
 verify_kernel pending_ticket vb_runtime/src/recovery/full/pending.rs vb_runtime/src/recovery/full/pending/held_kernel.rs \
     held_kernel::after pending
+verify_kernel pending_authority vb_runtime/src/recovery/full/pending.rs \
+    vb_runtime/src/recovery/full/pending/pending_authority.rs pending_authority::permits retry::valid_ticket restore
+verify_kernel boundary_range vb_runtime/src/recovery/full.rs \
+    vb_runtime/src/recovery/full/boundary_range.rs boundary_range::blocked_at boundary_range::blocked check
 verify_kernel open_schedule vb_runtime/src/recovery/full.rs vb_runtime/src/recovery/full/schedule_kernel.rs \
     schedule_kernel::after schedule_kernel::still_counts open dropped_for_good
 verify_kernel retry_timer_rows vb_runtime/src/runtime/retry_recovery.rs vb_runtime/src/runtime/retry_recovery/timer_kernel.rs \
@@ -464,12 +478,36 @@ verify_kernel completion_fit vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel completion_taint vb_core/src/value.rs \
     vb_core/src/value/taint.rs \
     taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret covering_is_joining matches_label pass_on
+verify_kernel timer_position vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs \
+    timer_position::bound unique_sequence
+verify_kernel timer_policy vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs \
+    timer_policy::permitted deadline_fits
+verify_kernel adjacent_failure vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs \
+    adjacent_failure::exact unique_failure
+verify_kernel durable_admission vb_runtime/src/runtime/retry_recovery/validation.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
+    durable_admission::agrees authority_required
+verify_kernel derived_admission vb_runtime/src/runtime/retry_recovery/validation.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs \
+    derived_admission::evidence derived_admission::accepts durable_requires_both
+verify_kernel admission_owner vb_runtime/src/run_checkpoint.rs \
+    vb_runtime/src/run_checkpoint/admission_owner.rs admission_owner::bind unique_run
+verify_kernel image_identity vb_runtime/src/run_checkpoint.rs \
+    vb_runtime/src/run_checkpoint/image_identity.rs image_identity::classify checked_dimensions
+verify_kernel retry_guard vb_runtime/src/run_checkpoint.rs \
+    vb_runtime/src/run_checkpoint/retry_guard.rs retry_guard::position attempt_at_pc
 verify_kernel checkpoint_place vb_runtime/src/runtime/retry_recovery.rs \
     vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
     checkpoint_place::in_its_row checkpoint_place::after_failure checkpoint_place::belongs checkpoint_place::judge serve read a_started_retry_stays_readable
 verify_kernel gate_answer vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_answer.rs \
     gate_answer::find gate_answer::from_future gate_answer::may_answer decide a_bound_gate_needs_a_bound_answer
+verify_kernel gate_preflight vb_runtime/src/shard/lifecycle.rs \
+    vb_runtime/src/shard/lifecycle/gate_preflight.rs \
+    gate_preflight::remaining gate_preflight::decide admit
 verify_kernel gate_pause vb_runtime/src/shard/helpers/mod.rs \
     vb_runtime/src/shard/helpers/gate_pause.rs \
     gate_pause::may_open gate_pause::guards gate_pause::may_restore hold an_old_gate_guards_nothing
@@ -523,7 +561,7 @@ verify_kernel resume_helpers_kernels vb_runtime/src/shard/lifecycle/chunk_001/re
     has_live_suspension validate_run_exists
 verify_kernel recovery_store vb_runtime/src/shard/lifecycle/recovery_store.rs \
     vb_runtime/src/shard/lifecycle/recovery_store_kernel.rs \
-    decide
+    recovery_store_kernel::decide no_checkpoint_stays_absent retry_rejects_checkpoint non_retry_checkpoint_restores
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()

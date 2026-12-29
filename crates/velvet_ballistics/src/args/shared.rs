@@ -152,6 +152,7 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         | "simulate"
         | "submit"
         | "cancel"
+        | "kill"
         | "inspect-pending-ask"
         | "list-set-aside"
         | "command-outcome"
@@ -193,6 +194,7 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         "simulate" => super::workflow::parse_simulate(args),
         "submit" => super::workflow::parse_submit(args),
         "cancel" => super::run_ops::parse_cancel(args),
+        "kill" => super::run_ops::parse_kill(args),
         other => Err(ParseError::UnknownCommand(other.into())),
     }
 }

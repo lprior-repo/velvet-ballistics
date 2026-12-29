@@ -42,3 +42,23 @@ fn verify_check_expr_stack_bound_never_panics() {
         assert!(result.is_err());
     }
 }
+
+#[kani::proof]
+#[kani::unwind(3)]
+fn verify_short_stack_effects() {
+    let load = ExprOp::LoadConst(ConstIdx::new(kani::any()));
+    let second = match kani::any::<u8>() {
+        0 => ExprOp::Add,
+        1 => ExprOp::Not,
+        _ => load,
+    };
+    let ops = [load, second];
+    let len = kani::any::<usize>() % 3;
+    let result = check_expr_stack_bound(&ops[..len]);
+    match (len, second) {
+        (1, _) | (2, ExprOp::Not) => assert!(matches!(result, Ok(1))),
+        (2, ExprOp::Add) => assert!(matches!(result, Err(ExprError::StackUnderflow))),
+        (0, _) => assert!(matches!(result, Err(ExprError::StackUnderflow))),
+        _ => assert!(result.is_err()),
+    }
+}

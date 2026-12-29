@@ -143,6 +143,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn query_wire_tags_require_zero_flags() {
+        for (tag, command) in [
+            (20, IpcCommand::ListSetAside),
+            (21, IpcCommand::CommandOutcome),
+            (22, IpcCommand::ListEventsWithStats),
+        ] {
+            assert_eq!(IpcCommand::from_u16(tag), Ok(command));
+            assert_eq!(command.as_u16(), tag);
+            assert!(CommandFlags::validate(command, 0).is_ok());
+            assert_eq!(
+                CommandFlags::validate(command, 1),
+                Err(IpcError::InvalidCommandFlags { command, flags: 1 })
+            );
+            assert_eq!(
+                CommandFlags::validate(command, 0x0101),
+                Err(IpcError::ReservedBitsSet {
+                    command,
+                    actual: 0x0101,
+                    reserved_mask: 0xFF00,
+                })
+            );
+        }
+    }
+
+    #[test]
     fn command_flags_as_u16_returns_validated_bits() -> proptest::test_runner::TestCaseResult {
         let zero = CommandFlags::validate(IpcCommand::SubmitRun, 0x0000)?;
         proptest::prop_assert_eq!(zero.as_u16(), 0x0000);

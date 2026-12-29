@@ -725,3 +725,110 @@ fn decode_rejects_valid_checkpoint_truncated_by_one_byte() -> proptest::test_run
         ))),
     }
 }
+
+#[test]
+fn retry_authority_checks_position_before_attempt_count_and_admission()
+-> proptest::test_runner::TestCaseResult {
+    use RunCheckpointV1Error::{
+        ActionAttemptCountMismatch, MissingAdmissionAuthority, RetryStepMismatch,
+    };
+    use proptest::{prop_assert_eq, test_runner::TestCaseError};
+
+    let run = RunId::new(41);
+    let digest = WorkflowDigest::from_bytes([7; 32]);
+    let state = workflow()
+        .and_then(|plan| failed_state(plan, run))
+        .ok_or_else(|| TestCaseError::fail("failed state setup failed"))?;
+    let mut image =
+        RunCheckpointV1::capture(run, digest, NonZeroU16::MIN, StepIdx::ZERO, 9, &state)
+            .map_err(|error| TestCaseError::fail(format!("capture failed: {error:?}")))?;
+    let validate = |image: &RunCheckpointV1| image.validate_against(&state.workflow, digest, &[]);
+    prop_assert_eq!(validate(&image), Ok(()));
+    image.admission = None;
+    prop_assert_eq!(validate(&image), Err(MissingAdmissionAuthority));
+    image.action_attempts = Box::from([]);
+    prop_assert_eq!(validate(&image), Err(ActionAttemptCountMismatch));
+    image.frame.pc = StepIdx::new(1);
+    prop_assert_eq!(validate(&image), Err(RetryStepMismatch));
+    image.retry_step = StepIdx::new(1);
+    prop_assert_eq!(validate(&image), Err(RetryStepMismatch));
+    Ok(())
+}
+
+#[test]
+fn checkpoint_identity_rejects_wrapped_dimensions_and_reports_first_mismatch()
+-> proptest::test_runner::TestCaseResult {
+    use RunCheckpointV1Error as Error;
+    use proptest::{prop_assert_eq, test_runner::TestCaseError};
+
+    let fixture = make_bound_checkpoint_fixture().map_err(TestCaseError::fail)?;
+    let validate = |image: &RunCheckpointV1| {
+        image.validate_against(&fixture.workflow, fixture.artifact_digest, &[])
+    };
+    let mut image = fixture.checkpoint;
+    prop_assert_eq!(validate(&image), Ok(()));
+    image.frame.slots.resize(65_537, None);
+    prop_assert_eq!(validate(&image), Err(Error::FrameDimensionsMismatch));
+    image.frame.slots.truncate(1);
+    image.frame.states.clear();
+    prop_assert_eq!(validate(&image), Err(Error::FrameDimensionsMismatch));
+    image.frame.run_id = RunId::new(999);
+    prop_assert_eq!(validate(&image), Err(Error::RunIdentityMismatch));
+    image.artifact_digest = WorkflowDigest::from_bytes([0; 32]);
+    prop_assert_eq!(validate(&image), Err(Error::ArtifactIdentityMismatch));
+    image.workflow_digest = WorkflowDigest::from_bytes([0; 32]);
+    prop_assert_eq!(validate(&image), Err(Error::WorkflowIdentityMismatch));
+    image.version = 2;
+    prop_assert_eq!(validate(&image), Err(Error::UnsupportedVersion));
+    Ok(())
+}
+
+#[test]
+fn checkpoint_rejects_foreign_admission_before_artifact_mismatch()
+-> proptest::test_runner::TestCaseResult {
+    use RunCheckpointV1Error::{AdmissionRunMismatch, ArtifactIdentityMismatch};
+    use proptest::{prop_assert_eq, test_runner::TestCaseError};
+
+    let fixture = make_bound_checkpoint_fixture().map_err(TestCaseError::fail)?;
+    let mut image = fixture.checkpoint;
+    let wrong = WorkflowDigest::from_bytes([0x42; 32]);
+    let foreign = RunId::new(u64::MAX);
+    for (run, digest, error) in [
+        (foreign, fixture.artifact_digest, AdmissionRunMismatch),
+        (foreign, wrong, AdmissionRunMismatch),
+        (image.run_id, wrong, ArtifactIdentityMismatch),
+    ] {
+        image.admission = Some(RunAdmission::new(
+            digest,
+            run,
+            CapabilitySet::empty(),
+            RuntimePolicy::Strict,
+        ));
+        let result = image.validate_against(&fixture.workflow, fixture.artifact_digest, &[]);
+        prop_assert_eq!(result, Err(error));
+    }
+    Ok(())
+}
+
+pub(crate) fn timer_image() -> Result<(vb_core::CompiledWorkflow, RunCheckpointV1), String> {
+    let mut parts = workflow().ok_or("plan")?.to_parts();
+    parts.nodes.first_mut().ok_or("no action")?.retry =
+        Some(vb_core::workflow::CompiledRetryPolicy {
+            max_attempts: 3,
+            delay_ms: 25,
+        });
+    let plan = vb_core::CompiledWorkflow::try_from_parts(parts).map_err(|e| e.to_string())?;
+    let run = RunId::new(41);
+    let mut state = failed_state(plan.clone(), run).ok_or("state")?;
+    state.action_attempts = Box::from([2]);
+    let image = RunCheckpointV1::capture(
+        run,
+        WorkflowDigest::from_bytes([7; 32]),
+        NonZeroU16::MIN,
+        StepIdx::ZERO,
+        8,
+        &state,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok((plan, image))
+}

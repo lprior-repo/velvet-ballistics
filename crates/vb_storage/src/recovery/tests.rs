@@ -22,7 +22,7 @@ fn sample_digest(byte: u8) -> WorkflowDigest {
     WorkflowDigest::from_bytes([byte; 32])
 }
 
-fn deterministic_plan() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
+pub(super) fn deterministic_plan() -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     CompiledWorkflow::try_from_parts(deterministic_parts())
         .map_err(Box::<dyn std::error::Error>::from)
 }

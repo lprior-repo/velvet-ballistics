@@ -1168,3 +1168,20 @@ fn trace_ring_new_zero_clamps_to_one_and_drains_cleanly() {
     assert_eq!(ring.drain(), vec![event]);
     assert!(ring.pending_is_empty());
 }
+
+#[test]
+fn drain_for_run_keeps_excess_matches_in_order_with_peers() {
+    let mut ring = TraceRing::new(4);
+    let run = RunId::new(1);
+    let peer = RunId::new(2);
+    let first = TraceEvent::RunSubmitted { run };
+    let last = TraceEvent::RunFinished { run };
+    let before = TraceEvent::RunSubmitted { run: peer };
+    let after = TraceEvent::RunFinished { run: peer };
+    for event in [&before, &first, &last, &after] {
+        assert!(ring.push(event.clone()));
+    }
+    assert_eq!(ring.drain_for_run(run, 1), vec![first]);
+    assert_eq!(ring.drain(), vec![before, last, after]);
+    assert_eq!(ring.dropped(), 0);
+}

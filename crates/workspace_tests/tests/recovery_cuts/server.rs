@@ -129,7 +129,7 @@ impl RuntimeJournal for Port {
 
 pub(super) struct Server {
     plan: Arc<Plan>,
-    runtime: Runtime,
+    pub(super) runtime: Runtime,
     db: Arc<FjallJournal>,
     room: Arc<AtomicUsize>,
     _dir: tempfile::TempDir,

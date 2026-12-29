@@ -15,7 +15,7 @@ pub const SET_ASIDE_LIMIT: usize = 4096;
 /// Query state owned by one runtime instance.
 #[derive(Debug, Default)]
 pub struct RuntimeQueries {
-    pub outcomes: OutcomeTable,
+    pub(crate) ticket: Option<u64>,
     pub set_aside: SetAsideStore,
 }
 
@@ -60,6 +60,10 @@ impl OutcomeTable {
 
     /// Records an outcome, evicting the oldest when the table is full.
     pub fn record(&mut self, key: OutcomeKey, outcome: CommandOutcome) {
+        if let Some((_, current)) = self.entries.iter_mut().find(|(stored, _)| *stored == key) {
+            *current = outcome;
+            return;
+        }
         while self.entries.len() >= OUTCOME_TABLE_LIMIT {
             if self.entries.pop_front().is_none() {
                 return;
@@ -88,76 +92,9 @@ impl OutcomeTable {
     }
 }
 
-/// One stored run that the server did not take up, with its reason.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SetAsideRecord {
-    pub run: RunId,
-    pub reason: String,
-}
-
-/// The bounded list of stored runs set aside at startup or while waiting.
-#[derive(Debug, Default)]
-pub struct SetAsideStore {
-    entries: VecDeque<SetAsideRecord>,
-}
-
-impl SetAsideStore {
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn record(&mut self, run: RunId, reason: String) {
-        self.remove(run);
-        while self.entries.len() >= SET_ASIDE_LIMIT {
-            if self.entries.pop_front().is_none() {
-                return;
-            }
-        }
-        self.entries.push_back(SetAsideRecord { run, reason });
-    }
-
-    /// Removes a run that is no longer set aside, such as when a deferred run
-    /// gets a place and recovery resumes it.
-    pub fn remove(&mut self, run: RunId) {
-        self.entries.retain(|record| record.run != run);
-    }
-
-    /// Entries from `from_run` onward, at most `limit` of them, and whether
-    /// more remain past the answer.
-    pub fn page(&self, from_run: RunId, limit: u32) -> (Vec<SetAsideRecord>, bool) {
-        let cap = usize::try_from(limit).unwrap_or(usize::MAX);
-        let cap = cap.min(SET_ASIDE_LIMIT);
-        let mut entries = Vec::with_capacity(cap.min(self.entries.len()));
-        let mut more = false;
-        for record in &self.entries {
-            if record.run < from_run {
-                continue;
-            }
-            if entries.len() >= cap {
-                more = true;
-                break;
-            }
-            entries.push(record.clone());
-        }
-        (entries, more)
-    }
-
-    #[must_use]
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    #[must_use]
-    pub fn total(&self) -> u64 {
-        u64::try_from(self.entries.len()).unwrap_or(u64::MAX)
-    }
-}
+#[path = "queries/set_aside.rs"]
+mod set_aside;
+pub use set_aside::{SetAsideRecord, SetAsideStore, WAITING_RUN_LIMIT};
 
 #[cfg(test)]
 mod tests {
@@ -244,3 +181,49 @@ pub struct SetAsidePageRequest {
 }
 
 pub use crate::query_bounds::{MAX_SET_ASIDE_PAGE, clamp_set_aside_limit};
+
+#[cfg(test)]
+mod query_regressions {
+    use super::*;
+
+    #[test]
+    fn completing_a_ticket_does_not_evict_an_unrelated_ticket()
+    -> Result<(), std::num::TryFromIntError> {
+        let mut table = OutcomeTable::new();
+        let key = |ticket| OutcomeKey {
+            run: RunId::new(7),
+            ticket: Some(ticket),
+        };
+        for ticket in 0..u64::try_from(OUTCOME_TABLE_LIMIT)? {
+            table.record(key(ticket), CommandOutcome::Queued);
+        }
+        table.record(key(1), CommandOutcome::Applied);
+        assert_eq!(table.lookup(key(0)), CommandOutcome::Queued);
+        assert_eq!(table.lookup(key(1)), CommandOutcome::Applied);
+        table.record(key(u64::MAX), CommandOutcome::Queued);
+        assert_eq!(table.lookup(key(0)), CommandOutcome::Unknown);
+        assert_eq!(table.len(), OUTCOME_TABLE_LIMIT);
+        Ok(())
+    }
+
+    #[test]
+    fn cursor_pages_do_not_skip_out_of_order_runs() {
+        let mut store = SetAsideStore::new();
+        for id in [40, 30, 10] {
+            store.record(RunId::new(id), id.to_string());
+        }
+        let (first, more) = store.page(RunId::new(0), 1);
+        assert!(more);
+        assert_eq!(first.first().map(|entry| entry.run), Some(RunId::new(10)));
+        let (rest, more) = store.page(RunId::new(11), 2);
+        assert!(!more);
+        assert_eq!(
+            rest.iter().map(|r| r.run.get()).collect::<Vec<_>>(),
+            [30, 40]
+        );
+    }
+}
+
+#[cfg(test)]
+#[path = "queries/waiting_tests.rs"]
+mod waiting_tests;

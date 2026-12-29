@@ -181,6 +181,42 @@ fn discover_boundaries_extracts_marker_from_file_content_not_filename() {
 }
 
 #[test]
+fn discovery_report_skips_binary_file_and_continues_to_valid_rust_file() {
+    let dir = create_workspace_with_surfaces().expect("workspace surfaces");
+    let binary = dir.path().join("crates/a-binary.bin");
+    let valid = dir.path().join("crates/z-valid.rs");
+    std::fs::write(&binary, [0xff, 0xfe, 0x00]).expect("binary file");
+    write_file(
+        dir.path(),
+        "crates/z-valid.rs",
+        "// ipc-frame-boundary\nfn valid_rust() {}\n",
+    )
+    .expect("valid Rust file");
+
+    let report = discover_boundaries_with_report(WorkspaceRoot::new(dir.path().to_path_buf()))
+        .expect("discovery report");
+
+    assert_eq!(
+        report.skipped_invalid_utf8,
+        vec![PathBuf::from("crates/a-binary.bin")]
+    );
+    assert_eq!(
+        candidate_pairs(report.candidates),
+        vec![
+            (
+                "crates/z-valid.rs".to_string(),
+                "ipc-frame-boundary".to_string(),
+            ),
+            (
+                "Cargo.toml".to_string(),
+                "unsafe-adjacent-dependency-boundary".to_string(),
+            ),
+        ]
+    );
+    assert!(valid.exists());
+}
+
+#[test]
 fn discover_boundaries_ignores_empty_marker_mutation_and_reports_only_known_markers() {
     let result = discover_temp_with_files(&[
         ("crates/empty_lines.rs", "\n\n"),

@@ -5,7 +5,7 @@ mod from_start;
 
 pub(crate) fn cmd_retry(
     run_id: &str,
-    requested_step: u16,
+    requested_step: Option<u16>,
     db: &std::path::Path,
     output: OutputFormat,
     from_start: bool,
@@ -15,12 +15,12 @@ pub(crate) fn cmd_retry(
         Err(code) => return code,
     };
 
-    if from_start {
-        return crate::run_ops::from_start::cmd_retry_from_start(rid, db, output);
-    }
-
     if let Err(code) = check_journal_dir(db, output) {
         return code;
+    }
+
+    if from_start {
+        return from_start::cmd_retry_from_start(rid, db, output);
     }
 
     let journal = match vb_storage::FjallJournal::open(db, None) {
@@ -61,17 +61,18 @@ pub(crate) fn cmd_retry(
         return CliExitCode::StorageError.into();
     }
 
+    if crate::inspect::server_history_full(&events) {
+        return refuse_redrive(run_id, "history full", output);
+    }
     let analysis = commands_journal::analyze_retry(&events);
     if !analysis.can_retry {
-        if output != OutputFormat::Text {
-            json_error(
-                &serde_json::json!({ "success": false, "error": format!("run {run_id} {}", analysis.reason) }),
-                output,
-            );
-        } else {
-            errln!("run {run_id} {}", analysis.reason);
-        }
-        return CliExitCode::LifecycleError.into();
+        let state = match events.last() {
+            Some(vb_storage::JournalEvent::RunFinished { .. }) => "completed",
+            Some(vb_storage::JournalEvent::RunCancelled { .. }) => "cancelled",
+            Some(vb_storage::JournalEvent::RunKilled { .. }) => "killed",
+            _ => "live",
+        };
+        return refuse_redrive(run_id, &format!("{state}: {}", analysis.reason), output);
     }
 
     let observed_failed_step = match analysis.failed_at_step {
@@ -81,19 +82,20 @@ pub(crate) fn cmd_retry(
                 json_error(
                     &serde_json::json!({
                         "success": false,
-                        "error": format!("run {run_id} failed but no observed failed step"),
+                        "error": format!("run {run_id} failed but no observed failed step; use retry --from-start"),
                         "observed_failed_step": Option::<u16>::None,
                         "requested_step": requested_step
                     }),
                     output,
                 );
             } else {
-                errln!("run {run_id} failed but no observed failed step");
+                errln!("run {run_id} failed but no observed failed step; use retry --from-start");
             }
             return CliExitCode::LifecycleError.into();
         }
     };
 
+    let requested_step = requested_step.unwrap_or(observed_failed_step);
     if observed_failed_step != requested_step {
         let message = format!(
             "run {run_id} failed at observed step {observed_failed_step}; requested step {requested_step} is stale"
@@ -242,25 +244,37 @@ pub(crate) fn cmd_retry(
     ExitCode::SUCCESS
 }
 
+fn refuse_redrive(run_id: &str, reason: &str, output: OutputFormat) -> ExitCode {
+    let message = format!("run {run_id}: {reason}; use retry --from-start");
+    if output == OutputFormat::Text {
+        errln!("{message}");
+    } else {
+        json_error(
+            &serde_json::json!({"success": false, "error": message}),
+            output,
+        );
+    }
+    CliExitCode::LifecycleError.into()
+}
+
 fn load_latest_retry_checkpoint(
     events: &[vb_storage::JournalEvent],
     run: vb_core::RunId,
     requested_step: u16,
 ) -> Result<vb_runtime::run_checkpoint::RunCheckpointV1, String> {
-    let latest = events
-        .iter()
-        .rev()
-        .find(|event| matches!(event, vb_storage::JournalEvent::RetryCheckpoint { .. }));
-
-    let vb_storage::JournalEvent::RetryCheckpoint {
+    // An older attempt's checkpoint cannot authorize a later failure.
+    let Some(vb_storage::JournalEvent::RetryCheckpoint {
         run: checkpoint_run,
         step,
         payload_digest,
         payload,
         ..
-    } = latest.ok_or_else(|| "run has no durable retry checkpoint".to_string())?
+    }) = events.last()
     else {
-        return Err("run has no durable retry checkpoint".to_string());
+        return Err(
+            "run has no durable retry checkpoint for this failure; use retry --from-start"
+                .to_string(),
+        );
     };
 
     if *checkpoint_run != run {

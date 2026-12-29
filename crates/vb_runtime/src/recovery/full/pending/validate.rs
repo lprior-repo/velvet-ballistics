@@ -5,6 +5,7 @@ use vb_core::{CompiledNodeKind, CompiledWorkflow};
 use vb_storage::recovery::RecoveredPendingAction;
 
 use super::events::PendingActionTicketEvent;
+use super::pending_authority;
 use crate::{RuntimeError, RuntimeResult};
 
 pub(super) fn validate_pending_action_ticket_event(
@@ -14,14 +15,15 @@ pub(super) fn validate_pending_action_ticket_event(
     workflow: &CompiledWorkflow,
     expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
 ) -> RuntimeResult<()> {
-    if event.run != expected_run
-        || event.ticket.run != event.run
-        || event.ticket.step != entry.step
+    if !pending_authority::permits(
+        expected_run.get(),
+        event.run.get(),
+        event.ticket.run.get(),
+        event.ticket.run_attempt,
+        event.ticket.attempt,
+        event.ticket.capacity,
+    ) || event.ticket.step != entry.step
         || event.ticket.action != entry.action
-        || event.ticket.run_attempt == 0
-        || event.ticket.attempt == 0
-        || event.ticket.capacity == 0
-        || event.ticket.attempt > event.ticket.capacity
         || !action_ticket_has_valid_key(event.ticket)
     {
         return Err(cannot_resume_error("pending_actions"));

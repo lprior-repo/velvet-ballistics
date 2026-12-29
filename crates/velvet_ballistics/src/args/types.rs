@@ -145,7 +145,7 @@ pub(crate) enum Command {
     },
     Retry {
         run_id: String,
-        step: u16,
+        step: Option<u16>,
         db: PathBuf,
         output: OutputFormat,
         from_start: bool,
@@ -239,9 +239,14 @@ pub(crate) enum Command {
         reason: Option<String>,
         output: OutputFormat,
     },
+    Kill {
+        run_id: String,
+        db: PathBuf,
+        output: OutputFormat,
+    },
 }
 
-pub(crate) const VALID_COMMANDS: &str = "help, version, agent-context, ai-context, status, system, action, validate, verify, explain, compile, run, run-compiled, ipc-serve, inspect, events, replay, trace, retry, resume, bench-run, doctor, inspect-pending-ask, list-set-aside, command-outcome, events-with-stats, answer, graph, diff, incident, submit, simulate, cancel";
+pub(crate) const VALID_COMMANDS: &str = "help, version, agent-context, ai-context, status, system, action, validate, verify, explain, compile, run, run-compiled, ipc-serve, inspect, events, replay, trace, retry, resume, bench-run, doctor, inspect-pending-ask, list-set-aside, command-outcome, events-with-stats, answer, graph, diff, incident, submit, simulate, cancel, kill";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct StatusOptions {

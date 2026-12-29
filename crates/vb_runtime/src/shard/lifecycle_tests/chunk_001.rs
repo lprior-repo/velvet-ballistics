@@ -140,7 +140,7 @@ fn zero_retry_policy_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     vb_core::workflow::CompiledWorkflow::try_from_parts(parts).ok()
 }
 
-fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
+pub(super) fn finished_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
     let set_const = vb_core::workflow::node(
         StepIdx::ZERO,
         CompiledNodeKind::SetConst {

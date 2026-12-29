@@ -17,6 +17,7 @@ pub(crate) const TRAILER_ROWS: usize = 4;
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (rows_used + worst_case <= limit),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(rows_used: usize, limit: usize, worst_case: usize) -> bool[rows_used + worst_case <= limit]))]
 pub(crate) const fn may_start_step(rows_used: usize, limit: usize, worst_case: usize) -> bool {
     match limit.checked_sub(rows_used) {
         Some(room) => worst_case <= room,
@@ -32,6 +33,7 @@ pub(crate) const fn may_start_step(rows_used: usize, limit: usize, worst_case: u
     capacity + trailer <= room ==> out == capacity,
     trailer <= room < capacity + trailer ==> out == room - trailer,
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(capacity: usize, room: usize, trailer: usize) -> usize{n: (room < trailer && n == 0) || (room >= trailer && n <= capacity && n + trailer <= room && (n == capacity || n + trailer == room))}))]
 pub(crate) const fn tick_row_limit(capacity: usize, room: usize, trailer: usize) -> usize {
     match room.checked_sub(trailer) {
         Some(usable) if usable < capacity => usable,
@@ -43,6 +45,7 @@ pub(crate) const fn tick_row_limit(capacity: usize, room: usize, trailer: usize)
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (if worst_case == 0 { 0 } else { limit / worst_case }),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(limit: usize, worst_case: usize) -> usize{n: (worst_case == 0 && n == 0) || (worst_case > 0 && n == limit / worst_case)}))]
 pub(crate) const fn units_within(limit: usize, worst_case: usize) -> usize {
     match limit.checked_div(worst_case) {
         Some(units) => units,

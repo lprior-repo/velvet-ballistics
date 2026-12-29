@@ -16,6 +16,7 @@ pub(crate) const ENDING_ROWS: u64 = 4;
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (held + serving + ending <= limit),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(held: u64, serving: u64, ending: u64, limit: u64) -> bool[held + serving + ending <= limit]))]
 pub(crate) const fn may_serve(held: u64, serving: u64, ending: u64, limit: u64) -> bool {
     match limit.checked_sub(held) {
         Some(left) => match left.checked_sub(ending) {

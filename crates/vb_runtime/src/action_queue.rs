@@ -64,6 +64,8 @@ pub struct BackpressureWarning {
     pub capacity: usize,
 }
 
+mod depth;
+
 include!("action_queue/queue.rs");
 
 include!("action_queue/unit_tests.rs");

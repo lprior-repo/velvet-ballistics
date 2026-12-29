@@ -1,3 +1,5 @@
+#[cfg(test)]
+mod journal_replay_model;
 mod recover;
 mod snapshot;
 mod terminal;

@@ -120,6 +120,35 @@ pub fn dispatch_command_with_resolver(
     runtime: &mut Runtime,
     resolver: Option<&mut dyn WorkflowResolver>,
 ) -> IpcResponse {
+    if matches!(
+        header.command,
+        IpcCommand::CancelRun
+            | IpcCommand::CompleteAction
+            | IpcCommand::FailAction
+            | IpcCommand::AnswerAsk
+            | IpcCommand::SubmitBoundGateDecision
+    ) {
+        let reply = runtime.with_delivery_ticket(header.correlation, |rt| {
+            dispatch_payload(header, payload, rt, resolver)
+        });
+        if let IpcResponse::AcceptedRun { run_id } = &reply {
+            runtime.record_acceptance(
+                vb_core::RunId::new(*run_id),
+                header.correlation,
+                header.command == IpcCommand::CancelRun,
+            );
+        }
+        return reply;
+    }
+    dispatch_payload(header, payload, runtime, resolver)
+}
+
+fn dispatch_payload(
+    header: &crate::IpcFrameHeader,
+    payload: &[u8],
+    runtime: &mut Runtime,
+    resolver: Option<&mut dyn WorkflowResolver>,
+) -> IpcResponse {
     match header.command {
         IpcCommand::Health => handle_health(),
         IpcCommand::Shutdown => handle_shutdown(runtime),
@@ -129,6 +158,9 @@ pub fn dispatch_command_with_resolver(
         IpcCommand::InspectRun => handle_inspect_run(payload, runtime),
         IpcCommand::InspectPendingAsk => handle_inspect_pending_ask(payload, runtime),
         IpcCommand::ListEvents => handle_list_events(payload, runtime),
+        IpcCommand::ListSetAside => handle_list_set_aside(payload, runtime),
+        IpcCommand::CommandOutcome => handle_command_outcome(payload, runtime),
+        IpcCommand::ListEventsWithStats => handle_list_events_with_stats(payload, runtime),
         IpcCommand::AnswerAsk => handle_answer_ask(payload, runtime),
         IpcCommand::CompleteAction => handle_complete_action(payload, runtime),
         IpcCommand::FailAction => handle_fail_action(payload, runtime),

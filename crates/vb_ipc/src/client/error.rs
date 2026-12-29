@@ -13,4 +13,8 @@ pub enum IpcClientError {
     FrameError { source: IpcError },
     #[error("payload encode failed")]
     EncodeFailed,
+    #[error(
+        "server refused {command:?} (BadRequest). Older IPC v1 servers do not support this query"
+    )]
+    QueryRefused { command: crate::IpcCommand },
 }

@@ -28,6 +28,12 @@ pub fn handle_inspect_run(payload: &[u8], runtime: &mut Runtime) -> IpcResponse 
         return IpcResponse::BadRequest;
     };
 
+    // A terminal run can already be absent from the live snapshot table.
+    if runtime.retry_withheld(run_id) == Some(vb_runtime::shard::RetryWithheld::HistoryFull) {
+        return IpcResponse::RuntimeError {
+            message: String::from("history full: cannot redrive, use retry --from-start"),
+        };
+    }
     match runtime.snapshot_run(run_id, 0) {
         Ok(vb_runtime::shard::InspectResponse::Found(snapshot)) => IpcResponse::Inspected {
             run_id: snapshot.run.get(),
@@ -89,7 +95,7 @@ pub fn handle_list_set_aside(payload: &[u8], runtime: &Runtime) -> IpcResponse {
     };
     let (entries, more, total) =
         runtime.list_set_aside(from_run, vb_runtime::queries::clamp_set_aside_limit(limit));
-    let waiting = total;
+    let waiting = runtime.waiting_count();
     IpcResponse::SetAside {
         entries: entries
             .into_iter()

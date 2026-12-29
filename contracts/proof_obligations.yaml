@@ -1864,6 +1864,86 @@ verus_registry:
     verus: verification/verus/history_room.rs
     production: crates/vb_runtime/src/shard/history_room.rs
 
+  - id: PO-VERUS-172
+    description: "Retry checkpoint admission requires a pending retry at the program counter and one attempt entry per frame state, with step rejection first"
+    verus: verification/verus/retry_guard.rs
+    production: crates/vb_runtime/src/run_checkpoint/retry_guard.rs
+
+  - id: PO-VERUS-173
+    description: "Retry checkpoint identity rejects the first mismatch in version, workflow, artifact, run and frame dimensions without length truncation"
+    verus: verification/verus/image_identity.rs
+    production: crates/vb_runtime/src/run_checkpoint/image_identity.rs
+
+  - id: PO-VERUS-174
+    description: "A present retry checkpoint admission binds a single run and its artifact, rejecting a foreign run before an artifact mismatch"
+    verus: verification/verus/admission_owner.rs
+    production: crates/vb_runtime/src/run_checkpoint/admission_owner.rs
+
+  - id: PO-VERUS-175
+    description: "Checkpoint admission agrees with durable artifact, policy, pin, budget, capabilities and the independent tenant row"
+    verus: verification/verus/durable_admission.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs
+
+  - id: PO-VERUS-176
+    description: "Strict and journaled retry admission require both artifact attestations and compatibility decision, checking compatibility only after attestation matches"
+    verus: verification/verus/derived_admission.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs
+
+  - id: PO-VERUS-177
+    description: "A retry timer row binds the checkpoint and ticket to the same run, step and run attempt, the exact successor sequence and the indexed next action attempt"
+    verus: verification/verus/timer_position.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs
+
+  - id: PO-VERUS-178
+    description: "A retry timer matches the plan action, capacity and exact delay without clock wrap, stays within its attempt limit and uses the schedule sequence as generation"
+    verus: verification/verus/timer_policy.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs
+
+  - id: PO-VERUS-179
+    description: "The preceding failure supplied to retry timer recovery must exist and match the ticket run, step, action and action attempt"
+    verus: verification/verus/adjacent_failure.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs
+
+  - id: PO-VERUS-180
+    description: "Current admission requires budget, input and pin in order, and both policy comparisons must succeed"
+    verus: verification/verus/recovered_evidence.rs
+    production: crates/vb_runtime/src/recovery/full/admission/evidence.rs
+
+  - id: PO-VERUS-181
+    description: "Reverse selection takes the last terminal row for the supplied run attempt, defaulting absent attempts to one"
+    verus: verification/verus/replay_ending.rs
+    production: crates/vb_storage/src/recovery/replay/core/full/terminal/ending.rs
+
+  - id: PO-VERUS-182
+    description: "Scalar replay admits a same-run first row or exact successor and never wraps the sequence"
+    verus: verification/verus/scalar_sequence.rs
+    production: crates/vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs
+
+  - id: PO-VERUS-183
+    description: "Scalar replay closes its admission prefix permanently at the first non-header row"
+    verus: verification/verus/scalar_prefix.rs
+    production: crates/vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs
+
+  - id: PO-VERUS-190
+    description: "Gate restore preflight rejects duplicate IDs before capacity errors and admits a fresh ID exactly when both registries and the staged batch leave a slot"
+    verus: verification/verus/gate_preflight.rs
+    production: crates/vb_runtime/src/shard/lifecycle/gate_preflight.rs
+
+  - id: PO-VERUS-191
+    description: "A recovered action, ask or waiting timer outside the inclusive seed sequence range adds a refusal, and range checking never clears a prior refusal"
+    verus: verification/verus/boundary_range.rs
+    production: crates/vb_runtime/src/recovery/full/boundary_range.rs
+
+  - id: PO-VERUS-192
+    description: "Pending recovery authority requires the row and ticket to belong to the expected run, a nonzero run attempt and an action attempt within 1 through capacity"
+    verus: verification/verus/pending_authority.rs
+    production: crates/vb_runtime/src/recovery/full/pending/pending_authority.rs
+
+  - id: PO-VERUS-193
+    description: "Set-aside queries preserve page sizes through 256 and saturate larger requests at 256"
+    verus: verification/verus/query_bounds.rs
+    production: crates/vb_runtime/src/queries/query_bounds.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

@@ -22,8 +22,8 @@ mod harnesses {
     use super::*;
 
     #[kani::proof]
-    // A lookup scans at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // A lookup scans at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_serde_roundtrip() {
         {
             // Every registered entry is reachable without a second registry traversal.
@@ -61,8 +61,8 @@ mod harnesses {
     }
 
     #[kani::proof]
-    // A lookup scans at most 285 entries plus loop exit.
-    #[kani::unwind(286)]
+    // A lookup scans at most 286 entries plus loop exit.
+    #[kani::unwind(287)]
     fn kani_serde_rejects_unknown() {
         let unknown = [
             "\"__UNKNOWN__\"",
