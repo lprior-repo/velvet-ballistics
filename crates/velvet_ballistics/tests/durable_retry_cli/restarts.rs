@@ -142,7 +142,7 @@ fn journaled_redrive_replenishes_attempts_and_fences_every_old_key() -> ResultOf
 }
 
 fn admit_action(path: &Path, run: RunId) -> ResultOf<StepIdx> {
-    let text = b"version: velvet-ballistics/v1\nname: restart_action\nwhen: {manual: {}}\nsteps:\n  - id: invoke\n    do: {action: '1', with: 7}\n  - id: done\n    finish: {result: '$step.invoke'}\n";
+    let text = b"version: velvet-ballistics/v1\nname: restart_action\nwhen: {manual: {}}\nsteps:\n  - id: invoke\n    do: {action: '0', with: 7}\n  - id: done\n    finish: {result: '$step.invoke'}\n";
     let workflow = vb_compile::compile_workflow(text)?;
     let step = workflow
         .to_parts()
@@ -152,10 +152,8 @@ fn admit_action(path: &Path, run: RunId) -> ResultOf<StepIdx> {
         .ok_or("missing action")?
         .id;
     let policy = RuntimePolicy::Journaled;
-    let contract = ActionContract {
-        id: ActionId::new(1),
-        ..action_contract()?
-    };
+    // Artifact registries are dense and zero-based, unlike the CLI demo registry.
+    let contract = action_contract()?;
     let artifact =
         vb_storage::admission::prepare_compiled_artifact(&workflow, policy, &[contract])?;
     let source = vb_storage::WorkflowSourceRecord {
