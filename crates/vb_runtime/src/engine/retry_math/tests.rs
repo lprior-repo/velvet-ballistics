@@ -133,3 +133,5 @@ proptest::proptest! {
         proptest::prop_assert_eq!(u128::from(policy.delay_after_valid_attempt(cap, attempt)), expected);
     }
 }
+
+include!("backoff_boundaries.rs");
