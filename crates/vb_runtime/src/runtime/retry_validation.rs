@@ -8,11 +8,7 @@ impl Runtime {
         next_seq: vb_storage::EventSeq,
     ) -> RuntimeResult<u64> {
         let journal = self.recovery_storage_journal()?;
-        let events = journal
-            .events_for_run_full(run)
-            .map_err(|error| RuntimeError::Recovery {
-                error: format!("retry journal read failed: {error}"),
-            })?;
+        let events = retry_journal_events(&journal, run)?;
         validate_retry_budget_origin(&events, run, checkpoint)?;
         let durable = latest_retry_checkpoint(&events, run)?;
         validate_durable_retry_checkpoint(&events, run, checkpoint, next_seq, durable)?;
@@ -47,6 +43,17 @@ impl Runtime {
     }
 }
 
+fn retry_journal_events(
+    journal: &vb_storage::FjallJournal,
+    run: RunId,
+) -> RuntimeResult<Vec<vb_storage::JournalEvent>> {
+    journal
+        .events_for_run_full(run)
+        .map_err(|error| RuntimeError::Recovery {
+            error: format!("retry journal read failed: {error}"),
+        })
+}
+
 fn latest_retry_checkpoint(
     events: &[vb_storage::JournalEvent],
     run: RunId,
@@ -73,6 +80,19 @@ fn validate_durable_retry_checkpoint(
     next_seq: vb_storage::EventSeq,
     durable: &vb_storage::JournalEvent,
 ) -> RuntimeResult<()> {
+    let row = validated_retry_row(durable, checkpoint)?;
+    let (claim, record) = checkpoint_record(events, run, row, checkpoint);
+    require_place(retry_recovery::checkpoint_place::judge(
+        claim,
+        record,
+        next_seq.get(),
+    ))
+}
+
+fn validated_retry_row(
+    durable: &vb_storage::JournalEvent,
+    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
+) -> RuntimeResult<(RunId, u16, u64)> {
     let vb_storage::JournalEvent::RetryCheckpoint {
         run: durable_run,
         seq: durable_seq,
@@ -88,13 +108,7 @@ fn validate_durable_retry_checkpoint(
     };
 
     validate_retry_checkpoint_payload(durable_payload, durable_payload_digest, checkpoint)?;
-    let row = (*durable_run, *durable_attempt, durable_seq.get());
-    let (claim, record) = checkpoint_record(events, run, row, checkpoint);
-    require_place(retry_recovery::checkpoint_place::judge(
-        claim,
-        record,
-        next_seq.get(),
-    ))
+    Ok((*durable_run, *durable_attempt, durable_seq.get()))
 }
 
 /// What the checkpoint says of itself, and what the journal says of its row:
