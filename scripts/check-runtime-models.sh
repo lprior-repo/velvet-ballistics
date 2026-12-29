@@ -25,8 +25,10 @@ check_model() (
     awk 'NF {$1=$1; print}' "$name.cfg" > actual
     awk 'NF {$1=$1; print}' > expected
     diff -u expected actual
+    local dump=()
+    if [[ $name == ActionQueue ]]; then dump=(-dump dot,actionlabels graph.dot); fi
     java -XX:+UseParallelGC -Xmx384m -cp "$jar" tlc2.TLC \
-        -workers 1 -seed 0 -fp 0 -config "$name.cfg" "$name" > tlc.log || { tail -50 tlc.log >&2; exit 1; }
+        -workers 1 -seed 0 -fp 0 "${dump[@]}" -config "$name.cfg" "$name" > tlc.log || { tail -50 tlc.log >&2; exit 1; }
     grep -Fx 'Model checking completed. No error has been found.' tlc.log
     grep -Fx "$generated states generated, $distinct distinct states found, 0 states left on queue." tlc.log
     grep -F 'The depth of the complete state graph search is' tlc.log
@@ -35,7 +37,11 @@ check_model() (
         grep -F 'Finished checking temporal properties' tlc.log
     fi
     [[ -n $fixture ]] || exit 0
-    awk -f "$root/scripts/tlc-replay-rows.awk" tlc.log | LC_ALL=C sort -u > rows
+    if [[ $name == ActionQueue ]]; then
+        python3 "$root/crates/vb_runtime/tests/action_queue_dst/emit.py" graph.dot > rows
+    else
+        awk -f "$root/scripts/tlc-replay-rows.awk" tlc.log | LC_ALL=C sort -u > rows
+    fi
     if [[ $name == CompletionRetry ]]; then
         # Check the entire imported machine before staging the additional edges.
         grep -Fv '|retry|' rows > inherited
@@ -402,7 +408,7 @@ SPECIFICATION Spec
 INVARIANTS Bounded FailClosed SingleUse
 PROPERTY Progress
 CFG
-check_model ActionQueue 10361 3044 <<'CFG'
+check_model ActionQueue 10361 3044 vb_runtime/tests/action_queue_dst/ActionQueue.trace <<'CFG'
 SPECIFICATION Spec
 CONSTANTS
     Capacities = {1, 2, 5}

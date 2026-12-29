@@ -192,15 +192,17 @@ pub(crate) fn run_group(
     Ok(log)
 }
 
+const REPLAY_CONTROLS: &[&str] = &[
+    "ipc::recover_requires_its_production_binding",
+    "ipc::drive_rejects_reordered_effects_with_unchanged_state",
+    "replay_rejects_effect_reordering_with_the_same_final_state",
+    "replay_rejects_a_dropped_tla_action_mapping",
+];
+
 fn check_replay_controls(log: &str) -> Result<(), String> {
     let mut passed = Passed::default();
     passed.record(log);
-    for name in [
-        "ipc::recover_requires_its_production_binding",
-        "ipc::drive_rejects_reordered_effects_with_unchanged_state",
-        "replay_rejects_effect_reordering_with_the_same_final_state",
-        "replay_rejects_a_dropped_tla_action_mapping",
-    ] {
+    for name in REPLAY_CONTROLS {
         passed.require_exact(name)?;
     }
     Ok(())

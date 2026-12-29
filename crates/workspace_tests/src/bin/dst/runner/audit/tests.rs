@@ -68,6 +68,19 @@ fn manifest_is_unique_nonblank_and_matches_the_reviewed_set() {
 }
 
 #[test]
+fn queue_edges_and_exact_replay_controls_are_required() {
+    for name in [
+        "action_queue_replays_tlc_edges",
+        "ipc::recover_requires_its_production_binding",
+        "ipc::drive_rejects_reordered_effects_with_unchanged_state",
+        "replay_rejects_effect_reordering_with_the_same_final_state",
+        "replay_rejects_a_dropped_tla_action_mapping",
+    ] {
+        assert!(REQUIRED.lines().any(|required| required == name), "{name}");
+    }
+}
+
+#[test]
 fn every_required_replay_resists_omission_and_equal_count_substitution() {
     for name in REQUIRED.lines() {
         let others = REQUIRED
