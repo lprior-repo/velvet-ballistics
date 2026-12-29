@@ -10,12 +10,12 @@ mod harnesses {
         &CODE_REGISTRY[kani::any::<usize>() % CODE_REGISTRY.len()]
     }
 
-    // The production lookups visit at most 285 entries plus loop exit.
+    // The production lookups visit at most 286 entries plus loop exit.
     // The same bound covers all shorter symbolic-name byte comparisons.
-    const _: () = assert!(CODE_REGISTRY.len() == 285);
+    const _: () = assert!(CODE_REGISTRY.len() == 286);
 
     #[kani::proof]
-    #[kani::unwind(286)]
+    #[kani::unwind(287)]
     fn kani_registry_bijection_unique_symbolic() {
         let a = entry();
         let b = entry();
@@ -26,7 +26,7 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(286)]
+    #[kani::unwind(287)]
     fn kani_registry_bijection_unique_numeric() {
         let a = entry();
         let b = entry();
@@ -37,7 +37,7 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(286)]
+    #[kani::unwind(287)]
     fn kani_registry_bijection_roundtrip_symbolic_to_numeric() {
         let a = entry();
         let found = symbolic_to_numeric(a.symbolic);
@@ -58,7 +58,7 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(286)]
+    #[kani::unwind(287)]
     fn kani_registry_bijection() {
         kani_registry_bijection_unique_symbolic();
         kani_registry_bijection_unique_numeric();
@@ -66,7 +66,7 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(286)]
+    #[kani::unwind(287)]
     fn kani_registry_nonzero() {
         assert_ne!(
             entry().numeric,
