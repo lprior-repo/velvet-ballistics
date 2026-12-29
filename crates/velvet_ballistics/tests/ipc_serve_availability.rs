@@ -643,3 +643,6 @@ fn vb124_blocked_stderr_does_not_stall_service_or_shutdown() -> TestResult {
 
 #[path = "ipc_serve_availability/submission_outcomes.rs"]
 mod submission_outcomes;
+
+#[path = "ipc_serve_availability/trace_overflow.rs"]
+mod trace_overflow;
