@@ -214,6 +214,10 @@ fn discovery_report_skips_binary_file_and_continues_to_valid_rust_file() -> Test
         ]
     );
     proptest::prop_assert!(valid.exists());
+    proptest::prop_assert_eq!(
+        discover_boundaries(WorkspaceRoot::new(dir.path().to_path_buf())),
+        Err(BoundaryInventoryError::WorkspaceNotDiscoverable)
+    );
     Ok(())
 }
 
