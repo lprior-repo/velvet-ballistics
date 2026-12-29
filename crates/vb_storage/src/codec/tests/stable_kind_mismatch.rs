@@ -128,26 +128,72 @@ fn action_ticket_kinds_have_pinned_wire_payloads() -> crate::test_assertions::Te
         (RecordKind::ActionCompletedEnvelope, completed),
     ] {
         let actual = postcard::to_allocvec(&event)?;
-        let expected = match kind {
-            RecordKind::ActionAbandoned => &[
-                32, 250, 3, 5, 7, 12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            ][..],
-            RecordKind::ActionScheduledTicket => &[
-                34, 250, 3, 5, 7, 12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            ][..],
-            RecordKind::ActionCompletedEnvelope => &[
-                35, 250, 3, 5, 7, 12, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-            ][..],
-            _ => unreachable!(),
-        };
+        let (legacy, current) = ticket_wire_pair(kind);
+        let expected = current.as_slice();
         check_assert_eq!(kind.id(), event.record_kind().id());
         check_assert_eq!(actual.as_slice(), expected);
+        check_legacy_ticket(kind, &event, &legacy)?;
+    }
+    Ok(())
+}
+
+// Postcard: stable tag, run 506, event sequence, then ticket run, step,
+// sequence, action, attempts, varint idempotency key and capacity. Only the
+// current layout adds a fencing token between capacity and the event tail.
+fn ticket_wire_pair(kind: RecordKind) -> (Vec<u8>, Vec<u8>) {
+    const TICKET: &[u8] = &[
+        250, 3, 7, 7, 12, 1, 1, 252, 246, 244, 202, 141, 128, 224, 254, 175, 249, 130, 252, 215,
+        186, 158, 213, 173, 243, 1, 2,
+    ];
+    const VALUE_HASH: &[u8] = &[
+        32, 34, 236, 157, 87, 27, 167, 116, 207, 158, 131, 208, 25, 73, 98, 245, 209, 227, 170, 26,
+        72, 212, 134, 166, 126, 39, 98, 166, 199, 149, 144, 21,
+    ];
+    let (head, tail): ([u8; 4], Vec<u8>) = match kind {
+        RecordKind::ActionAbandoned => ([32, 250, 3, 6], vec![]),
+        RecordKind::ActionScheduledTicket => ([34, 250, 3, 7], [&[1, 2][..], &[165; 32]].concat()),
+        RecordKind::ActionCompletedEnvelope => (
+            [35, 250, 3, 8],
+            [&[2, 0, 2, 1, 1, 2, 0][..], VALUE_HASH, &[165; 32]].concat(),
+        ),
+        _ => unreachable!(),
+    };
+    (
+        [&head[..], TICKET, &tail].concat(),
+        [&head[..], TICKET, &[0], &tail].concat(),
+    )
+}
+
+fn check_legacy_ticket(
+    kind: RecordKind,
+    event: &JournalEvent,
+    payload: &[u8],
+) -> crate::test_assertions::TestResult {
+    let decode = |kind, bytes: &[u8]| {
+        let record = encode_schema_one_payload_bytes(bytes, kind, event.seq())?;
+        decode_record::<JournalEvent>(
+            &record,
+            MAGIC_JOURNAL_EVENT,
+            MAX_JOURNAL_EVENT_PAYLOAD_BYTES,
+        )
+    };
+    check_condition!(postcard::take_from_bytes::<JournalEvent>(payload).is_err());
+    let (envelope, decoded) = decode(kind, payload)?;
+    check_assert_eq!(envelope.record_kind, kind.id());
+    check_assert_eq!(&decoded, event);
+    // Recompute framing and checksum for each malformed body to reach the codec.
+    for end in 0..payload.len() {
+        check_condition!(decode(kind, &payload[..end]).is_err());
+    }
+    for other in [
+        RecordKind::ActionAbandoned,
+        RecordKind::ActionScheduledTicket,
+        RecordKind::ActionCompletedEnvelope,
+        RecordKind::StepSucceeded,
+    ] {
+        if other != kind {
+            check_condition!(decode(other, payload).is_err());
+        }
     }
     Ok(())
 }
