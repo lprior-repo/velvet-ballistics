@@ -48,6 +48,7 @@ HydrationSignals	Next
 InspectMailbox	MailboxStep
 InvocationReplay	Nested
 IpcDispatch	Service
+IpcLaunch	Recover
 IpcReporterQueue	Next
 JournalBeforeDispatch	Offer
 JournalCursor	Append1
@@ -112,6 +113,7 @@ TickRowBudget	StartUnit
 TickTurns	Tick
 TimerCustody	Service
 TimerGenerations	Arm
+TracePending	Restore
 ValueLedger	Insert
 WriteBatch	Commit
 WriterLease	Take
