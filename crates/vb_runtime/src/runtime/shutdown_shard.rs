@@ -4,17 +4,7 @@ impl Runtime {
     }
 
     fn shard_index(&self, run: RunId) -> usize {
-        let hash = run.get();
-        let Ok(count) = u64::try_from(self.shard_count) else {
-            return 0;
-        };
-        let Some(remainder) = hash.checked_rem(count) else {
-            return 0;
-        };
-        let Ok(index) = usize::try_from(remainder) else {
-            return 0;
-        };
-        index
+        home::home_index(run.get(), self.shard_count)
     }
 
     fn shard_for(&self, run: RunId) -> Result<&Shard, RuntimeError> {
