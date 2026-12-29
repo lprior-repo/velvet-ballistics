@@ -416,6 +416,8 @@ kernel_mutant retry_backoff vb_runtime/src/engine/retry_math/backoff.rs \
 kernel_mutant journal_ledger vb_runtime/src/shard/journal_ledger.rs \
     'Some(limit) => bytes > limit,' 'Some(limit) => bytes > limit.saturating_add(1),' 'one byte over the journal budget'
 kernel_mutant run_limits vb_runtime/src/shard/run_limits.rs \
+    'attempt.saturating_sub(1) <= retries' 'attempt <= retries' 'charge the first attempt as a retry'
+kernel_mutant run_limits vb_runtime/src/shard/run_limits.rs \
     '        Some(left) => Some(left),' '        Some(_) => Some(tick),' 'the last tick takes a full budget'
 kernel_mutant migration_merge vb_runtime/src/shard/types/migration/merge_kernel.rs \
     'lower(lower(target.retained_depth, source.retained_depth), depth)' 'lower(target.retained_depth, depth)' 'the depth of the source shard is forgotten'
@@ -1084,6 +1086,10 @@ caller_mutant vb_runtime/src/engine/retry_math.rs 'backoff::tries(cursor.attempt
     'backoff::tries(cursor.attempt, cursor.remaining, u16::MAX)' validate_cursor 'a cursor ignores the policy limit'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs 'budget.map(|budget| budget.max_journal_bytes_total),' 'None,' \
     journal_bytes_exceeds_budget 'no run has a journal budget'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs \
+    'require_retries_within(*attempts, limit)?;' 'require_retries_within(1, limit)?;' check_retry_budget 'treat all prior attempts as a redrive reset'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs \
+    'require_retries_within(ticket.attempt, limit)?;' 'require_retries_within(1, limit)?;' check_retry_budget 'ignore the issued ticket attempt'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs 'if crate::shard::run_limits::within(used, limit) {' \
     'if crate::shard::run_limits::within(0, limit) {' require_within 'nothing counts against a budget'
 caller_mutant vb_runtime/src/shard/types/migration/index_plan.rs 'merge_kernel::queues_fit(target_len, source_len, target_capacity)' \

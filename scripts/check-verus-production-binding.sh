@@ -324,7 +324,7 @@ verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/e
 verify_kernel journal_ledger vb_runtime/src/shard/mod.rs vb_runtime/src/shard/journal_ledger.rs \
     journal_ledger::advance journal_ledger::over_budget write retry_timer
 verify_kernel run_limits vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_limits.rs \
-    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on attempts_allowed run
+    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on redrive attempts_allowed run
 verify_kernel migration_merge vb_runtime/src/shard/types/migration/index_plan.rs vb_runtime/src/shard/types/migration/merge_kernel.rs \
     merge_kernel::merge merge_kernel::lower merge_kernel::queues_fit travel fits
 verify_kernel snapshot_tail vb_storage/src/recovery/hydrate/mod.rs vb_storage/src/recovery/hydrate/tail_kernel.rs \
