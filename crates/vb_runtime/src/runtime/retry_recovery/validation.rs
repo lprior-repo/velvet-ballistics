@@ -1,5 +1,8 @@
 use super::*;
 
+#[cfg(test)]
+#[path = "validation/authority_tests.rs"]
+mod authority_tests;
 #[path = "validation/reschedule_kernel.rs"]
 mod reschedule_kernel;
 #[path = "validation/retry_tail.rs"]
