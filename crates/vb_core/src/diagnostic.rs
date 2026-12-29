@@ -179,6 +179,7 @@ pub const CODE_REGISTRY: &[CodeEntry] = &[
         0x1105,
         CodeCategory::WorkflowIr,
     ),
+    active_code_entry("INTEGER_OVERFLOW", 0x1106, CodeCategory::WorkflowIr),
     active_code_entry("INVALID_EXPRESSION", 0x1203, CodeCategory::Expression),
     active_code_entry(
         "ACCESSOR_CONST_OUT_OF_BOUNDS",

@@ -97,17 +97,7 @@ fn div_i64_min_div_neg_one_returns_overflow_not_division_by_zero()
         vec![ConstValue::I64(i64::MIN), ConstValue::I64(-1)],
         &mut store,
     );
-    let Err(EngineError::InvalidCompiledWorkflow { reason }) = result else {
-        return Err(EngineError::TypeMismatch {
-            expected: "InvalidCompiledWorkflow (overflow)",
-            found: "wrong error variant",
-        }
-        .into());
-    };
-    check_condition!(
-        reason.contains("overflow"),
-        "reason should mention overflow, got: {reason}"
-    );
+    check_assert_eq!(result, Err(EngineError::IntegerOverflow));
     Ok(())
 }
 
@@ -135,17 +125,7 @@ fn sum_overflow_on_individual_element_is_detected() -> Result<(), Box<dyn std::e
         store.insert_list(vec![SlotValue::I64(i64::MAX), SlotValue::I64(1)].into_boxed_slice())?;
     let ops = vec![ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Sum];
     let result = eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store);
-    let Err(EngineError::InvalidCompiledWorkflow { reason }) = result else {
-        return Err(EngineError::TypeMismatch {
-            expected: "InvalidCompiledWorkflow (sum overflow)",
-            found: "no error or wrong error",
-        }
-        .into());
-    };
-    check_condition!(
-        reason.contains("overflow"),
-        "reason should mention overflow, got: {reason}"
-    );
+    check_assert_eq!(result, Err(EngineError::IntegerOverflow));
     Ok(())
 }
 
@@ -180,17 +160,7 @@ fn add_overflow_i64_max_plus_one_returns_overflow_error() -> Result<(), Box<dyn 
         vec![ConstValue::I64(i64::MAX), ConstValue::I64(1)],
         &mut store,
     );
-    let Err(EngineError::InvalidCompiledWorkflow { reason }) = result else {
-        return Err(EngineError::TypeMismatch {
-            expected: "overflow error",
-            found: "wrong result",
-        }
-        .into());
-    };
-    check_condition!(
-        reason.contains("overflow"),
-        "expected overflow, got: {reason}"
-    );
+    check_assert_eq!(result, Err(EngineError::IntegerOverflow));
     Ok(())
 }
 
@@ -259,17 +229,7 @@ fn sub_overflow_i64_min_minus_one_returns_overflow_error() -> Result<(), Box<dyn
         vec![ConstValue::I64(i64::MIN), ConstValue::I64(1)],
         &mut store,
     );
-    let Err(EngineError::InvalidCompiledWorkflow { reason }) = result else {
-        return Err(EngineError::TypeMismatch {
-            expected: "overflow error",
-            found: "wrong result",
-        }
-        .into());
-    };
-    check_condition!(
-        reason.contains("overflow"),
-        "expected overflow, got: {reason}"
-    );
+    check_assert_eq!(result, Err(EngineError::IntegerOverflow));
     Ok(())
 }
 
@@ -321,17 +281,7 @@ fn mul_overflow_i64_max_times_two_returns_overflow_error() -> Result<(), Box<dyn
         vec![ConstValue::I64(i64::MAX), ConstValue::I64(2)],
         &mut store,
     );
-    let Err(EngineError::InvalidCompiledWorkflow { reason }) = result else {
-        return Err(EngineError::TypeMismatch {
-            expected: "overflow error",
-            found: "wrong result",
-        }
-        .into());
-    };
-    check_condition!(
-        reason.contains("overflow"),
-        "expected overflow, got: {reason}"
-    );
+    check_assert_eq!(result, Err(EngineError::IntegerOverflow));
     Ok(())
 }
 

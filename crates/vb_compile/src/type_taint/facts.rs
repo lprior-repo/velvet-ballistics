@@ -43,6 +43,13 @@ impl ValueFact {
         }
     }
 
+    pub(super) const fn secret(value_type: ValueType) -> Self {
+        Self {
+            value_type,
+            taint: Taint::Secret,
+        }
+    }
+
     pub(super) const fn merge(self, other: Self) -> Self {
         let taint = match (self.taint, other.taint) {
             (Taint::Secret, _) | (_, Taint::Secret) => Taint::Secret,

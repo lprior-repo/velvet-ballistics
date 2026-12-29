@@ -350,11 +350,15 @@ fn event_span_from_parser_span_fields() {
         end: 10,
         line: 1,
         column: 1,
+        end_line: 1,
+        end_column: 11,
     };
     assert_eq!(span.start, 0);
     assert_eq!(span.end, 10);
     assert_eq!(span.line, 1);
     assert_eq!(span.column, 1);
+    assert_eq!(span.end_line, 1);
+    assert_eq!(span.end_column, 11);
 }
 
 #[test]

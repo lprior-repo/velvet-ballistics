@@ -50,7 +50,9 @@ pub use compiled::{
     CompiledWorkflow, ConcurrentRequirements, VersionedWorkflowParts, WorkflowIrV2,
 };
 pub use ir_profile::{WorkflowIrProfile, profile_for_parts, try_from_parts_detected};
-pub use plan_successors::{control_successors, plan_step_transition_allowed};
+pub use plan_successors::{
+    control_successors, control_successors_parts, plan_step_transition_allowed,
+};
 pub use step_edge::step_edge_allowed;
 
 mod cursor_ownership;

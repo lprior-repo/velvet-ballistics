@@ -22,48 +22,6 @@ enum PathContext {
     },
 }
 
-struct LineIndex<'a> {
-    text: &'a str,
-    line_starts: Vec<usize>,
-}
-
-impl<'a> LineIndex<'a> {
-    fn new(text: &'a str) -> Self {
-        let mut line_starts = vec![0_usize];
-        for (idx, byte) in text.bytes().enumerate() {
-            if byte == b'\n' {
-                line_starts.push(idx.saturating_add(1));
-            }
-        }
-        Self { text, line_starts }
-    }
-
-    fn line_col(&self, offset: usize) -> (usize, usize) {
-        let clamped = offset.min(self.text.len());
-        let line_idx = self
-            .line_starts
-            .partition_point(|&start| start <= clamped)
-            .saturating_sub(1);
-        let line = line_idx.saturating_add(1);
-        let line_start = self.line_starts.get(line_idx).copied().unwrap_or(0);
-        let mut col = 1_usize;
-        if let Some(tail) = self.text.get(line_start..) {
-            let mut cursor = line_start;
-            for ch in tail.chars() {
-                if cursor >= clamped {
-                    break;
-                }
-                col = col.saturating_add(1);
-                cursor = match cursor.checked_add(ch.len_utf8()) {
-                    Some(next) => next,
-                    None => break,
-                };
-            }
-        }
-        (line, col)
-    }
-}
-
 pub fn build_source_map(text: &str) -> YamlResult<SourceMap> {
     crate::yaml_profile::validate_yaml_profile(text)?;
     let text = crate::yaml_profile::strip_bom(text);
@@ -71,8 +29,7 @@ pub fn build_source_map(text: &str) -> YamlResult<SourceMap> {
     Ok(source_map_from_events(text, &events))
 }
 
-fn source_map_from_events(text: &str, events: &[YamlEvent]) -> SourceMap {
-    let line_index = LineIndex::new(text);
+fn source_map_from_events(_text: &str, events: &[YamlEvent]) -> SourceMap {
     let mut spans = Vec::new();
 
     for event in events {
@@ -81,7 +38,7 @@ fn source_map_from_events(text: &str, events: &[YamlEvent]) -> SourceMap {
             YamlEvent::MappingStart { .. }
             | YamlEvent::SequenceStart { .. }
             | YamlEvent::Scalar { .. } => {
-                spans.push(event_span_to_source_span(&line_index, span));
+                spans.push(event_span_to_source_span(span));
             }
             _ => {}
         }
@@ -90,15 +47,14 @@ fn source_map_from_events(text: &str, events: &[YamlEvent]) -> SourceMap {
     SourceMap { spans }
 }
 
-fn event_span_to_source_span(line_index: &LineIndex<'_>, span: EventSpan) -> SourceSpan {
-    let (end_line, end_col) = line_index.line_col(span.end);
+fn event_span_to_source_span(span: EventSpan) -> SourceSpan {
     SourceSpan::new(
         span.start,
         span.end,
         span.line,
         span.column,
-        end_line,
-        end_col,
+        span.end_line,
+        span.end_column,
     )
 }
 
@@ -109,22 +65,21 @@ pub fn build_semantic_source_map(text: &str) -> YamlResult<SemanticSourceMap> {
     Ok(semantic_source_map_from_events(text, &events))
 }
 
-fn semantic_source_map_from_events(text: &str, events: &[YamlEvent]) -> SemanticSourceMap {
-    let line_index = LineIndex::new(text);
+fn semantic_source_map_from_events(_text: &str, events: &[YamlEvent]) -> SemanticSourceMap {
     let mut map = SemanticSourceMap::default();
     let mut stack = Vec::<PathContext>::new();
 
     for event in events {
         match event {
             YamlEvent::MappingStart { span, .. } => {
-                let path = begin_container_path(&line_index, &mut stack, *span, &mut map);
+                let path = begin_container_path(&mut stack, *span, &mut map);
                 stack.push(PathContext::Mapping {
                     path,
                     pending_key: None,
                 });
             }
             YamlEvent::SequenceStart { span, .. } => {
-                let path = begin_container_path(&line_index, &mut stack, *span, &mut map);
+                let path = begin_container_path(&mut stack, *span, &mut map);
                 stack.push(PathContext::Sequence {
                     path,
                     next_index: 0,
@@ -134,7 +89,7 @@ fn semantic_source_map_from_events(text: &str, events: &[YamlEvent]) -> Semantic
                 let _popped = stack.pop();
             }
             YamlEvent::Scalar { value, span, .. } => {
-                visit_scalar(&line_index, &mut stack, value.as_ref(), *span, &mut map);
+                visit_scalar(&mut stack, value.as_ref(), *span, &mut map);
             }
             YamlEvent::StreamStart { .. }
             | YamlEvent::StreamEnd { .. }
@@ -148,13 +103,12 @@ fn semantic_source_map_from_events(text: &str, events: &[YamlEvent]) -> Semantic
 }
 
 fn begin_container_path(
-    line_index: &LineIndex<'_>,
     stack: &mut [PathContext],
     span: EventSpan,
     map: &mut SemanticSourceMap,
 ) -> String {
     let Some(parent) = stack.last_mut() else {
-        map.push("$".to_string(), event_span_to_source_span(line_index, span));
+        map.push("$".to_string(), event_span_to_source_span(span));
         return "$".to_string();
     };
     match parent {
@@ -164,40 +118,36 @@ fn begin_container_path(
             };
             let child = append_mapping_path(path, key.value.as_ref());
             if is_trigger_container_path(&child) {
-                map.push(
-                    child.clone(),
-                    event_span_to_source_span(line_index, key.span),
-                );
+                map.push(child.clone(), event_span_to_source_span(key.span));
             } else {
-                map.push(child.clone(), event_span_to_source_span(line_index, span));
+                map.push(child.clone(), event_span_to_source_span(span));
             }
             child
         }
         PathContext::Sequence { path, next_index } => {
             let child = append_sequence_path(path, *next_index);
             *next_index = next_index.saturating_add(1);
-            map.push(child.clone(), event_span_to_source_span(line_index, span));
+            map.push(child.clone(), event_span_to_source_span(span));
             child
         }
     }
 }
 
 fn visit_scalar(
-    line_index: &LineIndex<'_>,
     stack: &mut [PathContext],
     value: &str,
     span: EventSpan,
     map: &mut SemanticSourceMap,
 ) {
     let Some(parent) = stack.last_mut() else {
-        map.push("$".to_string(), event_span_to_source_span(line_index, span));
+        map.push("$".to_string(), event_span_to_source_span(span));
         return;
     };
     match parent {
         PathContext::Mapping { path, pending_key } => {
             if let Some(key) = pending_key.take() {
                 let child = append_mapping_path(path, key.value.as_ref());
-                map.push(child, event_span_to_source_span(line_index, span));
+                map.push(child, event_span_to_source_span(span));
             } else {
                 *pending_key = Some(PendingKey {
                     value: Box::<str>::from(value),
@@ -208,7 +158,7 @@ fn visit_scalar(
         PathContext::Sequence { path, next_index } => {
             let child = append_sequence_path(path, *next_index);
             *next_index = next_index.saturating_add(1);
-            map.push(child, event_span_to_source_span(line_index, span));
+            map.push(child, event_span_to_source_span(span));
         }
     }
 }

@@ -35,8 +35,7 @@ pub(super) fn digest_inputs(
     source: &crate::WorkflowSource,
 ) -> Result<(), CompileErrors> {
     hasher.update(b"inputs:");
-    let mut inputs: Vec<&crate::InputField> = source.inputs().iter().collect();
-    inputs.sort_by(|a, b| a.key.cmp(&b.key));
+    let inputs = source.inputs();
     digest_len(hasher, inputs.len())?;
     for field in inputs {
         digest_string(hasher, &field.key)?;

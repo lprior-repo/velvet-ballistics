@@ -215,6 +215,8 @@ fn reject_anchors_aliases_merges_rejects_yaml_org_merge_via_scalar() {
             end: 2,
             line: 1,
             column: 1,
+            end_line: 1,
+            end_column: 3,
         },
     }];
     let result = reject_anchors_aliases_merges(events);
@@ -233,6 +235,8 @@ fn reject_anchors_aliases_merges_rejects_double_bang_merge_via_scalar() {
             end: 2,
             line: 1,
             column: 1,
+            end_line: 1,
+            end_column: 3,
         },
     }];
     let result = reject_anchors_aliases_merges(events);
@@ -251,6 +255,8 @@ fn is_allowed_tag_accepts_yaml_org_2002_str() {
             end: 5,
             line: 1,
             column: 1,
+            end_line: 1,
+            end_column: 3,
         },
     }];
     let result = reject_forbidden_features(events);
@@ -269,6 +275,8 @@ fn is_allowed_tag_accepts_double_bang_int() {
             end: 2,
             line: 1,
             column: 1,
+            end_line: 1,
+            end_column: 3,
         },
     }];
     let result = reject_forbidden_features(events);

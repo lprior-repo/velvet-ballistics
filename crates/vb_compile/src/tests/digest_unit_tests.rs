@@ -265,6 +265,32 @@ steps:
 }
 
 #[test]
+fn canonical_digest_changes_when_input_declaration_order_changes()
+-> Result<(), Box<dyn std::error::Error>> {
+    let first = r#"version: velvet-ballistics/v1
+name: input_order
+when: {manual: {}}
+inputs:
+  alpha: number
+  beta: number
+steps:
+  - id: done
+    finish: {result: '$input.alpha'}
+"#;
+    let second = first.replacen(
+        "  alpha: number\n  beta: number",
+        "  beta: number\n  alpha: number",
+        1,
+    );
+    check_assert_ne!(
+        digest_yaml(first)?,
+        digest_yaml(&second)?,
+        "input order is semantic"
+    );
+    Ok(())
+}
+
+#[test]
 fn canonical_digest_sensitive_to_step_id() -> Result<(), Box<dyn std::error::Error>> {
     let yaml_a = r#"version: velvet-ballistics/v1
 name: step_id_test

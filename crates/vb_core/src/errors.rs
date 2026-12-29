@@ -294,6 +294,8 @@ pub enum CoreError {
     NonBoolCondition { slot: SlotIdx },
     #[error("division by zero")]
     DivisionByZero,
+    #[error("integer overflow")]
+    IntegerOverflow,
     #[error("non-finite number is not allowed")]
     NonFiniteNumber,
     #[error("step budget exhausted")]
@@ -455,6 +457,7 @@ impl CoreError {
     pub const NON_BOOL_CONDITION_CODE: DiagnosticCode = DiagnosticCode::new(0x1104);
     pub const NON_FINITE_NUMBER_CODE: DiagnosticCode = DiagnosticCode::new(0x1102);
     pub const DIVISION_BY_ZERO_CODE: DiagnosticCode = DiagnosticCode::new(0x1103);
+    pub const INTEGER_OVERFLOW_CODE: DiagnosticCode = DiagnosticCode::new(0x1106);
     pub const STEP_BUDGET_EXHAUSTED_CODE: DiagnosticCode = DiagnosticCode::new(0x1201);
     pub const STEP_COUNTER_OVERFLOW_CODE: DiagnosticCode = DiagnosticCode::new(0x1202);
     pub const QUEUE_FULL_CODE: DiagnosticCode = DiagnosticCode::new(0x1301);
@@ -531,6 +534,7 @@ impl CoreError {
             Self::NonBoolCondition { .. } => Self::NON_BOOL_CONDITION_CODE,
             Self::NonFiniteNumber => Self::NON_FINITE_NUMBER_CODE,
             Self::DivisionByZero => Self::DIVISION_BY_ZERO_CODE,
+            Self::IntegerOverflow => Self::INTEGER_OVERFLOW_CODE,
             Self::StepBudgetExhausted => Self::STEP_BUDGET_EXHAUSTED_CODE,
             Self::StepCounterOverflow => Self::STEP_COUNTER_OVERFLOW_CODE,
             Self::QueueFull => Self::QUEUE_FULL_CODE,

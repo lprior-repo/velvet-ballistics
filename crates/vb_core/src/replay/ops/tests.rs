@@ -173,9 +173,7 @@ fn replay_reports_the_failing_step_and_keeps_an_overflow() -> Result<(), Box<dyn
             let expected = if ordinary {
                 ReplayError::ExpressionEvalFailed { step }
             } else {
-                ReplayError::Engine(CoreError::InvalidCompiledWorkflow {
-                    reason: "integer arithmetic overflow",
-                })
+                ReplayError::Engine(CoreError::IntegerOverflow)
             };
             check_assert_eq!(
                 eval_expr_for_replay(&plan, &run, &mut store, ExprIdx::new(0)),

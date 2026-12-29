@@ -142,9 +142,7 @@ fn eval_expr_integer_overflow_returns_invalid_compiled_workflow() -> Result<(), 
     let result = step_once(&workflow, &mut run, &mut store);
 
     match result {
-        Err(EngineError::InvalidCompiledWorkflow {
-            reason: "integer arithmetic overflow",
-        }) => {
+        Err(EngineError::IntegerOverflow) => {
             ensure_equal(run.step_state(StepIdx::new(0)), Ok(StepState::Failed))?;
             Ok(())
         }

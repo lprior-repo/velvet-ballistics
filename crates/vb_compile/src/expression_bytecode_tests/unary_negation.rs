@@ -2,8 +2,10 @@
 
 use super::compile_expr_to_bytecode_with_step_slots;
 use crate::expression::parse_expression;
+use vb_core::InputSlotKind;
 use vb_core::ids::{ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
 use vb_core::value::{FiniteF64, SlotValue};
+use vb_core::workflow::CompiledInputSlot;
 use vb_core::workflow::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
 };
@@ -25,10 +27,33 @@ fn evaluate(source: &str, input: SlotValue) -> Result<Result<SlotValue, EngineEr
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: vec![CompiledInputSlot {
+            slot: SlotIdx::new(0),
+            kind: InputSlotKind::Any,
+            constraint: vb_core::CompiledInputConstraint::required(),
+        }]
+        .into_boxed_slice(),
         name: "unary_negation".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::EvalExpr {
+                    expr: ExprIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(0),
+                },
+                None,
+                None,
+            ),
+        ]
+        .into_boxed_slice(),
         expressions: vec![program].into_boxed_slice(),
         accessors: accessors.into_boxed_slice(),
         constants: constants.into_boxed_slice(),
@@ -106,9 +131,7 @@ fn unary_negation_integer_values_and_overflow() -> Result<(), String> {
     for source in ["-$steps.value", "--$steps.value"] {
         check_assert_eq!(
             evaluate(source, SlotValue::I64(i64::MIN))?,
-            Err(EngineError::InvalidCompiledWorkflow {
-                reason: "integer arithmetic overflow",
-            })
+            Err(EngineError::IntegerOverflow)
         );
     }
     Ok(())
