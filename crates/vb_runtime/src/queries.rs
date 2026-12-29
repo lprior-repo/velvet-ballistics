@@ -17,6 +17,7 @@ pub const SET_ASIDE_LIMIT: usize = 4096;
 pub struct RuntimeQueries {
     pub outcomes: SharedOutcomes,
     pub set_aside: SetAsideStore,
+    pub(crate) waiting: u64,
 }
 
 impl RuntimeQueries {

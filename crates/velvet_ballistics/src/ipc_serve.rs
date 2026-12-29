@@ -107,6 +107,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         if terminate.load(std::sync::atomic::Ordering::Relaxed) {
             return finish_signal_shutdown(&mut runtime);
         }
+        runtime.set_waiting_count(recovered.waiting.len());
         let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
         if let Some(error) = server.take_client_error() {
             reporter.client_error(error);

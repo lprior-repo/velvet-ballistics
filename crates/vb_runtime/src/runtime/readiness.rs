@@ -22,6 +22,15 @@ impl Runtime {
             .lookup(crate::queries::OutcomeKey { run, ticket })
     }
 
+    pub fn set_waiting_count(&mut self, count: usize) {
+        self.queries.waiting = u64::try_from(count).unwrap_or(u64::MAX);
+    }
+
+    #[must_use]
+    pub fn waiting_count(&self) -> u64 {
+        self.queries.waiting
+    }
+
     pub fn set_aside_run(&mut self, run: RunId, reason: String) {
         self.queries.set_aside.record(run, reason);
     }
