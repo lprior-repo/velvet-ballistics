@@ -37,6 +37,12 @@ impl Shard {
         (free, total)
     }
 
+    /// Number of budgeted lifetime sweeps deferred because wall time was unavailable.
+    #[must_use]
+    pub fn deferred_lifetime_scans(&self) -> u64 {
+        self.control.deferred_lifetime_scans
+    }
+
     pub fn tick(&mut self) -> RuntimeResult<bool> {
         self.control.completion_capture.reset();
         self.tick_inner()

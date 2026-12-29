@@ -20,7 +20,20 @@ impl Shard {
     }
 
     pub(crate) fn expire_overdue_run_lifetime(&mut self) -> RuntimeResult<()> {
-        let now = crate::shard::helpers::submission_time()?;
+        // The sweep is opportunistic. Admission and per-drive checks still require time.
+        let Some(now) = crate::shard::helpers::wall_clock_millis_since_epoch() else {
+            if self.runs.values().any(|state| {
+                state
+                    .admission
+                    .as_ref()
+                    .and_then(crate::admission::RunAdmission::budget)
+                    .is_some()
+            }) {
+                self.control.deferred_lifetime_scans =
+                    self.control.deferred_lifetime_scans.saturating_add(1);
+            }
+            return Ok(());
+        };
         let Some((run, limit)) = self.find_overdue_run_lifetime(now) else {
             return Ok(());
         };
