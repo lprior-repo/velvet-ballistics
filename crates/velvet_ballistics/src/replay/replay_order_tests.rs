@@ -183,7 +183,7 @@ fn finished_action_run() -> TestResult<(tempfile::TempDir, Arc<FjallJournal>, Ru
 /// `repeat` whose body holds the one action. A run of it schedules the same
 /// action step on each pass, so replay must read the plan's back edge rather
 /// than refuse the second schedule as an action that is already resolved.
-const REPEAT_ACTION: &str = "version: velvet-ballistics/v1\nname: replay_repeat_action\nwhen: {manual: {}}\nsteps:\n  - id: first\n    set: {output: seed, value: '1'}\n  - id: bounded_repeat\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: act\n          do: {action: '0', input: '$step.seed'}\n  - id: done\n    finish: {result: seed}\n";
+const REPEAT_ACTION: &str = "version: velvet-ballistics/v1\nname: replay_repeat_action\nwhen: {manual: {}}\nsteps:\n  - id: first\n    set: {output: seed, value: '1'}\n  - id: bounded_repeat\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: act\n          do: {action: '0', input: '$step.first'}\n  - id: done\n    finish: {result: seed}\n";
 
 /// Drives a repeat-with-action run to its end, serving the action each time it
 /// is scheduled, and returns the journal it wrote.
@@ -603,3 +603,5 @@ fn seeded_inputs(workflow: &CompiledWorkflow) -> Box<[(SlotIdx, SlotValue)]> {
         Box::from([(SlotIdx::ZERO, SlotValue::I64(5))])
     }
 }
+
+mod repeat_action_model;
