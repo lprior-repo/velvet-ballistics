@@ -20,7 +20,8 @@ pub(super) fn validate_pending_action_ticket_event(
         event.run.get(),
         event.ticket.run.get(),
         event.ticket.run_attempt,
-        vb_core::action::retry::valid_ticket(event.ticket.attempt, event.ticket.capacity),
+        event.ticket.attempt,
+        event.ticket.capacity,
     ) || event.ticket.step != entry.step
         || event.ticket.action != entry.action
         || !action_ticket_has_valid_key(event.ticket)

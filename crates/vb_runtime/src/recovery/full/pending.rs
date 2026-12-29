@@ -6,6 +6,8 @@ mod pending_authority;
 mod rows;
 mod validate;
 
+use vb_core::action::retry;
+
 #[cfg(test)]
 use lookup::pending_action_ticket_from_events;
 pub(crate) use rows::{ActionAbiRows, PendingTickets};
