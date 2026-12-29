@@ -33,9 +33,13 @@ impl RuntimeJournal for ResumeJournal {
     }
     fn append_sequenced_batch(&self, events: &[Event], seq: EventSeq) -> RuntimeResult<()> {
         if APPLIED.with_borrow(|trace| trace.is_some()) {
-            APPLIED.with_borrow(|trace| {
-                assert_eq!(trace.as_deref(), Some(&[(RUN, RuntimeEvent::Resume)][..]))
-            });
+            if !APPLIED
+                .with_borrow(|trace| trace.as_deref() == Some(&[(RUN, RuntimeEvent::Resume)][..]))
+            {
+                return Err(RuntimeError::UnsupportedOperation {
+                    operation: "append without exact resume trace",
+                });
+            }
             self.attempted
                 .lock()
                 .map_err(|_| RuntimeError::JournalPoisoned)?
@@ -53,7 +57,11 @@ impl RuntimeJournal for ResumeJournal {
         _: ApproverId,
         _: EventSeq,
     ) -> RuntimeResult<()> {
-        assert_eq!(gate.run, RUN);
+        if gate.run != RUN {
+            return Err(RuntimeError::UnsupportedOperation {
+                operation: "open gate for wrong run",
+            });
+        }
         self.gates
             .lock()
             .map_err(|_| RuntimeError::JournalPoisoned)?
@@ -65,6 +73,13 @@ impl RuntimeJournal for ResumeJournal {
     }
 }
 
+fn check_eq<T: PartialEq + std::fmt::Debug>(case: &str, actual: T, expected: T) -> Check {
+    if actual != expected {
+        return Err(format!("{case}: expected {expected:?}, got {actual:?}").into());
+    }
+    Ok(())
+}
+
 fn codes(value: &str) -> impl Iterator<Item = &str> {
     value.split(',').filter(move |_| value != "-")
 }
@@ -74,14 +89,14 @@ fn timer_at(start: Instant, code: &str) -> Check<Option<PendingTimer>> {
         return Ok(None);
     }
     let mut parts = code.split(':');
-    assert_eq!(parts.next(), Some("Wait"));
+    check_eq(code, parts.next(), Some("Wait"))?;
     let timer = PendingTimer {
         step: StepIdx::new(parts.next().ok_or("missing timer step")?.parse()?),
         kind: PendingTimerKind::Wait,
         generation: parts.next().ok_or("missing generation")?.parse()?,
         deadline: start + Duration::from_millis(parts.next().ok_or("missing deadline")?.parse()?),
     };
-    assert_eq!(parts.next(), None);
+    check_eq(code, parts.next(), None)?;
     Ok(Some(timer))
 }
 
@@ -143,9 +158,9 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         // Unarmed: the suspension has no live boundary, so resume must drive it.
         let _removed_timer = shard.pending_timer_remove(RUN);
     }
-    assert_eq!(shard.runtime_state_get(RUN), initial, "{case}");
-    assert!(shard.pending_action_get(RUN).is_none());
-    assert_eq!(shard.pending_timer_get(RUN), timer_at(start, prior)?);
+    check_eq(case, shard.runtime_state_get(RUN), initial)?;
+    check_eq(case, shard.pending_action_get(RUN).is_none(), true)?;
+    check_eq(case, shard.pending_timer_get(RUN), timer_at(start, prior)?)?;
     let before = journal.accepted.snapshot()?;
     APPLIED.set(Some(Vec::new()));
     let actual = with_test_time(start + Duration::from_millis(4), Some(1_004), || {
@@ -165,12 +180,11 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
             ))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    assert_eq!(trace, expected, "{case}");
+    check_eq(case, trace, expected)?;
     let attempts = journal.attempted.lock().map_err(|_| "attempt lock")?;
-    assert!(
-        attempts.iter().map(Event::kind).eq(codes(attempted)),
-        "{case}: {attempts:?}"
-    );
+    if !attempts.iter().map(Event::kind).eq(codes(attempted)) {
+        return Err(format!("{case}: unexpected attempts: {attempts:?}").into());
+    }
     for event in attempts.iter() {
         match event {
             Event::Resumed {
@@ -178,7 +192,7 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
                 timestamp,
             } => {
                 if let Ok(receipt) = &actual {
-                    assert_eq!(receipt.timestamp, *timestamp);
+                    check_eq(case, receipt.timestamp, *timestamp)?;
                 }
             }
             Event::StepStarted {
@@ -187,10 +201,7 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
                 attempt: 1,
             }
             | Event::WaitScheduled { run: RUN, step }
-                if *step == StepIdx::new(1) =>
-            {
-                ()
-            }
+                if *step == StepIdx::new(1) => {}
             _ => return Err(format!("unexpected {event:?}").into()),
         }
     }
@@ -198,17 +209,17 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
     let writes = after
         .strip_prefix(before.as_slice())
         .ok_or("journal history changed")?;
-    assert!(
-        writes.iter().map(Event::kind).eq(codes(accepted)),
-        "{case}: {writes:?}"
-    );
-    assert!(attempts.starts_with(writes));
+    if !writes.iter().map(Event::kind).eq(codes(accepted)) {
+        return Err(format!("{case}: unexpected writes: {writes:?}").into());
+    }
+    check_eq(case, attempts.starts_with(writes), true)?;
     let gate = (case == "gate-open").then_some(GateId::new(77));
-    assert_eq!(shard.open_gate_for(RUN), gate);
-    assert_eq!(
+    check_eq(case, shard.open_gate_for(RUN), gate)?;
+    check_eq(
+        case,
         journal.gates.lock().map_err(|_| "gate lock")?.as_slice(),
-        gate.as_slice()
-    );
+        gate.as_slice(),
+    )?;
     let observed = match actual {
         Ok(receipt) if receipt.run_id == RUN => match receipt.status {
             ResumeStatus::Resumed => "Resumed",
@@ -232,7 +243,7 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         }
         other => return Err(format!("{case}: unexpected {other:?}").into()),
     };
-    assert_eq!(observed, result, "{case}");
+    check_eq(case, observed, result)?;
     let expected_state = match state {
         "Resumable" => Some(RuntimeState::Resumable),
         "Running" => Some(RuntimeState::Running),
@@ -240,16 +251,13 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         "Missing" => None,
         _ => return Err(state.into()),
     };
-    assert_eq!(shard.runtime_state_get(RUN), expected_state);
-    assert_eq!(
+    check_eq(case, shard.runtime_state_get(RUN), expected_state)?;
+    check_eq(
+        case,
         u8::from(shard.pending_action_get(RUN).is_some()),
-        action.parse::<u8>()?
-    );
-    assert_eq!(
-        shard.pending_timer_get(RUN),
-        timer_at(start, timer)?,
-        "{case}"
-    );
+        action.parse::<u8>()?,
+    )?;
+    check_eq(case, shard.pending_timer_get(RUN), timer_at(start, timer)?)?;
     Ok(())
 }
 
@@ -262,10 +270,11 @@ fn resume_model_replays_tlc_journal_outcomes() -> Check {
             .collect::<Vec<_>>()
             .try_into()
             .map_err(|_| line)?;
-        assert!(cases.insert(row[0]));
+        if !cases.insert(row[0]) {
+            return Err(format!("duplicate case: {}", row[0]).into());
+        }
         let start = Instant::now();
         with_test_time(start, Some(1_000), || execute(row, start))?;
     }
-    assert_eq!(cases.len(), 8);
-    Ok(())
+    check_eq("resume case count", cases.len(), 8)
 }
