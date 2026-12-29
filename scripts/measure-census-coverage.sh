@@ -55,7 +55,7 @@ if [[ -z ${CENSUS_PACKAGES:-} ]]; then
     # Cross-crate replays live in workspace integration tests.
     compile_tests -p velvet-ballistics-workspace-tests \
         --test handled_failure_crash_matrix --test recovery_cuts --test redrive_cuts \
-        --test vb_7x0ol_probe_registered_executor >> "$work/build.json"
+        --test owned_continuation_model --test vb_7x0ol_probe_registered_executor >> "$work/build.json"
 fi
 # Cargo also builds the production CLI for integration tests. Its target.test
 # is true, but only profile.test identifies a binary that accepts --list.
@@ -64,6 +64,7 @@ grep -E '"profile":\{[^}]*"test":true[,}]' "$work/build.json" |
 
 : > "$work/hits"
 : > "$work/measured"
+: > "$work/failed"
 while IFS= read -r binary; do
     LLVM_PROFILE_FILE="$work/list-%p.profraw" "$binary" --list 2>/dev/null |
         sed -n 's/: test$//p' | LC_ALL=C sort -u > "$work/tests"
@@ -73,7 +74,11 @@ while IFS= read -r binary; do
             echo "ambiguous replay: $replay" >&2
             exit 1
         fi
-        run_replay "$binary" "$replay"
+        printf 'Measuring %s\n' "$replay" >&2
+        if ! run_replay "$binary" "$replay"; then
+            echo "$replay" >> "$work/failed"
+            continue
+        fi
         "$tools/llvm-profdata" merge -sparse "$work/run.profraw" -o "$work/run.profdata"
         # In lcov, FNDA lines carry counts by name and FN lines carry the start line.
         "$tools/llvm-cov" export -format=lcov -instr-profile="$work/run.profdata" "$binary" |
@@ -89,6 +94,11 @@ while IFS= read -r binary; do
     done < "$work/matches"
 done < "$work/binaries"
 
+if [[ -s $work/failed ]]; then
+    echo 'Failed census replays, refusing to publish any measurements:' >&2
+    cat "$work/failed" >&2
+    exit 1
+fi
 LC_ALL=C sort -u "$work/measured" -o "$work/measured"
 missing=$(comm -23 "$work/replays" "$work/measured")
 if [[ -n $missing ]]; then
