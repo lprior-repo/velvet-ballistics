@@ -32,13 +32,20 @@ pub(super) fn validate_checkpoint_retry_authority(
     accepted_action_contracts: &[ActionContract],
 ) -> Result<(), RunCheckpointV1Error> {
     let retry_index = usize::from(checkpoint.retry_step.get());
-    if checkpoint.frame.states.get(retry_index) != Some(&CheckpointStepState::Pending)
-        || checkpoint.frame.pc != checkpoint.retry_step
-    {
-        return Err(RunCheckpointV1Error::RetryStepMismatch);
-    }
-    if checkpoint.action_attempts.len() != checkpoint.frame.states.len() {
-        return Err(RunCheckpointV1Error::ActionAttemptCountMismatch);
+    match retry_guard::position(
+        checkpoint.frame.states.get(retry_index) == Some(&CheckpointStepState::Pending),
+        checkpoint.frame.pc.get(),
+        checkpoint.retry_step.get(),
+        checkpoint.action_attempts.len(),
+        checkpoint.frame.states.len(),
+    ) {
+        retry_guard::Position::WrongStep => {
+            return Err(RunCheckpointV1Error::RetryStepMismatch);
+        }
+        retry_guard::Position::WrongCount => {
+            return Err(RunCheckpointV1Error::ActionAttemptCountMismatch);
+        }
+        retry_guard::Position::CheckAdmission => {}
     }
     let admission = checkpoint
         .admission

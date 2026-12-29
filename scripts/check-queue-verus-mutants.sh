@@ -661,6 +661,10 @@ kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
     '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
 kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
+    'if !pending || pc != retry {' 'if !pending && pc != retry {' 'single retry step mismatch admitted'
+kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
+    'else if attempts != states {' 'else if attempts < states {' 'extra attempt accepted'
 kernel_mutant checkpoint_place vb_runtime/src/runtime/retry_recovery/checkpoint_place.rs \
     'if record.head != Some(record.at) {' 'if record.head.is_none() {' 'a spent checkpoint starts a second retry'
 kernel_mutant gate_answer vb_runtime/src/shard/helpers/gate_answer.rs \
