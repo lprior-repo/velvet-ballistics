@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 use std::num::NonZeroUsize;
 use vb_core::{RunId, RuntimePolicy};
 use vb_runtime::queries::{
@@ -26,19 +30,19 @@ fn replay_query_windows() -> Check<()> {
         let [kind, step, ..] = row.as_slice() else {
             return Err(line.to_owned().into());
         };
-        assert!(
+        check_condition!(
             prefixes.insert((*kind, *step)),
             "duplicate observation: {line}"
         );
         match row.as_slice() {
             [1, steps, a, b, c] => {
-                assert_eq!(tickets(usize::try_from(*steps)?)?, [*a, *b, *c]);
+                check_assert_eq!(tickets(usize::try_from(*steps)?)?, [*a, *b, *c]);
             }
             [2, steps, drops, pending, first, last] => {
-                assert_eq!(events(*steps)?, [*drops, *pending, *first, *last]);
+                check_assert_eq!(events(*steps)?, [*drops, *pending, *first, *last]);
             }
             [3, steps, total, first, reason, more, waiting] => {
-                assert_eq!(
+                check_assert_eq!(
                     aside(usize::try_from(*steps)?)?,
                     [*total, *first, *reason, *more, *waiting]
                 );
@@ -50,7 +54,7 @@ fn replay_query_windows() -> Check<()> {
         .into_iter()
         .flat_map(|(kind, n)| (1..=n).map(move |step| (kind, step)))
         .collect();
-    assert_eq!(prefixes, expected);
+    check_assert_eq!(prefixes, expected);
     Ok(())
 }
 
@@ -84,19 +88,22 @@ fn tickets(steps: usize) -> Check<[u64; 3]> {
             }
         }
     }
-    assert_eq!(
+    check_assert_eq!(
         table.len(),
         if steps == 1 { 1 } else { OUTCOME_TABLE_LIMIT }
     );
-    Ok([a, b, c].map(|k| match table.lookup(k) {
-        C::Unknown => 0,
-        C::Queued => 1,
-        C::Applied => 2,
-        x => {
-            assert_eq!(x, drop);
-            3
-        }
-    }))
+    let code = |k| -> Check<u64> {
+        Ok(match table.lookup(k) {
+            C::Unknown => 0,
+            C::Queued => 1,
+            C::Applied => 2,
+            x => {
+                check_assert_eq!(x, drop);
+                3
+            }
+        })
+    };
+    Ok([code(a)?, code(b)?, code(c)?])
 }
 
 fn events(steps: u64) -> Check<[u64; 4]> {
@@ -104,9 +111,9 @@ fn events(steps: u64) -> Check<[u64; 4]> {
     let run = RunId::new(1);
     for i in 1..=steps {
         if i == 4 {
-            assert_eq!(ring.drain().len(), 2);
+            check_assert_eq!(ring.drain().len(), 2);
         } else {
-            assert_eq!(ring.push(TraceEvent::RunSubmitted { run }), i != 3);
+            check_assert_eq!(ring.push(TraceEvent::RunSubmitted { run }), i != 3);
         }
     }
     let history = ring.numbered(run);
@@ -164,34 +171,34 @@ fn held_runs(steps: usize) -> Check<Runtime> {
 fn aside(steps: usize) -> Check<[u64; 5]> {
     let store = held_runs(steps)?;
     let (page, more, total) = store.list_set_aside(RunId::new(2), 1);
-    assert_eq!(store.list_set_aside(RunId::new(2), 0).1, total != 0);
-    assert_eq!(page.len(), usize::from(total != 0));
+    check_assert_eq!(store.list_set_aside(RunId::new(2), 0).1, total != 0);
+    check_assert_eq!(page.len(), usize::from(total != 0));
     let first = page.first();
     if let Some(entry) = first {
         let (rest, extra, _) =
             store.list_set_aside(RunId::new(entry.run.get().saturating_add(1)), 1);
-        assert_eq!(extra, total > 2);
+        check_assert_eq!(extra, total > 2);
         if steps == 5 {
             let (retained, more, _) = store.list_set_aside(RunId::new(2), 3);
-            assert!(!more);
-            assert_eq!(
+            check_condition!(!more);
+            check_assert_eq!(
                 retained.iter().map(|row| row.run.get()).collect::<Vec<_>>(),
                 [2, 3, 4]
             );
         }
-        assert_eq!(rest.len(), usize::from(more));
+        check_assert_eq!(rest.len(), usize::from(more));
     }
     Ok([
         total,
         first.map_or(0, |r| r.run.get()),
-        first.map_or(0, |r| {
-            if r.reason == "1" {
-                1
-            } else {
-                assert_eq!(r.reason, "2");
+        match first {
+            None => 0,
+            Some(r) if r.reason == "1" => 1,
+            Some(r) => {
+                check_assert_eq!(r.reason, "2");
                 2
             }
-        }),
+        },
         u64::from(more),
         store.waiting_count(),
     ])
