@@ -9,8 +9,8 @@ mod types;
 mod validation;
 
 pub use api::{
-    classify_boundary, discover_boundaries, inventory_completion_status, required_evidence,
-    validate_inventory,
+    classify_boundary, discover_boundaries, discover_boundaries_with_report,
+    inventory_completion_status, required_evidence, validate_inventory, DiscoveryReport,
 };
 pub use inventory::{BoundaryInventory, ValidatedBoundaryInventory};
 pub use parser::parse_inventory;

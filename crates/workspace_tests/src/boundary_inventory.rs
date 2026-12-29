@@ -1,6 +1,6 @@
 pub use crate::api::{
-    classify_boundary, discover_boundaries, inventory_completion_status, required_evidence,
-    validate_inventory,
+    DiscoveryReport, classify_boundary, discover_boundaries, discover_boundaries_with_report,
+    inventory_completion_status, required_evidence, validate_inventory,
 };
 pub use crate::inventory::{BoundaryInventory, ValidatedBoundaryInventory};
 pub use crate::parser::parse_inventory;

@@ -14,17 +14,29 @@ use super::validation::validate_record;
 pub fn discover_boundaries(
     workspace: WorkspaceRoot,
 ) -> Result<Vec<BoundaryCandidate>, BoundaryInventoryError> {
+    Ok(discover_boundaries_with_report(workspace)?.candidates)
+}
+
+pub fn discover_boundaries_with_report(
+    workspace: WorkspaceRoot,
+) -> Result<DiscoveryReport, BoundaryInventoryError> {
     if !workspace.path.exists() || required_surface_absent(&workspace) {
         return Err(BoundaryInventoryError::WorkspaceNotDiscoverable);
     }
     if decoder_surface_omitted(&workspace)? {
         return Err(BoundaryInventoryError::IncompleteDiscoveryInput);
     }
-    let candidates = discover_marker_candidates(&workspace)?;
-    if candidates.is_empty() {
+    let report = discover_marker_candidates(&workspace)?;
+    if report.candidates.is_empty() {
         return Err(BoundaryInventoryError::IncompleteDiscoveryInput);
     }
-    Ok(candidates)
+    Ok(report)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscoveryReport {
+    pub candidates: Vec<BoundaryCandidate>,
+    pub skipped_invalid_utf8: Vec<std::path::PathBuf>,
 }
 
 pub fn classify_boundary(
@@ -142,16 +154,15 @@ fn decoder_surface_omitted(workspace: &WorkspaceRoot) -> Result<bool, BoundaryIn
 
 fn discover_marker_candidates(
     workspace: &WorkspaceRoot,
-) -> Result<Vec<BoundaryCandidate>, BoundaryInventoryError> {
-    let mut candidates = Vec::new();
+) -> Result<DiscoveryReport, BoundaryInventoryError> {
+    let mut report = DiscoveryReport {
+        candidates: Vec::new(),
+        skipped_invalid_utf8: Vec::new(),
+    };
     for entry in candidate_roots() {
-        collect_markers(
-            &workspace.path.join(entry),
-            Path::new(entry),
-            &mut candidates,
-        )?;
+        collect_markers(&workspace.path.join(entry), Path::new(entry), &mut report)?;
     }
-    Ok(candidates)
+    Ok(report)
 }
 
 fn candidate_roots() -> [&'static str; 4] {
@@ -161,18 +172,18 @@ fn candidate_roots() -> [&'static str; 4] {
 fn collect_markers(
     absolute: &Path,
     relative: &Path,
-    candidates: &mut Vec<BoundaryCandidate>,
+    report: &mut DiscoveryReport,
 ) -> Result<(), BoundaryInventoryError> {
     if absolute.is_dir() {
-        return collect_directory_markers(absolute, relative, candidates);
+        return collect_directory_markers(absolute, relative, report);
     }
-    collect_file_markers(absolute, relative, candidates)
+    collect_file_markers(absolute, relative, report)
 }
 
 fn collect_directory_markers(
     absolute: &Path,
     relative: &Path,
-    candidates: &mut Vec<BoundaryCandidate>,
+    report: &mut DiscoveryReport,
 ) -> Result<(), BoundaryInventoryError> {
     let entries = fs::read_dir(absolute)
         .map_err(|_error| BoundaryInventoryError::WorkspaceNotDiscoverable)?;
@@ -182,7 +193,7 @@ fn collect_directory_markers(
     }
     paths.sort_by_key(std::fs::DirEntry::path);
     for entry in paths {
-        collect_markers(&entry.path(), &relative.join(entry.file_name()), candidates)?;
+        collect_markers(&entry.path(), &relative.join(entry.file_name()), report)?;
     }
     Ok(())
 }
@@ -190,16 +201,23 @@ fn collect_directory_markers(
 fn collect_file_markers(
     absolute: &Path,
     relative: &Path,
-    candidates: &mut Vec<BoundaryCandidate>,
+    report: &mut DiscoveryReport,
 ) -> Result<(), BoundaryInventoryError> {
     let content = match fs::read(absolute) {
-        Ok(bytes) => String::from_utf8(bytes)
-            .map_err(|_error| BoundaryInventoryError::WorkspaceNotDiscoverable)?,
+        Ok(bytes) => match String::from_utf8(bytes) {
+            Ok(content) => content,
+            Err(_error) => {
+                report.skipped_invalid_utf8.push(relative.to_path_buf());
+                return Ok(());
+            }
+        },
         Err(_error) => return Err(BoundaryInventoryError::WorkspaceNotDiscoverable),
     };
     for marker in marker_set() {
         if content.lines().any(|line| line.contains(marker)) {
-            candidates.push(BoundaryCandidate::new(relative.to_path_buf(), marker));
+            report
+                .candidates
+                .push(BoundaryCandidate::new(relative.to_path_buf(), marker));
         }
     }
     Ok(())
