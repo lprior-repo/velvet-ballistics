@@ -5,6 +5,11 @@
 #![allow(clippy::return_self_not_must_use)]
 #![allow(clippy::needless_pass_by_value)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 pub mod action_output;
 pub mod bounded;
 pub mod client;
