@@ -261,6 +261,25 @@ mod kani_harnesses {
 
         assert!(matches!(result, Ok(frame) if frame.run_id() == run_id && frame.step_count() == 1));
     }
+
+    // Isolate the constructor used after hydration derives the dimensions.
+    // Unlike the full caller above, the initial PC can be nonzero.
+    #[kani::proof]
+    #[kani::unwind(5)]
+    fn hydrate_frame_last_pc_zero_slots() {
+        let run = RunId::new(kani::any());
+        let steps = 1 + kani::any::<u16>() % 3;
+        let first = StepIdx::new(steps - 1);
+        let result = vb_core::RunFrame::new(run, first, steps, 0);
+        let Ok(frame) = result else {
+            panic!("valid hydration dimensions rejected");
+        };
+        kani::cover!(steps == 1, "single step");
+        kani::cover!(steps == 3, "last valid pc");
+        assert!(frame.run_id() == run && frame.step_count() == steps);
+        assert!(frame.pc() == first && frame.slot_count() == 0);
+        std::mem::forget(frame);
+    }
 }
 
 #[cfg(not(kani))]
