@@ -55,6 +55,11 @@ pub(super) fn print_census_claims(root: &Path) -> Result<(), String> {
     print_text(&census::claims(root)?)
 }
 
+pub(super) fn print_census_locations(root: &Path) -> Result<(), String> {
+    check_source_paths(root)?;
+    print_text(&census::locations(root)?)
+}
+
 pub(super) fn print_census_counts(root: &Path) -> Result<(), String> {
     check_source_paths(root)?;
     print_text(&census::counts(root)?)
