@@ -505,3 +505,6 @@ mod owned_list {
 
 #[path = "paused_checkpoint_restart/step_transition.rs"]
 mod step_transition;
+
+#[path = "paused_checkpoint_restart/terminal_recovery.rs"]
+mod terminal_recovery;
