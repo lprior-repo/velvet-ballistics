@@ -178,9 +178,33 @@ const OLDER: [(&str, &str); 2] = [
 #[test]
 fn a_run_of_the_older_release_is_stored_and_goes_on_the_same() -> Check {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    // Both journals used serial_loop. Retain its strict CompiledIrRecord from
+    // a29b4f4c2: resubmission under a newer verifier gives a different digest.
+    let retained: vb_storage::CompiledIrRecord = postcard::from_bytes(include_bytes!(
+        "../../tests/fixtures/checkpoint/older_serial_loop.postcard"
+    ))?;
     for (name, rows) in OLDER {
         let mut story = story(find(name)?)?;
         let rows = rows.lines().map(row_of).collect::<Check<Vec<_>>>()?;
+        let Some(J::RunAdmissionBudget { artifact_digest, .. }) = rows.get(1) else {
+            return Err("missing historical admission".into());
+        };
+        assert_eq!(*artifact_digest, retained.digest, "{name}: wrong retained artifact");
+        // Inputs are bound to the admitted artifact too. Recreate the original
+        // submission in an empty run journal, never mixing in today's run record.
+        let plan = &story.known.recovered.workflow;
+        let current = story.world.db.run_inputs(RUN)?.ok_or("missing fixture inputs")?;
+        let inputs = RunInputsRecord::new(
+            RUN, retained.digest, current.source_digest(), plan, current.inputs().into(),
+        )?;
+        let historical = world(plan, story.world.clock)?;
+        historical.db.put_compiled_ir(&retained)?;
+        historical.db.append_runtime_admission_batch(
+            &rows[..ADMISSION_ROWS], &inputs, vb_storage::DurabilityProfile::Strict,
+        )?;
+        historical.db.append_strict_batch(&rows[ADMISSION_ROWS..])?;
+        assert_eq!(historical.db.events_for_run_full(RUN)?, rows);
+        story.world = historical;
         assert_ne!(rows, story.rows, "{name} is written as before");
         story.pauses = story.pauses.iter().copied().filter(|at| rows.get(..*at) == story.rows.get(..*at)).collect();
         let older = rows.iter().zip(&story.rows).position(|(older, new)| older != new);
