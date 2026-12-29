@@ -111,3 +111,6 @@ include!("hydrate_b.rs");
 
 #[path = "tail_replay.rs"]
 mod tail_replay;
+
+#[path = "hydration_accounting_model.rs"]
+mod hydration_accounting_model;

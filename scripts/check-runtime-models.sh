@@ -404,6 +404,11 @@ PROPERTY
     HistoryFills
 CFG
 
+check_model HydrationAccounting 73 40 vb_storage/tests/fixtures/hydration_accounting.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK InitialRows DuplicateFree TicketIdentity Capacity Settled
+CFG
+
 check_model HydrationSignals 456 64 vb_storage/tests/fixtures/hydration_signals.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK RefusalAtomic WaitRule AskRule TimeoutRule MissingTarget Unrelated
@@ -1130,6 +1135,14 @@ check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer en
     's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
 check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant HydrationAccounting DuplicateFree 'duplicate refused at capacity' '/^Verdict/s/-> "Ok"/-> IF live = limit THEN "Full" ELSE "Ok"/'
+check_mutant HydrationAccounting TicketIdentity 'changed fence misreported as capacity' '/WrongSchedule" ->/s/"Divergent"/"Full"/'
+check_mutant HydrationAccounting TicketIdentity 'wrong completion releases a lane' '/WrongComplete" ->/s/"Mismatch"/"Ok"/'
+check_mutant HydrationAccounting InitialRows 'missing ticket is treated as full' '/evidence # "Held"/s/"Missing"/"Full"/'
+check_mutant HydrationAccounting Capacity 'legacy schedule loses the second lane' '/live >= limit/s@live >= limit@(live >= limit \\/ (a = "Legacy" /\\ live = 1))@'
+check_mutant HydrationAccounting Settled 'legacy failure leaks the lane' '/THEN live + 1/s/ELSE live - 1/ELSE IF a = "Fail" THEN live ELSE live - 1/'
+check_mutant HydrationAccounting Settled 'completion loses evidence' '/a = "Complete" -> "Done"/s/"Done"/"None"/'
+check_mutant HydrationAccounting InitialRows 'count the first accepted row twice' '/executed + 1/s/executed + 1/executed + 2/'
 check_mutant HydrationSignals WaitRule 'wait cannot start from pending' '/a = "Wait" -> IF/s/Ready(s)/s/'
 check_mutant HydrationSignals AskRule 'ask replaces a live wait' '/a = "Ask" -> IF/s/"Asking"}/"Asking", "Waiting"}/'
 check_mutant HydrationSignals TimeoutRule 'timeout succeeds instead of failing' '/^Target/s/"Failed"/"Succeeded"/'
