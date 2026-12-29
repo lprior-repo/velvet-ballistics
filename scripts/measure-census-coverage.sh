@@ -29,15 +29,16 @@ fi
 work=$(mktemp -d "${TMPDIR:-/tmp}/vb-census.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 
+export RUSTFLAGS='-Cinstrument-coverage'
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/census-coverage"
+export LLVM_PROFILE_FILE="$work/build-%p.profraw"
 cargo run --quiet --locked -p velvet-ballistics-workspace-tests --bin dst -- census-claims > "$work/claims"
 cut -f1 "$work/claims" | LC_ALL=C sort -u > "$work/replays"
 
 build=()
 for package in $packages; do build+=(-p "$package"); done
 compile_tests() {
-    RUSTFLAGS='-Cinstrument-coverage' LLVM_PROFILE_FILE="$work/build-%p.profraw" \
-        CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-target}/census-coverage" \
-        cargo test --locked --no-run --message-format=json "$@"
+    cargo test --locked --no-run --message-format=json "$@"
 }
 # Only these integration targets and the product unit tests own selectors.
 # Missing selectors below are fatal, including after any target rename.
