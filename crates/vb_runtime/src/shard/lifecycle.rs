@@ -3,6 +3,8 @@
 #[path = "lifecycle/execution_binding.rs"]
 mod execution_binding;
 mod gate_preflight;
+#[cfg(test)]
+mod gate_preflight_tests;
 #[path = "lifecycle/owned_activation.rs"]
 pub(crate) mod owned_activation;
 #[path = "lifecycle/recovered_admission.rs"]
