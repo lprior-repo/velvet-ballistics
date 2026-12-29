@@ -5,6 +5,7 @@
 use super::atomic_admission_review_tests::{accepted, receipt, scalar_record};
 use super::power_loss::{Ends, Own};
 use super::*;
+use crate::test_checks::{compare, require};
 use crate::{DurabilityProfile, JournalEvent, JournalWriterQueue, StorageLimits};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -30,7 +31,7 @@ fn rows(run: u64) -> Check<Rows> {
     };
     let [first, second] = &inputs;
     let events = [events(first)?, events(second)?];
-    let other = scalar_record(run + 1, 10)?;
+    let other = scalar_record(run.checked_add(1).ok_or("other run overflow")?, 10)?;
     let other = accepted(&other, 0, other.workflow_digest());
     Ok(Rows {
         inputs,
@@ -98,23 +99,19 @@ fn direct(store: &Store, profile: DurabilityProfile) -> Result<(), JournalError>
         .append_runtime_admission_batch(&events[0], &inputs[0], profile)
 }
 
-fn send(store: &Store, which: usize) -> Result<(), JournalError> {
-    let Rows { inputs, events, .. } = &store.rows;
-    store
-        .queue
-        .enqueue_journaled_admission_batch(events[which].clone(), inputs[which].clone())
-}
-
-fn flush(store: &Store) -> Result<(), JournalError> {
+fn flush(store: &Store) -> Check<&'static str> {
     let before = store.queue.pending_profile_counts()?.journaled;
-    let report = store.queue.flush_batch(&store.journal.borrow())?;
-    assert_eq!(report.written, report.drained);
+    let report = match store.queue.flush_batch(&store.journal.borrow()) {
+        Ok(report) => report,
+        Err(error) => return reply(Err(error)),
+    };
+    compare(report.written, report.drained)?;
     let after = store.queue.pending_profile_counts()?.journaled;
-    assert_eq!(after + report.drained, before);
-    Ok(())
+    compare(after.checked_add(report.drained), Some(before))?;
+    Ok("Ok")
 }
 
-fn serve(store: &Store, op: &str) -> Result<(), JournalError> {
+fn serve(store: &Store, op: &str) -> Check<&'static str> {
     let op = op.strip_prefix("refuse-").map_or(op, |refused| {
         let journal = store.journal.borrow();
         match refused {
@@ -123,17 +120,22 @@ fn serve(store: &Store, op: &str) -> Result<(), JournalError> {
         }
         refused
     });
-    match op {
+    let Rows { inputs, events, .. } = &store.rows;
+    reply(match op {
         "plain1" => direct(store, DurabilityProfile::Journaled),
         "strict1" => direct(store, DurabilityProfile::Strict),
-        "queue1" => send(store, 0),
-        "queue2" => send(store, 1),
+        "queue1" => store
+            .queue
+            .enqueue_journaled_admission_batch(events[0].clone(), inputs[0].clone()),
+        "queue2" => store
+            .queue
+            .enqueue_journaled_admission_batch(events[1].clone(), inputs[1].clone()),
         "now" => store.journal.borrow().append_journaled(&store.rows.other),
         "sync" => store.journal.borrow().append_strict(&store.rows.other),
         "close" => store.journal.borrow_mut().close(),
         "row" => store.queue.enqueue_journaled(store.rows.other.clone()),
-        _ => flush(store),
-    }
+        _ => return flush(store),
+    })
 }
 
 /// `inputs, rows of run A, rows of run B|groups that wait|batches without a sync`
@@ -144,17 +146,22 @@ fn seen(store: &Store) -> Check<String> {
         other,
     } = &store.rows;
     let stored = store.journal.borrow().run_inputs(inputs[0].run())?;
-    let kept = match &stored {
-        None => 0,
-        Some(record) => 1 + inputs.iter().position(|it| it == record).ok_or("inputs")?,
+    let (kept, expected) = match &stored {
+        None => (0, &[][..]),
+        Some(record) if record == &inputs[0] => (1, events[0].as_slice()),
+        Some(record) if record == &inputs[1] => (2, events[1].as_slice()),
+        Some(_) => return Err("unexpected retained inputs".into()),
     };
     let own = store
         .journal
         .borrow()
         .events_for_run_full(inputs[0].run())?;
-    assert_eq!(own, kept.checked_sub(1).map_or(&[][..], |at| &events[at]));
+    compare(own.as_slice(), expected)?;
     let others = store.journal.borrow().events_for_run_full(other.run_id())?;
-    assert!(others.iter().all(|row| row == other));
+    require(
+        others.iter().all(|row| row == other),
+        "unexpected other run row",
+    )?;
     let waiting = store.queue.pending_profile_counts()?.journaled;
     Ok(format!(
         "{kept}{}{}|{}|{}",
@@ -171,7 +178,7 @@ fn step(mut store: Store, op: &str) -> Check<(Store, String)> {
             store = lose(store, batches.parse()?)?;
             "-"
         }
-        None => reply(serve(&store, op))?,
+        None => serve(&store, op)?,
     };
     store.ends.note(&store.journal.borrow())?;
     let seen = seen(&store)?;
@@ -196,8 +203,11 @@ fn admission_commit_replays_every_tlc_path() -> Check {
     let lost = replay(&own, || open(rows(1)?, tempfile::tempdir()?), step)?;
     let dir = tempfile::tempdir()?;
     let journal = Rc::new(RefCell::new(FjallJournal::open(dir.path(), None)?));
-    let run = Cell::new(1);
-    let start = || store(rows(run.replace(run.get() + 2))?, journal.clone());
-    assert_eq!((lost, replay(&shared, start, step)?), (123, 1496));
+    let run = Cell::new(1_u64);
+    let start = || {
+        let next = run.get().checked_add(2).ok_or("shared run overflow")?;
+        store(rows(run.replace(next))?, journal.clone())
+    };
+    compare((lost, replay(&shared, start, step)?), (123, 1496))?;
     Ok(())
 }

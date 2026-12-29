@@ -369,7 +369,10 @@ fn queued_admission_bounds_and_staging_failures_preserve_rows_and_reservations()
         matches!(rejected, Err(JournalError::SequenceOverflow)),
         format_args!("{rejected:?}"),
     )?;
-    assert!(staging.pending_events()?.is_empty());
+    require(
+        staging.pending_events()?.is_empty(),
+        "rejected event was queued",
+    )?;
     staging.enqueue_journaled_admission_batch(
         vec![receipt(&invalid_seq, u64::MAX - 1)?],
         invalid_seq.clone(),
