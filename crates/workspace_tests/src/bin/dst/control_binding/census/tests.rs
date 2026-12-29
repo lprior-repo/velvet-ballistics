@@ -1,7 +1,7 @@
-use super::effect::writes_shared_state;
-use super::executed::Executed;
+mod effect_sites;
 use super::manifest::{assign, fingerprint, mutators, parse as rows, validate, verify};
 use super::scan::{mutating, refuse_macro};
+use super::{effect::writes_shared_state, executed::Executed};
 
 #[test]
 fn macro_refusal_pins_mut_detection() -> TestResult {
