@@ -7,6 +7,8 @@ use crate::{RuntimeError, RuntimeResult};
 mod origin;
 #[path = "accounting/origin_kernel.rs"]
 mod origin_kernel;
+#[path = "accounting/recovery_accounting_clock.rs"]
+mod recovery_accounting_clock;
 
 #[cfg(test)]
 pub(crate) use origin::hydrate_run_budget_origin;
@@ -96,7 +98,8 @@ pub(crate) fn validate_terminal_budget_origin(
     admission: &crate::admission::RunAdmission,
     origin: Option<u64>,
 ) -> RuntimeResult<()> {
-    if let (Some(started), Some(budget)) = (origin, admission.budget()) {
+    if let Some((started, budget)) = recovery_accounting_clock::terminal(origin, admission.budget())
+    {
         let _lifetime = recovery_lifetime(started, &budget)?;
     }
     Ok(())
@@ -134,3 +137,7 @@ fn recovery_wall_clock() -> RuntimeResult<u64> {
         },
     )
 }
+
+#[cfg(test)]
+#[path = "accounting/clock_tests.rs"]
+mod clock_tests;
