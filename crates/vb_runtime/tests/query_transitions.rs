@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 use std::collections::BTreeMap;
 use vb_core::RunId;
 use vb_runtime::queries::{CommandOutcome, OutcomeKey, OutcomeTable, SetAsideStore};
@@ -7,7 +11,7 @@ use vb_runtime::queries::{CommandOutcome, OutcomeKey, OutcomeTable, SetAsideStor
 type Check = Result<(), Box<dyn std::error::Error>>;
 
 fn check_pages(store: &SetAsideStore, expected: &BTreeMap<u64, String>) -> Check {
-    assert_eq!(store.total(), u64::try_from(expected.len())?);
+    check_assert_eq!(store.total(), u64::try_from(expected.len())?);
     for start in [0, 1, 7, 10, 11, 15, 20, 255, u64::MAX] {
         let eligible = expected.range(start..);
         for limit in [0, 1, 2, 3, 8, u32::MAX] {
@@ -18,11 +22,11 @@ fn check_pages(store: &SetAsideStore, expected: &BTreeMap<u64, String>) -> Check
                 .clone()
                 .take(count)
                 .map(|(&id, reason)| (id, reason));
-            assert!(
+            check_condition!(
                 actual.eq(wanted),
                 "wrong page at {start} limit {limit}: {page:?}"
             );
-            assert_eq!(more, eligible.clone().count() > count);
+            check_assert_eq!(more, eligible.clone().count() > count);
         }
     }
     Ok(())
