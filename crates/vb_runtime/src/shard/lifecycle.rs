@@ -114,6 +114,8 @@ pub(crate) mod tests {
         include!("lifecycle_tests/ended_runs_model.rs");
     }
     #[cfg(not(kani))]
+    pub(crate) use tick_evidence::tick_room_observations;
+    #[cfg(not(kani))]
     mod tick_evidence {
         include!("lifecycle_tests/tick_evidence.rs");
     }
