@@ -76,10 +76,7 @@ fn value_name(value: Option<SlotValue>) -> String {
 
 fn project(
     kind: &str,
-    taint1: Taint,
-    taint2: Taint,
-    item_taint: Taint,
-    control_taint: Taint,
+    [taint1, taint2, item_taint, control_taint]: [Taint; 4],
     run: &RunFrame,
     result: &str,
     value: &str,
@@ -135,38 +132,43 @@ fn project(
 }
 
 fn pair_plan(kind: &str) -> Result<CompiledWorkflow, String> {
-    let ops = match kind {
-        "ExprAdd" => vec![
-            ExprOp::LoadSlot(SlotIdx::new(0)),
-            ExprOp::LoadSlot(SlotIdx::new(1)),
-            ExprOp::Add,
-        ],
-        "ExprAnd" => vec![
-            ExprOp::LoadSlot(SlotIdx::new(0)),
-            ExprOp::LoadSlot(SlotIdx::new(1)),
-            ExprOp::And,
-        ],
-        "AppendIfTrue" | "AppendIfFalse" => vec![
-            ExprOp::LoadSlot(SlotIdx::new(0)),
-            ExprOp::LoadSlot(SlotIdx::new(1)),
-            ExprOp::LoadSlot(SlotIdx::new(2)),
+    use vb_core::InputSlotKind::{Bool, I64, List};
+    use vb_core::workflow::{CompiledInputConstraint, CompiledInputSlot};
+    let input = |slot, kind| CompiledInputSlot {
+        slot: SlotIdx::new(slot),
+        kind,
+        constraint: CompiledInputConstraint::required(),
+    };
+    let (input_slots, op): (Box<[_]>, _) = match kind {
+        "ExprAdd" => (Box::new([input(0, I64), input(1, I64)]), ExprOp::Add),
+        "ExprAnd" => (Box::new([input(0, Bool), input(1, Bool)]), ExprOp::And),
+        "AppendIfTrue" | "AppendIfFalse" => (
+            Box::new([input(0, List), input(1, I64), input(2, Bool)]),
             ExprOp::AppendIf,
-        ],
+        ),
         other => return Err(format!("unsupported expression operation {other}")),
     };
+    let mut ops: Vec<_> = input_slots
+        .iter()
+        .map(|input| ExprOp::LoadSlot(input.slot))
+        .collect();
+    ops.push(op);
     let expression = ExprProgram::try_from_ops(ops.into()).map_err(|error| error.to_string())?;
-    let slot_count = if matches!(kind, "AppendIfTrue" | "AppendIfFalse") {
-        3
-    } else {
-        2
-    };
+    let slot_count = u16::try_from(input_slots.len()).map_err(|error| error.to_string())?;
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots,
         name: "taint_model".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
-        nodes: Box::new([node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]),
+        nodes: Box::new([node(
+            StepIdx::new(0),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
+            None,
+            None,
+        )]),
         expressions: Box::new([expression]),
         accessors: Box::new([]),
         constants: Box::new([ConstValue::I64(2), ConstValue::I64(3)]),
@@ -197,10 +199,7 @@ fn run_pair(
     if kind == "Join" {
         return Ok(project(
             kind,
-            t1,
-            t2,
-            Taint::Clean,
-            Taint::Clean,
+            [t1, t2, Taint::Clean, Taint::Clean],
             &frame(2)?,
             "Value",
             "NA",
@@ -264,7 +263,8 @@ fn run_pair(
             let old_id = list_id.ok_or("missing old list")?;
             let old_len = store.list(old_id).map_err(|e| e.to_string())?.len();
             let new_len = store.list(new_id).map_err(|e| e.to_string())?.len();
-            if old_len != 1 || new_len != 1 + usize::from(kind == "AppendIfTrue") {
+            let expected_len = if kind == "AppendIfTrue" { 2 } else { 1 };
+            if old_len != 1 || new_len != expected_len {
                 return Err(format!(
                     "{kind}: original length {old_len}, result length {new_len}"
                 ));
@@ -294,17 +294,10 @@ fn run_pair(
     };
     Ok(project(
         kind,
-        t1,
-        t2,
         if matches!(kind, "AppendIfTrue" | "AppendIfFalse") {
-            item_taint
+            [t1, t2, item_taint, control_taint]
         } else {
-            Taint::Clean
-        },
-        if matches!(kind, "AppendIfTrue" | "AppendIfFalse") {
-            control_taint
-        } else {
-            Taint::Clean
+            [t1, t2, Taint::Clean, Taint::Clean]
         },
         &run,
         "Ok",
@@ -352,10 +345,7 @@ fn run_frame_operation(kind: &str, t1: Taint, t2: Taint) -> Result<Projection, S
     };
     Ok(project(
         kind,
-        t1,
-        t2,
-        Taint::Clean,
-        Taint::Clean,
+        [t1, t2, Taint::Clean, Taint::Clean],
         &run,
         &result,
         "NA",
@@ -415,40 +405,56 @@ fn fixture_projections() -> Result<BTreeSet<Projection>, String> {
             continue;
         }
         let fields = line.split('|').collect::<Vec<_>>();
-        if fields.len() != 16 {
-            return Err(format!(
-                "fixture line {} has {} fields",
-                line_number + 1,
-                fields.len()
-            ));
-        }
+        let line_number = line_number
+            .checked_add(1)
+            .ok_or("fixture line number overflow")?;
+        let [
+            kind,
+            taint1,
+            taint2,
+            item_taint,
+            control_taint,
+            result,
+            value,
+            taint_out,
+            effects,
+            slots,
+            slot_taints,
+            written,
+            pc,
+            executed,
+            states,
+            durability,
+        ]: [&str; 16] = fields
+            .as_slice()
+            .try_into()
+            .map_err(|_| format!("fixture line {line_number} has {} fields", fields.len()))?;
         let parse_num = |field: &str, label: &str| {
-            field.parse::<u64>().map_err(|error| {
-                format!("fixture line {}: invalid {label}: {error}", line_number + 1)
-            })
+            field
+                .parse::<u64>()
+                .map_err(|error| format!("fixture line {}: invalid {label}: {error}", line_number))
         };
         let row = Projection {
-            kind: fields[0].to_owned(),
-            taint1: fields[1].to_owned(),
-            taint2: fields[2].to_owned(),
-            item_taint: fields[3].to_owned(),
-            control_taint: fields[4].to_owned(),
-            result: fields[5].to_owned(),
-            value: fields[6].to_owned(),
-            taint_out: fields[7].to_owned(),
-            effects: fields[8].to_owned(),
-            slots: fields[9].to_owned(),
-            slot_taints: fields[10].to_owned(),
-            written: parse_num(fields[11], "written count")?,
-            pc: u16::try_from(parse_num(fields[12], "pc")?).map_err(|error| {
-                format!("fixture line {}: invalid pc: {error}", line_number + 1)
-            })?,
-            executed: parse_num(fields[13], "executed count")?,
-            states: fields[14].to_owned(),
-            durability: fields[15].to_owned(),
+            kind: kind.to_owned(),
+            taint1: taint1.to_owned(),
+            taint2: taint2.to_owned(),
+            item_taint: item_taint.to_owned(),
+            control_taint: control_taint.to_owned(),
+            result: result.to_owned(),
+            value: value.to_owned(),
+            taint_out: taint_out.to_owned(),
+            effects: effects.to_owned(),
+            slots: slots.to_owned(),
+            slot_taints: slot_taints.to_owned(),
+            written: parse_num(written, "written count")?,
+            pc: u16::try_from(parse_num(pc, "pc")?)
+                .map_err(|error| format!("fixture line {}: invalid pc: {error}", line_number))?,
+            executed: parse_num(executed, "executed count")?,
+            states: states.to_owned(),
+            durability: durability.to_owned(),
         };
         if !rows.insert(row) {
-            return Err(format!("duplicate fixture row at line {}", line_number + 1));
+            return Err(format!("duplicate fixture row at line {}", line_number));
         }
     }
     Ok(rows)

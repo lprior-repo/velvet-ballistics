@@ -395,7 +395,7 @@ fn taint_postcard_roundtrips_all_variants() -> Result<(), String> {
     let variants = [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret];
     for variant in variants {
         let bytes = postcard::to_allocvec(&variant);
-        assert!(
+        check_condition!(
             bytes.is_ok(),
             "postcard serialization should succeed for {variant:?}"
         );
@@ -403,14 +403,14 @@ fn taint_postcard_roundtrips_all_variants() -> Result<(), String> {
             return Err("the test could not be set up".to_owned());
         };
         let recovered: Result<Taint, _> = postcard::from_bytes(&bytes);
-        assert!(
+        check_condition!(
             recovered.is_ok(),
             "postcard deserialization should succeed for {variant:?}"
         );
         let Ok(recovered) = recovered else {
             return Err("the test could not be set up".to_owned());
         };
-        assert_eq!(variant, recovered, "roundtrip must preserve {variant:?}");
+        check_assert_eq!(variant, recovered, "roundtrip must preserve {variant:?}");
     }
     Ok(())
 }

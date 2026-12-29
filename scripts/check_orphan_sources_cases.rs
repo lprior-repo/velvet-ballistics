@@ -20,6 +20,62 @@ const fn case(
 
 const CASES: &[Case] = &[
     case(
+        "cargo-script-external-bin",
+        &[
+            MANIFEST,
+            ("crates/a/src/lib.rs", ""),
+            (
+                "scripts/run.sh",
+                "exec rustup run nightly cargo run --locked \\\n  --manifest-path scripts/tool/Cargo.toml",
+            ),
+            (
+                "scripts/tool/Cargo.toml",
+                "[package]\nname='tool'\n[[bin]]\nname='tool'\npath='../entry.rs'\n[[test]]\nname='tests'\npath='../unused.rs'",
+            ),
+            ("scripts/entry.rs", "mod helper;"),
+            ("scripts/helper.rs", ""),
+            ("scripts/unused.rs", ""),
+            ("scripts/other/entry.rs", ""),
+        ],
+        &["scripts/other/entry.rs", "scripts/unused.rs"],
+    ),
+    case(
+        "cargo-script-mere-mention",
+        &[
+            MANIFEST,
+            ("crates/a/src/lib.rs", ""),
+            (
+                "scripts/run.sh",
+                "# cargo run --manifest-path scripts/tool/Cargo.toml\necho cargo run --manifest-path scripts/tool/Cargo.toml",
+            ),
+            (
+                "scripts/tool/Cargo.toml",
+                "[package]\nname='tool'\n[[bin]]\nname='tool'\npath='../entry.rs'",
+            ),
+            ("scripts/entry.rs", ""),
+        ],
+        &["scripts/entry.rs"],
+    ),
+    case(
+        "cargo-script-only-selected-bin",
+        &[
+            MANIFEST,
+            ("crates/a/src/lib.rs", ""),
+            (
+                "scripts/run.sh",
+                "# cargo run --manifest-path scripts/tool/Cargo.toml\necho cargo run --manifest-path scripts/tool/Cargo.toml\ncargo run --manifest-path scripts/tool/Cargo.toml\ncargo run --manifest-path scripts/tool/Cargo.toml --bin other",
+            ),
+            (
+                "scripts/tool/Cargo.toml",
+                "[package]\nname='tool'\n[[bin]]\nname='tool'\npath='../entry.rs'\n[[bin]]\nname='other'\npath='../other.rs'",
+            ),
+            ("scripts/entry.rs", "mod helper;"),
+            ("scripts/helper.rs", ""),
+            ("scripts/other.rs", ""),
+        ],
+        &["scripts/entry.rs", "scripts/helper.rs"],
+    ),
+    case(
         "condition-that-never-holds",
         &[
             MANIFEST,

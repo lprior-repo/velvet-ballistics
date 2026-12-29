@@ -351,13 +351,13 @@ fn value_store_roundtrips_symbol_list_object_and_blob_payloads() -> Result<(), S
     let mut store = ValueStore::new();
 
     let name = store.insert_symbol(Box::<str>::from("name"));
-    assert_eq!(name, Ok(SymbolId::new(0)));
+    check_assert_eq!(name, Ok(SymbolId::new(0)));
     let Ok(name) = name else {
         return Err("the test could not be set up".to_owned());
     };
 
     let alice = store.insert_symbol(Box::<str>::from("alice"));
-    assert_eq!(alice, Ok(SymbolId::new(1)));
+    check_assert_eq!(alice, Ok(SymbolId::new(1)));
     let Ok(alice) = alice else {
         return Err("the test could not be set up".to_owned());
     };
@@ -366,7 +366,7 @@ fn value_store_roundtrips_symbol_list_object_and_blob_payloads() -> Result<(), S
         SlotValue::Symbol(alice),
         SlotValue::I64(7),
     ]));
-    assert_eq!(list, Ok(ListId::new(0)));
+    check_assert_eq!(list, Ok(ListId::new(0)));
     let Ok(list) = list else {
         return Err("the test could not be set up".to_owned());
     };
@@ -376,24 +376,24 @@ fn value_store_roundtrips_symbol_list_object_and_blob_payloads() -> Result<(), S
         value: SlotValue::List(list),
         taint: Taint::Clean,
     }]));
-    assert_eq!(object, Ok(ObjectId::new(0)));
+    check_assert_eq!(object, Ok(ObjectId::new(0)));
     let Ok(object) = object else {
         return Err("the test could not be set up".to_owned());
     };
 
     let blob = store.insert_blob(bytes::Bytes::from_static(b"payload"));
-    assert_eq!(blob, Ok(BlobId::new(0)));
+    check_assert_eq!(blob, Ok(BlobId::new(0)));
     let Ok(blob) = blob else {
         return Err("the test could not be set up".to_owned());
     };
 
-    assert_eq!(store.symbol(name), Ok("name"));
-    assert_eq!(store.symbol(alice), Ok("alice"));
-    assert_eq!(
+    check_assert_eq!(store.symbol(name), Ok("name"));
+    check_assert_eq!(store.symbol(alice), Ok("alice"));
+    check_assert_eq!(
         store.list(list),
         Ok([SlotValue::Symbol(alice), SlotValue::I64(7)].as_slice())
     );
-    assert_eq!(
+    check_assert_eq!(
         store.object(object),
         Ok([ObjectField {
             key: name,
@@ -402,7 +402,7 @@ fn value_store_roundtrips_symbol_list_object_and_blob_payloads() -> Result<(), S
         }]
         .as_slice())
     );
-    assert_eq!(store.blob(blob), Ok(b"payload".as_slice()));
+    check_assert_eq!(store.blob(blob), Ok(b"payload".as_slice()));
     Ok(())
 }
 

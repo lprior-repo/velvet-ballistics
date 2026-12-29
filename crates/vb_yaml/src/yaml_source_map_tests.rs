@@ -208,19 +208,14 @@ fn adversarial_source_map_malformed_yaml_returns_error() {
 #[test]
 fn adversarial_source_map_multi_line_scalar_tracks_spans() -> Result<(), String> {
     let yaml = "key: |\n  line1\n  line2\n  line3\n";
-    let result = build_source_map(yaml);
-    match result {
-        Ok(map) => {
-            assert!(!map.is_empty(), "expected non-empty source map");
-            let first = map.span_for_node(0);
-            assert!(first.is_some(), "expected span for node 0");
-            let span = first;
-            let Some(s) = span else {
-                return Err("the test could not be set up".to_owned());
-            };
-            assert!(s.start_line > 0, "start_line should be > 0");
-        }
-        Err(e) => fail_assert!("expected Ok source map, got Err: {e}"),
+    let map =
+        build_source_map(yaml).map_err(|e| format!("expected Ok source map, got Err: {e}"))?;
+    if map.is_empty() {
+        return Err("expected non-empty source map".to_owned());
+    }
+    let span = map.span_for_node(0).ok_or("expected span for node 0")?;
+    if span.start_line == 0 {
+        return Err("start_line should be > 0".to_owned());
     }
     Ok(())
 }
@@ -391,6 +386,13 @@ fn semantic_source_map_records_root_container_span() {
     assert!(seq_root.span_for_path("$[1]").is_some());
 }
 
+fn require_equal<T: PartialEq + std::fmt::Debug>(actual: T, expected: T) -> Result<(), String> {
+    if actual != expected {
+        return Err(format!("expected {expected:?}, got {actual:?}"));
+    }
+    Ok(())
+}
+
 #[test]
 fn unicode_path_offsets_slice_exact_repeated_flow_values() -> Result<(), String> {
     let yaml = "# 🦀\r\n東京: [é, 🦀, é]\r\n次: '雪'\r\n";
@@ -403,10 +405,12 @@ fn unicode_path_offsets_slice_exact_repeated_flow_values() -> Result<(), String>
         ("$.次", "'雪'", 3, 3, 6),
     ] {
         let span = paths.span_for_path(path).ok_or(path)?;
-        assert_eq!(yaml.get(span.start_offset..span.end_offset), Some(value));
-        assert_eq!((span.start_line, span.start_col), (line, start_col));
-        assert_eq!((span.end_line, span.end_col), (line, end_col));
-        assert!(nodes.iter().any(|(_, node)| node == span));
+        require_equal(yaml.get(span.start_offset..span.end_offset), Some(value))?;
+        require_equal((span.start_line, span.start_col), (line, start_col))?;
+        require_equal((span.end_line, span.end_col), (line, end_col))?;
+        if !nodes.iter().any(|(_, node)| node == span) {
+            return Err(format!("no matching node for {path}: {span:?}"));
+        }
     }
     Ok(())
 }
@@ -416,10 +420,10 @@ fn unicode_block_scalar_preserves_parser_end_and_next_path() -> Result<(), Strin
     let yaml = "文: |\n  最近\n  雪\nend: ok\n";
     let paths = build_semantic_source_map(yaml).map_err(|e| e.to_string())?;
     let block = paths.span_for_path("$.文").ok_or("block")?;
-    assert_eq!(span_text(yaml, block), "最近\n  雪\n");
-    assert_eq!((block.end_line, block.end_col), (4, 0));
+    require_equal(span_text(yaml, block), "最近\n  雪\n")?;
+    require_equal((block.end_line, block.end_col), (4, 0))?;
     let end = paths.span_for_path("$.end").ok_or("end")?;
-    assert_eq!(span_text(yaml, end), "ok");
+    require_equal(span_text(yaml, end), "ok")?;
     Ok(())
 }
 
@@ -428,14 +432,14 @@ fn unicode_literal_keys_do_not_shadow_structural_paths() -> Result<(), String> {
     let yaml = "'東.京': literal\n東:\n  京: nested\n'雪[0]': key\n雪: [item]\n";
     let paths = build_semantic_source_map(yaml).map_err(|e| e.to_string())?;
     for (path, expected) in [("$.東.京", "nested"), ("$.雪[0]", "item")] {
-        assert_eq!(
+        require_equal(
             span_text(yaml, paths.span_for_path(path).ok_or(path)?),
-            expected
-        );
+            expected,
+        )?;
     }
     for (key, expected) in [("東.京", "literal"), ("雪[0]", "key")] {
         let span = paths.span_for_parts(&[PathPart::Key(key)]).ok_or(key)?;
-        assert_eq!(span_text(yaml, span), expected);
+        require_equal(span_text(yaml, span), expected)?;
     }
     Ok(())
 }
@@ -451,10 +455,10 @@ fn long_unicode_flow_line_maps_every_repeated_item_without_column_drift() -> Res
             .ok_or("missing sequence item")?;
         let byte = "雪: [".len() + index * "🦀, ".len();
         let column = 4 + index * 3;
-        assert_eq!(
+        require_equal(
             span,
-            SourceSpan::new(byte, byte + 4, 1, column, 1, column + 1)
-        );
+            SourceSpan::new(byte, byte + 4, 1, column, 1, column + 1),
+        )?;
     }
     Ok(())
 }

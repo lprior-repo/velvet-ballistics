@@ -5,8 +5,8 @@ HttpAction	Read	Body::request	Eof	Body::complete	Transport	transport::body_model
 HttpAction	Read	Body::request	Reset	Body::complete	Transport	transport::body_model::http_body_replays_tlc_completions
 HttpAction	Read	Body::request	TimedOut	Body::complete	Timeout	transport::body_model::http_body_replays_tlc_completions
 HttpAction	Read	Body::request	WouldBlock	Body::complete	Timeout	transport::body_model::http_body_replays_tlc_completions
-HttpBody	Exchange	transport.rs	4fdd15e5b41231e6a99b19fc27b7e74b3738ea2a3c93383353d397e4c103f99f
+HttpBody	Exchange	transport.rs	3e91f0e51414e29366258a84fde66c14437e54a38b24729078bc1764616b3529
 HttpBody	Limits	limits.rs	0c8a967302ee5b098805e08adc669b147f64cfb8b24323d3af4eb0d42fde463d
 HttpBody	Read	transport/body.rs	58d9f13a91dce0a497a3f221495075df7b34304f938c8261efadd68be35022ef
-HttpBody	Replay	transport/body_model.rs	873decc6c101e039060d9e740fb02a4df32936d8fb97881477a2cd07510b4a8f
+HttpBody	Replay	transport/body_model.rs	8b213345e0ee1847c02e134ca338978c5f5966ff5ed527ff062a356b15fcf37b
 HttpFixture	http_body.txt	d83735c5e6a7c29c2eedaab4f339a8764d82faff067ffcd7f840ed6079e7b6ba

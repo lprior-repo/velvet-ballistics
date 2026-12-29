@@ -190,12 +190,12 @@ mod arithmetic_properties {
     proptest! {
         #[test]
         fn slice_d_sum(a: u64, b: u64) {
-            prop_assert_eq!(add(a,b), narrow(u128::from(a) + u128::from(b)));
+            prop_assert_eq!(add(a,b), narrow(u128::from(a).strict_add(u128::from(b))));
         }
 
         #[test]
         fn slice_d_product(a: u64, b in prop_oneof![0..=3u64, any::<u64>()]) {
-            prop_assert_eq!(mul(a,b), narrow(u128::from(a) * u128::from(b)));
+            prop_assert_eq!(mul(a,b), narrow(u128::from(a).strict_mul(u128::from(b))));
         }
 
         #[test]

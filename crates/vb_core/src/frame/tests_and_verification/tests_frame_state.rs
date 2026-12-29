@@ -81,33 +81,33 @@
     }
 
     #[test]
-    fn reinitialize_resets_all_hot_state_for_new_run() -> Result<(), CoreError> {
+    fn reinitialize_resets_all_hot_state_for_new_run() -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2)?;
-        assert_eq!(frame.mark_running(StepIdx::new(1)), Ok(()));
-        assert_eq!(frame.mark_succeeded(StepIdx::new(1)), Ok(()));
-        assert_eq!(
+        check_assert_eq!(frame.mark_running(StepIdx::new(1)), Ok(()));
+        check_assert_eq!(frame.mark_succeeded(StepIdx::new(1)), Ok(()));
+        check_assert_eq!(
             frame.write_slot(SlotIdx::ZERO, SlotValue::Bool(true)),
             Ok(())
         );
-        assert_eq!(frame.write_taint(SlotIdx::ZERO, Taint::Secret), Ok(()));
-        assert_eq!(frame.increment_executed(), Ok(()));
+        check_assert_eq!(frame.write_taint(SlotIdx::ZERO, Taint::Secret), Ok(()));
+        check_assert_eq!(frame.increment_executed(), Ok(()));
 
-        assert_eq!(
+        check_assert_eq!(
             frame.reinitialize(RunId::new(2), StepIdx::new(2), 3, 2),
             Ok(())
         );
 
-        assert_eq!(frame.run_id(), RunId::new(2));
-        assert_eq!(frame.pc(), StepIdx::new(2));
-        assert_eq!(frame.executed(), 0);
-        assert_eq!(frame.step_state(StepIdx::new(1)), Ok(StepState::Pending));
-        assert_eq!(
+        check_assert_eq!(frame.run_id(), RunId::new(2));
+        check_assert_eq!(frame.pc(), StepIdx::new(2));
+        check_assert_eq!(frame.executed(), 0);
+        check_assert_eq!(frame.step_state(StepIdx::new(1)), Ok(StepState::Pending));
+        check_assert_eq!(
             frame.read_slot(SlotIdx::ZERO),
             Err(CoreError::SlotUninitialized {
                 slot: SlotIdx::ZERO
             })
         );
-        assert_eq!(
+        check_assert_eq!(
             frame.read_taint(SlotIdx::ZERO),
             Err(CoreError::SlotUninitialized {
                 slot: SlotIdx::ZERO
@@ -117,18 +117,19 @@
     }
 
     #[test]
-    fn reinitialize_rejects_dimension_mismatch_without_mutating_frame() -> Result<(), CoreError> {
+    fn reinitialize_rejects_dimension_mismatch_without_mutating_frame()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 2)?;
         let before = frame.clone();
 
-        assert_eq!(
+        check_assert_eq!(
             frame.reinitialize(RunId::new(2), StepIdx::ZERO, 4, 2),
             Err(CoreError::InvalidCompiledWorkflow {
                 reason: "frame_dimension_mismatch"
             })
         );
 
-        assert_eq!(frame, before);
+        check_assert_eq!(frame, before);
         Ok(())
     }
 
@@ -246,42 +247,61 @@
 
 
     #[test]
-    fn frame_step_state_out_of_bounds_returns_error() -> Result<(), CoreError> {
+    fn frame_step_state_out_of_bounds_returns_error() -> Result<(), Box<dyn std::error::Error>> {
         let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
         let step = StepIdx::new(10);
-        assert_eq!(frame.step_state(step), Err(CoreError::StepStateOutOfBounds { step }));
+        check_assert_eq!(
+            frame.step_state(step),
+            Err(CoreError::StepStateOutOfBounds { step })
+        );
         Ok(())
     }
 
     #[test]
-    fn frame_mark_running_out_of_bounds_returns_step_state_out_of_bounds() -> Result<(), CoreError> {
+    fn frame_mark_running_out_of_bounds_returns_step_state_out_of_bounds()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 3, 1)?;
         let step = StepIdx::new(100);
-        assert_eq!(frame.mark_running(step), Err(CoreError::StepStateOutOfBounds { step }));
+        check_assert_eq!(
+            frame.mark_running(step),
+            Err(CoreError::StepStateOutOfBounds { step })
+        );
         Ok(())
     }
 
     #[test]
-    fn frame_read_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), CoreError> {
+    fn frame_read_slot_out_of_bounds_returns_slot_out_of_bounds()
+    -> Result<(), Box<dyn std::error::Error>> {
         let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
         let slot = SlotIdx::new(5);
-        assert_eq!(frame.read_slot(slot), Err(CoreError::SlotOutOfBounds { slot }));
+        check_assert_eq!(
+            frame.read_slot(slot),
+            Err(CoreError::SlotOutOfBounds { slot })
+        );
         Ok(())
     }
 
     #[test]
-    fn frame_write_slot_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), CoreError> {
+    fn frame_write_slot_out_of_bounds_returns_slot_out_of_bounds()
+    -> Result<(), Box<dyn std::error::Error>> {
         let mut frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
         let slot = SlotIdx::new(5);
-        assert_eq!(frame.write_slot(slot, SlotValue::Bool(true)), Err(CoreError::SlotOutOfBounds { slot }));
+        check_assert_eq!(
+            frame.write_slot(slot, SlotValue::Bool(true)),
+            Err(CoreError::SlotOutOfBounds { slot })
+        );
         Ok(())
     }
 
     #[test]
-    fn frame_read_uninitialized_slot_returns_slot_uninitialized() -> Result<(), CoreError> {
+    fn frame_read_uninitialized_slot_returns_slot_uninitialized()
+    -> Result<(), Box<dyn std::error::Error>> {
         let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
         let slot = SlotIdx::ZERO;
-        assert_eq!(frame.read_slot(slot), Err(CoreError::SlotUninitialized { slot }));
+        check_assert_eq!(
+            frame.read_slot(slot),
+            Err(CoreError::SlotUninitialized { slot })
+        );
         Ok(())
     }
 
@@ -315,7 +335,10 @@
                     "charge_executed" => frame.charge_executed(u64::from(n)),
                     "increment_executed" if n == 1 => frame.increment_executed(),
                     "set_pc" => frame.set_pc(StepIdx::new(n)),
-                    "set_max_parallel_in_flight" => Ok(frame.set_max_parallel_in_flight(n)),
+                    "set_max_parallel_in_flight" => {
+                        frame.set_max_parallel_in_flight(n);
+                        Ok(())
+                    }
                     "add_parallel_in_flight" => frame.add_parallel_in_flight(n),
                     "sub_parallel_in_flight" => frame.sub_parallel_in_flight(n),
                     "increment_executed_checked" | "set_pc_checked" => {
@@ -411,10 +434,14 @@
 
 
     #[test]
-    fn frame_read_taint_out_of_bounds_returns_slot_out_of_bounds() -> Result<(), CoreError> {
+    fn frame_read_taint_out_of_bounds_returns_slot_out_of_bounds()
+    -> Result<(), Box<dyn std::error::Error>> {
         let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 2)?;
         let slot = SlotIdx::new(10);
-        assert_eq!(frame.read_taint(slot), Err(CoreError::SlotOutOfBounds { slot }));
+        check_assert_eq!(
+            frame.read_taint(slot),
+            Err(CoreError::SlotOutOfBounds { slot })
+        );
         Ok(())
     }
 

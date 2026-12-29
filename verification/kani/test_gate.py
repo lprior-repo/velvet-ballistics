@@ -1,5 +1,6 @@
 """Offline gate regressions. No fixture output is Kani evidence."""
 from pathlib import Path
+import hashlib
 import runpy
 import unittest
 from unittest.mock import patch
@@ -19,11 +20,41 @@ class GateTests(unittest.TestCase):
         return self.api['select'](data, gate)
 
     def test_inventory(self):
-        self.assertEqual(len(self.select(self.raw)), 40)
-        self.assertEqual(len(self.select(self.raw, 'nightly')), 514)
+        self.assertEqual(len(self.select(self.raw)), 43)
+        self.assertEqual(len(self.select(self.raw, 'nightly')), 511)
 
     def test_fast_declarations_present(self):
         self.api['preflight'](self.select(self.raw))
+
+    def test_nightly_declarations_present(self):
+        self.api['preflight'](self.select(self.raw, 'nightly'))
+
+    def test_only_remeasured_taint_rows_changed(self):
+        replacements = {
+            'kani_taint_propagation::kani_secret_is_lattice_top':
+                'kani_taint_propagation::kani_time_dependent_is_lattice_top\t129.55',
+            'kani_taint_propagation::kani_a_join_carries_a_secret_exactly_when_an_operand_does':
+                'kani_taint_propagation::kani_random_below_time_dependent\t83.79',
+            'kani_vbjpq733_proofs::vbjpq733_join_taint_secret_top':
+                'kani_vbjpq733_proofs::vbjpq733_join_taint_time_top\t138.96',
+        }
+        original = self.raw
+        for row in self.select(self.raw):
+            if row['harness'] in replacements:
+                old = replacements.pop(row['harness'])
+                current = row['harness'] + '\t' + row['seconds']
+                original = original.replace(current.encode(), old.encode(), 1)
+        self.assertFalse(replacements)
+        self.assertEqual(hashlib.sha256(original).hexdigest(),
+                         '187085ab7e2ce7904fa9078200c5ad68f343b19a5a3ed94c36bd7098ed48b030')
+        with self.assertRaisesRegex(SystemExit, 'incomplete'):
+            self.select(original, 'nightly')
+
+    def test_taint_selector_and_times_are_pinned(self):
+        for field, replacement in [(b'kani_secret_is_lattice_top', b'kani_time_dependent_is_lattice_top'),
+                                   (b'\t13.456\t', b'\t13.455\t')]:
+            with self.assertRaisesRegex(SystemExit, 'identity'):
+                self.select(self.raw.replace(field, replacement, 1), 'nightly')
 
     def test_commands_preserve_measured_options(self):
         rows = self.select(self.raw) + self.select(self.raw, 'nightly')

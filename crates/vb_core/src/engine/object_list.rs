@@ -132,7 +132,8 @@ proptest::proptest! {
     #[test]
     fn object_and_list_successors(index: usize) {
         for i in [index, 0, usize::MAX] {
-            let next = usize::try_from(i as u128 + 1).ok();
+            let (value, overflow) = i.overflowing_add(1);
+            let next = (!overflow).then_some(value);
             proptest::prop_assert_eq!(next_object_field_index(i).ok(), next);
             proptest::prop_assert_eq!(next_list_item_index(i).ok(), next);
         }

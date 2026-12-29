@@ -264,11 +264,11 @@ fn gate_15_accepts_do_nop_do_sequence() {
 fn gate_12_reports_the_first_repeated_pair_through_contract_validation() {
     use vb_core::capability::Capability;
     let parts = make_parts(vec![do_node(0, 7, 0), finish_node(1, 0)], 1);
-    for (names, first_index, duplicate_index) in [
-        (["a", "a", "b"], 0, 1),
-        (["a", "b", "a"], 0, 2),
-        (["a", "b", "b"], 1, 2),
-        (["a", "a", "a"], 0, 1),
+    for (names, first_index, duplicate_index, expected_name) in [
+        (["a", "a", "b"], 0, 1, "a"),
+        (["a", "b", "a"], 0, 2, "a"),
+        (["a", "b", "b"], 1, 2, "b"),
+        (["a", "a", "a"], 0, 1, "a"),
     ] {
         let mut contract = make_contract(7);
         contract.required_capabilities =
@@ -279,7 +279,7 @@ fn gate_12_reports_the_first_repeated_pair_through_contract_validation() {
                 action_id: 7,
                 first_index,
                 duplicate_index,
-                name: names[first_index].to_owned(),
+                name: expected_name.to_owned(),
             })
         );
     }

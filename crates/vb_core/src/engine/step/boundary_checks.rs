@@ -7,11 +7,8 @@ use crate::value::{SlotValue, Taint};
 use crate::workflow::CompiledNodeKind;
 
 // Check dispatch before workflow validation can filter out invalid destinations.
-fn check_boundary(case: u8, raw: u16, value: i64) {
+fn check_boundary(mut run: RunFrame, case: u8, raw: u16, value: i64) {
     let start = StepIdx::ZERO;
-    let Ok(mut run) = RunFrame::new(RunId::new(1), start, 2, 1) else {
-        panic!("two-step fixture rejected");
-    };
     let slot = SlotIdx::ZERO;
     let value = SlotValue::I64(value);
     assert!(
@@ -63,7 +60,7 @@ fn check_boundary(case: u8, raw: u16, value: i64) {
     }
 }
 
-fn check_mark(case: u8, value: SlotValue, taint: Taint) {
+fn check_mark(mut run: RunFrame, case: u8, value: SlotValue, taint: Taint) {
     let (signal, expected) = match case {
         0 => (EngineSignal::Continue, StepState::Succeeded),
         1 => (EngineSignal::Finished(value, taint), StepState::Succeeded),
@@ -74,9 +71,6 @@ fn check_mark(case: u8, value: SlotValue, taint: Taint) {
         _ => (EngineSignal::ActionFailureUnhandled, StepState::Failed),
     };
     let step = StepIdx::ZERO;
-    let Ok(mut run) = RunFrame::new(RunId::new(1), step, 2, 0) else {
-        panic!("two-step fixture rejected");
-    };
     assert!(run.mark_running(step).is_ok());
     assert!(record_requested_mark(&mut run, step, &signal).is_ok());
     assert_eq!(run.step_state(step), Ok(expected));
@@ -84,15 +78,26 @@ fn check_mark(case: u8, value: SlotValue, taint: Taint) {
 }
 
 #[test]
-fn dispatch_and_signal_marks_cover_the_boundary_matrix() {
+fn dispatch_and_signal_marks_cover_the_boundary_matrix() -> Result<(), EngineError> {
     for case in 0..5 {
         for raw in [0, 1, 2, u16::MAX] {
-            check_boundary(case, raw, i64::MIN);
+            check_boundary(
+                RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1)?,
+                case,
+                raw,
+                i64::MIN,
+            );
         }
     }
     for case in 0..7 {
-        check_mark(case, SlotValue::Null, Taint::Clean);
+        check_mark(
+            RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0)?,
+            case,
+            SlotValue::Null,
+            Taint::Clean,
+        );
     }
+    Ok(())
 }
 
 #[cfg(kani)]
@@ -101,7 +106,11 @@ fn dispatch_and_signal_marks_cover_the_boundary_matrix() {
 fn dispatch_preserves_checked_jump_and_signal_contracts() {
     let case = kani::any::<u8>() % 5;
     let target = kani::any();
-    check_boundary(case, target, kani::any());
+    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 1);
+    assert!(frame.is_ok(), "two-step fixture rejected");
+    if let Ok(run) = frame {
+        check_boundary(run, case, target, kani::any());
+    }
     kani::cover!(case == 0 && target == 1, "jump advances");
     kani::cover!(case == 0 && target == 2, "first invalid target");
     kani::cover!(case == 1, "finish with secret output");
@@ -115,15 +124,23 @@ fn dispatch_preserves_checked_jump_and_signal_contracts() {
 #[kani::unwind(4)]
 fn every_signal_marks_only_the_running_step() {
     let case = kani::any::<u8>() % 7;
-    check_mark(case, kani::any(), kani::any());
+    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0);
+    assert!(frame.is_ok(), "two-step fixture rejected");
+    if let Ok(run) = frame {
+        check_mark(run, case, kani::any(), kani::any());
+    }
     kani::cover!(case == 5, "exhaustion leaves running state");
     kani::cover!(case == 6, "unhandled action marks failed");
 }
 
-fn check_slot(raw: u16, initialized: bool, value: SlotValue, first: Taint, second: Taint) {
-    let Ok(mut run) = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 1) else {
-        panic!("single-slot fixture rejected");
-    };
+fn check_slot(
+    mut run: RunFrame,
+    raw: u16,
+    initialized: bool,
+    value: SlotValue,
+    first: Taint,
+    second: Taint,
+) {
     let slot = SlotIdx::new(raw);
     if initialized {
         assert!(
@@ -150,10 +167,11 @@ fn check_slot(raw: u16, initialized: bool, value: SlotValue, first: Taint, secon
 }
 
 #[test]
-fn slot_read_distinguishes_absence_from_empty_and_replaces_old_taint() {
+fn slot_read_distinguishes_absence_from_empty_and_replaces_old_taint() -> Result<(), EngineError> {
     for raw in [0, 1, u16::MAX] {
         for initialized in [false, true] {
             check_slot(
+                RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 1)?,
                 raw,
                 initialized,
                 SlotValue::I64(9),
@@ -162,6 +180,7 @@ fn slot_read_distinguishes_absence_from_empty_and_replaces_old_taint() {
             );
         }
     }
+    Ok(())
 }
 
 #[cfg(kani)]
@@ -172,7 +191,11 @@ fn slot_read_and_rewrite_have_exact_dispositions() {
     let initialized = kani::any();
     let first = kani::any();
     let second = kani::any();
-    check_slot(raw, initialized, kani::any(), first, second);
+    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, 1, 1);
+    assert!(frame.is_ok(), "single-slot fixture rejected");
+    if let Ok(run) = frame {
+        check_slot(run, raw, initialized, kani::any(), first, second);
+    }
     kani::cover!(raw == 0 && !initialized, "empty cell");
     kani::cover!(raw == 1, "missing cell");
     kani::cover!(

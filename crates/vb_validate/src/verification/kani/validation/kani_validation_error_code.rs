@@ -6,21 +6,28 @@ use vb_core::diagnostic::CODE_REGISTRY;
 // A concrete registry entry is a membership witness. Resolve it once at
 // compile time rather than symbolically scanning the entire registry.
 const fn registered(expected: &'static str) -> (&'static str, bool) {
-    let mut i = 0;
-    while i < CODE_REGISTRY.len() {
-        let name = CODE_REGISTRY[i].symbolic;
-        if name.len() == expected.len() {
-            let mut j = 0;
-            while j < name.len() && name.as_bytes()[j] == expected.as_bytes()[j] {
-                j += 1;
-            }
-            if j == name.len() {
-                return (expected, true);
-            }
+    let mut entries = CODE_REGISTRY;
+    while let Some((entry, rest)) = entries.split_first() {
+        if same_name(entry.symbolic.as_bytes(), expected.as_bytes()) {
+            return (expected, true);
         }
-        i += 1;
+        entries = rest;
     }
     (expected, false)
+}
+
+const fn same_name(mut left: &[u8], mut right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    while let ([a, tail_a @ ..], [b, tail_b @ ..]) = (left, right) {
+        if *a != *b {
+            return false;
+        }
+        left = tail_a;
+        right = tail_b;
+    }
+    true
 }
 
 // ValidationError::code dispatches only on the variant. Empty payloads cover

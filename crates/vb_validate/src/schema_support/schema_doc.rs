@@ -155,12 +155,9 @@ mod doc_tests {
     fn get_sequence_returns_steps_for_sequence_field() -> Result<(), String> {
         let step = make_step(vec![("id", FieldValue::String("s1".to_owned()))]);
         let doc = make_workflow(vec![("steps", FieldValue::Sequence(vec![step]))]);
-        let seq = doc.get_sequence("steps");
-        assert!(seq.is_some());
-        let Some(s) = seq else {
-            return Err("the test could not be set up".to_owned());
-        };
-        assert_eq!(s.len(), 1);
+        if !matches!(doc.get_sequence("steps"), Some([_])) {
+            return Err("expected exactly one entry in steps".to_owned());
+        }
         Ok(())
     }
 
@@ -182,12 +179,9 @@ mod doc_tests {
             "when",
             FieldValue::Mapping(vec![("manual".to_owned(), FieldValue::Empty)]),
         )]);
-        let mapping = doc.get_mapping("when");
-        assert!(mapping.is_some());
-        let Some(m) = mapping else {
-            return Err("the test could not be set up".to_owned());
-        };
-        assert_eq!(m.len(), 1);
+        if !matches!(doc.get_mapping("when"), Some([_])) {
+            return Err("expected exactly one entry in when".to_owned());
+        }
         Ok(())
     }
 

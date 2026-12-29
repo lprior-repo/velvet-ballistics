@@ -257,7 +257,11 @@ mod tests {
             }]
             .into_boxed_slice(),
         };
-        assert_eq!(validate(&parts), Err(invalid()));
+        let actual = validate(&parts);
+        let expected = Err(invalid());
+        if actual != expected {
+            return Err(format!("expected {expected:?}, got {actual:?}"));
+        }
         Ok(())
     }
 }

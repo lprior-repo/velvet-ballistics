@@ -43,7 +43,8 @@ fn stored_label_is_a_requirement_not_a_claim() {
 }
 
 #[test]
-fn nested_secret_requires_secret_even_through_a_clean_object_field() -> Result<(), CoreError> {
+fn nested_secret_requires_secret_even_through_a_clean_object_field()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let inner =
         store.insert_list_with_taint(Box::new([SlotValue::I64(1)]), Box::new([Taint::Secret]))?;
@@ -51,16 +52,18 @@ fn nested_secret_requires_secret_even_through_a_clean_object_field() -> Result<(
     let outer = store.insert_object([ObjectField::clean(key, SlotValue::List(inner))])?;
     let value = SlotValue::Object(outer);
     for claimed in [Taint::Clean, Taint::DerivedFromSecret] {
-        assert!(matches!(
+        check_condition!(matches!(
             store.validate_slot_value_taint(value, claimed),
             Err(CoreError::InternalInvariantViolation { .. })
         ));
     }
-    store.validate_slot_value_taint(value, Taint::Secret)
+    store.validate_slot_value_taint(value, Taint::Secret)?;
+    Ok(())
 }
 
 #[test]
-fn appending_nested_secret_invalidates_only_the_new_clean_claim() -> Result<(), CoreError> {
+fn appending_nested_secret_invalidates_only_the_new_clean_claim()
+-> Result<(), Box<dyn std::error::Error>> {
     let mut store = ValueStore::new();
     let original = store.insert_list([SlotValue::Bool(false)])?;
     let secret =
@@ -69,29 +72,30 @@ fn appending_nested_secret_invalidates_only_the_new_clean_claim() -> Result<(), 
         store.prepare_list_append(original, Some((SlotValue::List(secret), Taint::Clean)))?;
     let extended = SlotValue::List(store.insert_list_with_taint(values, labels)?);
     store.validate_slot_value_taint(SlotValue::List(original), Taint::Clean)?;
-    assert!(matches!(
+    check_condition!(matches!(
         store.validate_slot_value_taint(extended, Taint::Clean),
         Err(CoreError::InternalInvariantViolation { .. })
     ));
-    store.validate_slot_value_taint(extended, Taint::Secret)
+    store.validate_slot_value_taint(extended, Taint::Secret)?;
+    Ok(())
 }
 
 #[path = "tests/payload_charge.rs"]
 mod payload_charge;
 
 #[test]
-fn symbol_caps_accept_exactly_the_available_slots() -> Result<(), CoreError> {
+fn symbol_caps_accept_exactly_the_available_slots() -> Result<(), Box<dyn std::error::Error>> {
     for cap in 1_u16..=8 {
         let mut store = ValueStore::with_max_slots(cap);
         for slot in 0..cap {
             let id = store.insert_symbol("x")?;
-            assert_eq!(store.symbol(id), Ok("x"));
-            assert_eq!(store.total_arena_count(), u64::from(slot).saturating_add(1));
+            check_assert_eq!(store.symbol(id), Ok("x"));
+            check_assert_eq!(store.total_arena_count(), u64::from(slot).saturating_add(1));
         }
         let before = store.clone();
-        assert!(matches!(store.insert_symbol("overflow"),
+        check_condition!(matches!(store.insert_symbol("overflow"),
             Err(CoreError::BudgetExceeded { budget: "max_slots", limit }) if limit == u64::from(cap)));
-        assert_eq!(before, store);
+        check_assert_eq!(before, store);
     }
     Ok(())
 }
