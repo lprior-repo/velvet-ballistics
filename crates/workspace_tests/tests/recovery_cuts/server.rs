@@ -278,12 +278,16 @@ impl Server {
         let mut rows = self.rows()?;
         if damage == "lose" {
             let first = rows.iter().position(is_drive_row).ok_or("no step")?;
-            let _gone = rows.remove(first + 1);
+            let victim = first
+                .checked_add(1)
+                .filter(|index| *index < rows.len())
+                .ok_or("no row after the first drive row")?;
+            let _gone = rows.remove(victim);
         } else {
             let last = rows.last().ok_or("no rows")?.seq().get();
             rows.push(E::TenantAdmissionEvent {
                 run: RUN,
-                seq: EventSeq::new(last + 1),
+                seq: EventSeq::new(last.checked_add(1).ok_or("late row sequence overflow")?),
                 tenant: vb_core::ids::TenantId::new(7),
                 cost_units: 1,
             });
@@ -333,7 +337,12 @@ impl Server {
             (None, Some(PendingTimerKind::Wait), None) if acts => {
                 // The step counts the try that the timer will start.
                 let next = state.action_attempts.get(state.frame.pc().as_usize());
-                format!("Timer{}", next.ok_or("tries")? - 1)
+                format!(
+                    "Timer{}",
+                    next.ok_or("tries")?
+                        .checked_sub(1)
+                        .ok_or("zero timer attempt")?
+                )
             }
             (None, Some(PendingTimerKind::Wait), None) => "Wait".to_owned(),
             (None, Some(PendingTimerKind::Ask), Some(_)) => {
@@ -532,8 +541,9 @@ impl Server {
             return Err("the failed run left no checkpoint".into());
         };
         let checkpoint: RunCheckpointV1 = postcard::from_bytes(payload)?;
+        let successor = seq.get().checked_add(1).ok_or("retry sequence overflow")?;
         next.runtime
-            .recover_retry(RUN, checkpoint, EventSeq::new(seq.get() + 1))?;
+            .recover_retry(RUN, checkpoint, EventSeq::new(successor))?;
         *self = next;
         Ok(())
     }
