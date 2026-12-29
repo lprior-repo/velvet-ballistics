@@ -51,7 +51,7 @@ impl Runtime {
             return Err(RuntimeError::RunAlreadyExists);
         }
         let product = self.recover_stored_product_with_checkpoint(run, mode, report)?;
-        let result = self.install_stored_product(run, product)?;
+        let result = self.install_stored_product(run, product);
         if result.is_err()
             && matches!(mode, CheckpointStartup::On { .. })
             && report.selected.is_some()
@@ -59,31 +59,26 @@ impl Runtime {
             report.rejected.push(CheckpointRejection::Install);
             report.selected = None;
             let full = self.recover_product_under(run, PolicyAuthority::Admission)?;
-            return self.install_stored_product(run, full)?;
+            return self.install_stored_product(run, full);
         }
         result
     }
 
-    // Only a clean refusal can be retried. A cleanup failure must propagate
-    // immediately rather than installing a second command over partial state.
     fn install_stored_product(
         &mut self,
         run: RunId,
         product: crate::recovery::RuntimeRecoveryProduct,
-    ) -> RuntimeResult<RuntimeResult<()>> {
+    ) -> RuntimeResult<()> {
         let crate::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
-            return Ok(Err(Self::rejected_recovery_product_error(product)));
+            return Err(Self::rejected_recovery_product_error(product));
         };
-        let command = match self.recover_command(*product, PolicyAuthority::Admission) {
-            Ok(command) => command,
-            Err(error) => return Ok(Err(error)),
-        };
+        let command = self.recover_command(*product, PolicyAuthority::Admission)?;
         let shard = self.shard_for_mut(run)?;
         let recovered = shard.handle_recover(command);
         if recovered.is_err() {
             shard.forget_refused_run(run)?;
         }
-        Ok(recovered)
+        recovered
     }
 
     /// Whether the shard of this run can hold one more run.
