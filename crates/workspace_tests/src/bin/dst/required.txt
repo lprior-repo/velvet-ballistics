@@ -120,6 +120,9 @@ runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_model_
 runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_sequence_codes_enumerate_all_ops
 runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_rejects_malformed_input
 runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_trace_parser_round_trips_regression_format
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::two_run_wait_sim_invariants_hold_after_every_random_operation
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::two_run_wait_sim_covers_action_retry_gate_cancel_and_kill
+runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::two_run_wait_sim_planted_terminal_gate_bug_is_caught
 runtime::tests::scenarios::repeated_timer_dst::wait_sim_dst::wait_sim_dst_agrees_with_wait_recovery_model
 runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::accounting::commit_boundary_census_recovered_step_accounting
 runtime::tests::scenarios::repeated_timer_dst::commit_boundary_census::chains::commit_boundary_census_retry_seeded_crash_chains

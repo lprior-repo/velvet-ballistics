@@ -348,7 +348,7 @@ fn failed_validation_survives_a_clean_retry_in_the_same_parent() -> TestResult {
 
 #[test]
 fn campaign_names_are_required_by_the_manifest() -> TestResult {
-    check(NAMES.len() == 11, "eleven wait-sim names")?;
+    check(NAMES.len() == 15, "fifteen wait-sim names")?;
     for name in NAMES.iter().chain([&REPLAY_NAME]) {
         check(REQUIRED.lines().any(|line| line == *name), name)?;
     }
