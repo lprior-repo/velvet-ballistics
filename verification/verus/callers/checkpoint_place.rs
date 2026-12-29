@@ -29,6 +29,19 @@ fn validate_durable_retry_checkpoint(
     next_seq: vb_storage::EventSeq,
     durable: &vb_storage::JournalEvent,
 ) -> RuntimeResult<()> {
+    let row = validated_retry_row(durable, checkpoint)?;
+    let (claim, record) = checkpoint_record(events, run, row, checkpoint);
+    require_place(retry_recovery::checkpoint_place::judge(
+        claim,
+        record,
+        next_seq.get(),
+    ))
+}
+
+fn validated_retry_row(
+    durable: &vb_storage::JournalEvent,
+    checkpoint: &crate::run_checkpoint::RunCheckpointV1,
+) -> RuntimeResult<(RunId, u16, u64)> {
     let vb_storage::JournalEvent::RetryCheckpoint {
         run: durable_run,
         seq: durable_seq,
@@ -44,13 +57,7 @@ fn validate_durable_retry_checkpoint(
     };
 
     validate_retry_checkpoint_payload(durable_payload, durable_payload_digest, checkpoint)?;
-    let row = (*durable_run, *durable_attempt, durable_seq.get());
-    let (claim, record) = checkpoint_record(events, run, row, checkpoint);
-    require_place(retry_recovery::checkpoint_place::judge(
-        claim,
-        record,
-        next_seq.get(),
-    ))
+    Ok((*durable_run, *durable_attempt, durable_seq.get()))
 }
 
 fn checkpoint_record(
