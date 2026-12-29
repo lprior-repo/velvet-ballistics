@@ -53,19 +53,19 @@ vb_runtime/primitives/helpers/	bound	LoopDrive	engine::drive::tests::loop_drive:
 vb_runtime/primitives/together	bound	ParallelDrive	engine::drive::tests::parallel_drive::parallel_drive_replays_tlc_edges	-	6	4c3670e40f056765
 vb_runtime/primitives/wait_ask/	bound	SuspendDrive	engine::drive::tests::suspend_drive::suspend_drive_replays_tlc_edges	-	4	d0e69e4db7192b50
 vb_runtime/recovery/	bound	RecoveryInventory	recovery::full::recovery_inventory::recovery_inventory_replays_every_tlc_boundary_classification	-	29	d7434435c7fbf47c
-vb_runtime/run_continuation/	unmeasured	OwnedContinuation	owned_continuation_replay	-	16	0b5ba3b12351bd45
+vb_runtime/run_continuation/	bound	OwnedContinuation	owned_continuation_replay	-	16	0b5ba3b12351bd45
 vb_runtime/runtime/actions.rs	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	2	b4a87bc1ce62a8d7
 vb_runtime/runtime/completion_observation.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	2	3e47e35e0a2247f7
-vb_runtime/runtime/retry_recovery	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	7	6f009232b74b3f52
+vb_runtime/runtime/retry_recovery	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	7	6f009232b74b3f52
 vb_runtime/runtime.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	1	60612bdddc315d42
-vb_runtime/shard/completion_watermark.rs	unmeasured	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
+vb_runtime/shard/completion_watermark.rs	bound	CompletionWatermark	shard::completion_watermark::model_tests::completion_watermark_replays_every_tlc_edge	-	6	113acaa8a1daf56c
 vb_runtime/shard/fencing.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	4	2988cd19a8dee9a8
 vb_runtime/shard/fixed_timers.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	3	89978e5b7299915d
 vb_runtime/shard/helpers/	bound	AttemptTracking	runtime::tests::scenarios::attempt_model::attempt_model_replays_tlc_attempts	-	5	5146b17a0e3cd766
 vb_runtime/shard/impl_parts/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	37	2fe67f964cd1d503
-vb_runtime/shard/fencing.rs::FencingTokens::count_issue	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	5e5614b6cd1e3d5e
-vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	326a5e33857d223e
-vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
+vb_runtime/shard/fencing.rs::FencingTokens::count_issue	bound	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	5e5614b6cd1e3d5e
+vb_runtime/shard/fencing.rs::FencingTokens::remember_failed	bound	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	326a5e33857d223e
+vb_runtime/shard/fencing.rs::FencingTokens::restore_issued	bound	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	24f80082a7f1e7b7
 vb_runtime/shard/impl_parts/chunk_001/queue_migration.rs	bound	ShardOwnership	runtime::tests::scenarios::ownership_model::ownership_model_replays_tlc_transfers	-	3	686baae94c400221
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs	bound	ShardScheduler	runtime::scheduler_model::scheduler_model_replays_tlc_queues	-	2	e4b11202fee6839c
 vb_runtime/shard/lifecycle/	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	30	1708c34341b98665
@@ -81,7 +81,7 @@ vb_storage/continuation_carrier/	bound	JournalProjection	events::journal_project
 vb_storage/preview.rs	excluded	-	-	no production caller: cuts a list that the caller has read already to a number of records and bytes; preview/tests.rs covers both limits	1	525d6c61972838d7
 vb_storage/journal/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	15	4133775e73ae2958
 vb_storage/queue/	bound	QueueCrash	queue::writer::crash_dst::durable_prefix_recovers_at_every_boundary	-	9	b6df42032ff6ed18
-vb_storage/owned_writer/	unmeasured	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
+vb_storage/owned_writer/	bound	WriterLease	owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	-	9	f92c40b80cd88e09
 vb_storage/executor/register.rs	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	3	8d9c05e1befe1df2
 vb_storage/recovery/hydrate	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	10	943a15e80fc0afc3
 vb_storage/recovery/replay/	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	11	5f05741219c9597f
@@ -96,109 +96,109 @@ velvet_ballistics/output.rs	excluded	-	-	terminal and pipe output with no state 
 vb_runtime/frame_pool/shapes.rs	excluded	-	-	no TLA+ model: which idle frames stay allocated; both bounds are proved in verification/verus/frame_pool_keep.rs	4	76a359c8e3e0c8bf
 vb_runtime/runtime/readiness.rs	excluded	-	-	hands the notice of a dropped command to the server log; the trace ring that holds it is bound	7	7de705c081534fce
 vb_runtime/runtime/startup_recovery.rs	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	fc259286af7da4e9
-vb_runtime/shard/run_failure.rs	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	7	a61e202180bab4e7
-vb_runtime/shard/value_reservation.rs	unmeasured	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	5	f164d3a042868ebb
-vb_core/frame/lane_handled_rearm.rs	unmeasured	LaneRearm	engine::signals::lane_rearm_replay::lane_rearm_replays_tlc_decisions	-	1	bd5ff8d97f4cc95e
-vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm	unmeasured	LaneRearm	engine::signals::lane_rearm_replay::lane_rearm_replays_tlc_decisions	-	1	3d1b57e8fb7839a0
-vb_core/value_store/usage.rs	unmeasured	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	6	b8a2bc86708e2264
-vb_core/replay/step/route.rs	unmeasured	FailureRouting	routing::recovery_routes_every_failure_that_the_engine_routes	-	3	bc2e9a123882fa10
+vb_runtime/shard/run_failure.rs	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	7	a61e202180bab4e7
+vb_runtime/shard/value_reservation.rs	bound	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	5	f164d3a042868ebb
+vb_core/frame/lane_handled_rearm.rs	bound	LaneRearm	engine::signals::lane_rearm_replay::lane_rearm_replays_tlc_decisions	-	1	bd5ff8d97f4cc95e
+vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm	bound	LaneRearm	engine::signals::lane_rearm_replay::lane_rearm_replays_tlc_decisions	-	1	3d1b57e8fb7839a0
+vb_core/value_store/usage.rs	bound	ValueLedger	shard::value_reservation::tests::value_ledger_replays_tlc_rows	-	6	b8a2bc86708e2264
+vb_core/replay/step/route.rs	bound	FailureRouting	routing::recovery_routes_every_failure_that_the_engine_routes	-	3	bc2e9a123882fa10
 vb_ipc/server/reactor.rs::IpcServer::accept_step	unmeasured	ListenerAccept	server::listener_policy::tests::accept_decisions_match_the_tlc_rows	-	1	84151dd1e0bb7113
-vb_ipc/server/reactor.rs::IpcServer::displace_idlest	unmeasured	ConnectionLifecycle	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	0fe8b18cd29700cd
+vb_ipc/server/reactor.rs::IpcServer::displace_idlest	bound	ConnectionLifecycle	server::connection_policy::tests::connection_decisions_match_the_tlc_rows	-	1	0fe8b18cd29700cd
 vb_runtime/engine/types/evidence.rs::EvidenceCollector::limit_tick_rows	unmeasured	TickRowBudget	engine::drive::loop_step::tick_rows::tests::tick_row_budget_replays_tlc_rows	-	1	7903ccaa9a3a4bf0
 vb_runtime/shard/lifecycle/chunk_005_drive_apply.rs::Shard::cap_tick_rows	unmeasured	TickRowBudget	engine::drive::loop_step::tick_rows::tests::tick_row_budget_replays_tlc_rows	-	1	489cfca6c5b44965
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::commit_failed_run	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	6b0f1035f74c8ca6
-vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::publish_failed_run	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	09c2cb54d5da8a26
-vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::commit_terminal_action_failure	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	743b7b9f9f1f517f
-vb_runtime/shard/lifecycle/timer_resolution.rs::Shard::fail_	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	2	ba136f5ae3734998
-vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::retire_failed_run	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	9990585991784369
-vb_runtime/shard/impl_parts/chunk_001/dispatch_delivery.rs	unmeasured	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	2	e289519af7661d9d
-vb_runtime/shard/impl_parts/chunk_001/dispatch_gates.rs::Shard::deliver_bound_gate_decision	unmeasured	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	1	e301564b5b57440f
-vb_runtime/trace.rs::TraceRing::record_dropped_command	unmeasured	DroppedCommand	trace::dropped_model::replay_dropped_command	-	2	b4caae42497c1b49
-vb_runtime/trace.rs::TraceRing::take_dropped_command	unmeasured	DroppedCommand	trace::dropped_model::replay_dropped_command	-	1	ece220a4ae62d522
-vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::tick_inner	unmeasured	TickTurns	runtime::tests::scenarios::tick_turns::tick_turns_replay_every_tlc_tick_on_a_real_shard	-	1	1ca757efd840a6e1
-vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::serve_	unmeasured	TickTurns	runtime::tests::scenarios::tick_turns::tick_turns_replay_every_tlc_tick_on_a_real_shard	-	2	6ba59b1cc7c98ef7
-vb_runtime/shard/impl_parts/chunk_002.rs::Shard::drain_queued_commands	unmeasured	ShutdownDrain	runtime::shutdown_tests::failure_tests::drain_model::shutdown_drain_replays_every_tlc_ending	-	1	ff68b603eee5c320
-vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::publish_journal_attempt	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	9f6b9e417d98318b
-vb_runtime/shard/impl_parts/chunk_001/run_slots.rs::Shard::reserve_journal_attempt_slot	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	0d2cb027d2531378
-vb_storage/recovery/complete_scalar/driver/rewind.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	6	fd43a77a3af0a66f
-vb_storage/journal/startup_discovery.rs	unmeasured	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	3	2534f8258ffc3768
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::commit_failed_run	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	6b0f1035f74c8ca6
+vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::publish_failed_run	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	09c2cb54d5da8a26
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::commit_terminal_action_failure	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	743b7b9f9f1f517f
+vb_runtime/shard/lifecycle/timer_resolution.rs::Shard::fail_	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	2	ba136f5ae3734998
+vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::retire_failed_run	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	9990585991784369
+vb_runtime/shard/impl_parts/chunk_001/dispatch_delivery.rs	bound	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	2	e289519af7661d9d
+vb_runtime/shard/impl_parts/chunk_001/dispatch_gates.rs::Shard::deliver_bound_gate_decision	bound	DeliverySettlement	shard::lifecycle::tests::delivery_model::delivery_model_replays_tlc_settlements	-	1	e301564b5b57440f
+vb_runtime/trace.rs::TraceRing::record_dropped_command	bound	DroppedCommand	trace::dropped_model::replay_dropped_command	-	2	b4caae42497c1b49
+vb_runtime/trace.rs::TraceRing::take_dropped_command	bound	DroppedCommand	trace::dropped_model::replay_dropped_command	-	1	ece220a4ae62d522
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::tick_inner	bound	TickTurns	runtime::tests::scenarios::tick_turns::tick_turns_replay_every_tlc_tick_on_a_real_shard	-	1	1ca757efd840a6e1
+vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::serve_	bound	TickTurns	runtime::tests::scenarios::tick_turns::tick_turns_replay_every_tlc_tick_on_a_real_shard	-	2	6ba59b1cc7c98ef7
+vb_runtime/shard/impl_parts/chunk_002.rs::Shard::drain_queued_commands	bound	ShutdownDrain	runtime::shutdown_tests::failure_tests::drain_model::shutdown_drain_replays_every_tlc_ending	-	1	ff68b603eee5c320
+vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::publish_journal_attempt	bound	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	9f6b9e417d98318b
+vb_runtime/shard/impl_parts/chunk_001/run_slots.rs::Shard::reserve_journal_attempt_slot	bound	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	1	0d2cb027d2531378
+vb_storage/recovery/complete_scalar/driver/rewind.rs	bound	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	6	fd43a77a3af0a66f
+vb_storage/journal/startup_discovery.rs	bound	StartupDiscovery	startup_discovery_matches_every_tlc_row	-	3	2534f8258ffc3768
 vb_runtime/shard/lifecycle/chunk_001/recover_forget.rs	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	c7cee342bfa023c6
 velvet_ballistics/ipc_serve/startup	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	10	a87e0e898aee1ac8
 velvet_ballistics/ipc_serve.rs::IpcJournalService::serve_waiting	unmeasured	StartupIsolation	ipc_serve::startup::startup_policy::tests::startup_decisions_match_the_tlc_rows	-	1	78b3fe7e414613a6
 vb_core/engine/signals.rs::StepBudget::charge	excluded	-	-	no TLA+ model: charges long lists against the drive budget; the subtraction is proved in verification/verus/step_budget.rs	1	163fabdf17a2d17f
 velvet_ballistics/ipc_serve.rs::report_startup	excluded	-	-	prints what startup recovery did; the report that it empties is bound	1	c62b21de2c7b7c9d
-vb_storage/recovery/replay/core.rs::replay_events_for_plan	unmeasured	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	9d307e83265653d1
-vb_storage/recovery/replay/core.rs::replay_events_in_order	unmeasured	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	22cd6f1209d12260
+vb_storage/recovery/replay/core.rs::replay_events_for_plan	bound	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	9d307e83265653d1
+vb_storage/recovery/replay/core.rs::replay_events_in_order	bound	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	22cd6f1209d12260
 vb_storage/recovery/replay/core.rs::recover_run_for_plan	unmeasured	ReplayOrder	replay::replay_order_tests::replay_accepts_exactly_the_histories_the_repeat_plan_produces	-	1	b6f932b449a7134d
 vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm_handled_failure	unmeasured	FrameSlots	frame::slot_model::frame_slots_replay_tlc_edges	-	1	c49ff0ed5406aa63
-vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::write_step_state	unmeasured	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	0c557c9d13e1c6c1
-vb_core/frame/transition.rs	unmeasured	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	9e32c4345165dda4
-vb_runtime/policy.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	2	3fb6de7692dbc1ce
-vb_runtime/recovery/accounting/origin.rs	unmeasured	AdmissionPrefix	recovery::admission_prefix_model::admission_prefix_readers_agree_with_tlc	-	1	4e1f8556f1ca4415
-vb_runtime/runtime/construction.rs::Runtime::activate_emergency_deny	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	26d3033b49fb0731
-vb_runtime/runtime/construction.rs::Runtime::configure_live_policy	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	aaff8cb383969207
-vb_runtime/runtime/live_policy_dispatch.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	3	fbd9a0bec2866370
-vb_runtime/runtime/shutdown.rs	unmeasured	ShutdownCustody	runtime::shutdown_tests::shutdown_model::shutdown_custody_replays_every_tlc_path	-	4	de2a766f792bde5d
-vb_runtime/runtime/shutdown_shard.rs::Runtime::shutdown_graceful	unmeasured	ShutdownCustody	runtime::shutdown_tests::shutdown_model::shutdown_custody_replays_every_tlc_path	-	1	1ec691363b035507
-vb_runtime/shard/ask_authority.rs	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	2	0bb563d9230b3fcd
-vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_ipc_action_delivery	unmeasured	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	ac82b7ef7211287a
-vb_runtime/shard/impl_parts/chunk_002.rs::Shard::quiesce_for_shutdown	unmeasured	ShutdownCustody	runtime::shutdown_tests::shutdown_model::shutdown_custody_replays_every_tlc_path	-	1	22c33d27f47e85fa
-vb_runtime/shard/impl_parts/policy_decision.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	08f53aeb286f1349
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::finish_delayed_action_retry	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	9d4ca1b00c18a20a
-vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::append_retryable_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	be5d4fb6015b0a5e
-vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_retry_timer	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	efc828080878fc24
-vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_timed_ask	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	29304b39c76995f5
-vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_waiting_timer	unmeasured	RunLifetime	runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_path	-	1	e87265bc8377b36e
-vb_runtime/shard/lifecycle/chunk_002.rs::Shard::append_ask_answer_events	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	987b8ac5310d37e7
-vb_runtime/shard/lifecycle/chunk_002.rs::Shard::apply_ask_answer_to_run	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	3a6fd8b163555b23
-vb_runtime/shard/lifecycle/chunk_002.rs::Shard::commit_ask_answer	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	f4d3b562fbc2680b
-vb_runtime/shard/lifecycle/chunk_002.rs::Shard::handle_ipc_ask_answer	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	dce349171b669bdd
-vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_cancel	unmeasured	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	bdbde123a92ecf68
-vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::stop_run	unmeasured	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	f10e8942b5a58376
-vb_runtime/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs::Shard::apply_lifetime_expiry	unmeasured	RunLifetime	runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_path	-	1	dd3923ecbfae061a
-vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::record_timer_ask_boundary	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	eda5f8d2019e9f0f
-vb_runtime/shard/lifecycle/retry_delay.rs::Shard::handle_retry_timer	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	3e1f9ceee19d52b0
-vb_runtime/shard/lifecycle/retry_delay.rs::Shard::prepare_retry_timer	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	0a24ab10327a3ac9
-vb_runtime/shard/lifecycle/retry_delay_recovery.rs	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	c332a4046d5da190
-vb_runtime/shard/lifecycle/timer_resolution.rs::Shard::handle_ask_timeout	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	b8ab0c56d4d0ff75
-vb_runtime/shard/timer_table.rs	unmeasured	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	5	9b69f31a59132505
-vb_storage/batch/emergency_deny.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	cb5e21125d2a599e
-vb_storage/journal/emergency_deny.rs	unmeasured	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	c3a780135294fb5f
-vb_storage/queue/writer.rs::JournalWriterQueue::pending_high_water_for_run	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	5c26171a572688d5
-vb_storage/queue/writer.rs::JournalWriterQueue::probe_accepting_writes	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	de369de1ec47d340
-vb_storage/queue/writer/shutdown.rs	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	3a7cd4f7006a00f2
+vb_core/frame/parts/impl_004_state_machines.rs::RunFrame::write_step_state	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	0c557c9d13e1c6c1
+vb_core/frame/transition.rs	bound	StepState	frame::tests_and_verification::tests::step_state_replays_every_tlc_pair	-	1	9e32c4345165dda4
+vb_runtime/policy.rs	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	2	3fb6de7692dbc1ce
+vb_runtime/recovery/accounting/origin.rs	bound	AdmissionPrefix	recovery::admission_prefix_model::admission_prefix_readers_agree_with_tlc	-	1	4e1f8556f1ca4415
+vb_runtime/runtime/construction.rs::Runtime::activate_emergency_deny	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	26d3033b49fb0731
+vb_runtime/runtime/construction.rs::Runtime::configure_live_policy	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	aaff8cb383969207
+vb_runtime/runtime/live_policy_dispatch.rs	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	3	fbd9a0bec2866370
+vb_runtime/runtime/shutdown.rs	bound	ShutdownCustody	runtime::shutdown_tests::shutdown_model::shutdown_custody_replays_every_tlc_path	-	4	de2a766f792bde5d
+vb_runtime/runtime/shutdown_shard.rs::Runtime::shutdown_graceful	bound	ShutdownCustody	runtime::shutdown_tests::shutdown_model::shutdown_custody_replays_every_tlc_path	-	1	1ec691363b035507
+vb_runtime/shard/ask_authority.rs	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	2	0bb563d9230b3fcd
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_ipc_action_delivery	bound	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	ac82b7ef7211287a
+vb_runtime/shard/impl_parts/chunk_002.rs::Shard::quiesce_for_shutdown	bound	ShutdownCustody	runtime::shutdown_tests::shutdown_model::shutdown_custody_replays_every_tlc_path	-	1	22c33d27f47e85fa
+vb_runtime/shard/impl_parts/policy_decision.rs	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	08f53aeb286f1349
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::finish_delayed_action_retry	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	9d4ca1b00c18a20a
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::append_retryable_action_failure	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	be5d4fb6015b0a5e
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_retry_timer	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	efc828080878fc24
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_timed_ask	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	29304b39c76995f5
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_waiting_timer	bound	RunLifetime	runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_path	-	1	e87265bc8377b36e
+vb_runtime/shard/lifecycle/chunk_002.rs::Shard::append_ask_answer_events	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	987b8ac5310d37e7
+vb_runtime/shard/lifecycle/chunk_002.rs::Shard::apply_ask_answer_to_run	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	3a6fd8b163555b23
+vb_runtime/shard/lifecycle/chunk_002.rs::Shard::commit_ask_answer	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	f4d3b562fbc2680b
+vb_runtime/shard/lifecycle/chunk_002.rs::Shard::handle_ipc_ask_answer	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	dce349171b669bdd
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_cancel	bound	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	bdbde123a92ecf68
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::stop_run	bound	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	f10e8942b5a58376
+vb_runtime/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs::Shard::apply_lifetime_expiry	bound	RunLifetime	runtime::tests::scenarios::run_lifetime_model::run_lifetime_replays_every_tlc_path	-	1	dd3923ecbfae061a
+vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::record_timer_ask_boundary	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	eda5f8d2019e9f0f
+vb_runtime/shard/lifecycle/retry_delay.rs::Shard::handle_retry_timer	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	3e1f9ceee19d52b0
+vb_runtime/shard/lifecycle/retry_delay.rs::Shard::prepare_retry_timer	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	0a24ab10327a3ac9
+vb_runtime/shard/lifecycle/retry_delay_recovery.rs	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	3	c332a4046d5da190
+vb_runtime/shard/lifecycle/timer_resolution.rs::Shard::handle_ask_timeout	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	b8ab0c56d4d0ff75
+vb_runtime/shard/timer_table.rs	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	5	9b69f31a59132505
+vb_storage/batch/emergency_deny.rs	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	cb5e21125d2a599e
+vb_storage/journal/emergency_deny.rs	bound	EmergencyDeny	runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	-	1	c3a780135294fb5f
+vb_storage/queue/writer.rs::JournalWriterQueue::pending_high_water_for_run	bound	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	5c26171a572688d5
+vb_storage/queue/writer.rs::JournalWriterQueue::probe_accepting_writes	bound	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	de369de1ec47d340
+vb_storage/queue/writer/shutdown.rs	bound	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	3a7cd4f7006a00f2
 vb_runtime/policy/digest.rs::push_ticket_parts	excluded	-	-	feeds the fields of a ticket to a hash and changes nothing else; policy::ticket_field_variation_tests change each field	1	22f4148b396b5df1
-vb_runtime/runtime/actions.rs::Runtime::complete_action_from_ipc	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	f05366a0499d7c34
-vb_runtime/shard/fencing.rs::FencingTokens::remove	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	0245e32bcf476ddf
-vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_action_completion	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	0d2e188bffcf0462
-vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_activation	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	c97b16c6b37965e7
-vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_lifecycle	unmeasured	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	1	706830befd2aaba7
-vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_resolution	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	b3922c1c77f5adce
-vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_basic_submit	unmeasured	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	5c7342756b4ba67a
-vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_tenant_inputs	unmeasured	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	599e136538d4d768
-vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_tenant_submit	unmeasured	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	d542f15d651a8a10
-vb_runtime/shard/impl_parts/chunk_001/run_state.rs::Shard::reinject_pending_action	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	a39ddd38492a693b
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_completion	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	dd2efbc41dbb063d
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_completion_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	1ee3ef3b35b96227
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_failure_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	6429d5a6735070d3
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::finish_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	fa56ee5ec064fc0b
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::handle_action_completion	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	118037c175758655
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::handle_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	9725838e925bd8b5
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::record_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	17f9c6ce89231906
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::trace_action_completion	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	c47669dfe7a6c2c0
-vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::append_completion_journal	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	e35bc2947d096d51
-vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::fail_completion_journal_budget	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	51487fd3755aa0b6
-vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::finish_action_completion	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	e383a62ce624da4a
-vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::write_action_completion_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	f2a2981121c7fe4c
-vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::advance_completed_action_frame	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	03387ed1fb52c9e6
-vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::commit_immediate_retry	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	db0a8d2cadf8cca3
-vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::prepare_immediate_retry	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	389f8b7c7a1d82b5
-vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::prepend_retry_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	468760afab92f3d7
-vb_runtime/shard/lifecycle/chunk_001/immediate_retry_budget.rs::Shard::commit_immediate_retry_budget_failure	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	7952006e7f3d97dd
-vb_runtime/shard/lifecycle/registered_completion.rs::Shard::handle_registered_action_completion	unmeasured	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	1	bdf3fb6d50dd1e35
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_action_insert	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	41fced5e6725c358
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_action_remove	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	d02478e83ccd5bb3
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_pending_action_slot	unmeasured	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	94cc26e0c330ad32
+vb_runtime/runtime/actions.rs::Runtime::complete_action_from_ipc	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	f05366a0499d7c34
+vb_runtime/shard/fencing.rs::FencingTokens::remove	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	0245e32bcf476ddf
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_action_completion	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	0d2e188bffcf0462
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_activation	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	c97b16c6b37965e7
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_lifecycle	bound	TimerCustody	runtime::tests::scenarios::timer_custody::timer_custody_replays_tlc_migration	-	1	706830befd2aaba7
+vb_runtime/shard/impl_parts/chunk_001/dispatch_control.rs::Shard::dispatch_resolution	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	b3922c1c77f5adce
+vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_basic_submit	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	5c7342756b4ba67a
+vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_tenant_inputs	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	599e136538d4d768
+vb_runtime/shard/impl_parts/chunk_001/dispatch_submit.rs::Shard::dispatch_tenant_submit	bound	SubmissionCommands	runtime::tests::scenarios::submission_model::submission_model_replays_tlc_commands	-	1	d542f15d651a8a10
+vb_runtime/shard/impl_parts/chunk_001/run_state.rs::Shard::reinject_pending_action	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	a39ddd38492a693b
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_completion	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	dd2efbc41dbb063d
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_completion_frame	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	1ee3ef3b35b96227
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::apply_action_failure_frame	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	6429d5a6735070d3
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::finish_action_failure	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	fa56ee5ec064fc0b
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::handle_action_completion	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	118037c175758655
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::handle_action_failure	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	9725838e925bd8b5
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::record_action_failure	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	17f9c6ce89231906
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::trace_action_completion	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	c47669dfe7a6c2c0
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::append_completion_journal	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	e35bc2947d096d51
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::fail_completion_journal_budget	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	51487fd3755aa0b6
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::finish_action_completion	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	e383a62ce624da4a
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::Shard::write_action_completion_frame	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	f2a2981121c7fe4c
+vb_runtime/shard/lifecycle/chunk_001/completion_helpers.rs::advance_completed_action_frame	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	03387ed1fb52c9e6
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::commit_immediate_retry	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	db0a8d2cadf8cca3
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::prepare_immediate_retry	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	389f8b7c7a1d82b5
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry.rs::Shard::prepend_retry_failure	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	468760afab92f3d7
+vb_runtime/shard/lifecycle/chunk_001/immediate_retry_budget.rs::Shard::commit_immediate_retry_budget_failure	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	7952006e7f3d97dd
+vb_runtime/shard/lifecycle/registered_completion.rs::Shard::handle_registered_action_completion	bound	RegisteredDelivery	shard::lifecycle::tests::registered_model::registered_model_replays_tlc_receipts	-	1	bdf3fb6d50dd1e35
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_action_insert	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	41fced5e6725c358
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_action_remove	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	d02478e83ccd5bb3
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_pending_action_slot	bound	ActionBoundary	runtime::tests::scenarios::action_boundary_model::action_boundary_model_replays_tlc_effects	-	1	94cc26e0c330ad32
 vb_storage/events/wire_serialize_action.rs::CompletedEnvelopeHead < '_ >::serialize_into	excluded	-	-	writes a journal row as bytes and changes nothing else; journal_projection_replays_all_events stores and reads every kind of row	1	548a26faf5c717e9
 vb_storage/events/wire_serialize_action.rs::CompletedEnvelopeTail < '_ >::serialize_into	excluded	-	-	writes a journal row as bytes and changes nothing else; journal_projection_replays_all_events stores and reads every kind of row	1	da4f1ab3ef9282c5
 vb_runtime/action.rs::ActionRegistry::ensure_slot_capacity	excluded	-	-	the command line builds a lookup table of action contracts and drops it, no server and no run holds one; action/tests.rs covers it	1	85031aeac31cae0f
@@ -214,256 +214,256 @@ vb_runtime/idempotency.rs::IdempotencyTracker::mark_completed_for_policy	exclude
 vb_runtime/idempotency.rs::IdempotencyTracker::record_at_least_once	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket depends on it; idempotency_order_recovery.rs covers order and eviction	1	44627ed5ed79adcb
 vb_runtime/idempotency.rs::IdempotencyTracker::track_for_policy	excluded	-	-	unused, slice 2b: only tests build it, so no run and no ticket depends on it; idempotency_order_recovery.rs covers order and eviction	1	d1963a46d977c11b
 vb_runtime/runtime/actions.rs::Runtime::drain_trace_for_run	excluded	-	-	takes notes for the operator out of the trace ring and changes no run, row, timer or ticket; ipc_drain_trace.rs covers it	1	d2ac378913524226
-vb_runtime/runtime/registered_executor.rs::Runtime::enqueue_registered_completion	unmeasured	RegisteredDelivery	runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect	-	1	2420b8257817c716
-vb_runtime/runtime/registered_executor.rs::Runtime::execute_registered_action	unmeasured	RegisteredDelivery	runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect	-	1	683f5d1d7957a61a
-vb_runtime/runtime/registered_executor.rs::Runtime::reconcile_registered_action	unmeasured	RegisteredDelivery	runtime_parity::a_decision_without_its_effect_is_never_done_after_a_restart	-	1	9f95c7592ecdf75f
-vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::drop	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	15238cac054a925a
-vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::tick	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	acb5fb5a96d11ea0
+vb_runtime/runtime/registered_executor.rs::Runtime::enqueue_registered_completion	bound	RegisteredDelivery	runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect	-	1	2420b8257817c716
+vb_runtime/runtime/registered_executor.rs::Runtime::execute_registered_action	bound	RegisteredDelivery	runtime_parity::cold_reopen_reads_durable_receipt_without_new_effect	-	1	683f5d1d7957a61a
+vb_runtime/runtime/registered_executor.rs::Runtime::reconcile_registered_action	bound	RegisteredDelivery	runtime_parity::a_decision_without_its_effect_is_never_done_after_a_restart	-	1	9f95c7592ecdf75f
+vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::drop	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	15238cac054a925a
+vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::tick	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	acb5fb5a96d11ea0
 vb_storage/indexes.rs::FjallJournal::delete_action_index	excluded	-	-	unused, slice 2b: only tests write this index outside a batch; journal_side_index_contracts.rs covers it	1	91d4d6c991956039
 vb_storage/indexes.rs::FjallJournal::put_action_index	excluded	-	-	unused, slice 2b: only tests write this index outside a batch; journal_side_index_contracts.rs covers it	1	25af8a7e8548677e
-vb_runtime/shard/fixed_timers.rs::AdmittedTimers::clear	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	0c01e6117395864e
-vb_runtime/shard/helpers/timer.rs::advance_after_timer_fire	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	0b833954f687e166
-vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::clear_pending_timers	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	13b7f77c8cc7d981
-vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::install_scheduled_timer	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	4e63e234fe159205
-vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::pending_timer_insert	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	0ca24a42d8337c88
-vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::prepare_pending_timer	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	399791df9a4010af
-vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::drive_resolved_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	184965ccc64aaeec
-vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	edfb55ea5b6d7b7e
-vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	f1ae42c5ad7a2822
-vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_timer_plan	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	fe5ff553eab573f9
-vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::insert_pending_timer	unmeasured	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	783a37bd84c1630f
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_timer_insert	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	766873fee48eb232
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_timer_remove	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	02c63ce70be58309
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::prepare_pending_timer	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	ec4e9a2af0de41ef
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_pending_timer_slot	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	c56c7b51e133a676
-vb_runtime/shard/types/timer_generations.rs::RunAggregate::retire_generation	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	e5f5f9f2e76b9b08
+vb_runtime/shard/fixed_timers.rs::AdmittedTimers::clear	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	0c01e6117395864e
+vb_runtime/shard/helpers/timer.rs::advance_after_timer_fire	bound	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	0b833954f687e166
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::clear_pending_timers	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	13b7f77c8cc7d981
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::install_scheduled_timer	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	4e63e234fe159205
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::pending_timer_insert	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	0ca24a42d8337c88
+vb_runtime/shard/impl_parts/chunk_001/pending.rs::Shard::prepare_pending_timer	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	399791df9a4010af
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::drive_resolved_timer	bound	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	184965ccc64aaeec
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::handle_timer	bound	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	edfb55ea5b6d7b7e
+vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_timer	bound	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	f1ae42c5ad7a2822
+vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::commit_awaiting_timer_plan	bound	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	fe5ff553eab573f9
+vb_runtime/shard/lifecycle/chunk_005_helpers.rs::Shard::insert_pending_timer	bound	HandlerSchedule	runtime::tests::scenarios::handler_schedule_model::handler_schedule_replays_every_tlc_path	-	1	783a37bd84c1630f
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_timer_insert	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	766873fee48eb232
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_timer_remove	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	02c63ce70be58309
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::prepare_pending_timer	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	ec4e9a2af0de41ef
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_pending_timer_slot	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	c56c7b51e133a676
+vb_runtime/shard/types/timer_generations.rs::RunAggregate::retire_generation	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	e5f5f9f2e76b9b08
 vb_runtime/shard/impl_parts/chunk_001/tick_drive.rs::Shard::advance_clock_to	excluded	-	-	unused, slice 2b: sets a tick number that only tests set and read, timers use the monotonic clock; clock_advancement_test.rs covers it	1	9287a44e9aebde6c
-vb_runtime/shard/lifecycle/chunk_002.rs::Shard::handle_ask_answer	unmeasured	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	0733154b470e62be
+vb_runtime/shard/lifecycle/chunk_002.rs::Shard::handle_ask_answer	bound	AskLifecycle	runtime::tests::scenarios::ask_lifecycle_model::ask_lifecycle_replays_every_tlc_path	-	1	0733154b470e62be
 vb_runtime/shard/timer_wheel.rs::TimerWheel::cancel	excluded	-	-	unused, slice 2b: only tests build it, so no run has a timer in it, the shard keeps them in AdmittedTimers (TimerGenerations); timer_wheel_dst.rs covers it	1	be461fcc109d7f0e
 vb_runtime/shard/timer_wheel.rs::TimerWheel::fire_expired	excluded	-	-	unused, slice 2b: only tests build it, so no run has a timer in it, the shard keeps them in AdmittedTimers (TimerGenerations); timer_wheel_dst.rs covers it	1	bf3f946d99a590d4
 vb_runtime/shard/timer_wheel.rs::TimerWheel::insert	excluded	-	-	unused, slice 2b: only tests build it, so no run has a timer in it, the shard keeps them in AdmittedTimers (TimerGenerations); timer_wheel_dst.rs covers it	1	a83118d10998e722
-vb_runtime/shard/types/timer_generations.rs::RunAggregate::record_manual_generation	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	76f05d74fbe4148d
-vb_runtime/shard/types/timer_generations.rs::RunAggregate::reserve_manual_generation	unmeasured	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	7267cdc3d2bdc7c1
-vb_core/engine/error_routing.rs::abandon_together_scopes	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	86f89d6b17b6a507
-vb_core/engine/error_routing.rs::advance_to_handler	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	bd288af78aa1a4d1
-vb_core/engine/error_routing.rs::route_error_handler	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	1788ecc62d9c6846
-vb_core/engine/error_routing.rs::write_error_slot	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	65cc149970f678ae
-vb_runtime/recovery/full/action_failure_routing.rs::restore_routed_action_failure	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	bfdd0c1801ee7c5e
+vb_runtime/shard/types/timer_generations.rs::RunAggregate::record_manual_generation	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	76f05d74fbe4148d
+vb_runtime/shard/types/timer_generations.rs::RunAggregate::reserve_manual_generation	bound	TimerGenerations	shard::lifecycle::tests::timer_generation_model::timer_generations_replay_every_tlc_edge	-	1	7267cdc3d2bdc7c1
+vb_core/engine/error_routing.rs::abandon_together_scopes	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	86f89d6b17b6a507
+vb_core/engine/error_routing.rs::advance_to_handler	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	bd288af78aa1a4d1
+vb_core/engine/error_routing.rs::route_error_handler	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	1788ecc62d9c6846
+vb_core/engine/error_routing.rs::write_error_slot	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	65cc149970f678ae
+vb_runtime/recovery/full/action_failure_routing.rs::restore_routed_action_failure	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	bfdd0c1801ee7c5e
 vb_runtime/shard/impl_parts/chunk_001/run_admission.rs::Shard::reserve_terminal_run_slot	excluded	-	-	no TLA+ model: takes memory for the table of ended runs before the row is written and changes no run; terminal_slot_preparation_preserves_full_retention_set covers it and EndedRuns binds the table	1	4863123891878f36
-vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_action_failure_preflight	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	770af8840da3cd47
-vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_retry_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	8680dc1160a2893a
-vb_runtime/shard/lifecycle/chunk_004.rs::Shard::append_cancel_terminal_events	unmeasured	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	d87fdc1101f67c25
-vb_runtime/shard/lifecycle/chunk_004.rs::Shard::append_kill_terminal_events	unmeasured	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	270ddec3ec7f0b0a
-vb_runtime/shard/lifecycle/chunk_004.rs::Shard::append_terminal_events_with_pending_action	unmeasured	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	5ac41c133b13fe55
-vb_runtime/shard/lifecycle/chunk_004.rs::Shard::reserve_cancel_kill_terminalization	unmeasured	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	cd30bb7eb6c4a5c9
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_awaiting_timer	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	9fb1520fe799ecfd
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_terminal_failed	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	db6647137469d417
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_terminal_finished	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	ac152a2331bb9817
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::commit_finished_events	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	d2dabcc3d4bc0cdb
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::commit_finished_run	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	e23172c29ee194b2
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::prepare_awaiting_schedule	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	6846cfc27cbbd712
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::prepare_awaiting_timer	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	9f517cae56ccd8a2
-vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::complete_terminal_cleanup	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	08490f57797a0336
-vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::fail_run_state_after_journaled	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	9edffe2feeeb0951
-vb_runtime/shard/types/run_aggregate.rs::RunAggregate::runtime_state_terminal_clear	unmeasured	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	1	a003a27275c48be3
+vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_action_failure_preflight	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	770af8840da3cd47
+vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_retry_failure	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	8680dc1160a2893a
+vb_runtime/shard/lifecycle/chunk_004.rs::Shard::append_cancel_terminal_events	bound	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	d87fdc1101f67c25
+vb_runtime/shard/lifecycle/chunk_004.rs::Shard::append_kill_terminal_events	bound	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	270ddec3ec7f0b0a
+vb_runtime/shard/lifecycle/chunk_004.rs::Shard::append_terminal_events_with_pending_action	bound	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	5ac41c133b13fe55
+vb_runtime/shard/lifecycle/chunk_004.rs::Shard::reserve_cancel_kill_terminalization	bound	TerminalCommands	shard::lifecycle::tests::terminal_model::terminal_model_replays_tlc_stop_outcomes	-	1	cd30bb7eb6c4a5c9
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_awaiting_timer	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	9fb1520fe799ecfd
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_terminal_failed	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	db6647137469d417
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_terminal_finished	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	ac152a2331bb9817
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::commit_finished_events	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	d2dabcc3d4bc0cdb
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::commit_finished_run	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	e23172c29ee194b2
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::prepare_awaiting_schedule	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	6846cfc27cbbd712
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::prepare_awaiting_timer	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	9f517cae56ccd8a2
+vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::complete_terminal_cleanup	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	08490f57797a0336
+vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::fail_run_state_after_journaled	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	9edffe2feeeb0951
+vb_runtime/shard/types/run_aggregate.rs::RunAggregate::runtime_state_terminal_clear	bound	ControlInventory	shard::lifecycle::tests::control_inventory::control_inventory_replays_every_tlc_state_operation	-	1	a003a27275c48be3
 vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_terminal_insert_slot	excluded	-	-	no TLA+ model: takes memory for the table of ended runs before the row is written and changes no run; terminal_slot_preparation_preserves_full_retention_set covers it and EndedRuns binds the table	1	206f31582b57dad7
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_terminal_slot	unmeasured	EndedRuns	shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path	-	1	9426500df93dbf72
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::terminal_insert	unmeasured	EndedRuns	shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path	-	1	c2e54bb0a0c3ff11
-vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::terminal_remove	unmeasured	EndedRuns	shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path	-	1	0345a071787bb2e9
-vb_runtime/recovery/full/action_failure_routing.rs::mark_failed	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	a475f76a5d6eac73
-vb_runtime/recovery/full/action_failure_routing.rs::record_error_slot	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	00b9793b2fa41650
-vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::abandon_failed_together_scopes	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	8d98bedbf19ca4df
-vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_handler_failure	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	b645c83a11aa6ac8
-vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::write_failure_slot	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	e562b57e09e4ee80
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_empty_terminal	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	9bc8c568beb15d27
-vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::rollback_run_state_preserving_error	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	ff7d18d0a40609c8
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_finished_event	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	b609c1188c1620f8
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::reserve_terminal_slot	bound	EndedRuns	shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path	-	1	9426500df93dbf72
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::terminal_insert	bound	EndedRuns	shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path	-	1	c2e54bb0a0c3ff11
+vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::terminal_remove	bound	EndedRuns	shard::lifecycle::tests::ended_runs_model::ended_runs_replay_every_tlc_path	-	1	0345a071787bb2e9
+vb_runtime/recovery/full/action_failure_routing.rs::mark_failed	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	a475f76a5d6eac73
+vb_runtime/recovery/full/action_failure_routing.rs::record_error_slot	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	00b9793b2fa41650
+vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::abandon_failed_together_scopes	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	8d98bedbf19ca4df
+vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::apply_handler_failure	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	b645c83a11aa6ac8
+vb_runtime/shard/lifecycle/chunk_003_chunks/chunk_002_failure_preflight.rs::write_failure_slot	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	e562b57e09e4ee80
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::apply_empty_terminal	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	9bc8c568beb15d27
+vb_runtime/shard/transitions_cleanup.rs::crate :: shard :: Shard::rollback_run_state_preserving_error	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	ff7d18d0a40609c8
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_finished_event	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	b609c1188c1620f8
 vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::append	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	0d4e84714c5e8f2e
 vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::append_sequenced_batch	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	d4ec8c02dcdbbc74
 vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::probe	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	b717fbf85c59b84f
-vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::reserve_one_event	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	83f7c22f1a03be1f
-vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::snapshot	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	772dd1583d8fdc7d
-vb_runtime/journal/chunk_001c.rs::reserve_batch	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	741b82576c2004fe
+vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::reserve_one_event	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	83f7c22f1a03be1f
+vb_runtime/journal/chunk_001c.rs::VolatileRuntimeJournal::snapshot	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	772dd1583d8fdc7d
+vb_runtime/journal/chunk_001c.rs::reserve_batch	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	741b82576c2004fe
 vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_admission_journal_event_batch	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	6c292cb84943cbed
 vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_journal_event	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	6823a99872b62c56
 vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_journal_event_batch	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	0e0f7a71407ea89c
 vb_runtime/shard/impl_parts/chunk_001/journal_append.rs::Shard::append_journal_events_atomically	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	9760676f0e14d3c4
-vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::seed_journal_sequence	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	01c0561eeb2328e4
-vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::append_command_journal_events	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	91e8373b0cea78e3
-vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::commit_command_events	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	98c106c79af62f11
-vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::fail_command_run_on_journal_budget	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	69adc6d7772bed2a
-vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::record_command_journal_events	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	e7dfea7b08a7c900
-vb_storage/batch/artifact_acceptance.rs::JournalWriteBatch < '_ >::put_artifact_sequence	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	aaa87e74474b740a
-vb_storage/batch/artifact_acceptance.rs::JournalWriteBatch < '_ >::stage_artifact_sequence	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	12ebfb52b59fad0d
-vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit	unmeasured	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	7695c3f7d0b7ec59
-vb_storage/batch/inputs.rs::crate :: JournalWriteBatch < '_ >::put_run_owned_inputs	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	32774b92efcb3168
-vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_compiled_ir	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	817694112b7df02f
-vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_run_header	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	fd0adb725b0b10dd
-vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_workflow_source	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	ceb85b7b69538dfb
-vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::put_status_index	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	12fcdf899597bda5
-vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::put_workflow_index	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	7cbc36c8d77fe873
-vb_storage/journal/append/ops.rs::FjallJournal::append_runtime_admission_batch	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	7f5d679b1c832970
-vb_storage/journal/append/ops.rs::FjallJournal::append_strict	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	848f87eaefdc756f
-vb_storage/journal/append/ops.rs::FjallJournal::append_strict_batch	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	059d722ccb51b2a6
-vb_storage/journal/artifact_acceptance.rs::commit_batch	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	221271e2bcca12b9
-vb_storage/disk.rs::Disk::commit_synced	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	ca2588a34ac2cc85
-vb_storage/disk.rs::Disk::sync	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	bbe07c8f6ab38c5b
-vb_storage/journal/artifact_acceptance.rs::issue_artifact	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	c5bd33b3f1aea4a3
-vb_storage/queue/writer/stage.rs::stage_queued_input_row	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	2e77b77d8a5ce8fa
-vb_storage/queue/writer/stage.rs::stage_queued_inputs	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	d3317b15b4004da8
-vb_runtime/journal/chunk_002c.rs::StorageRuntimeJournal::append_attempt_batch	unmeasured	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	2258dd3c7094d3f5
-vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::fail_run_on_journal_budget	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	80696819d34f4936
-vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_blob	unmeasured	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	999bbce2fd4cd211
-vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::delete_action_index	unmeasured	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	be7a40f6803df03e
-vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::put_action_index	unmeasured	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	dfd3e6db8b8e152b
-vb_storage/journal/core.rs::FjallJournal::close	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	c665fc9e5239c41e
-vb_storage/journal/internal.rs::FjallJournal::append_unfsynced	unmeasured	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	161584de74e5d3f1
-vb_storage/journal/source.rs::FjallJournal::put_compiled_ir	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	a408143cd1bc6bce
-vb_storage/journal/source.rs::FjallJournal::put_workflow_source	unmeasured	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	02464ccc62064620
+vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::seed_journal_sequence	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	01c0561eeb2328e4
+vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::append_command_journal_events	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	91e8373b0cea78e3
+vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::commit_command_events	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	98c106c79af62f11
+vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::fail_command_run_on_journal_budget	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	69adc6d7772bed2a
+vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::record_command_journal_events	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	e7dfea7b08a7c900
+vb_storage/batch/artifact_acceptance.rs::JournalWriteBatch < '_ >::put_artifact_sequence	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	aaa87e74474b740a
+vb_storage/batch/artifact_acceptance.rs::JournalWriteBatch < '_ >::stage_artifact_sequence	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	12ebfb52b59fad0d
+vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit	bound	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	7695c3f7d0b7ec59
+vb_storage/batch/inputs.rs::crate :: JournalWriteBatch < '_ >::put_run_owned_inputs	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	32774b92efcb3168
+vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_compiled_ir	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	817694112b7df02f
+vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_run_header	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	fd0adb725b0b10dd
+vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_workflow_source	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	ceb85b7b69538dfb
+vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::put_status_index	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	12fcdf899597bda5
+vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::put_workflow_index	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	7cbc36c8d77fe873
+vb_storage/journal/append/ops.rs::FjallJournal::append_runtime_admission_batch	bound	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	7f5d679b1c832970
+vb_storage/journal/append/ops.rs::FjallJournal::append_strict	bound	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	848f87eaefdc756f
+vb_storage/journal/append/ops.rs::FjallJournal::append_strict_batch	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	059d722ccb51b2a6
+vb_storage/journal/artifact_acceptance.rs::commit_batch	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	221271e2bcca12b9
+vb_storage/disk.rs::Disk::commit_synced	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	ca2588a34ac2cc85
+vb_storage/disk.rs::Disk::sync	bound	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	bbe07c8f6ab38c5b
+vb_storage/journal/artifact_acceptance.rs::issue_artifact	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	c5bd33b3f1aea4a3
+vb_storage/queue/writer/stage.rs::stage_queued_input_row	bound	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	2e77b77d8a5ce8fa
+vb_storage/queue/writer/stage.rs::stage_queued_inputs	bound	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	d3317b15b4004da8
+vb_runtime/journal/chunk_002c.rs::StorageRuntimeJournal::append_attempt_batch	bound	JournalCursor	shard::lifecycle::tests::journal_cursor_model::journal_cursor_replays_every_tlc_path	-	1	2258dd3c7094d3f5
+vb_runtime/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs::Shard::fail_run_on_journal_budget	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	80696819d34f4936
+vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_blob	bound	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	999bbce2fd4cd211
+vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::delete_action_index	bound	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	be7a40f6803df03e
+vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::put_action_index	bound	WriteBatch	batch::model_tests::write_batch_replays_every_tlc_path	-	1	dfd3e6db8b8e152b
+vb_storage/journal/core.rs::FjallJournal::close	bound	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	c665fc9e5239c41e
+vb_storage/journal/internal.rs::FjallJournal::append_unfsynced	bound	AdmissionCommit	inputs::admission_commit_model_tests::admission_commit_replays_every_tlc_path	-	1	161584de74e5d3f1
+vb_storage/journal/source.rs::FjallJournal::put_compiled_ir	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	a408143cd1bc6bce
+vb_storage/journal/source.rs::FjallJournal::put_workflow_source	bound	SubmissionCommit	inputs::submission_commit_model_tests::submission_commit_replays_every_tlc_path	-	1	02464ccc62064620
 vb_storage/queue/batch.rs::BatchBuilder::push	excluded	-	-	no production caller: a bounded list of events in memory; queue/tests.rs covers its limit	1	a185b4f2aa41bec6
-vb_storage/queue/writer.rs::JournalWriterQueue::free_event_room	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	e60ba4949113f9b1
-vb_storage/queue/writer.rs::JournalWriterQueue::shutdown	unmeasured	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	ed9be846969f29f9
+vb_storage/queue/writer.rs::JournalWriterQueue::free_event_room	bound	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	e60ba4949113f9b1
+vb_storage/queue/writer.rs::JournalWriterQueue::shutdown	bound	JournalQueue	queue::writer::queue_model_tests::journal_queue_replays_every_tlc_path	-	1	ed9be846969f29f9
 vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit_locked	bound	JournalBeforeDispatch	runtime::tests::scenarios::attempt_model::journal_before_dispatch_replays_commit_cuts	-	1	e054c070f9e830de
-vb_runtime/engine/drive/recovery.rs::DriveState::enter_concurrent_lane	unmeasured	ConcurrentLaneScope	engine::drive::tests::parallel_drive::lane_scope::concurrent_lane_scope_replays_tlc_edges	-	1	4ba0a4ac24965c9d
+vb_runtime/engine/drive/recovery.rs::DriveState::enter_concurrent_lane	bound	ConcurrentLaneScope	engine::drive::tests::parallel_drive::lane_scope::concurrent_lane_scope_replays_tlc_edges	-	1	4ba0a4ac24965c9d
 vb_runtime/engine/drive/recovery.rs::DriveState::record_evidence_gap	excluded	-	-	counts recovery rows that a lane could not use, for the operator; no run reads it	1	f8c09a7124897d9c
-vb_runtime/engine/drive/recovery.rs::DriveState::restore_concurrent_lane	unmeasured	ConcurrentLaneScope	engine::drive::tests::parallel_drive::lane_scope::concurrent_lane_scope_replays_tlc_edges	-	1	24aa23a2465e1e38
-vb_runtime/recovery/frame.rs::apply_recovered_pc	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	12b202d6dd3760af
-vb_runtime/recovery/frame.rs::apply_recovered_slots	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c074dc5a92ff39de
-vb_runtime/recovery/frame.rs::apply_recovered_step	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9171dce3e6d50810
-vb_runtime/recovery/frame.rs::apply_recovered_steps	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3dbc26c7b5d2c2e6
-vb_runtime/recovery/frame.rs::mark_suspended	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	1dc1bffca8cc3c90
-vb_runtime/recovery/full/completed_continuation.rs::restore_completed_step_continuation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	595794c942d151f7
-vb_runtime/recovery/full/frame_counters.rs::Ledger::abandon_groups	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	5105f35df496d7ac
-vb_runtime/recovery/full/frame_counters.rs::Ledger::observe	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3d32659705cb2572
-vb_runtime/recovery/full/frame_counters.rs::Ledger::observe_group	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	132839dac872e202
-vb_runtime/recovery/full/frame_counters.rs::Ledger::observe_lanes	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	970ada8e928e1597
-vb_runtime/recovery/full/frame_counters.rs::RecoveredFrameCounters::apply	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9fe3d0652b420c2f
-vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_open_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	11633f68ffc2d6bc
-vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_open_wait_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	473c923b9b1e29c3
-vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_pending_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	41b60a0031bba689
-vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_suspended_boundary	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	972101f15194a2f6
-vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Continuation::resume	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	6e2b5d12253f8e2a
-vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::admit_recovered_continuation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	11ef4cafc4e18692
-vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::admit_recovered_state	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ea88f5601ce00d0e
-vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::handle_recover	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	24a06ba1d99f0b85
-vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_and_resume_unowned_recovery	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	485626510df43b23
-vb_runtime/shard/lifecycle/chunk_001/recover_quota.rs::Shard::restore_recovered_quota	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	0546875f39a4a055
-vb_runtime/shard/lifecycle/chunk_001/recover_quota.rs::attach_recovered_tenant	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	364f1c4decc804aa
-vb_runtime/shard/lifecycle/chunk_001/recover_state.rs::VerifiedWorkflow::restore	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8511be82d2900543
-vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::append_resumed_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	abf8b289895dc3c2
-vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::drive_recovered_run	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	b22cf297666b34fc
-vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::observe_resume_drive_result	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c5e4209fdb669e03
-vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::restore_recovered_timer	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	426db54a0175e215
-vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::restore_resumable_after_drive_failure	unmeasured	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	1	f5bf2df90f045538
-vb_runtime/shard/lifecycle/owned_activation.rs::Shard::handle_owned_activation	unmeasured	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	9bba7b3251807d83
-vb_runtime/shard/lifecycle/owned_activation.rs::Shard::publish_owned_activation	unmeasured	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	ce0007c72199584d
-vb_runtime/shard/lifecycle/owned_activation.rs::Shard::publish_owned_state	unmeasured	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	a30e55db0dd79c56
-vb_runtime/shard/lifecycle/owned_activation.rs::Shard::release_unowned_owned_activation_after_drive_failure	unmeasured	OwnedDriveFailure	shard::lifecycle::owned_activation::failure_model::owned_drive_failure_replays_tlc_edges	-	1	c8fce9222584dec2
-vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::prepare_owned_state	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8d3dc6911609d0d8
-vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::write_accepted_roots	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	f838c99b14667314
-vb_storage/recovery/complete_scalar/action_complete.rs::Driver < '_ >::completed_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3732a565946d14ac
-vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::action_failed	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	bc7da5fd055003a1
-vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::answered_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	250f670052bc62da
-vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_action	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	60c249d37167292a
-vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	5c8bb940ba9d0255
-vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::timed_out_ask	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9bf5974b28b1a1d5
-vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_resolved	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	1b1326c3369e301e
-vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_scheduled	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	7421e94bb009f47f
-vb_storage/recovery/complete_scalar/capture.rs::Driver < '_ >::capture	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	df689999a268919b
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_action_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	13c876d07e7ab90e
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_bound_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ed686ca61a13531f
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_execution_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	b80c6d6c34f2ac29
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_wait_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4a25f70a7d723b0f
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::close_admission_prefix	unmeasured	ScalarBarriers	recovery::complete_scalar::driver::events::barrier_tests::scalar_replay::scalar_barriers_replay_every_tlc_transition	-	1	644d0d58f3554b93
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::dispatch_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	6a6b2e434b64a820
-vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::validate_sequence	unmeasured	ScalarBarriers	recovery::complete_scalar::driver::events::barrier_tests::scalar_replay::scalar_barriers_replay_every_tlc_transition	-	1	50b69d8ad61662c2
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_admission	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	d997884bb90bf43b
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_budget_origin	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ef8f062e3d0730bc
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_optional_admission	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8e1d7018339ea483
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_run_header	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	fa8bd4a1ec968fce
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::advance_admission_seq	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8643724c25cabac9
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_admission_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	df913e4ea183cabd
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_admission_header	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	55f2ae58c0874ecc
-vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_origin_prefix_event	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9197d57b1d109156
-vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::failed	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4feec9789920423e
-vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::rearm	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a2d071b4e1b4171a
-vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::start	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4df97ebac0664d60
-vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::succeeded	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	416446f23830fc1c
-vb_storage/recovery/complete_scalar/steps.rs::mark_untimed_wait	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	21db3c0627850fdd
-vb_storage/recovery/hydrate/accounting.rs::add_replay_parallel_in_flight	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	ff4123d9d8fa49c8
-vb_storage/recovery/hydrate/accounting.rs::apply_accounting_event	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	2b490de901e6e913
-vb_storage/recovery/hydrate/accounting.rs::apply_replay_accounting	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	230b62c3eedcd51c
-vb_storage/recovery/hydrate/accounting.rs::apply_simple_action_event	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	65760da032e75460
-vb_storage/recovery/hydrate/accounting.rs::sub_replay_parallel_in_flight	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	ea3f0dcf3eb04eff
-vb_storage/recovery/hydrate/envelope.rs::apply_action_completed_envelope_event	unmeasured	HydrationEnvelope	recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds	-	1	bc5865773d1bff7e
-vb_storage/recovery/hydrate/envelope.rs::apply_action_scheduled_ticket_event	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	612cdddec22d9fe7
-vb_storage/recovery/hydrate/from_events.rs::apply_seed_pc	unmeasured	HydrationSeed	recovery::hydrate::from_events::seed_transitions::hydration_seed_model::hydration_seed_model_replays_tlc_seeds	-	1	ed59a03f9d95db8c
-vb_storage/recovery/hydrate/from_events.rs::apply_seed_slots	unmeasured	HydrationSeed	recovery::hydrate::from_events::seed_transitions::hydration_seed_model::hydration_seed_model_replays_tlc_seeds	-	1	59f5dddd7d7f0933
-vb_storage/recovery/hydrate/from_events.rs::apply_seed_step_states	unmeasured	HydrationSeed	recovery::hydrate::from_events::seed_transitions::hydration_seed_model::hydration_seed_model_replays_tlc_seeds	-	1	1a43f50ec096ddf6
-vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_ask	unmeasured	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	3299e94b455df059
-vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_ask_timeout	unmeasured	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	4722910dd9943520
-vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_event	unmeasured	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	5794e8e0b50c0bb9
-vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_wait	unmeasured	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	d1ca04cbc52fadf8
-vb_storage/recovery/hydrate_support/apply/signal.rs::ensure_step_running	unmeasured	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	3536600930fcbdbc
-vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_completed_envelope	unmeasured	HydrationEnvelope	recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds	-	1	878e77715ad8712d
-vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_completed_event	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	d50323610abdc492
-vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_failed	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	a428283e07cc9e0c
-vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_scheduled_ticket	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	b44f11c10cb214d8
-vb_storage/recovery/hydrate_support/apply_action.rs::apply_envelope_slot_and_step	unmeasured	HydrationEnvelope	recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds	-	1	135d98289cf54e36
-vb_storage/recovery/hydrate_support/verify.rs::sub_tail_parallel_in_flight	unmeasured	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	584241a7dee482f3
-vb_storage/recovery/replay/core/full/recover.rs::recover_full_journal	unmeasured	JournalReplay	recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path	-	1	965c064a22f5bbe5
-vb_storage/recovery/replay/core/full/snapshot.rs::recover_snapshot_plus_tail	unmeasured	JournalReplay	recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path	-	1	ec6b287e4758ae63
-vb_storage/recovery/replay/summary/accumulator.rs::FrameSeedAccumulator::capture_slot	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	223096de22503f9d
-vb_storage/recovery/replay/summary/apply.rs::apply_summary_event	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	09dab771205d378a
-vb_storage/recovery/replay/summary/apply.rs::apply_summary_event_checked	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	fc7a3bb58d57ab69
-vb_storage/recovery/replay/summary/hydrate.rs::FrameSeedAccumulator::take_action_result	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	07798acade63e383
-vb_storage/recovery/replay/summary/hydrate.rs::recover_slots	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	21bed89f81426efd
-vb_storage/recovery/replay/summary/hydrate.rs::recover_slots_through_step	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	2188d8306683322d
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::apply	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	068ede8b5a171bab
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::fail_wait	unmeasured	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	9e751f62145b8951
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::resolve_wait	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	40467c4c4fea1acb
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::schedule	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c461d489228aeff7
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::start	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	206a0c4a4202be50
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::timeout_ask	unmeasured	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	b73ec858162a87f0
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::SuspensionReceipts::discard_captures_before_wait_failures	unmeasured	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	cb7e3651bee9b47e
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::SuspensionReceipts::take	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ee1e9caa54f848fb
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::discard_stale_error_capture	unmeasured	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	662b50a8878ced21
-vb_storage/recovery/replay/summary/hydrate/receipts.rs::restore_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	86ff044c418ca3e7
-vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::authorize_retry	unmeasured	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	009690fa8d9de269
-vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::consume_retry	unmeasured	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	f19f6bc60042e60e
-vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::observe_new_invocation	unmeasured	InvocationReplay	invocations::nested_and_legacy_invocation_replay	-	1	c3b2ab13074f98dd
-vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed	unmeasured	InvocationReplay	invocations::nested_and_legacy_invocation_replay	-	1	1c71f16681cd193a
-vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	57f9e420fc275e7a
-vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope_effect	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	2141ded17bb8d4a4
-vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_failed	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	b3a0f333dcfd0bdf
-vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_scheduled_ticket_effect	unmeasured	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	34c5c1f6289b0420
-velvet_ballistics/replay/pristine_resume.rs::finalize_pristine_resume	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	98c9f5d3faaa1edb
-velvet_ballistics/replay/pristine_resume.rs::recover_pristine_once	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	336179fb89b02d43
-vb_storage/recovery/types/cannot_resume.rs::RecoveryCannotResumeState::classify_step_state	unmeasured	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	26ebcb2eb79adc6e
-vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Continuation::take	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	f1b0b6db8f4e4e89
-vb_runtime/runtime/recovery_seed.rs::Runtime::recover_summary_seed	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	65209721df6522e7
+vb_runtime/engine/drive/recovery.rs::DriveState::restore_concurrent_lane	bound	ConcurrentLaneScope	engine::drive::tests::parallel_drive::lane_scope::concurrent_lane_scope_replays_tlc_edges	-	1	24aa23a2465e1e38
+vb_runtime/recovery/frame.rs::apply_recovered_pc	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	12b202d6dd3760af
+vb_runtime/recovery/frame.rs::apply_recovered_slots	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c074dc5a92ff39de
+vb_runtime/recovery/frame.rs::apply_recovered_step	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9171dce3e6d50810
+vb_runtime/recovery/frame.rs::apply_recovered_steps	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3dbc26c7b5d2c2e6
+vb_runtime/recovery/frame.rs::mark_suspended	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	1dc1bffca8cc3c90
+vb_runtime/recovery/full/completed_continuation.rs::restore_completed_step_continuation	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	595794c942d151f7
+vb_runtime/recovery/full/frame_counters.rs::Ledger::abandon_groups	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	5105f35df496d7ac
+vb_runtime/recovery/full/frame_counters.rs::Ledger::observe	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3d32659705cb2572
+vb_runtime/recovery/full/frame_counters.rs::Ledger::observe_group	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	132839dac872e202
+vb_runtime/recovery/full/frame_counters.rs::Ledger::observe_lanes	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	970ada8e928e1597
+vb_runtime/recovery/full/frame_counters.rs::RecoveredFrameCounters::apply	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9fe3d0652b420c2f
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_open_ask	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	11633f68ffc2d6bc
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_open_wait_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	473c923b9b1e29c3
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_pending_action	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	41b60a0031bba689
+vb_runtime/shard/lifecycle/chunk_001/open_wait_restore.rs::Shard::restore_suspended_boundary	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	972101f15194a2f6
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Continuation::resume	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	6e2b5d12253f8e2a
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::admit_recovered_continuation	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	11ef4cafc4e18692
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::admit_recovered_state	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ea88f5601ce00d0e
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::handle_recover	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	24a06ba1d99f0b85
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_and_resume_unowned_recovery	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	485626510df43b23
+vb_runtime/shard/lifecycle/chunk_001/recover_quota.rs::Shard::restore_recovered_quota	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	0546875f39a4a055
+vb_runtime/shard/lifecycle/chunk_001/recover_quota.rs::attach_recovered_tenant	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	364f1c4decc804aa
+vb_runtime/shard/lifecycle/chunk_001/recover_state.rs::VerifiedWorkflow::restore	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8511be82d2900543
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::append_resumed_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	abf8b289895dc3c2
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::drive_recovered_run	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	b22cf297666b34fc
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::observe_resume_drive_result	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c5e4209fdb669e03
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::restore_recovered_timer	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	426db54a0175e215
+vb_runtime/shard/lifecycle/chunk_001/resume_helpers.rs::Shard::restore_resumable_after_drive_failure	bound	ResumeBoundary	shard::lifecycle::tests::resume_model::resume_model_replays_tlc_journal_outcomes	-	1	f5bf2df90f045538
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::handle_owned_activation	bound	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	9bba7b3251807d83
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::publish_owned_activation	bound	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	ce0007c72199584d
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::publish_owned_state	bound	OwnedActivation	runtime::tests::scenarios::owned_activation_model::owned_activation_replays_tlc_prefixes	-	1	a30e55db0dd79c56
+vb_runtime/shard/lifecycle/owned_activation.rs::Shard::release_unowned_owned_activation_after_drive_failure	bound	OwnedDriveFailure	shard::lifecycle::owned_activation::failure_model::owned_drive_failure_replays_tlc_edges	-	1	c8fce9222584dec2
+vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::prepare_owned_state	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8d3dc6911609d0d8
+vb_runtime/shard/lifecycle/owned_activation/prepare.rs::Shard::write_accepted_roots	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	f838c99b14667314
+vb_storage/recovery/complete_scalar/action_complete.rs::Driver < '_ >::completed_action	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	3732a565946d14ac
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::action_failed	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	bc7da5fd055003a1
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::answered_ask	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	250f670052bc62da
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_action	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	60c249d37167292a
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::scheduled_ask	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	5c8bb940ba9d0255
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::timed_out_ask	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9bf5974b28b1a1d5
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_resolved	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	1b1326c3369e301e
+vb_storage/recovery/complete_scalar/action_wait.rs::Driver < '_ >::wait_scheduled	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	7421e94bb009f47f
+vb_storage/recovery/complete_scalar/capture.rs::Driver < '_ >::capture	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	df689999a268919b
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_action_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	13c876d07e7ab90e
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_bound_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ed686ca61a13531f
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_execution_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	b80c6d6c34f2ac29
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::apply_wait_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4a25f70a7d723b0f
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::close_admission_prefix	bound	ScalarBarriers	recovery::complete_scalar::driver::events::barrier_tests::scalar_replay::scalar_barriers_replay_every_tlc_transition	-	1	644d0d58f3554b93
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::dispatch_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	6a6b2e434b64a820
+vb_storage/recovery/complete_scalar/driver/events.rs::Driver < '_ >::validate_sequence	bound	ScalarBarriers	recovery::complete_scalar::driver::events::barrier_tests::scalar_replay::scalar_barriers_replay_every_tlc_transition	-	1	50b69d8ad61662c2
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_admission	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	d997884bb90bf43b
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_budget_origin	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ef8f062e3d0730bc
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_optional_admission	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8e1d7018339ea483
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::accept_run_header	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	fa8bd4a1ec968fce
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::advance_admission_seq	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	8643724c25cabac9
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_admission_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	df913e4ea183cabd
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_admission_header	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	55f2ae58c0874ecc
+vb_storage/recovery/complete_scalar/driver/events/admission.rs::Driver < '_ >::apply_origin_prefix_event	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	9197d57b1d109156
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::failed	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4feec9789920423e
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::rearm	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a2d071b4e1b4171a
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::start	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	4df97ebac0664d60
+vb_storage/recovery/complete_scalar/steps.rs::Driver < '_ >::succeeded	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	416446f23830fc1c
+vb_storage/recovery/complete_scalar/steps.rs::mark_untimed_wait	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	21db3c0627850fdd
+vb_storage/recovery/hydrate/accounting.rs::add_replay_parallel_in_flight	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	ff4123d9d8fa49c8
+vb_storage/recovery/hydrate/accounting.rs::apply_accounting_event	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	2b490de901e6e913
+vb_storage/recovery/hydrate/accounting.rs::apply_replay_accounting	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	230b62c3eedcd51c
+vb_storage/recovery/hydrate/accounting.rs::apply_simple_action_event	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	65760da032e75460
+vb_storage/recovery/hydrate/accounting.rs::sub_replay_parallel_in_flight	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	ea3f0dcf3eb04eff
+vb_storage/recovery/hydrate/envelope.rs::apply_action_completed_envelope_event	bound	HydrationEnvelope	recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds	-	1	bc5865773d1bff7e
+vb_storage/recovery/hydrate/envelope.rs::apply_action_scheduled_ticket_event	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	612cdddec22d9fe7
+vb_storage/recovery/hydrate/from_events.rs::apply_seed_pc	bound	HydrationSeed	recovery::hydrate::from_events::seed_transitions::hydration_seed_model::hydration_seed_model_replays_tlc_seeds	-	1	ed59a03f9d95db8c
+vb_storage/recovery/hydrate/from_events.rs::apply_seed_slots	bound	HydrationSeed	recovery::hydrate::from_events::seed_transitions::hydration_seed_model::hydration_seed_model_replays_tlc_seeds	-	1	59f5dddd7d7f0933
+vb_storage/recovery/hydrate/from_events.rs::apply_seed_step_states	bound	HydrationSeed	recovery::hydrate::from_events::seed_transitions::hydration_seed_model::hydration_seed_model_replays_tlc_seeds	-	1	1a43f50ec096ddf6
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_ask	bound	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	3299e94b455df059
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_ask_timeout	bound	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	4722910dd9943520
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_event	bound	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	5794e8e0b50c0bb9
+vb_storage/recovery/hydrate_support/apply/signal.rs::apply_signal_wait	bound	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	d1ca04cbc52fadf8
+vb_storage/recovery/hydrate_support/apply/signal.rs::ensure_step_running	bound	HydrationSignals	recovery::hydrate_support::apply::hydration_signals_model::hydration_signals_model_replays_tlc_seeds	-	1	3536600930fcbdbc
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_completed_envelope	bound	HydrationEnvelope	recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds	-	1	878e77715ad8712d
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_completed_event	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	d50323610abdc492
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_failed	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	a428283e07cc9e0c
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_action_scheduled_ticket	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	b44f11c10cb214d8
+vb_storage/recovery/hydrate_support/apply_action.rs::apply_envelope_slot_and_step	bound	HydrationEnvelope	recovery::tests::hydrate_run_frame_tests::hydration_envelope_model::hydration_envelope_model_replays_tlc_seeds	-	1	135d98289cf54e36
+vb_storage/recovery/hydrate_support/verify.rs::sub_tail_parallel_in_flight	bound	HydrationAccounting	recovery::tests::hydrate_run_frame_tests::hydration_accounting_model::hydration_accounting_model_replays_tlc_seeds	-	1	584241a7dee482f3
+vb_storage/recovery/replay/core/full/recover.rs::recover_full_journal	bound	JournalReplay	recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path	-	1	965c064a22f5bbe5
+vb_storage/recovery/replay/core/full/snapshot.rs::recover_snapshot_plus_tail	bound	JournalReplay	recovery::replay::core::full::journal_replay_model::journal_replay_every_tlc_path	-	1	ec6b287e4758ae63
+vb_storage/recovery/replay/summary/accumulator.rs::FrameSeedAccumulator::capture_slot	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	223096de22503f9d
+vb_storage/recovery/replay/summary/apply.rs::apply_summary_event	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	09dab771205d378a
+vb_storage/recovery/replay/summary/apply.rs::apply_summary_event_checked	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	fc7a3bb58d57ab69
+vb_storage/recovery/replay/summary/hydrate.rs::FrameSeedAccumulator::take_action_result	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	07798acade63e383
+vb_storage/recovery/replay/summary/hydrate.rs::recover_slots	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	21bed89f81426efd
+vb_storage/recovery/replay/summary/hydrate.rs::recover_slots_through_step	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	2188d8306683322d
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::apply	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	068ede8b5a171bab
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::fail_wait	bound	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	9e751f62145b8951
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::resolve_wait	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	40467c4c4fea1acb
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::schedule	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	c461d489228aeff7
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::start	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	206a0c4a4202be50
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::Scan::timeout_ask	bound	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	b73ec858162a87f0
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::SuspensionReceipts::discard_captures_before_wait_failures	bound	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	cb7e3651bee9b47e
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::SuspensionReceipts::take	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	ee1e9caa54f848fb
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::discard_stale_error_capture	bound	ReceiptRollback	recovery::replay::summary::hydrate::receipts::rollback::receipt_rollback_replays_every_tlc_cut	-	1	662b50a8878ced21
+vb_storage/recovery/replay/summary/hydrate/receipts.rs::restore_failure	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	86ff044c418ca3e7
+vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::authorize_retry	bound	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	009690fa8d9de269
+vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::consume_retry	bound	RetryGrant	recovery::tests::retry_replay_dst::retry_replay_dst_preserves_authority_until_matching_schedule	-	1	f19f6bc60042e60e
+vb_storage/recovery/types/../retry_authority.rs::ActionReplayTracker::observe_new_invocation	bound	InvocationReplay	invocations::nested_and_legacy_invocation_replay	-	1	c3b2ab13074f98dd
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed	bound	InvocationReplay	invocations::nested_and_legacy_invocation_replay	-	1	1c71f16681cd193a
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	57f9e420fc275e7a
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_completed_envelope_effect	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	2141ded17bb8d4a4
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_failed	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	b3a0f333dcfd0bdf
+vb_storage/recovery/types/replay.rs::ActionReplayTracker::mark_scheduled_ticket_effect	bound	RecoveryReplay	recovery::replay::recovery_replay_model::recovery_replay_model_compares_all_tlc_prefixes	-	1	34c5c1f6289b0420
+velvet_ballistics/replay/pristine_resume.rs::finalize_pristine_resume	bound	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	98c9f5d3faaa1edb
+velvet_ballistics/replay/pristine_resume.rs::recover_pristine_once	bound	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	336179fb89b02d43
+vb_storage/recovery/types/cannot_resume.rs::RecoveryCannotResumeState::classify_step_state	bound	RecoveryFrameHydration	frame_hydration_model_replays_tlc_seeds	-	1	26ebcb2eb79adc6e
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Continuation::take	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	f1b0b6db8f4e4e89
+vb_runtime/runtime/recovery_seed.rs::Runtime::recover_summary_seed	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	65209721df6522e7
 vb_runtime/runtime/recovery_seed.rs::Runtime::recover_scalar_input_success	excluded	-	-	a shortcut for runs that only have scalar results: without it the general way recovers the same run, seen by breaking it under the RecoveryCuts replay	1	b9f1065691faeb03
-vb_runtime/runtime/recovery_seed.rs::Runtime::product_from_recovered_context	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	56af71dfa80fbcca
-vb_runtime/runtime/recovery_seed/product.rs::resumable_components	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a85a4c24c7472fd7
+vb_runtime/runtime/recovery_seed.rs::Runtime::product_from_recovered_context	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	56af71dfa80fbcca
+vb_runtime/runtime/recovery_seed/product.rs::resumable_components	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a85a4c24c7472fd7
 vb_storage/recovery/complete_scalar/steps/owned_required.rs	excluded	-	-	fills a local list of the steps that a repeated plan must own; the caller compares and drops it	8	9d7ec6ad7ac2dac0
 vb_runtime/runtime/recovery_collect_binding.rs	excluded	-	-	a cursor over the journal that lives in one call and refuses a page that does not fit; it changes no run	3	39b69425bb137107
 velvet_ballistics/replay/pristine_resume.rs::retain_resume_failure	excluded	-	-	joins error texts of one command	1	d961e95a582cc323
 velvet_ballistics/run_compiled_runtime/secret_presence	excluded	-	-	remembers the names of the secrets that the host offers; no run, journal or ticket holds them and f1_secret_* tests cover it	4	05066debe80af943
-vb_runtime/recovery/full/action_failure_routing/handled.rs::mark_handled_failures	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	02245c4b7552cc75
-vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::commit_handled_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	928b3c68c5b2c189
-vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::drive_handler	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	698e065473967976
-vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::await_failed_action	unmeasured	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	734d301259e6b2bd
-vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::after_drive	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	dbc969d8e9fdf020
-vb_runtime/engine/types/evidence.rs::EvidenceCollector::take_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	d3d033fb432c80e9
-vb_runtime/runtime/recovery_product/attempts.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	2	38bcde861eb18c46
-vb_runtime/runtime/recovery_product/retried_run.rs	unmeasured	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	3	ae60435b25e5ad04
-vb_runtime/runtime/recovery_product/immediate_retry	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	fd37d97a92f9afbc
-vb_runtime/runtime/recovery_product/run_rows.rs	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	2	4cd4583627992f1b
-vb_storage/recovery/complete_scalar/action_retry	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	9	7b6b18be5d93c758
-vb_runtime/runtime/recovery_product/recovery_fold.rs	unmeasured	RecoveryFold	runtime::tests::scenarios::checkpoint_differential::recovery_fold_replays_tlc_paths	-	2	50f0c032f9a958b5
-vb_runtime/runtime/recovery_product/run_image.rs	unmeasured	RunImage	runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	-	2	a4d0c88f021a30bd
-vb_storage/recovery/complete_scalar/driver/events.rs	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	2	f7492962b5849c79
-vb_storage/recovery/complete_scalar/driver/image.rs	unmeasured	ReplayImage	recovery::complete_scalar::driver::image::replay_image_model::replay_image_model_replays_tlc_seeds	-	6	610d255f1874a4d7
+vb_runtime/recovery/full/action_failure_routing/handled.rs::mark_handled_failures	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	02245c4b7552cc75
+vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::commit_handled_failure	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	928b3c68c5b2c189
+vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::drive_handler	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	698e065473967976
+vb_runtime/shard/lifecycle/chunk_001/handled_failure.rs::Shard::await_failed_action	bound	HandlerEntry	shard::lifecycle::tests::handler_entry_model::handler_entry_replays_every_tlc_row	-	1	734d301259e6b2bd
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::after_drive	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	dbc969d8e9fdf020
+vb_runtime/engine/types/evidence.rs::EvidenceCollector::take_failure	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	d3d033fb432c80e9
+vb_runtime/runtime/recovery_product/attempts.rs	bound	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	2	38bcde861eb18c46
+vb_runtime/runtime/recovery_product/retried_run.rs	bound	RetryAttemptRecovery	every_modelled_history_recovers_the_state_the_live_run_held	-	3	ae60435b25e5ad04
+vb_runtime/runtime/recovery_product/immediate_retry	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	fd37d97a92f9afbc
+vb_runtime/runtime/recovery_product/run_rows.rs	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	2	4cd4583627992f1b
+vb_storage/recovery/complete_scalar/action_retry	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	9	7b6b18be5d93c758
+vb_runtime/runtime/recovery_product/recovery_fold.rs	bound	RecoveryFold	runtime::tests::scenarios::checkpoint_differential::recovery_fold_replays_tlc_paths	-	2	50f0c032f9a958b5
+vb_runtime/runtime/recovery_product/run_image.rs	bound	RunImage	runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	-	2	a4d0c88f021a30bd
+vb_storage/recovery/complete_scalar/driver/events.rs	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	2	f7492962b5849c79
+vb_storage/recovery/complete_scalar/driver/image.rs	bound	ReplayImage	recovery::complete_scalar::driver::image::replay_image_model::replay_image_model_replays_tlc_seeds	-	6	610d255f1874a4d7
 vb_core/replay/choose/mod.rs::replay_choose_expr	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	0e470db967a04ef5
 vb_core/replay/choose/mod.rs::replay_choose_slot	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	ae1a7866bf9e9d7e
 vb_core/replay/mod.rs::ReplayEngine < 'a >::replay_frame_at_boundary_with_inputs	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	b705f1fa9b7e4ab4
@@ -913,44 +913,44 @@ vb_runtime/shard/impl_parts/chunk_001/inspect_evidence_helpers.rs::Shard::prepar
 vb_runtime/trace.rs::TraceRing::drain	excluded	-	-	Public observer convenience over drain_into, exercised by trace tests and kani_trace_ring; consumes no run state	1	36446158d316175e
 vb_runtime/trace.rs::TraceRing::drain_for_run	excluded	-	-	Pops and re-queues observability trace events for one run (called by drain_trace_for_run); the trace ring is not run, journal, timer, ticket, quota or queue state.	1	cfb5a9864aa29da0
 vb_storage/snapshots.rs::FjallJournal::put_snapshot	bound	JournalSnapshot	journal::tests::journal_snapshot::journal_snapshot_replays_tlc_edges	-	1	14ba7cbd10f006db
-vb_runtime/queries.rs::OutcomeTable::record	unmeasured	QueryWindow	replay_query_windows	-	1	1ca8c8b77d601930
-vb_runtime/queries/set_aside.rs::SetAsideStore::record	unmeasured	QueryWindow	replay_query_windows	-	1	962afdf3546ad276
-vb_runtime/queries/set_aside.rs::SetAsideStore::register_waiting	unmeasured	QueryWindow	replay_query_windows	-	1	71550daac809790f
-vb_runtime/queries/set_aside.rs::SetAsideStore::remove	unmeasured	QueryWindow	replay_query_windows	-	1	33ad1a0642c870d9
-vb_runtime/runtime/checkpoint_startup.rs::Runtime::recover_stored_product_with_checkpoint	unmeasured	RunCheckpoint	runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match_tlc	-	1	7b97a04609084e4b
-vb_runtime/runtime/checkpoint_startup.rs::Runtime::select_checkpoint	unmeasured	RunCheckpoint	runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match_tlc	-	1	4722ddeb67438e80
-velvet_ballistics/compile.rs::atomic_write	unmeasured	CompilePublication	compile::publication_tests::retry_after_every_compile_publication_cut	-	1	4a5b0738f91fe672
-velvet_ballistics/ipc_serve.rs::finish_signal_shutdown	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	4546d8cd04ab96ad
-velvet_ballistics/ipc_serve/reporter.rs::IpcReporter::client_error	unmeasured	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	1	6fd446558f280d50
-velvet_ballistics/ipc_serve/reporter.rs::IpcReporter::dropped_command	unmeasured	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	1	46b4fd4b80f3481e
-vb_runtime/runtime/checkpoint_startup.rs::Runtime::install_stored_product	unmeasured	CheckpointCleanup	runtime::checkpoint_cleanup_tests::checkpoint_cleanup_replays_tlc_endings	-	1	bdb3bc101d59fa23
-vb_runtime/runtime/checkpoint_startup.rs::Runtime::recover_stored_run_with_checkpoint	unmeasured	CheckpointCleanup	runtime::checkpoint_cleanup_tests::checkpoint_cleanup_replays_tlc_endings	-	1	49159cdbaf2b7e0e
-velvet_ballistics/ipc_serve/checkpoint_stats.rs::CheckpointStats::record	unmeasured	CheckpointStats	ipc_serve::checkpoint_stats::checkpoint_stats_replay::all_checkpoint_stats_prefixes	-	1	39661a579e7bebc7
-velvet_ballistics/ipc_serve/checkpoint_stats.rs::CheckpointStats::take_lines	unmeasured	CheckpointStats	ipc_serve::checkpoint_stats::checkpoint_stats_replay::all_checkpoint_stats_prefixes	-	1	12385129d2f84e11
-velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::recover	unmeasured	CheckpointServer	ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting	-	1	97997de9334bbe57
-velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::take_lines	unmeasured	CheckpointServer	ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting	-	1	b42e9e46a12bf5f6
-vb_runtime/runtime/checkpoint_worker.rs	unmeasured	RollingCheckpointWorker	runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns	-	9	a54a5409bcef3a08
-vb_runtime/runtime/checkpoint_worker/progress.rs	unmeasured	RollingCheckpointWorker	runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns	-	3	ecf21f06d4919504
-velvet_ballistics/ipc_serve.rs::drain_after_failure	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	70d15f614627870a
-velvet_ballistics/ipc_serve.rs::shutdown_on_signal	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	124c1aa597f04c77
-vb_runtime/queries/outcome.rs::record	unmeasured	QueryWindow	replay_query_windows	-	1	ff81b4ba5298f1c5
-vb_storage/recovery/types/replay/resolution.rs::record	unmeasured	InvocationReplay	invocations::nested_and_legacy_invocation_replay	-	1	70b1c4767e247a84
-velvet_ballistics/ipc_serve/diagnostics.rs	unmeasured	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	4	2c8d5b75df2b29b7
-velvet_ballistics/ipc_serve.rs::drain_service	unmeasured	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	bb4ed82fac168118
-vb_core/replay/mod.rs::record_together_progress	unmeasured	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6da2bdceadff2d4a
-velvet_ballistics/replay/pristine_resume/cleanup.rs::shutdown	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	711356dbcbd345e1
-velvet_ballistics/replay/pristine_resume/cleanup.rs::close_journal	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	853821bacf6ac7bb
-velvet_ballistics/ipc_serve/launch.rs::Session::poll	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	bfbbea68e971908b
-velvet_ballistics/ipc_serve/launch.rs::Session::resume_waiting	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	974d989fba371f4b
-velvet_ballistics/ipc_serve/launch.rs::maintain	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	d17d78ca2b3fd54a
-velvet_ballistics/ipc_serve/launch.rs::recover	unmeasured	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	e80a4e11b3be4790
-velvet_ballistics/replay/pristine_resume.rs::install_secrets	unmeasured	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	394a7294906ad00e
-vb_runtime/trace.rs::TraceRing::restore_pending	unmeasured	TracePending	trace::pending_model::replay_trace_pending	-	1	058e8a46a2ab8067
-vb_storage/recovery/complete_scalar/action_wait/failure_route.rs::route_action_failure	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a492c73efa61f7bb
-vb_runtime/runtime/recovery_product.rs::Runtime::prepare_timer_replay	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	d67419c13fcd8a35
-vb_runtime/shard/run_failure/planning.rs::fail_step	unmeasured	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	50b15858914f061c
-vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::commit_retryable_action_failure	unmeasured	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	aa949473fc66fa7a
-vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_recovered_continuation	unmeasured	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	04a9a86e654c136a
-vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::finish_stopped_run	unmeasured	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	beaf6bb33a297189
-vb_runtime/shard/lifecycle/chunk_005.rs::Shard::finish_awaiting_schedule	unmeasured	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	4102901fc93f5a34
-vb_runtime/shard/lifecycle/chunk_005_drive_apply.rs::Shard::apply_drive_action	unmeasured	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	f06095508081de15
+vb_runtime/queries.rs::OutcomeTable::record	bound	QueryWindow	replay_query_windows	-	1	1ca8c8b77d601930
+vb_runtime/queries/set_aside.rs::SetAsideStore::record	bound	QueryWindow	replay_query_windows	-	1	962afdf3546ad276
+vb_runtime/queries/set_aside.rs::SetAsideStore::register_waiting	bound	QueryWindow	replay_query_windows	-	1	71550daac809790f
+vb_runtime/queries/set_aside.rs::SetAsideStore::remove	bound	QueryWindow	replay_query_windows	-	1	33ad1a0642c870d9
+vb_runtime/runtime/checkpoint_startup.rs::Runtime::recover_stored_product_with_checkpoint	bound	RunCheckpoint	runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match_tlc	-	1	7b97a04609084e4b
+vb_runtime/runtime/checkpoint_startup.rs::Runtime::select_checkpoint	bound	RunCheckpoint	runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match_tlc	-	1	4722ddeb67438e80
+velvet_ballistics/compile.rs::atomic_write	bound	CompilePublication	compile::publication_tests::retry_after_every_compile_publication_cut	-	1	4a5b0738f91fe672
+velvet_ballistics/ipc_serve.rs::finish_signal_shutdown	bound	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	4546d8cd04ab96ad
+velvet_ballistics/ipc_serve/reporter.rs::IpcReporter::client_error	bound	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	1	6fd446558f280d50
+velvet_ballistics/ipc_serve/reporter.rs::IpcReporter::dropped_command	bound	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	1	46b4fd4b80f3481e
+vb_runtime/runtime/checkpoint_startup.rs::Runtime::install_stored_product	bound	CheckpointCleanup	runtime::checkpoint_cleanup_tests::checkpoint_cleanup_replays_tlc_endings	-	1	bdb3bc101d59fa23
+vb_runtime/runtime/checkpoint_startup.rs::Runtime::recover_stored_run_with_checkpoint	bound	CheckpointCleanup	runtime::checkpoint_cleanup_tests::checkpoint_cleanup_replays_tlc_endings	-	1	49159cdbaf2b7e0e
+velvet_ballistics/ipc_serve/checkpoint_stats.rs::CheckpointStats::record	bound	CheckpointStats	ipc_serve::checkpoint_stats::checkpoint_stats_replay::all_checkpoint_stats_prefixes	-	1	39661a579e7bebc7
+velvet_ballistics/ipc_serve/checkpoint_stats.rs::CheckpointStats::take_lines	bound	CheckpointStats	ipc_serve::checkpoint_stats::checkpoint_stats_replay::all_checkpoint_stats_prefixes	-	1	12385129d2f84e11
+velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::recover	bound	CheckpointServer	ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting	-	1	97997de9334bbe57
+velvet_ballistics/ipc_serve/checkpoints.rs::Checkpoints::take_lines	bound	CheckpointServer	ipc_serve::tests::checkpoint_server::checkpoint_server_replays_tlc_policy_through_waiting	-	1	b42e9e46a12bf5f6
+vb_runtime/runtime/checkpoint_worker.rs	bound	RollingCheckpointWorker	runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns	-	9	a54a5409bcef3a08
+vb_runtime/runtime/checkpoint_worker/progress.rs	bound	RollingCheckpointWorker	runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns	-	3	ecf21f06d4919504
+velvet_ballistics/ipc_serve.rs::drain_after_failure	bound	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	70d15f614627870a
+velvet_ballistics/ipc_serve.rs::shutdown_on_signal	bound	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	124c1aa597f04c77
+vb_runtime/queries/outcome.rs::record	bound	QueryWindow	replay_query_windows	-	1	ff81b4ba5298f1c5
+vb_storage/recovery/types/replay/resolution.rs::record	bound	InvocationReplay	invocations::nested_and_legacy_invocation_replay	-	1	70b1c4767e247a84
+velvet_ballistics/ipc_serve/diagnostics.rs	bound	IpcReporterQueue	ipc_serve::reporter::diagnostics_replay::replay_ipc_reporter_queue	-	4	2c8d5b75df2b29b7
+velvet_ballistics/ipc_serve.rs::drain_service	bound	ServerExit	ipc_serve::ipc_restart_tests::shutdown_drain::server_exit::server_exit_tlc_replays_real_drain	-	1	bb4ed82fac168118
+vb_core/replay/mod.rs::record_together_progress	bound	ReplayHistory	replay::tests::history::history_replays_tlc_edges	-	1	6da2bdceadff2d4a
+velvet_ballistics/replay/pristine_resume/cleanup.rs::shutdown	bound	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	711356dbcbd345e1
+velvet_ballistics/replay/pristine_resume/cleanup.rs::close_journal	bound	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	853821bacf6ac7bb
+velvet_ballistics/ipc_serve/launch.rs::Session::poll	bound	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	bfbbea68e971908b
+velvet_ballistics/ipc_serve/launch.rs::Session::resume_waiting	bound	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	974d989fba371f4b
+velvet_ballistics/ipc_serve/launch.rs::maintain	bound	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	d17d78ca2b3fd54a
+velvet_ballistics/ipc_serve/launch.rs::recover	bound	IpcLaunch	ipc_serve::launch::tests::launch_replays_tlc	-	1	e80a4e11b3be4790
+velvet_ballistics/replay/pristine_resume.rs::install_secrets	bound	PristineResume	replay::pristine_resume::model::pristine_resume_replays_tlc_edges	-	1	394a7294906ad00e
+vb_runtime/trace.rs::TraceRing::restore_pending	bound	TracePending	trace::pending_model::replay_trace_pending	-	1	058e8a46a2ab8067
+vb_storage/recovery/complete_scalar/action_wait/failure_route.rs::route_action_failure	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	a492c73efa61f7bb
+vb_runtime/runtime/recovery_product.rs::Runtime::prepare_timer_replay	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	d67419c13fcd8a35
+vb_runtime/shard/run_failure/planning.rs::fail_step	bound	TerminalCommit	shard::lifecycle::tests::terminal_commit_model::terminal_commit_replays_tlc_commits	-	1	50b15858914f061c
+vb_runtime/shard/lifecycle/chunk_001/completion.rs::Shard::commit_retryable_action_failure	bound	DelayedRetry	runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	-	1	aa949473fc66fa7a
+vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_recovered_continuation	bound	RecoveryCuts	recovery_cuts_replay_every_tlc_path	-	1	04a9a86e654c136a
+vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::finish_stopped_run	bound	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	beaf6bb33a297189
+vb_runtime/shard/lifecycle/chunk_005.rs::Shard::finish_awaiting_schedule	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	4102901fc93f5a34
+vb_runtime/shard/lifecycle/chunk_005_drive_apply.rs::Shard::apply_drive_action	bound	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	f06095508081de15
