@@ -222,7 +222,7 @@ pub fn event_to_lifecycle(event: &JournalEvent) -> LifecycleState {
         JournalEvent::RunFailedEvent { .. } => LifecycleState::Failed,
         JournalEvent::RunResumed { .. } => LifecycleState::Active,
         JournalEvent::RunRetried { .. } => LifecycleState::Active,
-        JournalEvent::RunAnswered { .. } => LifecycleState::Completed,
+        JournalEvent::RunAnswered { .. } => LifecycleState::Active,
         JournalEvent::AskTimedOutEvent { .. } => LifecycleState::Active,
         JournalEvent::PolicyDecisionEvent { .. } => LifecycleState::Active,
         JournalEvent::GateDecisionEvent { .. } => LifecycleState::Active,

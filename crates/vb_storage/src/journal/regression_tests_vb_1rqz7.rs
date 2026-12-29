@@ -122,7 +122,7 @@ fn run_failed_event_maps_to_failed() {
 }
 
 #[test]
-fn run_answered_maps_to_completed() {
+fn run_answered_maps_to_active() {
     let event = JournalEvent::RunAnswered {
         run: run(),
         seq: EventSeq::new(9),
@@ -130,7 +130,7 @@ fn run_answered_maps_to_completed() {
         answer: ConstValue::I64(42),
         timestamp: vb_core::UtcTimestamp::UNIX_EPOCH,
     };
-    assert_eq!(event_to_lifecycle(&event), LifecycleState::Completed);
+    assert_eq!(event_to_lifecycle(&event), LifecycleState::Active);
 }
 
 #[test]
