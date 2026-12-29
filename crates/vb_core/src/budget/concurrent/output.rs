@@ -58,7 +58,6 @@ fn apply_metrics(b: &mut WholeWorkflowBudget, m: &Metrics) -> Result<(), BudgetT
     b.max_repeat_attempts = m.repeat;
     b.max_nesting_depth = m.depth;
     b.max_parallel_in_flight = m.parallel;
-    b.max_trace_events = m.steps;
     Ok(())
 }
 
@@ -82,6 +81,7 @@ fn apply_derived(
     let d = derive_budget_dimensions(m.steps, narrow(m.actions)?, c)?;
     b.max_incident_emissions = d.max_incident_emissions;
     b.max_transitions = d.max_transitions;
+    b.max_trace_events = d.max_transitions;
     b.max_journal_bytes_total = d.max_journal_bytes_total;
     b.max_value_store_entries = d.max_value_store_entries;
     b.max_cost_units = d.max_cost_units;

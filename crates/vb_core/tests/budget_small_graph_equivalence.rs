@@ -207,7 +207,7 @@ fn maximum_resource_derived_arithmetic_matches_general_without_wrapping() {
             budget.max_cost_units,
         )
     });
-    assert_eq!(expected, Ok((131_072, 8_589_934_590, 131_072, 131_072)));
+    assert_eq!(expected, Ok((131_072, 562_949_953_290_240, 131_072, 131_072)));
 }
 
 proptest! {

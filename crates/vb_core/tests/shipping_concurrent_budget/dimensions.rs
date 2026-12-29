@@ -19,7 +19,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
     max_result_bytes: 262144,
     max_total_slots_written: 1024,
     max_timer_entries: 0,
-    max_trace_events: 9,
+    max_trace_events: 36,
     max_journal_batch_bytes: 1048576,
     max_queue_depth: 1024,
     max_ipc_payload_bytes: 1048576,
@@ -29,7 +29,7 @@ const EXPECTED: WholeWorkflowBudget = WholeWorkflowBudget {
     max_signal_subscriptions: 0,
     max_incident_emissions: 9,
     max_transitions: 36,
-    max_journal_bytes_total: 9437184,
+    max_journal_bytes_total: 37748736,
     max_value_store_entries: 66568,
     max_cost_units: 12,
 };
