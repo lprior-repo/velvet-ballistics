@@ -42,3 +42,7 @@ pub(crate) const fn successor(seq: u64) -> Option<u64> {
 pub(crate) const fn one_number(key: u64, envelope: u64, event: u64) -> bool {
     key == envelope && key == event
 }
+
+#[cfg(test)]
+#[path = "sequence_order_tests.rs"]
+mod sequence_order_tests;
