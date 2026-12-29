@@ -33,6 +33,10 @@ fn make_contract(
     })
 }
 
+fn contract_finish(step: StepIdx, result: SlotIdx) -> vb_core::workflow::CompiledNode {
+    vb_core::workflow::node(step, CompiledNodeKind::Finish { result }, None, None)
+}
+
 fn do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std::error::Error>> {
     let node = vb_core::workflow::node(
         StepIdx::ZERO,
@@ -41,14 +45,14 @@ fn do_workflow(action_id: u16) -> Result<CompiledWorkflow, Box<dyn std::error::E
             input: SlotIdx::ZERO,
         },
         Some(SlotIdx::ZERO),
-        None,
+        Some(StepIdx::new(1)),
     );
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("test-do"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, contract_finish(StepIdx::new(1), SlotIdx::ZERO)]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
@@ -349,14 +353,18 @@ fn validate_contracts_accepts_reused_action_ids() -> proptest::test_runner::Test
             input: SlotIdx::new(1),
         },
         Some(SlotIdx::new(1)),
-        None,
+        Some(StepIdx::new(2)),
     );
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("reused"),
         digest: WorkflowDigest::from_bytes([3; 32]),
-        nodes: Box::from([node1, node2]),
+        nodes: Box::from([
+            node1,
+            node2,
+            contract_finish(StepIdx::new(2), SlotIdx::new(1)),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
@@ -450,14 +458,18 @@ fn validate_contracts_accepts_multiple_distinct_action_ids() -> proptest::test_r
             input: SlotIdx::new(1),
         },
         Some(SlotIdx::new(1)),
-        None,
+        Some(StepIdx::new(2)),
     );
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("multi-action"),
         digest: WorkflowDigest::from_bytes([4; 32]),
-        nodes: Box::from([node1, node2]),
+        nodes: Box::from([
+            node1,
+            node2,
+            contract_finish(StepIdx::new(2), SlotIdx::new(1)),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),

@@ -15,7 +15,7 @@ fn retry_policy_after_action_rejects_non_i64_policy_slot() -> proptest::test_run
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        None,
+        Some(SlotIdx::new(2)),
         Some(StepIdx::new(2)),
     );
     let retry_check = vb_core::workflow::node(
@@ -45,7 +45,7 @@ fn retry_policy_after_action_rejects_non_i64_policy_slot() -> proptest::test_run
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([ConstValue::I64(1)]),
-        slot_count: 2,
+        slot_count: 3,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -122,7 +122,7 @@ fn retry_policy_after_action_rejects_negative_max_attempts() -> proptest::test_r
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        None,
+        Some(SlotIdx::new(2)),
         Some(StepIdx::new(2)),
     );
     let retry_check = vb_core::workflow::node(
@@ -152,7 +152,7 @@ fn retry_policy_after_action_rejects_negative_max_attempts() -> proptest::test_r
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([ConstValue::I64(-1)]),
-        slot_count: 2,
+        slot_count: 3,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -205,7 +205,7 @@ fn retry_policy_after_action_rejects_zero_max_attempts() -> proptest::test_runne
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        None,
+        Some(SlotIdx::new(2)),
         Some(StepIdx::new(2)),
     );
     let retry_check = vb_core::workflow::node(
@@ -235,7 +235,7 @@ fn retry_policy_after_action_rejects_zero_max_attempts() -> proptest::test_runne
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([ConstValue::I64(0)]),
-        slot_count: 2,
+        slot_count: 3,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -343,7 +343,7 @@ fn error_handler_with_slot_workflow()
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
-        None,
+        Some(SlotIdx::new(2)),
         Some(StepIdx::new(3)),
     );
     let handler = vb_core::workflow::node(
@@ -371,7 +371,7 @@ fn error_handler_with_slot_workflow()
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([ConstValue::Bool(false)]),
-        slot_count: 2,
+        slot_count: 3,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -461,6 +461,7 @@ fn retry_metadata_exists_for_terminal_node_returns_false() -> proptest::test_run
         ));
     };
     proptest::prop_assert_eq!(retry_metadata_exists(&state, StepIdx::ZERO), false);
+    proptest::prop_assert_eq!(retry_metadata_exists(&state, StepIdx::new(1)), false);
     Ok(())
 }
 

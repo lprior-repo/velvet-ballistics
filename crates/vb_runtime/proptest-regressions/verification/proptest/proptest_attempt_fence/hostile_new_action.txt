@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d26940cbe8fddcfb4c2fd8ba357955115aa233e2851d3ebc4a7a3d43b5477685 # shrinks to ticket = ActionTicket { run: RunId(0), step: StepIdx(0), seq: SeqNo(0), action: ActionId(0), run_attempt: 0, attempt: 0, idempotency_key: 0, capacity: 0, fencing_token: 0 }, current = 0

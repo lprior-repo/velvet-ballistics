@@ -285,6 +285,14 @@ fn validate_action_completion_rejects_when_node_is_not_do() -> proptest::test_ru
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(2)),
+    );
+    let finish = vb_core::workflow::node(
+        StepIdx::new(2),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(1),
+        },
         None,
         None,
     );
@@ -293,11 +301,11 @@ fn validate_action_completion_rejects_when_node_is_not_do() -> proptest::test_ru
         source_metadata: None,
         name: Box::from("label_first"),
         digest: WorkflowDigest::from_bytes([0xBB; 32]),
-        nodes: Box::from([label_node, action_node]),
+        nodes: Box::from([label_node, action_node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 1,
+        slot_count: 2,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -553,9 +561,7 @@ fn record_retry_attempt_returns_true_on_last_retry_below_max()
 mod proptest_tests {
     use proptest::prelude::*;
     use vb_core::action::ActionTicket;
-    use vb_core::ids::WorkflowDigest;
     use vb_core::ids::{ActionId, RunId, SeqNo, StepIdx};
-    use vb_core::workflow::{CompiledNodeKind, ResourceContract, WorkflowParts};
 
     use crate::RuntimeError;
 
@@ -565,36 +571,9 @@ mod proptest_tests {
     fn make_simple_state(
         attempt_val: u16,
     ) -> Result<RunState, proptest::test_runner::TestCaseError> {
-        let node = vb_core::workflow::node(
-            StepIdx::ZERO,
-            CompiledNodeKind::Do {
-                action: ActionId::new(0),
-                input: vb_core::ids::SlotIdx::new(0),
-            },
-            None,
-            None,
-        );
-        let parts = WorkflowParts {
-            semantic_source_identity: None,
-            source_metadata: None,
-            name: Box::from("proptest"),
-            digest: WorkflowDigest::from_bytes([0xEE; 32]),
-            nodes: Box::from([node]),
-            expressions: Box::from([]),
-            accessors: Box::from([]),
-            constants: Box::from([]),
-            slot_count: 1,
-            symbols_count: 0,
-            entry: StepIdx::ZERO,
-            step_names: Box::from([]),
-            resource_contract: ResourceContract::DEFAULT,
-            input_slots: Box::from([vb_core::CompiledInputSlot {
-                slot: vb_core::SlotIdx::new(0),
-                kind: vb_core::InputSlotKind::Any,
-                constraint: vb_core::CompiledInputConstraint::required(),
-            }]),
-        };
-        let wf = vb_core::workflow::CompiledWorkflow::try_from_parts(parts)?;
+        let wf = super::suspended_workflow()?.ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("missing action completion workflow")
+        })?;
         let mut state = make_run_state(wf, RunId::new(1)).ok_or_else(|| {
             proptest::test_runner::TestCaseError::fail("missing action completion run")
         })?;

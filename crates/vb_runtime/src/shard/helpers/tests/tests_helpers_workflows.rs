@@ -20,6 +20,14 @@ fn suspended_workflow()
             action: ActionId::new(0),
             input: SlotIdx::new(0),
         },
+        Some(SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let finish = vb_core::workflow::node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: SlotIdx::new(1),
+        },
         None,
         None,
     );
@@ -28,11 +36,11 @@ fn suspended_workflow()
         source_metadata: None,
         name: Box::from("suspended"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 1,
+        slot_count: 2,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),

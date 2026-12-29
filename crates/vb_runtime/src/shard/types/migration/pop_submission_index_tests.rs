@@ -13,15 +13,25 @@ mod pop_submission_index_tests {
             source_metadata: None,
             name: Box::from("queue_submission_custody"),
             digest: WorkflowDigest::from_bytes([97; 32]),
-            nodes: Box::from([vb_core::workflow::node(
-                StepIdx::ZERO,
-                CompiledNodeKind::Do {
-                    action,
-                    input: SlotIdx::ZERO,
-                },
-                Some(SlotIdx::ZERO),
-                None,
-            )]),
+            nodes: Box::from([
+                vb_core::workflow::node(
+                    StepIdx::ZERO,
+                    CompiledNodeKind::Do {
+                        action,
+                        input: SlotIdx::ZERO,
+                    },
+                    Some(SlotIdx::ZERO),
+                    Some(StepIdx::new(1)),
+                ),
+                vb_core::workflow::node(
+                    StepIdx::new(1),
+                    CompiledNodeKind::Finish {
+                        result: SlotIdx::ZERO,
+                    },
+                    None,
+                    None,
+                ),
+            ]),
             expressions: Box::from([]),
             accessors: Box::from([]),
             constants: Box::from([]),

@@ -2,40 +2,6 @@ use vb_core::action::{ActionContract, Idempotency, RetrySafety, SideEffect};
 
 use crate::shard::lifecycle::MAX_ACTION_OUTPUT_BYTES;
 
-fn single_do_workflow() -> Result<CompiledWorkflow, String> {
-    let node = vb_core::workflow::node(
-        StepIdx::ZERO,
-        CompiledNodeKind::Do {
-            action: ActionId::new(0),
-            input: SlotIdx::ZERO,
-        },
-        Some(SlotIdx::ZERO),
-        None,
-    );
-    let parts = WorkflowParts {
-        semantic_source_identity: None,
-        source_metadata: None,
-        name: Box::from("action_output_policy"),
-        digest: WorkflowDigest::from_bytes([0xA0; 32]),
-        nodes: Box::from([node]),
-        expressions: Box::from([]),
-        accessors: Box::from([]),
-        constants: Box::from([]),
-        slot_count: 1,
-        symbols_count: 0,
-        entry: StepIdx::ZERO,
-        step_names: Box::from([]),
-        resource_contract: ResourceContract::DEFAULT,
-        input_slots: Box::from([vb_core::CompiledInputSlot {
-            slot: vb_core::SlotIdx::new(0),
-            kind: vb_core::InputSlotKind::Any,
-            constraint: vb_core::CompiledInputConstraint::required(),
-        }]),
-    };
-    CompiledWorkflow::try_from_parts(parts)
-        .map_err(|error| format!("action output policy fixture must compile: {error:?}"))
-}
-
 fn do_then_finish_workflow() -> Result<CompiledWorkflow, String> {
     let do_node = vb_core::workflow::node(
         StepIdx::ZERO,
@@ -104,7 +70,7 @@ fn encoded_byte_len(value: &SlotValue) -> Result<u32, proptest::test_runner::Tes
 #[test]
 fn test_action_output_oversize_rejected() -> proptest::test_runner::TestCaseResult {
     let mut shard = Shard::new(small_config())?;
-    let wf = single_do_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let wf = do_then_finish_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(60_001);
     let contract = test_action_contract(1)?;
     let contracts: Box<[ActionContract]> = Box::from([contract]);
@@ -134,23 +100,9 @@ fn test_action_output_oversize_rejected() -> proptest::test_runner::TestCaseResu
         taint: Taint::Clean,
         encoded_len: declared_len,
     };
-    let ticket = ActionTicket {
-        run,
-        step: StepIdx::ZERO,
-        seq: vb_core::ids::SeqNo::ZERO,
-        action: ActionId::new(0),
-        run_attempt: 1,
-        attempt: 1,
-        idempotency_key: vb_core::action::compute_step_action_key(
-            run,
-            1,
-            StepIdx::ZERO,
-            vb_core::ids::SeqNo::ZERO,
-            ActionId::new(0),
-        ),
-        capacity: 1,
-        fencing_token: 0,
-    };
+    let ticket = shard.pending_action_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("Do must issue an action ticket")
+    })?;
     proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
@@ -161,6 +113,7 @@ fn test_action_output_oversize_rejected() -> proptest::test_runner::TestCaseResu
     })?;
     let expected = RuntimeError::ActionOutputTooLarge { size: 2, max: 1 };
     proptest::prop_assert_eq!(err, expected, "oversize must surface ActionOutputTooLarge");
+    proptest::prop_assert_eq!(shard.pending_action_get(run), Some(ticket));
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
     proptest::prop_assert_eq!(shard.active_run_count(), 1);
     Ok(())
@@ -169,7 +122,7 @@ fn test_action_output_oversize_rejected() -> proptest::test_runner::TestCaseResu
 #[test]
 fn test_action_output_taint_mismatch_rejected() -> proptest::test_runner::TestCaseResult {
     let mut shard = Shard::new(small_config())?;
-    let wf = single_do_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let wf = do_then_finish_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
     let run = RunId::new(60_002);
     let contract = test_action_contract(1024)?;
     let contracts: Box<[ActionContract]> = Box::from([contract]);
@@ -207,23 +160,9 @@ fn test_action_output_taint_mismatch_rejected() -> proptest::test_runner::TestCa
         taint: Taint::Clean,
         encoded_len: declared_len,
     };
-    let ticket = ActionTicket {
-        run,
-        step: StepIdx::ZERO,
-        seq: vb_core::ids::SeqNo::ZERO,
-        action: ActionId::new(0),
-        run_attempt: 1,
-        attempt: 1,
-        idempotency_key: vb_core::action::compute_step_action_key(
-            run,
-            1,
-            StepIdx::ZERO,
-            vb_core::ids::SeqNo::ZERO,
-            ActionId::new(0),
-        ),
-        capacity: 1,
-        fencing_token: 0,
-    };
+    let ticket = shard.pending_action_get(run).ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("Do must issue an action ticket")
+    })?;
     proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::ActionCompleted { ticket, output }),
         Ok(())
@@ -241,6 +180,7 @@ fn test_action_output_taint_mismatch_rejected() -> proptest::test_runner::TestCa
         expected,
         "taint downgrade must surface ActionTaintDowngrade"
     );
+    proptest::prop_assert_eq!(shard.pending_action_get(run), Some(ticket));
     proptest::prop_assert_eq!(shard.counters().snapshot(), counters_before);
     proptest::prop_assert_eq!(shard.active_run_count(), 1);
     Ok(())

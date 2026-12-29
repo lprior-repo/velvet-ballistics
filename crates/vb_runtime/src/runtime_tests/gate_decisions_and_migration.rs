@@ -38,31 +38,29 @@ fn runtime_submit_compiled_delegates_to_submit_direct() -> proptest::test_runner
 
 #[test]
 fn runtime_fail_action_routes_to_run_shard() -> proptest::test_runner::TestCaseResult {
-    let Some(shard_count) = NonZeroUsize::new(1) else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "test fixture unavailable",
-        ));
-    };
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
-    let ticket = ActionTicket {
-        run: vb_core::ids::RunId::new(1),
-        step: StepIdx::ZERO,
-        seq: SeqNo::ZERO,
-        action: ActionId::new(0),
-        run_attempt: 1,
-        attempt: 1,
-        idempotency_key: compute_idempotency_key(
-            vb_core::ids::RunId::new(1),
-            1,
-            SeqNo::ZERO,
-            ActionId::new(0),
-        ),
-        capacity: 1,
-        fencing_token: 0,
-    };
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(
+        NonZeroUsize::new(2).ok_or_else(|| proptest::test_runner::TestCaseError::fail("shards"))?,
+        runtime_config(),
+    )?;
+    let run = RunId::new(1);
+    let workflow = suspended_workflow().ok_or_else(|| {
+        proptest::test_runner::TestCaseError::fail("suspended workflow must compile")
+    })?;
+    submit_suspended(&runtime, run, workflow)?;
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    let ticket = runtime
+        .lookup_pending_action_ticket(run, 0)
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail("Do must issue an action ticket")
+        })?;
+    proptest::prop_assert_eq!(runtime.shard_status(1)?.command_queue_depth, 0);
     let failure = ActionFailureCode::Rejected.into();
-    let result = runtime.fail_action(ticket, failure);
-    proptest::prop_assert_eq!(result, Ok(()));
+    proptest::prop_assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
+    proptest::prop_assert_eq!(runtime.shard_status(0)?.command_queue_depth, 0);
+    proptest::prop_assert_eq!(runtime.shard_status(1)?.command_queue_depth, 1);
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(runtime.lookup_pending_action_ticket(run, 0), None);
+    proptest::prop_assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     Ok(())
 }
 

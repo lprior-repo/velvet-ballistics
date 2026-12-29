@@ -174,6 +174,8 @@ fn vb1u88_cancel_removes_run_and_releases_frame() -> proptest::test_runner::Test
             "test fixture unavailable",
         ));
     };
+    let shape = (workflow.node_count(), workflow.slot_count());
+    proptest::prop_assert_eq!(shape, (2, 1));
     let run = super::RunId::new(1003);
     proptest::prop_assert_eq!(
         shard.enqueue(ShardCommand::SubmitWithInputsAndContracts {
@@ -187,7 +189,7 @@ fn vb1u88_cancel_removes_run_and_releases_frame() -> proptest::test_runner::Test
     );
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(
-        shard.frame_pools.get(&(1, 1)).map(|p| p.available()),
+        shard.frame_pools.get(&shape).map(|p| p.available()),
         Some(3)
     );
     proptest::prop_assert_eq!(
@@ -197,7 +199,7 @@ fn vb1u88_cancel_removes_run_and_releases_frame() -> proptest::test_runner::Test
     proptest::prop_assert_eq!(shard.tick(), Ok(true));
     proptest::prop_assert_eq!(shard.run_state_get(run), None);
     proptest::prop_assert_eq!(
-        shard.frame_pools.get(&(1, 1)).map(|p| p.available()),
+        shard.frame_pools.get(&shape).map(|p| p.available()),
         Some(4)
     );
     proptest::prop_assert_eq!(shard.counters().snapshot().runs_failed, 1);

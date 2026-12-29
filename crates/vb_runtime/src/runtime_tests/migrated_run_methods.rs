@@ -526,14 +526,14 @@ fn runtime_step_only_completion_for_unknown_run_refuses_before_enqueue()
 }
 
 #[test]
-fn runtime_fail_action_for_never_submitted_run_returns_ok_enqueue()
+fn runtime_fail_action_for_never_submitted_run_rejects_before_enqueue()
 -> proptest::test_runner::TestCaseResult {
     let Some(shard_count) = NonZeroUsize::new(1) else {
         return Err(proptest::test_runner::TestCaseError::fail(
             "test fixture unavailable",
         ));
     };
-    let runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(shard_count, runtime_config())?;
     let ticket = ActionTicket {
         run: vb_core::ids::RunId::new(998),
         step: StepIdx::ZERO,
@@ -541,9 +541,10 @@ fn runtime_fail_action_for_never_submitted_run_returns_ok_enqueue()
         action: ActionId::new(0),
         run_attempt: 1,
         attempt: 1,
-        idempotency_key: compute_idempotency_key(
+        idempotency_key: vb_core::action::compute_step_action_key(
             vb_core::ids::RunId::new(998),
             1,
+            StepIdx::ZERO,
             SeqNo::ZERO,
             ActionId::new(0),
         ),
@@ -551,7 +552,14 @@ fn runtime_fail_action_for_never_submitted_run_returns_ok_enqueue()
         fencing_token: 0,
     };
     let failure = ActionFailureCode::Rejected.into();
-    proptest::prop_assert_eq!(runtime.fail_action(ticket, failure), Ok(()));
+    let before = runtime.counters_snapshot();
+    proptest::prop_assert_eq!(
+        runtime.fail_action(ticket, failure),
+        Err(RuntimeError::RunNotFound)
+    );
+    proptest::prop_assert_eq!(runtime.shard_status(0)?.command_queue_depth, 0);
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(runtime.counters_snapshot(), before);
     Ok(())
 }
 
