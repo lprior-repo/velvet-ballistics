@@ -31,7 +31,15 @@ mod proptest_reentry {
             source_metadata: None,
             name: Box::from("proptest_reduce"),
             digest: vb_core::ids::WorkflowDigest::from_bytes([9; 32]),
-            nodes: vec![node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::ZERO,
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(0),
+                },
+                None,
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: vec![ConstValue::I64(cv)].into_boxed_slice(),
@@ -40,7 +48,11 @@ mod proptest_reentry {
             entry: StepIdx::ZERO,
             step_names: Box::from([]),
             resource_contract: ResourceContract::DEFAULT,
-            input_slots: Box::from([]),
+            input_slots: Box::from([vb_core::CompiledInputSlot {
+                slot: SlotIdx::new(0),
+                kind: vb_core::InputSlotKind::Any,
+                constraint: vb_core::CompiledInputConstraint::required(),
+            }]),
         };
         Ok(CompiledWorkflow::try_from_parts(parts)?)
     }
