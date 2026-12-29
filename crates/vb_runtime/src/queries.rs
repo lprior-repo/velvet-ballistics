@@ -164,8 +164,8 @@ mod query_regressions {
     use super::*;
 
     #[test]
-    fn completing_a_ticket_does_not_evict_an_unrelated_ticket()
-    -> Result<(), std::num::TryFromIntError> {
+    fn completing_a_ticket_does_not_evict_an_unrelated_ticket() -> crate::test_assertions::TestResult
+    {
         let mut table = OutcomeTable::new();
         let key = |ticket| OutcomeKey {
             run: RunId::new(7),
@@ -175,11 +175,11 @@ mod query_regressions {
             table.record(key(ticket), CommandOutcome::Queued);
         }
         table.record(key(1), CommandOutcome::Applied);
-        assert_eq!(table.lookup(key(0)), CommandOutcome::Queued);
-        assert_eq!(table.lookup(key(1)), CommandOutcome::Applied);
+        check_assert_eq!(table.lookup(key(0)), CommandOutcome::Queued);
+        check_assert_eq!(table.lookup(key(1)), CommandOutcome::Applied);
         table.record(key(u64::MAX), CommandOutcome::Queued);
-        assert_eq!(table.lookup(key(0)), CommandOutcome::Unknown);
-        assert_eq!(table.len(), OUTCOME_TABLE_LIMIT);
+        check_assert_eq!(table.lookup(key(0)), CommandOutcome::Unknown);
+        check_assert_eq!(table.len(), OUTCOME_TABLE_LIMIT);
         Ok(())
     }
 
