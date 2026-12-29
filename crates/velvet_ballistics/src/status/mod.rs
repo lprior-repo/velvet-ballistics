@@ -22,6 +22,11 @@ pub struct ReplayExplainEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunReplayTimeline {
     pub run_id: RunId,
+    /// Current attempt state, including lifecycle events covered by the snapshot.
+    pub lifecycle: vb_core::workflow::LifecycleState,
+    /// Highest durable snapshot sequence, not the first replayed row.
+    pub snapshot_seq: Option<u64>,
+    /// Current attempt journal tail strictly after the snapshot.
     pub entries: Vec<ReplayExplainEntry>,
 }
 
