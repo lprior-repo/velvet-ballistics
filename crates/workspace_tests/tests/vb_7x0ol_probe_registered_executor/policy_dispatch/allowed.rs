@@ -197,3 +197,47 @@ fn allowed_policy_permits_effect_and_records_decision() -> TestResult {
     assert_stored_decisions(&case, &expected)?;
     Ok(())
 }
+
+#[test]
+fn full_queue_defers_registered_effect_until_retry() -> TestResult {
+    let mut case = build_test_case()?;
+    let mut adapter = FjallRegister::open(&case.dir.path().join("register"), 8)?;
+    for i in 0..strict_config().command_queue_capacity {
+        let correlation = u64::try_from(i)?;
+        case.runtime
+            .inspect_run(RunId::new(correlation), correlation)?;
+    }
+    let dispatch = || vb_core::ScopedDispatch::new(&case.scoped, &case.dispatch, &[]);
+    let blocked =
+        case.runtime
+            .execute_registered_action(&mut adapter, case.run, 0, &case.grant, dispatch());
+    ensure!(matches!(
+        blocked,
+        Err(RegisteredExecutionError::Runtime(
+            vb_runtime::RuntimeError::QueueFull
+        ))
+    ))?;
+    try_assert_eq!(adapter.effect_count()?, 0)?;
+    ensure!(case.runtime.is_pending_action_ticket(case.ticket))?;
+    case.runtime.tick_all()?;
+    let metrics = case.runtime.collect_metrics();
+    let shard = metrics.shards.first().ok_or("missing shard")?;
+    try_assert_eq!(shard.command_queue_remaining, 1)?;
+    let receipt = case.runtime.execute_registered_action(
+        &mut adapter,
+        case.run,
+        0,
+        &case.grant,
+        dispatch(),
+    )?;
+    try_assert_eq!(receipt.value(), 100)?;
+    // The completion occupies the last slot behind all remaining inspections.
+    for _ in 0..strict_config().command_queue_capacity {
+        ensure!(case.runtime.is_pending_action_ticket(case.ticket))?;
+        case.runtime.tick_all()?;
+    }
+    ensure!(!case.runtime.is_pending_action_ticket(case.ticket))?;
+    try_assert_eq!(adapter.effect_count()?, 1)?;
+    assert_stored_decisions(&case, &build_expected_decision(&case)?)?;
+    Ok(())
+}
