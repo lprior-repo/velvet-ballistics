@@ -1,10 +1,11 @@
 use super::*;
+use crate::test_assertions::TestResult;
 use vb_core::{ActionId, SeqNo, StepIdx};
 
 const RUN: RunId = RunId::new(7);
 const PEER: RunId = RunId::new(8);
 
-fn failed_call(restart: bool, peer: bool) -> crate::RuntimeResult<(FencingTokens, ActionTicket)> {
+fn failed_call(restart: bool, peer: bool) -> TestResult<(FencingTokens, ActionTicket)> {
     let mut tokens = FencingTokens::new();
     let first = ActionTicket {
         run: RUN,
@@ -19,8 +20,8 @@ fn failed_call(restart: bool, peer: bool) -> crate::RuntimeResult<(FencingTokens
     };
     tokens.restore(RUN, first.fencing_token);
     tokens.count_issue(&first);
-    let saved = tokens.issued[&RUN];
-    assert_eq!((saved.tickets, saved.cost), (1, 1));
+    let saved = *tokens.issued.get(&RUN).ok_or("missing issued receipt")?;
+    check_assert_eq!((saved.tickets, saved.cost), (1, 1));
     if restart {
         tokens = FencingTokens::new();
     }
@@ -32,19 +33,19 @@ fn failed_call(restart: bool, peer: bool) -> crate::RuntimeResult<(FencingTokens
         tokens.restore_issued(RUN, saved);
     }
     tokens.remember_failed(first)?;
-    assert_eq!(tokens.issued.get(&RUN), Some(&saved));
+    check_assert_eq!(tokens.issued.get(&RUN), Some(&saved));
     Ok((tokens, first))
 }
 
-fn replay(restart: bool, peer: bool, abort: bool) -> crate::RuntimeResult<String> {
+fn replay(restart: bool, peer: bool, abort: bool) -> TestResult<String> {
     let (mut tokens, mut retry) = failed_call(restart, peer)?;
     let proposed = tokens.prepare_mint(RUN)?;
     if abort {
         // No durable append, so the candidate was never published.
-        assert_eq!(tokens.prepare_mint(RUN)?, proposed);
+        check_assert_eq!(tokens.prepare_mint(RUN)?, proposed);
     }
-    assert!(tokens.accepts(RUN, 1));
-    assert!(!tokens.accepts(RUN, proposed));
+    check_condition!(tokens.accepts(RUN, 1));
+    check_condition!(!tokens.accepts(RUN, proposed));
     retry.attempt = 2;
     retry.fencing_token = proposed;
     retry.idempotency_key = 99;
@@ -52,14 +53,14 @@ fn replay(restart: bool, peer: bool, abort: bool) -> crate::RuntimeResult<String
     retry.idempotency_key = key;
     tokens.restore(RUN, proposed);
     tokens.count_issue(&retry);
-    assert!(!tokens.accepts(RUN, 1));
-    assert!(tokens.accepts(RUN, proposed));
+    check_condition!(!tokens.accepts(RUN, 1));
+    check_condition!(tokens.accepts(RUN, proposed));
     if peer {
-        assert!(tokens.accepts(PEER, 9));
-        assert!(!tokens.accepts(PEER, proposed));
+        check_condition!(tokens.accepts(PEER, 9));
+        check_condition!(!tokens.accepts(PEER, proposed));
     }
-    let issued = tokens.issued[&RUN];
-    assert_eq!(issued.last, call(&retry));
+    let issued = *tokens.issued.get(&RUN).ok_or("missing issued receipt")?;
+    check_assert_eq!(issued.last, call(&retry));
     Ok(format!(
         "{proposed}|{key}|{}|{}",
         issued.tickets, issued.cost
@@ -67,7 +68,7 @@ fn replay(restart: bool, peer: bool, abort: bool) -> crate::RuntimeResult<String
 }
 
 #[test]
-fn failed_retry_replays_tlc_rows() -> crate::RuntimeResult<()> {
+fn failed_retry_replays_tlc_rows() -> TestResult<()> {
     let mut rows = String::new();
     for restart in [false, true] {
         for peer in [false, true] {
@@ -78,7 +79,7 @@ fn failed_retry_replays_tlc_rows() -> crate::RuntimeResult<()> {
             }
         }
     }
-    assert_eq!(
+    check_assert_eq!(
         rows,
         include_str!("../../../tests/fixtures/fencing_restore.txt")
     );
@@ -86,55 +87,56 @@ fn failed_retry_replays_tlc_rows() -> crate::RuntimeResult<()> {
 }
 
 #[test]
-fn older_restore_changes_authority_without_lowering_the_next_fence() -> crate::RuntimeResult<()> {
+fn older_restore_changes_authority_without_lowering_the_next_fence() -> TestResult<()> {
     let mut tokens = FencingTokens::new();
     tokens.restore(RUN, 10);
     tokens.restore(RUN, 0);
-    assert!(tokens.accepts(RUN, 10));
+    check_condition!(tokens.accepts(RUN, 10));
     tokens.restore(RUN, 7);
-    assert!(!tokens.accepts(RUN, 10));
-    assert!(tokens.accepts(RUN, 7));
+    check_condition!(!tokens.accepts(RUN, 10));
+    check_condition!(tokens.accepts(RUN, 7));
     tokens.remove(RUN);
     let next = tokens.prepare_mint(RUN)?;
-    assert_eq!(next, 11);
+    check_assert_eq!(next, 11);
     tokens.restore(RUN, next);
-    assert!(tokens.accepts(RUN, 11));
+    check_condition!(tokens.accepts(RUN, 11));
     Ok(())
 }
 
 #[test]
-fn exhausted_counter_survives_lower_restore_and_removal() {
+fn exhausted_counter_survives_lower_restore_and_removal() -> TestResult {
     let mut tokens = FencingTokens::new();
     tokens.restore(RUN, u64::MAX);
     tokens.restore(RUN, 1);
-    assert!(!tokens.accepts(RUN, u64::MAX));
-    assert!(tokens.accepts(RUN, 1));
+    check_condition!(!tokens.accepts(RUN, u64::MAX));
+    check_condition!(tokens.accepts(RUN, 1));
     tokens.remove(RUN);
-    assert_eq!(
+    check_assert_eq!(
         tokens.prepare_mint(RUN),
         Err(crate::RuntimeError::UnsupportedOperation {
             operation: "action_fencing_exhausted",
         })
     );
-    assert!(tokens.accepts(RUN, 0));
-    assert!(tokens.accepts(RUN, u64::MAX));
-    assert!(tokens.accepts(RUN, 1));
+    check_condition!(tokens.accepts(RUN, 0));
+    check_condition!(tokens.accepts(RUN, u64::MAX));
+    check_condition!(tokens.accepts(RUN, 1));
+    Ok(())
 }
 
 #[test]
-fn forgotten_publication_still_bounds_mint_after_stale_restore() -> crate::RuntimeResult<()> {
+fn forgotten_publication_still_bounds_mint_after_stale_restore() -> TestResult<()> {
     let mut tokens = FencingTokens::new();
     tokens.restore(RUN, 2);
     let published = tokens.prepare_mint(RUN)?;
     tokens.restore(RUN, published);
-    assert!(!tokens.accepts(RUN, 2));
+    check_condition!(!tokens.accepts(RUN, 2));
     tokens.remove(RUN);
     tokens.restore(RUN, 0);
     tokens.restore(RUN, 1);
     let next = tokens.prepare_mint(RUN)?;
-    assert_eq!(next, 4);
+    check_assert_eq!(next, 4);
     tokens.restore(RUN, next);
-    assert!(tokens.accepts(RUN, 4));
-    assert!(!tokens.accepts(RUN, published));
+    check_condition!(tokens.accepts(RUN, 4));
+    check_condition!(!tokens.accepts(RUN, published));
     Ok(())
 }

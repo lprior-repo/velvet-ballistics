@@ -45,7 +45,8 @@ fn refusal(error: Refusal) -> String {
 }
 
 fn serve(watermark: &mut CompletionWatermark, op: &str) -> Check<String> {
-    let (op, number) = op.split_at(op.len() - 1);
+    let split = op.len().checked_sub(1).ok_or("empty operation")?;
+    let (op, number) = op.split_at_checked(split).ok_or("invalid operation")?;
     let number = number.parse()?;
     let run = if op == "other" { RunId::new(2) } else { RUN };
     if op == "wait" {
@@ -55,7 +56,7 @@ fn serve(watermark: &mut CompletionWatermark, op: &str) -> Check<String> {
     }
     Ok(match watermark.complete(run, number) {
         Ok(CompletionDrain { boundary, drained }) => {
-            assert_eq!(boundary, watermark.boundary());
+            check_assert_eq!(boundary, watermark.boundary());
             let drained: String = drained.iter().map(u64::to_string).collect();
             format!("Ok:{drained}")
         }
@@ -72,10 +73,10 @@ fn completion_watermark_replays_every_tlc_edge() -> Check {
         };
         let mut watermark = load(from)?;
         let reply = serve(&mut watermark, op)?;
-        assert_eq!(format!("{from}|{op}|{reply}|{}", show(&watermark)), row);
+        check_assert_eq!(format!("{from}|{op}|{reply}|{}", show(&watermark)), row);
         rows += 1;
     }
-    assert_eq!(rows, 312);
+    check_assert_eq!(rows, 312);
     Ok(())
 }
 
@@ -97,11 +98,11 @@ fn completion_watermark_replays_retries_from_live_frontiers() -> Check {
         let successors = edges
             .map(|row| replay_live(&state, row))
             .collect::<Check<Vec<_>>>()?;
-        assert_eq!(successors.len(), 9, "{from}");
+        check_assert_eq!(successors.len(), 9, "{from}");
         todo.extend(successors);
         seen.push(state);
     }
-    assert_eq!(seen.len(), 51);
+    check_assert_eq!(seen.len(), 51);
     Ok(())
 }
 
@@ -112,12 +113,12 @@ fn replay_live(state: &CompletionWatermark, row: &str) -> Check<CompletionWaterm
     let mut next = state.clone();
     if op == "retry" {
         next = CompletionWatermark::from_boundary(RUN, state.boundary(), 2, 1);
-        assert_eq!(reply, "Ok:");
-        assert_eq!((next.pending_len(), next.waiter_len()), (0, 0));
+        check_assert_eq!(reply, "Ok:");
+        check_assert_eq!((next.pending_len(), next.waiter_len()), (0, 0));
     } else {
-        assert_eq!(serve(&mut next, op)?, reply, "{row}");
+        check_assert_eq!(serve(&mut next, op)?, reply, "{row}");
     }
-    assert_eq!(show(&next), after, "{row}");
+    check_assert_eq!(show(&next), after, "{row}");
     Ok(next)
 }
 
@@ -127,11 +128,11 @@ fn full_four_receipt_gap_releases_both_interior_waiters() -> Check {
     tracker.register_waiter(2)?;
     tracker.register_waiter(4)?;
     for seq in 2..=5 {
-        assert!(tracker.complete(RUN, seq)?.drained.is_empty());
+        check_condition!(tracker.complete(RUN, seq)?.drained.is_empty());
     }
-    assert_eq!(show(&tracker), "0:2345:24");
-    assert_eq!(&*tracker.complete(RUN, 1)?.drained, &[1, 2, 3, 4, 5]);
-    assert_eq!(show(&tracker), "5::");
+    check_assert_eq!(show(&tracker), "0:2345:24");
+    check_assert_eq!(&*tracker.complete(RUN, 1)?.drained, &[1, 2, 3, 4, 5]);
+    check_assert_eq!(show(&tracker), "5::");
     Ok(())
 }
 
@@ -158,8 +159,8 @@ fn sparse_full_queue_preserves_waiters_and_refusal_priority() -> Check {
         (RUN, 0, Refusal::InvalidSequence { seq: 0 }),
         (RUN, 4, Refusal::Duplicate { seq: 4 }),
     ] {
-        assert_eq!(tracker.complete(run, seq), Err(error));
-        assert_eq!(tracker, before);
+        check_assert_eq!(tracker.complete(run, seq), Err(error));
+        check_assert_eq!(tracker, before);
     }
     Ok(())
 }
@@ -171,17 +172,17 @@ fn wrong_run_cannot_extend_a_later_gap_drain() -> Check {
     tracker.register_waiter(3)?;
     tracker.complete(RUN, 4)?;
     let other = RunId::new(2);
-    assert_eq!(
+    check_assert_eq!(
         tracker.complete(other, 5),
         Err(Refusal::WrongRun {
             expected: RUN,
             actual: other
         })
     );
-    assert_eq!(&*tracker.complete(RUN, 1)?.drained, &[1]);
-    assert_eq!(&*tracker.complete(RUN, 2)?.drained, &[2]);
-    assert_eq!(show(&tracker), "2:4:3");
-    assert_eq!(&*tracker.complete(RUN, 3)?.drained, &[3, 4]);
-    assert_eq!(show(&tracker), "4::");
+    check_assert_eq!(&*tracker.complete(RUN, 1)?.drained, &[1]);
+    check_assert_eq!(&*tracker.complete(RUN, 2)?.drained, &[2]);
+    check_assert_eq!(show(&tracker), "2:4:3");
+    check_assert_eq!(&*tracker.complete(RUN, 3)?.drained, &[3, 4]);
+    check_assert_eq!(show(&tracker), "4::");
     Ok(())
 }
