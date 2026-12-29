@@ -520,6 +520,12 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     'None => previous,
     }' 'None => None,
     }' 'the last body value is lost'
+kernel_mutant source_store vb_runtime/src/recovery/full/product/source_store.rs \
+    '    !has_store && !retry' '    !retry' 'replace retained or replayed values'
+kernel_mutant source_store vb_runtime/src/recovery/full/product/source_store.rs \
+    '    !has_store && !retry' '    !has_store' 'give retry a second store'
+kernel_mutant source_store vb_runtime/src/recovery/full/product/source_store.rs \
+    '    !has_store && !retry' '    false' 'omit the implicit source store'
 kernel_mutant checkpoint_fit vb_runtime/src/runtime/checkpoint_startup/fit.rs \
     '    same_run && key == covered && key == journal_last && same_digest' '    same_run && key == covered && key == journal_last' 'accept a different past'
 kernel_mutant checkpoint_fit vb_runtime/src/runtime/checkpoint_startup/fit.rs \
@@ -1204,6 +1210,11 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_tab
     'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
 caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'self.restored_store.is_some(),' 'false,' materialize_source_store 'hide the retained store'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'self.retry_checkpoint.is_some(),' 'false,' materialize_source_store 'hide the retry checkpoint'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'with_max_slots(workflow.resource_contract().max_slots)' 'with_max_slots(0)' materialize_source_store 'discard admitted capacity'
+caller_mutant vb_runtime/src/recovery/full/product.rs 'seed_source_symbols(metadata, &mut store)?;' 'seed_source_symbols(metadata, &mut store.clone())?;' materialize_source_store 'seed a discarded copy'
+caller_mutant vb_runtime/src/runtime/recovery_product.rs 'resumable.materialize_source_store(&recovered.workflow)?;' 'let _ = resumable;' product_from_evidence 'bypass source materialization after classification'
 caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'digest == Some(image.digest)' 'true' checked_candidate 'trust the image digest'
 caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'cuts(rows, entries).into_iter().rev()' 'cuts(rows, entries).into_iter()' select_checkpoint 'try the oldest first'
 caller_mutant vb_runtime/src/runtime/checkpoint_startup.rs 'shadow, candidate.is_some()' 'false, candidate.is_some()' recover_stored_product_with_checkpoint 'ignore shadow mode'

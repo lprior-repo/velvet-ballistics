@@ -1934,6 +1934,11 @@ verus_registry:
     verus: verification/verus/checkpoint_choice.rs
     production: crates/vb_runtime/src/runtime/checkpoint_startup/choice.rs
 
+  - id: PO-VERUS-198
+    description: "Source materialization preserves every existing store, leaves retry storage unchanged and supplies exactly the source store only when both are absent"
+    verus: verification/verus/source_store.rs
+    production: crates/vb_runtime/src/recovery/full/product/source_store.rs
+
   - id: PO-VERUS-190
     description: "Gate restore preflight rejects duplicate IDs before capacity errors and admits a fresh ID exactly when both registries and the staged batch leave a slot"
     verus: verification/verus/gate_preflight.rs

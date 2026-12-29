@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[path = "product/source_store.rs"]
+mod source_store;
+
 use core::num::NonZeroU16;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{RunId, WorkflowDigest};
@@ -146,7 +149,10 @@ impl ResumableRecoveryProduct {
         &mut self,
         workflow: &vb_core::CompiledWorkflow,
     ) -> crate::RuntimeResult<()> {
-        if self.restored_store.is_some() || self.retry_checkpoint.is_some() {
+        if !source_store::needs_source(
+            self.restored_store.is_some(),
+            self.retry_checkpoint.is_some(),
+        ) {
             return Ok(());
         }
         let mut store = vb_core::ValueStore::with_max_slots(workflow.resource_contract().max_slots);
