@@ -81,6 +81,36 @@ impl Drop for Diagnostics {
 }
 
 #[cfg(test)]
+impl Diagnostics {
+    pub(crate) fn last_report(&self) -> Option<Instant> {
+        self.last
+    }
+}
+
+// The standalone queue replay also builds these tests without the CLI test macros.
+#[cfg(test)]
+#[track_caller]
+pub(crate) fn compare<A, B>(actual: A, expected: B) -> std::io::Result<()>
+where
+    A: PartialEq<B> + std::fmt::Debug,
+    B: std::fmt::Debug,
+{
+    if actual != expected {
+        return Err(std::io::Error::other(format!(
+            "{}: expected {expected:?}, got {actual:?}",
+            std::panic::Location::caller()
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+pub(crate) fn after(base: Instant, elapsed: Duration) -> std::io::Result<Instant> {
+    base.checked_add(elapsed)
+        .ok_or_else(|| std::io::Error::other("reporter timestamp overflow"))
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -111,12 +141,12 @@ mod tests {
         let mut log = Diagnostics::start(move |line| drop(tx.send(line)))?;
         let now = Instant::now();
         log.limited(|| "first".into(), now);
-        log.limited(|| "early".into(), now + Duration::from_millis(249));
-        log.limited(|| "next".into(), now + INTERVAL);
-        assert_eq!(log.last_report(), Some(now + INTERVAL));
+        log.limited(|| "early".into(), after(now, Duration::from_millis(249))?);
+        let boundary = after(now, INTERVAL)?;
+        log.limited(|| "next".into(), boundary);
+        compare(log.last_report(), Some(boundary))?;
         drop(log);
-        assert_eq!(rx.try_iter().collect::<Vec<_>>(), ["first", "next"]);
-        Ok(())
+        compare(rx.try_iter().collect::<Vec<_>>(), ["first", "next"])
     }
 
     #[test]
@@ -130,15 +160,12 @@ mod tests {
             log.notice("poll".into());
         }
         drop(log);
-        assert!(start.elapsed() < Duration::from_secs(2));
+        if start.elapsed() >= Duration::from_secs(2) {
+            return Err(std::io::Error::other(
+                "blocked writer held shutdown for at least two seconds",
+            ));
+        }
         drop(tx);
         Ok(())
-    }
-}
-
-#[cfg(test)]
-impl Diagnostics {
-    pub(crate) fn last_report(&self) -> Option<Instant> {
-        self.last
     }
 }
