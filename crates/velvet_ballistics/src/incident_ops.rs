@@ -1,5 +1,37 @@
 use crate::app_impl::prelude::*;
 
+fn read_diff_run(
+    journal: &vb_storage::FjallJournal,
+    run: vb_core::RunId,
+    run_id: &str,
+    output: OutputFormat,
+) -> Result<Vec<vb_storage::JournalEvent>, ExitCode> {
+    let (code, status, message) = match commands_diff::diff_run_events(journal, run) {
+        Ok(Some(events)) => return Ok(events),
+        Ok(None) => (
+            CliExitCode::ValidationFailed,
+            "not_found",
+            format!("run {run_id}: no events found"),
+        ),
+        Err(error) => (
+            CliExitCode::StorageError,
+            "storage_error",
+            format!("error reading run {run_id}: {error}"),
+        ),
+    };
+    if output == OutputFormat::Text {
+        errln!("{message}");
+    } else {
+        json_error(
+            &serde_json::json!({
+                "success": false, "run_id": run_id, "status": status, "error": message
+            }),
+            output,
+        );
+    }
+    Err(code.into())
+}
+
 pub(crate) fn cmd_diff(
     run_a: &str,
     run_b: &str,
@@ -34,38 +66,14 @@ pub(crate) fn cmd_diff(
         }
     };
 
-    let events_a = match journal.events_for_run(rid_a) {
+    let events_a = match read_diff_run(&journal, rid_a, run_a, output) {
         Ok(events) => events,
-        Err(e) => {
-            if output != OutputFormat::Text {
-                json_error(
-                    &serde_json::json!({"success": false, "error": format!("error reading run {run_a}: {e}")}),
-                    output,
-                );
-            } else {
-                errln!("error reading run {run_a}: {e}");
-            }
-            return CliExitCode::StorageError.into();
-        }
+        Err(code) => return code,
     };
-
-    let events_b = match journal.events_for_run(rid_b) {
+    let events_b = match read_diff_run(&journal, rid_b, run_b, output) {
         Ok(events) => events,
-        Err(e) => {
-            if output != OutputFormat::Text {
-                json_error(
-                    &serde_json::json!({"success": false, "error": format!("error reading run {run_b}: {e}")}),
-                    output,
-                );
-            } else {
-                errln!("error reading run {run_b}: {e}");
-            }
-            return CliExitCode::StorageError.into();
-        }
+        Err(code) => return code,
     };
-
-    let events_a = vb_storage::recovery::current_attempt_events(&events_a);
-    let events_b = vb_storage::recovery::current_attempt_events(&events_b);
     let result = commands_diff::compute_diff(&events_a, &events_b);
 
     match output {
