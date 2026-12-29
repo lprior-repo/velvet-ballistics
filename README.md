@@ -28,6 +28,8 @@ rm -f "$input"
 
 Input slots follow YAML declaration order. Supply positional values in that order. Swapping two declarations changes the workflow’s semantic identity even when both inputs have the same type.
 
+For `for_each`, `at_once` is an upper bound, not a promise of simultaneous execution. A value above one can select a concurrent plan and increase its frame budget. The current deterministic driver still processes one item at a time in input order. Bodies containing `do`, `ask` or `wait` use the serial plan.
+
 For `collect`, `pages` limits the number of pages and `items` limits the number of entries per page. Specify at least one positive bound. The omitted bound defaults to **one**. With `pages: 3` alone, a five-entry list fails with `CollectItemLimitExceeded` before the body runs. Add `items: 2` to process it in three batches of 2, 2 and 1.
 
 ## Workspace

@@ -422,3 +422,6 @@ mod first_success_expression;
 mod fixed_group_resume;
 #[path = "parallel_for_each_runtime/owned_reopen.rs"]
 mod owned_reopen;
+
+#[path = "parallel_for_each_runtime/lane_bounds.rs"]
+mod lane_bounds;
