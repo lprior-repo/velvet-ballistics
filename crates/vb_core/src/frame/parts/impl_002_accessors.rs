@@ -96,3 +96,22 @@ impl RunFrame {
         Some(())
     }
 }
+
+// Replay reads slot data but can mutate only PC and execution charge.
+// Keep those borrows disjoint, including the partial commit on overflow.
+pub(crate) struct ReplayCursor<'a> {
+    pub(crate) pc: &'a mut StepIdx,
+    pub(crate) executed: &'a mut u64,
+    pub(crate) step_count: u16,
+}
+
+pub(crate) fn replay_view(frame: &mut RunFrame) -> (ReplayCursor<'_>, &[SlotCell]) {
+    (
+        ReplayCursor {
+            pc: &mut frame.pc,
+            executed: &mut frame.executed,
+            step_count: frame.step_count,
+        },
+        &frame.cells,
+    )
+}
