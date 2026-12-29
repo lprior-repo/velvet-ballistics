@@ -117,6 +117,12 @@ fn decode_stable_tag_legacy_action_ticket<'payload>(
     ) {
         return None;
     }
+    let Ok((tag, _)) = postcard::take_from_bytes::<u16>(payload) else {
+        return None;
+    };
+    if tag != kind.id() {
+        return None;
+    }
     let decoded = postcard::take_from_bytes::<StableTagLegacyActionEvent>(payload)
         .map(|(StableTagLegacyActionEvent(event), remainder)| (event, remainder))
         .map_err(JournalError::PostcardDecodeFailed);
