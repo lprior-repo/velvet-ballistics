@@ -36,6 +36,47 @@ fn accepts_valid_load_and_binary_op() {
 }
 
 #[test]
+fn append_if_rejects_two_operands_even_when_peak_matches() {
+    let mut parts = make_parts(vec![finish_node(0, 0)], 2);
+    parts.expressions = Box::new([ExprProgram {
+        ops: Box::new([
+            ExprOp::LoadSlot(SlotIdx::new(0)),
+            ExprOp::LoadSlot(SlotIdx::new(1)),
+            ExprOp::AppendIf,
+        ]),
+        max_stack: 2,
+    }]);
+    assert_eq!(
+        crate::gates::validate_gate_07_expression_stack_depth(&parts),
+        Err(ValidationError::ExpressionStackExceeded {
+            declared: 0,
+            limit: 64,
+        })
+    );
+}
+
+#[test]
+fn append_if_leaves_one_operand_for_the_next_reduction() {
+    let mut parts = make_parts(vec![finish_node(0, 0)], 3);
+    parts.expressions = Box::new([ExprProgram {
+        ops: Box::new([
+            ExprOp::LoadSlot(SlotIdx::new(0)),
+            ExprOp::LoadSlot(SlotIdx::new(1)),
+            ExprOp::LoadSlot(SlotIdx::new(2)),
+            ExprOp::AppendIf,
+            ExprOp::LoadSlot(SlotIdx::new(1)),
+            ExprOp::LoadSlot(SlotIdx::new(2)),
+            ExprOp::AppendIf,
+        ]),
+        max_stack: 3,
+    }]);
+    assert_eq!(
+        crate::gates::validate_gate_07_expression_stack_depth(&parts),
+        Ok(())
+    );
+}
+
+#[test]
 fn accepts_multiple_expressions() {
     let mut parts = make_parts(vec![finish_node(0, 0)], 2);
     parts.expressions = Box::new([
