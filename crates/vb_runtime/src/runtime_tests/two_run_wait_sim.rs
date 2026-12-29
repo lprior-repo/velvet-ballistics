@@ -33,15 +33,11 @@ enum TwoRunPhase { New, Queued, Wait, Gate, Cancelled, Killed }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct TwoRunLane { phase: TwoRunPhase, timer: bool, gate: bool }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 struct TwoRunModel { lanes: [TwoRunLane; 2], ticks: u64, faults: u64 }
 
 impl Default for TwoRunLane {
     fn default() -> Self { Self { phase: TwoRunPhase::New, timer: false, gate: false } }
-}
-
-impl Default for TwoRunModel {
-    fn default() -> Self { Self { lanes: [TwoRunLane::default(); 2], ticks: 0, faults: 0 } }
 }
 
 impl TwoRunModel {
@@ -200,7 +196,7 @@ fn two_run_wait_sim_invariants_hold_after_every_random_operation() -> Result<(),
             apply(&mut rig, operation)?;
             let observed = rig.observe()?;
             model.step(operation);
-            assert!(observed.invariant(), "seed {seed} operation {operation:?}");
+            check_condition!(observed.invariant(), "seed {seed} operation {operation:?}");
         }
     }
     Ok(())
@@ -211,7 +207,7 @@ fn two_run_wait_sim_covers_real_runtime_operations() -> Result<(), Box<dyn std::
     let mut rig = TwoRunRig::new()?;
     for operation in [TwoRunOp::Submit(0), TwoRunOp::Submit(1), TwoRunOp::Tick, TwoRunOp::Timer(0), TwoRunOp::TwoRunOpenManual(1), TwoRunOp::Approve(1), TwoRunOp::Cancel(0), TwoRunOp::Kill(1)] {
         apply(&mut rig, operation)?;
-        assert!(rig.observe()?.invariant());
+        check_condition!(rig.observe()?.invariant());
     }
     Ok(())
 }
@@ -225,7 +221,7 @@ fn two_run_wait_sim_covers_bound_gate() -> Result<(), Box<dyn std::error::Error>
         TwoRunOp::Approve(0),
     ] {
         apply(&mut rig, operation)?;
-        assert!(rig.observe()?.invariant());
+        check_condition!(rig.observe()?.invariant());
     }
     Ok(())
 }
@@ -235,7 +231,7 @@ fn two_run_wait_sim_bound_gate_uses_runtime_path() -> Result<(), Box<dyn std::er
     let mut rig = TwoRunRig::new()?;
     apply(&mut rig, TwoRunOp::Submit(0))?;
     apply(&mut rig, TwoRunOp::TwoRunOpenBound(0))?;
-    assert!(rig.observe()?.invariant());
+    check_condition!(rig.observe()?.invariant());
     Ok(())
 }
 

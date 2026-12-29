@@ -30,7 +30,7 @@ fn refused_retry_keeps_terminal_until_a_durable_retry_succeeds() -> Check {
         server.runtime.recover_retry(RUN, retry()?, next)?;
         // BatchPort implements first-attempt writes only. The default attempt
         // port must refuse attempt two rather than persist it as attempt one.
-        assert_eq!(
+        check_assert_eq!(
             server.runtime.tick_all(),
             Err(RuntimeError::UnsupportedOperation {
                 operation: "runtime_journal_attempt_append",
@@ -41,14 +41,14 @@ fn refused_retry_keeps_terminal_until_a_durable_retry_succeeds() -> Check {
             StorageRuntimeJournal::shared_strict(server.db.clone());
         server.runtime.recover_retry(RUN, retry()?, next)?;
         server.runtime.tick_all()?;
-        assert_eq!(server.runtime.occupancy().runs, 1);
-        assert!(
+        check_assert_eq!(server.runtime.occupancy().runs, 1);
+        check_condition!(
             server
                 .runtime
                 .lookup_pending_action_ticket(RUN, 0)
                 .is_some()
         );
-        assert!(
+        check_condition!(
             !server
                 .runtime
                 .shard_for_test(RUN)?
@@ -59,16 +59,16 @@ fn refused_retry_keeps_terminal_until_a_durable_retry_succeeds() -> Check {
 }
 
 fn assert_terminal_retry_state(server: &mut Server, rows: &[JournalEvent]) -> Check {
-    assert_eq!(server.db.events_for_run_full(RUN)?, rows);
-    assert_eq!(server.runtime.occupancy(), Default::default());
-    assert_eq!(server.runtime.global_cost_usage(), 0);
-    assert!(
+    check_assert_eq!(server.db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(server.runtime.occupancy(), Default::default());
+    check_assert_eq!(server.runtime.global_cost_usage(), 0);
+    check_condition!(
         server
             .runtime
             .shard_for_test(RUN)?
             .terminal_runs_contains(RUN)
     );
-    assert_eq!(server.runtime.cancel_run_from_ipc(RUN), Ok(()));
-    assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 0), None);
+    check_assert_eq!(server.runtime.cancel_run_from_ipc(RUN), Ok(()));
+    check_assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 0), None);
     Ok(())
 }
