@@ -401,25 +401,58 @@ fn a_change_of_the_replay_is_reviewed_for_changed_rules() -> Check {
 fn damaged_rows_behind_an_image_refuse_open_retry_recovery() -> Check {
     install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
     let story = story(find("retry_later")?)?;
-    let (covered, image) = last_image(&story)?;
-    let mut damaged = story.rows[covered..].to_vec();
-    let row = damaged.first_mut().ok_or("image has no tail")?;
-    let bytes = postcard::to_allocvec(row)?;
-    let mut changed = bytes;
-    let byte = changed.first_mut().ok_or("row has no bytes")?;
-    *byte ^= 1;
-    *row = postcard::from_bytes(&changed)?;
-    let digest = RunImage::rows_digest(&story.rows[..covered])?;
-    let result = story.at(|| {
-        story.world.runtime.recover_product_from_image(
-            RUN,
-            image,
-            &story.rows[..covered],
-            digest,
-            &damaged,
-        )
+    let timer = story.rows.iter().position(|row| matches!(row, J::RetryTimerScheduled { .. }))
+        .ok_or("no delayed retry")?;
+    let end = story.pauses.iter().copied().find(|&cut| cut > timer).ok_or("no retry pause")?;
+    let mut fold = RecoveryFold::new(&story.known);
+    let mut before = None;
+    for (index, row) in story.rows[..timer].iter().enumerate() {
+        fold.push(row);
+        if let Some(image) = fold.image() {
+            before = Some((index + 1, image));
+        }
+    }
+    let (covered, image) = before.ok_or("no image before retry timer")?;
+    let head = &story.rows[..covered];
+    let digest = RunImage::rows_digest(head)?;
+    let recover = |tail: &[J]| story.at(|| {
+        story.world.runtime.recover_product_from_image(RUN, image.clone(), head, digest, tail)
     });
+    // End at the open retry, not run completion (which alone refuses image replay).
+    let tail = &story.rows[covered..end];
+    let RuntimeRecoveryProduct::Resumable(clean) = recover(tail)? else {
+        return Err("clean retry tail was not resumable".into());
+    };
+    assert!(clean.into_recover_command().boundary.retry_timer().is_some());
+    // Repeat a real serialized row across the image boundary. Changing a postcard
+    // discriminant can fail decoding before the recovery code sees any damage.
+    let bytes = postcard::to_allocvec(head.last().ok_or("empty image")?)?;
+    let duplicate: J = postcard::from_bytes(&bytes)?;
+    assert_eq!(duplicate.seq(), image.covers().last);
+    let mut damaged = vec![duplicate];
+    damaged.extend_from_slice(tail);
+    let result = recover(&damaged);
     assert!(result.is_err(), "damaged retry tail was accepted from an image");
+    let error = result.err().ok_or("missing sequence refusal")?;
+    assert!(error.to_string().contains("incomplete bound event sequence"), "{error:?}");
+    Ok(())
+}
+
+#[test]
+fn damaged_final_retry_tail_is_refused_from_the_last_image() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("retry_later")?)?;
+    let (covered, image) = last_image(&story)?;
+    let (head, tail) = story.rows.split_at(covered);
+    let digest = RunImage::rows_digest(head)?;
+    let mut damaged = tail.to_vec();
+    let row = damaged.first_mut().ok_or("image has no tail")?;
+    *row = head.last().ok_or("empty image")?.clone();
+    assert_ne!(damaged, tail);
+    let result = story.at(|| {
+        story.world.runtime.recover_product_from_image(RUN, image, head, digest, &damaged)
+    });
+    assert!(result.is_err(), "damaged final retry tail was accepted from an image");
     Ok(())
 }
 
