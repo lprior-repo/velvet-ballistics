@@ -20,10 +20,12 @@ pub(super) enum Source {
         Source::Default => capacity == 1,
     }),
 ))]
-pub(super) const fn permits(capacity: u16, source: Source) -> bool {
+pub(super) fn permits(capacity: u16, source: Source) -> bool {
     match source {
         Source::Inline(maximum) => maximum == capacity,
-        Source::Slot(value) => capacity != 0 && value == capacity as i64,
+        Source::Slot(value) => {
+            capacity != 0 && matches!(u16::try_from(value), Ok(n) if n == capacity)
+        }
         Source::Default => 1 == capacity,
     }
 }
