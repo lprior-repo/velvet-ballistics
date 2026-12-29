@@ -391,6 +391,7 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
         check_assert_eq!(*taint, "Secret");
 
         let (plan, mut run) = replay_case(name, initial_pc, initial_states)?;
+        check_failure_witnesses(name, initial_states, &plan, &run)?;
         let before = run.clone();
         let result = loop_body_rearm(&plan, &mut run, CONTROL, BODY);
         if *outcome == "Success" {
@@ -421,6 +422,58 @@ fn handler_rearm_replays_tlc_ownership() -> TestResult {
     Ok(())
 }
 
+// HandlerRearm.CanRearm is a conjunction. Test each failed step against the
+// original frame: a blocked sibling vetoes the batch, not an owned recovery.
+fn check_failure_witnesses(
+    name: &str,
+    states: &str,
+    plan: &CompiledWorkflow,
+    before: &RunFrame,
+) -> TestResult {
+    for (index, state) in states.chars().enumerate() {
+        if state != 'F' {
+            continue;
+        }
+        let failed = StepIdx::new(u16::try_from(index)?);
+        let mut candidate = before.clone();
+        check_assert_eq!(
+            candidate.mark_pending(failed),
+            Err(CoreError::InternalInvariantViolation {
+                reason: vb_core::InvariantKind::InvalidStateTransition,
+            })
+        );
+        check_assert_eq!(&candidate, before);
+
+        // InitialHandlers routes both shared failures to control, and both
+        // chained failures to step 3 transitively. Body cases route only 1.
+        let owned = match name {
+            "SucceededBeforeSharedFailures" | "ChainedHandlers" => true,
+            _ => name.starts_with("Body") && failed == BODY,
+        };
+        let result = candidate.rearm_handled_failure(plan, CONTROL, failed);
+        if owned {
+            result?;
+            let next: String = states
+                .chars()
+                .enumerate()
+                .map(|(i, code)| if i == index { 'P' } else { code })
+                .collect();
+            let (_, expected) = replay_case(name, before.pc().get(), &next)?;
+            check_assert_eq!(candidate, expected, "{name} step {index}");
+        } else {
+            check_assert_eq!(
+                result,
+                Err(CoreError::InvalidCompiledWorkflow {
+                    reason: "handled failure lacks successful owned recovery",
+                }),
+                "{name} step {index}"
+            );
+            check_assert_eq!(&candidate, before, "{name} step {index}");
+        }
+    }
+    Ok(())
+}
+
 fn replay_case(name: &str, pc: u16, states: &str) -> TestResult<(CompiledWorkflow, RunFrame)> {
     let (first, second, third) = match name {
         "SucceededBeforeSharedFailures" => (None, Some(4), Some(4)),
@@ -445,15 +498,15 @@ fn replay_case(name: &str, pc: u16, states: &str) -> TestResult<(CompiledWorkflo
     let mut run = mkr(6, 4)?;
     check_assert_eq!(states.len(), 6, "invalid frame state row in {name}");
     for (raw, state) in states.chars().enumerate() {
+        let step = StepIdx::new(u16::try_from(raw)?);
         match state {
             'P' => {}
-            'S' => run.mark_succeeded(StepIdx::new(raw as u16))?,
-            'F' => run.mark_failed(StepIdx::new(raw as u16))?,
-            'R' => run.mark_running(StepIdx::new(raw as u16))?,
-            'K' => run.mark_skipped(StepIdx::new(raw as u16))?,
-            'C' => run.mark_cancelled(StepIdx::new(raw as u16))?,
+            'S' => run.mark_succeeded(step)?,
+            'F' => run.mark_failed(step)?,
+            'R' => run.mark_running(step)?,
+            'K' => run.mark_skipped(step)?,
+            'C' => run.mark_cancelled(step)?,
             'A' | 'W' => {
-                let step = StepIdx::new(raw as u16);
                 run.mark_running(step)?;
                 if state == 'A' {
                     run.mark_asking(step)?;
