@@ -30,6 +30,20 @@ const fn case(
 
 const CASES: &[Case] = &[
     case(
+        "nested-cfg-inline",
+        INLINE,
+        "",
+        "#[cfg_attr(test, cfg(any()))]\n",
+        &["ConditionalTest"],
+    ),
+    case(
+        "split-ignore-named",
+        TESTS,
+        "",
+        "#[\n ignore\n]\n",
+        &["IgnoredOrSkippedTest"],
+    ),
+    case(
         "ignore-in-named-test-file",
         TESTS,
         "",
@@ -67,6 +81,13 @@ const CASES: &[Case] = &[
 ];
 
 const BODIES: &[Case] = &[
+    case(
+        "snapshot-value-inline",
+        INLINE,
+        "assert_snapshot!(state(), @\"ready\");",
+        "assert_snapshot!(state(), @\"done\");",
+        &["ChangedExpectation"],
+    ),
     case(
         "ensure-removed",
         TESTS,
@@ -202,7 +223,7 @@ pub(crate) fn run_compare_cases() -> bool {
         let before = file(case.path, "", case.before, "");
         run(case, &before, &file(case.path, "", case.after, production)) && all
     });
-    let moved = run_moved_case("assertion-moved");
+    let moved = run_moved_case("assertion-moved") & matrix::run_assertion_matrix();
     attributes && bodies && moved && run_untracked_case("untracked-ignore")
 }
 
@@ -274,3 +295,6 @@ fn run_untracked_case(label: &str) -> bool {
         Err(error) => report_failure(label, &error),
     }
 }
+
+#[path = "check_test_integrity_matrix.rs"]
+mod matrix;

@@ -27,14 +27,24 @@ pub(crate) fn conditions(path: &str, text: &str) -> BTreeMap<String, usize> {
 
 fn cfg_at(tokens: &[Token], index: usize) -> Option<String> {
     let tail = tokens.get(index..)?;
-    let open = if starts(tail, &["#", "[", "cfg", "("]) {
-        3usize
-    } else if starts(tail, &["#", "!", "[", "cfg", "("]) {
-        4
+    let attr = if starts(tail, &["#", "!", "["]) {
+        tail.get(3..)?
+    } else if starts(tail, &["#", "["]) {
+        tail.get(2..)?
     } else {
         return None;
     };
-    let parts = arguments(tail, open)?;
+    let parts = arguments(attr, 1)?;
+    if starts(attr, &["cfg_attr", "("]) {
+        let gates = parts.iter().skip(1).any(|part| {
+            part.windows(2)
+                .any(|pair| pair.iter().map(String::as_str).eq(["cfg", "("]))
+        });
+        return gates.then(|| format!("cfg_attr ( {} )", join(&parts.concat())));
+    }
+    if !starts(attr, &["cfg", "("]) {
+        return None;
+    }
     let condition = parts
         .iter()
         .map(|part| join(part))
