@@ -1,10 +1,13 @@
+mod records;
+
 use super::bound_open::{check_decision_window, check_escalation_window};
 use super::errors::GateError;
 use super::receipt::compute_receipt_digest;
+use records::{decision_record, timeout_record};
 use vb_core::manual_gate::{
     ApprovalReceipt, ApproverId, AuthorizationInput, AuthorizationKind, AuthorizationRefusal,
-    GateDecision, GateDecisionInput, GateOutcome, GateOutcomeRecord, ManualGate, RiskClass,
-    SeparationOfDuties, authorize,
+    GateDecision, GateDecisionInput, GateOutcomeRecord, ManualGate, RiskClass, SeparationOfDuties,
+    authorize,
 };
 
 fn reason_present(reason: &Option<String>) -> bool {
@@ -86,31 +89,6 @@ fn validate_decision_window(
         return Err(GateError::EvidenceDigestMismatch);
     }
     Ok(())
-}
-
-fn decision_record(context: GateRecordContext<'_>, input: &GateDecisionInput) -> GateOutcomeRecord {
-    let gate = context.gate;
-    GateOutcomeRecord {
-        gate: gate.id,
-        run: gate.run,
-        action: gate.action,
-        decision: Some(input.decision),
-        outcome: GateOutcome::from_decision(input.decision),
-        approver: Some(input.approver.clone()),
-        approver_role: Some(input.approver_role.clone()),
-        requester: context.requester.clone(),
-        reason: input.reason.clone(),
-        evidence_shown: input.evidence_shown,
-        evidence_bundle_digest: gate.evidence_bundle_digest,
-        prompt_digest: gate.prompt_digest,
-        escalation_policy_digest: gate.escalation_policy_digest,
-        delegated_to: None,
-        break_glass: false,
-        break_glass_justification: None,
-        opened_at_ms: context.opened_at_ms,
-        decided_at_ms: context.decided_at_ms,
-        receipt: None,
-    }
 }
 
 struct GateRecordContext<'a> {
@@ -275,31 +253,6 @@ fn validate_decision_record(record: GateOutcomeRecord) -> Result<GateOutcomeReco
         return Err(GateError::InvalidRecord);
     }
     Ok(record)
-}
-
-fn timeout_record(context: GateRecordContext<'_>) -> GateOutcomeRecord {
-    let gate = context.gate;
-    GateOutcomeRecord {
-        gate: gate.id,
-        run: gate.run,
-        action: gate.action,
-        decision: None,
-        outcome: GateOutcome::Escalated,
-        approver: None,
-        approver_role: None,
-        requester: context.requester.clone(),
-        reason: None,
-        evidence_shown: false,
-        evidence_bundle_digest: gate.evidence_bundle_digest,
-        prompt_digest: gate.prompt_digest,
-        escalation_policy_digest: gate.escalation_policy_digest,
-        delegated_to: None,
-        break_glass: false,
-        break_glass_justification: None,
-        opened_at_ms: context.opened_at_ms,
-        decided_at_ms: context.decided_at_ms,
-        receipt: None,
-    }
 }
 
 pub fn evaluate_timeout(

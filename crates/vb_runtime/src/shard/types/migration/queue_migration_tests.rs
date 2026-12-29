@@ -271,3 +271,6 @@ fn partially_staged_source_tick_and_shutdown_preserve_envelope_custody()
     proptest::prop_assert!(shard.command_queue.is_migration_fenced());
     Ok(())
 }
+
+#[path = "wrapped_capacity_tests.rs"]
+mod wrapped_capacity_tests;

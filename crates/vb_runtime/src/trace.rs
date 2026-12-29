@@ -202,8 +202,7 @@ impl TraceRing {
             return events;
         }
         let mut preserved = VecDeque::with_capacity(self.capacity);
-        let mut inspected = 0usize;
-        while inspected < self.capacity {
+        for _ in 0..self.capacity {
             let Ok(event) = self.consumer.pop() else {
                 break;
             };
@@ -217,11 +216,13 @@ impl TraceRing {
             } else {
                 preserved.push_back(event);
             }
-            inspected = match inspected.checked_add(1) {
-                Some(next) => next,
-                None => break,
-            };
         }
+        self.restore_pending(preserved);
+        events
+    }
+
+    // Requeue in FIFO order without recording these events in history again.
+    fn restore_pending(&mut self, mut preserved: VecDeque<TraceEvent>) {
         while let Some(event) = preserved.pop_front() {
             if self.producer.push(event).is_err() {
                 let remaining = u64::try_from(preserved.len()).unwrap_or(u64::MAX);
@@ -229,7 +230,6 @@ impl TraceRing {
                 break;
             }
         }
-        events
     }
 
     pub fn snapshot_for_run(&self, target: RunId, limit: usize) -> Vec<TraceEvent> {

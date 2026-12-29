@@ -75,3 +75,6 @@ fn appending_nested_secret_invalidates_only_the_new_clean_claim() -> Result<(), 
     ));
     store.validate_slot_value_taint(extended, Taint::Secret)
 }
+
+#[path = "tests/payload_charge.rs"]
+mod payload_charge;

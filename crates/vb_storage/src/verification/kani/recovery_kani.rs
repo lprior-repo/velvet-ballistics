@@ -178,15 +178,7 @@ mod kani_harnesses {
     #[kani::stub(std::hash::RandomState::new, fixed_random_state)]
     #[kani::unwind(5)]
     fn hydrate_run_frame_from_events_precond_empty() {
-        let events: Vec<JournalEvent> = Vec::new();
-        let run_id: RunId = kani::any();
-
-        let result = hydrate_run_frame_from_events(&events, run_id);
-
-        kani::assert(
-            result.is_err(),
-            "hydrate_run_frame_from_events must return Err on empty events",
-        );
+        include!("empty_events.rs");
     }
 
     // Kani #5101. Fixed keys do not establish any iteration-order property.

@@ -47,3 +47,7 @@ pub(super) const fn after(at: Tail, row: Row) -> Tail {
         (Tail::Absent | Tail::Over, Row::Other) => at,
     }
 }
+
+#[cfg(test)]
+#[path = "timer_history_tests.rs"]
+mod timer_history_tests;
