@@ -10,7 +10,7 @@ pub mod reentry_harnesses {
 
     use crate::primitives::collect::{CollectStates, collect_next, collect_page, collect_start};
     use crate::primitives::for_each::for_each_next;
-    use crate::primitives::helpers::build_iterator_state;
+    use crate::primitives::helpers::{build_iterator_state, decode_iterator_state};
     use crate::primitives::reduce::reduce_next;
     use crate::primitives::repeat::{repeat_attempt, repeat_check};
 
@@ -69,7 +69,7 @@ pub mod reentry_harnesses {
         assert!(matches!(run.step_state(BODY),Ok(v) if v == expected));
     }
 
-    fn iterator() -> (RunFrame, ValueStore) {
+    fn iterator() -> (RunFrame, ValueStore, vb_core::ListId) {
         let mut run = frame();
         let mut store = ValueStore::new();
         let Ok(list) = store.insert_list([SlotValue::I64(7), SlotValue::I64(8)]) else {
@@ -82,16 +82,27 @@ pub mod reentry_harnesses {
             panic!("iterator state")
         };
         assert!(run.write_slot(STATE, SlotValue::List(id)).is_ok());
-        (run, store)
+        (run, store, list)
+    }
+
+    fn check_advanced_cursor(run: &RunFrame, store: &ValueStore, source: vb_core::ListId) {
+        let Ok(SlotValue::List(id)) = run.read_slot(STATE) else {
+            panic!("missing published cursor")
+        };
+        let Ok(tokens) = store.list(*id) else {
+            panic!("invalid cursor handle")
+        };
+        assert!(matches!(decode_iterator_state(tokens), Ok((list, 2)) if list == source));
     }
 
     #[kani::proof]
     #[kani::unwind(4)]
     fn for_each_next_reentry() {
-        let (mut run, mut store) = iterator();
+        let (mut run, mut store, source) = iterator();
         let before = seed_body(&mut run);
         let result = for_each_next(&mut run, &mut store, STATE, BODY, DONE, Some(OUTPUT));
         check_entry(&run, before, 0, result);
+        check_advanced_cursor(&run, &store, source);
         assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
         assert!(matches!(run.read_taint(OUTPUT), Ok(Taint::Clean)));
     }
@@ -99,7 +110,7 @@ pub mod reentry_harnesses {
     #[kani::proof]
     #[kani::unwind(4)]
     fn reduce_next_reentry() {
-        let (mut run, mut store) = iterator();
+        let (mut run, mut store, source) = iterator();
         let before = seed_body(&mut run);
         let result = reduce_next(
             &mut run,
@@ -111,6 +122,7 @@ pub mod reentry_harnesses {
             Some(OUTPUT),
         );
         check_entry(&run, before, 0, result);
+        check_advanced_cursor(&run, &store, source);
         assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
     }
 
@@ -119,7 +131,7 @@ pub mod reentry_harnesses {
     #[kani::proof]
     #[kani::unwind(4)]
     fn reduce_reentry_preserves_accumulator_and_label() {
-        let (mut run, mut store) = iterator();
+        let (mut run, mut store, source) = iterator();
         let accumulator = SlotValue::I64(kani::any());
         let label = if kani::any() {
             Taint::Secret
@@ -139,6 +151,7 @@ pub mod reentry_harnesses {
             Some(OUTPUT),
         );
         check_entry(&run, before, 0, result);
+        check_advanced_cursor(&run, &store, source);
         assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
         assert!(matches!(run.read_slot(SOURCE), Ok(value) if *value == accumulator));
         assert!(matches!(run.read_taint(OUTPUT), Ok(value) if value == label));
