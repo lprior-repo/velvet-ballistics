@@ -35,8 +35,8 @@ fn mixed_history() -> TestResult<(Replayed, ActionTicket, JournalEvent)> {
     let JournalEvent::ActionScheduledTicket { ticket, .. } = last else {
         return Err("missing new dispatch".into());
     };
-    assert_eq!(*ticket, pending);
-    assert_ne!(pending.fencing_token, 0);
+    check_assert_eq!(*ticket, pending);
+    check_assert_ne!(pending.fencing_token, 0);
     process.journal.inject_pre_fencing_ticket(first)?;
     process.journal.inject_pre_fencing_ticket(completed)?;
     process.journal.persist_strict()?;
@@ -48,7 +48,7 @@ fn completed_legacy_dispatch_precedes_current_pending_ticket() -> TestResult {
     let (mut history, pending, _) = mixed_history()?;
     let process = history.reopen()?;
     let rows = process.events()?;
-    assert_eq!(letters(&rows), ["D1@1", "C", "D2@1"]);
+    check_assert_eq!(letters(&rows), ["D1@1", "C", "D2@1"]);
     let fences: Vec<_> = rows
         .iter()
         .filter_map(|row| match row {
@@ -57,14 +57,14 @@ fn completed_legacy_dispatch_precedes_current_pending_ticket() -> TestResult {
             _ => None,
         })
         .collect();
-    assert_eq!(fences, [0, 0, pending.fencing_token]);
+    check_assert_eq!(fences, [0, 0, pending.fencing_token]);
     let RuntimeRecoveryProduct::Resumable(product) = process.runtime.recover_product(RUN)? else {
         return Err("mixed history not resumable".into());
     };
-    assert_eq!(product.pending_action_ticket(), Some(pending));
-    assert_eq!(product.summary().actions_scheduled, 2);
-    assert_eq!(product.summary().actions_resolved, 1);
-    assert_eq!(process.events()?, rows);
+    check_assert_eq!(product.pending_action_ticket(), Some(pending));
+    check_assert_eq!(product.summary().actions_scheduled, 2);
+    check_assert_eq!(product.summary().actions_resolved, 1);
+    check_assert_eq!(process.events()?, rows);
     Ok(())
 }
 
@@ -76,15 +76,15 @@ fn foreign_legacy_completion_is_not_owned_by_this_run() -> TestResult {
     };
     ticket.run = RunId::new(RUN.get() + 1);
     rekey(ticket);
-    assert!(vb_core::action::action_ticket_has_valid_key(*ticket));
+    check_condition!(vb_core::action::action_ticket_has_valid_key(*ticket));
     let process = history.process()?;
     process.journal.inject_pre_fencing_ticket(&completion)?;
-    assert!(matches!(
+    check_condition!(matches!(
         process.journal.events_for_run_full(RUN),
         Err(vb_storage::JournalError::InvalidEvent)
     ));
     let result = process.runtime.recover_product(RUN);
-    assert!(
+    check_condition!(
         matches!(&result, Err(RuntimeError::Recovery { error }) if *error == vb_storage::JournalError::InvalidEvent.to_string()),
         "{result:?}"
     );
@@ -108,15 +108,15 @@ fn independently_valid_legacy_completion_must_match_issued_identity() -> TestRes
     };
     ticket.seq = vb_core::SeqNo::new(ticket.seq.get() + 1);
     rekey(ticket);
-    assert!(vb_core::action::action_ticket_has_valid_key(*ticket));
+    check_condition!(vb_core::action::action_ticket_has_valid_key(*ticket));
     let process = history.process()?;
     process.journal.inject_pre_fencing_ticket(&completion)?;
     let rows = process.events()?;
     let result = process.runtime.recover_product(RUN);
-    assert!(
+    check_condition!(
         matches!(&result, Err(RuntimeError::Recovery { error }) if error == "replay divergence at step StepIdx(0): action completion envelope does not match schedule ticket"),
         "{result:?}"
     );
-    assert_eq!(process.events()?, rows);
+    check_assert_eq!(process.events()?, rows);
     Ok(())
 }
