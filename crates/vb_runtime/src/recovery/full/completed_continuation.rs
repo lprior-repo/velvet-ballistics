@@ -70,3 +70,6 @@ pub(super) fn completed_tail_step(
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests;
