@@ -41,3 +41,5 @@ mod submission_parity;
 mod journal_attempt_slots;
 #[cfg(test)]
 mod tick_admission;
+
+mod native_boundary_queue;
