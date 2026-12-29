@@ -173,7 +173,7 @@ pub(super) fn parse_list_set_aside(args: &[OsString]) -> Result<Command, ParseEr
     let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
     let from_run = find_positional(args, 2)
         .and_then(|path| path.to_str().map(String::from))
-        .unwrap_or_else(|| String::from("1"));
+        .ok_or(ParseError::MissingArgument("run_id"))?;
     validate_run_id(&from_run)?;
     let limit = named_flag(args, "--limit")
         .map(|value| {
