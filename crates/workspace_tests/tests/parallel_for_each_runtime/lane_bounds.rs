@@ -59,7 +59,8 @@ fn check_plan(plan: &CompiledWorkflow, width: u16) -> ResultOf<(StepIdx, StepIdx
     let requirements = plan
         .concurrent_requirements()
         .ok_or("missing frame requirements")?;
-    try_assert_eq!(requirements.frames(), 1 + width.min(4))?;
+    let frames = width.min(4).checked_add(1).ok_or("frame count overflow")?;
+    try_assert_eq!(requirements.frames(), frames)?;
     Ok((body, end.id))
 }
 
@@ -116,11 +117,12 @@ fn trace_peak(
 ) -> ResultOf<usize> {
     let (mut started, mut completed, mut peak) = (0usize, 0usize, 0usize);
     for event in events {
-        match event {
-            EvidenceEvent::StepStarted { step } if *step == body => started += 1,
-            EvidenceEvent::StepSucceeded { step, .. } if *step == end => completed += 1,
+        let count = match event {
+            EvidenceEvent::StepStarted { step } if *step == body => &mut started,
+            EvidenceEvent::StepSucceeded { step, .. } if *step == end => &mut completed,
             _ => continue,
-        }
+        };
+        *count = count.checked_add(1).ok_or("lane event count overflow")?;
         let active = started.checked_sub(completed).ok_or("end before body")?;
         ensure!(active <= len.min(usize::from(width)))?;
         peak = peak.max(active);

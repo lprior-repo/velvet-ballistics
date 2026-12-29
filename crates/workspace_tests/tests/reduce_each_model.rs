@@ -110,7 +110,22 @@ impl Run {
         let SlotValue::I64(value) = self.frame.read_slot(slot)? else {
             return Err("expected number".into());
         };
-        Ok(format!("{value}, {}", self.frame.read_taint(slot)? as u8))
+        Ok(format!(
+            "{value}, {}",
+            taint_tag(self.frame.read_taint(slot)?)?
+        ))
+    }
+}
+
+// The TLC trace uses the value discriminants, not the taint lattice ranks.
+fn taint_tag(taint: Taint) -> ResultOf<u8> {
+    match taint {
+        Taint::Clean => Ok(0),
+        Taint::DerivedFromSecret => Ok(1),
+        Taint::Secret => Ok(2),
+        Taint::Random => Ok(3),
+        Taint::TimeDependent => Ok(4),
+        _ => Err(format!("unmodeled taint: {taint:?}").into()),
     }
 }
 
@@ -153,7 +168,7 @@ fn iteration(
 
 fn trace(plan: &CompiledWorkflow, n: usize, container: Taint, rows: &mut Vec<String>) -> ResultOf {
     let mut run = Run::start(plan, n, container)?;
-    let key = format!("{n}, {}", container as u8);
+    let key = format!("{n}, {}", taint_tag(container)?);
     for i in 1..=n {
         iteration(&mut run, plan, &format!("{key}, {i}"), rows)?;
     }

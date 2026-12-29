@@ -30,7 +30,8 @@ fn bytes(hex: &str) -> Result<Vec<u8>> {
     (0..hex.len())
         .step_by(2)
         .map(|i| {
-            let pair = hex.get(i..i + 2).ok_or("truncated fixture")?;
+            let end = i.checked_add(2).ok_or("fixture offset overflow")?;
+            let pair = hex.get(i..end).ok_or("truncated fixture")?;
             Ok(u8::from_str_radix(pair, 16)?)
         })
         .collect()
@@ -184,14 +185,21 @@ fn reservation(h: &mut History) -> Result<&mut vb_core::AggregateResourceBudget>
 fn reduce_reservation(h: &mut History, paired: bool) -> Result {
     let budget = reservation(h)?;
     try_assert_eq!(budget.max_journal_bytes_total, 94_376_034_304)?;
-    if paired {
+    let reduction = if paired {
         // Keep one batch per trace, but silently drop the final step from both caps.
         try_assert_eq!(budget.max_trace_events, 90_004)?;
-        budget.max_trace_events -= 1;
-        budget.max_journal_bytes_total -= u64::from(budget.max_journal_batch_bytes);
+        budget.max_trace_events = budget
+            .max_trace_events
+            .checked_sub(1)
+            .ok_or("empty trace reservation")?;
+        u64::from(budget.max_journal_batch_bytes)
     } else {
-        budget.max_journal_bytes_total -= 1;
-    }
+        1
+    };
+    budget.max_journal_bytes_total = budget
+        .max_journal_bytes_total
+        .checked_sub(reduction)
+        .ok_or("journal reservation underflow")?;
     Ok(())
 }
 
