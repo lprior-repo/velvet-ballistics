@@ -115,6 +115,12 @@ postcondition_mutant "$step_budget" "$core/engine/signals/budget.rs" \
     'remaining.saturating_sub(1)' 'remaining.saturating_sub(2)' 'step budget double charge'
 postcondition_mutant "$retry_id" "$kernel" \
     '&& offered.capacity == scheduled.capacity' '&& offered.capacity >= scheduled.capacity' 'retry accepts extra capacity'
+postcondition_mutant "$retry_id" "$kernel" \
+    '&& offered.fence > scheduled.fence
+        && offered.input' '&& offered.fence >= scheduled.fence
+        && offered.input' 'retry accepts a reused fence'
+postcondition_mutant verification/verus/budget_finalize.rs "$core/budget/retry_envelope.rs" \
+    'u64::from(retries) + 1' 'u64::from(retries)' 'budget omits the initial attempt'
 postcondition_mutant "$recovery" "$unsupported" \
     '&& !self.pending_timers' '&& self.pending_timers' 'recovery accepts pending timer'
 postcondition_mutant "$taint" "$core/value/taint.rs" \
@@ -1492,6 +1498,10 @@ mv original.rs "$core/engine/signals.rs"
 cp "$storage/recovery/retry_authority.rs" original.rs
 replace_once "$storage/recovery/retry_authority.rs" 'identity(&old.ticket, old.input, old.output)' 'identity(&old.ticket, input, output)'
 expect_rejected_binding 'retry compares offered slots to themselves' 'retry identity wiring mismatch'
+mv original.rs "$storage/recovery/retry_authority.rs"
+cp "$storage/recovery/retry_authority.rs" original.rs
+replace_once "$storage/recovery/retry_authority.rs" 'fence: ticket.fencing_token,' 'fence: 0,'
+expect_rejected_binding 'retry discards the fence' 'retry wiring mismatch in identity'
 mv original.rs "$storage/recovery/retry_authority.rs"
 
 cp "$core/value.rs" original.rs

@@ -51,6 +51,7 @@ pub(super) fn identity(caller: &Path, proof: &str) -> Check {
                 capacity: ticket.capacity,
                 sequence: ticket.seq.get(),
                 key: ticket.idempotency_key,
+                fence: ticket.fencing_token,
                 input: input.get(),
                 output: output.get(),
             }

@@ -496,10 +496,12 @@ tasks:
       python3 scripts/check-checkpoint-turns-kani.py
       python3 scripts/check-outcome-kani.py
       bash scripts/check-kani-action-resolution.sh
-      bash scripts/check-terminal-membership.sh
+      bash scripts/check-aggregate-admission.sh
+      bash scripts/check-kani-hydrate-dimensions.sh
     inputs:
       - 'scripts/check-*kani*'
       - 'scripts/check-terminal-membership.sh'
+      - 'scripts/check-aggregate-admission.sh'
       - 'verification/kani/**/*.rs'
       - 'crates/**/*.rs'
     options:

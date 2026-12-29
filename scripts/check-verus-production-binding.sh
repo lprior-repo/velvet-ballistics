@@ -338,8 +338,11 @@ verify_kernel replay_push_limit vb_storage/src/journal/replay.rs vb_storage/src/
     push_limit::push push_limit::has_place read_rows
 verify_kernel batch_bytes vb_storage/src/batch/mod.rs vb_storage/src/batch/stage_guard.rs stage_guard::grow stage
 # default_lifetime_seconds also fills a constant of the default policy; no pin covers that.
+check_binding source kernel "$REPO_ROOT/crates/vb_core/src/budget.rs" \
+    "$VERIFICATION_DIR/budget_finalize.rs" "$REPO_ROOT/crates/vb_core/src/budget/retry_envelope.rs"
 verify_kernel budget_finalize vb_core/src/budget.rs vb_core/src/budget/finalize.rs \
-    finalize::limits finalize::default_lifetime_seconds budget_limits
+    finalize::limits finalize::default_lifetime_seconds budget_limits \
+    retry_envelope::factor retry_envelope::limits retry_limits
 
 verify_kernel runtime_quota vb_runtime/src/quota.rs vb_runtime/src/quota/account.rs \
     account::reserve account::release account::limit_holds serve no_false_refusal
