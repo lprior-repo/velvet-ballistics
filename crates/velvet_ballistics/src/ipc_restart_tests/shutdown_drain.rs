@@ -84,6 +84,7 @@ fn fatal_turn_drains_acknowledged_cancel_without_hiding_failure() -> TestResult 
         &mut session.server,
         &mut session.runtime,
         &mut session.resolver,
+        &super::super::IpcReporter::new()?,
     );
     check_condition!(
         matches!(
@@ -119,12 +120,35 @@ fn real_sigterm_drains_acknowledged_cancel_before_exit() -> TestResult {
     }
     let dir = tempfile::Builder::new().prefix("t").tempdir()?;
     let mut session = pending(dir.path(), false)?;
+    let reporter = super::super::IpcReporter::new()?;
     let terminate = register_termination_signals()?;
-    check_condition!(shutdown_on_signal(&terminate, &mut session.runtime).is_none());
+    check_condition!(shutdown_on_signal(&terminate, &mut session.runtime, &reporter).is_none());
     signal_hook::low_level::raise(signal_hook::consts::SIGTERM)?;
     check_assert_eq!(
-        shutdown_on_signal(&terminate, &mut session.runtime),
+        shutdown_on_signal(&terminate, &mut session.runtime, &reporter),
         Some(std::process::ExitCode::SUCCESS)
     );
     verify_reopen(dir.path(), session)
+}
+
+#[test]
+fn vb124_service_exit_codes_follow_the_failure_domain() -> TestResult {
+    use vb_runtime::RuntimeError;
+    let storage = IpcServiceError::Storage(vb_storage::JournalError::SequenceOverflow);
+    let journal = IpcServiceError::Runtime(RuntimeError::JournalPoisoned);
+    let policy = IpcServiceError::Runtime(RuntimeError::UnsupportedDurabilityProfile {
+        profile_debug: String::new(),
+    });
+    let runtime = IpcServiceError::Runtime(RuntimeError::RunNotFound);
+    let ipc = IpcServiceError::Ipc(vb_ipc::server::IpcServerError::IncompleteFrame);
+    for (failure, expected) in [
+        (storage, 5),
+        (journal, 5),
+        (policy, 7),
+        (runtime, 1),
+        (ipc, 6),
+    ] {
+        check_assert_eq!(u8::from(failure.exit_code()), expected);
+    }
+    Ok(())
 }

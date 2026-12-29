@@ -536,3 +536,107 @@ fn a_run_that_fills_its_history_fails_and_the_database_stays_servable() -> TestR
         .then_some(())
         .ok_or_else(|| "the run did not end".into())
 }
+
+#[test]
+fn vb124_cancel_uses_custom_socket_not_offline_db() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let run_id = submit_question(dir.path())?;
+    let server = Server::start(dir.path(), "custom.sock")?;
+    let mut client = server.client()?;
+    until(|| {
+        let reply = ask(
+            &mut client,
+            IpcCommand::InspectPendingAsk,
+            &IpcPayload::InspectPendingAsk { run_id },
+        )?;
+        Ok(matches!(reply, Reply::PendingAsk { .. }).then_some(()))
+    })?;
+    let db = dir.path().join("db");
+    let id = run_id.get().to_string();
+    let wrong = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
+        .args(["cancel", &id, "--db"])
+        .arg(&db)
+        .arg("--socket")
+        .arg(db.with_extension("sock"))
+        .output()?;
+    assert_eq!(wrong.status.code(), Some(6));
+    vb(
+        &["cancel", &id],
+        &[("--db", &db), ("--socket", &server.socket)],
+    )?;
+    until(|| {
+        let list = IpcPayload::ListEvents {
+            run_id,
+            from_sequence: 0,
+        };
+        let Reply::Events { events } = ask(&mut client, IpcCommand::ListEvents, &list)? else {
+            return Err("events expected".into());
+        };
+        let cancelled = vb_ipc::IpcTraceEventKind::RunCancelled { run: run_id };
+        Ok(events
+            .iter()
+            .any(|event| event.kind == cancelled)
+            .then_some(()))
+    })?;
+    server.health()
+}
+
+#[test]
+fn vb124_storage_failure_is_not_a_socket_failure() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let db = dir.path().join("file");
+    std::fs::write(&db, b"not a directory")?;
+    let output = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
+        .args(["ipc-serve", "--db"])
+        .arg(db)
+        .arg("--socket")
+        .arg(dir.path().join("s"))
+        .output()?;
+    assert_eq!(output.status.code(), Some(5));
+    assert!(String::from_utf8(output.stderr)?.contains("error opening journal"));
+    Ok(())
+}
+
+#[test]
+fn vb124_blocked_stderr_does_not_stall_service_or_shutdown() -> TestResult {
+    use std::os::{fd::OwnedFd, unix::net::UnixStream};
+    let dir = tempfile::tempdir()?;
+    let socket = dir.path().join("busy");
+    // A known refused run forces a diagnostic before the server can bind.
+    let run = submit_question(dir.path())?;
+    FjallJournal::open(&dir.path().join("db"), None)?.inject_damaged_run_inputs(run)?;
+    let (_unread, mut sink) = UnixStream::pair()?;
+    sink.set_nonblocking(true)?;
+    loop {
+        match sink.write(&[0; 4096]) {
+            Ok(0) => return Err("closed stderr".into()),
+            Ok(_) => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    sink.set_nonblocking(false)?;
+    let child = Command::new(env!("CARGO_BIN_EXE_velvet-ballistics"))
+        .args(["ipc-serve", "--db"])
+        .arg(dir.path().join("db"))
+        .arg("--socket")
+        .arg(&socket)
+        .stdout(Stdio::null())
+        .stderr(Stdio::from(OwnedFd::from(sink)))
+        .spawn()?;
+    let mut server = Server { child, socket };
+    until(|| {
+        server.require_running("startup")?;
+        Ok(server.health().is_ok().then_some(()))
+    })?;
+    server.health()?;
+    assert!(
+        Command::new("kill")
+            .args(["-TERM", &server.child.id().to_string()])
+            .status()?
+            .success()
+    );
+    let status = until(|| Ok(server.child.try_wait()?))?;
+    assert!(status.success());
+    Ok(())
+}
