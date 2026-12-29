@@ -13,7 +13,7 @@ fn temp_journal() -> crate::test_assertions::TestResult<(tempfile::TempDir, Fjal
 }
 
 #[test]
-fn checkpoint_put_read_and_newest_checkpoint_keep_payloads() -> crate::test_assertions::TestResult {
+fn checkpoint_put_read_keeps_payloads() -> crate::test_assertions::TestResult {
     let (_temp, journal) = temp_journal()?;
     let run = RunId::new(41);
 
@@ -26,10 +26,6 @@ fn checkpoint_put_read_and_newest_checkpoint_keep_payloads() -> crate::test_asse
             (EventSeq::new(7), b"old".to_vec()),
             (EventSeq::new(9), b"new".to_vec()),
         ]
-    );
-    assert_eq!(
-        journal.newest_checkpoint(run)?,
-        Some((EventSeq::new(9), b"new".to_vec()))
     );
     assert!(journal.checkpoints(RunId::new(42))?.is_empty());
     Ok(())
@@ -120,6 +116,5 @@ fn checkpoint_batch_delete_removes_all_rows_after_commit() -> crate::test_assert
     batch.commit()?;
 
     assert!(journal.checkpoints(run)?.is_empty());
-    assert_eq!(journal.newest_checkpoint(run)?, None);
     Ok(())
 }

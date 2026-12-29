@@ -47,18 +47,6 @@ impl FjallJournal {
             .collect()
     }
 
-    /// The key of the newest image of a run that this database can read back.
-    pub(crate) fn newest_checkpoint(
-        &self,
-        run: RunId,
-    ) -> Result<Option<(EventSeq, Vec<u8>)>, JournalError> {
-        let Some(row) = self.run_checkpoint.prefix(run_prefix(run)?).next_back() else {
-            return Ok(None);
-        };
-        let (key, value) = row.into_inner()?;
-        Ok(Some((checkpoint_seq(key.as_ref())?, value.to_vec())))
-    }
-
     pub(crate) fn delete_checkpoints_in_batch(
         &self,
         batch: &mut fjall::OwnedWriteBatch,
@@ -82,7 +70,7 @@ impl FjallJournal {
             })
             .collect::<Result<Vec<_>, JournalError>>()?;
         rows.push((seq, run_checkpoint_key(run, seq)?.to_vec()));
-        rows.sort_by(|left, right| right.0.cmp(&left.0));
+        rows.sort_by_key(|row| std::cmp::Reverse(row.0));
         Ok(rows
             .into_iter()
             .skip(KEEP_NEWEST)
