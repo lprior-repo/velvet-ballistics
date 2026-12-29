@@ -77,3 +77,69 @@ fn recovery_inventory_replays_every_tlc_admission_identity() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn admission_evidence_precedence() -> proptest::test_runner::TestCaseResult {
+    let digest = WorkflowDigest::from_bytes([8; 32]);
+    for mask in 0u8..8 {
+        let run = RunId::new(202);
+        let mut record = if mask & 1 == 0 {
+            RunAdmission::new(digest, run, CapabilitySet::empty(), RuntimePolicy::Strict)
+        } else {
+            RunAdmission::with_budget(
+                digest,
+                run,
+                CapabilitySet::empty(),
+                RuntimePolicy::Strict,
+                descriptor(1),
+            )
+        };
+        if mask & 2 != 0 {
+            record = record.with_input_digest(vb_storage::RunInputBinding::Digest(digest));
+        }
+        if mask & 4 != 0 {
+            record = record.with_policy_pin(vb_storage::RunPolicyPin::Pinned(digest));
+        }
+        let expected = match mask {
+            1 | 5 => Err(cannot_resume_error("admission_input_binding_missing")),
+            3 => Err(cannot_resume_error("admission_policy_pin_missing")),
+            7 => Ok(()),
+            _ => Err(cannot_resume_error("admission_budget_missing")),
+        };
+        proptest::prop_assert_eq!(validate_current_admission(&record), expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn policy_evidence_distinguishes_absence_and_disagreement() -> TestResult {
+    let plan = workflow()?;
+    let mut artifact = vb_storage::admission::prepare_compiled_artifact(
+        &plan,
+        RuntimePolicy::Strict,
+        &[contract()?],
+    )?;
+    let record = RunAdmission::new(
+        artifact.digest,
+        RunId::new(204),
+        CapabilitySet::empty(),
+        RuntimePolicy::Strict,
+    );
+    assert_eq!(
+        validate_recovered_policy_pin(&record, &artifact),
+        Err(cannot_resume_error("admission_policy_pin_missing"))
+    );
+    let record = record.with_policy_pin(vb_storage::RunPolicyPin::Pinned(artifact.policy_digest));
+    validate_recovered_policy_pin(&record, &artifact)?;
+    validate_recovered_policy_digest(&artifact, &plan)?;
+    artifact.policy_digest = WorkflowDigest::from_bytes([71; 32]);
+    assert_eq!(
+        validate_recovered_policy_pin(&record, &artifact),
+        Err(cannot_resume_error("admission_policy_pin_mismatch"))
+    );
+    assert_eq!(
+        validate_recovered_policy_digest(&artifact, &plan),
+        Err(cannot_resume_error("admission_policy_mismatch"))
+    );
+    Ok(())
+}
