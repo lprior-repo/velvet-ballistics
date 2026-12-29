@@ -13,6 +13,24 @@ use super::strategies::{
     arb_digest, arb_recovery_step_op, arb_terminal_choice, build_valid_run_events,
 };
 
+fn scalar() -> impl Strategy<Value = SlotValue> {
+    prop_oneof![
+        Just(SlotValue::Null),
+        any::<bool>().prop_map(SlotValue::Bool),
+        any::<i64>().prop_map(SlotValue::I64),
+    ]
+}
+
+fn label() -> impl Strategy<Value = Taint> {
+    prop::sample::select(vec![
+        Taint::Clean,
+        Taint::DerivedFromSecret,
+        Taint::Secret,
+        Taint::Random,
+        Taint::TimeDependent,
+    ])
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
 
@@ -211,5 +229,70 @@ proptest! {
         prop_assert!(matches!(corrupt,
             Err(RecoveryError::CorruptSnapshot { run: id, seq }) if id == run && seq == EventSeq::ZERO
         ), "invalid taint vector must reject the snapshot");
+    }
+
+    #[test]
+    fn fjall_mixed_tail_preserves_explicit_and_default_taints(
+        workflow in arb_digest(),
+        prefix in prop::collection::vec(scalar(), 3..=8),
+        replacement in scalar(),
+        default in label(),
+        explicit in label(),
+        retained in label(),
+        overwrite in 0u16..=1,
+    ) {
+        prop_assume!(default != explicit && retained != default && explicit != retained);
+        let run = RunId::new(1);
+        let written = SlotIdx::new(overwrite);
+        let survivor = SlotIdx::new(overwrite ^ 1);
+        let mut events = vec![JournalEvent::RunAccepted { run, seq: EventSeq::ZERO, workflow }];
+        let mut entries = Vec::new();
+        for (index, value) in prefix.into_iter().enumerate() {
+            let slot = SlotIdx::new(u16::try_from(index)?);
+            entries.push((slot, value, default));
+            events.push(JournalEvent::SlotWrittenEvent {
+                run, seq: EventSeq::new(u64::try_from(events.len())?), slot,
+                value: Some(postcard::to_allocvec(&value)?), extra: None, attempt: 1,
+            });
+        }
+        let tail_start = events.len();
+        let mut overrides: Vec<_> = entries.iter().take(2).copied().collect();
+        for (slot, _, taint) in &mut overrides {
+            *taint = if *slot == written { explicit } else { retained };
+        }
+        let snapshot = RunSnapshot {
+            run, workflow, seq: EventSeq::new(u64::try_from(entries.len())?),
+            slots: postcard::to_allocvec(&entries)?, taint: postcard::to_allocvec(&overrides)?,
+        };
+        let step = StepIdx::ZERO;
+        let seq = EventSeq::new(u64::try_from(events.len())?);
+        events.push(JournalEvent::StepStarted { run, seq, step, attempt: 1 });
+        let seq = EventSeq::new(u64::try_from(events.len())?);
+        events.push(JournalEvent::SlotWrittenEvent {
+            run, seq, slot: written, value: Some(postcard::to_allocvec(&replacement)?), extra: None, attempt: 1,
+        });
+        let seq = EventSeq::new(u64::try_from(events.len())?);
+        events.push(JournalEvent::StepSucceeded { run, seq, step, output: written });
+        let temp = tempfile::tempdir()?;
+        {
+            let journal = FjallJournal::open(temp.path(), None)?;
+            journal.append_strict_batch(&events)?;
+            journal.put_snapshot(&snapshot)?;
+            journal.persist_strict()?;
+        }
+        let journal = FjallJournal::open(temp.path(), None)?;
+        let loaded = load_snapshot(&journal, run, snapshot.seq)?;
+        prop_assert_eq!(&loaded, &snapshot);
+        let tail = journal.events_for_run(run)?;
+        prop_assert_eq!(events.get(tail_start..), Some(tail.as_slice()));
+        let frame = hydrate_run_frame(&loaded, &tail, run)?;
+        for (slot, value, taint) in &mut entries {
+            if *slot == written { *value = replacement; }
+            if *slot == written { *taint = explicit; }
+            if *slot == survivor { *taint = retained; }
+        }
+        prop_assert_eq!(frame.initialized_slots()?, entries);
+        prop_assert_eq!(frame.states_snapshot(), vec![StepState::Succeeded]);
+        prop_assert_eq!(frame.executed(), 3);
     }
 }
