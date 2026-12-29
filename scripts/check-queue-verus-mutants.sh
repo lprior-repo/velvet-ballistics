@@ -1033,6 +1033,12 @@ caller_mutant vb_storage/src/recovery/types/cannot_resume.rs 'Some(class) => pri
     'Some(_) => "resumable"' unsupported_reason 'a refused run is called resumable'
 caller_mutant vb_runtime/src/admission/parts/chunk_005_admit_core.rs 'artifact.verification.digest == artifact.digest,' \
     'true,' verify_admission_digest 'the stored proof is not compared'
+caller_mutant vb_storage/src/recovery/retry_authority.rs 'event, self.failed.contains(&key)' 'event, true' \
+    observe_new_invocation 'treat a completed ticket as a failed redrive'
+caller_mutant vb_storage/src/recovery/retry_authority.rs 'old, same_payload, failed)' 'old, true, failed)' \
+    continues_schedule 'operator reset skips ABI and payload identity'
+caller_mutant vb_storage/src/recovery/complete_scalar/action_retry/authority.rs 'self.run_attempt(), ticket, *attempt, *call' 'ticket.run_attempt, ticket, *attempt, *call' \
+    is_operator_redrive 'let a ticket authorize its own epoch'
 caller_mutant vb_storage/src/recovery/retry_authority.rs 'same_ticket: *ticket == previous,' 'same_ticket: true,' \
     row 'any completion ends the invocation'
 caller_mutant vb_compile/src/mod_compile_lowering/canonical_branch_body.rs \
