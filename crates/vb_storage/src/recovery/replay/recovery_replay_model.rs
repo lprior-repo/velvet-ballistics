@@ -47,15 +47,27 @@ fn workflow_digest() -> WorkflowDigest {
     WorkflowDigest::from_bytes([0xA1; 32])
 }
 
-fn step_for_key(key: usize) -> StepIdx {
-    StepIdx::new(u16::try_from(key + 1).expect("two model keys fit u16"))
+#[derive(Clone, Copy)]
+enum Key {
+    First,
+    Second,
 }
 
-fn ticket_for_key(key: usize) -> ActionTicket {
+impl Key {
+    const ALL: [Self; 2] = [Self::First, Self::Second];
+
+    fn slots(self) -> (char, u16, u16) {
+        match self {
+            Self::First => ('0', 0, 1),
+            Self::Second => ('1', 1, 2),
+        }
+    }
+}
+
+fn ticket_for_step(step: StepIdx) -> ActionTicket {
     let run = run_id();
     let action = action_id();
-    let step = step_for_key(key);
-    let seq = SeqNo::new(u64::try_from(key + 1).expect("two model keys fit u64"));
+    let seq = SeqNo::new(u64::from(step.get()));
     ActionTicket {
         run,
         step,
@@ -69,32 +81,33 @@ fn ticket_for_key(key: usize) -> ActionTicket {
     }
 }
 
-fn event(kind: EventKind, key: usize, position: usize) -> JournalEvent {
+fn event(kind: EventKind, key: Key, position: u64) -> JournalEvent {
     let run = run_id();
-    let seq = EventSeq::new(u64::try_from(position).expect("at most four events"));
+    let seq = EventSeq::new(position);
     let action = action_id();
-    let step = step_for_key(key);
-    let ticket = ticket_for_key(key);
+    let (_, input, output) = key.slots();
+    let step = StepIdx::new(output);
+    let ticket = ticket_for_step(step);
     match kind {
         EventKind::Scheduled => JournalEvent::ActionScheduledTicket {
             run,
             seq,
             ticket,
-            input: SlotIdx::new(u16::try_from(key).expect("two model keys fit u16")),
-            output: SlotIdx::new(u16::try_from(key + 1).expect("two model keys fit u16")),
+            input: SlotIdx::new(input),
+            output: SlotIdx::new(output),
             action_abi_digest: workflow_digest(),
         },
         EventKind::CompleteA | EventKind::CompleteB => {
-            let value = match kind {
-                EventKind::CompleteA => vec![b'A'],
-                EventKind::CompleteB => vec![b'B'],
-                EventKind::Scheduled | EventKind::Failed => unreachable!(),
-            };
+            let value = vec![if matches!(kind, EventKind::CompleteA) {
+                b'A'
+            } else {
+                b'B'
+            }];
             JournalEvent::ActionCompletedEnvelope {
                 run,
                 seq,
                 ticket,
-                output: SlotIdx::new(u16::try_from(key + 1).expect("two model keys fit u16")),
+                output: SlotIdx::new(output),
                 outcome: DurableActionOutcome::Ready,
                 encoded_len: 1,
                 value_digest: if matches!(kind, EventKind::CompleteB) {
@@ -119,9 +132,9 @@ fn event(kind: EventKind, key: usize, position: usize) -> JournalEvent {
 
 fn tracker_projection(tracker: &ActionReplayTracker) -> String {
     let mut state = String::with_capacity(8);
-    for key in 0..2 {
+    for key in Key::ALL {
         let action = action_id();
-        let step = step_for_key(key);
+        let step = StepIdx::new(key.slots().2);
         state.push(if tracker.scheduled_slots(action, step).is_some() {
             '1'
         } else {
@@ -138,41 +151,42 @@ fn tracker_projection(tracker: &ActionReplayTracker) -> String {
     state
 }
 
-fn model_row(events: &[(usize, EventKind)]) -> String {
-    let mut journal_code = String::with_capacity(events.len() * 2);
-    let inputs: Vec<_> = events
-        .iter()
-        .enumerate()
-        .map(|(position, &(key, kind))| {
-            journal_code.push(char::from(
-                b'0' + u8::try_from(key).expect("two model keys"),
-            ));
-            journal_code.push(kind.code());
-            event(kind, key, position)
-        })
-        .collect();
+type Check<T> = Result<T, String>;
 
+fn model_row(events: &[(Key, EventKind)]) -> Check<String> {
+    let mut journal_code = String::new();
+    let mut inputs = Vec::with_capacity(events.len());
     let mut decisions = String::with_capacity(events.len());
     let mut last_successful_state = tracker_projection(&ActionReplayTracker::new());
     let mut refusal = None;
     let mut outcome = "Complete";
-    for prefix_len in 0..=events.len() {
+    // Replay the empty prefix first, then grow it by exactly one journal row.
+    let additions = (0_u64..)
+        .zip(events)
+        .map(|(position, &(key, kind))| (key, kind, event(kind, key, position)));
+    for addition in std::iter::once(None).chain(additions.map(Some)) {
+        let added = addition.map(|(key, kind, row)| {
+            journal_code.push(key.slots().0);
+            journal_code.push(kind.code());
+            inputs.push(row);
+            kind
+        });
         let mut tracker = ActionReplayTracker::new();
-        let result = replay_events(
-            &inputs[..prefix_len],
-            &mut tracker,
-            &[(action_id(), workflow_digest())],
-        );
+        let result = replay_events(&inputs, &mut tracker, &[(action_id(), workflow_digest())]);
         let state = tracker_projection(&tracker);
         match result {
             Ok(replayed) => {
-                assert_eq!(replayed, inputs[..prefix_len]);
-                assert!(
-                    refusal.is_none(),
-                    "replay accepted a longer prefix after refusing"
-                );
-                if prefix_len > 0 {
-                    let kind = events[prefix_len - 1].1;
+                if replayed != inputs {
+                    return Err(format!(
+                        "{journal_code}: replay changed rows: {replayed:?} != {inputs:?}"
+                    ));
+                }
+                if refusal.is_some() {
+                    return Err(format!(
+                        "{journal_code}: replay accepted a longer prefix after refusing"
+                    ));
+                }
+                if let Some(kind) = added {
                     decisions.push(match kind {
                         EventKind::CompleteB => 'V',
                         EventKind::Scheduled | EventKind::CompleteA => {
@@ -187,86 +201,97 @@ fn model_row(events: &[(usize, EventKind)]) -> String {
                 }
                 last_successful_state = state.clone();
             }
-            Err(RecoveryError::NonIdempotentActionBlocked { .. }) => {
-                assert_eq!(
-                    state, last_successful_state,
-                    "non-idempotent refusal mutated tracker"
-                );
-                outcome = "NonIdempotentActionBlocked";
-                if let Some(code) = refusal {
-                    assert_eq!(code, 'N');
+            Err(error) => {
+                let (code, name) = match error {
+                    RecoveryError::NonIdempotentActionBlocked { .. } => {
+                        ('N', "NonIdempotentActionBlocked")
+                    }
+                    RecoveryError::ReplayDivergence { .. } => ('V', "ReplayDivergence"),
+                    other => {
+                        return Err(format!(
+                            "{journal_code}: unexpected replay result: {other:?}"
+                        ));
+                    }
+                };
+                if state != last_successful_state {
+                    return Err(format!(
+                        "{journal_code}: {name} mutated tracker: {state} != {last_successful_state}"
+                    ));
+                }
+                outcome = name;
+                if let Some(prior) = refusal {
+                    if prior != code {
+                        return Err(format!(
+                            "{journal_code}: refusal changed from {prior} to {code}"
+                        ));
+                    }
                 } else {
-                    decisions.push('N');
-                    refusal = Some('N');
+                    decisions.push(code);
+                    refusal = Some(code);
                 }
             }
-            Err(RecoveryError::ReplayDivergence { .. }) => {
-                assert_eq!(
-                    state, last_successful_state,
-                    "divergence refusal mutated tracker"
-                );
-                outcome = "ReplayDivergence";
-                if let Some(code) = refusal {
-                    assert_eq!(code, 'V');
-                } else {
-                    decisions.push('V');
-                    refusal = Some('V');
-                }
-            }
-            Err(error) => panic!("unexpected replay result: {error:?}"),
         }
     }
-    decisions.extend(std::iter::repeat('-').take(events.len() - decisions.len()));
-    assert_eq!(decisions.len(), events.len());
-    format!("{journal_code}|{decisions}|{last_successful_state}|{outcome}")
+    let padding = events
+        .len()
+        .checked_sub(decisions.len())
+        .ok_or("too many decisions")?;
+    decisions.extend(std::iter::repeat_n('-', padding));
+    if decisions.len() != events.len() {
+        return Err(format!("{journal_code}: wrong decision count"));
+    }
+    Ok(format!(
+        "{journal_code}|{decisions}|{last_successful_state}|{outcome}"
+    ))
 }
 
-fn decode_event(value: usize) -> (usize, EventKind) {
-    let key = value / EventKind::ALL.len();
-    let kind = EventKind::ALL[value % EventKind::ALL.len()];
-    (key, kind)
-}
-
-fn expected_model_rows() -> Vec<String> {
+fn expected_model_rows() -> Check<Vec<String>> {
     let mut rows = Vec::new();
-    rows.push(model_row(&[]));
-    for length in 1..=4 {
-        let count = 8usize.pow(u32::try_from(length).expect("length <= 4"));
-        for encoded in 0..count {
-            let mut rest = encoded;
-            let mut events = Vec::with_capacity(length);
-            for _ in 0..length {
-                events.push(decode_event(rest % 8));
-                rest /= 8;
+    let mut pending = vec![Vec::new()];
+    while let Some(events) = pending.pop() {
+        rows.push(model_row(&events)?);
+        if events.len() < 4 {
+            for key in Key::ALL {
+                for kind in EventKind::ALL {
+                    let mut next = events.clone();
+                    next.push((key, kind));
+                    pending.push(next);
+                }
             }
-            rows.push(model_row(&events));
         }
     }
     rows.sort_unstable();
-    rows
+    Ok(rows)
 }
 
 #[test]
-fn recovery_replay_model_compares_all_tlc_prefixes() {
+fn recovery_replay_model_compares_all_tlc_prefixes() -> Check<()> {
+    let expected = expected_model_rows()?;
+    check_fixture(expected);
+    Ok(())
+}
+
+fn check_fixture(expected: Vec<String>) {
     let fixture: Vec<_> = MODEL_ROWS.lines().map(str::to_owned).collect();
     let mut sorted_fixture = fixture.clone();
     sorted_fixture.sort_unstable();
     assert_eq!(fixture, sorted_fixture, "fixture must be LC_ALL=C sorted");
     assert!(
-        fixture.windows(2).all(|pair| pair[0] != pair[1]),
+        fixture
+            .windows(2)
+            .all(|pair| matches!(pair, [left, right] if left != right)),
         "fixture has duplicate rows"
     );
-    let event_codes: std::collections::HashSet<_> = fixture
-        .iter()
-        .flat_map(|row| {
-            row.split_once('|')
-                .expect("validated fixture row has a journal field")
-                .0
-                .as_bytes()
-                .chunks_exact(2)
-                .map(|code| [code[0], code[1]])
-        })
-        .collect();
+    let mut event_codes = std::collections::HashSet::new();
+    for row in &fixture {
+        let journal = row.split_once('|').map(|(journal, _)| journal);
+        assert!(journal.is_some(), "fixture row missing journal field");
+        if let Some(journal) = journal {
+            let (codes, remainder) = journal.as_bytes().as_chunks::<2>();
+            assert!(remainder.is_empty(), "partial event code");
+            event_codes.extend(codes.iter().copied());
+        }
+    }
     for code in [
         *b"0S", *b"0A", *b"0B", *b"0F", *b"1S", *b"1A", *b"1B", *b"1F",
     ] {
@@ -341,7 +366,6 @@ fn recovery_replay_model_compares_all_tlc_prefixes() {
             char::from(*state_code)
         );
     }
-    let expected = expected_model_rows();
     assert_eq!(
         expected.len(),
         4_681,
