@@ -20,7 +20,9 @@ where
             attempt,
             timer,
         } => {
-            timer.validate().map_err(serde::ser::Error::custom)?;
+            timer
+                .validate_for_event(*run, *seq, *step, *attempt)
+                .map_err(serde::ser::Error::custom)?;
             serialize_record_kind_variant(
                 serializer,
                 crate::RecordKind::RetryTimerScheduled.id(),
