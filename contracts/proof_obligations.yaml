@@ -1874,6 +1874,11 @@ verus_registry:
     verus: verification/verus/image_identity.rs
     production: crates/vb_runtime/src/run_checkpoint/image_identity.rs
 
+  - id: PO-VERUS-174
+    description: "A present retry checkpoint admission binds a single run and its artifact, rejecting a foreign run before an artifact mismatch"
+    verus: verification/verus/admission_owner.rs
+    production: crates/vb_runtime/src/run_checkpoint/admission_owner.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string
