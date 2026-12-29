@@ -64,11 +64,12 @@ fn smoke_destructive_trim_refused() -> Result<(), Box<dyn std::error::Error>> {
     journal.put_snapshot(&snapshot)?;
 
     let result = journal.trim_events_for_run(run, TrimPolicy::default());
-    assert!(matches!(
-        result,
-        Err(TrimError::DestructiveTrimDisabled { .. })
-    ));
-    assert_eq!(journal.events_for_run_full(run)?, events);
+    if !matches!(result, Err(TrimError::DestructiveTrimDisabled { .. })) {
+        return Err(format!("expected destructive trim refusal, got {result:?}").into());
+    }
+    if journal.events_for_run_full(run)? != events {
+        return Err("refused trim changed journal events".into());
+    }
     Ok(())
 }
 
@@ -163,9 +164,10 @@ fn smoke_idempotency() -> Result<(), Box<dyn std::error::Error>> {
 
     let r2 = journal.trim_events_for_run(run, TrimPolicy::default())?;
     println!("Second trim: {:?}", r2);
-    assert_eq!(r1, r2);
-    assert_eq!(r1.run, run);
-    assert_eq!(r1.status, TrimStatus::NoOp);
-    assert_eq!(r1.deleted_count, 0);
+    if r1 != r2 || r1.run != run || r1.status != TrimStatus::NoOp || r1.deleted_count != 0 {
+        return Err(
+            format!("expected identical no-op trims for {run:?}, got {r1:?}, {r2:?}").into(),
+        );
+    }
     Ok(())
 }
