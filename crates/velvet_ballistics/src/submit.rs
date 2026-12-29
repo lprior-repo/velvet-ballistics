@@ -163,7 +163,7 @@ fn source_record(source: Vec<u8>) -> vb_storage::WorkflowSourceRecord {
     vb_storage::WorkflowSourceRecord { digest, source }
 }
 
-fn submission_header(
+pub(crate) fn submission_header(
     run: vb_core::RunId,
     compiled_digest: vb_core::WorkflowDigest,
 ) -> Result<vb_storage::RunHeaderRecord, vb_storage::JournalError> {

@@ -102,7 +102,8 @@ pub(crate) fn run_from_env() -> ExitCode {
             step,
             db,
             output,
-        }) => crate::run_ops::cmd_retry(&run_id, step, &db, output),
+            from_start,
+        }) => crate::run_ops::cmd_retry(&run_id, step, &db, output, from_start),
         Ok(Command::Resume { run_id, db, output }) => {
             crate::replay::cmd_resume(&run_id, &db, output)
         }

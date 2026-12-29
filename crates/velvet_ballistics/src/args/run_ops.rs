@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use super::answer_selector::AnswerSelector;
 use super::error::ParseError;
 use super::shared::{
-    find_positional, named_flag, parse_output_format, validate_known_flags, validate_run_id,
+    find_positional, has_flag, named_flag, parse_output_format, validate_known_flags,
+    validate_run_id,
 };
 use super::types::{Command, EventStatus, OutputFormat};
 use vb_core::ids::SlotIdx;
@@ -110,6 +111,7 @@ pub(super) fn parse_retry(args: &[OsString]) -> Result<Command, ParseError> {
         step,
         db: a.db,
         output: a.output,
+        from_start: has_flag(args, "--from-start"),
     })
 }
 

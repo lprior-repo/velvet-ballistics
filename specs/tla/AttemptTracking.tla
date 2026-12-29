@@ -47,10 +47,12 @@ Init ==
     /\ pending = {}
     /\ stale_request = {}
 
-\* Every request is a new call of its step, such as the next pass of a loop. It starts at the
-\* requested attempt, whatever the calls before it had reached. A retry is part of its call.
+\* Every request is a new call of its step, such as the next pass of a loop or an
+\* operator redrive. A new call starts at action attempt one; retries within that
+\* call advance the attempt. Historical higher attempts remain readable in replay.
 ScheduleAction(run, step, action, requested_attempt) ==
     /\ Len(journal) < MaxEvents
+    /\ requested_attempt = 1
     /\ requested_attempt \in 1..MaxAttempts
     /\ \A t \in pending : t.run # run
     /\ ~\E i \in DOMAIN journal :
@@ -160,5 +162,9 @@ OnlyANewCallStartsAgain ==
     [][\A key \in keys : latest_attempt'[key] < latest_attempt[key] =>
         /\ \A t \in pending : t.run # key[1]
         /\ \E action \in ActionId : journal'[Len(journal')] = Schedule(key[1], key[2], action, 1)]_vars
+
+NewCallStartsAtAttemptOne ==
+    [][\A r \in RunId, s \in StepId, a \in ActionId, n \in 1..MaxAttempts :
+        ScheduleAction(r, s, a, n) => n = 1]_vars
 
 ====

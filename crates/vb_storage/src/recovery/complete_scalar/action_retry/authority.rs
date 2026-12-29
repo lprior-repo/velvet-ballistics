@@ -33,7 +33,7 @@ impl Driver<'_> {
         let index = ticket.step.as_usize();
         let accepted = match self.retry_ticket.take() {
             Some(expected) => expected == ticket,
-            None => self.is_next_call(ticket),
+            None => self.is_next_call(ticket) || self.is_operator_redrive(ticket),
         };
         if !accepted {
             return Err(invalid(
@@ -50,6 +50,23 @@ impl Driver<'_> {
         *attempt = ticket.attempt;
         *call = ticket.seq.get();
         Ok(())
+    }
+
+    /// An operator redrive starts a fresh run attempt from the failed step. Its
+    /// action attempt counter is reset by checkpoint restoration, so attempt one
+    /// is valid even when the prior run attempt exhausted its retry budget.
+    fn is_operator_redrive(&self, ticket: ActionTicket) -> bool {
+        let index = ticket.step.as_usize();
+        let (Some(attempt), Some(call)) = (
+            self.issued_action_attempts.get(index),
+            self.issued_action_calls.get(index),
+        ) else {
+            return false;
+        };
+        ticket.run_attempt == self.run_attempt()
+            && ticket.attempt == 1
+            && ticket.seq.get() == *call
+            && *attempt >= ticket.capacity
     }
 
     /// A ticket for a later place in the run than the last one of its step begins a call.

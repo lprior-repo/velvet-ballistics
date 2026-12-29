@@ -45,7 +45,8 @@ impl ActionReplayTracker {
             self.is_settled(key, old.ticket),
             continues_schedule(old, prefix.last(), event),
             dispatches(plan, *ticket, old),
-            crossed_loop(prefix, plan, old.ticket),
+            crossed_loop(prefix, plan, old.ticket)
+                || ticket.run_attempt > old.ticket.run_attempt && ticket.attempt == 1,
         ) {
             self.completed.remove(&key);
             self.failed.remove(&key);
@@ -153,6 +154,17 @@ fn continues_schedule(
     else {
         return false;
     };
+    let same_payload = *scheduled_run == *run
+        && old.input == *input
+        && old.output == *output
+        && old.action_abi_digest == *action_abi_digest;
+    let operator_redrive = *attempt > old.ticket.run_attempt
+        && ticket.run_attempt == *attempt
+        && ticket.attempt == 1
+        && ticket.step == old.ticket.step
+        && ticket.action == old.ticket.action
+        && ticket.capacity == old.ticket.capacity
+        && ticket.seq > old.ticket.seq;
     invocation_kernel::continues(
         invocation_kernel::Start {
             run: run.get(),
@@ -163,11 +175,11 @@ fn continues_schedule(
         seq.get(),
         schedule(*ticket),
         schedule(old.ticket),
-        *scheduled_run == *run
-            && old.input == *input
-            && old.output == *output
-            && old.action_abi_digest == *action_abi_digest,
-    )
+        same_payload,
+    ) || (operator_redrive
+        && start.get().checked_add(1) == Some(seq.get())
+        && *scheduled_run == *run
+        && *step == old.ticket.step)
 }
 
 fn schedule(ticket: ActionTicket) -> invocation_kernel::Schedule {
