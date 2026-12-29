@@ -90,6 +90,28 @@ fn actual_disposition(
     }
 }
 
+fn expected_frame(
+    before: &RunFrame,
+    expected_slots: &str,
+    expected_taints: &str,
+) -> Result<RunFrame, Box<dyn Error>> {
+    let mut expected = before.clone();
+    let mut values = expected_slots.split(',');
+    let mut markers = expected_taints.split(',');
+    for cell in &mut expected.cells {
+        let marker = parse_taint(markers.next().ok_or("missing taint")?)?;
+        *cell = match values.next().ok_or("missing cell")? {
+            "Empty" if marker == Taint::Clean => SlotCell::Empty,
+            raw => SlotCell::Value {
+                value: parse_value(raw)?,
+                taint: marker,
+            },
+        };
+    }
+    check_assert_eq!((values.next(), markers.next()), (None, None));
+    Ok(expected)
+}
+
 #[test]
 fn frame_slots_replay_tlc_edges() -> Result<(), Box<dyn Error>> {
     let mut rows = FIXTURE.lines();
@@ -144,21 +166,17 @@ fn frame_slots_replay_tlc_edges() -> Result<(), Box<dyn Error>> {
                 return Err(format!("disposition mismatch: {row}; observed {disposition}").into());
             }
 
-            check_assert_eq!(frame == before, expected_same.parse::<bool>()?);
-            let mut expected = before;
-            let mut values = expected_slots.split(',');
-            let mut markers = expected_taints.split(',');
-            for cell in &mut expected.cells {
-                let marker = parse_taint(markers.next().ok_or("missing taint")?)?;
-                *cell = match values.next().ok_or("missing cell")? {
-                    "Empty" if marker == Taint::Clean => SlotCell::Empty,
-                    raw => SlotCell::Value {
-                        value: parse_value(raw)?,
-                        taint: marker,
-                    },
-                };
-            }
-            check_assert_eq!((values.next(), markers.next()), (None, None));
+            let same = expected_same.parse::<bool>()?;
+            check_assert_eq!(frame == before, same);
+            let expected = expected_frame(&before, expected_slots, expected_taints)?;
+            // Step changes only cells. Replay must see the complete post-state,
+            // never the stale pre-write image, even for a taint-only update.
+            let (cursor, cells) = super::replay_view(&mut frame);
+            check_assert_eq!(cells, expected.cells.as_ref(), "{row}");
+            check_assert_eq!(cells == before.cells.as_ref(), same, "{row}");
+            check_assert_eq!(*cursor.pc, StepIdx::new(expected_pc.parse()?));
+            check_assert_eq!(*cursor.executed, expected_executed.parse::<u64>()?);
+            check_assert_eq!(cursor.step_count, expected_steps.parse::<u16>()?);
             check_assert_eq!(&frame, &expected);
             check_assert_eq!(frame.written_slot_count(), expected_count.parse::<u64>()?);
             check_assert_eq!(frame.run_id(), RunId::new(expected_run.parse()?));
