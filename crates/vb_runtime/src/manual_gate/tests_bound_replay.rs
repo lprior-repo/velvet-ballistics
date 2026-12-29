@@ -326,3 +326,36 @@ fn bound_break_glass_still_requires_evidence_display() -> proptest::test_runner:
     proptest::prop_assert_eq!(err, GateError::EvidenceNotShown);
     Ok(())
 }
+
+#[test]
+fn bound_recovery_rechecks_high_risk_facts_outside_receipt() -> proptest::test_runner::TestCaseResult
+{
+    let gate = bound_gate()?;
+    let valid = evaluate_bound_decision(
+        &gate,
+        0,
+        1,
+        &person("bob")?,
+        OperatorTrust::InProcessCaller,
+        &input(GateDecision::Approve)?,
+    )?;
+    let mut hidden = valid.clone();
+    hidden.record.evidence_shown = false;
+    let mut blank = valid;
+    blank.record.reason = Some(" \t".into());
+    for (record, error) in [
+        (hidden, GateError::EvidenceNotShown),
+        (blank, GateError::ReasonRequired),
+    ] {
+        proptest::prop_assert!(record.is_structurally_valid());
+        let mut journal = opened_journal(&gate)?;
+        journal.push(bound_gate_decision_event(
+            gate.gate.run,
+            vb_storage::EventSeq::new(2),
+            record,
+        ));
+        proptest::prop_assert_eq!(reconstruct_bound_open_gates(&journal), Err(error.clone()));
+        proptest::prop_assert_eq!(replay_bound_gate_history(&journal), Err(error));
+    }
+    Ok(())
+}
