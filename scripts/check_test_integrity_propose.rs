@@ -1,6 +1,7 @@
 //! Prints justification rows for findings that a named review has examined.
 use super::check_test_integrity_diff::{resolve_base_blob, resolve_current_blob};
 use super::{Finding, RenamePair};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 pub(crate) fn rows(
@@ -14,8 +15,11 @@ pub(crate) fn rows(
     let absent = || "ABSENT".to_owned();
     let review_blob = resolve_current_blob(root, review)?
         .ok_or_else(|| format!("the review {review} does not exist"))?;
+    // The base is fixed for this batch. Emit each ledger identity in first-seen order.
+    let mut seen = BTreeSet::new();
     findings
         .iter()
+        .filter(|f| seen.insert((&f.path, f.kind, &f.detail)))
         .map(|finding| {
             let old = &finding.path;
             let new = renames
