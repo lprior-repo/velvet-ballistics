@@ -6,6 +6,17 @@ impl ShardCommandQueue {
         quota_candidate: Option<PendingQuotaReservation>,
         quota_ledger: Option<&crate::quota::SharedQuotaLedger>,
     ) -> RuntimeResult<()> {
+        self.enqueue_ticketed(cmd, limit, quota_candidate, quota_ledger, None)
+    }
+
+    pub(crate) fn enqueue_ticketed(
+        &self,
+        cmd: ShardCommand,
+        limit: Option<u32>,
+        quota_candidate: Option<PendingQuotaReservation>,
+        quota_ledger: Option<&crate::quota::SharedQuotaLedger>,
+        ticket: Option<u64>,
+    ) -> RuntimeResult<()> {
         self.require_unfenced()?;
         let run = cmd.run_id();
         let submit_run = pending_submit_run(&cmd);
@@ -17,6 +28,7 @@ impl ShardCommandQueue {
         self.push_reserved(
             PendingQueuePush {
                 command: cmd,
+                ticket,
                 quota,
                 ledger: quota_ledger,
             },
@@ -33,6 +45,7 @@ impl ShardCommandQueue {
     ) -> RuntimeResult<()> {
         match self.inner.push(QueuedShardCommand {
             command: push.command,
+            ticket: push.ticket,
             quota: push.quota,
         }) {
             Ok(()) => {
@@ -117,6 +130,7 @@ struct PendingQueueIndexes<'a> {
 }
 
 struct PendingQueuePush<'a> {
+    ticket: Option<u64>,
     command: ShardCommand,
     quota: Option<PendingQuotaReservation>,
     ledger: Option<&'a crate::quota::SharedQuotaLedger>,

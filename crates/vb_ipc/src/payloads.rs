@@ -75,6 +75,9 @@ pub enum IpcPayload {
         from_run: RunId,
         limit: u32,
     },
+    /// Query an accepted delivery by its original frame correlation. Choose a
+    /// distinct correlation per run across cancels, answers, actions and gates.
+    /// Reusing one key exposes the latest recorded state, not separate receipts.
     CommandOutcome {
         run_id: RunId,
         ticket: u64,

@@ -6,9 +6,12 @@ impl Runtime {
         ticket: Option<u64>,
         outcome: crate::queries::CommandOutcome,
     ) {
-        self.queries
-            .outcomes
-            .record(crate::queries::OutcomeKey { run, ticket }, outcome);
+        if let Ok(shard) = self.shard_for_mut(run) {
+            shard
+                .trace_ring_mut()
+                .outcomes
+                .record(crate::queries::OutcomeKey { run, ticket }, outcome);
+        }
     }
 
     #[must_use]
@@ -17,9 +20,42 @@ impl Runtime {
         run: RunId,
         ticket: Option<u64>,
     ) -> crate::queries::CommandOutcome {
-        self.queries
-            .outcomes
-            .lookup(crate::queries::OutcomeKey { run, ticket })
+        self.shard_for(run)
+            .map_or(crate::queries::CommandOutcome::Unknown, |shard| {
+                shard
+                    .trace_ring()
+                    .outcomes
+                    .lookup(crate::queries::OutcomeKey { run, ticket })
+            })
+    }
+
+    /// Scope the frame correlation to this socket delivery only.
+    pub fn with_delivery_ticket<T>(
+        &mut self,
+        ticket: u64,
+        deliver: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let previous = self.queries.ticket.replace(ticket);
+        let reply = deliver(self);
+        self.queries.ticket = previous;
+        reply
+    }
+
+    pub fn record_acceptance(&mut self, run: RunId, ticket: u64, cancel: bool) {
+        use crate::queries::CommandOutcome;
+        let already_over = cancel
+            && self.shard_for(run).is_ok_and(|shard| {
+                matches!(
+                    shard.cancel_request(run),
+                    crate::shard::CancelRequest::AlreadyOver
+                )
+            });
+        let state = if already_over {
+            CommandOutcome::Applied
+        } else {
+            CommandOutcome::Queued
+        };
+        self.record_command_outcome(run, Some(ticket), state);
     }
 
     pub fn set_waiting_count(&mut self, count: usize) {

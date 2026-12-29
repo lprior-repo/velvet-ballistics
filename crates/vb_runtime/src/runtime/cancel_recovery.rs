@@ -15,17 +15,10 @@ impl Runtime {
     pub fn cancel_run_from_ipc(&self, run: RunId) -> RuntimeResult<()> {
         let shard = self.shard_for(run)?;
         match shard.cancel_request(run) {
-            crate::shard::CancelRequest::Queue => shard.enqueue(ShardCommand::IpcCancel { run }),
-            crate::shard::CancelRequest::AlreadyOver => {
-                self.queries.outcomes.record(
-                    crate::queries::OutcomeKey {
-                        run,
-                        ticket: Some(u64::MAX),
-                    },
-                    crate::queries::CommandOutcome::Applied,
-                );
-                Ok(())
+            crate::shard::CancelRequest::Queue => {
+                shard.enqueue_ticketed(ShardCommand::IpcCancel { run }, self.queries.ticket)
             }
+            crate::shard::CancelRequest::AlreadyOver => Ok(()),
             crate::shard::CancelRequest::Unknown => Err(RuntimeError::RunNotFound),
         }
     }

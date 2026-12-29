@@ -177,7 +177,7 @@ fn an_accepted_cancel_is_queryable_before_and_after_delivery() -> Check {
     daemon
         .0
         .admit_compiled_submission(run_id, workflow()?, &[], CapabilitySet::empty(), &[])?;
-    let cancel = IpcFrameHeader::new(IpcCommand::CancelRun, 0, 1, 2);
+    let cancel = IpcFrameHeader::new(IpcCommand::CancelRun, 0, u64::MAX, 2);
     assert_eq!(
         dispatch_command(&cancel, &[2, 27], &mut daemon.0),
         IpcResponse::AcceptedRun { run_id: 27 }
@@ -230,5 +230,64 @@ fn set_aside_total_is_not_the_waiting_queue_length() -> Check {
         postcard::to_allocvec(&reply)?,
         [17, 1, 10, 8, 99, 97, 112, 97, 99, 105, 116, 121, 1, 2, 1]
     );
+    Ok(())
+}
+
+#[test]
+fn one_runs_two_acceptances_keep_distinct_correlations() -> Check {
+    use crate::payloads::CommandOutcome;
+    let mut daemon = Daemon::new()?;
+    let run = RunId::new(9);
+    daemon
+        .0
+        .admit_compiled_submission(run, workflow()?, &[], CapabilitySet::empty(), &[])?;
+    for ticket in [11, 12] {
+        let cancel = IpcFrameHeader::new(IpcCommand::CancelRun, 0, ticket, 2);
+        assert_eq!(
+            dispatch_command(&cancel, &[2, 9], &mut daemon.0),
+            IpcResponse::AcceptedRun { run_id: 9 }
+        );
+    }
+    daemon.0.tick_all()?;
+    daemon.0.tick_all()?;
+    let query = IpcFrameHeader::new(IpcCommand::CommandOutcome, 0, 4, 3);
+    let mut lookup = |ticket| dispatch_command(&query, &[17, 9, ticket], &mut daemon.0);
+    assert_eq!(
+        lookup(11),
+        IpcResponse::CommandOutcome {
+            outcome: CommandOutcome::Applied
+        }
+    );
+    assert!(
+        matches!(lookup(12), IpcResponse::CommandOutcome { outcome: CommandOutcome::Dropped { reason } } if !reason.is_empty())
+    );
+    assert_eq!(
+        lookup(13),
+        IpcResponse::CommandOutcome {
+            outcome: CommandOutcome::Unknown
+        }
+    );
+    Ok(())
+}
+
+#[test]
+fn real_noop_cancel_acceptances_evict_the_oldest_ticket() -> Check {
+    use crate::payloads::CommandOutcome;
+    let mut daemon = Daemon::new()?;
+    daemon.finish(3)?;
+    for ticket in 0..=u64::try_from(vb_runtime::queries::OUTCOME_TABLE_LIMIT)? {
+        let cancel = IpcFrameHeader::new(IpcCommand::CancelRun, 0, ticket, 2);
+        assert_eq!(
+            dispatch_command(&cancel, &[2, 3], &mut daemon.0),
+            IpcResponse::AcceptedRun { run_id: 3 }
+        );
+    }
+    let query = IpcFrameHeader::new(IpcCommand::CommandOutcome, 0, 4, 3);
+    for (ticket, outcome) in [(0, CommandOutcome::Unknown), (1, CommandOutcome::Applied)] {
+        assert_eq!(
+            dispatch_command(&query, &[17, 3, ticket], &mut daemon.0),
+            IpcResponse::CommandOutcome { outcome }
+        );
+    }
     Ok(())
 }

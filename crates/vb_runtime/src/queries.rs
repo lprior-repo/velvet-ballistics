@@ -15,7 +15,7 @@ pub const SET_ASIDE_LIMIT: usize = 4096;
 /// Query state owned by one runtime instance.
 #[derive(Debug, Default)]
 pub struct RuntimeQueries {
-    pub outcomes: SharedOutcomes,
+    pub(crate) ticket: Option<u64>,
     pub set_aside: SetAsideStore,
     pub(crate) waiting: u64,
 }
@@ -46,10 +46,6 @@ pub struct OutcomeKey {
     pub run: RunId,
     pub ticket: Option<u64>,
 }
-
-#[path = "queries/shared.rs"]
-mod shared;
-pub use shared::SharedOutcomes;
 
 /// A bounded ring of outcomes, oldest evicted first.
 #[derive(Debug, Default)]

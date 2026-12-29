@@ -107,9 +107,15 @@ impl Shard {
             .map(|(reservation, run)| (run, reservation));
         let cmd = queued.command;
         let submit_run = submission_run(&cmd);
+        if let Some((run, ticket)) = pending_run.zip(queued.ticket) {
+            self.trace_ring.begin_delivery(run, ticket);
+        }
         let result = self
             .make_history_room_for(&cmd)
             .and_then(|()| self.dispatch_command(cmd));
+        if queued.ticket.is_some() {
+            self.trace_ring.finish_delivery(result.is_ok());
+        }
         self.finish_queued_quota(submit_run, result)
     }
 
