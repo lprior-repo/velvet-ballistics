@@ -530,7 +530,7 @@ fn submit_and_crash_at_step(
         fixture.request(IpcCommand::SubmitRun, 100, &payload)?,
         IpcResponse::AcceptedRun { run_id: run.get() }
     );
-    await_trace(&mut fixture, run, 200, |kind| {
+    await_trace(&mut *fixture, run, 200, |kind| {
         matches!(kind, IpcTraceEventKind::StepStarted { run: id, step: started }
             if *id == run && *started == step)
     })?;
@@ -550,9 +550,10 @@ fn shutdown_second_server(fixture: &mut CrashFixture, run: RunId) -> TestResult 
     Ok(())
 }
 
-fn assert_prefix_history(crashed: &Readback, completed: &Readback) {
+fn assert_prefix_history(crashed: &Readback, completed: &Readback) -> TestResult {
     check_condition!(completed.events.starts_with(&crashed.events));
     check_condition!(completed.raw.starts_with(&crashed.raw));
+    Ok(())
 }
 
 #[test]
@@ -599,7 +600,7 @@ fn real_ipc_process_recovers_suspended_wait_after_sigkill() -> TestResult {
     fixture.copy_after_exit()?;
     let completed =
         fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
-    assert_prefix_history(&crashed, &completed);
+    assert_prefix_history(&crashed, &completed)?;
     check_assert_eq!(completed.events, crashed.events);
     fixture.delete_copy()?;
     fixture.finish()
@@ -662,7 +663,7 @@ fn real_ipc_process_recovers_timed_ask_after_sigkill() -> TestResult {
     fixture.copy_after_exit()?;
     let completed =
         fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
-    assert_prefix_history(&crashed, &completed);
+    assert_prefix_history(&crashed, &completed)?;
     check_assert_eq!(
         completed
             .events
