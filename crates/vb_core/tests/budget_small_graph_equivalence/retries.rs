@@ -145,7 +145,7 @@ proptest! {
         for graph in [&nodes[..2], &nodes[..]] {
             let result = WholeWorkflowBudget::compute(graph, StepIdx::new(0), &contract);
             prop_assert_eq!(result.map(|b| (b.max_trace_events, b.max_journal_bytes_total)),
-                Ok((attempts, attempts * u64::from(batch))));
+                Ok((attempts, attempts.strict_mul(u64::from(batch)))));
         }
     }
 }

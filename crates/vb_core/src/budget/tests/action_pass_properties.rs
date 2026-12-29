@@ -19,7 +19,10 @@ fn part() -> impl proptest::strategy::Strategy<Value = Part> {
 }
 
 /// Appends the steps of `parts` and gives the actions that a run of them can issue.
-fn lower(parts: &[Part], nodes: &mut Vec<CompiledNode>) -> u64 {
+fn lower(
+    parts: &[Part],
+    nodes: &mut Vec<CompiledNode>,
+) -> Result<u64, proptest::test_runner::TestCaseError> {
     let (s, v) = (StepIdx::new, SlotIdx::new);
     let id = |nodes: &Vec<CompiledNode>| u16::try_from(nodes.len()).unwrap_or(u16::MAX);
     let mut issued = 0_u64;
@@ -31,9 +34,9 @@ fn lower(parts: &[Part], nodes: &mut Vec<CompiledNode>) -> u64 {
                     action: ActionId::new(0),
                     input: v(0),
                 };
-                nodes.push(node(s(at), action, Some(v(1)), Some(s(at + 1))));
-                issued += 1;
-                let (body, done) = (s(at), s(at + 2));
+                nodes.push(node(s(at), action, Some(v(1)), Some(s(at.strict_add(1)))));
+                issued = issued.strict_add(1);
+                let (body, done) = (s(at), s(at.strict_add(2)));
                 let control = match part {
                     Part::Retried(0) => CompiledNodeKind::RetryCheck {
                         policy_slot: v(2),
@@ -52,13 +55,19 @@ fn lower(parts: &[Part], nodes: &mut Vec<CompiledNode>) -> u64 {
                     },
                     _ => continue,
                 };
-                nodes.push(node(s(at + 1), control, None, None));
+                nodes.push(node(s(at.strict_add(1)), control, None, None));
             }
             Part::Loop(kind, limit, body) => {
-                nodes.push(node(s(at), CompiledNodeKind::Nop, Some(v(at + 3)), None));
-                issued += u64::from(*limit) * lower(body, nodes);
-                let (end, first, done) = (id(nodes), s(at + 1), s(id(nodes) + 1));
-                let iterator_slot = v(at + 3);
+                nodes.push(node(
+                    s(at),
+                    CompiledNodeKind::Nop,
+                    Some(v(at.strict_add(3))),
+                    None,
+                ));
+                issued = issued.strict_add(u64::from(*limit).strict_mul(lower(body, nodes)?));
+                let (end, first, done) =
+                    (id(nodes), s(at.strict_add(1)), s(id(nodes).strict_add(1)));
+                let iterator_slot = v(at.strict_add(3));
                 let (start, control, next) = match kind {
                     0 => (
                         CompiledNodeKind::ForEachStart {
@@ -103,12 +112,17 @@ fn lower(parts: &[Part], nodes: &mut Vec<CompiledNode>) -> u64 {
                         Some(first),
                     ),
                 };
-                nodes[usize::from(at)].kind = start;
+                nodes
+                    .get_mut(usize::from(at))
+                    .ok_or_else(|| {
+                        proptest::test_runner::TestCaseError::fail("missing loop start")
+                    })?
+                    .kind = start;
                 nodes.push(node(s(end), control, None, next));
             }
         }
     }
-    issued
+    Ok(issued)
 }
 
 /// What the older release computed: the same dimensions, with each action step counted once.
@@ -145,10 +159,10 @@ fn arbitrary(steps: &[(u8, u16, u16, u32)]) -> Vec<CompiledNode> {
     let count = u16::try_from(steps.len()).unwrap_or(u16::MAX);
     let mut nodes = Vec::new();
     for (at, &(kind, first, second, limit)) in (0_u16..).zip(steps) {
-        let left = count - at;
-        let ahead = |jump: u16| StepIdx::new(at + 1 + jump % left);
+        let left = count.strict_sub(at);
+        let ahead = |jump: u16| StepIdx::new(at.strict_add(1).strict_add(jump.rem_euclid(left)));
         let (body, done) = (ahead(first.min(second)), ahead(first.max(second)));
-        let anywhere = StepIdx::new(first % (count + 1));
+        let anywhere = StepIdx::new(first.rem_euclid(count.strict_add(1)));
         let slot = SlotIdx::new(first);
         let kind = match kind {
             0..=3 => K::Do {
@@ -163,7 +177,9 @@ fn arbitrary(steps: &[(u8, u16, u16, u32)]) -> Vec<CompiledNode> {
                 done,
             },
             5 => K::RepeatStart {
-                max_attempts: u16::try_from(limit % 65_535 + 1).unwrap_or(1).into(),
+                max_attempts: u16::try_from((limit % 65_535).strict_add(1))
+                    .unwrap_or(1)
+                    .into(),
                 body,
                 done,
             },
@@ -251,10 +267,12 @@ fn not_below_the_older_count(nodes: &[CompiledNode]) -> proptest::test_runner::T
     // The old oracle replaces actions with Nops. Restore their retry headroom,
     // independently of the implementation that computes the two reservations.
     let tickets = u64::from(now.max_action_tickets);
-    let trace = before.max_total_steps + (now.max_cost_units - tickets);
+    let trace = before
+        .max_total_steps
+        .strict_add(now.max_cost_units.strict_sub(tickets));
     let rest = WholeWorkflowBudget {
         max_trace_events: trace,
-        max_journal_bytes_total: trace * 1_048_576,
+        max_journal_bytes_total: trace.strict_mul(1_048_576),
         max_action_tickets: now.max_action_tickets,
         max_cost_units: now.max_cost_units,
         max_parallel_in_flight: now.max_parallel_in_flight,
@@ -279,7 +297,7 @@ proptest::proptest! {
         parts in proptest::collection::vec(part(), 1..4),
     ) {
         let mut nodes = Vec::new();
-        let issued = lower(&parts, &mut nodes);
+        let issued = lower(&parts, &mut nodes)?;
         let end = u16::try_from(nodes.len()).unwrap_or(u16::MAX);
         nodes.push(node(
             StepIdx::new(end),
@@ -293,7 +311,7 @@ proptest::proptest! {
                 u64::from(budget.max_action_tickets),
                 issued.min(100_000)
             );
-            proptest::prop_assert_eq!(budget.max_cost_units, (issued * 4).min(100_000));
+            proptest::prop_assert_eq!(budget.max_cost_units, issued.strict_mul(4).min(100_000));
         }
     }
 }

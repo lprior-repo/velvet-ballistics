@@ -532,21 +532,24 @@ fn try_add_budget_happy_path_increments_all_dims() -> Result<(), String> {
         ..budget_zero()
     };
     let result = usage.try_add_budget(&budget);
-    assert!(result.is_ok(), "try_add_budget should succeed: {result:?}");
+    check_condition!(result.is_ok(), "try_add_budget should succeed: {result:?}");
     let new_usage = match result {
         Ok(u) => u,
         Err(error) => return Err(format!("setup: {error:?}")),
     };
-    assert_eq!(
-        new_usage.max_steps_executable, 10,
+    check_assert_eq!(
+        new_usage.max_steps_executable,
+        10,
         "max_steps_executable incremented"
     );
-    assert_eq!(
-        new_usage.max_action_tickets, 5,
+    check_assert_eq!(
+        new_usage.max_action_tickets,
+        5,
         "max_action_tickets incremented"
     );
-    assert_eq!(
-        new_usage.max_active_runs, 1,
+    check_assert_eq!(
+        new_usage.max_active_runs,
+        1,
         "max_active_runs incremented by 1"
     );
     Ok(())
@@ -631,14 +634,14 @@ fn budget_from_contract_default_is_constant() {
 }
 
 #[test]
-fn whole_workflow_budget_compute_deterministic() -> Result<(), WorkflowError> {
+fn whole_workflow_budget_compute_deterministic() -> Result<(), Box<dyn std::error::Error>> {
     let workflow = minimal_nop_workflow()?;
     let contract = ResourceContract::DEFAULT;
     let parts = workflow.to_parts();
     let r1 = WholeWorkflowBudget::compute(&parts.nodes, workflow.entry(), &contract);
     let r2 = WholeWorkflowBudget::compute(&parts.nodes, workflow.entry(), &contract);
-    assert_eq!(r1, r2, "compute must be deterministic");
-    assert_eq!(r1?.max_total_steps, 2);
+    check_assert_eq!(r1, r2, "compute must be deterministic");
+    check_assert_eq!(r1?.max_total_steps, 2);
     Ok(())
 }
 
