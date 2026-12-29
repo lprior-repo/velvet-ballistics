@@ -84,7 +84,11 @@ impl<'a> Visit<'a> for Sites {
 
     fn visit_local(&mut self, local: &'a syn::Local) {
         visit::visit_local(self, local);
-        if let Pat::Ident(id) = &local.pat {
+        let binding = match &local.pat {
+            Pat::Type(typed) => typed.pat.as_ref(),
+            pattern => pattern,
+        };
+        if let Pat::Ident(id) = binding {
             let name = id.ident.to_string();
             if local
                 .init
@@ -213,6 +217,34 @@ fn borrowed_queue_alias_is_not_a_local_counter() -> TestResult {
     check(
         sites.first().is_some_and(|site| site.contains("push_back")),
         "alias write lost",
+    )
+}
+
+#[test]
+fn nested_guard_alias_distinguishes_removed_compound_write() -> TestResult {
+    let source = "fn debit(&self) {
+        let mut guard = self.inner.lock().unwrap();
+        let ledger = &mut guard.ledger;
+        {
+            let totals: &mut Totals = &mut ledger.totals;
+            totals.used += cost;
+            { let totals: &mut Totals = &mut scratch; totals.local += cost; }
+            totals.free -= cost;
+        }
+    }";
+    let sites = observed(&parse_str(source)?);
+    let removed = observed(&parse_str(&source.replace("totals.free -= cost;", ""))?);
+    check(
+        sites.len() == 2 && removed.len() == 1,
+        "expected only ledger updates",
+    )?;
+    check(
+        sites.first() == removed.first() && sites.first().is_some_and(|s| s.contains("used")),
+        "unrelated debit changed",
+    )?;
+    check(
+        sites.last().is_some_and(|s| s.contains("free")),
+        "missing decrement",
     )
 }
 
