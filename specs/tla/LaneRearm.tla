@@ -161,4 +161,39 @@ Row(h, states) == PrintT("VBROW:" \o ToString(h) \o "|" \o Word(states) \o "|"
 
 ASSUME \A h \in {2, 3}: \A a, b, c \in Codes: Row(h, <<a, b, c, "S">>)
 
+\* Probe the same LaneEnd transition on frame snapshots, including states that
+\* normal journal generation never reaches. Step 2's handler is step 3.
+FrameCodes == Codes \cup {"R", "W", "A", "K", "C"}
+Decision(code, handled) ==
+    IF code = "F" /\ ~handled THEN "refuse"
+    ELSE IF code \in {"S", "F"} THEN "pending" ELSE "keep"
+
+Edge(p, e, before) ==
+    LET active == p = 1 /\ e = 4
+        refused == active /\ Refused(2, before)
+        result == IF e > 6 THEN "invalid" ELSE IF refused THEN "refuse" ELSE "ok"
+        after == IF active /\ ~refused THEN LiveRearm(2, before) ELSE before
+        decision == Decision(before[2], before[3] = "S")
+    IN /\ (decision = "refuse") = Refused(2, before)
+       /\ IF p # 1 \/ e # 4 \/ decision = "refuse"
+          THEN after = before
+          ELSE after = <<"S", IF decision = "keep" THEN before[2] ELSE "P", "P", "P">>
+       /\ PrintT("VBEDGE:" \o ToString(p) \o "|" \o ToString(e) \o "|" \o Word(before)
+                 \o "|" \o decision \o "|" \o result \o "|" \o Word(after))
+
+ASSUME /\ \A code \in FrameCodes, handler \in {"P", "S"}: Edge(1, 4, <<"S", code, handler, "S">>)
+       /\ Edge(5, 4, <<"S", "F", "P", "S">>)
+       /\ Edge(1, 3, <<"S", "S", "S", "S">>)
+       /\ Edge(1, 7, <<"S", "S", "S", "S">>)
+
+\* RunFrame::rearm indexes a zero-based slice. Try one past its end, then
+\* the last valid index. The rejected write must preserve both cells.
+WriteAt(states, i) == IF i \in DOMAIN states THEN [states EXCEPT ![i] = "P"] ELSE states
+ASSUME LET initial == [i \in 0..1 |-> IF i = 0 THEN "S" ELSE "F"]
+           rejected == WriteAt(initial, 2)
+           accepted == WriteAt(rejected, 1)
+       IN /\ rejected = initial /\ accepted[0] = "S" /\ accepted[1] = "P"
+          /\ PrintT("VBWRITE:2|" \o rejected[1])
+          /\ PrintT("VBWRITE:1|" \o accepted[1])
+
 ====

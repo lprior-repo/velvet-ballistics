@@ -25,6 +25,11 @@ where
 fn state(code: char) -> TestResult<StepState> {
     match code {
         'P' => Ok(StepState::Pending),
+        'R' => Ok(StepState::Running),
+        'K' => Ok(StepState::Skipped),
+        'W' => Ok(StepState::Waiting),
+        'A' => Ok(StepState::Asking),
+        'C' => Ok(StepState::Cancelled),
         'S' => Ok(StepState::Succeeded),
         'F' => Ok(StepState::Failed),
         other => Err(format!("unexpected step code {other}").into()),
@@ -125,6 +130,9 @@ fn frame_with(states: &[StepState]) -> TestResult<RunFrame> {
     let mut frame = RunFrame::new(RunId::new(1), StepIdx::new(1), 7, 4)?;
     frame.mark_succeeded(StepIdx::ZERO)?;
     for (step, state) in (1..=LANE_END).zip(states) {
+        if matches!(state, StepState::Waiting | StepState::Asking) {
+            frame.write_step_state(StepIdx::new(step), StepState::Running)?;
+        }
         frame.write_step_state(StepIdx::new(step), *state)?;
     }
     Ok(frame)
@@ -190,4 +198,71 @@ fn a_handler_proves_a_recovery_only_inside_the_region() -> TestResult {
         )?;
     }
     Ok(())
+}
+
+fn edge_decision(code: &str) -> TestResult<LaneRearm> {
+    match code {
+        "keep" => Ok(LaneRearm::Keep),
+        "pending" => Ok(LaneRearm::Pending),
+        "refuse" => Ok(LaneRearm::Refuse),
+        _ => Err(format!("unknown edge decision {code}").into()),
+    }
+}
+
+#[test]
+fn lane_rearm_replays_tlc_edges() -> TestResult {
+    let plan = lane(2)?;
+    let mut seen = std::collections::BTreeSet::new();
+    for row in include_str!("../../../tests/fixtures/lane_rearm_edges.txt").lines() {
+        let fields = row.split('|').collect::<Vec<_>>();
+        let [pc, end, before, decision, outcome, after] = fields.as_slice() else {
+            return Err(format!("malformed edge {row}").into());
+        };
+        let states = |word: &str| word.chars().map(state).collect::<TestResult<Vec<_>>>();
+        let input = states(before)?;
+        let [_, work, handler, _] = input.as_slice() else {
+            return Err(row.into());
+        };
+        let actual = lane_rearm(*work, *handler == StepState::Succeeded);
+        ensure_equal(actual, edge_decision(decision)?, row)?;
+        replay_edge(
+            &plan,
+            pc.parse()?,
+            end.parse()?,
+            &input,
+            outcome,
+            states(after)?,
+            row,
+        )?;
+        ensure_equal(seen.insert((*pc, *end, *before)), true, row)?;
+    }
+    ensure_equal(seen.len(), 19, "lane edges")
+}
+
+fn replay_edge(
+    plan: &CompiledWorkflow,
+    pc: u16,
+    end: u16,
+    input: &[StepState],
+    outcome: &str,
+    expected: Vec<StepState>,
+    row: &str,
+) -> TestResult {
+    use crate::errors::CoreError;
+    let mut frame = frame_with(input)?;
+    frame.set_pc(StepIdx::new(pc))?;
+    let result = frame.rearm_concurrent_lane(plan, StepIdx::new(end));
+    match (outcome, result) {
+        ("ok", Ok(())) => (),
+        ("refuse", Err(CoreError::InternalInvariantViolation { reason }))
+            if reason == "unhandled failure inside a concurrent lane".into() =>
+        {
+            ()
+        }
+        ("invalid", Err(CoreError::InvalidProgramCounter { step })) if step.get() == end => (),
+        other => return Err(format!("{row}: unexpected {other:?}").into()),
+    }
+    ensure_equal(frame.pc(), StepIdx::new(pc), row)?;
+    ensure_equal(frame.step_state(StepIdx::ZERO)?, StepState::Succeeded, row)?;
+    ensure_equal(lane_states(&frame)?, expected, row)
 }
