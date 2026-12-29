@@ -14,6 +14,13 @@ fn submit(shard: &Shard, run: RunId, workflow: vb_core::CompiledWorkflow) -> Che
     Ok(())
 }
 
+fn fixture() -> Result<vb_core::CompiledWorkflow, Box<dyn std::error::Error>> {
+    let mut parts = finished_workflow().ok_or("finished workflow")?.to_parts();
+    parts.digest = WorkflowDigest::from_bytes([0; 32]);
+    parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
+    Ok(vb_core::CompiledWorkflow::try_from_parts(parts)?)
+}
+
 fn duplicate(fresh: bool, flush: bool) -> Check {
     let dir = tempfile::tempdir()?;
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
@@ -22,10 +29,7 @@ fn duplicate(fresh: bool, flush: bool) -> Check {
         db.clone(),
         queue.clone(),
     ));
-    let mut parts = finished_workflow().ok_or("finished workflow")?.to_parts();
-    parts.digest = WorkflowDigest::from_bytes([0; 32]);
-    parts.digest = WorkflowDigest::from_bytes(blake3::hash(&postcard::to_allocvec(&parts)?).into());
-    let workflow = vb_core::CompiledWorkflow::try_from_parts(parts)?;
+    let workflow = fixture()?;
     let config = ShardConfig {
         policy: vb_core::RuntimePolicy::Journaled,
         ..small_config()
@@ -44,13 +48,29 @@ fn duplicate(fresh: bool, flush: bool) -> Check {
     if fresh {
         shard = Shard::new_with_journal(config, adapter)?;
     }
+    assert_refusal(&mut shard, run, workflow, &db, &queue, flush)
+}
+
+fn assert_refusal(
+    shard: &mut Shard,
+    run: RunId,
+    workflow: vb_core::CompiledWorkflow,
+    db: &FjallJournal,
+    queue: &JournalWriterQueue,
+    flush: bool,
+) -> Check {
+    let terminal = shard.terminal_runs_contains(run);
+    let submitted = shard.counters().snapshot().runs_submitted;
+    let rows = db.events_for_run(run)?;
     let first = db.get_event_bytes(run, EventSeq::ZERO)?;
     assert_eq!(first.is_some(), flush);
     let usage = shard.usage_snapshot();
     let pending = queue.pending_events()?;
-    submit(&shard, run, workflow.clone())?;
+    submit(shard, run, workflow)?;
     assert_eq!(shard.tick(), Err(RuntimeError::RunAlreadyExists));
-    assert_eq!(shard.terminal_runs_contains(run), !fresh);
+    assert_eq!(shard.terminal_runs_contains(run), terminal);
+    assert_eq!(shard.counters().snapshot().runs_submitted, submitted);
+    assert_eq!(db.events_for_run(run)?, rows);
     assert_eq!(shard.usage_snapshot(), usage);
     assert_eq!(queue.pending_events()?, pending);
     assert_eq!(db.get_event_bytes(run, EventSeq::ZERO)?, first);
@@ -66,6 +86,6 @@ fn queued_duplicate_without_terminal_cache() -> Check {
     duplicate(true, false)
 }
 #[test]
-fn persisted_duplicate_after_restart() -> Check {
+fn persisted_duplicate_on_fresh_shard() -> Check {
     duplicate(true, true)
 }

@@ -37,6 +37,7 @@ impl Shard {
         contracts: &[ActionContract],
         options: SubmitOptions,
     ) -> RuntimeResult<()> {
+        self.check_submission_identity(run, options)?;
         let submission = Submission {
             run,
             workflow,
@@ -85,14 +86,7 @@ impl Shard {
         if self.terminal_runs_contains(run) || self.run_state_contains(run) {
             return Err(RuntimeError::RunAlreadyExists);
         }
-        if let Some(journal) = self.journal.storage_journal()
-            && (journal.run_header(run)?.is_some()
-                || journal
-                    .get_event_bytes(run, vb_storage::EventSeq::ZERO)?
-                    .is_some())
-        {
-            return Err(RuntimeError::RunAlreadyExists);
-        }
+        self.require_unused_journal_id(run)?;
         validate_capacity(self, run)?;
         if !self.command_queue.is_empty() {
             return Err(RuntimeError::QueueFull);
