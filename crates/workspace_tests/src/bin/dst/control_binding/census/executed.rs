@@ -21,7 +21,12 @@ impl<'a> Executed<'a> {
         for line in lines {
             let (replay, function) = line
                 .split_once('\t')
-                .ok_or_else(|| format!("coverage ledger line {line} needs two fields"))?;
+                .filter(|(selector, target)| {
+                    !selector.trim().is_empty()
+                        && !target.trim().is_empty()
+                        && !target.contains('\t')
+                })
+                .ok_or_else(|| format!("coverage ledger line {line} needs two nonempty fields"))?;
             if !by_replay.entry(replay).or_default().insert(function) {
                 return Err(format!("coverage ledger repeats {function} for {replay}"));
             }
@@ -68,3 +73,6 @@ impl<'a> Executed<'a> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
