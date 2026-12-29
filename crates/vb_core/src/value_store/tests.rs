@@ -58,3 +58,20 @@ fn nested_secret_requires_secret_even_through_a_clean_object_field() -> Result<(
     }
     store.validate_slot_value_taint(value, Taint::Secret)
 }
+
+#[test]
+fn appending_nested_secret_invalidates_only_the_new_clean_claim() -> Result<(), CoreError> {
+    let mut store = ValueStore::new();
+    let original = store.insert_list([SlotValue::Bool(false)])?;
+    let secret =
+        store.insert_list_with_taint(Box::new([SlotValue::I64(7)]), Box::new([Taint::Secret]))?;
+    let (values, labels) =
+        store.prepare_list_append(original, Some((SlotValue::List(secret), Taint::Clean)))?;
+    let extended = SlotValue::List(store.insert_list_with_taint(values, labels)?);
+    store.validate_slot_value_taint(SlotValue::List(original), Taint::Clean)?;
+    assert!(matches!(
+        store.validate_slot_value_taint(extended, Taint::Clean),
+        Err(CoreError::InternalInvariantViolation { .. })
+    ));
+    store.validate_slot_value_taint(extended, Taint::Secret)
+}

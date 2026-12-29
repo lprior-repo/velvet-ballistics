@@ -184,6 +184,10 @@ fn checked_len_to_u64(len: usize) -> u64 {
 }
 
 #[cfg(kani)]
+#[path = "verification/kani/stored_labels.rs"]
+mod stored_labels;
+
+#[cfg(kani)]
 mod kani_harnesses {
     fn same_static_str(left: &'static str, right: &'static str) -> bool {
         left.len() == right.len() && core::ptr::eq(left.as_ptr(), right.as_ptr())
