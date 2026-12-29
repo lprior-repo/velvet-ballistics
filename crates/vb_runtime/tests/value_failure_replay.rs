@@ -13,7 +13,10 @@ use vb_runtime::RuntimeError;
 use vb_runtime::shard::{Shard, ShardCommand, ShardConfig};
 use vb_runtime::trace::TraceEvent;
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+use test_assertions::TestResult;
 
 fn waiting(ops: &[ExprOp]) -> TestResult<CompiledWorkflow> {
     let step = StepIdx::new;
@@ -123,26 +126,35 @@ fn resume(shard: &mut Shard, run: RunId) -> TestResult {
         deadline: entry.deadline,
         kind: entry.kind,
     })?;
-    assert!(shard.tick()?);
+    check_condition!(shard.tick()?);
     Ok(())
 }
 
 // The pool uses fixed thirds of CAP. For the store, scale the free space
 // so the actual two-item Append costs exactly `asked` local units.
 fn pad_store(shard: &mut Shard, run: RunId, before: u64, asked: u64) -> TestResult<u64> {
-    assert!(matches!(asked, 1 | 2));
-    assert_eq!(list_bytes(2) % asked, 0);
+    check_condition!(matches!(asked, 1 | 2));
+    check_assert_eq!(list_bytes(2).checked_rem(asked), Some(0));
     let store = &mut shard.run_state_get_mut(run).ok_or("missing run")?.store;
-    let target = CAP - (3 - before) * (list_bytes(2) / asked);
+    let unit = list_bytes(2).checked_div(asked).ok_or("zero append cost")?;
+    let free = 3_u64
+        .checked_sub(before)
+        .and_then(|n| n.checked_mul(unit))
+        .ok_or("invalid free space")?;
+    let target = CAP.checked_sub(free).ok_or("free space exceeds cap")?;
     store.insert_blob(vec![0; usize::try_from(CAP / 3)?])?;
-    store.insert_blob(vec![
-        0;
-        usize::try_from(
-            target - store.used_bytes() - text_bytes(0)
-        )?
-    ])?;
-    assert_eq!(store.used_bytes(), target);
+    let padding = target
+        .checked_sub(store.used_bytes())
+        .and_then(|n| n.checked_sub(text_bytes(0)))
+        .ok_or("insufficient room for padding")?;
+    store.insert_blob(vec![0; usize::try_from(padding)?])?;
+    check_assert_eq!(store.used_bytes(), target);
     Ok(target)
+}
+
+fn reserved(thirds: u64) -> TestResult<(u64, u64)> {
+    let bytes = thirds.checked_mul(CAP / 3).ok_or("reservation overflow")?;
+    Ok((bytes, 2 * CAP))
 }
 
 fn replay(pool: u64, before: u64, asked: u64, outcome: &str, after: u64) -> TestResult {
@@ -153,29 +165,29 @@ fn replay(pool: u64, before: u64, asked: u64, outcome: &str, after: u64) -> Test
         submit(&mut shard, 2, copying()?)?;
     }
     submit(&mut shard, 1, copying()?)?;
-    assert_eq!(shard.value_bytes_reserved(), (pool * (CAP / 3), 2 * CAP));
+    check_assert_eq!(shard.value_bytes_reserved(), reserved(pool)?);
     let target = pad_store(&mut shard, run, before, asked)?;
     resume(&mut shard, run)?;
     let failed = shard
         .trace_ring()
         .snapshot_for_run(run, 100)
         .contains(&TraceEvent::RunFailed { run });
-    assert_eq!(outcome, if failed { "Refused" } else { "Stored" });
-    assert_eq!(shard.value_bytes_reserved(), (after * (CAP / 3), 2 * CAP));
+    check_assert_eq!(outcome, if failed { "Refused" } else { "Stored" });
+    check_assert_eq!(shard.value_bytes_reserved(), reserved(after)?);
     if failed {
-        assert!(submit(&mut shard, 3, copying()?)?);
-        assert_eq!(shard.value_bytes_reserved(), (pool * (CAP / 3), 2 * CAP));
+        check_condition!(submit(&mut shard, 3, copying()?)?);
+        check_assert_eq!(shard.value_bytes_reserved(), reserved(pool)?);
     } else {
-        assert_eq!(
+        check_assert_eq!(
             shard
                 .run_state_get(run)
                 .ok_or("lost run")?
                 .store
                 .used_bytes(),
-            target + list_bytes(2)
+            target.checked_add(list_bytes(2)).ok_or("append overflow")?
         );
     }
-    assert_eq!(shard.timer_entry(RunId::new(2)).is_some(), pool == 6);
+    check_assert_eq!(shard.timer_entry(RunId::new(2)).is_some(), pool == 6);
     Ok(())
 }
 #[test]
@@ -183,7 +195,7 @@ fn value_failure_replays_tlc_pool_edges() -> TestResult {
     let rows = include_str!("fixtures/value_failure.txt");
     let mut unique = std::collections::BTreeSet::new();
     for row in rows.lines() {
-        assert!(unique.insert(row));
+        check_condition!(unique.insert(row));
         let fields: Vec<_> = row.split('|').collect();
         let [pool, before, asked, outcome, after] = fields.as_slice() else {
             return Err(row.into());
@@ -196,6 +208,6 @@ fn value_failure_replays_tlc_pool_edges() -> TestResult {
             after.parse()?,
         )?;
     }
-    assert_eq!(rows.lines().count(), 16);
+    check_assert_eq!(rows.lines().count(), 16);
     Ok(())
 }

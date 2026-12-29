@@ -21,6 +21,11 @@ use vb_runtime::admission::{
 use vb_storage::EventSeq;
 use vb_storage::admission::AcceptedArtifact;
 
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+use test_assertions::TestResult;
+
 #[path = "support/verified_artifact.rs"]
 mod verified_artifact;
 use verified_artifact::accepted_artifact_with_caps;
@@ -117,17 +122,18 @@ fn mqa01_scenario1_rp018_len_counts_registered_not_sparse_slots() {
 }
 
 #[test]
-fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
-    let Ok((queue_with_bp, rx)) = BoundedActionCompletionQueue::with_backpressure(7) else {
-        assert!(false, "capacity 7 is valid");
-        return;
+fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() -> TestResult {
+    let new_queue = || {
+        BoundedActionCompletionQueue::with_backpressure(7)
+            .map_err(|error| format!("capacity 7 is valid: {error:?}"))
     };
-    assert_eq!(queue_with_bp.capacity(), 7);
+    let (queue_with_bp, rx) = new_queue()?;
+    check_assert_eq!(queue_with_bp.capacity(), 7);
 
     let mut warnings: Vec<BackpressureWarning> = Vec::new();
     for i in 0..6u32 {
         let enqueue_result = queue_with_bp.enqueue(make_ticket(i));
-        assert!(
+        check_condition!(
             enqueue_result.is_ok(),
             "enqueue within capacity; got {enqueue_result:?}"
         );
@@ -135,28 +141,25 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
             warnings.push(w);
         }
     }
-    assert!(
+    check_condition!(
         !warnings.is_empty(),
         "queue at depth 6 of 7 (86%) MUST trigger at least one backpressure warning; \
          threshold(7) is documented as >= 80% (= ceil(5.6) = 6)"
     );
     let first_depth = warnings.first().map(|w| w.depth);
     let first_capacity = warnings.first().map(|w| w.capacity);
-    assert_eq!(
+    check_assert_eq!(
         first_depth,
         Some(6),
         "first warning should fire when depth crosses threshold(7)=6"
     );
-    assert_eq!(first_capacity, Some(7));
+    check_assert_eq!(first_capacity, Some(7));
 
-    let Ok((queue_at_floor, rx_floor)) = BoundedActionCompletionQueue::with_backpressure(7) else {
-        assert!(false, "capacity 7 is valid");
-        return;
-    };
+    let (queue_at_floor, rx_floor) = new_queue()?;
     let mut warnings_floor: Vec<BackpressureWarning> = Vec::new();
     for i in 0..5u32 {
         let enqueue_result = queue_at_floor.enqueue(make_ticket(i));
-        assert!(
+        check_condition!(
             enqueue_result.is_ok(),
             "enqueue within capacity; got {enqueue_result:?}"
         );
@@ -164,7 +167,7 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
             warnings_floor.push(w);
         }
     }
-    assert!(
+    check_condition!(
         warnings_floor.is_empty(),
         "queue at depth 5 of 7 (71%) MUST NOT trigger a backpressure warning; \
          the documented threshold is >= 80% so 5 < threshold(7)={:?}, got warnings={:?}",
@@ -172,14 +175,11 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
         warnings_floor
     );
 
-    let Ok((queue_full, rx_full)) = BoundedActionCompletionQueue::with_backpressure(7) else {
-        assert!(false, "capacity 7 is valid");
-        return;
-    };
+    let (queue_full, rx_full) = new_queue()?;
     let mut warnings_full: Vec<BackpressureWarning> = Vec::new();
     for i in 0..7u32 {
         let enqueue_result = queue_full.enqueue(make_ticket(i));
-        assert!(
+        check_condition!(
             enqueue_result.is_ok(),
             "enqueue within capacity; got {enqueue_result:?}"
         );
@@ -187,15 +187,16 @@ fn mqa01_scenario2_rp019_backpressure_threshold_7_is_6_not_5() {
             warnings_full.push(w);
         }
     }
-    assert!(
+    check_condition!(
         !warnings_full.is_empty(),
         "queue at depth=7 (full) MUST trigger at least one warning"
     );
-    assert_eq!(
+    check_assert_eq!(
         warnings_full.first().map(|w| w.depth),
         Some(6),
         "first warning must fire at the threshold-crossing push (depth=6)"
     );
+    Ok(())
 }
 
 #[test]
