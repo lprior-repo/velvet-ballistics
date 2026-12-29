@@ -36,6 +36,11 @@
     )
 )]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 pub mod action;
 pub mod action_queue;
 pub mod admission;

@@ -11,7 +11,7 @@ use vb_core::ids::{RunId, StepIdx};
 use vb_core::manual_gate::{ApproverId, GateId, ManualGate};
 use vb_storage::EventSeq;
 
-type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
+use crate::test_assertions::TestResult as Check;
 const RUN: RunId = RunId::new(60_001);
 
 struct ResumeJournal {
@@ -73,13 +73,6 @@ impl RuntimeJournal for ResumeJournal {
     }
 }
 
-fn check_eq<T: PartialEq + std::fmt::Debug>(case: &str, actual: T, expected: T) -> Check {
-    if actual != expected {
-        return Err(format!("{case}: expected {expected:?}, got {actual:?}").into());
-    }
-    Ok(())
-}
-
 fn codes(value: &str) -> impl Iterator<Item = &str> {
     value.split(',').filter(move |_| value != "-")
 }
@@ -89,14 +82,14 @@ fn timer_at(start: Instant, code: &str) -> Check<Option<PendingTimer>> {
         return Ok(None);
     }
     let mut parts = code.split(':');
-    check_eq(code, parts.next(), Some("Wait"))?;
+    check_assert_eq!(parts.next(), Some("Wait"));
     let timer = PendingTimer {
         step: StepIdx::new(parts.next().ok_or("missing timer step")?.parse()?),
         kind: PendingTimerKind::Wait,
         generation: parts.next().ok_or("missing generation")?.parse()?,
         deadline: start + Duration::from_millis(parts.next().ok_or("missing deadline")?.parse()?),
     };
-    check_eq(code, parts.next(), None)?;
+    check_assert_eq!(parts.next(), None);
     Ok(Some(timer))
 }
 
@@ -158,9 +151,9 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         // Unarmed: the suspension has no live boundary, so resume must drive it.
         let _removed_timer = shard.pending_timer_remove(RUN);
     }
-    check_eq(case, shard.runtime_state_get(RUN), initial)?;
-    check_eq(case, shard.pending_action_get(RUN).is_none(), true)?;
-    check_eq(case, shard.pending_timer_get(RUN), timer_at(start, prior)?)?;
+    check_assert_eq!(shard.runtime_state_get(RUN), initial, "{case}");
+    check_condition!(shard.pending_action_get(RUN).is_none());
+    check_assert_eq!(shard.pending_timer_get(RUN), timer_at(start, prior)?);
     let before = journal.accepted.snapshot()?;
     APPLIED.set(Some(Vec::new()));
     let actual = with_test_time(start + Duration::from_millis(4), Some(1_004), || {
@@ -180,11 +173,12 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
             ))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    check_eq(case, trace, expected)?;
+    check_assert_eq!(trace, expected, "{case}");
     let attempts = journal.attempted.lock().map_err(|_| "attempt lock")?;
-    if !attempts.iter().map(Event::kind).eq(codes(attempted)) {
-        return Err(format!("{case}: unexpected attempts: {attempts:?}").into());
-    }
+    check_condition!(
+        attempts.iter().map(Event::kind).eq(codes(attempted)),
+        "{case}: {attempts:?}"
+    );
     for event in attempts.iter() {
         match event {
             Event::Resumed {
@@ -192,7 +186,7 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
                 timestamp,
             } => {
                 if let Ok(receipt) = &actual {
-                    check_eq(case, receipt.timestamp, *timestamp)?;
+                    check_assert_eq!(receipt.timestamp, *timestamp);
                 }
             }
             Event::StepStarted {
@@ -209,17 +203,17 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
     let writes = after
         .strip_prefix(before.as_slice())
         .ok_or("journal history changed")?;
-    if !writes.iter().map(Event::kind).eq(codes(accepted)) {
-        return Err(format!("{case}: unexpected writes: {writes:?}").into());
-    }
-    check_eq(case, attempts.starts_with(writes), true)?;
+    check_condition!(
+        writes.iter().map(Event::kind).eq(codes(accepted)),
+        "{case}: {writes:?}"
+    );
+    check_condition!(attempts.starts_with(writes));
     let gate = (case == "gate-open").then_some(GateId::new(77));
-    check_eq(case, shard.open_gate_for(RUN), gate)?;
-    check_eq(
-        case,
+    check_assert_eq!(shard.open_gate_for(RUN), gate);
+    check_assert_eq!(
         journal.gates.lock().map_err(|_| "gate lock")?.as_slice(),
-        gate.as_slice(),
-    )?;
+        gate.as_slice()
+    );
     let observed = match actual {
         Ok(receipt) if receipt.run_id == RUN => match receipt.status {
             ResumeStatus::Resumed => "Resumed",
@@ -243,7 +237,7 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         }
         other => return Err(format!("{case}: unexpected {other:?}").into()),
     };
-    check_eq(case, observed, result)?;
+    check_assert_eq!(observed, result, "{case}");
     let expected_state = match state {
         "Resumable" => Some(RuntimeState::Resumable),
         "Running" => Some(RuntimeState::Running),
@@ -251,13 +245,16 @@ fn execute(row: [&'static str; 9], start: Instant) -> Check {
         "Missing" => None,
         _ => return Err(state.into()),
     };
-    check_eq(case, shard.runtime_state_get(RUN), expected_state)?;
-    check_eq(
-        case,
+    check_assert_eq!(shard.runtime_state_get(RUN), expected_state);
+    check_assert_eq!(
         u8::from(shard.pending_action_get(RUN).is_some()),
-        action.parse::<u8>()?,
-    )?;
-    check_eq(case, shard.pending_timer_get(RUN), timer_at(start, timer)?)?;
+        action.parse::<u8>()?
+    );
+    check_assert_eq!(
+        shard.pending_timer_get(RUN),
+        timer_at(start, timer)?,
+        "{case}"
+    );
     Ok(())
 }
 
@@ -270,11 +267,10 @@ fn resume_model_replays_tlc_journal_outcomes() -> Check {
             .collect::<Vec<_>>()
             .try_into()
             .map_err(|_| line)?;
-        if !cases.insert(row[0]) {
-            return Err(format!("duplicate case: {}", row[0]).into());
-        }
+        check_condition!(cases.insert(row[0]));
         let start = Instant::now();
         with_test_time(start, Some(1_000), || execute(row, start))?;
     }
-    check_eq("resume case count", cases.len(), 8)
+    check_assert_eq!(cases.len(), 8);
+    Ok(())
 }
