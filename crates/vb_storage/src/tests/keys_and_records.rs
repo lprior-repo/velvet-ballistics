@@ -628,12 +628,38 @@
         );
     }
 
+    fn check_open_keyspaces(journal: &FjallJournal) -> crate::test_assertions::TestResult {
+        let mut expected = [
+            "workflow_source",
+            "compiled_ir",
+            "run_header",
+            "run_event",
+            "run_snapshot",
+            "run_checkpoint",
+            "blob",
+            "index_status",
+            "index_workflow",
+            "index_action",
+            "run_inputs",
+            "emergency_deny",
+            "artifact_acceptance",
+        ];
+        check_assert_eq!(FjallJournal::declared_keyspaces(), expected);
+        // Fjall lists the physical names in unspecified order.
+        let mut opened: Vec<_> = journal.database.list_keyspace_names().iter()
+            .map(ToString::to_string).collect();
+        opened.sort_unstable();
+        expected.sort_unstable();
+        check_assert_eq!(opened, expected);
+        Ok(())
+    }
+
     #[test]
     fn journal_opens_declared_keyspaces_and_round_trips_typed_records()
     -> crate::test_assertions::TestResult {
         let temp_dir = tempfile::tempdir()?;
         let journal = FjallJournal::open(temp_dir.path(), None)?;
-        check_assert_eq!(FjallJournal::declared_keyspaces().len(), 12);
+        check_open_keyspaces(&journal)?;
 
         let source_bytes = vec![b'n', b'a', b'm', b'e'];
         let workflow_digest = WorkflowDigest::from_bytes(blake3::hash(&source_bytes).into());
@@ -687,6 +713,16 @@
 
         let found_blob = journal.blob(blob_digest)?;
         check_assert_eq!(found_blob, Some(blob));
+
+        // Checkpoints and snapshots at the same run and sequence must coexist.
+        let run = RunId::new(3);
+        let seq = EventSeq::new(7);
+        journal.put_checkpoint(run, seq, b"checkpoint")?;
+        drop(journal);
+        let reopened = FjallJournal::open(temp_dir.path(), None)?;
+        check_open_keyspaces(&reopened)?;
+        check_assert_eq!(reopened.snapshot(run, seq)?, found_snapshot);
+        check_assert_eq!(reopened.checkpoints(run)?, vec![(seq, b"checkpoint".to_vec())]);
         Ok(())
     }
 
