@@ -2,355 +2,76 @@
 
 use vb_storage::events::JournalEvent;
 
-mod middle;
-mod tail;
+mod nested;
+
+// Each row generates one exhaustive match arm. Compare the fields before `;`
+// by reference, optionally via a nested key. Only the fields after `;` are
+// ignored. Adding a variant or field requires an explicit decision here.
+macro_rules! compare_events {
+    ($a:expr, $b:expr; $( $kind:ident { $( $field:ident $(: $key:ident)? ),* ; $($ignore:ident),* } )*) => {
+        match $a {
+            $(JournalEvent::$kind { $($field,)* $($ignore: _,)* } =>
+                compare_events!(@diff $b, $kind { $($field $(: $key)?),* ; $($ignore),* }),)*
+        }
+    };
+    (@diff $b:expr, $kind:ident { ; $($ignore:ident),* }) => {
+        !matches!($b, JournalEvent::$kind { $($ignore: _,)* })
+    };
+    (@diff $b:expr, $kind:ident { $( $field:ident $(: $key:ident)? ),+ ; $($ignore:ident),* }) => {{
+        let left = ($(compare_events!(@field $field $($key)?),)+);
+        let JournalEvent::$kind { $($field,)+ $($ignore: _,)* } = $b else {
+            return true;
+        };
+        left != ($(compare_events!(@field $field $($key)?),)+)
+    }};
+    (@field $field:ident) => { $field };
+    (@field $field:ident $key:ident) => { nested::$key($field) };
+}
 
 pub fn events_differ(a: &JournalEvent, b: &JournalEvent) -> bool {
-    if let (
-        JournalEvent::RetryTimerScheduled {
-            step: a_step,
-            attempt: a_attempt,
-            timer: a_timer,
-            ..
-        },
-        JournalEvent::RetryTimerScheduled {
-            step: b_step,
-            attempt: b_attempt,
-            timer: b_timer,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt || a_timer != b_timer;
-    }
-    if let (
-        JournalEvent::RunAccepted {
-            workflow: a_workflow,
-            ..
-        },
-        JournalEvent::RunAccepted {
-            workflow: b_workflow,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_workflow != b_workflow;
-    }
-    if let (
-        JournalEvent::RunAdmission {
-            artifact_digest: a_artifact_digest,
-            input_digest: a_input_digest,
-            policy_pin: a_policy_pin,
-            granted_capabilities: a_granted_capabilities,
-            policy: a_policy,
-            ..
-        },
-        JournalEvent::RunAdmission {
-            artifact_digest: b_artifact_digest,
-            input_digest: b_input_digest,
-            policy_pin: b_policy_pin,
-            granted_capabilities: b_granted_capabilities,
-            policy: b_policy,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_artifact_digest != b_artifact_digest
-            || a_input_digest != b_input_digest
-            || a_policy_pin != b_policy_pin
-            || a_granted_capabilities != b_granted_capabilities
-            || a_policy != b_policy;
-    }
-    if let (
-        JournalEvent::RetryCheckpoint {
-            attempt: a_attempt,
-            step: a_step,
-            payload_digest: a_payload_digest,
-            payload: a_payload,
-            ..
-        },
-        JournalEvent::RetryCheckpoint {
-            attempt: b_attempt,
-            step: b_step,
-            payload_digest: b_payload_digest,
-            payload: b_payload,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_attempt != b_attempt
-            || a_step != b_step
-            || a_payload_digest != b_payload_digest
-            || a_payload != b_payload;
-    }
-    if let (
-        JournalEvent::StepStarted {
-            step: a_step,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::StepStarted {
-            step: b_step,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::StepSucceeded {
-            step: a_step,
-            output: a_output,
-            ..
-        },
-        JournalEvent::StepSucceeded {
-            step: b_step,
-            output: b_output,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_output != b_output;
-    }
-    if let (
-        JournalEvent::StepFailed {
-            step: a_step,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::StepFailed {
-            step: b_step,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::ActionScheduled {
-            step: a_step,
-            action: a_action,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::ActionScheduled {
-            step: b_step,
-            action: b_action,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_action != b_action || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::ActionCompletedEvent {
-            step: a_step,
-            action: a_action,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::ActionCompletedEvent {
-            step: b_step,
-            action: b_action,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_action != b_action || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::ActionScheduledTicket {
-            ticket: a_ticket,
-            input: a_input,
-            output: a_output,
-            action_abi_digest: a_action_abi_digest,
-            ..
-        },
-        JournalEvent::ActionScheduledTicket {
-            ticket: b_ticket,
-            input: b_input,
-            output: b_output,
-            action_abi_digest: b_action_abi_digest,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_ticket != b_ticket
-            || a_input != b_input
-            || a_output != b_output
-            || a_action_abi_digest != b_action_abi_digest;
-    }
-    if let (
-        JournalEvent::ActionCompletedEnvelope {
-            ticket: a_ticket,
-            output: a_output,
-            outcome: a_outcome,
-            value: a_value,
-            encoded_len: a_encoded_len,
-            taint: a_taint,
-            value_digest: a_value_digest,
-            action_abi_digest: a_action_abi_digest,
-            ..
-        },
-        JournalEvent::ActionCompletedEnvelope {
-            ticket: b_ticket,
-            output: b_output,
-            outcome: b_outcome,
-            value: b_value,
-            encoded_len: b_encoded_len,
-            taint: b_taint,
-            value_digest: b_value_digest,
-            action_abi_digest: b_action_abi_digest,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_ticket != b_ticket
-            || a_output != b_output
-            || a_outcome != b_outcome
-            || a_value != b_value
-            || a_encoded_len != b_encoded_len
-            || a_taint != b_taint
-            || a_value_digest != b_value_digest
-            || a_action_abi_digest != b_action_abi_digest;
-    }
-    if let (
-        JournalEvent::ActionFailedEvent {
-            step: a_step,
-            action: a_action,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::ActionFailedEvent {
-            step: b_step,
-            action: b_action,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_action != b_action || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::ActionAbandoned {
-            ticket: a_ticket, ..
-        },
-        JournalEvent::ActionAbandoned {
-            ticket: b_ticket, ..
-        },
-    ) = (a, b)
-    {
-        return a_ticket != b_ticket;
-    }
-    if let (
-        JournalEvent::SlotWrittenEvent {
-            slot: a_slot,
-            value: a_value,
-            extra: a_extra,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::SlotWrittenEvent {
-            slot: b_slot,
-            value: b_value,
-            extra: b_extra,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_slot != b_slot
-            || a_value != b_value
-            || a_extra != b_extra
-            || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::WaitScheduledEvent {
-            step: a_step,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::WaitScheduledEvent {
-            step: b_step,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::AskScheduledEvent {
-            step: a_step,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::AskScheduledEvent {
-            step: b_step,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::AskAnsweredEvent {
-            step: a_step,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::AskAnsweredEvent {
-            step: b_step,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::WaitResolvedEvent {
-            step: a_step,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::WaitResolvedEvent {
-            step: b_step,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt;
-    }
-    if let (
-        JournalEvent::RetryScheduledEvent {
-            step: a_step,
-            attempt: a_attempt,
-            ..
-        },
-        JournalEvent::RetryScheduledEvent {
-            step: b_step,
-            attempt: b_attempt,
-            ..
-        },
-    ) = (a, b)
-    {
-        return a_step != b_step || a_attempt != b_attempt;
-    }
-    if middle::events_differ(a, b) {
-        return true;
-    }
-    if let (JournalEvent::RunResumed { .. }, JournalEvent::RunResumed { .. }) = (a, b) {
-        return false;
-    }
-    if let (JournalEvent::RunRetried { .. }, JournalEvent::RunRetried { .. }) = (a, b) {
-        return false;
-    }
-    tail::events_differ(a, b)
+    compare_events!(a, b;
+        RetryTimerScheduled { step, attempt, timer: timer; run, seq }
+        RunAccepted { workflow; run, seq }
+        RunAdmission { artifact_digest, input_digest, policy_pin, granted_capabilities, policy; run, seq }
+        RetryCheckpoint { attempt, step, payload_digest, payload; run, seq }
+        StepStarted { step, attempt; run, seq }
+        StepSucceeded { step, output; run, seq }
+        StepFailed { step, attempt; run, seq }
+        ActionScheduled { step, action, attempt; run, seq }
+        ActionCompletedEvent { step, action, attempt; run, seq }
+        ActionScheduledTicket { ticket: ticket, input, output, action_abi_digest; run, seq }
+        ActionCompletedEnvelope {
+            ticket: ticket, output, outcome, value, encoded_len, taint, value_digest, action_abi_digest;
+            run, seq
+        }
+        ActionFailedEvent { step, action, attempt; run, seq }
+        ActionAbandoned { ticket: ticket; run, seq }
+        SlotWrittenEvent { slot, value, extra, attempt; run, seq }
+        WaitScheduledEvent { step, attempt; run, seq }
+        AskScheduledEvent { step, attempt; run, seq }
+        AskAnsweredEvent { step, attempt; run, seq }
+        WaitResolvedEvent { step, attempt; run, seq }
+        RetryScheduledEvent { step, attempt; run, seq }
+        RunCancelled { attempt, reason; run, seq }
+        RunKilled { attempt; run, seq }
+        RunFinished { result, attempt; run, seq }
+        PolicyDecisionEvent { decision: policy; run, seq }
+        RunFailedEvent { attempt; run, seq }
+        RunResumed { ; run, seq, timestamp }
+        RunRetried { ; run, seq, timestamp }
+        RunAnswered { slot_idx, answer; run, seq, timestamp }
+        AskTimedOutEvent { step, attempt; run, seq }
+        RunContinuation { carrier: continuation; }
+        GateDecisionEvent { record: record; run, seq }
+        CompatibilityDecisionEvent { decision; run, seq }
+        RunAdmissionBudget {
+            artifact_digest, input_digest, policy_pin, granted_capabilities, policy, budget; run, seq
+        }
+        GateOpenedEvent { gate: gate, requester; run, seq, opened_at_ms }
+        TenantAdmissionEvent { tenant, cost_units; run, seq }
+        GateOpenedBoundEvent { gate: bound_gate, requester; run, seq, opened_at_ms }
+        GateDecisionBoundEvent { record: bound_record; run, seq }
+        RunBudgetOriginEvent { ; run, seq, started_millis }
+        SuspensionDeadlineEvent { step, attempt; run, seq, schedule_seq, deadline_unix_ms }
+    )
 }
