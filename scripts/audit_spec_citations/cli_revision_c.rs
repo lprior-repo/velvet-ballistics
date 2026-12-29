@@ -81,7 +81,7 @@ fn ordinary_absolute_path_cannot_reset_verus_prefix() -> TestResult {
 }
 
 #[test]
-fn verus_relative_file_beats_competing_suffix_contents() -> TestResult {
+fn verus_competing_suffix_requires_explicit_path() -> TestResult {
     let root = make_fixture_dir("verus-priority")?;
     write_file(&root, "crates/z/src/main.rs", "fn Zebrasignal() {}\n")?;
     write_file(&root, "crates/a/src/main.rs", "fn Alphasignal() {}\n")?;
@@ -90,13 +90,19 @@ fn verus_relative_file_beats_competing_suffix_contents() -> TestResult {
         "verification/verus/src/main.rs",
         "fn Omegasignal() {}\n",
     )?;
-    write_spec(&root, "src/main.rs:1", "Omegasignal")?;
+    for symbol in ["Omegasignal", "Alphasignal", "Zebrasignal"] {
+        write_spec(&root, "src/main.rs:1", symbol)?;
+        let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
+        check_fail(&output, "ambiguous/unresolvable short path src/main.rs")?;
+        counts(&output, 0, 1)?;
+    }
+    write_spec(&root, "verification/verus/src/main.rs:1", "Omegasignal")?;
     check_pass(
         &run_scanner(&root, &["verification/verus/test_spec.rs"])?,
         "test_spec.rs",
         1,
     )?;
-    write_spec(&root, "src/main.rs:1", "Alphasignal")?;
+    write_spec(&root, "verification/verus/src/main.rs:1", "Alphasignal")?;
     let output = run_scanner(&root, &["verification/verus/test_spec.rs"])?;
     check_fail(
         &output,
