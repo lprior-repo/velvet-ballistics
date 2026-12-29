@@ -1,0 +1,8 @@
+000|1|
+001|1|owner
+010|1|queue
+011|1|queue+owner
+100|0|reject
+101|0|reject+owner
+110|0|reject+queue
+111|0|reject+queue+owner
