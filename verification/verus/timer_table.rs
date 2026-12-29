@@ -1,3 +1,5 @@
+#![feature(proc_macro_hygiene)]
+
 #[path = "../../crates/vb_runtime/src/shard/timer_table.rs"]
 mod timer_table;
 

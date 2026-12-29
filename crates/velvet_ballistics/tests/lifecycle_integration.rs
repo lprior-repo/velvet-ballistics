@@ -511,7 +511,7 @@ fn journal_lifecycle_round_trips_typed_values() -> TestResult {
 
 #[test]
 fn answer_succeeds_when_bead_is_waiting_answer() -> TestResult {
-    let (_dir, journal) = temp_journal()?;
+    let (dir, journal) = temp_journal()?;
     let run = RunId::new(5);
     let answer_content = AnswerValue::I64(42);
     create_run_header(&journal, run)?;
@@ -545,9 +545,30 @@ fn answer_succeeds_when_bead_is_waiting_answer() -> TestResult {
         .ok_or_else(|| format!("replay must return state for run {run:?}"))?;
     check_assert_eq!(
         run_state.lifecycle,
-        LifecycleState::Completed,
-        "state must transition to Completed after answer"
+        LifecycleState::Active,
+        "an answer resolves an Ask, not the downstream Finish"
     );
+    drop(journal);
+    let journal = FjallJournal::open(dir.path(), None)?;
+    check_assert_eq!(journal.events_for_run_full(run)?, events);
+    check_condition!(!velvet_ballistics::lifecycle::run_is_over(&events));
+    check_condition!(matches!(
+        velvet_ballistics::lifecycle::resume(run, &journal),
+        Err(vb_core::errors::CoreError::LifecycleDuplicateRequest {
+            command: Some("resume"),
+            ..
+        })
+    ));
+    check_assert_eq!(journal.events_for_run_full(run)?, events);
+    velvet_ballistics::lifecycle::cancel(run, &journal)?;
+    let cancelled = journal.events_for_run_full(run)?;
+    check_assert_eq!(cancelled.get(..4), Some(events.as_slice()));
+    check_condition!(
+        matches!(cancelled.get(4..), Some([JournalEvent::RunCancelled {
+        seq, attempt: 1, ..
+    }]) if *seq == EventSeq::new(4))
+    );
+    check_condition!(velvet_ballistics::lifecycle::run_is_over(&cancelled));
     Ok(())
 }
 

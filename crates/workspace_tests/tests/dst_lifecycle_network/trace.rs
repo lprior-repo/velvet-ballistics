@@ -462,7 +462,10 @@ impl Archive {
                     });
                     let actual = match (attempted, result) {
                         (Some(row), result) => {
-                            let seq = EventSeq::new(3);
+                            // A later cancel is a separate transition after a
+                            // successful answer, not a second Ask resolution.
+                            let seq =
+                                EventSeq::new(if first == "Answer" && r == b'C' { 4 } else { 3 });
                             let expected = if r == b'A' {
                                 JournalEvent::RunAnswered {
                                     run: RUN,

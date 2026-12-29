@@ -104,6 +104,7 @@ impl Trace<'_> {
         let mut prefix = Vec::new();
         ensure!(rows.len() >= self.cut + 2)?;
         let mut completed = false;
+        let mut replayed = 0;
         for (index, row) in rows.iter().enumerate() {
             let mut fields = row.split('|').skip(5);
             let [
@@ -244,7 +245,9 @@ impl Trace<'_> {
                 .ok_or("rows of the other run missing")?;
             node.check_shared_queue(own, other, records.len())?;
             prefix = records;
+            replayed += 1;
         }
+        try_assert_eq!(replayed, rows.len())?;
         node.check_queue(0)?;
         let state = node.runtime.pending_boundary_snapshot(1);
         try_assert_eq!(
@@ -433,28 +436,11 @@ fn ipc_durability_replays_tlc_acknowledgements() -> TestResult {
     let previous = std::env::var_os("VB_DST_IPC_REPLAY")
         .map(Archive::load)
         .transpose()?;
-    let expected_rows = ROWS.lines().count();
-    let expected_groups = ROWS
-        .lines()
-        .enumerate()
-        .filter(|(index, row)| {
-            *index == 0
-                || ROWS
-                    .lines()
-                    .nth(index.saturating_sub(1))
-                    .is_some_and(|previous| !previous.split('|').take(5).eq(row.split('|').take(5)))
-        })
-        .count();
-    try_assert_eq!(expected_rows, EXPECTED_ROWS)?;
-    try_assert_eq!(expected_groups, EXPECTED_GROUPS)?;
+    check_inventory(&rows)?;
     let mut processed_rows: usize = 0;
     let mut processed_groups = 0;
     let mut network_cases = 0;
     for group in rows.chunk_by_mut(|a, b| a.split('|').take(5).eq(b.split('|').take(5))) {
-        processed_groups += 1;
-        processed_rows = processed_rows
-            .checked_add(group.len())
-            .ok_or("durability row count overflow")?;
         group.sort_unstable_by_key(|row| {
             row.split('|')
                 .nth(5)
@@ -496,23 +482,65 @@ fn ipc_durability_replays_tlc_acknowledgements() -> TestResult {
             trace
                 .replay(&workflow, group, Link::Local)
                 .map_err(|e| format!("{first}: {e}"))?;
-            continue;
+        } else {
+            network_cases += 1;
+            let mut archive = Archive::new(first);
+            let result = trace
+                .replay(&workflow, group, Link::Record(&mut archive))
+                .and_then(|()| trace.replay(&workflow, group, archive.replay()));
+            if result.is_err() || std::env::var_os("VB_DST_ARTIFACT_DIR").is_some() {
+                archive.save()?;
+            }
+            result.map_err(|e| format!("{first}: {e}"))?;
         }
-        network_cases += 1;
-        let mut archive = Archive::new(first);
-        let result = trace
-            .replay(&workflow, group, Link::Record(&mut archive))
-            .and_then(|()| trace.replay(&workflow, group, archive.replay()));
-        if result.is_err() || std::env::var_os("VB_DST_ARTIFACT_DIR").is_some() {
-            archive.save()?;
-        }
-        result.map_err(|e| format!("{first}: {e}"))?;
+        processed_groups += 1;
+        processed_rows = processed_rows
+            .checked_add(group.len())
+            .ok_or("durability row count overflow")?;
     }
     if previous.is_some() {
         return Err("unknown IPC durability trace".into());
     }
     try_assert_eq!(network_cases, 28)?;
-    try_assert_eq!(processed_rows, expected_rows)?;
-    try_assert_eq!(processed_groups, expected_groups)?;
+    try_assert_eq!(processed_rows, EXPECTED_ROWS)?;
+    try_assert_eq!(processed_groups, EXPECTED_GROUPS)?;
+    Ok(())
+}
+
+fn check_inventory(rows: &[&str]) -> TestResult {
+    try_assert_eq!(rows.len(), EXPECTED_ROWS)?;
+    let mut traces = std::collections::BTreeSet::new();
+    for group in rows.chunk_by(|a, b| a.split('|').take(5).eq(b.split('|').take(5))) {
+        let first = group.first().ok_or("missing IPC trace")?;
+        let mut fields = first.split('|');
+        let key: [_; 5] = std::array::from_fn(|_| fields.next());
+        if !traces.insert(key) {
+            return Err(format!("duplicate durability trace: {first}").into());
+        }
+    }
+    try_assert_eq!(traces.len(), EXPECTED_GROUPS)?;
+    Ok(())
+}
+
+#[test]
+fn durability_rejects_missing_turn() -> TestResult {
+    let rows: Vec<_> = ROWS.lines().skip(1).collect();
+    ensure!(check_inventory(&rows).is_err())?;
+    Ok(())
+}
+
+#[test]
+fn durability_rejects_duplicate_trace_replacing_another() -> TestResult {
+    // Substitute a complete nonadjacent trace with the same number of turns.
+    let mutant = ROWS.replace(
+        "SubmitRunInline|direct|Journaled|16|1|",
+        "SubmitRunInline|direct|Journaled|15|1|",
+    );
+    ensure!(mutant != ROWS)?;
+    let rows: Vec<_> = mutant.lines().collect();
+    let error = check_inventory(&rows)
+        .err()
+        .ok_or("accepted duplicate trace")?;
+    ensure!(error.to_string().contains("duplicate durability trace"))?;
     Ok(())
 }

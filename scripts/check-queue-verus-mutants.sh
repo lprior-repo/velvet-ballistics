@@ -601,9 +601,14 @@ kernel_mutant wrapped_step vb_core/src/engine/action_failure_route/wrapped_step.
 }' '    failed >= wrapper || failed == body
 }' 'a handler answers for every later step'
 kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
-    '    moved.rotate_left(1);
-    if let Some(slot)' '    moved.rotate_right(1);
-    if let Some(slot)' 'the timers lose their order when one goes'
+    'move_slot(entries, at, len.saturating_sub(1), None)' 'move_slot(entries, at, at, None)' \
+    'a removed timer leaves a gap instead of moving its successors'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    'move_slot(entries, from, to, Some(entry))' 'move_slot(entries, to, from, Some(entry))' \
+    'a timer moves in the wrong direction'
+kernel_mutant timer_table vb_runtime/src/shard/timer_table.rs \
+    'replace_slot(entries, at, tail);' 'replace_slot(entries, last, tail);' \
+    'the final owner does not fill the removed slot'
 kernel_mutant succession vb_runtime/src/runtime/recovery_product/immediate_retry/succession.rs \
     '        && failed.attempt.checked_add(1) == Some(next.attempt)' '        && failed.attempt < next.attempt' 'a retry leaves attempts out'
 kernel_mutant reschedule_kernel vb_runtime/src/runtime/retry_recovery/validation/reschedule_kernel.rs \

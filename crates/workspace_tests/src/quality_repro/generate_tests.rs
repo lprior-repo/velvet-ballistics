@@ -35,6 +35,12 @@ fn registers_prop_test() -> Result<(), String> {
         .path()
         .join("crates/workspace_tests/tests/proptest_foo.rs");
     velvet_ballistics_workspace_tests::ensure!(source.is_file(), "source file missing")?;
+    let body = fs::read_to_string(source).map_err(|err| err.to_string())?;
+    velvet_ballistics_workspace_tests::ensure!(
+        body.contains("fn property_foo(")
+            && body.contains("compile_error!(\"write property test foo before enabling it\");"),
+        "missing named property or implementation guard"
+    )?;
     let manifest = fs::read_to_string(root.path().join(WORKSPACE_TESTS_MANIFEST))
         .map_err(|err| err.to_string())?;
     velvet_ballistics_workspace_tests::ensure!(
