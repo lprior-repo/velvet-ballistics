@@ -309,3 +309,8 @@ runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_r
 trace::dropped_model::replay_dropped_command
 trace::pending_model::replay_trace_pending
 ipc_serve::launch::tests::launch_replays_tlc
+runtime::tests::scenarios::delayed_retry_model::terminal_rollback::terminal_rollback_replays_every_tlc_outcome
+terminal_checkpoint_batch_replays_tlc_cuts
+continuation_carrier::loan_tests::carrier_loan_replays_tlc_lifecycle
+collect_checkpoint_replays_only_the_unconsumed_slot_evidence
+pending_output_replays_tlc_recovery
