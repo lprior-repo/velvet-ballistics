@@ -145,7 +145,7 @@ pub(crate) enum Command {
     },
     Retry {
         run_id: String,
-        step: u16,
+        step: Option<u16>,
         db: PathBuf,
         output: OutputFormat,
         from_start: bool,

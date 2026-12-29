@@ -152,10 +152,13 @@ fn query_command_metadata_lists_every_parser_accepted_flag() -> TestResult {
             "--until-seq"
         ]
     );
-    check_assert_eq!(flag_names(&context, "retry")?, ["--db", "--emit", "--step"]);
+    check_assert_eq!(
+        flag_names(&context, "retry")?,
+        ["--db", "--emit", "--from-start", "--step"]
+    );
     check_assert_eq!(
         context.pointer("/commands/retry/flags/--step/required"),
-        Some(&json!(true))
+        Some(&json!(false))
     );
     check_condition!(
         parsed(&[
@@ -184,10 +187,18 @@ fn query_command_metadata_lists_every_parser_accepted_flag() -> TestResult {
         ])
         .is_ok()
     );
-    check_assert_eq!(
+    check_condition!(matches!(
         parsed(&["retry", "7", "--db", "s"]),
-        Err(ParseError::MissingArgument("--step"))
-    );
+        Ok(Command::Retry {
+            step: None,
+            from_start: false,
+            ..
+        })
+    ));
+    check_condition!(matches!(
+        parsed(&["retry", "7", "--db", "s", "--step", "8"]),
+        Ok(Command::Retry { step: Some(8), .. })
+    ));
     Ok(())
 }
 

@@ -125,7 +125,7 @@ pub(super) fn commands() -> Value {
             "retry",
             run_query_command(
                 "Retry",
-                serde_json::json!({"--step": {"type": "u16", "required": true}}),
+                serde_json::json!({"--step": {"type": "u16", "required": false}, "--from-start": {"type": "bool", "required": false}}),
             ),
         ),
         command("resume", run_id_db_command("Continue")),

@@ -1,167 +1,24 @@
 use crate::app_impl::prelude::*;
+use vb_core::{CompiledWorkflow, RunId, RuntimePolicy};
+use vb_storage::{FjallJournal, JournalError, JournalEvent, RetainedRunInputs, RunSubmission};
 
 pub(super) fn cmd_retry_from_start(
-    run: vb_core::RunId,
+    run: RunId,
     db: &std::path::Path,
     output: OutputFormat,
 ) -> ExitCode {
-    let journal = match vb_storage::FjallJournal::open(db, None) {
-        Ok(journal) => journal,
-        Err(error) => {
-            return report(
+    let new_run = RunId::new(crate::submit::generate_submit_run_id());
+    if let Err((code, reason)) = start_over(db, run, new_run) {
+        let message = format!("run {} cannot be started over: {reason}", run.get());
+        if output == OutputFormat::Text {
+            errln!("{message}");
+        } else {
+            json_error(
+                &serde_json::json!({"success": false, "error": message}),
                 output,
-                CliExitCode::StorageError,
-                format!("opening journal for run {} failed: {error}", run.get()),
             );
         }
-    };
-    let events = match journal.events_for_run(run) {
-        Ok(events) => events,
-        Err(error) => {
-            return report(
-                output,
-                CliExitCode::StorageError,
-                format!("reading run {} failed: {error}", run.get()),
-            );
-        }
-    };
-    let Some((artifact_digest, policy, grants)) = admission(&events) else {
-        return report(
-            output,
-            CliExitCode::LifecycleError,
-            format!(
-                "run {} has no accepted admission; retry --from-start is unavailable",
-                run.get()
-            ),
-        );
-    };
-    let Some(artifact_record) = (match journal.compiled_ir(artifact_digest) {
-        Ok(record) => record,
-        Err(error) => {
-            return report(
-                output,
-                CliExitCode::StorageError,
-                format!("reading run {} artifact failed: {error}", run.get()),
-            );
-        }
-    }) else {
-        return report(
-            output,
-            CliExitCode::StorageError,
-            format!(
-                "run {} accepted artifact is missing; retry --from-start is unavailable",
-                run.get()
-            ),
-        );
-    };
-    let artifact: vb_storage::AcceptedArtifact = match postcard::from_bytes(&artifact_record.ir) {
-        Ok(artifact) => artifact,
-        Err(error) => {
-            return report(
-                output,
-                CliExitCode::StorageError,
-                format!("run {} artifact decode failed: {error}", run.get()),
-            );
-        }
-    };
-    let workflow =
-        match vb_storage::admission::verify_accepted_artifact_for_policy(&artifact, policy) {
-            Ok(workflow) => workflow,
-            Err(error) => {
-                return report(
-                    output,
-                    CliExitCode::LifecycleError,
-                    format!("run {} cannot be started over: {error}", run.get()),
-                );
-            }
-        };
-    let Some(source) = (match journal.workflow_source(artifact.source_digest) {
-        Ok(source) => source,
-        Err(error) => {
-            return report(
-                output,
-                CliExitCode::StorageError,
-                format!("reading run {} source failed: {error}", run.get()),
-            );
-        }
-    }) else {
-        return report(
-            output,
-            CliExitCode::StorageError,
-            format!(
-                "run {} workflow source is missing; retry --from-start is unavailable",
-                run.get()
-            ),
-        );
-    };
-    let Some(inputs) =
-        (match journal.retained_run_inputs_for_recovery(run, artifact.digest, &workflow) {
-            Ok(inputs) => inputs,
-            Err(error) => {
-                return report(
-                    output,
-                    CliExitCode::LifecycleError,
-                    secret_refusal(run, error),
-                );
-            }
-        })
-    else {
-        return report(
-            output,
-            CliExitCode::LifecycleError,
-            secret_refusal(run, "inputs are not retained"),
-        );
-    };
-    let vb_storage::RetainedRunInputs::Scalar(inputs) = inputs else {
-        return report(
-            output,
-            CliExitCode::LifecycleError,
-            secret_refusal(run, "secret inputs require new values"),
-        );
-    };
-    let new_run = vb_core::RunId::new(crate::submit::generate_submit_run_id());
-    let inputs = match vb_storage::RunInputsRecord::new(
-        new_run,
-        artifact.digest,
-        source.digest,
-        &workflow,
-        inputs.inputs().to_vec().into_boxed_slice(),
-    ) {
-        Ok(inputs) => inputs,
-        Err(error) => {
-            return report(
-                output,
-                CliExitCode::ValidationFailed,
-                format!("run {} retained inputs are invalid: {error}", run.get()),
-            );
-        }
-    };
-    let header = match crate::submit::submission_header(new_run, artifact.digest) {
-        Ok(header) => header,
-        Err(error) => {
-            return report(
-                output,
-                CliExitCode::StorageError,
-                format!("new run header failed: {error}"),
-            );
-        }
-    };
-    let submission = match vb_storage::RunSubmission::new(source, artifact, inputs, header) {
-        Ok(submission) => submission.with_granted_capabilities(grants),
-        Err(error) => {
-            return report(
-                output,
-                CliExitCode::StorageError,
-                format!("new run admission failed: {error}"),
-            );
-        }
-    };
-    if let Err(error) = journal.commit_run_submission(&submission, policy) {
-        return report(
-            output,
-            CliExitCode::StorageError,
-            format!("new run admission failed: {error}"),
-        );
+        return code.into();
     }
     if output != OutputFormat::Text {
         emit_json_or_return!(
@@ -174,45 +31,116 @@ pub(super) fn cmd_retry_from_start(
     ExitCode::SUCCESS
 }
 
+type Failure = (CliExitCode, String);
+
+fn storage(error: JournalError) -> Failure {
+    (CliExitCode::StorageError, error.to_string())
+}
+
+fn unavailable(reason: &str) -> Failure {
+    (CliExitCode::LifecycleError, reason.to_owned())
+}
+
+fn start_over(db: &std::path::Path, run: RunId, new_run: RunId) -> Result<(), Failure> {
+    let journal = FjallJournal::open(db, None).map_err(storage)?;
+    let events = journal.events_for_run(run).map_err(storage)?;
+    let (receipt, digest, policy, grants) =
+        admission(&events).ok_or_else(|| unavailable("no accepted admission"))?;
+    let record = journal
+        .compiled_ir(digest)
+        .map_err(storage)?
+        .ok_or_else(|| unavailable("accepted artifact is missing"))?;
+    let artifact: vb_storage::AcceptedArtifact =
+        postcard::from_bytes(&record.ir).map_err(|error| {
+            (
+                CliExitCode::StorageError,
+                format!("artifact decode failed: {error}"),
+            )
+        })?;
+    let workflow = vb_storage::admission::verify_accepted_artifact_for_policy(&artifact, policy)
+        .map_err(storage)?;
+    crate::run_compiled_runtime::secret_presence::check(&workflow).map_err(|_| {
+        unavailable("SECRET_UNAVAILABLE: supply the workflow's required environment secrets again")
+    })?;
+    let inputs = journal
+        .admitted_run_inputs(run, digest, &workflow, receipt)
+        .map_err(storage)?
+        .ok_or_else(|| unavailable("inputs are not retained"))?;
+    let submission =
+        rebuild(&journal, new_run, artifact, &workflow, inputs)?.with_granted_capabilities(grants);
+    journal
+        .commit_run_submission(&submission, policy)
+        .map_err(storage)?;
+    Ok(())
+}
+
+fn rebuild(
+    journal: &FjallJournal,
+    run: RunId,
+    artifact: vb_storage::AcceptedArtifact,
+    workflow: &CompiledWorkflow,
+    inputs: RetainedRunInputs,
+) -> Result<RunSubmission, Failure> {
+    // The source bytes, compiled workflow, and issued artifact have distinct identities.
+    let digest = match &inputs {
+        RetainedRunInputs::Scalar(record) => record.source_digest(),
+        RetainedRunInputs::Owned(record) => record.source_digest(),
+    };
+    let source = journal
+        .workflow_source(digest)
+        .map_err(storage)?
+        .ok_or_else(|| unavailable("workflow source is missing"))?;
+    let header = crate::submit::submission_header(run, workflow.digest()).map_err(storage)?;
+    match inputs {
+        RetainedRunInputs::Scalar(record) => {
+            let roots = record.inputs().to_vec().into_boxed_slice();
+            let retained =
+                vb_storage::RunInputsRecord::new(run, artifact.digest, digest, workflow, roots)
+                    .map_err(storage)?;
+            RunSubmission::new(source, artifact, retained, header)
+        }
+        RetainedRunInputs::Owned(record) => {
+            let bundle = record.restore(workflow).map_err(storage)?;
+            let retained = vb_storage::OwnedRunInputsRecordV1::new(
+                run,
+                artifact.digest,
+                digest,
+                &bundle,
+                workflow,
+            )
+            .map_err(storage)?;
+            RunSubmission::owned(source, artifact, retained, header)
+        }
+    }
+    .map_err(storage)
+}
+
 fn admission(
-    events: &[vb_storage::JournalEvent],
+    events: &[JournalEvent],
 ) -> Option<(
+    &JournalEvent,
     vb_core::WorkflowDigest,
-    vb_core::RuntimePolicy,
+    RuntimePolicy,
     vb_core::CapabilitySet,
 )> {
     events.iter().find_map(|event| match event {
-        vb_storage::JournalEvent::RunAdmission {
+        JournalEvent::RunAdmission {
             artifact_digest,
             policy,
             granted_capabilities,
             ..
         }
-        | vb_storage::JournalEvent::RunAdmissionBudget {
+        | JournalEvent::RunAdmissionBudget {
             artifact_digest,
             policy,
             granted_capabilities,
             ..
-        } => Some((*artifact_digest, *policy, granted_capabilities.clone())),
+        } => Some((
+            event,
+            *artifact_digest,
+            *policy,
+            granted_capabilities.clone(),
+        )),
         _ => None,
     })
-}
-
-fn secret_refusal(run: vb_core::RunId, reason: impl std::fmt::Display) -> String {
-    format!(
-        "run {} cannot be started over: {reason}; secret inputs must be supplied again, and retry without --from-start redrives the failed step",
-        run.get()
-    )
-}
-
-fn report(output: OutputFormat, code: CliExitCode, message: String) -> ExitCode {
-    if output != OutputFormat::Text {
-        json_error(
-            &serde_json::json!({ "success": false, "error": message }),
-            output,
-        );
-    } else {
-        errln!("{message}");
-    }
-    code.into()
 }

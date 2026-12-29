@@ -34,7 +34,7 @@ fn parse_run_accepts_db_for_journaled_mode() {
 }
 
 #[test]
-fn parse_retry_requires_and_parses_observed_step() {
+fn parse_retry_preserves_explicit_observed_step() {
     let parsed = parse_args(&args(&[
         "velvet-ballistics",
         "retry",
@@ -46,7 +46,13 @@ fn parse_retry_requires_and_parses_observed_step() {
     ]));
 
     assert!(
-        matches!(parsed, Ok(Command::Retry { step: u16::MAX, .. })),
+        matches!(
+            parsed,
+            Ok(Command::Retry {
+                step: Some(u16::MAX),
+                ..
+            })
+        ),
         "unexpected parse result: {parsed:?}"
     );
 }
@@ -73,7 +79,7 @@ fn parse_retry_accepts_from_start() {
 }
 
 #[test]
-fn parse_retry_requires_step_flag() {
+fn parse_retry_without_step_selects_observed_failure() {
     let parsed = parse_args(&args(&[
         "velvet-ballistics",
         "retry",
@@ -83,7 +89,14 @@ fn parse_retry_requires_step_flag() {
     ]));
 
     assert!(
-        matches!(parsed, Err(ParseError::MissingArgument("--step"))),
+        matches!(
+            parsed,
+            Ok(Command::Retry {
+                step: None,
+                from_start: false,
+                ..
+            })
+        ),
         "unexpected parse result: {parsed:?}"
     );
 }
