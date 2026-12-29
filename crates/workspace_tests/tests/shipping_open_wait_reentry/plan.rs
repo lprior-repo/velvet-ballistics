@@ -16,7 +16,9 @@ pub(crate) fn without_wait_timeout(
             && timeout_slot.slot() == Some(*event)
         {
             *timeout_slot = Deadline::Unset;
-            stripped += 1;
+            stripped = stripped
+                .checked_add(1)
+                .ok_or("marked wait count overflow")?;
         }
     }
     if stripped != 1 {
