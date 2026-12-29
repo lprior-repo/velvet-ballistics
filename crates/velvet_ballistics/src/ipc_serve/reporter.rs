@@ -34,3 +34,7 @@ impl IpcReporter {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "diagnostics_replay.rs"]
+mod diagnostics_replay;

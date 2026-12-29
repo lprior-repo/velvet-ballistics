@@ -67,6 +67,7 @@ mod tests {
         log.limited(|| "first".into(), now);
         log.limited(|| "early".into(), now + Duration::from_millis(249));
         log.limited(|| "next".into(), now + INTERVAL);
+        assert_eq!(log.last_report(), Some(now + INTERVAL));
         drop(log);
         assert_eq!(rx.try_iter().collect::<Vec<_>>(), ["first", "next"]);
         Ok(())
@@ -86,5 +87,12 @@ mod tests {
         assert!(start.elapsed() < Duration::from_secs(2));
         drop(tx);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+impl Diagnostics {
+    pub(crate) fn last_report(&self) -> Option<Instant> {
+        self.last
     }
 }
