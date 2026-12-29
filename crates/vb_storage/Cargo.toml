@@ -25,6 +25,7 @@ vb_core = { version = "0.1.0", path = "../vb_core" }
 vb_validate = { version = "0.1.0", path = "../vb_validate" }
 
 [dev-dependencies]
+vb_storage = { path = ".", features = ["test-util"] }
 serde_json.workspace = true
 proptest = { workspace = true }
 

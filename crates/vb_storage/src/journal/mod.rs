@@ -14,6 +14,7 @@ pub use self::emergency_deny::EmergencyDenyState;
 pub(crate) use self::emergency_deny::{EMERGENCY_DENY_ACTIVE_MARKER, EMERGENCY_DENY_KEY};
 pub mod checkpoints;
 pub mod incident;
+#[cfg(any(test, feature = "test-util"))]
 pub(crate) mod injection;
 pub(crate) mod internal;
 pub mod parse;
