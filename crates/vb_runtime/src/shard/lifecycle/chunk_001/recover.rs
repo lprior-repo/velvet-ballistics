@@ -97,11 +97,36 @@ mod recover_phases {
             self.restore_and_resume_unowned_recovery(command)
         }
 
+        // A cancel or kill can commit between reading the journal and dispatching
+        // Recover. Only a still-current operator retry may replace a terminal run.
+        fn check_terminal_recovery(&self, command: &RecoverRunCommand) -> RuntimeResult<()> {
+            if !self.terminal_runs_contains(command.run) {
+                return Ok(());
+            }
+            if command.retry_checkpoint.is_none()
+                || command.boundary.kind() != RecoveredRunBoundaryKind::None
+            {
+                return Err(RuntimeError::RunAlreadyExists);
+            }
+            let journal = self
+                .journal
+                .storage_journal()
+                .ok_or(RuntimeError::RecoveryNotAvailable)?;
+            if journal
+                .get_event_bytes(command.run, command.next_seq)?
+                .is_some()
+            {
+                return Err(RuntimeError::RunAlreadyExists);
+            }
+            Ok(())
+        }
+
         fn restore_and_resume_unowned_recovery(
             &mut self,
             mut command: RecoverRunCommand,
         ) -> RuntimeResult<()> {
             let verified = VerifiedWorkflow::load(self, &command)?;
+            self.check_terminal_recovery(&command)?;
             let origin = verified.validate_authority(self, &command)?;
             verified.validate_secrets(self, &command)?;
             let timer =
