@@ -46,6 +46,7 @@ fn format_cancel_output(
 pub(crate) fn cmd_cancel(
     run_id: &str,
     db: &Path,
+    socket: Option<&Path>,
     reason: Option<String>,
     output: OutputFormat,
 ) -> ExitCode {
@@ -53,6 +54,9 @@ pub(crate) fn cmd_cancel(
         Ok(id) => id,
         Err(code) => return code,
     };
+    if let Some(socket) = socket {
+        return cancel_via_socket(rid, socket, output);
+    }
 
     if let Err(code) = check_journal_dir(db, output) {
         return code;
@@ -119,4 +123,43 @@ pub(crate) fn cmd_cancel(
         _ => None,
     };
     format_cancel_output(run_id, reason, CancelOutcome::Cancelled, output)
+}
+
+fn cancel_via_socket(run_id: vb_core::RunId, socket: &Path, output: OutputFormat) -> ExitCode {
+    let mut client = match IpcClient::connect(socket) {
+        Ok(client) => client,
+        Err(error) => {
+            errln!(
+                "error connecting to IPC server at {}: {error}",
+                socket.display()
+            );
+            return CliExitCode::IpcError.into();
+        }
+    };
+    if let Err(error) =
+        client.send_command(IpcCommand::CancelRun, 0, &IpcPayload::CancelRun { run_id })
+    {
+        errln!("error sending cancel: {error}");
+        return CliExitCode::IpcError.into();
+    }
+    match client.recv_response(vb_ipc::MaxPayloadBytes::DEFAULT) {
+        Ok((_, vb_ipc::server::IpcResponse::AcceptedRun { run_id: accepted }))
+            if accepted == run_id.get() =>
+        {
+            format_cancel_output(
+                &run_id.get().to_string(),
+                None,
+                CancelOutcome::Cancelled,
+                output,
+            )
+        }
+        Ok((_, response)) => {
+            errln!("cancel rejected: {response:?}");
+            CliExitCode::RuntimeFailed.into()
+        }
+        Err(error) => {
+            errln!("error receiving cancel response: {error}");
+            CliExitCode::IpcError.into()
+        }
+    }
 }

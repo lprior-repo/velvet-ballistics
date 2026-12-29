@@ -115,6 +115,7 @@ fn assert_slot_parser_route() -> TestResult {
             },
             value_file: PathBuf::from("answer.bin"),
             db: PathBuf::from("state"),
+            socket: None,
             output: OutputFormat::Text,
         })
     );

@@ -216,6 +216,7 @@ pub(crate) enum Command {
     Cancel {
         run_id: String,
         db: PathBuf,
+        socket: Option<PathBuf>,
         reason: Option<String>,
         output: OutputFormat,
     },

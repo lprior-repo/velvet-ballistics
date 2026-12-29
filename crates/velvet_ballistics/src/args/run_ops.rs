@@ -138,6 +138,7 @@ pub(super) fn parse_cancel(args: &[OsString]) -> Result<Command, ParseError> {
     Ok(Command::Cancel {
         run_id,
         db: PathBuf::from(db),
+        socket: named_flag(args, "--socket").map(PathBuf::from),
         reason,
         output,
     })

@@ -1,5 +1,8 @@
 use crate::app_impl::prelude::*;
 use std::io::Write;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     let parent = path.parent().ok_or_else(|| {
@@ -8,12 +11,8 @@ fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
             "output path has no parent",
         )
     })?;
-    let temp_path = path.with_extension("tmp");
-    match std::fs::remove_file(&temp_path) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(error),
-    }
+    let suffix = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let temp_path = path.with_extension(format!("tmp-{}-{suffix}", std::process::id()));
     let result = (|| {
         let mut file = std::fs::OpenOptions::new()
             .write(true)
@@ -24,10 +23,16 @@ fn atomic_write(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
         std::fs::rename(&temp_path, path)?;
         std::fs::File::open(parent)?.sync_all()
     })();
-    if result.is_err() {
-        let _ = std::fs::remove_file(&temp_path);
+    match result {
+        Ok(()) => Ok(()),
+        Err(error) => match std::fs::remove_file(&temp_path) {
+            Ok(()) => Err(error),
+            Err(cleanup) if cleanup.kind() == std::io::ErrorKind::NotFound => Err(error),
+            Err(cleanup) => Err(std::io::Error::other(format!(
+                "{error}; temporary cleanup failed: {cleanup}"
+            ))),
+        },
     }
-    result
 }
 
 pub(crate) fn cmd_compile(

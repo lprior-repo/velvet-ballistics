@@ -4,7 +4,9 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use crate::args::{OutputFormat, VerifyProfile};
-use crate::commands_verify::{VerifyError, VerifyOk, exit_code_for_error, run_verification};
+use crate::commands_verify::{
+    ReplayVerification, VerifyError, VerifyOk, exit_code_for_error, run_verification,
+};
 use crate::exit_code::CliExitCode;
 use crate::file_io::read_file;
 use crate::output::write_failure_message;
@@ -105,7 +107,10 @@ pub(crate) fn verify_success_report(
         "replay": {
             "gates_passed": &result.checks,
             "gate_sequence": &result.checks,
-            "replay_safe": result.checks.iter().any(|check| *check == "replay")
+            "replay_safe": false,
+            "status": match result.replay {
+                ReplayVerification::NotPerformed => "not_performed",
+            }
         },
         "durability": {
             "profile": "none",

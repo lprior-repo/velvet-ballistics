@@ -73,6 +73,7 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
         }),
         "cancel" => output_flag_spec(token).or(match token {
             "--db" => Some(FlagSpec::Value("--db")),
+            "--socket" => Some(FlagSpec::Value("--socket")),
             "--reason" => Some(FlagSpec::Value("--reason")),
             _ => None,
         }),
