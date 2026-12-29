@@ -2,6 +2,7 @@
 //! invalid target is just past the frame and must leave the live step alone.
 use super::{ApplyOutcome, apply_signal_event, apply_tail_events};
 use crate::recovery::{ActionReplayTracker, RecoveryError};
+use crate::test_assertions::TestResult;
 use crate::{EventSeq, JournalEvent};
 use std::collections::BTreeSet;
 use vb_core::{RunFrame, RunId, StepIdx};
@@ -26,7 +27,6 @@ const OPS: [&str; 7] = [
     "BadTimeout",
     "Other",
 ];
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 fn seeded(run: RunId, state: &str) -> TestResult<RunFrame> {
     let step = StepIdx::ZERO;
@@ -48,7 +48,7 @@ fn seeded(run: RunId, state: &str) -> TestResult<RunFrame> {
         "Cancelled" => frame.mark_cancelled(step)?,
         _ => return Err(format!("unknown state {state}").into()),
     }
-    assert_eq!(format!("{:?}", frame.step_state(step)?), state);
+    check_assert_eq!(format!("{:?}", frame.step_state(step)?), state);
     Ok(frame)
 }
 
@@ -93,16 +93,16 @@ fn replay(before: &str, op: &str, after: &str, outcome: &str) -> TestResult {
     let tail = apply_tail_events(&mut frame, &[event], &mut tracker, &[]);
     match outcome {
         "Executed" => {
-            assert_eq!(result?, ApplyOutcome::Executed);
-            assert_eq!(tail?, 1);
+            check_assert_eq!(result?, ApplyOutcome::Executed);
+            check_assert_eq!(tail?, 1);
         }
         "NotApplicable" => {
-            assert_eq!(result?, ApplyOutcome::NotApplicable);
-            assert_eq!(tail?, 0);
+            check_assert_eq!(result?, ApplyOutcome::NotApplicable);
+            check_assert_eq!(tail?, 0);
         }
         detail => {
             for error in [result.err(), tail.err()] {
-                assert!(
+                check_condition!(
                     matches!(error, Some(RecoveryError::ReplayDivergence { step: at, detail: ref why }) if at == step && why == detail),
                     "{before}/{op}: {error:?}"
                 );
@@ -110,7 +110,7 @@ fn replay(before: &str, op: &str, after: &str, outcome: &str) -> TestResult {
         }
     }
     for observed in [direct, frame] {
-        assert_eq!(
+        check_assert_eq!(
             format!("{:?}", observed.step_state(StepIdx::ZERO)?),
             after,
             "{before}/{op}"
@@ -127,14 +127,14 @@ fn hydration_signals_model_replays_tlc_seeds() -> TestResult {
         let [before, op, after, outcome] = columns.as_slice() else {
             return Err(format!("malformed row {row}").into());
         };
-        assert!(seen.insert((*before, *op)), "duplicate edge: {row}");
+        check_condition!(seen.insert((*before, *op)), "duplicate edge: {row}");
         replay(before, op, after, outcome)?;
     }
     for state in STATES {
         for op in OPS {
-            assert!(seen.contains(&(state, op)), "missing {state}/{op}");
+            check_condition!(seen.contains(&(state, op)), "missing {state}/{op}");
         }
     }
-    assert_eq!(seen.len(), STATES.len() * OPS.len());
+    check_assert_eq!(seen.len(), STATES.len() * OPS.len());
     Ok(())
 }

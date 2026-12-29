@@ -48,7 +48,7 @@ fn step_case(source: &str, wanted: &str, index: u16, after: &str, verdict: &str)
     let mut frame = RunFrame::new(RUN, StepIdx::ZERO, 2, 0)?;
     let target = StepIdx::new(index);
     let observed = StepIdx::new(index.min(1));
-    let other = StepIdx::new(1 - observed.get());
+    let other = StepIdx::new(u16::from(observed == StepIdx::ZERO));
     set_source(&mut frame, observed, source)?;
     let state = match wanted {
         "Running" => RecoveredStepState::Running,
@@ -108,7 +108,8 @@ fn slot_case(width: u16, wanted: &str, index: u16, after: &str, verdict: &str) -
             value: SlotValue::I64(7),
             taint: Taint::Secret,
         });
-        expected[0] = Some((SlotValue::I64(7), Taint::Secret));
+        *expected.first_mut().ok_or("missing initial slot")? =
+            Some((SlotValue::I64(7), Taint::Secret));
     }
     let (value, taint) = payload(wanted)?;
     entries.push(RecoveredSlotEntry {
@@ -134,7 +135,10 @@ fn slot_case(width: u16, wanted: &str, index: u16, after: &str, verdict: &str) -
     )?;
     for i in 0..width {
         let slot = SlotIdx::new(i);
-        match expected[usize::from(i)] {
+        match *expected
+            .get(usize::from(i))
+            .ok_or("missing expected slot")?
+        {
             Some((value, taint)) => {
                 check_condition!(*frame.read_slot(slot)? == value);
                 check_condition!(frame.read_taint(slot)? == taint);
