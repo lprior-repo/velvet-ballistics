@@ -1,8 +1,7 @@
 ---- MODULE RunCheckpoint ----
 \* A checkpoint of one run is a shortcut over the journal. The server folds durable rows
 \* into an image, stores it beside the journal and goes on; a start takes the newest image
-\* that fits the journal and folds only the rows behind it. Nothing here is built yet: this
-\* is the design, checked before the connection.
+\* that fits the journal and folds only the rows behind it. Crash rows project the first interrupted write onto real pause boundaries.
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
 CONSTANTS MaxRows, Every, MaxCrashes
@@ -70,16 +69,32 @@ Commit ==
     /\ saved' = job.seq /\ job' = None
     /\ UNCHANGED <<rows, synced, up, mem, from, used, crashes, restored, hurt>>
 
-\* Rows that were not synced may be lost or not. An image that was being written is lost,
-\* whole or torn.
-Crash ==
+SamePrefix(c, log) == \A i \in 1..c.seq : i <= Len(log) => c.prefix[i] = log[i]
+Fits(c, log) == c.state = "Good" /\ c.seq <= Len(log) /\ SamePrefix(c, log)
+Pick(slots, log) ==
+    LET good == {p \in 1..2 : Fits(slots[p], log)}
+    IN IF good = {} THEN None ELSE slots[CHOOSE p \in good :
+        \A q \in good : slots[q].seq <= slots[p].seq]
+
+\* Project first-crash paths without independent rot onto ordered pause numbers.
+\* Older writes than saved cannot affect this cut: saved fits every retained log.
+Trace(cut) ==
+    IF crashes = 0 /\ ~hurt /\ job.state = "Good" THEN
+        PrintT("VBROW:" \o cut \o "|" \o ToString(saved) \o "|" \o ToString(job.seq)
+               \o "|" \o ToString(Len(rows')) \o "|" \o ToString(Pick(store', rows').seq))
+    ELSE TRUE
+
+CrashCut(cut) ==
     /\ up /\ crashes < MaxCrashes /\ crashes' = crashes + 1 /\ up' = FALSE
     /\ \E kept \in synced..Len(rows) : rows' = SubSeq(rows, 1, kept) /\ synced' = kept
-    /\ IF job.state = "None" THEN store' = store
-       ELSE \E left \in {store[Place], job, [job EXCEPT !.state = "Torn"]} :
-                store' = [store EXCEPT ![Place] = left]
+    /\ cut = "Lost" \/ job.state = "Good"
+    /\ CASE cut = "Lost" -> store' = store
+         [] cut = "Whole" -> store' = [store EXCEPT ![Place] = job]
+         [] cut = "Torn" -> store' = [store EXCEPT ![Place] = [job EXCEPT !.state = "Torn"]]
+    /\ Trace(cut)
     /\ job' = None /\ mem' = Fresh /\ saved' = 0 /\ from' = 0 /\ used' = "None"
     /\ UNCHANGED <<restored, hurt>>
+Crash == CrashCut("Lost") \/ CrashCut("Whole") \/ CrashCut("Torn")
 Rot ==
     /\ ~hurt /\ hurt' = TRUE
     /\ \E p \in 1..2 : store[p].state = "Good" /\ store' = [store EXCEPT ![p].state = "Torn"]
@@ -89,15 +104,22 @@ PutBack ==
     /\ \E kept \in 0..Len(rows) : rows' = SubSeq(rows, 1, kept) /\ synced' = kept
     /\ UNCHANGED <<store, job, up, mem, saved, from, used, crashes, hurt>>
 
-SamePrefix(c) == \A i \in 1..c.seq : i <= Len(rows) => c.prefix[i] = rows[i]
-Fits(c) == c.state = "Good" /\ c.seq <= Len(rows) /\ SamePrefix(c)
-Start ==
+Restart(c) ==
     /\ ~up /\ up' = TRUE
-    /\ LET good == {p \in 1..2 : Fits(store[p])}
-           c == IF good = {} THEN None ELSE store[Newest(good)]
-       IN /\ mem' = Fold(c.image, c.seq + 1, Len(rows))
-          /\ from' = c.seq /\ used' = c.state /\ saved' = c.seq
+    /\ mem' = Fold(c.image, c.seq + 1, Len(rows))
+    /\ from' = c.seq /\ used' = c.state /\ saved' = c.seq
     /\ UNCHANGED <<rows, synced, store, job, crashes, restored, hurt>>
+Restore == Pick(store, rows) # None /\ Restart(Pick(store, rows))
+FullReplay == Pick(store, rows) = None /\ Restart(None)
+Start == Restore \/ FullReplay
+
+\* Independent of Pick: no shortcut across a fork, no unnecessary full replay.
+BestAvailable == [][(~up /\ up') =>
+    /\ (from' = 0 \/ \E p \in 1..2 : store[p].seq = from' /\ store[p].state = "Good"
+                                /\ store[p].prefix = SubSeq(rows, 1, from'))
+    /\ \A p \in 1..2 : LET c == store[p] IN
+         (c.state = "Good" /\ c.seq <= Len(rows) /\ c.prefix = SubSeq(rows, 1, c.seq))
+         => c.seq <= from']_vars
 
 Over == Len(rows) = MaxRows \/ (Len(rows) + 1 = MaxRows /\ ~mem.busy /\ mem.open = 0)
 Next == Write \/ Sync \/ Begin \/ Commit \/ Crash \/ Rot \/ PutBack \/ Start
