@@ -25,7 +25,7 @@ fn hydration_refusal_binds_resolution_to_the_exact_action_and_step() {
 }
 
 #[test]
-fn hydration_refusal_keeps_run_and_first_remaining_blocker() {
+fn hydration_refusal_keeps_run_and_first_remaining_blocker() -> crate::test_assertions::TestResult {
     let run = RunId::new(71);
     let step = StepIdx::new(3);
     let action = ActionId::new(5);
@@ -69,13 +69,18 @@ fn hydration_refusal_keeps_run_and_first_remaining_blocker() {
         (2, "pending_actions"),
         (3, "pending_timers"),
     ] {
-        assert_eq!(
-            reject_if_cannot_resume(&snapshot, &tail[..length], run),
+        check_assert_eq!(
+            reject_if_cannot_resume(
+                &snapshot,
+                tail.get(..length).ok_or("missing refusal prefix")?,
+                run
+            ),
             Err(RecoveryError::UnsupportedFrameSeed {
                 run,
                 reason: expected.to_owned()
             })
         );
     }
-    assert_eq!(reject_if_cannot_resume(&snapshot, &tail, run), Ok(()));
+    check_assert_eq!(reject_if_cannot_resume(&snapshot, &tail, run), Ok(()));
+    Ok(())
 }

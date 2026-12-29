@@ -51,7 +51,11 @@ fn perturb(event: &mut JournalEvent, case: &str) -> TestResult {
         "Fence" => ticket.fencing_token = 2,
         "Output" => *output = SlotIdx::ZERO,
         "Abi" => *action_abi_digest = sample_digest(0xA2),
-        "Length" => *encoded_len += 1,
+        "Length" => {
+            *encoded_len = encoded_len
+                .checked_add(1)
+                .ok_or("encoded length overflow")?
+        }
         "Digest" => value_digest[0] ^= 1,
         "Suffix" => {
             value.push(0);
@@ -91,7 +95,10 @@ fn events(value: SlotValue, taint: Taint, case: &str) -> TestResult<Vec<JournalE
         ("ChangedTaint", _) => Taint::Clean,
         _ => taint,
     };
-    let mut event = complete(u64::try_from(rows.len())? + 1, v, t)?;
+    let seq = u64::try_from(rows.len())?
+        .checked_add(1)
+        .ok_or("event sequence overflow")?;
+    let mut event = complete(seq, v, t)?;
     perturb(&mut event, case)?;
     rows.push(event);
     Ok(rows)
