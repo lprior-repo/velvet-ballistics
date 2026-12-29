@@ -106,8 +106,24 @@ fn check_pending(server: &Server, rows: &[E], ticket: ActionTicket) -> TestResul
 /// between modeled transitions. Incomplete batches must never mint a ticket.
 fn non_ticket(server: &Server, rows: &[E]) -> TestResult {
     let (next, result) = server.leaves(rows)?;
-    assert_eq!(next.ticket(), None);
-    assert_eq!(next.rows()?, rows);
+    // A free run is driven for one step by handle_recover. Its exact new
+    // journal suffix must equal that of the uninterrupted writer.
+    let live = server.rows()?;
+    let end = match rows.last() {
+        Some(E::GateDecisionBoundEvent { .. }) => rows.len() + 3,
+        Some(E::StepSucceeded { .. }) => rows.len() + 2,
+        _ => rows.len(),
+    };
+    if end > rows.len() {
+        result.as_ref().map_err(|error| error.to_string())?;
+    }
+    let expected = live.get(..end).ok_or("auto-drive past live history")?;
+    let ticket = match expected.last() {
+        Some(E::ActionScheduledTicket { ticket, .. }) => Some(*ticket),
+        _ => None,
+    };
+    assert_eq!(next.ticket(), ticket);
+    assert_eq!(next.rows()?, expected);
     if matches!(
         rows.last(),
         Some(E::ActionFailedEvent { .. } | E::RunFailedEvent { .. } | E::RetryCheckpoint { .. })
