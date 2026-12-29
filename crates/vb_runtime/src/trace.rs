@@ -290,3 +290,6 @@ mod tests;
 
 #[cfg(test)]
 mod dropped_model;
+
+#[cfg(test)]
+mod pending_model;
