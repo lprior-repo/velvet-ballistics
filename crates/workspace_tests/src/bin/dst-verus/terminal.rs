@@ -88,6 +88,9 @@ pub(super) fn check(caller: &Path, proof: &str) -> Check {
                 TraceEvent::RunKilled { run }
             }
         };
+        self.finish_stopped_run(run, trace)
+    });
+    let finish: syn::Block = parse_quote!({
         self.checked_out_run_insert(run)?;
         self.clear_pending_ask_authority(run);
         self.retire_run_gates(run);
@@ -111,6 +114,7 @@ pub(super) fn check(caller: &Path, proof: &str) -> Check {
     let cancel: syn::Block = parse_quote!({ self.stop_run(run, StopCommand::Cancel(reason)) });
     let kill: syn::Block = parse_quote!({ self.stop_run(run, StopCommand::Kill) });
     if method(&control, "stop_run")? != decision.stmts
+        || method(&control, "finish_stopped_run")? != finish.stmts
         || method(&control, "handle_cancel")? != cancel.stmts
         || method(&control, "handle_kill")? != kill.stmts
     {

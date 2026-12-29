@@ -19,18 +19,20 @@ pub(crate) fn validate_recovered_admission_evidence(
         evidence.artifact.source_digest == evidence.context.expected_workflow,
         evidence.workflow.digest() == evidence.context.expected_workflow,
     )
-    .map_err(|mismatch| {
-        cannot_resume_error(match mismatch {
-            identity::Mismatch::Run => "admission_run_mismatch",
-            identity::Mismatch::Policy => "admission_policy_mismatch",
-            identity::Mismatch::Artifact => "artifact_digest_mismatch",
-            identity::Mismatch::Workflow => "workflow_digest_mismatch",
-        })
-    })?;
+    .map_err(admission_identity_error)?;
     validate_recovered_policy_digest(evidence.artifact, evidence.workflow)?;
     validate_recovered_policy_pin(evidence.admission, evidence.artifact)?;
     validate_recovered_capabilities(evidence.admission.granted_capabilities(), evidence.artifact)?;
     validate_recovered_budget(evidence.admission, evidence.workflow)
+}
+
+fn admission_identity_error(mismatch: identity::Mismatch) -> RuntimeError {
+    cannot_resume_error(match mismatch {
+        identity::Mismatch::Run => "admission_run_mismatch",
+        identity::Mismatch::Policy => "admission_policy_mismatch",
+        identity::Mismatch::Artifact => "artifact_digest_mismatch",
+        identity::Mismatch::Workflow => "workflow_digest_mismatch",
+    })
 }
 
 pub(crate) fn validate_current_admission(

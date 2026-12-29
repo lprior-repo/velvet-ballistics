@@ -12,17 +12,32 @@ impl Shard {
 
         self.reserve_journal_sequence_slot(run)?;
 
-        let event_bytes = Self::policy_decision_event_bytes(&decision, seq)?;
-        let projected = self
-            .run_state_get(run)
-            .map(|state| state.journal_bytes_written)
-            .ok_or(crate::RuntimeError::RunNotFound)?
-            .checked_add(event_bytes)
-            .ok_or(crate::RuntimeError::EncodeFailed)?;
+        let projected = self.project_policy_decision_bytes(&decision, seq)?;
+        self.journal.append_policy_decision_strict(decision, seq)?;
+
+        let _previous = self.journal_sequences.insert(run, next);
 
         let state = self
-            .run_state_get(run)
+            .run_state_get_mut(run)
             .ok_or(crate::RuntimeError::RunNotFound)?;
+        state.journal_bytes_written = projected;
+
+        Ok(())
+    }
+
+    fn project_policy_decision_bytes(
+        &self,
+        decision: &vb_core::policy::DecisionRecord,
+        seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<u64> {
+        let event_bytes = Self::policy_decision_event_bytes(decision, seq)?;
+        let state = self
+            .run_state_get(decision.ticket.run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        let projected = state
+            .journal_bytes_written
+            .checked_add(event_bytes)
+            .ok_or(crate::RuntimeError::EncodeFailed)?;
         if Self::journal_bytes_exceeds_budget(state, projected) {
             return Err(crate::RuntimeError::ResourceQuotaExceeded {
                 resource: "max_journal_bytes_total",
@@ -34,17 +49,7 @@ impl Shard {
                     .map_or(u64::MAX, |b| b.max_journal_bytes_total),
             });
         }
-
-        self.journal.append_policy_decision_strict(decision, seq)?;
-
-        let _previous = self.journal_sequences.insert(run, next);
-
-        let state = self
-            .run_state_get_mut(run)
-            .ok_or(crate::RuntimeError::RunNotFound)?;
-        state.journal_bytes_written = projected;
-
-        Ok(())
+        Ok(projected)
     }
 
     fn policy_decision_event_bytes(

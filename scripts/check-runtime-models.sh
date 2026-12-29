@@ -169,7 +169,7 @@ INVARIANT Safe
 PROPERTIES RefusalAtomic Progress
 CFG
 
-check_model IpcHeader 513 342 vb_ipc/tests/fixtures/ipc_header.txt <<'CFG'
+check_model IpcHeader 594 396 vb_ipc/tests/fixtures/ipc_header.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT Safe
 PROPERTY Progress
@@ -298,7 +298,7 @@ INVARIANTS Prefix SubmitAck CancelAck AtomicStop Recovery Restored
 PROPERTY Progress
 CFG
 
-check_model IpcDispatch 264 198 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
+check_model IpcDispatch 312 234 vb_ipc/tests/fixtures/ipc_dispatch.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT RefusalNoOp

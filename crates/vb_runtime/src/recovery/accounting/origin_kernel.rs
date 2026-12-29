@@ -71,6 +71,25 @@ pub(super) const fn follow(
         (Some(seq), Some(next)) if seq == at.next_seq && !at.closed && !at.origin => next,
         _ => return None,
     };
+    record_metadata(at, row, next_seq, budgeted)
+}
+
+/// Record a prefix field once, after checking the row's place.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
+    out == (match row {
+        PrefixRow::Compatibility if !at.compatibility =>
+            Some(Prefix { next_seq, compatibility: true, ..at }),
+        PrefixRow::Tenant if !at.tenant => Some(Prefix { next_seq, tenant: true, ..at }),
+        PrefixRow::Origin if budgeted => Some(Prefix { next_seq, origin: true, ..at }),
+        _ => None,
+    }),
+))]
+const fn record_metadata(
+    at: Prefix,
+    row: PrefixRow,
+    next_seq: u64,
+    budgeted: bool,
+) -> Option<Prefix> {
     match row {
         PrefixRow::Compatibility if !at.compatibility => Some(Prefix {
             next_seq,

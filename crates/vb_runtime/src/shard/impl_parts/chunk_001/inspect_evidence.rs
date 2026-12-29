@@ -98,29 +98,39 @@ impl Shard {
         Self::reserve_drive_vec(&mut journal_events, event_count)?;
         let mut trace_events = Vec::new();
         Self::reserve_drive_vec(&mut trace_events, event_count)?;
+        let mut context = EvidenceContext {
+            run,
+            attempt,
+            journal_events: &mut journal_events,
+            trace_events: &mut trace_events,
+        };
         if let Some(failed) = failed {
-            journal_events.push(RuntimeJournalEvent::ActionFailed {
-                run,
-                step: failed.step,
-                action: failed.action,
-                attempt: failed.attempt,
-            });
-            trace_events.push(TraceEvent::ActionFailed {
-                run,
-                step: failed.step,
-                code: failed.code,
-            });
+            let (journal, trace) = Self::action_failure_evidence(run, failed);
+            context.journal_events.push(journal);
+            context.trace_events.push(trace);
         }
         for event in evidence.drain() {
-            let mut context = EvidenceContext {
-                run,
-                attempt,
-                journal_events: &mut journal_events,
-                trace_events: &mut trace_events,
-            };
             Self::prepare_evidence_event(event, &mut context)?;
         }
         Ok((journal_events, trace_events))
+    }
+
+    fn action_failure_evidence(
+        run: RunId,
+        failed: crate::engine::types::FailedAction,
+    ) -> (RuntimeJournalEvent, TraceEvent) {
+        let journal = RuntimeJournalEvent::ActionFailed {
+            run,
+            step: failed.step,
+            action: failed.action,
+            attempt: failed.attempt,
+        };
+        let trace = TraceEvent::ActionFailed {
+            run,
+            step: failed.step,
+            code: failed.code,
+        };
+        (journal, trace)
     }
 
     fn reserve_drive_vec<T>(items: &mut Vec<T>, additional: usize) -> RuntimeResult<()> {

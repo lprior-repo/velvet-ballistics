@@ -39,6 +39,17 @@ impl Shard {
         let next = Self::journal_sequence_after(seq, events.len())?;
         self.reserve_journal_sequence_slot(run)?;
         #[cfg(test)]
+        self.observe_schedule_offer(run, events);
+        match self.journal_attempts.get(&run) {
+            Some(attempt) => self.journal.append_attempt_batch(events, seq, *attempt)?,
+            None => self.journal.append_sequenced_batch(events, seq)?,
+        }
+        let _previous = self.journal_sequences.insert(run, next);
+        Ok(())
+    }
+
+    #[cfg(all(test, not(kani)))]
+    fn observe_schedule_offer(&self, run: RunId, events: &[RuntimeJournalEvent]) {
         if matches!(
             events.last(),
             Some(RuntimeJournalEvent::ActionScheduledTicket { .. })
@@ -49,12 +60,6 @@ impl Shard {
                 self.command_queue_len(),
             )));
         }
-        match self.journal_attempts.get(&run) {
-            Some(attempt) => self.journal.append_attempt_batch(events, seq, *attempt)?,
-            None => self.journal.append_sequenced_batch(events, seq)?,
-        }
-        let _previous = self.journal_sequences.insert(run, next);
-        Ok(())
     }
 
     #[cfg(not(kani))]

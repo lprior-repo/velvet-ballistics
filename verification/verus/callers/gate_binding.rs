@@ -7,12 +7,27 @@ impl Shard {
         state: &crate::shard::types::RunState,
         gate: &BoundManualGate,
     ) -> RuntimeResult<()> {
+        let difference = first_difference(Self::bound_binding_facts(state, gate)?);
+        let field = match difference {
+            None => return Ok(()),
+            Some(Part::Artifact) => "artifact_digest",
+            Some(Part::Attempt) => "attempt",
+            Some(Part::Policy) => "policy_digest",
+            Some(Part::Input) => "input_digest",
+        };
+        Err(binding_error(gate, field))
+    }
+
+    fn bound_binding_facts(
+        state: &crate::shard::types::RunState,
+        gate: &BoundManualGate,
+    ) -> RuntimeResult<Compared> {
         let binding = gate.binding;
         let admission = state
             .admission
             .as_ref()
             .ok_or_else(|| binding_error(gate, "admission"))?;
-        let difference = first_difference(Compared {
+        Ok(Compared {
             same_artifact: admission.artifact_digest().as_bytes()
                 == binding.artifact_digest.as_bytes(),
             bound_attempt: binding.attempt,
@@ -26,21 +41,26 @@ impl Shard {
                 == vb_storage::RunInputBinding::Digest(vb_core::ids::WorkflowDigest::from_bytes(
                     binding.input_digest.as_bytes(),
                 )),
-        });
-        let field = match difference {
-            None => return Ok(()),
-            Some(Part::Artifact) => "artifact_digest",
-            Some(Part::Attempt) => "attempt",
-            Some(Part::Policy) => "policy_digest",
-            Some(Part::Input) => "input_digest",
-        };
-        Err(binding_error(gate, field))
+        })
     }
 }
 }
 
 #[path = "crates/vb_runtime/src/runtime/registered_executor/gate_approval.rs"]
 mod gate_approval {
+
+fn verified_policy_digest(
+    pin: vb_core::policy::PinnedAdmissionPolicy,
+) -> Result<GateDigest, RegisteredExecutionError> {
+    match pin {
+        vb_core::policy::PinnedAdmissionPolicy::Artifact(digest) => {
+            Ok(GateDigest::from_bytes(digest.as_bytes()))
+        }
+        vb_core::policy::PinnedAdmissionPolicy::Unverified => {
+            Err(ExecutorError::Unauthorized.into())
+        }
+    }
+}
 
 fn verify_live_binding(
     events: &[JournalEvent],
@@ -49,14 +69,7 @@ fn verify_live_binding(
     ticket: ActionTicket,
 ) -> Result<(), RegisteredExecutionError> {
     let (input, policy) = admission_binding(events, ticket.run)?;
-    let expected_policy = match context.admission_pin {
-        vb_core::policy::PinnedAdmissionPolicy::Artifact(digest) => {
-            GateDigest::from_bytes(digest.as_bytes())
-        }
-        vb_core::policy::PinnedAdmissionPolicy::Unverified => {
-            return Err(ExecutorError::Unauthorized.into());
-        }
-    };
+    let expected_policy = verified_policy_digest(context.admission_pin)?;
     let expected = GateBinding {
         artifact_digest: GateDigest::from_bytes(context.artifact.digest.as_bytes()),
         policy_digest: expected_policy,

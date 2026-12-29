@@ -26,18 +26,12 @@ impl Shard {
         let state = self
             .run_state_get(answer.ticket.run())
             .ok_or(RuntimeError::RunNotFound)?;
-        let contract = state.workflow.resource_contract();
+        let room = Self::ask_reply_room(state);
         let reply = Reply {
             secret: answer.taint == Taint::Secret,
             bytes: answer.encoded_len,
             slot: answer.answer_slot.as_usize(),
             resume: answer.ticket.resume_step.as_usize(),
-        };
-        let room = Room {
-            secrets: contract.allows_secret_results.allows(),
-            bytes: contract.max_ipc_payload_bytes,
-            slots: usize::from(state.frame.slot_count()),
-            steps: usize::from(state.frame.step_count()),
         };
         match ask_reply::judge(reply, room) {
             Judged::Fits => state
@@ -50,6 +44,16 @@ impl Shard {
                 max: room.bytes,
             }),
             Judged::OutOfPlace => Err(RuntimeError::RunNotFound),
+        }
+    }
+
+    fn ask_reply_room(state: &RunState) -> Room {
+        let contract = state.workflow.resource_contract();
+        Room {
+            secrets: contract.allows_secret_results.allows(),
+            bytes: contract.max_ipc_payload_bytes,
+            slots: usize::from(state.frame.slot_count()),
+            steps: usize::from(state.frame.step_count()),
         }
     }
 }

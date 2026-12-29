@@ -12,11 +12,11 @@ mod test_assertions;
 #[cfg(kani)]
 pub use recovery::hydrate::snapshot_checks;
 #[cfg(kani)]
-#[path = "verification/kani/wire_decisions.rs"]
-mod wire_decisions;
-#[cfg(kani)]
 #[path = "verification/kani/frame_decisions.rs"]
 mod frame_decisions;
+#[cfg(kani)]
+#[path = "verification/kani/wire_decisions.rs"]
+mod wire_decisions;
 
 mod owned_writer;
 pub use owned_writer::{
@@ -295,14 +295,4 @@ pub use trimming::{
 pub use codec::{
     decode_journal_event, decode_record, decode_record_header, encode_record, encode_record_header,
     validate_journal_event_record_kind, verify_digest_match,
-};
-
-pub use admission::{
-    AcceptedArtifact, VerificationProof, VerificationWarning, admit_compiled_artifact,
-    submit_artifact, submit_artifact_with_contracts,
-};
-
-pub use inputs::{
-    ExecutorCatalogSubmissionContext, OwnedInputError, OwnedRunInputsRecordV1, RetainedRunInputs,
-    RunInputBinding, RunInputsRecord, RunPolicyPin, RunSubmission,
 };

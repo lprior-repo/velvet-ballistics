@@ -1,3 +1,5 @@
+mod header;
+
 use super::{parse_source, reject_conditional_attrs};
 use std::{collections::BTreeMap, fs, path::Path};
 use syn::{Block, Expr, ImplItem, Item, Pat, Stmt, parse_quote};
@@ -197,23 +199,8 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
             .map_err(|e| e.to_string())
     };
     let headers = read("ipc_header")?;
-    let mut bound = std::collections::BTreeSet::new();
-    for row in headers.lines() {
-        let mut fields = row.split('|');
-        let name = fields.next().ok_or("missing IPC command name")?;
-        let tag = fields
-            .next()
-            .ok_or("missing wire tag")?
-            .parse::<u16>()
-            .map_err(|e| e.to_string())?;
-        if tags.get(name) != Some(&tag) {
-            return Err(format!("unbound wire tag: {name} = {tag}"));
-        }
-        bound.insert(name);
-    }
-    if bound.len() != tags.len() {
-        return Err("missing IPC header cases".into());
-    }
+    header::check(&headers, &tags)?;
+    header::controls(&headers, &tags)?;
     let inputs = read("ipc_dispatch")?;
     let handlers = routes(&inputs, &tags)?;
     let file = parse_source(root, "crates/vb_ipc/src/server/dispatch.rs")?;
@@ -230,7 +217,33 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
     if *function(&file, "dispatch_external_command")? != external {
         return Err("unbound external IPC durability route".into());
     }
-    let body = function(&file, "dispatch_command_with_resolver")?;
+    let ticketed: Block = parse_quote!({
+        if matches!(
+            header.command,
+            IpcCommand::CancelRun
+                | IpcCommand::CompleteAction
+                | IpcCommand::FailAction
+                | IpcCommand::AnswerAsk
+                | IpcCommand::SubmitBoundGateDecision
+        ) {
+            let reply = runtime.with_delivery_ticket(header.correlation, |rt| {
+                dispatch_payload(header, payload, rt, resolver)
+            });
+            if let IpcResponse::AcceptedRun { run_id } = &reply {
+                runtime.record_acceptance(
+                    vb_core::RunId::new(*run_id),
+                    header.correlation,
+                    header.command == IpcCommand::CancelRun,
+                );
+            }
+            return reply;
+        }
+        dispatch_payload(header, payload, runtime, resolver)
+    });
+    if *function(&file, "dispatch_command_with_resolver")? != ticketed {
+        return Err("unbound IPC delivery ticket or acceptance order".into());
+    }
+    let body = function(&file, "dispatch_payload")?;
     dispatch(body, handlers.clone())?;
     let mut missing = handlers.clone();
     missing.remove("AnswerAsk").ok_or("no Ask route")?;

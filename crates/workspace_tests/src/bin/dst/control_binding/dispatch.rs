@@ -41,7 +41,7 @@ pub(super) fn graph(root: &Path, commands: &[String]) -> Result<BTreeSet<String>
                 if !name.starts_with("dispatch_") {
                     continue;
                 }
-                let cases = arms::cases(method, &name)?;
+                let cases = arms::cases(&file, method, &name)?;
                 payloads.record(method)?;
                 if tree.insert(name.clone(), cases).is_some() {
                     return Err(format!("duplicate Shard::{name}"));

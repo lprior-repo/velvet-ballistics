@@ -57,6 +57,9 @@ fn command(name: &str) -> Check<IpcCommand> {
         "Health" => IpcCommand::Health,
         "InspectPendingAsk" => IpcCommand::InspectPendingAsk,
         "InspectRun" => IpcCommand::InspectRun,
+        "ListSetAside" => IpcCommand::ListSetAside,
+        "CommandOutcome" => IpcCommand::CommandOutcome,
+        "ListEventsWithStats" => IpcCommand::ListEventsWithStats,
         "ListEvents" => IpcCommand::ListEvents,
         "Shutdown" => IpcCommand::Shutdown,
         "SubmitBoundGateDecision" => IpcCommand::SubmitBoundGateDecision,
@@ -109,6 +112,18 @@ fn payload(command: &str, scenario: &str, digest: vb_core::WorkflowDigest) -> Ch
         },
         "InspectPendingAsk" => IpcPayload::InspectPendingAsk { run_id: run },
         "InspectRun" => IpcPayload::InspectRun { run_id: run },
+        "ListSetAside" => IpcPayload::ListSetAside {
+            from_run: run,
+            limit: 1,
+        },
+        "CommandOutcome" => IpcPayload::CommandOutcome {
+            run_id: run,
+            ticket: 42,
+        },
+        "ListEventsWithStats" => IpcPayload::ListEventsWithStats {
+            run_id: run,
+            from_sequence: 0,
+        },
         "ListEvents" => IpcPayload::ListEvents {
             run_id: run,
             from_sequence: 0,
@@ -161,6 +176,15 @@ fn expected_response(code: &str) -> Check<IpcResponse> {
         "BadRequest" => IpcResponse::BadRequest,
         "Healthy" => IpcResponse::Healthy,
         "ShuttingDown" => IpcResponse::ShuttingDown,
+        "EmptySetAside" => IpcResponse::SetAside {
+            entries: Vec::new(),
+            waiting: 0,
+            total: 0,
+            more: false,
+        },
+        "UnknownOutcome" => IpcResponse::CommandOutcome {
+            outcome: crate::payloads::CommandOutcome::Unknown,
+        },
         "NoPendingAsk" => IpcResponse::NoPendingAsk,
         "CommandPayloadMismatch" => IpcResponse::CommandPayloadMismatch,
         "WorkflowResolutionRequired" => IpcResponse::WorkflowResolutionRequired,
@@ -310,6 +334,6 @@ fn ipc_dispatch_replays_tlc_inputs() -> Check {
         );
         assert_eq!(snapshot(&runtime), (q2.parse()?, a2.parse()?), "{row}");
     }
-    assert_eq!(seen.len(), 66);
+    assert_eq!(seen.len(), 78);
     Ok(())
 }

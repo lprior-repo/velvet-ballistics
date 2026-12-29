@@ -75,14 +75,23 @@ impl Shard {
         if preflight.outcome == ActionFailureOutcome::DriveHandler {
             return self.commit_handled_failure(run, &preflight, code);
         }
-        let retry_timer = self.prepare_retry_timer(run, &preflight)?;
+        self.commit_retryable_action_failure(run, &preflight, code)
+    }
+
+    fn commit_retryable_action_failure(
+        &mut self,
+        run: RunId,
+        preflight: &ActionFailurePreflight,
+        code: vb_core::ActionFailureCode,
+    ) -> RuntimeResult<()> {
+        let retry_timer = self.prepare_retry_timer(run, preflight)?;
         let budget_exceeded =
-            self.append_retryable_action_failure(run, &preflight, retry_timer.as_ref())?;
+            self.append_retryable_action_failure(run, preflight, retry_timer.as_ref())?;
         if budget_exceeded {
             return self.fail_command_run_on_journal_budget(run);
         }
-        self.apply_action_failure_frame(run, &preflight)?;
-        self.record_action_failure(run, &preflight, code);
+        self.apply_action_failure_frame(run, preflight)?;
+        self.record_action_failure(run, preflight, code);
         self.finish_action_failure(run, retry_timer)
     }
 

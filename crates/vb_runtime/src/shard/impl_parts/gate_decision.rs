@@ -17,7 +17,6 @@ impl Shard {
         record: vb_core::manual_gate::GateOutcomeRecord,
     ) -> crate::RuntimeResult<()> {
         let run = record.run;
-        let gate = record.gate;
 
         if !record.is_structurally_valid() {
             return Err(crate::RuntimeError::InvalidGateDecisionRecord);
@@ -28,7 +27,28 @@ impl Shard {
 
         self.reserve_journal_sequence_slot(run)?;
 
-        let event_bytes = Self::gate_decision_event_bytes(&record, seq)?;
+        let projected = self.project_gate_decision_bytes(&record, seq)?;
+
+        self.journal.append_gate_decision_strict(record, seq)?;
+
+        let _previous = self.journal_sequences.insert(run, next);
+
+        let state = self
+            .run_state_get_mut(run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        state.journal_bytes_written = projected;
+
+        Ok(())
+    }
+
+    fn project_gate_decision_bytes(
+        &self,
+        record: &vb_core::manual_gate::GateOutcomeRecord,
+        seq: vb_storage::EventSeq,
+    ) -> crate::RuntimeResult<u64> {
+        let run = record.run;
+        let gate = record.gate;
+        let event_bytes = Self::gate_decision_event_bytes(record, seq)?;
         Self::check_gate_decision_size(gate, event_bytes)?;
         let projected = self
             .run_state_get(run)
@@ -43,16 +63,7 @@ impl Shard {
             return Err(crate::RuntimeError::GateJournalBudgetExceeded { gate });
         }
 
-        self.journal.append_gate_decision_strict(record, seq)?;
-
-        let _previous = self.journal_sequences.insert(run, next);
-
-        let state = self
-            .run_state_get_mut(run)
-            .ok_or(crate::RuntimeError::RunNotFound)?;
-        state.journal_bytes_written = projected;
-
-        Ok(())
+        Ok(projected)
     }
 
     pub(crate) fn append_legacy_gate_failure_strict(
@@ -106,14 +117,7 @@ impl Shard {
         self.reserve_journal_sequence_slot(run)?;
         let bytes = decision_bytes(&record, seq)?;
         Self::check_gate_decision_size(gate, bytes)?;
-        let before = FailurePrefix { events: 1, bytes };
-        let state = self
-            .run_state_get(run)
-            .ok_or(crate::RuntimeError::RunNotFound)?;
-        let retry_step = state.frame.pc();
-        let Some(plan) =
-            self.plan_run_failure(run, before, retry_step, state, BudgetGate::Enforced)?
-        else {
+        let Some(plan) = self.plan_gate_failure(run, bytes)? else {
             return Ok(None);
         };
         self.commit_failure_plan(run, plan, |shard, failure| {
@@ -124,6 +128,19 @@ impl Shard {
             Ok(())
         })
         .map(Some)
+    }
+
+    fn plan_gate_failure(
+        &self,
+        run: vb_core::ids::RunId,
+        bytes: u64,
+    ) -> crate::RuntimeResult<Option<crate::shard::run_failure::FailurePlan>> {
+        let before = FailurePrefix { events: 1, bytes };
+        let state = self
+            .run_state_get(run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        let retry_step = state.frame.pc();
+        self.plan_run_failure(run, before, retry_step, state, BudgetGate::Enforced)
     }
 
     #[cfg_attr(not(test), allow(dead_code))]

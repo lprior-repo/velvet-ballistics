@@ -1,21 +1,19 @@
 use super::{Cases, named, settlement};
-use syn::{Expr, Item, Pat, Stmt};
+use syn::{Expr, Pat, Stmt};
 
-pub(super) fn cases(method: &syn::ImplItemFn, name: &str) -> Result<Cases, String> {
+mod groups;
+
+pub(super) fn cases(
+    file: &syn::File,
+    method: &syn::ImplItemFn,
+    name: &str,
+) -> Result<Cases, String> {
+    if name == "dispatch_command" {
+        return groups::routes(file, method);
+    }
     let dispatch = match method.block.stmts.as_slice() {
-        [
-            Stmt::Item(Item::Use(import)),
-            Stmt::Expr(Expr::Match(m), None),
-        ] if name == "dispatch_command"
-            && *import
-                == syn::parse_quote!(
-                    use ShardCommand::*;
-                ) =>
-        {
-            m
-        }
         [Stmt::Expr(Expr::Match(m), None), Stmt::Expr(tail, None)]
-            if name != "dispatch_command" && *tail == syn::parse_quote!(Ok(true)) =>
+            if *tail == syn::parse_quote!(Ok(true)) =>
         {
             m
         }
@@ -29,9 +27,7 @@ pub(super) fn cases(method: &syn::ImplItemFn, name: &str) -> Result<Cases, Strin
         return Err(format!("{name}: ambiguous or conditional command match"));
     }
     let mut cases = Cases::new();
-    let arms = if name == "dispatch_command" {
-        dispatch.arms.as_slice()
-    } else {
+    let arms = {
         let (fallback, routes) = dispatch.arms.split_last().ok_or("empty command match")?;
         if *fallback != syn::parse_quote!(_ => return Err(Self::invalid_command_group()),) {
             return Err(format!("{name}: missing final command-group refusal"));
@@ -229,7 +225,7 @@ pub(super) fn reject_wrong_branches() -> Result<(), String> {
             Ok(true)
         }
     };
-    if cases(&shadowed, "dispatch_resolution").is_ok() {
+    if cases(&syn::parse_quote!(), &shadowed, "dispatch_resolution").is_ok() {
         return Err("wildcard shadowed a bound route".into());
     }
     let misplaced: Expr = syn::parse_quote!(match self.require_pending_action_ownership(ticket) {

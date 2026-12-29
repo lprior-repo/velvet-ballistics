@@ -7,18 +7,23 @@ impl Shard {
         self.require_gate_may_open(run, None)
     }
 
+    fn gate_standing(state: RuntimeState) -> crate::shard::helpers::gate_pause::Standing {
+        use crate::shard::helpers::gate_pause::Standing;
+        match state {
+            RuntimeState::Initial | RuntimeState::Running => Standing::Ready,
+            RuntimeState::Resumable => Standing::Resting,
+            _ => Standing::Other,
+        }
+    }
+
     fn require_gate_may_open(
         &self,
         run: RunId,
         bound_to: Option<vb_core::ActionId>,
     ) -> RuntimeResult<()> {
-        use crate::shard::helpers::gate_pause::{Pending, Standing, may_open};
+        use crate::shard::helpers::gate_pause::{Pending, may_open};
         let state = self.get_runtime_state_or_running(run);
-        let standing = match state {
-            RuntimeState::Initial | RuntimeState::Running => Standing::Ready,
-            RuntimeState::Resumable => Standing::Resting,
-            _ => Standing::Other,
-        };
+        let standing = Self::gate_standing(state);
         let pending = match self.pending_action_get(run) {
             None => Pending::Nothing,
             Some(ticket) if Some(ticket.action) == bound_to => Pending::ThisAction,
