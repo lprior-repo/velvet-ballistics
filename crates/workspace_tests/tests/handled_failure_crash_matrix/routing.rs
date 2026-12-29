@@ -2,7 +2,11 @@
 //! enough, so each step that allocates fails once, and every other kind fails on its operands.
 use std::collections::BTreeSet;
 
-use vb_core::{CompiledWorkflow, WorkflowDigest};
+use vb_core::replay::ReplayError;
+use vb_core::replay::step::{ReplayAction, ReplayCollectStates, replay_step_with_collect};
+use vb_core::{
+    CompiledNodeKind, CompiledWorkflow, RunFrame, RunId, StepState, ValueStore, WorkflowDigest,
+};
 
 use crate::harness::{TestResult, compare_after_first_failure};
 
@@ -56,10 +60,12 @@ fn allocating() -> [String; 5] {
     ]
 }
 
+const EXPRESSION: &str = "    set: {output: work, value: '1 / $vars.zero'}\n";
+
 /// Bodies whose first step fails on its operands.
 fn refusing() -> [(&'static str, &'static str); 5] {
     [
-        ("", "    set: {output: work, value: '1 / $vars.zero'}\n"),
+        ("", EXPRESSION),
         (
             "",
             "    if: '1 / $vars.zero > 0'\n    set: {output: work, value: '1'}\n",
@@ -88,6 +94,78 @@ fn observe(plan: &CompiledWorkflow, seen: &mut BTreeSet<String>) -> TestResult {
     Ok(())
 }
 
+// Rebuild the expression failure from the same plan as the journal sweep. The
+// unhandled variant is the negative control: no failed row was committed.
+fn replay_expression(plan: &CompiledWorkflow, handled: bool) -> TestResult<&'static str> {
+    let mut frame = RunFrame::new(
+        RunId::new(1),
+        plan.entry(),
+        plan.node_count(),
+        plan.slot_count(),
+    )?;
+    let mut store = ValueStore::new();
+    let mut states = ReplayCollectStates::new();
+    for _ in 0..plan.node_count() {
+        let node = plan.node(frame.pc()).ok_or("missing replay step")?;
+        let before = frame.executed();
+        let action = replay_step_with_collect(node, &mut frame, &mut store, plan, &mut states);
+        let state = frame.step_state(node.id)?;
+        if state == StepState::Failed || action.is_err() {
+            if !matches!(node.kind, CompiledNodeKind::EvalExpr { .. }) {
+                return Err(format!("unexpected prefix failure at {:?}", node.id).into());
+            }
+            return failure_row(node, handled, before, &frame, action);
+        }
+        if !matches!(action, Ok(ReplayAction::Continue(next)) if next == frame.pc()) {
+            return Err(format!("expected expression failure, got {action:?}").into());
+        }
+    }
+    Err("no expression failure on replay".into())
+}
+
+fn failure_row(
+    node: &vb_core::CompiledNode,
+    handled: bool,
+    before: u64,
+    frame: &RunFrame,
+    action: Result<ReplayAction, ReplayError>,
+) -> TestResult<&'static str> {
+    let state = frame.step_state(node.id)?;
+    match (handled, node.routing.error.handler(), action) {
+        (true, Some(handler), Ok(ReplayAction::Continue(next)))
+            if handler == next
+                && frame.pc() == handler
+                && state == StepState::Failed
+                && frame.executed().checked_sub(before) == Some(1) =>
+        {
+            Ok("EvalExpr|handler|routed")
+        }
+        (false, None, Err(ReplayError::ExpressionEvalFailed { step }))
+            if step == node.id
+                && frame.pc() == step
+                && state == StepState::Pending
+                && frame.executed() == before =>
+        {
+            Ok("EvalExpr|none|ended")
+        }
+        other => Err(format!(
+            "failure replay mismatch: {other:?}, {state:?}, pc {:?}",
+            frame.pc()
+        )
+        .into()),
+    }
+}
+
+fn compare_expression_replay(modelled: &BTreeSet<String>) -> TestResult {
+    for handled in [true, false] {
+        let row = replay_expression(&plan(handled, "", EXPRESSION)?, handled)?;
+        if !modelled.contains(row) {
+            return Err(format!("unmodelled frame replay {row}").into());
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn recovery_routes_every_failure_that_the_engine_routes() -> TestResult {
     let mut seen = BTreeSet::new();
@@ -107,6 +185,7 @@ fn recovery_routes_every_failure_that_the_engine_routes() -> TestResult {
         .lines()
         .map(String::from)
         .collect();
+    compare_expression_replay(&modelled)?;
     if seen == modelled {
         return Ok(());
     }
