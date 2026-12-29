@@ -2,6 +2,7 @@
 
 use crate::events::JournalEvent;
 use vb_core::workflow::LifecycleState;
+mod pending;
 
 #[derive(Debug, Clone)]
 pub struct SideEffect {
@@ -31,8 +32,10 @@ pub fn analyze_incident_events(events: &[JournalEvent]) -> IncidentAnalysis {
     let mut failed_at_step: Option<u16> = None;
     let mut side_effects: Vec<SideEffect> = Vec::new();
     let mut last_step_started: Option<u16> = None;
+    let mut pending = pending::Pending::default();
 
     for event in events {
+        pending.observe(event, &mut side_effects);
         match event {
             JournalEvent::StepStarted { step, .. } => {
                 last_step_started = Some(step.get());
