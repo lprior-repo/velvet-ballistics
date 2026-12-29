@@ -196,9 +196,14 @@ fn local_header_probe_guard_clears_marker_on_unwind() {
     let result = std::panic::catch_unwind(|| {
         let _reset = LocalHeaderProbeReset;
         LOCAL_HEADERS_PARSED.with(|parsed| parsed.set(true));
-        panic!("intentional probe unwind");
+        std::panic::resume_unwind(Box::new("intentional probe unwind"));
     });
     let parsed = LOCAL_HEADERS_PARSED.with(std::cell::Cell::get);
-    assert!(result.is_err());
+    assert_eq!(
+        result
+            .err()
+            .and_then(|cause| cause.downcast_ref::<&str>().copied()),
+        Some("intentional probe unwind")
+    );
     assert!(!parsed);
 }
