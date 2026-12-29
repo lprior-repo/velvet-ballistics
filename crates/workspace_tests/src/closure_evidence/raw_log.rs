@@ -159,16 +159,70 @@ fn validate_bindings(
             failures.push(error);
         }
     }
+    if let Some(marker) = super::markers::find_rejected_marker(text) {
+        failures.push(format!(
+            "manifest row {row_number}: raw_log_path contains {marker}"
+        ));
+    }
     if exit_code_text(data) == "0"
-        && text.split(['\r', '\n']).any(|line| {
-            line.strip_prefix("stdout: ")
-                .unwrap_or(line)
-                .starts_with("test result: FAILED")
-        })
+        && let Some(reason) = test_output_failure(text)
     {
         failures.push(format!(
-            "manifest row {row_number}: raw_log_path contains failed test result"
+            "manifest row {row_number}: raw_log_path contains {reason}"
         ));
     }
     failures
+}
+
+fn test_output_failure(text: &str) -> Option<&'static str> {
+    let mut pending = None;
+    for raw in text.split(['\r', '\n']) {
+        let line = raw.strip_prefix("stdout: ").unwrap_or(raw).trim();
+        if line.starts_with("test result: FAILED") {
+            return Some("failed test result");
+        }
+        if line.starts_with("test result: ok.") {
+            if !complete_result(line, pending) {
+                return Some("incomplete test result");
+            }
+            pending = None;
+        } else if let Some(count) = line.strip_prefix("running ").and_then(|rest| {
+            rest.strip_suffix(" tests")
+                .or_else(|| rest.strip_suffix(" test"))
+        }) && let Ok(total) = count.parse::<usize>()
+        {
+            if pending.is_some() {
+                return Some("incomplete test result");
+            }
+            pending = Some(total);
+        }
+    }
+    pending.is_some().then_some("incomplete test result")
+}
+
+fn complete_result(line: &str, expected: Option<usize>) -> bool {
+    let Some(summary) = line.strip_prefix("test result: ok. ") else {
+        return false;
+    };
+    let mut fields = summary.split(';').map(str::trim);
+    let mut total = 0_usize;
+    for label in [" passed", " failed", " ignored", " measured"] {
+        let Some(field) = fields.next() else {
+            return false;
+        };
+        let Some(count) = field
+            .strip_suffix(label)
+            .and_then(|v| v.parse::<usize>().ok())
+        else {
+            return false;
+        };
+        if label == " failed" && count != 0 {
+            return false;
+        }
+        let Some(next) = total.checked_add(count) else {
+            return false;
+        };
+        total = next;
+    }
+    expected.is_none_or(|count| count == total)
 }

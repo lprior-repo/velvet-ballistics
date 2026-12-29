@@ -88,3 +88,5 @@ fn loop_inventory_claim_is_limited_to_label_identity() {
         Some("table-loop labels require behavior and case identity")
     );
 }
+
+mod vb_kyyf_cross_run_determinism;
