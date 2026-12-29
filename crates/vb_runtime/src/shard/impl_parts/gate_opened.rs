@@ -23,18 +23,7 @@ impl Shard {
         let next = Self::checked_next_seq(seq)?;
         self.reserve_journal_sequence_slot(run)?;
         let event_bytes = Self::gate_opened_event_bytes(&gate, opened_at_ms, &requester, seq)?;
-        let projected = self
-            .run_state_get(run)
-            .map(|state| state.journal_bytes_written)
-            .ok_or(crate::RuntimeError::RunNotFound)?
-            .checked_add(event_bytes)
-            .ok_or(crate::RuntimeError::EncodeFailed)?;
-        let state = self
-            .run_state_get(run)
-            .ok_or(crate::RuntimeError::RunNotFound)?;
-        if Self::journal_bytes_exceeds_budget(state, projected) {
-            return Err(crate::RuntimeError::GateJournalBudgetExceeded { gate: gate.id });
-        }
+        let projected = self.projected_gate_opened_bytes(run, gate.id, event_bytes)?;
         self.journal
             .append_gate_opened_strict(gate, opened_at_ms, requester, seq)?;
         let _previous = self.journal_sequences.insert(run, next);
@@ -43,6 +32,25 @@ impl Shard {
             .ok_or(crate::RuntimeError::RunNotFound)?;
         state.journal_bytes_written = projected;
         Ok(())
+    }
+
+    fn projected_gate_opened_bytes(
+        &self,
+        run: vb_core::ids::RunId,
+        gate: vb_core::manual_gate::GateId,
+        event_bytes: u64,
+    ) -> crate::RuntimeResult<u64> {
+        let state = self
+            .run_state_get(run)
+            .ok_or(crate::RuntimeError::RunNotFound)?;
+        let projected = state
+            .journal_bytes_written
+            .checked_add(event_bytes)
+            .ok_or(crate::RuntimeError::EncodeFailed)?;
+        if Self::journal_bytes_exceeds_budget(state, projected) {
+            return Err(crate::RuntimeError::GateJournalBudgetExceeded { gate });
+        }
+        Ok(projected)
     }
 
     fn gate_opened_event_bytes(
