@@ -350,6 +350,23 @@ kernel_mutant capability_artifact_model vb_runtime/src/admission/decision.rs \
 }' '    required <= granted
 }' 'an extra capability is granted'
 kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '    epoch > 1
+        && offered.run_attempt == epoch' '    epoch >= 1
+        && offered.run_attempt == epoch' 'the first run permits an exhausted same-sequence reset'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && offered.attempt == 1
+        && offered.sequence == call' '        && offered.attempt >= 1
+        && offered.sequence == call' 'the scalar reset accepts a later attempt'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && same_payload
+        && start.row.checked_add(1)' '        && start.row.checked_add(1)' 'operator redrive changes the ABI or payload'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && old.run_attempt.checked_add(1) == Some(offered.run_attempt)' '        && old.run_attempt < offered.run_attempt' 'operator redrive skips a run attempt'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
+    '        && offered.attempt == 1
+        && offered.capacity == old.capacity' '        && offered.attempt > 0
+        && offered.capacity == old.capacity' 'operator redrive keeps a spent attempt'
+kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
     '        !completed && !retry_owed' '        !completed' 'a retry that is owed is overtaken'
 kernel_mutant idempotency_replay_tracker vb_storage/src/recovery/invocation_kernel.rs \
     '        && offered.sequence > old.sequence
