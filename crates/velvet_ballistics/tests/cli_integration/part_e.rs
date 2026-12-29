@@ -545,24 +545,52 @@ fn assert_legacy_answer_refusal_read_only(
     format: Option<&str>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let before = observe_answer(fixture, ticket.ask_step())?;
-    let output = run_answer_cli(
-        fixture,
-        "--step",
-        (ticket.ask_step().get(), None),
-        "--value-file",
-        SlotValue::I64(5),
-        format,
-    )?;
+    let step = ticket.ask_step().get();
+    let slot = ticket.answer_slot().get();
+    let seq = Some(ticket.boundary_seq().get());
+    for (selector, binding, value, rejected) in [
+        ("--step", (step, None), "--value-file", "--step"),
+        ("--step", (step, seq), "--value", "--step"),
+        ("--slot", (slot, seq), "--value-file", "--value-file"),
+    ] {
+        let output = run_answer_cli(fixture, selector, binding, value, SlotValue::I64(5), format)?;
+        assert_legacy_answer_error(&output, rejected, format)?;
+        fixture.runtime.tick_all()?;
+        check_assert_eq!(observe_answer(fixture, ticket.ask_step())?, before);
+    }
+    Ok(())
+}
+
+fn assert_legacy_answer_error(
+    output: &std::process::Output,
+    rejected: &str,
+    format: Option<&str>,
+) -> Result<(), Box<dyn std::error::Error>> {
     check_assert_eq!(output.status.code(), Some(2));
-    check_assert_eq!(output_stdout(&output), "");
-    check_condition!(output_stderr(&output).starts_with("unknown flag for answer: --step\n\n"));
-    check_condition!(
-        output_stderr(&output).contains(
-            "answer     <run_id> --slot <N> --boundary-seq <N> --value <file> --db <path>"
-        )
+    check_assert_eq!(output_stdout(output), "");
+    let message = format!("unknown flag for answer: {rejected}");
+    let report: serde_json::Value = match format {
+        None => {
+            let stderr = output_stderr(output);
+            check_condition!(stderr.starts_with(&format!("{message}\n\n")), "{stderr}");
+            check_condition!(stderr.contains(
+                "answer     <run_id> --slot <N> --boundary-seq <N> --value <file> --db <path>"
+            ));
+            return Ok(());
+        }
+        Some("yaml") => serde_saphyr::from_str(&output_stderr(output))?,
+        Some("postcard") => cli_postcard::decode_postcard_json(&output.stderr)?.1,
+        Some(other) => return Err(format!("unexpected output format: {other}").into()),
+    };
+    check_assert_eq!(
+        report,
+        serde_json::json!({
+            "schema_version": "velvet-ballistics/cli-output/v1",
+            "kind": "DiagnosticReport",
+            "exit_code": 2,
+            "message": message,
+        })
     );
-    fixture.runtime.tick_all()?;
-    check_assert_eq!(observe_answer(fixture, ticket.ask_step())?, before);
     Ok(())
 }
 
