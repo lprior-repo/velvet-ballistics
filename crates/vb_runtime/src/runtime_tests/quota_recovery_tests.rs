@@ -152,7 +152,8 @@ fn cold_recovery_restores_tenant_global_quota_and_exact_journal_bytes()
     proptest::prop_assert_eq!(command.run_started_millis, Some(origin.1));
     proptest::prop_assert_eq!(
         command.recovered_action_attempts.as_deref(),
-        Some(&[1_u16][..])
+        // One issued Do, followed by the unexecuted Finish.
+        Some(&[1_u16, 0][..])
     );
     proptest::prop_assert_eq!(command.recovered_journal_bytes_written, Some(charged_bytes));
     for missing in ["action_attempts_missing", "journal_bytes_missing"] {
@@ -275,4 +276,9 @@ fn public_tenant_quota_releases_after_kill() -> proptest::test_runner::TestCaseR
         Ok(0)
     );
     Ok(())
+}
+
+mod recovery_tick_quota {
+    use super::*;
+    include!("recovery_tick_quota.rs");
 }
