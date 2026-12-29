@@ -2001,6 +2001,7 @@ dependencies = [
  "proptest",
  "rand",
  "rtrb",
+ "self_cell",
  "serde",
  "tempfile",
  "thiserror",
