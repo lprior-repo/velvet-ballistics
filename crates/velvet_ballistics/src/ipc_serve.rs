@@ -94,7 +94,7 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         if let Some(dropped) = runtime.take_dropped_command() {
             runtime.record_command_outcome(
                 dropped.run,
-                None,
+                dropped.ticket,
                 vb_runtime::queries::CommandOutcome::Dropped {
                     reason: dropped.reason.clone(),
                 },
