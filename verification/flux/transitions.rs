@@ -4,18 +4,81 @@
 #[cfg(flux)]
 extern crate flux_core;
 
+#[path = "../../crates/vb_runtime/src/recovery/full/boundary_range.rs"]
+mod boundary_range;
 #[path = "../../crates/vb_runtime/src/action_queue/depth.rs"]
 mod depth;
 #[path = "../../crates/vb_runtime/src/shard/history_room.rs"]
 mod history_room;
+#[path = "../../crates/vb_runtime/src/recovery/full/pending/pending_authority.rs"]
+mod pending_authority;
+#[path = "../../crates/vb_core/src/action/retry.rs"]
+mod retry;
 #[path = "../../crates/vb_runtime/src/engine/drive/tick_rows.rs"]
 mod tick_rows;
 #[path = "../../crates/vb_runtime/src/shard/timer_table.rs"]
 mod timer_table;
 
 #[cfg(test)]
+mod boundary_cases;
+
+#[cfg(test)]
 mod tests {
-    use super::{depth, history_room, tick_rows, timer_table};
+    use super::{boundary_range, depth, history_room, pending_authority, tick_rows, timer_table};
+
+    #[test]
+    fn pending_range_keeps_prior_refusals_and_includes_endpoints() {
+        let edges = [0, 1, u64::MAX - 1, u64::MAX];
+        for first in edges {
+            for last in edges {
+                for prior in [false, true] {
+                    assert_eq!(boundary_range::blocked(prior, None, first, last), prior);
+                    for seq in edges {
+                        assert_eq!(
+                            boundary_range::blocked(prior, Some(seq), first, last),
+                            prior || !(first..=last).contains(&seq)
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn restore_requires_one_owner_and_an_issued_attempt() {
+        for expected in [0, u64::MAX] {
+            for row in [0, u64::MAX] {
+                for ticket in [0, u64::MAX] {
+                    check_attempts(expected, row, ticket);
+                }
+            }
+        }
+    }
+
+    fn check_attempts(expected: u64, row: u64, ticket: u64) {
+        let bounds = [0, 1, 2, u16::MAX];
+        for run_attempt in bounds {
+            for attempt in bounds {
+                for capacity in bounds {
+                    let accepted = pending_authority::permits(
+                        expected,
+                        row,
+                        ticket,
+                        run_attempt,
+                        attempt,
+                        capacity,
+                    );
+                    assert_eq!(
+                        accepted,
+                        expected == ticket
+                            && expected == row
+                            && run_attempt > 0
+                            && (1..=capacity).contains(&attempt)
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn serving_preserves_the_ending_even_at_counter_exhaustion() {

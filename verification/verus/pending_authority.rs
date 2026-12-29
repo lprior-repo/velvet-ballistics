@@ -12,7 +12,7 @@ fn restore(expected: u64, row: u64, ticket: u64, run_attempt: u16,
         out == (expected == row && expected == ticket && run_attempt > 0
             && capacity > 0 && 0 < attempt <= capacity),
 {
-    pending_authority::permits(expected, row, ticket, run_attempt, retry::valid_ticket(attempt, capacity))
+    pending_authority::permits(expected, row, ticket, run_attempt, attempt, capacity)
 }
 
 }

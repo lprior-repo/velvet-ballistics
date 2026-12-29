@@ -194,3 +194,39 @@ fn damaged_checkpoint_does_not_poison_reopened_journal() -> Check {
     runtime.recover_stored_run(RUN)?;
     Ok(())
 }
+
+#[test]
+fn startup_falls_back_through_stored_candidates_and_resets_report() -> Check {
+    use vb_runtime::runtime::{CheckpointReport, CheckpointStartup};
+    let dir = tempfile::tempdir()?;
+    pause(dir.path(), TenantId::new(1))?;
+    let (db, mut runtime) = open(dir.path())?;
+    let old = stored(&db)?.covers().last;
+    let rows = db.events_for_run_full(RUN)?;
+    let new = rows.last().ok_or("empty journal")?.seq();
+    assert!(new > old);
+    db.put_checkpoint(RUN, new, b"broken")?;
+    let full = runtime.recover_product(RUN)?;
+    let mut report = CheckpointReport::default();
+    let on = CheckpointStartup::On { max_bytes: 1 << 20 };
+    let shadow = CheckpointStartup::Shadow { max_bytes: 1 << 20 };
+    for mode in [on, shadow] {
+        let result = runtime.recover_stored_product_with_checkpoint(RUN, mode, &mut report)?;
+        assert_eq!(result, full);
+        assert_eq!(report.selected, Some(old));
+        assert_eq!(report.shadow_match, (mode == shadow).then_some(true));
+        assert_eq!(report.rejected.len(), 1);
+    }
+    let off = CheckpointStartup::default();
+    assert_eq!(off, CheckpointStartup::Off);
+    assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, off, &mut report)?, full);
+    assert_eq!(report, CheckpointReport::default());
+    let tiny = CheckpointStartup::On { max_bytes: 1 };
+    assert_eq!(runtime.recover_stored_product_with_checkpoint(RUN, tiny, &mut report)?, full);
+    assert_eq!(report.selected, None);
+    assert_eq!(report.rejected.len(), 2);
+    runtime.recover_stored_run_with_checkpoint(RUN, on, &mut report)?;
+    assert_eq!(report.selected, Some(old));
+    assert_eq!(runtime.occupancy().runs, 1);
+    Ok(())
+}

@@ -106,3 +106,6 @@ fn sequence_barrier_allows_nonzero_first_but_never_wraps() -> TestResult {
     assert_eq!(replay.previous_seq, Some(u64::MAX));
     Ok(())
 }
+
+#[path = "scalar_replay.rs"]
+mod scalar_replay;

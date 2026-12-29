@@ -424,6 +424,8 @@ kernel_mutant retry_backoff vb_runtime/src/engine/retry_math/backoff.rs \
 kernel_mutant journal_ledger vb_runtime/src/shard/journal_ledger.rs \
     'Some(limit) => bytes > limit,' 'Some(limit) => bytes > limit.saturating_add(1),' 'one byte over the journal budget'
 kernel_mutant run_limits vb_runtime/src/shard/run_limits.rs \
+    'attempt.saturating_sub(1) <= retries' 'attempt <= retries' 'charge the first attempt as a retry'
+kernel_mutant run_limits vb_runtime/src/shard/run_limits.rs \
     '        Some(left) => Some(left),' '        Some(_) => Some(tick),' 'the last tick takes a full budget'
 kernel_mutant migration_merge vb_runtime/src/shard/types/migration/merge_kernel.rs \
     'lower(lower(target.retained_depth, source.retained_depth), depth)' 'lower(target.retained_depth, depth)' 'the depth of the source shard is forgotten'
@@ -476,7 +478,7 @@ kernel_mutant evidence_route vb_runtime/src/engine/drive/evidence_route.rs \
 kernel_mutant action_bounds vb_core/src/action/action_bounds.rs \
     '    size <= limit' '    size < limit' 'boundary violation in payload'
 kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs \
-    'if limit > MAX_SET_ASIDE_PAGE' 'if limit >= MAX_SET_ASIDE_PAGE' 'boundary page limit rejected'
+    '        MAX_SET_ASIDE_PAGE' '        MAX_SET_ASIDE_PAGE - 1' 'shorten oversized pages by one'
 kernel_mutant dispatch_guard vb_runtime/src/action/dispatch_guard.rs \
     '    actual <= limit' '    actual < limit' 'boundary violation in input_fits'
 kernel_mutant value_bounds vb_core/src/value_store/value_bounds.rs \
@@ -797,7 +799,10 @@ caller_mutant() {
     mv original.rs "$file"
 }
 
-caller_mutant vb_runtime/src/recovery/full/pending/validate.rs 'event.ticket.attempt, event.ticket.capacity' 'event.ticket.attempt, event.ticket.attempt' validate_pending_action_ticket_event 'ignore pending ticket capacity'
+kernel_mutant query_bounds vb_runtime/src/queries/query_bounds.rs '    if limit > MAX_SET_ASIDE_PAGE {' '    if limit < MAX_SET_ASIDE_PAGE {' 'reverse the set-aside limit'
+caller_mutant vb_ipc/src/server/handlers/queries.rs 'vb_runtime::queries::clamp_set_aside_limit(limit)' 'limit' handle_list_set_aside 'allow an unbounded set-aside page'
+caller_mutant vb_storage/src/keys/decode.rs 'Ok(StorageKey::RunCheckpoint { run, seq })' 'Ok(StorageKey::RunSnapshot { run, seq })' decode_storage_key 'confuse checkpoint with legacy snapshot'
+caller_mutant vb_runtime/src/recovery/full/pending/validate.rs '        event.ticket.capacity,' '        event.ticket.attempt,' validate_pending_action_ticket_event 'ignore pending ticket capacity'
 caller_mutant vb_runtime/src/recovery/full.rs 'state.pending_asks, ask, first, last' 'state.pending_asks, timer, first, last' mark_pending_action_range 'use timer evidence for an ask'
 caller_mutant vb_runtime/src/shard/lifecycle/recovery_store.rs 'checkpoint.is_some(), is_retry' 'checkpoint.is_some(), false' restore 'ignore retry hydration conflict'
 caller_mutant vb_runtime/src/shard/lifecycle/gate_restore.rs 'shard.bound_open_gates.len(),' '0,' new 'ignore occupied bound gates'
@@ -1082,8 +1087,18 @@ caller_mutant vb_core/src/frame/parts/impl_003_slots_taints.rs 'classify(initial
     'classify(initialized, false)' read_taint_cell 'ignore live markers'
 caller_mutant vb_core/src/value_store/transport/cursor.rs 'accepted(u64::from_le_bytes(bytes))' \
     'accepted(u64::from_be_bytes(bytes))' value 'wrong endian float'
-caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, nodes.len())' \
-    'eligible(idx, idx, nodes.len())' visit_together_node 'walk never visits a start'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'eligible(idx, stop_idx, parts.nodes.len())' \
+    'eligible(idx, idx, parts.nodes.len())' visit_together_node 'walk never visits a start'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'endpoints(entry_idx, join.as_usize(), parts.nodes.len())' \
+    'endpoints(entry_idx, entry_idx, parts.nodes.len())' find_nested_together_in_branch 'ignore join bounds'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'inner(step.get(), outer.get(), together_set.contains(&step))' \
+    'inner(step.get(), step.get(), together_set.contains(&step))' visit_together_node 'every start looks like the owner'
+caller_mutant vb_core/src/engine/validate/nested_together.rs 'control_successors_parts(parts, step)' \
+    'control_successors_parts(parts, outer)' visit_together_node 'walk only the outer successors'
+caller_mutant vb_core/src/workflow/plan_successors.rs 'targets.extend(node.routing.error.handler());' \
+    'targets.extend(node.routing.next.step());' push_node_successors 'miss nesting reached through a handler'
+caller_mutant vb_core/src/workflow/plan_successors.rs 'push_node_successors(owner_node, &mut targets);' \
+    'push_node_successors(node, &mut targets);' control_successors_parts 'omit lane owner successors'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'transport_guard::clear(self.entries.is_empty(), self.lineages.is_empty())' \
     'transport_guard::clear(self.entries.is_empty(), true)' transport_tables_empty 'ignore retained lineage'
 caller_mutant vb_runtime/src/primitives/collect/states.rs 'same_page(state.current_page.get(), observed_page.get())' 'same_page(observed_page.get(), observed_page.get())' require_current_page 'page identity ignored'
@@ -1164,6 +1179,10 @@ caller_mutant vb_runtime/src/engine/retry_math.rs 'backoff::tries(cursor.attempt
     'backoff::tries(cursor.attempt, cursor.remaining, u16::MAX)' validate_cursor 'a cursor ignores the policy limit'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/journal_bytes.rs 'budget.map(|budget| budget.max_journal_bytes_total),' 'None,' \
     journal_bytes_exceeds_budget 'no run has a journal budget'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs \
+    'require_retries_within(*attempts, limit)?;' 'require_retries_within(1, limit)?;' check_retry_budget 'treat all prior attempts as a redrive reset'
+caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets_counts.rs \
+    'require_retries_within(ticket.attempt, limit)?;' 'require_retries_within(1, limit)?;' check_retry_budget 'ignore the issued ticket attempt'
 caller_mutant vb_runtime/src/shard/lifecycle/chunk_005_drive_apply/drive_budgets.rs 'if crate::shard::run_limits::within(used, limit) {' \
     'if crate::shard::run_limits::within(0, limit) {' require_within 'nothing counts against a budget'
 caller_mutant vb_runtime/src/shard/types/migration/index_plan.rs 'merge_kernel::queues_fit(target_len, source_len, target_capacity)' \

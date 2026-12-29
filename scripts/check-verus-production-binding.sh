@@ -339,7 +339,7 @@ verify_kernel retry_backoff vb_runtime/src/engine/retry_math.rs vb_runtime/src/e
 verify_kernel journal_ledger vb_runtime/src/shard/mod.rs vb_runtime/src/shard/journal_ledger.rs \
     journal_ledger::advance journal_ledger::over_budget write retry_timer
 verify_kernel run_limits vb_runtime/src/shard/mod.rs vb_runtime/src/shard/run_limits.rs \
-    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on attempts_allowed run
+    run_limits::within run_limits::retries_within run_limits::steps_for_tick may_go_on redrive attempts_allowed run
 verify_kernel migration_merge vb_runtime/src/shard/types/migration/index_plan.rs vb_runtime/src/shard/types/migration/merge_kernel.rs \
     merge_kernel::merge merge_kernel::lower merge_kernel::queues_fit travel fits
 verify_kernel snapshot_tail vb_storage/src/recovery/hydrate/mod.rs vb_storage/src/recovery/hydrate/tail_kernel.rs \
@@ -384,7 +384,7 @@ verify_kernel evidence_route vb_runtime/src/engine/drive/mod.rs vb_runtime/src/e
     evidence_route::iteration evidence_route::emit evidence_route::local emissions body_prefix
 verify_kernel action_bounds vb_core/src/action.rs vb_core/src/action/action_bounds.rs \
     action_bounds::payload action_bounds::declared action_bounds::addressable action_bounds::reported action_bounds::incrementable batch
-verify_kernel query_bounds vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/queries.rs \
+verify_kernel query_bounds vb_runtime/src/lib.rs vb_runtime/src/queries/query_bounds.rs \
     query_bounds::clamp_set_aside_limit clamp
 verify_kernel dispatch_guard vb_runtime/src/action.rs vb_runtime/src/action/dispatch_guard.rs \
     dispatch_guard::input_fits dispatch_guard::identity dispatch_guard::another dispatch_guard::permits chain
@@ -460,7 +460,7 @@ verify_kernel pending_ticket vb_runtime/src/recovery/full/pending.rs vb_runtime/
 verify_kernel pending_authority vb_runtime/src/recovery/full/pending.rs \
     vb_runtime/src/recovery/full/pending/pending_authority.rs pending_authority::permits retry::valid_ticket restore
 verify_kernel boundary_range vb_runtime/src/recovery/full.rs \
-    vb_runtime/src/recovery/full/boundary_range.rs boundary_range::blocked check
+    vb_runtime/src/recovery/full/boundary_range.rs boundary_range::blocked_at boundary_range::blocked check
 verify_kernel open_schedule vb_runtime/src/recovery/full.rs vb_runtime/src/recovery/full/schedule_kernel.rs \
     schedule_kernel::after schedule_kernel::still_counts open dropped_for_good
 verify_kernel retry_timer_rows vb_runtime/src/runtime/retry_recovery.rs vb_runtime/src/runtime/retry_recovery/timer_kernel.rs \

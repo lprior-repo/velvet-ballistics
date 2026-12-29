@@ -42,6 +42,13 @@ check_model() (
     fi
 )
 
+recovery_staging=()
+if [[ $mode == --update-fixture ]]; then
+    recovery_staging=(--stage-fixture "$work/fixtures")
+fi
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-receipt-rollback.sh" "${recovery_staging[@]}"
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-scalar-barriers.sh" "${recovery_staging[@]}"
+
 check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Retire
@@ -104,6 +111,10 @@ SPECIFICATION Spec
 INVARIANTS TypeOK Ordered FullIntact TakenOnce
 CFG
 
+check_model JournalReplay 201 134 vb_storage/tests/fixtures/journal_replay.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS ExactSuffix FullRefusal
+CFG
 check_model JournalSnapshot 160 38 vb_storage/tests/fixtures/journal_snapshot.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Published Isolated RefusalAtomic
@@ -412,6 +423,11 @@ PROPERTY
     CurrentCompletionAccepted
     OnlyANewCallStartsAgain
     HistoryFills
+CFG
+
+check_model HydrationSignals 456 64 vb_storage/tests/fixtures/hydration_signals.txt <<'CFG'
+SPECIFICATION Spec
+INVARIANTS TypeOK RefusalAtomic WaitRule AskRule TimeoutRule MissingTarget Unrelated
 CFG
 
 check_model RecoveryFrameHydration 61 46 vb_storage/tests/fixtures/frame_hydration.txt <<'CFG'
@@ -1131,6 +1147,14 @@ check_mutant InspectMailbox SingleTake 'return the same reply twice' "s/pending'
 check_mutant EvidenceBuffer Ordered 'prepend instead of appending' 's/ELSE rows \\o k/ELSE k \\o rows/'
 check_mutant EvidenceBuffer FullIntact 'discard rows on refusal' 's/THEN rows ELSE/THEN "" ELSE/'
 check_mutant EvidenceBuffer TakenOnce 'retain drained rows' "s/rows' = \"\"/rows' = rows/"
+check_mutant JournalReplay ExactSuffix 'accept a tail from another run' \
+    's/c \\notin {"F","G"}/TRUE/'
+check_mutant JournalReplay ExactSuffix 'skip a row after the snapshot' \
+    's/Number(c) = count + 2/Number(c) >= count + 2/'
+check_mutant JournalReplay FullRefusal 'trust an unverified admission' \
+    's/path # "Pinned"/path = "Accepted"/'
+check_mutant JournalReplay FullRefusal 'ignore the missing action schedule' \
+    's/ELSE IF abi = "Required"/ELSE IF FALSE/'
 check_mutant JournalSnapshot Published 'lose the committed snapshot on restart' 's/!\[k\] = p/![k] = 0/'
 check_mutant JournalSnapshot Isolated 'truncate the other key on update' 's/\[durable EXCEPT/[<<0,0>> EXCEPT/'
 check_mutant JournalSnapshot RefusalAtomic 'clear the old row before refusing' 's/THEN durable ELSE/THEN [durable EXCEPT ![k] = 0] ELSE/'
@@ -1154,6 +1178,14 @@ check_mutant JournalProjection RunOutcomeEndsTheRun 'RunFailedEvent no longer en
     's/^\(TerminalVariants == .*\), "RunFailedEvent"}/\1}/'
 check_mutant LoopDrive EveryItemVisited 'the last item is skipped' \
     's/pc = 2 \/\\ cursor < 2/pc = 2 \/\\ cursor < 1/'
+check_mutant HydrationSignals WaitRule 'wait cannot start from pending' '/a = "Wait" -> IF/s/Ready(s)/s/'
+check_mutant HydrationSignals AskRule 'ask replaces a live wait' '/a = "Ask" -> IF/s/"Asking"}/"Asking", "Waiting"}/'
+check_mutant HydrationSignals TimeoutRule 'timeout succeeds instead of failing' '/^Target/s/"Failed"/"Succeeded"/'
+check_mutant HydrationSignals TimeoutRule 'timeout reopens a terminal step' '/OTHER -> IF s/s/THEN TimeoutError/THEN "Executed"/'
+check_mutant HydrationSignals MissingTarget 'bad step loses read failure' '/BadWait"} -> ReadError/s/ReadError/WaitError/'
+check_mutant HydrationSignals MissingTarget 'timeout ignores missing step' '/a = "BadTimeout"/s/TimeoutError/"NotApplicable"/'
+check_mutant HydrationSignals RefusalAtomic 'refusal changes a step' '/THEN Target/s/ELSE mark/ELSE "Running"/'
+check_mutant HydrationSignals Unrelated 'unrelated event counts as a signal' '/CASE a = "Other"/s/"NotApplicable"/"Executed"/'
 check_mutant RecoveryFrameHydration UnknownTaintIsSecret 'an unknown taint is restored as Clean' \
     's/\(IF old.present THEN old.taint\|IF previous_slot.present THEN previous_slot.taint\) ELSE "Secret"/\1 ELSE "Clean"/'
 check_mutant ReplayHistory ScalarHistory "copy loses secret" 's/Put(2,2,s\[1\])/Put(2,2,"cT")/'

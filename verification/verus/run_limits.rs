@@ -26,6 +26,16 @@ fn may_go_on(used: &[u64], limits: &[u64]) -> (out: bool)
     true
 }
 
+/// The former redrive exception skipped the check only at attempt one.
+/// Unconditional checking agrees even for zero retries or the maximum budget.
+fn redrive(attempt: u16, retries: u16, redriven_running: bool) -> (out: bool)
+    ensures
+        out == (attempt as int <= retries as int + 1),
+        out == ((redriven_running && attempt == 1) || attempt == 0 || attempt - 1 <= retries),
+{
+    run_limits::retries_within(attempt, retries)
+}
+
 /// With `retries` retries an action runs `retries + 1` times and no more.
 fn attempts_allowed(retries: u16) -> (last: u16)
     requires retries < u16::MAX,

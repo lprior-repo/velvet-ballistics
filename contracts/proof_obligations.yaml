@@ -1939,6 +1939,11 @@ verus_registry:
     verus: verification/verus/pending_authority.rs
     production: crates/vb_runtime/src/recovery/full/pending/pending_authority.rs
 
+  - id: PO-VERUS-193
+    description: "Set-aside queries preserve page sizes through 256 and saturate larger requests at 256"
+    verus: verification/verus/query_bounds.rs
+    production: crates/vb_runtime/src/queries/query_bounds.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

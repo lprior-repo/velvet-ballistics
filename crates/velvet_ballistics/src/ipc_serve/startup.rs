@@ -195,11 +195,15 @@ impl Recovery<'_> {
                 fail_expired(self.service, stored.run)?;
                 report.expired.push(stored.run);
             }
-            (StartupStep::Wait, result) => {
-                if let Err(reason) = result {
-                    self.runtime.set_aside_run(stored.run, reason.to_string());
-                    report.waiting.push(stored);
-                }
+            (StartupStep::Wait, Err(reason)) => {
+                self.runtime
+                    .register_waiting_run(stored.run, reason.to_string())?;
+                report.waiting.push(stored);
+            }
+            (StartupStep::Wait, Ok(())) => {
+                return Err(RuntimeError::UnsupportedOperation {
+                    operation: "waiting_without_capacity_error",
+                });
             }
             (StartupStep::SetAside, Err(reason)) => report.set_aside(stored.run, reason),
             (StartupStep::Next | StartupStep::SetAside, _) => {}
