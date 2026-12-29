@@ -21,8 +21,8 @@ fn kani_f64_add_preserves_finiteness() {
     let result = eval_binary_op(BinaryOp::Add, SlotValue::F64(left), SlotValue::F64(right));
 
     assert!(
-        result.is_ok(),
-        "eval_add_op with bounded finite inputs must not error"
+        matches!(&result, Ok(SlotValue::F64(_))),
+        "eval_add_op with bounded finite inputs must return F64"
     );
     let Ok(SlotValue::F64(f)) = result else {
         return;
@@ -50,8 +50,8 @@ fn kani_f64_sub_preserves_finiteness() {
     let result = eval_binary_op(BinaryOp::Sub, SlotValue::F64(left), SlotValue::F64(right));
 
     assert!(
-        result.is_ok(),
-        "eval_sub_op with bounded finite inputs must not error"
+        matches!(&result, Ok(SlotValue::F64(_))),
+        "eval_sub_op with bounded finite inputs must return F64"
     );
     let Ok(SlotValue::F64(f)) = result else {
         return;
@@ -80,8 +80,8 @@ fn kani_f64_mul_preserves_finiteness() {
     let result = eval_binary_op(BinaryOp::Mul, SlotValue::F64(left), SlotValue::F64(right));
 
     assert!(
-        result.is_ok(),
-        "eval_mul_op with bounded finite inputs must not error"
+        matches!(&result, Ok(SlotValue::F64(_))),
+        "eval_mul_op with bounded finite inputs must return F64"
     );
     let Ok(SlotValue::F64(f)) = result else {
         return;
@@ -103,8 +103,8 @@ fn kani_f64_neg_preserves_finiteness() {
     let result = eval_unary_op(UnaryOp::Neg, SlotValue::F64(val));
 
     assert!(
-        result.is_ok(),
-        "eval_neg_op with finite input must not error"
+        matches!(&result, Ok(SlotValue::F64(_))),
+        "eval_neg_op with finite input must return F64"
     );
     let Ok(SlotValue::F64(f)) = result else {
         return;

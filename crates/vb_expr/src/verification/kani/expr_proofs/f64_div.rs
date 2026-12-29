@@ -57,8 +57,8 @@ fn kani_f64_div_by_nonzero_finite_succeeds() {
     );
 
     assert!(
-        result.is_ok(),
-        "F64/non-zero-finite must succeed. Got: {:?}",
+        matches!(&result, Ok(SlotValue::F64(_))),
+        "F64/non-zero-finite must return F64. Got: {:?}",
         result
     );
     let Ok(SlotValue::F64(f)) = result else {
