@@ -6,6 +6,9 @@ use vb_core::StepIdx;
 use vb_storage::recovery::complete_scalar::RunReplay;
 use vb_storage::JournalEvent;
 
+#[path = "recovery_fold/coverage.rs"]
+mod coverage;
+
 /// What the rows of one run are read against, and the inputs it was submitted with.
 pub(super) struct RunKnowledge {
     run: RunId,
@@ -284,17 +287,7 @@ impl Runtime {
         }
         let journal_head = read(HeadRows::default(), journal_head);
         let known = self.run_knowledge(run, &journal_head)?;
-        if image.covers().rows_digest != covered_digest {
-            return Err(refused(ImageRefusal::Digest));
-        }
-        if image.last != image.rows.counts().summary().last_seq
-            || image.last.get() != image.replay.last_seq()
-            || image.last != image.head.read.last().ok_or_else(|| refused(ImageRefusal::Plan))?
-            || image.run != image.replay.run()
-            || image.run != image.rows.counts().summary().run
-        {
-            return Err(refused(ImageRefusal::Body { part: "inconsistent" }));
-        }
+        coverage::validate(&image, covered_digest).map_err(refused)?;
         let mut fold = RecoveryFold::from_image(&known, image).map_err(refused)?;
         for row in behind {
             fold.push(row);
