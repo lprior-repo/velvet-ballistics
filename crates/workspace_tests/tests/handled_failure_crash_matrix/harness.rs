@@ -185,31 +185,34 @@ fn drive(node: &mut Node, workflow: &CompiledWorkflow, ticks: usize) -> TestResu
 
 /// Everything the history says, without sequence numbers, wall clock times and resume marks.
 fn history(journal: &FjallJournal) -> TestResult<Vec<String>> {
-    Ok(journal
-        .events_for_run_full(RUN)?
-        .iter()
-        .filter_map(|event| match event {
-            JournalEvent::RunBudgetOriginEvent { .. } | JournalEvent::RunResumed { .. } => None,
+    let mut rows = Vec::new();
+    for event in &journal.events_for_run_full(RUN)? {
+        rows.push(match event {
+            JournalEvent::RunBudgetOriginEvent { .. } | JournalEvent::RunResumed { .. } => continue,
             JournalEvent::SuspensionDeadlineEvent {
                 seq,
                 step,
                 attempt,
                 schedule_seq,
                 ..
-            } => Some(format!(
+            } => format!(
                 "SuspensionDeadline {step:?} attempt {attempt} names row +{}",
-                schedule_seq.get() - seq.get()
-            )),
-            JournalEvent::RetryTimerScheduled { timer, .. } => Some(format!(
+                schedule_seq
+                    .get()
+                    .checked_sub(seq.get())
+                    .ok_or("suspension schedule precedes deadline row")?
+            ),
+            JournalEvent::RetryTimerScheduled { timer, .. } => format!(
                 "RetryTimerScheduled {:?} next {}",
                 timer.failed_ticket, timer.next_attempt
-            )),
+            ),
             other => {
                 let marker = format!("seq: {:?}", other.seq());
-                Some(format!("{other:?}").replacen(&marker, "seq", 1))
+                format!("{other:?}").replacen(&marker, "seq", 1)
             }
-        })
-        .collect())
+        });
+    }
+    Ok(rows)
 }
 
 fn first_difference(got: &[String], want: &[String]) -> String {

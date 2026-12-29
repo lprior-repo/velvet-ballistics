@@ -6,6 +6,7 @@ use vb_core::{
     WorkflowDigest,
 };
 use vb_runtime::shard::{Shard, ShardCommand, ShardConfig};
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -73,8 +74,8 @@ fn finished_runs_of_many_shapes_do_not_grow_the_server() -> TestResult {
         })?;
         shard.tick()?;
     }
-    assert_eq!(shard.counters().snapshot().runs_completed, 8);
+    try_assert_eq!(shard.counters().snapshot().runs_completed, 8)?;
     let grown = resident_kib()?.saturating_sub(before);
-    assert!(grown < 32 * 1024, "eight finished runs keep {grown} KiB");
+    ensure!(grown < 32 * 1024, "eight finished runs keep {grown} KiB")?;
     Ok(())
 }

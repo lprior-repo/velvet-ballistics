@@ -2,6 +2,7 @@ use super::{RUN, TestResult, crashed_after_resume, rows, runtime};
 use std::{path::Path, sync::Arc};
 use vb_runtime::{RuntimeError, journal::StorageRuntimeJournal};
 use vb_storage::{EventSeq, FjallJournal, JournalError, JournalEvent};
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 #[derive(Clone, Copy)]
 enum Damage {
@@ -41,7 +42,7 @@ fn admission_compatibility_ignores(foreign_run: bool) -> TestResult {
     let original = journal.events_for_run_full(RUN)?;
     let expected = vb_runtime::recovery::hydrate_run_admission_from_events(&original)
         .ok_or("issued admission missing")?;
-    assert!(expected.ir_compat_decision().is_some());
+    ensure!(expected.ir_compat_decision().is_some())?;
     let mut changed = original.clone();
     let event = changed
         .iter_mut()
@@ -56,11 +57,11 @@ fn admission_compatibility_ignores(foreign_run: bool) -> TestResult {
     }
     let actual = vb_runtime::recovery::hydrate_run_admission_from_events(&changed)
         .ok_or("original bound admission must remain available")?;
-    assert_eq!(actual.ir_compat_decision(), None);
-    assert_eq!(actual.artifact_digest(), expected.artifact_digest());
-    assert_eq!(actual.run_id(), expected.run_id());
-    assert_eq!(actual.budget(), expected.budget());
-    assert_eq!(journal.events_for_run_full(RUN)?, original);
+    try_assert_eq!(actual.ir_compat_decision(), None)?;
+    try_assert_eq!(actual.artifact_digest(), expected.artifact_digest())?;
+    try_assert_eq!(actual.run_id(), expected.run_id())?;
+    try_assert_eq!(actual.budget(), expected.budget())?;
+    try_assert_eq!(journal.events_for_run_full(RUN)?, original)?;
     drop(live);
     drop(journal);
     Ok(())
@@ -125,7 +126,7 @@ fn exact_storage_refusal(journal: &FjallJournal, expected: &JournalError) -> Tes
                 actual: actual_seq,
             },
             JournalError::SequenceGap { expected, actual },
-        ) => assert_eq!((actual_expected, actual_seq), (expected, actual)),
+        ) => try_assert_eq!((actual_expected, actual_seq), (expected, actual))?,
         (
             JournalError::ReplayKeyMismatch {
                 run,
@@ -138,10 +139,10 @@ fn exact_storage_refusal(journal: &FjallJournal, expected: &JournalError) -> Tes
                 payload_seq: expected_payload,
             },
         ) => {
-            assert_eq!(
+            try_assert_eq!(
                 (run, key_seq, payload_seq),
                 (expected_run, expected_key, expected_payload)
-            );
+            )?;
         }
         _ => {
             return Err(
@@ -166,7 +167,7 @@ fn refuses(damage: Damage) -> TestResult {
         .find(|event| matches!(event, JournalEvent::RunResumed { .. }))
         .ok_or("issued resume absent")?
         .seq();
-    assert_eq!(completion.get().checked_add(1), Some(resumed.get()));
+    try_assert_eq!(completion.get().checked_add(1), Some(resumed.get()))?;
     let receipt = journal.run_inputs(RUN)?;
     drop(live);
     drop(journal);
@@ -178,7 +179,7 @@ fn refuses(damage: Damage) -> TestResult {
     let counters = recovered.counters_snapshot();
     let pending = recovered.pending_boundary_snapshot(8);
     let state = recovered.inspect_run_state(RUN).cloned();
-    assert_eq!(state, Err(RuntimeError::RunNotFound));
+    try_assert_eq!(state, Err(RuntimeError::RunNotFound))?;
     let expected_runtime = RuntimeError::Recovery {
         error: expected.to_string(),
     };
@@ -186,15 +187,15 @@ fn refuses(damage: Damage) -> TestResult {
         .recover_product(RUN)
         .err()
         .ok_or("damaged prefix produced recovery product")?;
-    assert_eq!(product_error, expected_runtime);
-    assert_eq!(recovered.recover_and_resume(RUN), Err(expected_runtime));
-    assert_eq!(recovered.inspect_run_state(RUN).cloned(), state);
-    assert_eq!(recovered.counters_snapshot(), counters);
-    assert_eq!(recovered.pending_boundary_snapshot(8), pending);
-    assert_eq!(journal.run_inputs(RUN)?, receipt);
+    try_assert_eq!(product_error, expected_runtime)?;
+    try_assert_eq!(recovered.recover_and_resume(RUN), Err(expected_runtime))?;
+    try_assert_eq!(recovered.inspect_run_state(RUN).cloned(), state)?;
+    try_assert_eq!(recovered.counters_snapshot(), counters)?;
+    try_assert_eq!(recovered.pending_boundary_snapshot(8), pending)?;
+    try_assert_eq!(journal.run_inputs(RUN)?, receipt)?;
     exact_storage_refusal(&journal, &expected)?;
     drop(recovered);
     drop(journal);
-    assert_eq!(rows(directory.path())?, before);
+    try_assert_eq!(rows(directory.path())?, before)?;
     Ok(())
 }

@@ -33,7 +33,10 @@ fn retry_history(delay: &str, failures: u16) -> TestResult<(CompiledWorkflow, Ve
             let timer = last_timer(&journal.events_for_run_full(RUN)?)?;
             wait_for_action(&mut runtime, &timer)?;
         }
-        try_assert_eq!(ticket(&runtime)?.attempt, attempt + 1)?;
+        try_assert_eq!(
+            ticket(&runtime)?.attempt,
+            attempt.checked_add(1).ok_or("retry attempt overflow")?
+        )?;
     }
     Ok((workflow, journal.events_for_run_full(RUN)?))
 }
@@ -82,7 +85,7 @@ fn reject_stale(
         })
     )?;
     try_assert_eq!(
-        recover_checkpoint_prefix_summary(&rows, &plan).err(),
+        recover_checkpoint_prefix_summary(rows, plan).err(),
         Some(RecoveryError::ReplayDivergence {
             step,
             detail: "invalid durable retry authority".into(),
