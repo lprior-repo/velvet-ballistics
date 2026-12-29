@@ -22,14 +22,17 @@ pub(crate) fn cmd_ipc_serve(
         }
     };
     let journal = Arc::new(journal);
-    let queue =
-        match vb_storage::JournalWriterQueue::new(usize::from(SERVER_QUEUE_ROWS), 64, vb_storage::StorageLimits::DEFAULT) {
-            Ok(q) => Arc::new(q),
-            Err(e) => {
-                errln!("error creating journal queue: {e}");
-                return CliExitCode::IpcError.into();
-            }
-        };
+    let queue = match vb_storage::JournalWriterQueue::new(
+        usize::from(SERVER_QUEUE_ROWS),
+        64,
+        vb_storage::StorageLimits::DEFAULT,
+    ) {
+        Ok(q) => Arc::new(q),
+        Err(e) => {
+            errln!("error creating journal queue: {e}");
+            return CliExitCode::IpcError.into();
+        }
+    };
     let runtime_journal = match vb_runtime::journal::RuntimeJournalConfig::new(
         vb_storage::DurabilityProfile::Journaled,
     )
@@ -99,9 +102,24 @@ pub(crate) fn cmd_ipc_serve(
         }
     };
 
+    let terminate = match register_termination_signals() {
+        Ok(flag) => flag,
+        Err(error) => {
+            errln!("error registering IPC termination signals: {error}");
+            return CliExitCode::IpcError.into();
+        }
+    };
+
+    let mut worker = checkpoint.enabled().then(|| {
+        vb_runtime::runtime::CheckpointWorker::new(checkpoint.every_rows(), checkpoint.max_bytes())
+    });
+
     outln!("ipc server listening on {}", socket.display());
 
     loop {
+        if terminate.load(std::sync::atomic::Ordering::Relaxed) {
+            return finish_signal_shutdown(&mut runtime);
+        }
         let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
         if let Some(error) = server.take_client_error() {
             reporter.client_error(error);
@@ -117,7 +135,11 @@ pub(crate) fn cmd_ipc_serve(
             reporter.dropped_command(dropped);
         }
         match result {
-            Ok(true) => {}
+            Ok(true) => {
+                if let Some(worker) = &mut worker {
+                    let _maintenance = worker.turn(&runtime);
+                }
+            }
             Ok(false) => {
                 outln!("shutdown requested");
                 break;
@@ -134,6 +156,29 @@ pub(crate) fn cmd_ipc_serve(
     }
 
     ExitCode::SUCCESS
+}
+
+fn register_termination_signals() -> Result<Arc<std::sync::atomic::AtomicBool>, std::io::Error> {
+    let terminate = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    signal_hook::flag::register(signal_hook::consts::SIGINT, Arc::clone(&terminate))?;
+    signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&terminate))?;
+    Ok(terminate)
+}
+
+fn finish_signal_shutdown(runtime: &mut vb_runtime::runtime::Runtime) -> ExitCode {
+    match runtime.shutdown_graceful() {
+        Ok(report) => {
+            outln!(
+                "shutdown completed after signal ({} commands drained)",
+                report.commands_drained()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            errln!("IPC shutdown after signal failed: {error}");
+            CliExitCode::IpcError.into()
+        }
+    }
 }
 
 /// Prints what became of stored runs since the last call.
