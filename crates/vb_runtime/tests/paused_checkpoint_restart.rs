@@ -38,10 +38,8 @@ fn open(path: &Path) -> Check<(Arc<FjallJournal>, Runtime)> {
     Ok((db, runtime))
 }
 
-fn wait_plan() -> Check<vb_core::CompiledWorkflow> {
-    let hex = include_str!("fixtures/checkpoint/wait.hex")
-        .split_whitespace()
-        .collect::<String>();
+fn plan_from(hex: &str) -> Check<vb_core::CompiledWorkflow> {
+    let hex = hex.split_whitespace().collect::<String>();
     assert_eq!(hex.len() % 2, 0);
     let bytes = hex
         .as_bytes()
@@ -52,10 +50,14 @@ fn wait_plan() -> Check<vb_core::CompiledWorkflow> {
     Ok(vb_core::workflow::try_from_parts_detected(parts)?)
 }
 
-// Persist the first pause, then advance two more steps to the open timer before closing Fjall.
+// Persist after the seed, then close Fjall between steps or at the open timer.
 fn pause(path: &Path, tenant: TenantId) -> Check<usize> {
+    advance(path, tenant, true)
+}
+
+fn advance(path: &Path, tenant: TenantId, timer: bool) -> Check<usize> {
     let (db, mut runtime) = open(path)?;
-    let plan = wait_plan()?;
+    let plan = plan_from(include_str!("fixtures/checkpoint/wait.hex"))?;
     vb_storage::submit_artifact_with_contracts(&db, &plan, RuntimePolicy::Strict, &[])?;
     runtime.submit_direct_with_tenant(RUN, plan, CapabilitySet::empty(), tenant)?;
     runtime.tick_all()?;
@@ -65,7 +67,9 @@ fn pause(path: &Path, tenant: TenantId) -> Check<usize> {
         .ok_or("no pause after seed")?;
     db.put_checkpoint(RUN, image.covers().last, &image.store()?)?;
     runtime.tick_all()?;
-    runtime.tick_all()?;
+    if timer {
+        runtime.tick_all()?;
+    }
     db.persist_strict()?;
     Ok(prefix.len())
 }
@@ -73,7 +77,7 @@ fn pause(path: &Path, tenant: TenantId) -> Check<usize> {
 #[test]
 fn reopened_checkpoint_and_suffix_match_complete_replay() -> Check {
     let dir = tempfile::tempdir()?;
-    let cut = pause(dir.path(), TenantId::new(1))?;
+    let cut = advance(dir.path(), TenantId::new(1), false)?;
     let (db, runtime) = open(dir.path())?;
     let rows = db.events_for_run_full(RUN)?;
     let (prefix, suffix) = rows.split_at(cut);
@@ -83,10 +87,7 @@ fn reopened_checkpoint_and_suffix_match_complete_replay() -> Check {
     let RuntimeRecoveryProduct::Resumable(product) = &full else {
         return Err("full replay failed to resume".into());
     };
-    assert_eq!(
-        product.boundary_kind(),
-        RecoveredRunBoundaryKind::WaitingTimer
-    );
+    assert_eq!(product.boundary_kind(), RecoveredRunBoundaryKind::None);
     let resumed = runtime.recover_product_from_image(
         RUN,
         image,
@@ -120,21 +121,94 @@ fn same_run_and_plan_cannot_import_another_tenants_pause() -> Check {
     let rows = db.events_for_run_full(RUN)?;
     let (head, tail) = rows.split_at(cut);
     let digest = RunImage::rows_digest(head)?;
+    let result = runtime.recover_product_from_image(RUN, foreign, head, digest, tail);
+    assert!(
+        matches!(result, Err(RuntimeError::Recovery { ref error }) if error == &ImageRefusal::Digest.to_string())
+    );
     let full = runtime.recover_product(RUN)?;
     assert!(full.is_resumable());
     assert_eq!(
         runtime.recover_product_from_image(RUN, stored(&db)?, head, digest, tail)?,
         full
     );
-    // Even if the caller supplies the foreign digest, admission must come from the local journal.
-    for (given, reason) in [
-        (digest, ImageRefusal::Digest),
-        (foreign.covers().rows_digest, ImageRefusal::Plan),
-    ] {
-        let result = runtime.recover_product_from_image(RUN, foreign.clone(), head, given, tail);
-        assert!(
-            matches!(result, Err(RuntimeError::Recovery { ref error }) if error == &reason.to_string()),
-            "expected {reason}, got {result:?}"
+    Ok(())
+}
+
+#[test]
+fn journal_plan_is_checked_independently_of_the_covered_digest() -> Check {
+    let source = tempfile::tempdir()?;
+    pause(source.path(), TenantId::new(1))?;
+    let (other, _) = open(source.path())?;
+    let foreign = stored(&other)?;
+    let target = tempfile::tempdir()?;
+    let (db, mut runtime) = open(target.path())?;
+    let plan = plan_from(include_str!("fixtures/checkpoint/question.hex"))?;
+    vb_storage::submit_artifact_with_contracts(&db, &plan, RuntimePolicy::Strict, &[])?;
+    runtime.submit_direct_with_tenant(RUN, plan, CapabilitySet::empty(), TenantId::new(1))?;
+    runtime.tick_all()?;
+    let head = db.events_for_run_full(RUN)?;
+    assert!(runtime.recover_product(RUN)?.is_resumable());
+    // Supply the image digest to isolate the independent journal admission check.
+    let digest = foreign.covers().rows_digest;
+    let result = runtime.recover_product_from_image(RUN, foreign, &head, digest, &[]);
+    assert!(
+        matches!(result, Err(RuntimeError::Recovery { ref error }) if error == &ImageRefusal::Plan.to_string()),
+        "{result:?}"
+    );
+    Ok(())
+}
+
+#[test]
+fn changing_only_the_tenant_invalidates_the_covered_prefix() -> Check {
+    let dir = tempfile::tempdir()?;
+    let cut = pause(dir.path(), TenantId::new(1))?;
+    let (db, runtime) = open(dir.path())?;
+    let mut rows = db.events_for_run_full(RUN)?;
+    let (head, tail) = rows.split_at_mut(cut);
+    let image = stored(&db)?;
+    for row in head.iter_mut() {
+        if let vb_storage::JournalEvent::TenantAdmissionEvent { tenant, .. } = row {
+            assert_eq!(*tenant, TenantId::new(1));
+            *tenant = TenantId::new(2);
+        }
+    }
+    let digest = RunImage::rows_digest(head)?;
+    assert_ne!(digest, image.covers().rows_digest);
+    let result = runtime.recover_product_from_image(RUN, image, head, digest, tail);
+    assert!(
+        matches!(result,Err(RuntimeError::Recovery{ref error}) if error==&ImageRefusal::Digest.to_string())
+    );
+    Ok(())
+}
+
+#[test]
+fn timer_suffix_matches_the_fold_from_row_zero() -> Check {
+    let dir = tempfile::tempdir()?;
+    let cut = pause(dir.path(), TenantId::new(1))?;
+    let (db, runtime) = open(dir.path())?;
+    let rows = db.events_for_run_full(RUN)?;
+    let (head, tail) = rows.split_at(cut);
+    // Scalar timer recovery leaves the default store implicit. Both folds materialize it.
+    let all = runtime.image_of_rows(RUN, &rows)?.ok_or("no timer image")?;
+    let expected =
+        runtime.recover_product_from_image(RUN, all, &rows, RunImage::rows_digest(&rows)?, &[])?;
+    let actual = runtime.recover_product_from_image(
+        RUN,
+        stored(&db)?,
+        head,
+        RunImage::rows_digest(head)?,
+        tail,
+    )?;
+    assert_eq!(actual, expected);
+    let full = runtime.recover_product(RUN)?;
+    assert_eq!(actual, full);
+    for result in [actual, full] {
+        let RuntimeRecoveryProduct::Resumable(product) = result else {
+            return Err("timer not resumable".into());
+        };
+        assert_eq!(
+            product.boundary_kind(),
+            RecoveredRunBoundaryKind::WaitingTimer
         );
     }
     Ok(())
