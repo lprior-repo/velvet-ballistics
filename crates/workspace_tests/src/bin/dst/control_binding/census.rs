@@ -3,6 +3,7 @@ use std::path::Path;
 
 mod effect;
 mod executed;
+mod locations;
 mod manifest;
 mod scan;
 #[cfg(test)]
@@ -16,6 +17,7 @@ pub(super) struct Binding {
 }
 
 use executed::Executed;
+pub(super) use locations::original_lines;
 use manifest::{assign, mutators, parse, render, validate, verify};
 
 const CENSUS: &str = include_str!("../census.tsv");
