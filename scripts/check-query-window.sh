@@ -15,10 +15,10 @@ check() (
 )
 check >"$work/good" 2>&1 || { tail -40 "$work/good"; exit 1; }
 grep -Fx 'Model checking completed. No error has been found.' "$work/good"
-grep -Fx '751 states generated, 294 distinct states found, 0 states left on queue.' "$work/good"
+grep -Fx '977 states generated, 378 distinct states found, 0 states left on queue.' "$work/good"
 sed -n '/^<</{s/[<>,]//g;p;}' "$work/good" | LC_ALL=C sort -u >"$work/rows"
 diff -u specs/tla/QueryWindow.rows "$work/rows"
-for pair in 'TicketSafety:Upsert(table,Writes:Put(table,Writes' 'LossSafety:THEN lost+1:THEN lost' 'PageSafety:a[1] < b[1]:a[1] > b[1]' 'PageSafety:IF s = 1 THEN 1:IF s = 1 THEN 2'; do
+for pair in 'TicketSafety:Upsert(table,Writes:Put(table,Writes' 'LossSafety:THEN lost+1:THEN lost' 'PageSafety:a[1] < b[1]:a[1] > b[1]' 'PageSafety:IF x[1] # 2 THEN waiting:IF x[1] # 2 THEN (IF s = 4 THEN <<>> ELSE waiting)'; do
     IFS=: read -r invariant before after <<<"$pair"
     python3 - "$before" "$after" "$work/QueryWindow.tla" <<'PY'
 import pathlib, sys

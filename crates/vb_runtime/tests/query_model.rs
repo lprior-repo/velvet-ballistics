@@ -46,7 +46,7 @@ fn replay_query_windows() -> Check<()> {
             _ => return Err(line.to_owned().into()),
         }
     }
-    let expected: std::collections::BTreeSet<(u64, u64)> = [(1, 6), (2, 5), (3, 6)]
+    let expected: std::collections::BTreeSet<(u64, u64)> = [(1, 6), (2, 5), (3, 8)]
         .into_iter()
         .flat_map(|(kind, n)| (1..=n).map(move |step| (kind, step)))
         .collect();
@@ -125,24 +125,29 @@ fn held_runs(steps: usize) -> Check<Runtime> {
         ..ShardConfig::default()
     };
     let mut store = Runtime::new_for_tests_and_benchmarks_only(NonZeroUsize::MIN, config)?;
-    let padding = 5..u64::try_from(SET_ASIDE_LIMIT)?.saturating_add(3);
-    for (run, reason) in [(3, 1), (2, 1), (3, 2), (4, 1), (3, 0), (4, 0)]
-        .into_iter()
-        .take(steps)
+    let padding = 6..u64::try_from(SET_ASIDE_LIMIT)?.saturating_add(4);
+    for (run, reason) in [
+        (3, 1),
+        (2, 1),
+        (5, 1),
+        (3, 2),
+        (4, 1),
+        (2, 0),
+        (3, 0),
+        (4, 0),
+    ]
+    .into_iter()
+    .take(steps)
     {
         if reason == 0 {
             store.remove_set_aside_run(RunId::new(run));
+        } else if run == 2 {
+            store.register_waiting_run(RunId::new(run), reason.to_string())?;
         } else {
             store.set_aside_run(RunId::new(run), reason.to_string());
         }
-        if run == 2 {
-            store.set_waiting_count(1);
-        }
-        if run == 4 && reason == 1 {
-            store.set_waiting_count(0);
-        }
         // Insert younger filler records before the third distinct run to force FIFO eviction.
-        if run == 3 && reason == 2 && steps >= 4 {
+        if run == 3 && reason == 2 && steps >= 5 {
             for i in padding.clone() {
                 store.set_aside_run(RunId::new(i), "padding".into());
             }
@@ -165,7 +170,15 @@ fn aside(steps: usize) -> Check<[u64; 5]> {
     if let Some(entry) = first {
         let (rest, extra, _) =
             store.list_set_aside(RunId::new(entry.run.get().saturating_add(1)), 1);
-        assert!(!extra);
+        assert_eq!(extra, total > 2);
+        if steps == 5 {
+            let (retained, more, _) = store.list_set_aside(RunId::new(2), 3);
+            assert!(!more);
+            assert_eq!(
+                retained.iter().map(|row| row.run.get()).collect::<Vec<_>>(),
+                [2, 3, 4]
+            );
+        }
         assert_eq!(rest.len(), usize::from(more));
     }
     Ok([
