@@ -206,31 +206,27 @@ impl RecoverRunCommand {
         checkpoint: crate::run_checkpoint::RunCheckpointV1,
         next_seq: EventSeq,
     ) -> RuntimeResult<Self> {
+        let seed = Self::retry_seed(&checkpoint, next_seq)?;
+        let mut command = Self::from_seed(seed);
+        command.admission = Self::retry_admission(&checkpoint);
+        command.run_attempt = checkpoint.run_attempt;
+        Ok(command.with_retry_checkpoint(checkpoint))
+    }
+
+    fn retry_seed(
+        checkpoint: &crate::run_checkpoint::RunCheckpointV1,
+        next_seq: EventSeq,
+    ) -> RuntimeResult<RecoverCommandSeed> {
         let frame = Self::restore_retry_frame(checkpoint.frame.clone())?;
         let collect_states = Self::restore_retry_collect_states(checkpoint.collect_states.clone())?;
-        let admission = Self::retry_admission(&checkpoint);
-        let run_attempt = checkpoint.run_attempt;
-        Ok(Self {
+        Ok(RecoverCommandSeed {
             run: checkpoint.run_id,
             frame,
             artifact_digest: checkpoint.artifact_digest,
             workflow_digest: checkpoint.workflow_digest,
             next_seq,
             collect_states,
-            retry_checkpoint: Some(checkpoint),
             boundary: crate::recovery::RecoveredRunBoundary::none(),
-            open_gates: Vec::new(),
-            bound_open_gates: Vec::new(),
-            admission,
-            restored_store: None,
-            run_attempt,
-            run_started_millis: None,
-            recovered_action_attempts: None,
-            recovered_journal_bytes_written: None,
-            recovered_issued: crate::shard::Issued::default(),
-            recovered_tenant: None,
-            policy: None,
-            recovered_fencing_token: None,
         })
     }
 }
