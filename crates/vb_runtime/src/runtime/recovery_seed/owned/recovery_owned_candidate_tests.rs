@@ -50,3 +50,19 @@ fn immediate_retry_is_an_independent_owned_replay_route() -> Result<(), Box<dyn 
     }
     Ok(())
 }
+
+#[test]
+fn only_zero_delay_actions_add_an_owned_route() {
+    use super::recovery_owned_candidate::{eligible, immediate};
+    for mask in 0u8..16 {
+        let controls = mask & 1 != 0;
+        let inputs = mask & 2 != 0;
+        let seen = mask & 4 != 0;
+        let action = mask & 8 != 0;
+        for delay in [None, Some(0), Some(1), Some(u64::MAX)] {
+            let hit = immediate(action, delay);
+            assert_eq!(hit, action && delay == Some(0));
+            assert_eq!(eligible(controls, inputs, seen || hit), mask & 7 != 0 || hit);
+        }
+    }
+}
