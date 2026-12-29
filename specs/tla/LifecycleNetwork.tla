@@ -40,15 +40,19 @@ Ready(op) == CASE op = "Receive" -> net.sent # Empty /\ net.link \in {"Up", "NoR
                [] op = "Ack" -> net.ack # Empty
                [] op = "Timeout" -> net.ack = Empty /\ (net.sent = Empty \/ net.link = "Held")
                [] OTHER -> TRUE
-Advance == /\ pc <= Len(Plan)
+Advance == /\ pc < Len(Plan)
            /\ LET op == Plan[pc] IN
               /\ Ready(op)
               /\ net' = Transfer(op)
               /\ durable' = IF op = "Apply" THEN C!JournalNext(durable,Result) ELSE durable
               /\ PrintT(<<Scenario,"E" \o ToString(pc),op,Detail(op),durable,durable'>>)
            /\ pc' = pc + 1 /\ UNCHANGED <<winner, refuseFirst>>
-Next == Advance \/ (pc > Len(Plan) /\ UNCHANGED v)
-Spec == Init /\ [][Next]_v /\ WF_v(Advance)
+Reopen == /\ pc = Len(Plan)
+          /\ Plan[pc] = "Reopen"
+          /\ PrintT(<<Scenario,"E" \o ToString(pc),"Reopen",Empty,durable,durable>>)
+          /\ pc' = pc + 1 /\ UNCHANGED <<winner, durable, net, refuseFirst>>
+Next == Advance \/ Reopen \/ (pc > Len(Plan) /\ UNCHANGED v)
+Spec == Init /\ [][Next]_v /\ WF_v(Advance) /\ WF_v(Reopen)
 \* The winner resolves the Ask once. A later Cancel can still stop an
 \* answered, active run. Only the opposite order makes the loser stale.
 Committed == IF winner = "Answer" /\ pc <= 22 THEN "Active" ELSE "Cancelled"

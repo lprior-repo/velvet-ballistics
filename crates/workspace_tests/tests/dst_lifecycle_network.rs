@@ -13,7 +13,7 @@ use trace::{Archive, Event, Log};
 use vb_core::{RunId, UtcTimestamp, errors::CoreError};
 use vb_storage::{AcceptedArtifact, FjallJournal, JournalError, JournalEvent};
 use velvet_ballistics::lifecycle::{AnswerValue, JournalCommand};
-use velvet_ballistics_workspace_tests::try_assert_eq;
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 const RUN: RunId = RunId::new(83);
 const SEED: u64 = 83;
@@ -60,6 +60,11 @@ fn effect(event: &JournalEvent) -> Result<&'static str> {
     }
 }
 
+fn sent(payload: &[u8], completed: usize) -> Result {
+    try_assert_eq!(completed, payload.len())?;
+    Ok(())
+}
+
 async fn serve(
     journal: Rc<FjallJournal>,
     artifact: Rc<AcceptedArtifact>,
@@ -101,7 +106,8 @@ async fn serve(
             }
             _ => return Err("write refusal acknowledged as success".into()),
         };
-        socket.send_to(outcome.as_bytes(), peer).await?;
+        let payload = outcome.as_bytes();
+        sent(payload, socket.send_to(payload, peer).await?)?;
         log.borrow_mut().record(Event::Reply(outcome.into()));
     }
     Ok(())
@@ -120,21 +126,25 @@ async fn no_ack(socket: &UdpSocket, log: &Log) -> Result {
     Ok(())
 }
 
+async fn send_request(socket: &UdpSocket, log: &Log, request: u8) -> Result {
+    let payload = [request];
+    sent(&payload, socket.send_to(&payload, ("owner", 9400)).await?)?;
+    log.borrow_mut().record(Event::Send(request));
+    Ok(())
+}
+
 async fn schedule(first: u8, second: u8, log: Log) -> Result {
     let socket = UdpSocket::bind("0.0.0.0:9500").await?;
     sleep(DELAY).await;
-    let owner = ("owner", 9400);
     turmoil::partition("caller", "owner");
     log.borrow_mut().record(Event::Partition);
-    socket.send_to(&[second], owner).await?;
-    log.borrow_mut().record(Event::Send(second));
+    send_request(&socket, &log, second).await?;
     no_ack(&socket, &log).await?;
     turmoil::repair("caller", "owner");
     log.borrow_mut().record(Event::Repair);
     turmoil::hold("caller", "owner");
     log.borrow_mut().record(Event::Hold);
-    socket.send_to(&[first], owner).await?;
-    log.borrow_mut().record(Event::Send(first));
+    send_request(&socket, &log, first).await?;
     no_ack(&socket, &log).await?;
     turmoil::release("caller", "owner");
     log.borrow_mut().record(Event::Release);
@@ -144,8 +154,7 @@ async fn schedule(first: u8, second: u8, log: Log) -> Result {
     turmoil::repair_oneway("owner", "caller");
     log.borrow_mut().record(Event::HealReply);
     for request in [first, second] {
-        socket.send_to(&[request], owner).await?;
-        log.borrow_mut().record(Event::Send(request));
+        send_request(&socket, &log, request).await?;
         let mut reply = [0; 32];
         let (n, _) = timeout(DELAY, socket.recv_from(&mut reply)).await??;
         log.borrow_mut().record(Event::Ack(
@@ -220,4 +229,30 @@ fn network_archive_rejects_changed_durability_and_ack_order() -> Result {
         None => campaign(b'A', b'C', false)?,
     };
     archive.mutation_controls()
+}
+
+#[test]
+fn network_reopen_requires_its_own_tla_action() -> Result {
+    use velvet_ballistics_workspace_tests::replay_exact::{
+        NETWORK_ACTION_BINDINGS, check_bindings,
+    };
+
+    let model = include_str!("../../../specs/tla/LifecycleNetwork.tla");
+    check_bindings(model, NETWORK_ACTION_BINDINGS)?;
+    let missing = model.replace("Reopen ==", "MissingReopen ==");
+    try_assert_eq!(
+        check_bindings(&missing, NETWORK_ACTION_BINDINGS),
+        Err("TLA+ action is not declared: Reopen".to_owned())
+    )?;
+    Ok(())
+}
+
+#[test]
+fn network_requires_complete_request_and_reply_sends() -> Result {
+    for payload in [b"A".as_slice(), b"AppendRunCancelled"] {
+        sent(payload, payload.len())?;
+        ensure!(sent(payload, 0).is_err())?;
+    }
+    ensure!(sent(b"AppendRunCancelled", 1).is_err())?;
+    Ok(())
 }
