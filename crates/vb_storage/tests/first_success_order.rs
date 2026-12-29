@@ -226,3 +226,61 @@ fn bound_journal_checks_fallback_after_reopen() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn vb096_redriven_lane_cannot_borrow_a_previous_attempt_failure() -> TestResult {
+    let workflow = plan(true)?;
+    let run = RunId::new(1);
+    let step = StepIdx::new(1);
+    let mut rows = history(&workflow, None, 1);
+    rows.pop();
+    let payload = vec![1, 2, 3];
+    rows.extend([
+        E::RunFailedEvent {
+            run,
+            seq: EventSeq::new(3),
+            attempt: 1,
+        },
+        E::RetryCheckpoint {
+            run,
+            seq: EventSeq::new(4),
+            step,
+            attempt: 2,
+            payload_digest: *blake3::hash(&payload).as_bytes(),
+            payload,
+        },
+        E::StepStarted {
+            run,
+            seq: EventSeq::new(5),
+            step,
+            attempt: 2,
+        },
+    ]);
+    for attempt in [1, 2] {
+        let mut events = rows.clone();
+        events.extend([
+            E::StepFailed {
+                run,
+                seq: EventSeq::new(6),
+                step,
+                attempt,
+            },
+            E::StepStarted {
+                run,
+                seq: EventSeq::new(7),
+                step: StepIdx::new(3),
+                attempt: 2,
+            },
+        ]);
+        match replay_events_for_plan(&events, &mut ActionReplayTracker::new(), &workflow, &[]) {
+            Ok(replayed) if attempt == 2 && replayed == events => (),
+            Err(RecoveryError::ReplayDivergence { step, .. })
+                if attempt == 1 && step == StepIdx::new(3) =>
+            {
+                ()
+            }
+            result => return Err(format!("failure attempt {attempt}: {result:?}").into()),
+        }
+    }
+    Ok(())
+}
