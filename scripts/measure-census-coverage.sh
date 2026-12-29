@@ -45,15 +45,16 @@ compile_tests() {
 compile_tests "${build[@]}" --lib --bins > "$work/build.json"
 for package in $packages; do
     case $package in
-        vb_runtime) compile_tests -p vb_runtime --test durable_retry_attempt_resume >> "$work/build.json" ;;
+        vb_runtime) compile_tests -p vb_runtime --test durable_retry_attempt_resume \
+            --test query_model >> "$work/build.json" ;;
         vb_storage) compile_tests -p vb_storage --test frame_hydration_model \
             --test startup_discovery_replay >> "$work/build.json" ;;
     esac
 done
 if [[ -z ${CENSUS_PACKAGES:-} ]]; then
-    # Four replays live in workspace integration tests, not product crates.
+    # Cross-crate replays live in workspace integration tests.
     compile_tests -p velvet-ballistics-workspace-tests \
-        --test handled_failure_crash_matrix --test recovery_cuts \
+        --test handled_failure_crash_matrix --test recovery_cuts --test redrive_cuts \
         --test vb_7x0ol_probe_registered_executor >> "$work/build.json"
 fi
 # Cargo also builds the production CLI for integration tests. Its target.test
