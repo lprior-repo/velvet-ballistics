@@ -29,10 +29,12 @@ Rows(k) == CASE k \in {"H", "A"} -> 1
              [] k = "R" -> 5
              [] k = "N" -> 6
              [] k = "B" -> 7
-             [] k = "G" -> 8
+             [] k \in {"G", "T", "C"} -> 8
 Intact(k) == k \notin {"D", "X"}
 Admitted(k) == k \notin {"H", "A"}
-Over(k) == k \in {"F", "G", "R", "X"}
+\* StartupRetryTail supplies the two additional bounded attempt pairs.
+FinishAttempt(k) == IF k = "T" THEN 1 ELSE 2
+Over(k) == k \in {"F", "G", "R", "X"} \/ (k \in {"T", "C"} /\ FinishAttempt(k) >= 2)
 
 Verdict(k) == IF Over(k) THEN "O"
               ELSE IF ~Intact(k) THEN "D"
@@ -71,7 +73,10 @@ Finish == /\ end = "-" /\ at = 3
 
 Work == Stop \/ Read \/ Finish
 Next == Work \/ (end # "-" /\ UNCHANGED vars)
-Spec == Init /\ [][Next]_vars /\ WF_vars(Work)
+\* Scan phases are exclusive. Each enabled phase must make progress;
+\* no fairness is assumed of the input histories or of an operator.
+ScanFairness == WF_vars(Stop) /\ WF_vars(Read) /\ WF_vars(Finish)
+Spec == Init /\ [][Next]_vars /\ ScanFairness
 
 TypeOK == /\ kinds \in [Runs -> Kinds]
           /\ badKey \in BOOLEAN

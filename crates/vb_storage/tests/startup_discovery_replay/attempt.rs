@@ -47,7 +47,12 @@ fn stale_finish_does_not_hide_a_live_retry() -> TestResult {
         retry(&journal, 2, 2)?;
     }
     let journal = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(discover(&journal, 8, BYTE_LIMIT)?, "LO");
+    let verdicts = discover(&journal, 8, BYTE_LIMIT)?;
+    assert_eq!(verdicts, "LO");
+    assert_eq!(
+        format!("TC|0|{verdicts}|K\n"),
+        include_str!("../fixtures/startup_retry_tail.txt")
+    );
     assert_eq!(discover(&journal, 7, BYTE_LIMIT)?, "BO");
     assert_eq!(discover(&journal, 8, 1)?, "BO");
     Ok(())
