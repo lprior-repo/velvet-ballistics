@@ -347,3 +347,6 @@ include!("tests/hydration.rs");
 
 #[path = "tests/wire_properties.rs"]
 mod wire_properties;
+
+#[path = "tests/page_edges.rs"]
+mod page_edges;
