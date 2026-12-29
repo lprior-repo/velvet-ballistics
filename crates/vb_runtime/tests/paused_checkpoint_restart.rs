@@ -379,3 +379,124 @@ fn startup_rejects_outside_key_then_foreign_prefix_before_full_install() -> Chec
     }
     expect_full_startup(target.path(), [OutsideJournal, PrefixMismatch])
 }
+
+mod owned_list {
+    use super::*;
+    use vb_core::workflow::{CompiledInputConstraint, CompiledInputSlot, InputSlotKind};
+    use vb_core::{CompiledWorkflow, SlotIdx, SlotValue, Taint, ValueStore, WorkflowDigest};
+    use vb_runtime::runtime::{CheckpointReport, CheckpointStartup};
+    use vb_storage::{
+        OwnedRunInputsRecordV1, RunHeaderRecord, RunSubmission, WorkflowSourceRecord,
+    };
+
+    fn owned_plan() -> Check<(CompiledWorkflow, SlotIdx, WorkflowSourceRecord)> {
+        // Keep the two scalar writes and wait, adding an independent retained list root.
+        let source = include_str!("fixtures/checkpoint/wait.yaml")
+            .replace(
+                "steps:",
+                "inputs: {items: {is: list, of: number, max: 2}}\nsteps:",
+            )
+            .into_bytes();
+        let digest = WorkflowDigest::from_bytes(blake3::hash(&source).into());
+        let mut parts = plan_from(include_str!("fixtures/checkpoint/wait.hex"))?.to_parts();
+        let slot = SlotIdx::new(parts.slot_count);
+        parts.slot_count = parts.slot_count.checked_add(1).ok_or("no input slot")?;
+        parts.input_slots = Box::new([CompiledInputSlot {
+            slot,
+            kind: InputSlotKind::List,
+            constraint: CompiledInputConstraint::required(),
+        }]);
+        parts.digest = digest;
+        parts.semantic_source_identity = None;
+        let plan = vb_core::workflow::try_from_parts_detected(parts)?;
+        Ok((plan, slot, WorkflowSourceRecord { digest, source }))
+    }
+
+    fn submit(db: &FjallJournal, runtime: &Runtime) -> Check<SlotIdx> {
+        let (plan, slot, source) = owned_plan()?;
+        let mut store = ValueStore::with_max_slots(plan.resource_contract().max_slots);
+        let id = store.insert_list_with_taint(
+            Box::new([SlotValue::I64(13), SlotValue::I64(29)]),
+            Box::new([Taint::Clean, Taint::Random]),
+        )?;
+        let roots = Box::new([(slot, SlotValue::List(id), Taint::Random)]);
+        let bundle =
+            vb_core::root_bundle::OwnedRootBundle::new(roots, store.checkpoint_v1(), &plan)?;
+        let policy = RuntimePolicy::Strict;
+        let artifact = vb_storage::admission::prepare_compiled_artifact(&plan, policy, &[])?;
+        let digest = source.digest;
+        let inputs = OwnedRunInputsRecordV1::new(RUN, artifact.digest, digest, &bundle, &plan)?;
+        let header = RunHeaderRecord {
+            run: RUN,
+            workflow_id: vb_core::WorkflowId::new(0),
+            compiled_digest: plan.digest(),
+            status: 0,
+            accepted_at_ms: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_millis()
+                .try_into()?,
+        };
+        db.commit_run_submission(
+            &RunSubmission::owned(source, artifact, inputs, header)?,
+            policy,
+        )?;
+        runtime.activate_owned_submission(RUN, digest)?;
+        Ok(slot)
+    }
+
+    fn check_list(runtime: &Runtime, slot: SlotIdx) -> Check {
+        let state = runtime.inspect_run_state(RUN)?;
+        let SlotValue::List(id) = *state.frame.read_slot(slot)? else {
+            return Err("lost list root".into());
+        };
+        assert_eq!(state.frame.read_taint(slot)?, Taint::Random);
+        assert_eq!(state.store.list(id)?.len(), 2);
+        assert_eq!(
+            state.store.list_item_with_taint(id, 0)?,
+            (SlotValue::I64(13), Taint::Clean)
+        );
+        assert_eq!(
+            state.store.list_item_with_taint(id, 1)?,
+            (SlotValue::I64(29), Taint::Random)
+        );
+        Ok(())
+    }
+
+    fn persist(path: &Path) -> Check<(SlotIdx, vb_storage::EventSeq)> {
+        let (db, mut runtime) = open(path)?;
+        let slot = submit(&db, &runtime)?;
+        runtime.tick_all()?;
+        check_list(&runtime, slot)?;
+        let rows = db.events_for_run_full(RUN)?;
+        let image = runtime
+            .image_of_rows(RUN, &rows)?
+            .ok_or("missing owned pause")?;
+        let seq = image.covers().last;
+        db.put_checkpoint(RUN, seq, &image.store()?)?;
+        runtime.tick_all()?;
+        assert!(db.events_for_run_full(RUN)?.len() > rows.len());
+        db.persist_strict()?;
+        Ok((slot, seq))
+    }
+
+    #[test]
+    fn checkpoint_preserves_owned_list_and_distinct_item_taints() -> Check {
+        let dir = tempfile::tempdir()?;
+        let (slot, seq) = persist(dir.path())?;
+        let (_db, mut runtime) = open(dir.path())?;
+        let full = runtime.recover_product(RUN)?;
+        assert!(full.is_resumable());
+        let on = CheckpointStartup::On { max_bytes: 1 << 20 };
+        let mut report = CheckpointReport::default();
+        assert_eq!(
+            runtime.recover_stored_product_with_checkpoint(RUN, on, &mut report)?,
+            full
+        );
+        assert_eq!(report.selected, Some(seq));
+        assert!(report.rejected.is_empty());
+        runtime.recover_stored_run_with_checkpoint(RUN, on, &mut report)?;
+        assert_eq!(report.selected, Some(seq));
+        assert!(report.rejected.is_empty());
+        check_list(&runtime, slot)
+    }
+}
