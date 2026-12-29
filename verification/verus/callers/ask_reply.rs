@@ -40,7 +40,10 @@ impl Shard {
             steps: usize::from(state.frame.step_count()),
         };
         match ask_reply::judge(reply, room) {
-            Judged::Fits => Ok(()),
+            Judged::Fits => state
+                .store
+                .validate_slot_value_taint(answer.value, answer.taint)
+                .map_err(|_| RuntimeError::InvalidActionCompletion),
             Judged::Secret => Err(RuntimeError::SecretResultNotAllowed),
             Judged::TooLong => Err(RuntimeError::IpcPayloadSizeExceeded {
                 size: reply.bytes,
