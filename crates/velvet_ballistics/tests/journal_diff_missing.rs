@@ -29,9 +29,18 @@ fn missing(db: &Path, left: &str, right: &str, absent: &str) -> Check {
             );
         } else {
             let report: serde_json::Value = serde_saphyr::from_str(&stderr)?;
-            check_assert_eq!(report["success"], false);
-            check_assert_eq!(report["status"], "not_found");
-            check_assert_eq!(report["run_id"], absent);
+            check_assert_eq!(
+                report.get("success").and_then(serde_json::Value::as_bool),
+                Some(false)
+            );
+            check_assert_eq!(
+                report.get("status").and_then(serde_json::Value::as_str),
+                Some("not_found")
+            );
+            check_assert_eq!(
+                report.get("run_id").and_then(serde_json::Value::as_str),
+                Some(absent)
+            );
         }
     }
     Ok(())

@@ -238,13 +238,13 @@ fn journal_lifecycle_replays_every_tlc_row() -> TestResult {
         else {
             return Err(format!("invalid lifecycle case {row}").into());
         };
-        assert!(seen.insert((before, op)), "duplicate {row}");
+        check_condition!(seen.insert((before, op)), "duplicate {row}");
         replay_journal_case(before, op, outcome, after, false)?;
         if before != "Pending" {
             replay_journal_case(before, op, outcome, after, true)?;
         }
     }
-    assert_eq!(seen.len(), 24);
+    check_assert_eq!(seen.len(), 24);
     answer_refusals::replay(fixture)?;
     Ok(())
 }
@@ -284,13 +284,13 @@ fn replay_journal_case(
     if snapshot {
         let last = expected.last().ok_or("empty snapshot fixture")?;
         journal.put_snapshot(&lifecycle_snapshot(run, last.seq()))?;
-        assert!(journal.events_for_run(run)?.is_empty());
+        check_condition!(journal.events_for_run(run)?.is_empty());
     }
     let states = replay(&journal)?;
     let [initial] = states.as_slice() else {
         return Err("expected one run".into());
     };
-    assert_eq!(format!("{:?}", initial.lifecycle), before);
+    check_assert_eq!(format!("{:?}", initial.lifecycle), before);
     let command = match op {
         "Cancel" => JournalCommand::Cancel,
         "Resume" => JournalCommand::Resume,
@@ -307,7 +307,7 @@ fn replay_journal_case(
         let fixture = include_str!("../../vb_runtime/tests/fixtures/control_inventory.tsv");
         for reason in ["ForeignRun", "SequenceGap"] {
             let row = format!("HistoryGuard\t{reason}\t{before}\t{op}\tReplayCorruption\t{before}");
-            assert!(fixture.lines().any(|line| line == row), "missing {row}");
+            check_condition!(fixture.lines().any(|line| line == row), "missing {row}");
             let mut corrupt = expected.clone();
             let Some(JournalEvent::RunAccepted { run: id, seq, .. }) = corrupt.first_mut() else {
                 return Err("missing initial admission".into());
@@ -322,22 +322,22 @@ fn replay_journal_case(
                 offered = true;
                 journal.append_strict(event)
             });
-            assert!(
+            check_condition!(
                 matches!(result, Err(vb_core::errors::CoreError::ReplayCorruption {
                 bead_id: Some(id), timestamp, ..
             }) if id == run && timestamp == now),
                 "{row}: {result:?}"
             );
-            assert!(!offered, "{row}");
-            assert_eq!(journal.lifecycle_events(run)?, expected, "{row}");
+            check_condition!(!offered, "{row}");
+            check_assert_eq!(journal.lifecycle_events(run)?, expected, "{row}");
         }
     }
     let result = command.apply_with_clock(run, &journal, || now);
     check_journal_outcome(result, &mut expected, run, now, op, outcome)?;
-    assert_eq!(journal.events_for_run_full(run)?, expected, "{before}/{op}");
+    check_assert_eq!(journal.events_for_run_full(run)?, expected, "{before}/{op}");
     drop(journal);
     let reopened = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(
+    check_assert_eq!(
         reopened.events_for_run_full(run)?,
         expected,
         "{before}/{op}"
@@ -346,8 +346,8 @@ fn replay_journal_case(
     let [restored] = states.as_slice() else {
         return Err("lost run on reopen".into());
     };
-    assert_eq!(restored.run_id, run);
-    assert_eq!(format!("{:?}", restored.lifecycle), after, "{before}/{op}");
+    check_assert_eq!(restored.run_id, run);
+    check_assert_eq!(format!("{:?}", restored.lifecycle), after, "{before}/{op}");
     Ok(())
 }
 
@@ -426,15 +426,15 @@ fn journal_lifecycle_refuses_snapshot_without_its_history() -> TestResult {
     write_run_accepted(&journal, run)?;
     journal.put_snapshot(&lifecycle_snapshot(run, EventSeq::new(1)))?;
     let before = journal.events_for_run_full(run)?;
-    assert!(matches!(
+    check_condition!(matches!(
         cancel(run, &journal),
         Err(vb_core::errors::CoreError::ReplayCorruption { .. })
     ));
-    assert!(matches!(
+    check_condition!(matches!(
         replay(&journal),
         Err(vb_core::errors::CoreError::ReplayCorruption { .. })
     ));
-    assert_eq!(journal.events_for_run_full(run)?, before);
+    check_assert_eq!(journal.events_for_run_full(run)?, before);
     Ok(())
 }
 
@@ -501,7 +501,7 @@ fn journal_lifecycle_round_trips_typed_values() -> TestResult {
     for (id, (_, value)) in (1_u64..).zip(cases) {
         let run = RunId::new(id);
         let rows = reopened.lifecycle_events(run)?;
-        assert!(matches!(rows.as_slice(), [JournalEvent::RunAccepted { .. },
+        check_condition!(matches!(rows.as_slice(), [JournalEvent::RunAccepted { .. },
             JournalEvent::RunAdmission { .. }, JournalEvent::AskScheduledEvent { .. },
             JournalEvent::RunAnswered { run: target, answer, seq, slot_idx: ANSWER_SLOT, .. }]
             if *target == run && *answer == value && *seq == EventSeq::new(3)));
@@ -825,7 +825,7 @@ fn replay_from_empty_journal_produces_valid_initial_state() -> TestResult {
     );
 
     let states = result?;
-    assert!(states.is_empty());
+    check_condition!(states.is_empty());
     Ok(())
 }
 
@@ -939,14 +939,17 @@ fn journal_lifecycle_rejects_an_intervening_cancellation() -> TestResult {
     journal.append_strict(&started)?;
     let mut expected = journal.events_for_run_full(run)?;
     let now = vb_core::UtcTimestamp::from_timestamp(100, 0).ok_or("clock")?;
-    let invoked = Cell::new(false);
+    let cancelled = Cell::new(None);
     let result = JournalCommand::Cancel.apply_with_clock(run, &journal, || {
-        if !invoked.replace(true) {
-            assert!(velvet_ballistics::lifecycle::cancel(run, &journal).is_ok());
+        if cancelled.get().is_none() {
+            cancelled.set(Some(
+                velvet_ballistics::lifecycle::cancel(run, &journal).is_ok(),
+            ));
         }
         now
     });
-    assert!(
+    check_assert_eq!(cancelled.get(), Some(true));
+    check_condition!(
         matches!(result, Err(vb_core::errors::CoreError::JournalWriteFailure {
         bead_id: Some(id), timestamp, ..
     }) if id == run && timestamp == now)
@@ -959,7 +962,7 @@ fn journal_lifecycle_rejects_an_intervening_cancellation() -> TestResult {
     });
     drop(journal);
     let reopened = FjallJournal::open(dir.path(), None)?;
-    assert_eq!(reopened.events_for_run_full(run)?, expected);
+    check_assert_eq!(reopened.events_for_run_full(run)?, expected);
     Ok(())
 }
 
