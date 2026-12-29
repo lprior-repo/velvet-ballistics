@@ -261,3 +261,7 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/hydration_signals_model.rs"]
+mod hydration_signals_model;
