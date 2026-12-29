@@ -163,7 +163,11 @@ fn replay(plan: &CompiledWorkflow, path: &str) -> TestResult<String> {
         events.push(row(
             path.starts_with('A'),
             code,
-            EventSeq::new(u64::try_from(i)? + 1),
+            EventSeq::new(
+                u64::try_from(i)?
+                    .checked_add(1)
+                    .ok_or("receipt sequence overflow")?,
+            ),
         )?);
     }
     let receipts = SuspensionReceipts::from_events(&events, plan);
@@ -174,8 +178,8 @@ fn replay(plan: &CompiledWorkflow, path: &str) -> TestResult<String> {
     receipts.discard_captures_before_wait_failures(plan, &mut seed);
     let retained = match seed.slot_values.get(&ERROR) {
         Some(c) => {
-            assert_eq!(c.entry.taint, Taint::Secret);
-            assert_eq!(c.entry.value, SlotValue::I64(i64::try_from(c.at.get())?));
+            check_assert_eq!(c.entry.taint, Taint::Secret);
+            check_assert_eq!(c.entry.value, SlotValue::I64(i64::try_from(c.at.get())?));
             c.at.get()
         }
         None => 0,
@@ -199,14 +203,14 @@ fn receipt_rollback_replays_every_tlc_cut() -> TestResult {
     let mut seen = std::collections::HashSet::new();
     for expected in include_str!("rollback.rows").lines() {
         let (path, _) = expected.split_once('|').ok_or("bad receipt cut")?;
-        assert!(seen.insert(path), "duplicate {path}");
+        check_condition!(seen.insert(path), "duplicate {path}");
         let plan = match path.as_bytes().first() {
             Some(b'A') => &ask,
             Some(b'W') => &wait,
             _ => return Err("unknown receipt kind".into()),
         };
-        assert_eq!(replay(plan, path)?, expected, "{path}");
+        check_assert_eq!(replay(plan, path)?, expected, "{path}");
     }
-    assert_eq!(seen.len(), 31);
+    check_assert_eq!(seen.len(), 31);
     Ok(())
 }
