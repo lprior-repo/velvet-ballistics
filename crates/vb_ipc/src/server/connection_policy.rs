@@ -56,7 +56,7 @@ mod tests {
                     continue;
                 }
                 ["Byte", buffered, starts] => {
-                    assert_eq!(starts_clock(buffered.parse()?), starts == "1", "{line}");
+                    check_assert_eq!(starts_clock(buffered.parse()?), starts == "1", "{line}");
                 }
                 ["Room", held, fresh, places, expected] => {
                     let expected = match expected {
@@ -66,14 +66,14 @@ mod tests {
                         other => return Err(other.into()),
                     };
                     let actual = room(held.parse()?, fresh.parse()?, places.parse()?);
-                    assert_eq!(actual, expected, "{line}");
+                    check_assert_eq!(actual, expected, "{line}");
                 }
                 _ => return Err(line.into()),
             }
             rows += 1;
         }
-        assert_eq!(rows, 8);
-        assert_eq!(asks, 2);
+        check_assert_eq!(rows, 8);
+        check_assert_eq!(asks, 2);
         super::super::reactor::admission_replay::replay()?;
         Ok(())
     }
@@ -122,8 +122,8 @@ mod tests {
             let expected = crate::encode_frame(command, 0, correlation, &payload)?;
             let mut written = Vec::new();
             crate::write_frame(&mut written, command, 0, correlation, &payload)?;
-            assert_eq!(written, expected, "writer {place} {request}");
-            assert_eq!(bytes, expected, "{place} {request}");
+            check_assert_eq!(written, expected, "writer {place} {request}");
+            check_assert_eq!(bytes, expected, "{place} {request}");
         }
         Ok(())
     }

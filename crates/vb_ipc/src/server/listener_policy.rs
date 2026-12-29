@@ -80,10 +80,10 @@ mod tests {
                 "Stop" => AcceptStep::Stop,
                 other => return Err(other.into()),
             };
-            assert_eq!(next(outcome, last == "1"), expected, "{line}");
+            check_assert_eq!(next(outcome, last == "1"), expected, "{line}");
             rows += 1;
         }
-        assert_eq!(rows, 10);
+        check_assert_eq!(rows, 10);
         Ok(())
     }
 }
