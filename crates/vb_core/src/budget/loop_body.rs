@@ -21,22 +21,13 @@ pub(super) fn visit_node_for_total_steps(
     nodes: &[crate::workflow::CompiledNode],
     current: StepIdx,
     node_count: usize,
-    visited: &mut [bool],
+    idx: usize,
     jump_edges: &mut Vec<(u16, u16)>,
     in_path: &mut Vec<u16>,
     mut total: u64,
     stack: &mut Vec<StepIdx>,
     cache: &std::collections::HashMap<StepIdx, u64>,
 ) -> Result<u64, BudgetTraversalError> {
-    let idx = find_node_position(nodes, current, node_count)?;
-    if visited.get(idx).copied() == Some(true) {
-        return Ok(total);
-    }
-    let Some(flag) = visited.get_mut(idx) else {
-        return Err(BudgetTraversalError::StepOutOfBounds { step: current });
-    };
-    *flag = true;
-
     let node = node_at_position(nodes, idx, current)?;
 
     total = match total.checked_add(1) {
@@ -53,7 +44,6 @@ pub(super) fn visit_node_for_total_steps(
                 *body,
                 *done,
                 u64::from(limit.get()),
-                visited,
                 node_count,
                 total,
                 stack,
@@ -68,7 +58,6 @@ pub(super) fn visit_node_for_total_steps(
                 *body,
                 *done,
                 u64::from(limit.get()),
-                visited,
                 node_count,
                 total,
                 stack,
@@ -83,7 +72,6 @@ pub(super) fn visit_node_for_total_steps(
                 *body,
                 *done,
                 u64::from(*limit),
-                visited,
                 node_count,
                 total,
                 stack,
@@ -100,7 +88,6 @@ pub(super) fn visit_node_for_total_steps(
                 *body,
                 *done,
                 u64::from(max_attempts.get()),
-                visited,
                 node_count,
                 total,
                 stack,
@@ -218,13 +205,11 @@ fn checked_step_add(left: u64, right: u64) -> Result<u64, BudgetTraversalError> 
 }
 
 #[inline]
-#[allow(clippy::too_many_arguments, unused_variables)]
 fn count_and_push_loop_body(
     nodes: &[crate::workflow::CompiledNode],
     body: StepIdx,
     done: StepIdx,
     iter_count: u64,
-    visited: &mut [bool],
     node_count: usize,
     mut total: u64,
     stack: &mut Vec<StepIdx>,
