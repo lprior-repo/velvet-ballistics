@@ -5,12 +5,11 @@ use vb_storage::JournalEvent as E;
 use vb_storage::recovery::complete_scalar::keeps_position;
 
 use crate::{RuntimeError, RuntimeResult};
-use serde::{Deserialize, Serialize};
 
-#[path = "frame_counters/recovery_charge_match.rs"]
-mod recovery_charge_match;
 #[path = "parallel_ledger.rs"]
 mod parallel_ledger;
+#[path = "frame_counters/recovery_charge_match.rs"]
+mod recovery_charge_match;
 use parallel_ledger::Lanes;
 #[path = "handler_start_kernel.rs"]
 mod handler_start_kernel;
@@ -19,60 +18,11 @@ use handler_start_kernel::{LastMoves, Move};
 mod step_charge;
 use step_charge::{At, Kind, Row, Stage};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct RecoveredFrameCounters {
-    executed: u64,
-    parallel_in_flight: u16,
-    max_parallel_in_flight: u16,
-}
+mod state;
+pub(crate) use state::{AccountingScope, ChargeRows, RecoveredFrameCounters};
+use state::{Ledger, OpenGroup, attempt_is_not_the_run_attempt};
 
 impl RecoveredFrameCounters {
-    pub(crate) fn from_journal(
-        events: &[E],
-        workflow: &CompiledWorkflow,
-    ) -> RuntimeResult<Option<Self>> {
-        Self::recover(events, workflow, AccountingScope::Summary)
-    }
-
-    pub(crate) fn from_retry_timer_journal(
-        events: &[E],
-        workflow: &CompiledWorkflow,
-    ) -> RuntimeResult<Option<Self>> {
-        Self::recover(events, workflow, AccountingScope::RetryTimerCheckpoint)
-    }
-
-    fn recover(
-        events: &[E],
-        workflow: &CompiledWorkflow,
-        scope: AccountingScope,
-    ) -> RuntimeResult<Option<Self>> {
-        let mut rows = ChargeRows::new(scope);
-        for event in events {
-            rows.push(event, workflow);
-        }
-        Self::of(&rows, workflow)
-    }
-
-    pub(crate) fn of(
-        rows: &ChargeRows,
-        workflow: &CompiledWorkflow,
-    ) -> RuntimeResult<Option<Self>> {
-        let Some((executed, parallel_in_flight)) = rows.counters(workflow) else {
-            return Ok(None);
-        };
-        let max_parallel_in_flight = crate::engine::drive::actions::compute_max_parallel_in_flight(
-            workflow,
-        )
-        .map_err(|error| RuntimeError::Recovery {
-            error: format!("recovered parallel limit: {error}"),
-        })?;
-        Ok(Some(Self {
-            executed,
-            parallel_in_flight,
-            max_parallel_in_flight,
-        }))
-    }
-
     pub(crate) fn matches_checkpoint(self, frame: &vb_core::frame::RunFrameCheckpointV1) -> bool {
         recovery_charge_match::same_charge(
             self.executed,
@@ -92,30 +42,7 @@ impl RecoveredFrameCounters {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum AccountingScope {
-    Summary,
-    RetryTimerCheckpoint,
-}
-
-/// The steps charged and the branches in flight that the rows of a run account for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct ChargeRows {
-    /// `None` behind a row that no engine can have written there.
-    ledger: Option<Ledger>,
-    accepted: bool,
-    last_moves: LastMoves,
-}
-
 impl ChargeRows {
-    pub(crate) const fn new(scope: AccountingScope) -> Self {
-        Self {
-            ledger: Some(Ledger::new(scope)),
-            accepted: false,
-            last_moves: LastMoves::Other,
-        }
-    }
-
     pub(crate) fn push(&mut self, event: &E, plan: &CompiledWorkflow) {
         self.last_moves = handler_start_kernel::after(self.last_moves, last_move(event));
         let observed = if self.accepted {
@@ -129,12 +56,6 @@ impl ChargeRows {
         if observed.is_none() {
             self.ledger = None;
         }
-    }
-
-    #[cfg(test)]
-    pub(crate) fn started_handler(&self, plan: &CompiledWorkflow) -> bool {
-        matches!(self.last_moves, LastMoves::StartedBehind(_, step)
-            if is_routed_handler_start(self.last_moves, plan, step))
     }
 
     fn counters(&self, plan: &CompiledWorkflow) -> Option<(u64, u16)> {
@@ -152,14 +73,6 @@ fn last_move(event: &E) -> Move {
     }
 }
 
-/// A Together block that has started and not joined.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct OpenGroup {
-    start: StepIdx,
-    join: StepIdx,
-    branches: u16,
-}
-
 impl OpenGroup {
     /// Mirrors the engine: a failure inside the group leaves it when its handler
     /// lies outside.
@@ -173,37 +86,7 @@ impl OpenGroup {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-struct Ledger {
-    at: At,
-    ticket: Option<ActionTicket>,
-    executed: u64,
-    epoch: u16,
-    failed: bool,
-    scope: AccountingScope,
-    parallel: u16,
-    groups: Vec<OpenGroup>,
-    failed_action: Option<StepIdx>,
-}
-
 impl Ledger {
-    const fn new(scope: AccountingScope) -> Self {
-        Self {
-            at: At {
-                stage: Stage::Ready,
-                step: 0,
-            },
-            ticket: None,
-            executed: 0,
-            epoch: 1,
-            failed: false,
-            scope,
-            parallel: 0,
-            groups: Vec::new(),
-            failed_action: None,
-        }
-    }
-
     fn observe(&mut self, event: &E, plan: &CompiledWorkflow) -> Option<()> {
         if let E::RetryCheckpoint { attempt, .. } = event {
             if !self.failed || self.epoch.checked_add(1) != Some(*attempt) {
@@ -333,22 +216,6 @@ impl Ledger {
             && is_routed_handler_start(last_moves, plan, self.at.step);
         step_charge::at_cut(self.at.stage, self.executed, handler_next)
     }
-}
-
-/// Action failures carry the action attempt, and the runtime writes wait and
-/// ask events with attempt 1 in every run attempt. The StepStarted before them
-/// carries the run attempt.
-fn attempt_is_not_the_run_attempt(event: &E) -> bool {
-    matches!(
-        event,
-        E::ActionFailedEvent { .. }
-            | E::WaitScheduledEvent { .. }
-            | E::SuspensionDeadlineEvent { .. }
-            | E::WaitResolvedEvent { .. }
-            | E::AskScheduledEvent { .. }
-            | E::AskAnsweredEvent { .. }
-            | E::AskTimedOutEvent { .. }
-    )
 }
 
 fn is_routed_handler_start(last_moves: LastMoves, plan: &CompiledWorkflow, started: u16) -> bool {
