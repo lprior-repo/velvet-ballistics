@@ -62,9 +62,9 @@ fn replay_step(step: StepIdx, before: &str, op: &str, outcome: &str, after: &str
         }) => "Invalid",
         Err(error) => return Err(error.into()),
     };
-    assert_eq!(actual, outcome, "{before} -> {op}");
+    check_assert_eq!(actual, outcome, "{before} -> {op}");
     *expected.states.get_mut(1).ok_or("missing observed step")? = step_state(after)?.into();
-    assert_eq!(
+    check_assert_eq!(
         frame.checkpoint_v1(),
         expected,
         "{before} -> {op} at {step:?}"
@@ -92,12 +92,12 @@ fn replay_lifecycle(before: &str, op: &str, outcome: &str, after: &str) -> CaseR
         _ => return Err(format!("unknown lifecycle command {op}").into()),
     };
     let accepted = check_lifecycle_transition(state, cmd);
-    assert_eq!(
+    check_assert_eq!(
         if accepted { "Ok" } else { "Invalid" },
         outcome,
         "{before}/{op}"
     );
-    assert_eq!(
+    check_assert_eq!(
         if state.is_terminal() {
             "Terminal"
         } else {
@@ -173,7 +173,7 @@ fn replay_shard(owner: &str, before: &str, op: &str, outcome: &str, after: &str)
             shard.apply(run, RuntimeEvent::TerminalRemove)?;
         }
     }
-    assert_eq!(
+    check_assert_eq!(
         shard.runtime_state_get(run),
         runtime_state(before)?,
         "{owner}/{before}"
@@ -188,15 +188,15 @@ fn replay_shard(owner: &str, before: &str, op: &str, outcome: &str, after: &str)
         }) => "TerminalSplit",
         Err(error) => return Err(error.into()),
     };
-    assert_eq!(actual, outcome, "{owner}/{before}/{op}");
-    assert_eq!(
+    check_assert_eq!(actual, outcome, "{owner}/{before}/{op}");
+    check_assert_eq!(
         shard.runtime_state_get(run),
         runtime_state(after)?,
         "{owner}/{before}/{op}"
     );
-    assert_eq!(shard.run_state_contains(run), owner == "Installed");
-    assert_eq!(shard.checked_out_run_contains(run), owner == "CheckedOut");
-    assert_eq!(shard.terminal_runs_contains(run), owner == "Terminal");
+    check_assert_eq!(shard.run_state_contains(run), owner == "Installed");
+    check_assert_eq!(shard.checked_out_run_contains(run), owner == "CheckedOut");
+    check_assert_eq!(shard.terminal_runs_contains(run), owner == "Terminal");
     Ok(())
 }
 
@@ -209,7 +209,7 @@ fn control_inventory_replays_every_tlc_state_operation() -> CaseResult {
         let [layer, owner, before, op, outcome, after] = fields.as_slice() else {
             return Err(format!("invalid TLC control inventory row {row}").into());
         };
-        assert!(
+        check_condition!(
             seen.insert((*layer, *owner, *before, *op)),
             "duplicate {row}"
         );
@@ -236,6 +236,6 @@ fn control_inventory_replays_every_tlc_state_operation() -> CaseResult {
             _ => return Err(format!("invalid TLC control layer {row}").into()),
         }
     }
-    assert_eq!(counts, (128, 24, 168));
+    check_assert_eq!(counts, (128, 24, 168));
     Ok(())
 }

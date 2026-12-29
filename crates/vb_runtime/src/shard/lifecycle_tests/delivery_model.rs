@@ -76,9 +76,9 @@ fn deliver_torn(shard: &mut Shard) -> crate::RuntimeResult<()> {
 fn deliver_denial_over_budget([run, settled, after, wrote]: [&str; 4]) -> Check {
     let (over, rows) = super::gate_bound_submission::settled_denial_over_budget(RUN)
         .map_err(|error| error.to_string())?;
-    assert_eq!((run, settled), ("Live", "RunEnded"));
-    assert_eq!(if over { "Retained" } else { "Live" }, after);
-    assert_eq!(rows, wrote.parse::<usize>()?);
+    check_assert_eq!((run, settled), ("Live", "RunEnded"));
+    check_assert_eq!(if over { "Retained" } else { "Live" }, after);
+    check_assert_eq!(rows, wrote.parse::<usize>()?);
     Ok(())
 }
 
@@ -97,12 +97,12 @@ fn deliver([run, mode, settled, after, wrote]: [&str; 5]) -> Check {
         shard.enqueue(ShardCommand::IpcCancel { run: RUN })?;
         shard.tick()
     };
-    assert_eq!(
+    check_assert_eq!(
         result.is_ok(),
         settled != "Stop",
         "{run} {mode}: {result:?}"
     );
-    assert_eq!(phase(&shard), after, "{run} {mode}");
+    check_assert_eq!(phase(&shard), after, "{run} {mode}");
     let rows = journal
         .accepted
         .snapshot()?
@@ -110,16 +110,16 @@ fn deliver([run, mode, settled, after, wrote]: [&str; 5]) -> Check {
         .skip(before)
         .filter(|event| !matches!(event, RuntimeJournalEvent::ActionAbandoned { .. }))
         .count();
-    assert_eq!(rows, wrote.parse::<usize>()?, "{run} {mode}");
+    check_assert_eq!(rows, wrote.parse::<usize>()?, "{run} {mode}");
     let noticed = shard.trace_ring_mut().take_dropped_command();
-    assert_eq!(
+    check_assert_eq!(
         noticed.is_some(),
         settled == "Refused" || run == "Retained",
         "{run} {mode}: a dropped command is reported"
     );
     if settled == "Refused" {
-        assert_eq!(shard.tick(), Ok(true), "the shard must keep serving");
-        assert_eq!(journal.accepted.snapshot()?.len(), before);
+        check_assert_eq!(shard.tick(), Ok(true), "the shard must keep serving");
+        check_assert_eq!(journal.accepted.snapshot()?.len(), before);
     }
     Ok(())
 }
@@ -136,10 +136,10 @@ fn request([run, queued, answer, after]: [&str; 4]) -> Check {
         Err(RuntimeError::RunNotFound) => "RunNotFound",
         Err(error) => return Err(error.into()),
     };
-    assert_eq!(observed, answer, "{run} {queued}");
+    check_assert_eq!(observed, answer, "{run} {queued}");
     let shard = runtime.shard_for_test(RUN)?;
     let submissions = u32::from(run == "Starting");
-    assert_eq!(
+    check_assert_eq!(
         shard.command_queue.pending_for(RUN) - submissions,
         after.parse::<u32>()?,
         "{run} {queued}"
@@ -164,7 +164,7 @@ fn delivery_model_replays_tlc_settlements() -> Check {
             _ => return Err(line.into()),
         }
     }
-    assert_eq!((deliveries, requests), (6, 8));
+    check_assert_eq!((deliveries, requests), (6, 8));
     Ok(())
 }
 

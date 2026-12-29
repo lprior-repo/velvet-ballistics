@@ -35,7 +35,11 @@ impl crate::journal::RuntimeJournal for StopJournal {
                 .attempted
                 .lock()
                 .map_err(|_| RuntimeError::JournalPoisoned)?;
-            assert!(attempted.replace((events.to_vec(), seq)).is_none());
+            if attempted.replace((events.to_vec(), seq)).is_some() {
+                return Err(RuntimeError::UnsupportedOperation {
+                    operation: "duplicate_cancel_kill_attempt",
+                });
+            }
             if self.refuse.load(std::sync::atomic::Ordering::Relaxed) {
                 return Err(RuntimeError::UnsupportedOperation {
                     operation: "test_cancel_kill_refusal",

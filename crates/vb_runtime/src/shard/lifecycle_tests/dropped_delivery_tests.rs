@@ -69,10 +69,10 @@ fn a_dropped_command_shows_in_the_trace_of_its_run() -> Check {
                 shard.terminal_runs_insert(RUN)?;
             }
             shard.enqueue(command)?;
-            assert_eq!(shard.tick(), Ok(true), "{name}");
+            check_assert_eq!(shard.tick(), Ok(true), "{name}");
             let trace = shard.trace_ring();
             let seen = trace.snapshot_for_run(RUN, trace.capacity());
-            assert_eq!(seen.len(), 1, "{name}, run finished: {finished}");
+            check_assert_eq!(seen.len(), 1, "{name}, run finished: {finished}");
         }
     }
     Ok(())

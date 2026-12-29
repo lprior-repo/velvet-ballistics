@@ -131,7 +131,7 @@ fn stored(server: &Server<'_>, events: &[JournalEvent]) -> Check<Vec<(u16, u64)>
             }
             other => return Err(format!("row {other:?}").into()),
         };
-        assert_eq!((event.run_id(), event.seq().get()), (server.run, at));
+        check_assert_eq!((event.run_id(), event.seq().get()), (server.run, at));
         Ok((attempt, crate::journal::storage_event_bytes(event)?))
     });
     priced.collect()
@@ -146,9 +146,9 @@ fn rows(server: &Server<'_>) -> Check<Vec<(u16, u64)>> {
             memory.probe()?;
             let events = memory.snapshot()?;
             let admitted = usize::from(server.admitted) * 2;
-            assert_eq!(events.get(..admitted), Some(&admission(run)?.0[..admitted]));
-            assert!(events[admitted..].iter().all(|event| *event == row(run)));
-            assert_eq!(on_disk, []);
+            check_assert_eq!(events.get(..admitted), Some(&admission(run)?.0[..admitted]));
+            check_condition!(events[admitted..].iter().all(|event| *event == row(run)));
+            check_assert_eq!(on_disk, []);
             let journal = server.journal.as_ref();
             let priced = (0_u64..).take(events.len()).map(|seq| {
                 let seq = EventSeq::new(seq);
@@ -162,12 +162,12 @@ fn rows(server: &Server<'_>) -> Check<Vec<(u16, u64)>> {
         Kind::Queue(queue) => {
             let waiting = queue.pending_events()?;
             let last = waiting.last().map(JournalEvent::seq);
-            assert_eq!(server.journal.pending_high_water_for_run(run)?, last);
-            assert_eq!(server.journal.batch_room()?, Some(4 - waiting.len()));
+            check_assert_eq!(server.journal.pending_high_water_for_run(run)?, last);
+            check_assert_eq!(server.journal.batch_room()?, Some(4 - waiting.len()));
             stored(server, &[on_disk, waiting].concat())
         }
         Kind::File => {
-            assert_eq!(server.db.run_inputs(run)?.is_some(), server.admitted);
+            check_assert_eq!(server.db.run_inputs(run)?.is_some(), server.admitted);
             stored(server, &on_disk)
         }
     }
@@ -278,7 +278,7 @@ fn step<'a>(mut server: Server<'a>, op: &str) -> Check<(Server<'a>, String)> {
     }
     let state = server.shard.run_state_get(run).ok_or("no run")?;
     let paid = server.charged.iter().map(|at| rows[*at].1).sum::<u64>();
-    assert_eq!(state.journal_bytes_written, paid);
+    check_assert_eq!(state.journal_bytes_written, paid);
     let attempts: String = rows
         .iter()
         .map(|(attempt, _)| attempt.to_string())
@@ -296,7 +296,8 @@ fn step<'a>(mut server: Server<'a>, op: &str) -> Check<(Server<'a>, String)> {
 #[test]
 fn journal_cursor_replays_every_tlc_path() -> Check {
     // The model has no observation for the journal that a path starts with.
-    let begun = ["memory", "queued", "journaled", "strict"].map(|kind| format!("{kind}|Ok||0|0|synced\n"));
+    let begun =
+        ["memory", "queued", "journaled", "strict"].map(|kind| format!("{kind}|Ok||0|0|synced\n"));
     let rows = begun.concat() + include_str!("../../../tests/fixtures/journal_cursor.txt");
     let dir = tempfile::tempdir()?;
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
@@ -306,6 +307,6 @@ fn journal_cursor_replays_every_tlc_path() -> Check {
         db.persist_strict()?;
         open(&db, RunId::new(run.replace(run.get() + 1)), "memory")
     };
-    assert_eq!(replay(&rows, start, step)?, 3710);
+    check_assert_eq!(replay(&rows, start, step)?, 3710);
     Ok(())
 }

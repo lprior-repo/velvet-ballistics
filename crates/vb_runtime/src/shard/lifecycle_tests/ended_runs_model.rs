@@ -26,24 +26,24 @@ fn step(mut shard: Shard, op: &str) -> Check<(Shard, String)> {
     }
     let seen = (1..=4)
         .map(RunId::new)
-        .map(|run| {
+        .map(|run| -> Check<char> {
             let live = shard.run_state_contains(run);
-            assert_eq!(shard.runtime_state_get(run).is_some(), live);
-            assert_eq!(shard.pending_timer_get(run).is_some(), live);
-            assert!(!shard.checked_out_run_contains(run));
-            match shard.cancel_request(run) {
+            check_assert_eq!(shard.runtime_state_get(run).is_some(), live);
+            check_assert_eq!(shard.pending_timer_get(run).is_some(), live);
+            check_condition!(!shard.checked_out_run_contains(run));
+            Ok(match shard.cancel_request(run) {
                 CancelRequest::Queue => 'L',
                 CancelRequest::AlreadyOver => 'O',
                 CancelRequest::Unknown => 'U',
-            }
+            })
         })
-        .collect();
+        .collect::<Check<String>>()?;
     Ok((shard, seen))
 }
 
 #[test]
 fn ended_runs_replay_every_tlc_path() -> Check {
     let rows = include_str!("../../../tests/fixtures/ended_runs.txt");
-    assert_eq!(replay(rows, begin, step)?, 731);
+    check_assert_eq!(replay(rows, begin, step)?, 731);
     Ok(())
 }
