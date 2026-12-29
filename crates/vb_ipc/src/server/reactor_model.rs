@@ -51,9 +51,24 @@ fn fill_send_buffer(reactor: &mut Reactor) -> Check<usize> {
     ))
 }
 
-fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Lines<'_>) -> Check {
-    let mut reactor = Reactor::new()?;
+fn replay(
+    clock: &Clock<'_>,
+    case: &str,
+    ops: &[&str],
+    rows: &mut std::str::Lines<'_>,
+    configure_live: bool,
+) -> Check {
+    let mut reactor = if configure_live {
+        Reactor::with_default_timeout()?
+    } else {
+        Reactor::new()?
+    };
     let mut peer = reactor.connect(1)?;
+    // Apply ReactorLifecycle's IdleLimit before the first transition. Expire and
+    // DeadlineComplete distinguish idle and refreshed clients at the same tick.
+    if configure_live {
+        reactor.server.set_idle_timeout(Duration::from_millis(10));
+    }
     let frame = IpcFrameHeader::new(IpcCommand::Health, 0, 41, 0).encode()?;
     let mut reply = "None";
     let mut effects = String::new();
@@ -144,6 +159,10 @@ fn replay(clock: &Clock<'_>, case: &str, ops: &[&str], rows: &mut std::str::Line
             }
             "Expire" => {
                 reactor.poll_now()?;
+                prop_assert!(
+                    !reactor.server.clients.contains_key(&1),
+                    "idle client survived the deadline"
+                );
                 prop_assert_eq!(peer.read(&mut [0; 1])?, 0);
             }
             _ => return Err(TestCaseError::fail(format!("unmodeled operation {op}"))),
@@ -364,7 +383,11 @@ fn reactor_model_replays_tlc_io() -> Check {
         ("peerclose", &["PeerClose"]),
         ("wouldblock", &["WouldBlock"]),
     ] {
-        TEST_NOW.with(|slot| replay(&Clock::start(slot), case, ops, &mut rows))?;
+        if ops.contains(&"ClockAtDeadline") {
+            let mut live_rows = rows.clone();
+            TEST_NOW.with(|slot| replay(&Clock::start(slot), case, ops, &mut live_rows, true))?;
+        }
+        TEST_NOW.with(|slot| replay(&Clock::start(slot), case, ops, &mut rows, false))?;
     }
     TEST_NOW.with(|slot| replay_write_offsets(&Clock::start(slot), &mut rows))?;
     prop_assert_eq!(rows.next(), None);

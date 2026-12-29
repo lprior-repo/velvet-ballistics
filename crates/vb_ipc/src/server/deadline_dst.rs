@@ -61,8 +61,14 @@ struct Reactor {
 
 impl Reactor {
     fn new() -> Check<Self> {
+        let mut reactor = Self::with_default_timeout()?;
+        reactor.server = reactor.server.with_idle_timeout(Duration::from_millis(10));
+        Ok(reactor)
+    }
+
+    fn with_default_timeout() -> Check<Self> {
         let path = crate::tests::temp_socket_path("deadline");
-        let server = IpcServer::bind(&path)?.with_idle_timeout(Duration::from_millis(10));
+        let server = IpcServer::bind(&path)?;
         let config = ShardConfig {
             policy: vb_core::policy::RuntimePolicy::Relaxed,
             ..ShardConfig::default()

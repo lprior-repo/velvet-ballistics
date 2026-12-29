@@ -1,10 +1,57 @@
 #![forbid(unsafe_code)]
 
+use super::{AcceptOutcome, AcceptStep, accept_stream};
 use super::{IpcServer, IpcServerError, MAX_CLIENTS};
 use mio::{Interest, Token, net::UnixStream};
 use std::collections::BTreeSet;
 
 type Check = Result<(), Box<dyn std::error::Error>>;
+
+// Each ListenerAccept row starts a separate turn: Stop must not feed the next row.
+pub(in crate::server) fn accept_edge(
+    outcome: AcceptOutcome,
+    last: bool,
+    step: AcceptStep,
+) -> Check {
+    use std::io::ErrorKind;
+    let path = crate::tests::temp_socket_path("accept_edge");
+    let mut server = IpcServer::bind(&path)?;
+    let incoming = match outcome {
+        AcceptOutcome::Accepted => {
+            let _peer = std::os::unix::net::UnixStream::connect(&path)?;
+            Ok(accept_stream(&server.listener)?)
+        }
+        AcceptOutcome::WouldBlock => accept_stream(&server.listener),
+        AcceptOutcome::Interrupted => Err(ErrorKind::Interrupted.into()),
+        AcceptOutcome::Failed => Err(ErrorKind::ConnectionReset.into()),
+        AcceptOutcome::Broken => Err(ErrorKind::InvalidInput.into()),
+    };
+    let result = server.accept_step(incoming, last, server.next_token);
+    check_assert_eq!(
+        server.clients.len(),
+        usize::from(outcome == AcceptOutcome::Accepted)
+    );
+    check_assert_eq!(server.accept_ready, step == AcceptStep::Soon);
+    check_assert_eq!(server.accept_deferred, step == AcceptStep::Later);
+    if step == AcceptStep::Stop {
+        check_condition!(
+            matches!(result, Err(IpcServerError::AcceptFailed { source })
+            if source.kind() == ErrorKind::InvalidInput)
+        );
+    } else {
+        check_assert_eq!(result?, step == AcceptStep::Continue);
+    }
+    let deferred = match server.take_client_error() {
+        Some(IpcServerError::AcceptFailed { source }) => Some(source.kind()),
+        Some(other) => return Err(other.into()),
+        None => None,
+    };
+    check_assert_eq!(
+        deferred,
+        (step == AcceptStep::Later).then_some(ErrorKind::ConnectionReset)
+    );
+    Ok(())
+}
 
 pub(in crate::server) fn replay() -> Check {
     let rows = include_str!("../../tests/fixtures/client_admission.txt");

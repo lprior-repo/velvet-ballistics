@@ -81,6 +81,7 @@ mod tests {
                 other => return Err(other.into()),
             };
             check_assert_eq!(next(outcome, last == "1"), expected, "{line}");
+            crate::server::reactor::admission_replay::accept_edge(outcome, last == "1", expected)?;
             rows += 1;
         }
         check_assert_eq!(rows, 10);
