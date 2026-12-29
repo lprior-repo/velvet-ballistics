@@ -4,11 +4,32 @@ use crate::limits::MAX_EXPRESSION_STACK;
 use crate::value::{ConstValue, SlotValue};
 use crate::value_store::ValueStore;
 use crate::workflow::{
-    CompiledNodeKind, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
-    check_expr_stack_bound, node,
+    CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts, check_expr_stack_bound,
 };
 
 use super::eval_expr_with_store;
+
+// These plans host standalone expression programs, including deliberately
+// invalid operands. Give the workflow a real terminal without changing the
+// expression constants, slot bounds or the frame supplied to the evaluator.
+pub(super) fn terminal_input() -> Box<[crate::workflow::CompiledInputSlot]> {
+    Box::new([crate::workflow::CompiledInputSlot {
+        slot: SlotIdx::ZERO,
+        kind: crate::workflow::InputSlotKind::Any,
+        constraint: crate::workflow::CompiledInputConstraint::required(),
+    }])
+}
+
+pub(super) fn terminal_nodes() -> Box<[crate::workflow::CompiledNode]> {
+    Box::new([crate::workflow::node(
+        StepIdx::ZERO,
+        crate::workflow::CompiledNodeKind::Finish {
+            result: SlotIdx::ZERO,
+        },
+        None,
+        None,
+    )])
+}
 
 fn empty_plan_with_expr(
     ops: Box<[ExprOp]>,
@@ -27,10 +48,10 @@ fn empty_plan_with_expr(
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: crate::engine::expr_eval::tests::terminal_input(),
         name: "test".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into(),
+        nodes: crate::engine::expr_eval::tests::terminal_nodes(),
         expressions: vec![expr].into(),
         accessors: vec![].into(),
         constants,
@@ -1164,8 +1185,8 @@ mod proptests {
     use crate::value::{ConstValue, SlotValue};
     use crate::value_store::ValueStore;
     use crate::workflow::{
-        CompiledNodeKind, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
-        check_expr_stack_bound, node,
+        CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
+        check_expr_stack_bound,
     };
     use proptest::prelude::*;
 
@@ -1186,10 +1207,10 @@ mod proptests {
         let plan = CompiledWorkflow::try_from_parts(WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            input_slots: Box::new([]),
+            input_slots: crate::engine::expr_eval::tests::terminal_input(),
             name: "proptest".into(),
             digest: WorkflowDigest::from_bytes([0; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into(),
+            nodes: crate::engine::expr_eval::tests::terminal_nodes(),
             expressions: vec![expr].into(),
             accessors: vec![].into(),
             constants: constants.into(),
@@ -1371,7 +1392,8 @@ fn sum_overflow_is_ordinary_even_if_a_later_item_would_cancel_it()
         let items = [limit, delta, -delta].map(SlotValue::I64);
         let list = store.insert_list(Vec::from(items).into_boxed_slice())?;
         let ops = [ExprOp::LoadSlot(SlotIdx::new(0)), ExprOp::Sum];
-        let result = eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store);
+        let result =
+            eval_expr_ops_with_store(&ops, vec![SlotValue::List(list)], vec![], &mut store);
         check_assert_eq!(result, Err(EngineError::IntegerOverflow));
         let error = result.err().ok_or("sum did not fail")?;
         assert!(crate::engine::is_ordinary_expression_failure(&error));

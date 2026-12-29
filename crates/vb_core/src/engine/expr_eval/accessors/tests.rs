@@ -3,9 +3,7 @@ use crate::engine::expr_eval::stack::{ExprStack, pop_value};
 use crate::ids::{ListId, ObjectId, RunId, SlotIdx, StepIdx, SymbolId, WorkflowDigest};
 use crate::value::{SlotValue, Taint};
 use crate::value_store::{ObjectField, ValueStore};
-use crate::workflow::{
-    CompiledNodeKind, CompiledWorkflow, PathSegment, ResourceContract, WorkflowParts, node,
-};
+use crate::workflow::{CompiledWorkflow, PathSegment, ResourceContract, WorkflowParts};
 
 fn ensure_equal<T>(actual: T, expected: T) -> Result<(), String>
 where
@@ -33,10 +31,10 @@ fn accessor_workflow_with_symbols(
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: crate::engine::expr_eval::tests::terminal_input(),
         name: Box::<str>::from("accessor_test"),
         digest: WorkflowDigest::from_bytes([0xFE; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: crate::engine::expr_eval::tests::terminal_nodes(),
         expressions: Box::new([]),
         accessors: vec![accessor].into_boxed_slice(),
         constants: Box::new([]),

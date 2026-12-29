@@ -34,8 +34,7 @@ use crate::ids::{
 use crate::limits::MAX_EXPRESSION_STACK;
 use crate::value::{ConstValue, SlotValue, Taint};
 use crate::workflow::{
-    CompiledNodeKind, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
-    check_expr_stack_bound, node,
+    CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts, check_expr_stack_bound,
 };
 
 fn ensure_equal<T>(actual: T, expected: T) -> Result<(), String>
@@ -75,10 +74,10 @@ fn eval_ops_with_slots(
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: crate::engine::expr_eval::tests::terminal_input(),
         name: Box::<str>::from("text_list_test"),
         digest: WorkflowDigest::from_bytes([0xFB; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: crate::engine::expr_eval::tests::terminal_nodes(),
         expressions: vec![expr].into_boxed_slice(),
         accessors: Box::new([]),
         constants: constants.into_boxed_slice(),

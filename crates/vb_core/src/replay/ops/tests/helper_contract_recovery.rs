@@ -22,7 +22,14 @@ fn helper_contract_results(
                 None,
                 Some(StepIdx::new(1)),
             ),
-            node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ],
         vec![],
         vec![expression],
@@ -285,7 +292,14 @@ fn recovered_merge_propagates_object_field_taints_like_forward() -> Result<(), C
                 None,
                 Some(StepIdx::new(1)),
             ),
-            node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ],
         vec![],
         vec![expression],
