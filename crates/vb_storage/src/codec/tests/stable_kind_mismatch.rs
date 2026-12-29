@@ -116,7 +116,7 @@ fn action_ticket_kinds_have_pinned_wire_payloads() -> crate::test_assertions::Te
         ticket,
         output: SlotIdx::new(2),
         outcome: DurableActionOutcome::Ready,
-        encoded_len: value.len() as u32,
+        encoded_len: u32::try_from(value.len())?,
         value_digest: *blake3::hash(&value).as_bytes(),
         value,
         taint: Taint::Clean,
@@ -183,7 +183,8 @@ fn check_legacy_ticket(
     check_assert_eq!(&decoded, event);
     // Recompute framing and checksum for each malformed body to reach the codec.
     for end in 0..payload.len() {
-        check_condition!(decode(kind, &payload[..end]).is_err());
+        let prefix = payload.get(..end).ok_or("invalid legacy ticket prefix")?;
+        check_condition!(decode(kind, prefix).is_err());
     }
     for other in [
         RecordKind::ActionAbandoned,

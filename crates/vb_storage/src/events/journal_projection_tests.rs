@@ -250,7 +250,7 @@ fn event(name: &str, run: RunId) -> Check<JournalEvent> {
                 ticket,
                 output: SlotIdx::new(1),
                 outcome: crate::DurableActionOutcome::Ready,
-                encoded_len: value.len() as u32,
+                encoded_len: u32::try_from(value.len())?,
                 value,
                 taint: vb_core::Taint::Clean,
                 value_digest: digest,
@@ -405,16 +405,16 @@ fn event(name: &str, run: RunId) -> Check<JournalEvent> {
     })
 }
 
-fn lifecycle_name(state: LifecycleState) -> &'static str {
-    match state {
+fn lifecycle_name(state: LifecycleState) -> Check<&'static str> {
+    Ok(match state {
         LifecycleState::Pending => "Pending",
         LifecycleState::Active => "Active",
         LifecycleState::WaitingAnswer => "WaitingAnswer",
         LifecycleState::Cancelled => "Cancelled",
         LifecycleState::Completed => "Completed",
         LifecycleState::Failed => "Failed",
-        _ => panic!("unmapped lifecycle {state:?}"),
-    }
+        _ => return Err(format!("unmapped lifecycle {state:?}").into()),
+    })
 }
 
 fn probe_dispatch(history: &[JournalEvent], probe: &str, route: &str) -> Check<()> {
@@ -425,7 +425,7 @@ fn probe_dispatch(history: &[JournalEvent], probe: &str, route: &str) -> Check<(
     let abi = [(action, WorkflowDigest::from_bytes([1; 32]))];
     let observed = match replay_events(history, &mut tracker, &abi) {
         Ok(events) => {
-            assert_eq!(events, history);
+            check_assert_eq!(events, history);
             ("Unchanged", "Ignore")
         }
         Err(RecoveryError::NonIdempotentActionBlocked { action: id, step })
@@ -445,10 +445,10 @@ fn probe_dispatch(history: &[JournalEvent], probe: &str, route: &str) -> Check<(
         }) if detail == "step 0 executed before previous step 1" => ("StepRegression", "Step"),
         Err(error) => return Err(error.into()),
     };
-    assert_eq!(observed, (probe, route));
-    assert!(tracker.has_completed(action, StepIdx::ZERO));
-    assert!(!tracker.has_failed(action, StepIdx::ZERO));
-    assert_eq!(tracker.scheduled_slots(action, StepIdx::ZERO), None);
+    check_assert_eq!(observed, (probe, route));
+    check_condition!(tracker.has_completed(action, StepIdx::ZERO));
+    check_condition!(!tracker.has_failed(action, StepIdx::ZERO));
+    check_assert_eq!(tracker.scheduled_slots(action, StepIdx::ZERO), None);
     Ok(())
 }
 
@@ -476,7 +476,7 @@ fn journal_projection_replays_all_events() -> Check<()> {
         };
         let run = RunId::new(u64::try_from(index)?.checked_add(1).ok_or("run overflow")?);
         let current = event(name, run)?;
-        assert!(
+        check_condition!(
             variants.insert(std::mem::discriminant(&current)),
             "duplicate event {name}"
         );
@@ -494,7 +494,7 @@ fn journal_projection_replays_all_events() -> Check<()> {
             Err(crate::JournalError::InvalidEvent) => "InvalidEvent",
             Err(error) => return Err(error.into()),
         };
-        assert_eq!(result, outcome, "{name}");
+        check_assert_eq!(result, outcome, "{name}");
         cases.push((
             history, name, lifecycle, choice, terminal, attempt, outcome, probe, route,
         ));
@@ -504,34 +504,34 @@ fn journal_projection_replays_all_events() -> Check<()> {
     for (expected, name, lifecycle, choice, terminal, attempt, outcome, probe, route) in cases {
         let persisted = reopened.events_for_run(expected[0].run_id())?;
         let history = if outcome == "Durable" {
-            assert_eq!(persisted, expected, "{name}");
+            check_assert_eq!(persisted, expected, "{name}");
             persisted.as_slice()
         } else {
-            assert!(persisted.is_empty(), "{name}");
+            check_condition!(persisted.is_empty(), "{name}");
             expected.as_slice()
         };
         probe_dispatch(history, probe, route)?;
         let [previous, current] = history else {
             return Err("expected two events".into());
         };
-        assert_eq!(current.seq(), EventSeq::new(1), "{name}");
-        assert_eq!(
-            lifecycle_name(crate::event_to_lifecycle(current)),
+        check_assert_eq!(current.seq(), EventSeq::new(1), "{name}");
+        check_assert_eq!(
+            lifecycle_name(crate::event_to_lifecycle(current))?,
             lifecycle,
             "{name}"
         );
-        assert_eq!(
+        check_assert_eq!(
             crate::recovery::is_terminal_event(current),
             terminal == "Yes",
             "{name}"
         );
-        assert_eq!(
+        check_assert_eq!(
             current.attempt(),
             (attempt == "Some").then_some(1),
             "{name}"
         );
         let latest = crate::latest_lifecycle_event(history).ok_or("lost previous lifecycle")?;
-        assert!(
+        check_condition!(
             std::ptr::eq(
                 latest,
                 if choice == "Current" {
@@ -542,13 +542,13 @@ fn journal_projection_replays_all_events() -> Check<()> {
             ),
             "{name}"
         );
-        assert_eq!(
+        check_assert_eq!(
             crate::latest_lifecycle_event(std::slice::from_ref(current)),
             (choice == "Current").then_some(current),
             "{name}"
         );
     }
-    assert_eq!(variants.len(), 38);
+    check_assert_eq!(variants.len(), 38);
     Ok(())
 }
 
