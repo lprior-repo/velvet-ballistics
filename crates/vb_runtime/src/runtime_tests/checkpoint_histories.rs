@@ -78,8 +78,12 @@ const fn mark(byte: u8) -> gate::GateDigest {
 }
 
 fn open_gate(world: &World, id: u64) -> Check {
-    let state = world.runtime.shards[0]
-        .run_state_get(RUN)
+    open_run_gate(world, id, RUN, 0)
+}
+
+fn open_run_gate(world: &World, id: u64, run: RunId, home: usize) -> Check {
+    let state = world.runtime.shards[home]
+        .run_state_get(run)
         .ok_or("no run for a gate")?;
     let admission = state.admission.as_ref().ok_or("admission")?;
     let vb_storage::RunPolicyPin::Pinned(policy) = admission.policy_pin() else {
@@ -92,7 +96,7 @@ fn open_gate(world: &World, id: u64) -> Check {
     let opened = gate::BoundManualGate {
         gate: gate::ManualGate {
             id: gate::GateId::new(id),
-            run: RUN,
+            run,
             action: ActionId::new(9),
             risk: gate::RiskClass::High,
             compensatable: false,
@@ -114,11 +118,21 @@ fn open_gate(world: &World, id: u64) -> Check {
     };
     world
         .runtime
-        .open_bound_gate(RUN, opened, world.clock.1, person("asks")?)?;
+        .open_bound_gate(run, opened, world.clock.1, person("asks")?)?;
     Ok(())
 }
 
 fn decide(world: &World, id: u64, decision: gate::GateDecision, who: &str) -> Check {
+    decide_run(world, id, decision, who, RUN)
+}
+
+fn decide_run(
+    world: &World,
+    id: u64,
+    decision: gate::GateDecision,
+    who: &str,
+    run: RunId,
+) -> Check {
     let handed_on = decision == gate::GateDecision::Delegate;
     let input = gate::GateDecisionInput {
         gate: gate::GateId::new(id),
@@ -133,7 +147,7 @@ fn decide(world: &World, id: u64, decision: gate::GateDecision, who: &str) -> Ch
         break_glass_justification: None,
         decided_at_ms: world.clock.1,
     };
-    world.runtime.submit_bound_gate_decision(RUN, input)?;
+    world.runtime.submit_bound_gate_decision(run, input)?;
     Ok(())
 }
 
