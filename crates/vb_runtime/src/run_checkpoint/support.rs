@@ -5,26 +5,22 @@ pub(super) fn validate_checkpoint_identity(
     workflow: &CompiledWorkflow,
     artifact_digest: WorkflowDigest,
 ) -> Result<(), RunCheckpointV1Error> {
-    if checkpoint.version != 3 {
-        return Err(RunCheckpointV1Error::UnsupportedVersion);
+    use image_identity::Identity;
+    match image_identity::classify(
+        checkpoint.version,
+        checkpoint.workflow_digest == workflow.digest(),
+        checkpoint.artifact_digest == artifact_digest,
+        checkpoint.frame.run_id == checkpoint.run_id,
+        (checkpoint.frame.states.len(), checkpoint.frame.slots.len()),
+        (workflow.node_count(), workflow.slot_count()),
+    ) {
+        Identity::Version => Err(RunCheckpointV1Error::UnsupportedVersion),
+        Identity::Workflow => Err(RunCheckpointV1Error::WorkflowIdentityMismatch),
+        Identity::Artifact => Err(RunCheckpointV1Error::ArtifactIdentityMismatch),
+        Identity::Run => Err(RunCheckpointV1Error::RunIdentityMismatch),
+        Identity::Dimensions => Err(RunCheckpointV1Error::FrameDimensionsMismatch),
+        Identity::Matches => Ok(()),
     }
-    if checkpoint.workflow_digest != workflow.digest() {
-        return Err(RunCheckpointV1Error::WorkflowIdentityMismatch);
-    }
-    if checkpoint.artifact_digest != artifact_digest {
-        return Err(RunCheckpointV1Error::ArtifactIdentityMismatch);
-    }
-    if checkpoint.frame.run_id != checkpoint.run_id {
-        return Err(RunCheckpointV1Error::RunIdentityMismatch);
-    }
-    let step_count = u16::try_from(checkpoint.frame.states.len())
-        .map_err(|_| RunCheckpointV1Error::FrameDimensionsMismatch)?;
-    let slot_count = u16::try_from(checkpoint.frame.slots.len())
-        .map_err(|_| RunCheckpointV1Error::FrameDimensionsMismatch)?;
-    if step_count != workflow.node_count() || slot_count != workflow.slot_count() {
-        return Err(RunCheckpointV1Error::FrameDimensionsMismatch);
-    }
-    Ok(())
 }
 
 pub(super) fn validate_checkpoint_retry_authority(

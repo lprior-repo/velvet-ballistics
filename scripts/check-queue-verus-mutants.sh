@@ -661,6 +661,10 @@ kernel_mutant completion_fit vb_runtime/src/shard/helpers/completion_fit.rs \
     '} else if actual > limits.contract {' '} else if actual > limits.absolute {' 'an output above its contract is stored'
 kernel_mutant completion_taint vb_core/src/value/taint.rs \
     'join_rank(supplied) >= join_rank(required)' 'join_rank(supplied) <= join_rank(required)' 'a worker may call a secret clean'
+kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
+    'else if !workflow {' 'else if !workflow && artifact {' 'artifact error masks workflow mismatch'
+kernel_mutant image_identity vb_runtime/src/run_checkpoint/image_identity.rs \
+    'frame.1 != usize::from(plan.1)' 'frame.1 as u16 != plan.1' 'oversized slot count wraps to fit'
 kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
     'if !pending || pc != retry {' 'if !pending && pc != retry {' 'single retry step mismatch admitted'
 kernel_mutant retry_guard vb_runtime/src/run_checkpoint/retry_guard.rs \
@@ -751,6 +755,8 @@ caller_mutant vb_core/src/workflow/source_metadata/secrets.rs '            runti
 caller_mutant vb_core/src/workflow/concurrent/pair.rs 'src.retry.is_some(),' 'false,' validate_concurrent_pair 'discard start retry'
 caller_mutant vb_core/src/workflow/expr_program.rs 'observe(required, depth)' 'observe(0, depth)' check_expr_stack_bound 'forget earlier peak'
 # One wrong use of each kernel. E2 F2: the gate used to accept the first nine.
+caller_mutant vb_runtime/src/run_checkpoint/support.rs \
+    '(workflow.node_count(), workflow.slot_count()),' '(workflow.slot_count(), workflow.node_count()),' validate_checkpoint_identity 'swap plan dimensions'
 caller_mutant vb_runtime/src/run_checkpoint/support.rs \
     'checkpoint.frame.pc.get(),' 'checkpoint.retry_step.get(),' validate_checkpoint_retry_authority 'trust claimed retry instead of frame PC'
 caller_mutant vb_ipc/src/server/connection_io.rs 'Ok(ReadProgress::Incomplete) => Ok(false)' 'Ok(ReadProgress::Incomplete) => Ok(true)' handle_readable 'close partial frames'

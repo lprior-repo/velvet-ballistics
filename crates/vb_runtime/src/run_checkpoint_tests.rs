@@ -754,3 +754,31 @@ fn retry_authority_checks_position_before_attempt_count_and_admission()
     prop_assert_eq!(validate(&image), Err(RetryStepMismatch));
     Ok(())
 }
+
+#[test]
+fn checkpoint_identity_rejects_wrapped_dimensions_and_reports_first_mismatch()
+-> proptest::test_runner::TestCaseResult {
+    use RunCheckpointV1Error as Error;
+    use proptest::{prop_assert_eq, test_runner::TestCaseError};
+
+    let fixture = make_bound_checkpoint_fixture().map_err(TestCaseError::fail)?;
+    let validate = |image: &RunCheckpointV1| {
+        image.validate_against(&fixture.workflow, fixture.artifact_digest, &[])
+    };
+    let mut image = fixture.checkpoint;
+    prop_assert_eq!(validate(&image), Ok(()));
+    image.frame.slots.resize(65_537, None);
+    prop_assert_eq!(validate(&image), Err(Error::FrameDimensionsMismatch));
+    image.frame.slots.truncate(1);
+    image.frame.states.clear();
+    prop_assert_eq!(validate(&image), Err(Error::FrameDimensionsMismatch));
+    image.frame.run_id = RunId::new(999);
+    prop_assert_eq!(validate(&image), Err(Error::RunIdentityMismatch));
+    image.artifact_digest = WorkflowDigest::from_bytes([0; 32]);
+    prop_assert_eq!(validate(&image), Err(Error::ArtifactIdentityMismatch));
+    image.workflow_digest = WorkflowDigest::from_bytes([0; 32]);
+    prop_assert_eq!(validate(&image), Err(Error::WorkflowIdentityMismatch));
+    image.version = 2;
+    prop_assert_eq!(validate(&image), Err(Error::UnsupportedVersion));
+    Ok(())
+}
