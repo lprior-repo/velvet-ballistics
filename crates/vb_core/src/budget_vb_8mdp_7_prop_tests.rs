@@ -7,9 +7,10 @@ use crate::budget::{
     AggregateResourceBudget, AggregateResourceCapacity, AggregateResourceUsage, BoundednessPolicy,
     WholeWorkflowBudget,
 };
-use crate::ids::{StepIdx, WorkflowDigest};
+use crate::ids::{SlotIdx, StepIdx, WorkflowDigest};
 use crate::workflow::{
-    CompiledNode, CompiledNodeKind, CompiledWorkflow, ResourceContract, WorkflowParts, node,
+    CompiledInputConstraint, CompiledInputSlot, CompiledNodeKind, CompiledWorkflow, InputSlotKind,
+    ResourceContract, WorkflowError, WorkflowParts, node,
 };
 
 fn safe_u64() -> impl Strategy<Value = u64> {
@@ -232,16 +233,26 @@ fn budget_zero() -> AggregateResourceBudget {
     }
 }
 
-fn minimal_nop_workflow() -> Option<CompiledWorkflow> {
+fn minimal_nop_workflow() -> Result<CompiledWorkflow, WorkflowError> {
     let digest = WorkflowDigest::from_bytes([0x11; 32]);
-    let nodes: Box<[CompiledNode]> =
-        Box::new([node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]);
+    let finish = StepIdx::new(1);
+    let nodes = Box::new([
+        node(StepIdx::ZERO, CompiledNodeKind::Nop, None, Some(finish)),
+        node(
+            finish,
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
+            None,
+            None,
+        ),
+    ]);
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("minimal_nop"),
         digest,
-        slot_count: 0,
+        slot_count: 1,
         symbols_count: 0,
         nodes,
         expressions: Box::new([]),
@@ -249,10 +260,14 @@ fn minimal_nop_workflow() -> Option<CompiledWorkflow> {
         constants: Box::new([]),
         entry: StepIdx::new(0),
         resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::new([Box::from("nop")]),
-        input_slots: Box::new([]),
+        step_names: Box::new([Box::from("nop"), Box::from("finish")]),
+        input_slots: Box::new([CompiledInputSlot {
+            slot: SlotIdx::ZERO,
+            kind: InputSlotKind::I64,
+            constraint: CompiledInputConstraint::required(),
+        }]),
     };
-    CompiledWorkflow::try_from_parts(parts).ok()
+    CompiledWorkflow::try_from_parts(parts)
 }
 
 proptest! {
@@ -373,12 +388,8 @@ proptest! {
     fn whole_workflow_budget_compute_is_deterministic(
         seed_contract in arb_resource_contract_seed(),
     ) {
-        let workflow = match minimal_nop_workflow() {
-            Some(wf) => wf,
-            None => {
-                return Ok(());
-            }
-        };
+        let workflow = minimal_nop_workflow()
+            .map_err(|err| TestCaseError::fail(format!("invalid Nop fixture: {err:?}")))?;
         let contract = ResourceContract {
             max_steps: seed_contract.max_steps,
             max_slots: seed_contract.max_slots,
@@ -620,16 +631,14 @@ fn budget_from_contract_default_is_constant() {
 }
 
 #[test]
-fn whole_workflow_budget_compute_deterministic() -> Result<(), String> {
-    let workflow = match minimal_nop_workflow() {
-        Some(wf) => wf,
-        None => return Err("the test could not be set up".to_owned()),
-    };
+fn whole_workflow_budget_compute_deterministic() -> Result<(), WorkflowError> {
+    let workflow = minimal_nop_workflow()?;
     let contract = ResourceContract::DEFAULT;
     let parts = workflow.to_parts();
     let r1 = WholeWorkflowBudget::compute(&parts.nodes, workflow.entry(), &contract);
     let r2 = WholeWorkflowBudget::compute(&parts.nodes, workflow.entry(), &contract);
     assert_eq!(r1, r2, "compute must be deterministic");
+    assert_eq!(r1?.max_total_steps, 2);
     Ok(())
 }
 
