@@ -271,3 +271,6 @@ mod retry_recovery;
 #[cfg(test)]
 #[path = "runtime/audit_tests.rs"]
 mod audit_tests;
+
+#[cfg(test)]
+mod checkpoint_cleanup_tests;

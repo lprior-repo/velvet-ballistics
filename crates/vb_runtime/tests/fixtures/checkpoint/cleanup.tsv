@@ -1,0 +1,6 @@
+Off	Drained	CleanupFailed	FALSE	FALSE
+Off	None	Installed	FALSE	FALSE
+Off	Stale	Refused	FALSE	FALSE
+On	Drained	CleanupFailed	TRUE	FALSE
+On	None	Installed	TRUE	FALSE
+On	Stale	Installed	FALSE	TRUE
