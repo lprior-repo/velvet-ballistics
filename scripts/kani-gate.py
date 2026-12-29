@@ -7,8 +7,11 @@ import os
 from pathlib import Path
 import re
 import runpy
+import shlex
+import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "verification/kani/kani-gate.tsv"
@@ -99,6 +102,30 @@ def commands(rows):
         yield args
 
 
+def run_command(args, env):
+    def run(child_env):
+        return subprocess.run(args, env=child_env, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+
+    if args != [
+        "scripts/kani-checked.sh", "--lib", "-p", "vb_core", "--all-features", "--exact",
+        "--harness", "ids::kani_shard_index_bounds::shard_index_u64_max", "--solver", "z3",
+    ]:
+        return run(env)
+
+    # Bit-blasting MAX % symbolic_count times out. CBMC launches z3 by name
+    # without a solver-options flag. Change only its decision procedure, not
+    # the SMT input, covers, timeout, or the solver used by any other proof.
+    solver = shutil.which("z3", path=env["PATH"])
+    if solver is None:
+        sys.exit("z3 is required for the MAX shard-index proof")
+    with tempfile.TemporaryDirectory(prefix="kani-shard-") as directory:
+        launcher = Path(directory) / "z3"
+        executable = shlex.quote(os.path.abspath(solver))
+        launcher.write_text(f'#!/bin/sh\nexec {executable} smt.bv.solver=2 "$@"\n')
+        launcher.chmod(0o700)
+        return run({**env, "PATH": directory + os.pathsep + env["PATH"]})
+
+
 def main(gate):
     try:
         selected = select(MANIFEST.read_bytes(), gate)
@@ -110,7 +137,7 @@ def main(gate):
     if gate == "nightly":
         env.setdefault("KANI_TIMEOUT_SECONDS", "1800")
     for args in commands(selected):
-        result = subprocess.run(args, env=env, cwd=ROOT, stdout=subprocess.PIPE, text=True)
+        result = run_command(args, env)
         print(result.stdout, end="", flush=True)
         result.check_returncode()
         if args[0] == "cargo":
