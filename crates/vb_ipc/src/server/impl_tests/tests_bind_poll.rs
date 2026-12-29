@@ -103,16 +103,16 @@ fn bind_sets_owner_only_socket_permissions() -> Result<(), String> {
     let path = temp_socket_path("bind_perms");
     let _cleanup = CleanupPath(&path);
     let server = IpcServer::bind(&path);
-    assert!(server.is_ok(), "bind to fresh path should succeed");
+    check_condition!(server.is_ok(), "bind to fresh path should succeed");
     let Ok(_server) = server else {
         return Err("the test could not be set up".to_owned());
     };
     let metadata = std::fs::symlink_metadata(&path);
-    assert!(metadata.is_ok(), "socket metadata should be readable");
+    check_condition!(metadata.is_ok(), "socket metadata should be readable");
     let Ok(metadata) = metadata else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         metadata.permissions().mode() & 0o777,
         0o600,
         "bound socket must have owner-only 0600 permissions"
