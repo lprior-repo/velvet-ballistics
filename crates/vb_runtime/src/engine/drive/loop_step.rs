@@ -23,6 +23,8 @@ use first_success_error::{FirstSuccessErrorContext, route_resumed_first_success_
 #[cfg(test)]
 #[path = "loop_step/row_bounds.rs"]
 pub(crate) mod row_bounds;
+#[cfg(all(test, not(kani)))]
+use crate::shard::lifecycle::tests::tick_room_observations;
 #[path = "tick_rows.rs"]
 pub(crate) mod tick_rows;
 use tick_rows::{ROWS_PER_UNIT, may_start_step};

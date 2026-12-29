@@ -168,6 +168,53 @@ mod tests {
     }
 
     #[test]
+    fn helper_output_and_branch_aliases_fail_closed() -> Result<(), String> {
+        let path = "crates/vb_runtime/src/shard/impl_parts/chunk_001/dispatch.rs";
+        let source = std::fs::read_to_string(crate::runner::root().join(path))
+            .map_err(|error| format!("{path}: {error}"))?;
+        checked(&source)??;
+        // A route mismatch alone is not enough: reject the unmodeled syntax
+        // before comparing route names, even when the names are unchanged.
+        for (from, to, reason) in [
+            (
+                "=> IpcDelivery,",
+                "=> { let group = Activation; group },",
+                "unmodeled classification block",
+            ),
+            (
+                "IpcDelivery =>",
+                "alias @ IpcDelivery =>",
+                "altered group forwarding",
+            ),
+            (
+                "IpcCancel { .. } =>",
+                "IpcCancel { .. } | IpcCancel { .. } =>",
+                "empty or duplicate ShardCommand::IpcCancel arm",
+            ),
+            (
+                "self.dispatch_ipc_delivery(cmd)",
+                "self.dispatch_ipc_delivery(cmd).map(|done| !done)",
+                "unmodeled receiver or argument",
+            ),
+            (
+                "match Self::command_group(&cmd)",
+                "match { let _ = Self::command_group(&cmd); Activation }",
+                "unmodeled command forwarding",
+            ),
+        ] {
+            let mutant = source.replacen(from, to, 1);
+            if mutant == source {
+                return Err(format!("stale mutation {from}"));
+            }
+            let actual = checked(&mutant)?;
+            if actual != Err(reason.into()) {
+                return Err(format!("{to}: expected {reason}, got {actual:?}"));
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn both_hops_preserve_routes_and_payloads() -> Result<(), String> {
         let root = crate::runner::root().join("crates/vb_runtime");
         let source =

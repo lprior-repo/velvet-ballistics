@@ -117,13 +117,12 @@ impl Owner {
         self.observe(edge.before)?;
         let result = match input[3] {
             b'C' | b'A' => enqueue(&mut self.runtime, self.ticket, input[3] == b'C').map(|()| true),
-            b'T' => self.runtime.tick_all().map_err(Into::into),
+            b'T' => self.runtime.tick_all(),
             _ => return Err("unknown delivery".into()),
         };
         match (result, edge.result) {
             (Ok(true), "Ok") => {}
-            (Err(error), "NotFound")
-                if error.downcast_ref::<RuntimeError>() == Some(&RuntimeError::RunNotFound) => {}
+            (Err(RuntimeError::RunNotFound), "NotFound") => {}
             (actual, _) => return Err(format!("{edge:?}: unexpected result {actual:?}").into()),
         }
         let trace = self.runtime.drain_trace();

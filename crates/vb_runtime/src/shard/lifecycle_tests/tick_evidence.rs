@@ -46,7 +46,7 @@ fn check_room(shard: &Shard, evidence: &mut EvidenceCollector, room: usize) -> C
     }
     let budget = shard.cap_tick_rows(evidence, 3)?;
     let fixture = include_str!("../../../tests/fixtures/tick_row_budget.txt");
-    let mut count = 0;
+    let mut count = 0_usize;
     for row in fixture.lines() {
         if row
             .split('|')
@@ -56,31 +56,53 @@ fn check_room(shard: &Shard, evidence: &mut EvidenceCollector, room: usize) -> C
             == room
         {
             replay(row, evidence.tick_row_limit(), budget)?;
-            count += 1;
+            count = count.strict_add(1);
         }
     }
     check_condition!(count > 0, "no TLC rows for room={room}");
     Ok(count)
 }
 
-#[test]
-fn tick_row_replays_tlc_rows() -> Check<()> {
+fn visit_rooms(mut visit: impl FnMut(&Shard, &mut EvidenceCollector, usize) -> Check) -> Check {
     let dir = tempfile::tempdir()?;
     let db = Arc::new(FjallJournal::open(dir.path(), None)?);
     let shard = queued(&db, MAX_ROOM)?;
     let mut evidence = EvidenceCollector::with_capacity(CAP);
-    let mut count = 0;
     for room in (0..=MAX_ROOM).rev() {
-        count += check_room(&shard, &mut evidence, room)?;
+        visit(&shard, &mut evidence, room)?;
         if room > 0 {
             let event = RuntimeJournalEvent::WaitResolved {
                 run: RunId::new(1),
                 step: StepIdx::ZERO,
             };
-            let seq = EventSeq::new(u64::try_from(MAX_ROOM - room)?);
+            let seq = EventSeq::new(u64::try_from(MAX_ROOM.strict_sub(room))?);
             shard.journal.append_sequenced(event, seq)?;
         }
     }
+    Ok(())
+}
+
+/// Observe the collector cap and returned unit budget for each real queue room.
+/// Work = 3 in TickRowBudget.cfg, so the request cannot mask the room limit.
+pub(crate) fn tick_room_observations() -> Check<Vec<(usize, usize)>> {
+    let mut observations = Vec::new();
+    visit_rooms(|shard, evidence, room| {
+        check_assert_eq!(shard.journal.batch_room()?, Some(room));
+        let units = shard.cap_tick_rows(evidence, 3)?;
+        observations.push((evidence.tick_row_limit(), usize::try_from(units)?));
+        Ok(())
+    })?;
+    observations.reverse();
+    Ok(observations)
+}
+
+#[test]
+fn tick_row_replays_tlc_rows() -> Check<()> {
+    let mut count = 0_usize;
+    visit_rooms(|shard, evidence, room| {
+        count = count.strict_add(check_room(shard, evidence, room)?);
+        Ok(())
+    })?;
     check_assert_eq!(
         count,
         include_str!("../../../tests/fixtures/tick_row_budget.txt")
