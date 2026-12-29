@@ -9,6 +9,15 @@
 #[macro_use]
 mod test_assertions;
 
+#[cfg(kani)]
+pub use recovery::hydrate::snapshot_checks;
+#[cfg(kani)]
+#[path = "verification/kani/wire_decisions.rs"]
+mod wire_decisions;
+#[cfg(kani)]
+#[path = "verification/kani/frame_decisions.rs"]
+mod frame_decisions;
+
 mod owned_writer;
 pub use owned_writer::{
     MAX_OWNED_WRITERS, OwnedWriterError, OwnedWriterLease, OwnedWriterQuarantine,

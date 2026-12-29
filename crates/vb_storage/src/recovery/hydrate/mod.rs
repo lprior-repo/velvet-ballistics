@@ -5,6 +5,9 @@ mod classify;
 mod envelope;
 mod from_events;
 mod preconditions;
+#[cfg(kani)]
+#[path = "../../verification/kani/snapshot_checks.rs"]
+pub mod snapshot_checks;
 mod tail_kernel;
 mod validate;
 
