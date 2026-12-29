@@ -179,6 +179,11 @@ fn check_shape<const NODE: u16, const ENTRY: u16, const SLOTS: u16>(workflow: Wo
         }
     };
 
+    kani::assert(
+        (run.step_count(), run.pc().get(), run.slot_count())
+            == (workflow.node_count, workflow.entry_raw, workflow.slot_count),
+        "constructed frame preserves the generated step count, entry and slot count",
+    );
     verify_budget_and_frame(
         &run,
         shape.first_step,
