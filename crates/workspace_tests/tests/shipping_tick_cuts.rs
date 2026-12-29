@@ -126,13 +126,13 @@ impl Process {
             .map(|input| (input.slot, SlotValue::I64(19)))
             .collect();
         let grants = CapabilitySet::empty();
-        Ok(if inputs.is_empty() {
+        if inputs.is_empty() {
             self.runtime.submit_direct_with_grants_and_contracts(
                 RUN,
                 workflow.clone(),
                 grants,
                 contracts,
-            )?
+            )?;
         } else {
             self.runtime
                 .submit_direct_with_inputs_grants_and_contracts(
@@ -141,8 +141,9 @@ impl Process {
                     inputs,
                     grants,
                     contracts,
-                )?
-        })
+                )?;
+        }
+        Ok(())
     }
 
     fn events(&self) -> TestResult<Vec<E>> {
@@ -158,7 +159,7 @@ impl Process {
 
     fn ended(&self) -> bool {
         let counters = self.runtime.counters_snapshot();
-        counters.runs_completed + counters.runs_failed > 0
+        counters.runs_completed > 0 || counters.runs_failed > 0
     }
 
     /// Everything the engine carries for the run, as text.

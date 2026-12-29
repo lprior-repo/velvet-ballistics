@@ -268,8 +268,13 @@ fn a_composite_failure_without_its_step_is_refused_by_owned_replay() -> TestResu
         attempt: 1,
     };
     ensure!(
-        vb_storage::recovery::replay_owned_for_each(&[accepted.clone()], &workflow, &[], None)?
-            .is_some(),
+        vb_storage::recovery::replay_owned_for_each(
+            std::slice::from_ref(&accepted),
+            &workflow,
+            &[],
+            None,
+        )?
+        .is_some(),
         "an unused composite handler must not block owned replay"
     )?;
     ensure!(
