@@ -684,10 +684,16 @@ fn const_value_to_slot_value_null_preserves_equality() {
 fn finite_f64_display_matches_inner() -> Result<(), String> {
     let val = FiniteF64::new(314.0 / 100.0).map_err(|e| e.to_string())?;
     let display = format!("{val}");
-    check_condition!(
-        display.contains("3.14"),
-        "display must contain the value, got: {display}"
-    );
+    check_assert_eq!(display, "3.14");
+    Ok(())
+}
+
+#[test]
+fn slot_value_f64_display_matches_inner() -> Result<(), String> {
+    for (scalar, expected) in [(3.25, "3.25"), (-0.0, "-0")] {
+        let finite = FiniteF64::new(scalar).map_err(|e| e.to_string())?;
+        check_assert_eq!(format!("{}", SlotValue::F64(finite)), expected);
+    }
     Ok(())
 }
 
