@@ -1,5 +1,5 @@
 use super::super::*;
-use crate::recovery::RuntimeRecoveryProduct;
+use crate::recovery::{ResumableRecoveryParts, RuntimeRecoveryProduct};
 use crate::runtime::RecoveredSeedProductContext;
 
 pub(super) struct RecoveredResumableComponents {
@@ -18,6 +18,9 @@ struct RecoveredAccounting {
 }
 
 struct ResumableAuthority {
+    run: vb_core::RunId,
+    boundary: crate::recovery::RecoveredRunBoundary,
+    run_attempt: std::num::NonZeroU16,
     summary: vb_storage::recovery::RecoveryRuntimeSummary,
     artifact_digest: vb_core::WorkflowDigest,
     workflow_digest: vb_core::WorkflowDigest,
@@ -140,28 +143,34 @@ pub(super) fn resumable_parts(
     components: RecoveredResumableComponents,
 ) -> RuntimeResult<crate::recovery::ResumableRecoveryParts> {
     let payload = resumable_payload(&context, retained_inputs, components.frame.step_count())?;
-    Ok(crate::recovery::ResumableRecoveryParts {
-        run: context.run,
-        summary: payload.authority.summary,
-        frame: components.frame,
-        artifact_digest: payload.authority.artifact_digest,
-        workflow_digest: payload.authority.workflow_digest,
-        next_seq: payload.authority.next_seq,
-        collect_states: components.collect_states,
-        boundary: context.boundary,
-        retry_checkpoint: None,
-        open_gates: components.open_gates,
-        bound_open_gates: components.bound_open_gates,
-        admission: payload.authority.admission,
-        run_started_millis: payload.authority.run_started_millis,
-        run_attempt: context.run_attempt,
-        recovered_action_attempts: Some(payload.accounting.action_attempts),
-        recovered_journal_bytes_written: Some(payload.accounting.journal_bytes_written),
-        recovered_issued: payload.accounting.issued,
-        recovered_tenant: payload.accounting.tenant,
-        recovered_fencing_token: Some(payload.accounting.fencing_token),
-        restored_store: payload.restored_store,
-    })
+    Ok(payload.into_parts(components))
+}
+
+impl ResumablePayload {
+    fn into_parts(self, components: RecoveredResumableComponents) -> ResumableRecoveryParts {
+        ResumableRecoveryParts {
+            run: self.authority.run,
+            summary: self.authority.summary,
+            frame: components.frame,
+            artifact_digest: self.authority.artifact_digest,
+            workflow_digest: self.authority.workflow_digest,
+            next_seq: self.authority.next_seq,
+            collect_states: components.collect_states,
+            boundary: self.authority.boundary,
+            retry_checkpoint: None,
+            open_gates: components.open_gates,
+            bound_open_gates: components.bound_open_gates,
+            admission: self.authority.admission,
+            run_started_millis: self.authority.run_started_millis,
+            run_attempt: self.authority.run_attempt,
+            recovered_action_attempts: Some(self.accounting.action_attempts),
+            recovered_journal_bytes_written: Some(self.accounting.journal_bytes_written),
+            recovered_issued: self.accounting.issued,
+            recovered_tenant: self.accounting.tenant,
+            recovered_fencing_token: Some(self.accounting.fencing_token),
+            restored_store: self.restored_store,
+        }
+    }
 }
 
 fn resumable_payload(
@@ -178,6 +187,9 @@ fn resumable_payload(
 
 fn resumable_authority(context: &RecoveredSeedProductContext) -> ResumableAuthority {
     ResumableAuthority {
+        run: context.run,
+        boundary: context.boundary,
+        run_attempt: context.run_attempt,
         summary: context.seed.summary(),
         artifact_digest: context.prefix.admission.artifact_digest(),
         workflow_digest: context.prefix.workflow_digest,
