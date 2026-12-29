@@ -1,4 +1,5 @@
 use super::support::*;
+use proptest::test_runner::{TestCaseError, TestCaseResult};
 
 #[test]
 fn discover_boundaries_returns_workspace_not_discoverable_when_crates_surface_missing() {
@@ -181,26 +182,25 @@ fn discover_boundaries_extracts_marker_from_file_content_not_filename() {
 }
 
 #[test]
-fn discovery_report_skips_binary_file_and_continues_to_valid_rust_file() {
-    let dir = create_workspace_with_surfaces().expect("workspace surfaces");
+fn discovery_report_skips_binary_file_and_continues_to_valid_rust_file() -> TestCaseResult {
+    let dir = create_workspace_with_surfaces()?;
     let binary = dir.path().join("crates/a-binary.bin");
     let valid = dir.path().join("crates/z-valid.rs");
-    std::fs::write(&binary, [0xff, 0xfe, 0x00]).expect("binary file");
+    std::fs::write(&binary, [0xff, 0xfe, 0x00])?;
     write_file(
         dir.path(),
         "crates/z-valid.rs",
         "// ipc-frame-boundary\nfn valid_rust() {}\n",
-    )
-    .expect("valid Rust file");
+    )?;
 
     let report = discover_boundaries_with_report(WorkspaceRoot::new(dir.path().to_path_buf()))
-        .expect("discovery report");
+        .map_err(|error| TestCaseError::fail(format!("discovery report: {error:?}")))?;
 
-    assert_eq!(
+    proptest::prop_assert_eq!(
         report.skipped_invalid_utf8,
         vec![PathBuf::from("crates/a-binary.bin")]
     );
-    assert_eq!(
+    proptest::prop_assert_eq!(
         candidate_pairs(report.candidates),
         vec![
             (
@@ -213,7 +213,8 @@ fn discovery_report_skips_binary_file_and_continues_to_valid_rust_file() {
             ),
         ]
     );
-    assert!(valid.exists());
+    proptest::prop_assert!(valid.exists());
+    Ok(())
 }
 
 #[test]
