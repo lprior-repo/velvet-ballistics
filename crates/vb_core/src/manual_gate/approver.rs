@@ -25,9 +25,9 @@ impl ApproverRole {
 
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        super::gate_identity::text(
-            self.name.trim().is_empty(),
+        super::gate_identity::canonical(
             self.name.len(),
+            self.name.trim().len(),
             MAX_APPROVER_TEXT_LEN,
         )
     }
@@ -56,9 +56,9 @@ impl ApproverId {
 
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        super::gate_identity::text(
-            self.value.trim().is_empty(),
+        super::gate_identity::canonical(
             self.value.len(),
+            self.value.trim().len(),
             MAX_APPROVER_TEXT_LEN,
         )
     }

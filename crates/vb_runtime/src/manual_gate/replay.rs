@@ -1,7 +1,6 @@
 use super::bound_open::check_recorded_separation;
 use super::errors::GateError;
 use super::receipt::verify_receipt;
-use super::recovery_authorization::authorize_recovered;
 use crate::shard::types::OpenGate;
 use indexmap::IndexMap;
 use vb_core::ids::RunId;
@@ -173,7 +172,7 @@ fn authorize_recovered_decision(
     record: &GateOutcomeRecord,
 ) -> Result<(), GateError> {
     let decision = record.decision.ok_or(GateError::InvalidRecord)?;
-    authorize_recovered(
+    super::recovery_authorization::authorize_recovered(
         decision,
         AuthorizationInput {
             kind: AuthorizationKind::RoleOnly,
@@ -216,6 +215,23 @@ fn authorize_recovered_decision(
     })
 }
 
+fn authorize_record(existing: &OpenGate, record: &GateOutcomeRecord) -> Result<(), GateError> {
+    if record.outcome == GateOutcome::Escalated {
+        // A timeout has no human decision. Bind it to this opening and its clock.
+        if !record.matches_gate(&existing.gate) || record.opened_at_ms != existing.opened_at_ms {
+            return Err(GateError::RecordGateMismatch);
+        }
+        super::bound_open::check_escalation_window(
+            &existing.gate,
+            existing.opened_at_ms,
+            record.decided_at_ms,
+        )?;
+    } else {
+        authorize_recovered_decision(&existing.gate, &existing.requester, record)?;
+    }
+    Ok(())
+}
+
 fn apply_recovery_decision(
     open: &mut IndexMap<vb_core::manual_gate::GateId, OpenGate>,
     record: &GateOutcomeRecord,
@@ -230,7 +246,7 @@ fn apply_recovery_decision(
             record.outcome,
             record.approver.as_ref(),
         )?;
-        authorize_recovered_decision(&existing.gate, &existing.requester, record)?;
+        authorize_record(existing, record)?;
         if let Some(receipt) = &record.receipt
             && !verify_receipt(receipt, &existing.gate)?
         {
