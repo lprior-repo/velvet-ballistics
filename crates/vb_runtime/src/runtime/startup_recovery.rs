@@ -1,3 +1,6 @@
+#[path = "checkpoint_startup.rs"]
+mod checkpoint_startup;
+pub use checkpoint_startup::{CheckpointRejection, CheckpointReport, CheckpointStartup};
 use vb_core::RuntimePolicy;
 
 /// Whose durability policy a stored run is recovered under.
@@ -30,10 +33,42 @@ impl Runtime {
     /// error can only concern this run. A refused run leaves nothing behind in
     /// the engine. The run keeps the durability policy it was admitted under.
     pub fn recover_stored_run(&mut self, run: RunId) -> RuntimeResult<()> {
+        self.recover_stored_run_with_checkpoint(
+            run,
+            CheckpointStartup::Off,
+            &mut CheckpointReport::default(),
+        )
+    }
+
+    pub fn recover_stored_run_with_checkpoint(
+        &mut self,
+        run: RunId,
+        mode: CheckpointStartup,
+        report: &mut CheckpointReport,
+    ) -> RuntimeResult<()> {
+        *report = CheckpointReport::default();
         if self.shard_for(run)?.knows_run(run) {
             return Err(RuntimeError::RunAlreadyExists);
         }
-        let product = self.recover_product_under(run, PolicyAuthority::Admission)?;
+        let product = self.recover_stored_product_with_checkpoint(run, mode, report)?;
+        let result = self.install_stored_product(run, product);
+        if result.is_err()
+            && matches!(mode, CheckpointStartup::On { .. })
+            && report.selected.is_some()
+        {
+            report.rejected.push(CheckpointRejection::Install);
+            report.selected = None;
+            let full = self.recover_product_under(run, PolicyAuthority::Admission)?;
+            return self.install_stored_product(run, full);
+        }
+        result
+    }
+
+    fn install_stored_product(
+        &mut self,
+        run: RunId,
+        product: crate::recovery::RuntimeRecoveryProduct,
+    ) -> RuntimeResult<()> {
         let crate::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
             return Err(Self::rejected_recovery_product_error(product));
         };
