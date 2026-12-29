@@ -3,7 +3,7 @@ use super::parse_step_fields::{
     parse_action_idx, parse_slot_idx, parse_step_idx, parse_step_idx_sequence, parse_u16_field,
     parse_u32_field, parse_value_fields, step_field,
 };
-use super::parse_values::{parse_expression, parse_slot_expr, parse_value};
+use super::parse_values::{parse_expression, parse_value};
 use super::types::{AstExpression, AstValue, StepKindAst, StepPrimitiveAst};
 use crate::CompileError;
 use saphyr::Yaml;
@@ -31,7 +31,7 @@ pub(super) fn parse_step_kind(
         "repeat" => parse_repeat(body, index).map(|kind| (StepPrimitiveAst::Repeat, kind)),
         "wait" => parse_wait(body, index).map(|kind| (StepPrimitiveAst::Wait, kind)),
         "ask" => parse_ask(body, index).map(|kind| (StepPrimitiveAst::Ask, kind)),
-        "finish" => parse_finish(body, index).map(|kind| (StepPrimitiveAst::Finish, kind)),
+        "finish" => parse_finish(body).map(|kind| (StepPrimitiveAst::Finish, kind)),
         _ => Err(CompileError::UnknownStepField {
             step: index,
             field: field.into(),
@@ -167,21 +167,22 @@ fn parse_ask(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError>
     })
 }
 
-fn parse_finish(body: &Yaml<'_>, index: usize) -> Result<StepKindAst, CompileError> {
+fn parse_finish(body: &Yaml<'_>) -> Result<StepKindAst, CompileError> {
     let result = match body.as_mapping_get("result") {
         Some(node) => node,
         None => body,
     };
     Ok(StepKindAst::Finish {
-        result: parse_finish_expression(result, index)?,
+        result: parse_finish_expression(result)?,
     })
 }
 
-fn parse_finish_expression(node: &Yaml<'_>, index: usize) -> Result<AstExpression, CompileError> {
-    if let Some(value) = node.as_integer() {
-        if finish_integer_is_slot(value, index) {
-            return parse_slot_expr(value);
-        }
+fn parse_finish_expression(node: &Yaml<'_>) -> Result<AstExpression, CompileError> {
+    // Source numbers are literals regardless of the position of this finish.
+    if let Some(value) = node
+        .as_integer()
+        .or_else(|| node.as_str()?.parse::<i64>().ok())
+    {
         return Ok(AstExpression::Literal(AstValue::I64(value)));
     }
     parse_expression(node)
@@ -195,12 +196,5 @@ fn optional_slot(
     match body.as_mapping_get(field) {
         Some(node) => parse_slot_idx(node, step, field).map(Some),
         None => Ok(None),
-    }
-}
-
-fn finish_integer_is_slot(value: i64, index: usize) -> bool {
-    match usize::try_from(value) {
-        Ok(slot) => slot <= index,
-        Err(_) => false,
     }
 }

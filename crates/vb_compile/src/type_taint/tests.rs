@@ -604,23 +604,37 @@ steps:
     ensure_pair(source, ensure_slot_index_out_of_range)
 }
 
-#[test]
-fn compile_and_parse_ast_reject_missing_finish_slot() -> Result<(), String> {
-    let source = br#"version: velvet-ballistics/v1
-name: finish_case
-when:
-  manual: {}
-steps:
-  - id: done
-    finish:
-      result: 0
-"#;
+// First verify source semantics, then exercise legacy explicit slots on the same AST.
+fn with_finish_slot(source: &[u8], slot: u16) -> Result<WorkflowAst, String> {
+    let mut ast = parse_workflow(source)?;
+    let Some(StepKindAst::Finish { result }) = ast.steps.last_mut().map(|step| &mut step.kind)
+    else {
+        return Err("missing final finish".to_owned());
+    };
+    ensure_expression(
+        result.clone(),
+        AstExpression::Literal(AstValue::I64(i64::from(slot))),
+        "source number was not a literal",
+    )?;
+    *result = AstExpression::Slot(SlotIdx::new(slot));
+    Ok(ast)
+}
 
-    ensure_pair(source, ensure_unknown_finish_slot)
+fn missing_slot_error(source: &[u8], slot: u16) -> Result<CompileError, String> {
+    let ast = with_finish_slot(source, slot)?;
+    validate_workflow_ast(&ast)
+        .err()
+        .and_then(|errors| errors.0.into_iter().next())
+        .ok_or_else(|| "expected an explicit slot error".to_owned())
 }
 
 #[test]
-fn parse_ast_rejects_finish_slot_index_out_of_range_exactly() -> Result<(), String> {
+fn validator_rejects_missing_explicit_finish_slot() -> Result<(), String> {
+    ensure_unknown_finish_slot(missing_slot_error(&finish_literal_source("0"), 0)?)
+}
+
+#[test]
+fn parse_ast_retains_large_finish_integer_even_at_matching_step_index() -> Result<(), String> {
     let source = large_finish_slot_source();
     let compiler = YamlCompiler::new(YamlLimits {
         max_source_bytes: 4_000_000,
@@ -631,13 +645,16 @@ fn parse_ast_rejects_finish_slot_index_out_of_range_exactly() -> Result<(), Stri
         max_scalar_bytes: 65_536,
     });
 
-    match compiler.parse_ast(&source) {
-        Ok(ast) => Err(format!("parse_ast unexpectedly succeeded: {ast:?}")),
-        Err(errors) => match errors.0.into_iter().next() {
-            Some(error) => ensure_slot_index_out_of_range(error),
-            None => Err("parse_ast returned empty CompileErrors".to_owned()),
-        },
-    }
+    let ast = compiler.parse_ast(&source).map_err(|e| format!("{e}"))?;
+    ensure(
+        matches!(
+            ast.steps.last().map(|step| &step.kind),
+            Some(StepKindAst::Finish {
+                result: AstExpression::Literal(AstValue::I64(65536))
+            })
+        ),
+        "large finish integer changed",
+    )
 }
 
 #[test]
@@ -664,7 +681,7 @@ steps:
 }
 
 #[test]
-fn compile_and_parse_ast_accept_secret_slot_finish_result_exactly() -> Result<(), String> {
+fn validator_accepts_secret_slot_finish_result_exactly() -> Result<(), String> {
     let source = br#"version: velvet-ballistics/v1
 name: taint_case
 when:
@@ -680,13 +697,15 @@ steps:
       result: 0
 "#;
 
-    parse_ast_valid(source)
+    validate_workflow_ast(&with_finish_slot(source, 0)?).map_err(|e| format!("{e}"))
 }
 
 #[test]
-fn compile_and_parse_ast_accept_nested_secret_slot_finish_results() -> Result<(), String> {
-    parse_ast_valid(nested_secret_list_finish_source())?;
-    parse_ast_valid(nested_secret_object_finish_source())
+fn validator_accepts_nested_secret_slot_finish_results() -> Result<(), String> {
+    validate_workflow_ast(&with_finish_slot(nested_secret_list_finish_source(), 0)?)
+        .map_err(|e| format!("{e}"))?;
+    validate_workflow_ast(&with_finish_slot(nested_secret_object_finish_source(), 0)?)
+        .map_err(|e| format!("{e}"))
 }
 
 #[test]
@@ -746,8 +765,8 @@ steps:
 }
 
 #[test]
-fn compile_and_parse_ast_reject_uninitialized_forward_finish_slot() -> Result<(), String> {
-    ensure_pair(forward_finish_slot_source(), ensure_forward_finish_slot)
+fn validator_rejects_explicit_forward_finish_slot() -> Result<(), String> {
+    ensure_forward_finish_slot(missing_slot_error(forward_finish_slot_source(), 1)?)
 }
 
 #[test]
@@ -780,10 +799,17 @@ fn compile_accepts_canonical_set_finish_integer_strings() -> Result<(), String> 
 }
 
 #[test]
-fn finish_result_zero_keeps_current_slot_zero_semantics() -> Result<(), String> {
-    let zero_source = finish_literal_source("0");
-
-    ensure_pair(&zero_source, ensure_unknown_finish_slot)
+fn numeric_finish_is_literal_even_when_a_slot_index_would_fit() -> Result<(), String> {
+    for number in [0, 1, -1, 65536, i64::MIN, i64::MAX] {
+        for token in [number.to_string(), format!("\"{number}\"")] {
+            ensure_supported_scalar_finish_ast(
+                &token,
+                AstValue::I64(number),
+                "numeric finish mismatch",
+            )?;
+        }
+    }
+    Ok(())
 }
 
 #[test]
