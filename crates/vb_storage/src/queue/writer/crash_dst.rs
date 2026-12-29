@@ -6,6 +6,7 @@ use std::{cell::Cell, process::Command};
 use vb_core::{ActionId, RunId, StepIdx};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
+mod projections;
 mod torn_tail;
 const CHILD: &str = "queue::writer::crash_dst::child_flush";
 const BEFORE: i32 = 86;
@@ -267,7 +268,7 @@ fn durable_prefix_recovers_at_every_boundary() -> TestResult {
                 .map_err(|err| format!("limit={limit} {first:?}: {err}"))?;
         }
     }
-    Ok(())
+    projections::reopen()
 }
 
 #[test]
