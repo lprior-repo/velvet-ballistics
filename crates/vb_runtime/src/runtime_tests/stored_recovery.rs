@@ -468,3 +468,28 @@ fn an_image_with_a_wrong_part_never_panics() -> Check {
     assert!(read_wrong > 100, "only {read_wrong} wrong images were read");
     Ok(())
 }
+
+#[test]
+fn full_pause_product_names_the_exact_source_store_without_test_normalization() -> Check {
+    install_deterministic_time_source_for_test(DeterministicTimeSource::new(1_000));
+    let story = story(find("wait")?)?;
+    let (cut, image) = last_image(&story)?;
+    let rows = &story.rows[..cut];
+    let runtime = &story.world.runtime;
+    let full = story.at(|| {
+        runtime.recover_product_from(RUN, rows.to_vec(), story.world.db.clone(), PolicyAuthority::Runtime)
+    })?;
+    let digest = RunImage::rows_digest(rows)?;
+    let resumed = story.at(|| runtime.recover_product_from_image(RUN, image, rows, digest, &[]))?;
+    assert_eq!(full, resumed);
+    let RuntimeRecoveryProduct::Resumable(product) = full else {
+        return Err("wait pause did not resume".into());
+    };
+    let plan = &story.known.recovered.workflow;
+    let mut expected = vb_core::ValueStore::with_max_slots(plan.resource_contract().max_slots);
+    if let Some(metadata) = plan.source_metadata() {
+        vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut expected)?;
+    }
+    assert_eq!(product.into_recover_command().restored_store, Some(expected.checkpoint_v1()));
+    Ok(())
+}
