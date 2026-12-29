@@ -6,10 +6,7 @@ use crate::recovery::RecoveryResult;
 use crate::recovery::hydrate_support::verify_action_ticket_event;
 use vb_core::action::ActionTicket;
 use vb_core::replay::{ReplayAction, SuspensionKind};
-use vb_core::{
-    CompiledNodeKind as K, CompiledWorkflow, Deadline, RunFrame, SlotIdx, SlotValue, StepIdx,
-    StepState, WorkflowDigest,
-};
+use vb_core::{CompiledNodeKind as K, Deadline, SlotIdx, StepIdx, StepState, WorkflowDigest};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct ScheduledAction {
@@ -21,7 +18,9 @@ pub(super) struct ScheduledAction {
 
 #[path = "action_retry.rs"]
 mod action_retry;
+mod failure_route;
 pub(super) use action_retry::OpenFailure;
+use failure_route::route_action_failure;
 
 impl Driver<'_> {
     pub(super) fn pending_boundary(&self) -> bool {
@@ -292,27 +291,4 @@ impl Driver<'_> {
         self.answered = true;
         Ok(())
     }
-}
-
-fn route_action_failure(
-    plan: &CompiledWorkflow,
-    frame: &mut RunFrame,
-    failed: StepIdx,
-) -> RecoveryResult<()> {
-    let node = plan
-        .node(failed)
-        .ok_or_else(|| invalid(failed, "failed action node missing"))?;
-    let Some(handler) = node.routing.error.handler() else {
-        return Ok(());
-    };
-    if let Some(slot) = plan.resolved_error_slot(node) {
-        frame
-            .write_slot(slot, SlotValue::I64(i64::from(failed.get())))
-            .map_err(|error| invalid(failed, error.to_string()))?;
-    }
-    vb_core::engine::abandon_together_scopes(plan, frame, failed, handler)
-        .map_err(|error| invalid(failed, error.to_string()))?;
-    frame
-        .set_pc(handler)
-        .map_err(|error| invalid(failed, error.to_string()))
 }
