@@ -197,26 +197,9 @@ impl RuntimeError {
 
     #[must_use]
     pub fn symbolic_code(&self) -> SymbolicCode {
-        match self.legacy_unregistered_symbolic_code() {
-            Some(code) => code,
-            None => self.registered_symbolic_code(),
-        }
-    }
-
-    fn legacy_unregistered_symbolic_code(&self) -> Option<SymbolicCode> {
         match self {
-            Self::StorageJournalAppend { .. } | Self::Core { .. } => {
-                Some(Self::storage_append_symbolic_code())
-            }
-            Self::RollbackFailed { primary, .. } => Some(primary.symbolic_code()),
-            _ => None,
-        }
-    }
-
-    fn storage_append_symbolic_code() -> SymbolicCode {
-        match SymbolicCode::from_static("STORAGE_JOURNAL_APPEND") {
-            Some(code) => code,
-            None => SymbolicCode::INTERNAL_INVARIANT,
+            Self::RollbackFailed { primary, .. } => primary.symbolic_code(),
+            _ => self.registered_symbolic_code(),
         }
     }
 
