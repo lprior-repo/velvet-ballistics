@@ -293,11 +293,18 @@ pub fn handle_answer_ask(payload: &[u8], runtime: &mut Runtime) -> IpcResponse {
     let Some(ticket) = pending.filter(|ticket| ticket.boundary_seq().get() == boundary_seq) else {
         return IpcResponse::BadRequest;
     };
+    let answer_taint = taint.unwrap_or(Taint::Clean);
+    if runtime
+        .validate_slot_value(run_id, value, answer_taint)
+        .is_err()
+    {
+        return IpcResponse::BadRequest;
+    }
     let answer = AskAnswer {
         answer_slot: ticket.answer_slot(),
         ticket,
         value,
-        taint: taint.unwrap_or(Taint::Clean),
+        taint: answer_taint,
         encoded_len,
     };
 
@@ -332,6 +339,12 @@ pub fn handle_complete_action(payload: &[u8], runtime: &mut Runtime) -> IpcRespo
         Ok(d) => d,
         Err(response) => return response,
     };
+    if runtime
+        .validate_slot_value(ticket.run, decoded_output.value, decoded_output.taint)
+        .is_err()
+    {
+        return IpcResponse::BadRequest;
+    }
     let Some(output_len) = postcard::serialize_with_flavor(
         &decoded_output.value,
         postcard::ser_flavors::Size::default(),
