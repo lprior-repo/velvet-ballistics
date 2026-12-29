@@ -131,12 +131,12 @@ impl Shard {
         state: &RunState,
         sequence: Option<vb_storage::EventSeq>,
     ) {
-        if crate::shard::awaiting_kernel::record_timer_ask_boundary(
-            sequence.map(vb_storage::EventSeq::get),
-        ) {
-            if let Some(boundary_seq) = sequence {
-                self.record_pending_ask_authority(run, state.frame.pc(), boundary_seq);
-            }
+        if let Some(boundary_seq) = sequence.filter(|_| {
+            crate::shard::awaiting_kernel::record_timer_ask_boundary(
+                sequence.map(vb_storage::EventSeq::get),
+            )
+        }) {
+            self.record_pending_ask_authority(run, state.frame.pc(), boundary_seq);
         }
     }
 

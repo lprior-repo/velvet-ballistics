@@ -145,6 +145,23 @@ kernel_mutant() {
     postcondition_mutant "$module" "$body" "$3" "$4" "$1: $5"
 }
 
+postcondition_mutant verification/verus/awaiting_kernel.rs "$shard/awaiting_kernel.rs" \
+    '    !fenced' '    fenced' 'awaiting_unfenced: fenced input accepted'
+postcondition_mutant verification/verus/awaiting_kernel.rs "$shard/awaiting_kernel.rs" \
+    'deadline: register_timer,' 'deadline: !register_timer,' 'awaiting_schedule: timer deadline inverted'
+postcondition_mutant verification/verus/awaiting_kernel.rs "$shard/awaiting_kernel.rs" \
+    '    sequence.is_some()' '    sequence.is_none()' 'awaiting_boundary: present boundary omitted'
+postcondition_mutant verification/verus/handle_missing_budget_kernel.rs "$shard/handle_missing_budget_kernel.rs" \
+    '    !has_capacity' '    has_capacity' 'missing_budget: configured capacity accepted'
+postcondition_mutant verification/verus/open_gate_for_kernel.rs "$shard/open_gate_for_kernel.rs" \
+    '        Some(id) => Some(id),' '        Some(_id) => bound,' 'open_gate: legacy gate ignored'
+postcondition_mutant verification/verus/resume_helpers_kernels.rs "$shard/has_live_suspension_kernel.rs" \
+    '    timer_armed || ask_armed' '    timer_armed && ask_armed' 'live_suspension: single suspension ignored'
+postcondition_mutant verification/verus/resume_helpers_kernels.rs "$shard/validate_run_exists_kernel.rs" \
+    '    run_present' '    !run_present' 'validate_run: present run rejected'
+postcondition_mutant verification/verus/recovery_store.rs "$shard/lifecycle/recovery_store_kernel.rs" \
+    $'    if !has_checkpoint {\n        RestoreDecision::NoCheckpoint' $'    if has_checkpoint {\n        RestoreDecision::NoCheckpoint' 'recovery_restore: missing checkpoint restored'
+
 # One wrong production body for each proof with a kernel of its own.
 kernel_mutant encoding_policy vb_http/src/transport/encoding_policy.rs 'token[7] == upper[7]' 'token[7] == upper[6]' 'bad final coding byte accepted'
 kernel_mutant projection_policy vb_http/src/projection_policy.rs '    value >= 0' '    value > 0' 'drop zero workflow count'
