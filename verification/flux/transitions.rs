@@ -20,6 +20,9 @@ mod tick_rows;
 mod timer_table;
 
 #[cfg(test)]
+mod boundary_cases;
+
+#[cfg(test)]
 mod tests {
     use super::{boundary_range, depth, history_room, pending_authority, tick_rows, timer_table};
 
