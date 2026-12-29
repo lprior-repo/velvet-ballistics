@@ -117,10 +117,10 @@ pub(crate) fn cmd_bench_run(workflow: &std::path::Path, output: OutputFormat) ->
             output,
         );
     } else {
-        outln!("compile: {}us", compile_elapsed.as_micros());
-        outln!("execute: {}us", run_elapsed.as_micros());
-        outln!("total:   {}us", total_us);
-        outln!(
+        outln_or_return!("compile: {}us", compile_elapsed.as_micros());
+        outln_or_return!("execute: {}us", run_elapsed.as_micros());
+        outln_or_return!("total:   {}us", total_us);
+        outln_or_return!(
             "runtime: submitted={} completed={} failed={} steps={}",
             counters.runs_submitted,
             counters.runs_completed,
