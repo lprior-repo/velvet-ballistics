@@ -154,3 +154,73 @@ fn terminal_checkpoint_batch_replays_tlc_cuts() -> Case {
     }
     Ok(())
 }
+
+#[test]
+fn peer_terminal_cleanup_cannot_escape_a_refused_batch() -> Case {
+    let dir = tempfile::tempdir()?;
+    let open = || FjallJournal::open(dir.path(), None);
+    let db = open()?;
+    seed(&db)?;
+    let peer_prefix = [
+        Event::RunAccepted {
+            run: PEER,
+            seq: EventSeq::ZERO,
+            workflow: WorkflowDigest::from_bytes([2; 32]),
+        },
+        Event::StepStarted {
+            run: PEER,
+            seq: EventSeq::new(1),
+            step: StepIdx::ZERO,
+            attempt: 1,
+        },
+    ];
+    db.append_strict_batch(&peer_prefix)?;
+    db.put_checkpoint(PEER, EventSeq::ZERO, b"peer-first")?;
+    let peer_images = [
+        (EventSeq::ZERO, b"peer-first".to_vec()),
+        (EventSeq::new(1), b"peer".to_vec()),
+    ];
+    let peer_finish = Event::RunFinished {
+        run: PEER,
+        seq: EventSeq::new(2),
+        attempt: 1,
+        result: SlotIdx::ZERO,
+    };
+    let unchanged = |db: &FjallJournal| -> Case {
+        if db.checkpoints(PEER)? != peer_images || db.events_for_run_full(PEER)? != peer_prefix {
+            return Err("peer terminal or checkpoint deletion escaped its batch".into());
+        }
+        Ok(())
+    };
+    drop(db);
+    let db = open()?;
+    unchanged(&db)?;
+    let mut batch = JournalWriteBatch::new(&db).strict();
+    batch.append_event(&peer_finish)?;
+    unchanged(&db)?;
+    // A duplicate belonging to RUN poisons the independent peer's terminal write.
+    resolve(batch, "Reject")?;
+    unchanged(&db)?;
+    drop(db);
+    let db = open()?;
+    unchanged(&db)?;
+    if !retained(&db)? || db.events_for_run_full(RUN)? != prefix() {
+        return Err("refusal changed the original run".into());
+    }
+    // The same terminal must still be admissible and delete only its own images.
+    let mut retry = JournalWriteBatch::new(&db).strict();
+    retry.append_event(&peer_finish)?;
+    retry.commit()?;
+    drop(db);
+    let db = open()?;
+    let mut expected = peer_prefix.to_vec();
+    expected.push(peer_finish);
+    if !db.checkpoints(PEER)?.is_empty()
+        || db.events_for_run_full(PEER)? != expected
+        || !retained(&db)?
+        || db.events_for_run_full(RUN)? != prefix()
+    {
+        return Err("peer retry did not commit exactly its own terminal cleanup".into());
+    }
+    Ok(())
+}
