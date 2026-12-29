@@ -56,7 +56,7 @@ pub enum ExprError {
     IntegerOverflow,
     #[error("invalid reference: {reference}")]
     InvalidReference { reference: String },
-    #[error("expression too long: {len} tokens, max {max}")]
+    #[error("expression too long: length {len}, max {max}")]
     ExpressionTooLong { len: usize, max: usize },
     #[error("unterminated string")]
     UnterminatedString,
@@ -175,5 +175,20 @@ mod core_error_conversion_tests {
         };
         let expr_err: ExprError = core_err.into();
         assert!(matches!(expr_err, ExprError::UnexpectedEof));
+    }
+}
+
+#[cfg(test)]
+mod expression_length_diagnostic_tests {
+    use super::ExprError;
+
+    #[test]
+    fn expression_length_diagnostic_does_not_label_bytes_as_tokens() {
+        for (len, max) in [(4097, 4096), (257, 256)] {
+            assert_eq!(
+                ExprError::ExpressionTooLong { len, max }.to_string(),
+                format!("expression too long: length {len}, max {max}")
+            );
+        }
     }
 }
