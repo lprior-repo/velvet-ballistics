@@ -357,7 +357,7 @@ fn trim_events_for_run_requires_durable_snapshot() -> Result<(), String> {
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
     let run = vb_core::ids::RunId::new(300);
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted {
                 run,
@@ -373,7 +373,7 @@ fn trim_events_for_run_requires_durable_snapshot() -> Result<(), String> {
         retain_last_n_terminal: 0,
     };
     let result = journal.trim_events_for_run(run, policy);
-    assert!(
+    check_condition!(
         matches!(result, Err(vb_storage::TrimError::NoDurableSnapshot { .. })),
         "expected NoDurableSnapshot, got {result:?}"
     );
@@ -473,7 +473,7 @@ fn persist_strict_commits_to_fjall() -> Result<(), String> {
     let Some((_dir, journal)) = require_ok(temp_journal(), "temp journal opens") else {
         return Err("the test could not be set up".to_owned());
     };
-    assert_eq!(
+    check_assert_eq!(
         journal.persist_strict().map_err(|error| error.to_string()),
         Ok(())
     );
@@ -538,7 +538,7 @@ fn verify_digests_detects_compiled_ir_mismatch() -> Result<(), String> {
     let wrong_ir = vb_core::ids::WorkflowDigest::from_bytes([42; 32]);
 
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted { run, workflow },
             vb_storage::EventSeq::new(0),
@@ -553,7 +553,7 @@ fn verify_digests_detects_compiled_ir_mismatch() -> Result<(), String> {
             workflow, ir_digest, wrong_ir,
         ),
     );
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_storage::recovery::RecoveryError::CompiledIrDigestMismatch { .. })
@@ -573,7 +573,7 @@ fn check_workflow_source_digest_detects_mismatch() -> Result<(), String> {
     let wrong_digest = vb_core::ids::WorkflowDigest::from_bytes([44; 32]);
 
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted { run, workflow },
             vb_storage::EventSeq::new(0),
@@ -582,7 +582,7 @@ fn check_workflow_source_digest_detects_mismatch() -> Result<(), String> {
     );
 
     let result = vb_storage::recovery::check_workflow_source_digest(&journal, run, wrong_digest);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_storage::recovery::RecoveryError::WorkflowSourceDigestMismatch { .. })
@@ -693,7 +693,7 @@ fn queued_journal_rejects_writes_when_queue_is_full() -> Result<(), String> {
     let adapter = super::QueuedStorageRuntimeJournal::journaled(journal.clone(), queue);
     let run = vb_core::ids::RunId::new(600);
 
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunCancelled {
                 run,
@@ -713,7 +713,7 @@ fn queued_journal_rejects_writes_when_queue_is_full() -> Result<(), String> {
         Err(crate::RuntimeError::StorageJournalAppend { source })
             if matches!(source.as_ref(), vb_storage::JournalError::QueueFull)
     );
-    assert!(is_queue_full, "expected QueueFull, got {result:?}");
+    check_condition!(is_queue_full, "expected QueueFull, got {result:?}");
     Ok(())
 }
 
@@ -883,7 +883,7 @@ fn recover_runtime_summary_rejects_unknown_run() -> Result<(), String> {
     };
     let run = vb_core::ids::RunId::new(701);
     let result = vb_storage::recovery::recover_runtime_summary(&journal, run);
-    assert!(
+    check_condition!(
         matches!(
             result,
             Err(vb_storage::recovery::RecoveryError::NoRecoveryData { .. })
@@ -943,7 +943,7 @@ fn check_workflow_source_digest_passes_when_digests_match() -> Result<(), String
     let workflow = vb_core::ids::WorkflowDigest::from_bytes([73; 32]);
 
     let adapter = super::StorageRuntimeJournal::journaled(journal.clone());
-    assert_eq!(
+    check_assert_eq!(
         adapter.append_sequenced(
             super::RuntimeJournalEvent::RunSubmitted { run, workflow },
             vb_storage::EventSeq::new(0),
@@ -952,7 +952,7 @@ fn check_workflow_source_digest_passes_when_digests_match() -> Result<(), String
     );
 
     let result = vb_storage::recovery::check_workflow_source_digest(&journal, run, workflow);
-    assert_eq!(
+    check_assert_eq!(
         result.map_err(|error| error.to_string()),
         Ok(()),
         "matching digests must pass verification"

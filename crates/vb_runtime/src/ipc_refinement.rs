@@ -138,12 +138,12 @@ mod tests {
 
         let refined = queue_capacity_refinement(&queue);
 
-        assert!(
+        check_condition!(
             refined.is_refined(),
             "empty queue should satisfy capacity facts"
         );
-        assert_eq!(refined.len, 0);
-        assert_eq!(refined.remaining_capacity, 2);
+        check_assert_eq!(refined.len, 0);
+        check_assert_eq!(refined.remaining_capacity, 2);
         Ok(())
     }
 
