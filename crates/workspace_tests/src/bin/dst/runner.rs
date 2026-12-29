@@ -272,7 +272,9 @@ fn replay_controls_require_all_four_exact_passes() -> Result<(), String> {
     check_replay_controls(&log)?;
     for name in names {
         let substitute = log.replace(name, &format!("other::{name}"));
-        assert!(check_replay_controls(&substitute).is_err(), "{name}");
+        if check_replay_controls(&substitute).is_ok() {
+            return Err(format!("accepted a lookalike replay control for {name}"));
+        }
     }
     Ok(())
 }
