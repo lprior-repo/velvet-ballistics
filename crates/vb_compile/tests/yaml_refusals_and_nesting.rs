@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "common/checks.rs"]
+mod checks;
+
 use vb_compile::{CompileError, compile_workflow};
 
 const HEADER: &str = "version: velvet-ballistics/v1\nname: refusals\nwhen: {manual: {}}\n";
@@ -11,14 +15,14 @@ fn for_each_with_handler(at_once: u32) -> String {
 }
 
 #[test]
-fn guard_on_the_last_step_is_refused_at_compile_time() {
+fn guard_on_the_last_step_is_refused_at_compile_time() -> Result<(), Box<dyn std::error::Error>> {
     let source = format!(
         "{HEADER}steps:\n  - id: seed\n    set: {{output: answer, value: '42'}}\n  - id: done\n    if: 'false'\n    finish: {{result: answer}}\n"
     );
     let Err(errors) = compile_workflow(source.as_bytes()) else {
-        panic!("a guard on the last step must be refused");
+        return Err("a guard on the last step must be refused".into());
     };
-    assert!(
+    check_condition!(
         matches!(
             errors.0.first(),
             Some(CompileError::StepFieldShape { field: "if", .. })
@@ -26,17 +30,18 @@ fn guard_on_the_last_step_is_refused_at_compile_time() {
         "wrong refusal: {:?}",
         errors.0
     );
+    Ok(())
 }
 
 #[test]
-fn finish_nested_beside_a_top_level_result_is_refused() {
+fn finish_nested_beside_a_top_level_result_is_refused() -> Result<(), Box<dyn std::error::Error>> {
     let source = format!(
         "{HEADER}steps:\n  - id: seed\n    set: {{output: answer, value: '42'}}\n  - id: loop\n    repeat:\n      max_attempts: 1\n      steps:\n        - id: early\n          if: 'true'\n          finish: {{result: answer}}\nresult:\n  ok: true\n"
     );
     let Err(errors) = compile_workflow(source.as_bytes()) else {
-        panic!("a nested finish beside a top-level result must be refused");
+        return Err("a nested finish beside a top-level result must be refused".into());
     };
-    assert!(
+    check_condition!(
         matches!(
             errors.0.first(),
             Some(CompileError::StepFieldShape {
@@ -47,6 +52,7 @@ fn finish_nested_beside_a_top_level_result_is_refused() {
         "wrong refusal: {:?}",
         errors.0
     );
+    Ok(())
 }
 
 #[test]
@@ -61,12 +67,13 @@ fn for_each_error_handler_is_allowed_at_every_at_once() {
 }
 
 #[test]
-fn at_once_above_the_fanout_limit_is_refused_not_lowered() {
+fn at_once_above_the_fanout_limit_is_refused_not_lowered() -> Result<(), Box<dyn std::error::Error>>
+{
     let source = for_each_with_handler(1000);
     let Err(errors) = compile_workflow(source.as_bytes()) else {
-        panic!("at_once 1000 must be refused, not lowered to the fanout limit");
+        return Err("at_once 1000 must be refused, not lowered to the fanout limit".into());
     };
-    assert!(
+    check_condition!(
         matches!(
             errors.0.first(),
             Some(CompileError::StepFieldShape {
@@ -77,4 +84,5 @@ fn at_once_above_the_fanout_limit_is_refused_not_lowered() {
         "wrong refusal: {:?}",
         errors.0
     );
+    Ok(())
 }
