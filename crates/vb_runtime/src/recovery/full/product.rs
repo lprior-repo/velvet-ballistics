@@ -138,6 +138,25 @@ pub struct ResumableRecoveryProduct {
 }
 
 impl ResumableRecoveryProduct {
+    /// Full scalar replay can leave the source store implicit until shard
+    /// installation. Name that exact store here, after classification, so the
+    /// product itself agrees with replay from a pause. Never replace replayed
+    /// or retained values, and never give retry state a second store.
+    pub(crate) fn materialize_source_store(
+        &mut self,
+        workflow: &vb_core::CompiledWorkflow,
+    ) -> crate::RuntimeResult<()> {
+        if self.restored_store.is_some() || self.retry_checkpoint.is_some() {
+            return Ok(());
+        }
+        let mut store = vb_core::ValueStore::with_max_slots(workflow.resource_contract().max_slots);
+        if let Some(metadata) = workflow.source_metadata() {
+            vb_core::workflow::source_metadata::seed_source_symbols(metadata, &mut store)?;
+        }
+        self.restored_store = Some(store.checkpoint_v1());
+        Ok(())
+    }
+
     #[must_use]
     pub(crate) fn new(parts: ResumableRecoveryParts) -> Self {
         Self {
