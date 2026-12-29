@@ -61,6 +61,10 @@ include!("types/timers.rs");
 
 include!("types/tests.rs");
 
+#[cfg(test)]
+#[path = "types/terminal_membership_tests.rs"]
+mod terminal_membership_tests;
+
 include!("types/format_snapshot_tests.rs");
 
 #[cfg(test)]
