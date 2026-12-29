@@ -267,7 +267,13 @@ impl Runtime {
         let (evidence, boundary) =
             Self::recovered_boundary(evidence, &rows, &recovered.workflow)?;
         self.validate_registered_recovery(&recovered.artifact, boundary)?;
-        Self::product_from_recovered_seed(run, prefix, rows, evidence, boundary, retained_inputs)
+        let mut product = Self::product_from_recovered_seed(
+            run, prefix, rows, evidence, boundary, retained_inputs,
+        )?;
+        if let crate::recovery::RuntimeRecoveryProduct::Resumable(resumable) = &mut product {
+            resumable.materialize_source_store(&recovered.workflow)?;
+        }
+        Ok(product)
     }
 
     /// The summary cannot follow an operator retry or an immediate retry before
