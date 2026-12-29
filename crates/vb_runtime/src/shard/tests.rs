@@ -42,4 +42,5 @@ mod submission_parity;
 #[cfg(test)]
 mod tick_admission;
 
+#[cfg(test)]
 mod native_boundary_queue;
