@@ -1,14 +1,16 @@
 ---- MODULE IpcHeader ----
 EXTENDS Naturals, Sequences, TLC
 
-Tags == {1,2,3,4,5,6,7,8,9,10,11,18,19,65535}
+Tags == {1,2,3,4,5,6,7,8,9,10,11,18,19,20,21,22,65535}
 Command(t) == CASE t = 1 -> "SubmitRun" [] t = 2 -> "SubmitRunInline"
                 [] t = 3 -> "CancelRun" [] t = 4 -> "InspectRun"
                 [] t = 5 -> "ListEvents" [] t = 6 -> "AnswerAsk"
                 [] t = 7 -> "CompleteAction" [] t = 8 -> "FailAction"
                 [] t = 9 -> "DrainTrace" [] t = 10 -> "Health"
                 [] t = 11 -> "Shutdown" [] t = 18 -> "SubmitBoundGateDecision"
-                [] t = 19 -> "InspectPendingAsk" [] OTHER -> "UnknownCommand"
+                [] t = 19 -> "InspectPendingAsk" [] t = 20 -> "ListSetAside"
+                [] t = 21 -> "CommandOutcome" [] t = 22 -> "ListEventsWithStats"
+                [] OTHER -> "UnknownCommand"
 Mask(t) == CASE t \in {1,2,5} -> 255 [] t = 4 -> 3 [] t = 9 -> 7 [] OTHER -> 0
 Inputs == {<<t, 0, f>> : t \in Tags, f \in {0,1,3,4,7,8,255,256,65535}}
           \cup {<<4, defects, f>> : defects \in 1..15, f \in {3,4,65535}}

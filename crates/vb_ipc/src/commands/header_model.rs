@@ -68,6 +68,6 @@ fn header_model_replays_tlc_precedence() -> Result<(), Box<dyn std::error::Error
             assert_eq!(header.encode()?, bytes, "{row}");
         }
     }
-    assert_eq!(seen.len(), 14 * 9 + 15 * 3);
+    assert_eq!(seen.len(), 17 * 9 + 15 * 3);
     Ok(())
 }
