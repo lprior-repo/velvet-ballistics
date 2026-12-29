@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 
+#[path = "completed_continuation/recovery_completed_tail.rs"]
+mod recovery_completed_tail;
+
 use vb_core::StepIdx;
 use vb_core::workflow::{CompiledNodeKind, CompiledWorkflow};
 use vb_storage::JournalEvent;
@@ -41,34 +44,23 @@ pub(super) fn completed_tail_step(
     events: &[JournalEvent],
     workflow: &CompiledWorkflow,
 ) -> Option<StepIdx> {
-    let kind = |step: StepIdx| workflow.node(step).map(|node| &node.kind);
-    match events.iter().rev().find(|event| !keeps_position(event))? {
-        JournalEvent::StepSucceeded { step, .. }
-            if matches!(kind(*step), Some(CompiledNodeKind::Ask { .. })) =>
-        {
-            Some(*step)
+    use recovery_completed_tail::{Completion, Target};
+    let (row, step) = match events.iter().rev().find(|event| !keeps_position(event))? {
+        JournalEvent::StepSucceeded { step, .. } => (Completion::Succeeded, *step),
+        JournalEvent::WaitResolvedEvent { step, .. } => (Completion::Resolved, *step),
+        JournalEvent::ActionCompletedEnvelope { ticket, .. } => (Completion::Envelope, ticket.step),
+        _ => return None,
+    };
+    let target = match &workflow.node(step)?.kind {
+        CompiledNodeKind::Ask { .. } => Target::Ask,
+        CompiledNodeKind::WaitUntil { .. } => Target::WaitUntil,
+        CompiledNodeKind::WaitEvent { timeout_slot, .. } => {
+            Target::WaitEvent(matches!(timeout_slot, vb_core::Deadline::Slot(_)))
         }
-        JournalEvent::WaitResolvedEvent { step, .. }
-            if matches!(
-                kind(*step),
-                Some(
-                    CompiledNodeKind::WaitUntil { .. }
-                        | CompiledNodeKind::WaitEvent {
-                            timeout_slot: vb_core::Deadline::Slot(_),
-                            ..
-                        }
-                )
-            ) =>
-        {
-            Some(*step)
-        }
-        JournalEvent::ActionCompletedEnvelope { ticket, .. }
-            if matches!(kind(ticket.step), Some(CompiledNodeKind::Do { .. })) =>
-        {
-            Some(ticket.step)
-        }
-        _ => None,
-    }
+        CompiledNodeKind::Do { .. } => Target::Do,
+        _ => Target::Other,
+    };
+    recovery_completed_tail::select(row, target, step)
 }
 
 #[cfg(test)]
