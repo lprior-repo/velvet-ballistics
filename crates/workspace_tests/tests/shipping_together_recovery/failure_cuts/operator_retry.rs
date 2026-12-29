@@ -25,7 +25,7 @@ const IMMEDIATE: &str =
 
 fn step(id: &str, indent: usize, body: &str) -> String {
     let pad = " ".repeat(indent);
-    let inner = " ".repeat(indent + 2);
+    let inner = format!("{pad}  ");
     let body = body.replace('@', &inner);
     let body = body.strip_prefix(&inner).unwrap_or(&body);
     format!("{pad}- id: {id}\n{pad}  {body}")
@@ -166,7 +166,10 @@ impl Drive<'_> {
             let ticked = runtime.tick_all();
             if ticked.is_err() && matches!(self.crash, Crash::AfterWrites(_)) {
                 self.crash = Crash::Never;
-                self.crashes += 1;
+                self.crashes = self
+                    .crashes
+                    .checked_add(1)
+                    .ok_or("crashes count overflow")?;
                 drop(runtime);
                 drop(journal);
                 (journal, runtime) = self.case.open()?;
@@ -213,7 +216,10 @@ impl Drive<'_> {
     }
 
     fn open_for_retry(&mut self) -> TestResult<(Arc<FjallJournal>, Runtime)> {
-        self.retries += 1;
+        self.retries = self
+            .retries
+            .checked_add(1)
+            .ok_or("retries count overflow")?;
         if self.retries > self.doomed.len() {
             return Err("the run failed without a doomed invocation".into());
         }
@@ -261,7 +267,10 @@ impl Drive<'_> {
         {
             return Err("reopened run holds another ticket".into());
         }
-        self.crashes += 1;
+        self.crashes = self
+            .crashes
+            .checked_add(1)
+            .ok_or("crashes count overflow")?;
         Ok((journal, runtime))
     }
 
@@ -269,7 +278,10 @@ impl Drive<'_> {
         if let Some(ticket) = pending(self.case, runtime) {
             let ordinal = self.settled;
             if self.settle_action(runtime, ticket, ordinal)? {
-                self.settled += 1;
+                self.settled = self
+                    .settled
+                    .checked_add(1)
+                    .ok_or("settled count overflow")?;
             }
         } else if let Some(ticket) = runtime.current_pending_ask_ticket(RUN) {
             runtime.answer_ask(AskAnswer::new(
@@ -441,7 +453,7 @@ fn check(
     least: usize,
 ) -> TestResult {
     let mut failures = Vec::new();
-    let mut checked = 0;
+    let mut checked = 0usize;
     for (name, source) in plans {
         let expected = match drive(name, source, doomed, Crash::Never) {
             Ok(expected) if expected.retries == doomed.len() => expected,
@@ -452,7 +464,7 @@ fn check(
                 continue;
             }
         };
-        let mut crashed = 0;
+        let mut crashed = false;
         for crash in crashes.clone() {
             match drive(name, source, doomed, crash) {
                 Ok(cold) if cold.history != expected.history => failures.push(format!(
@@ -461,14 +473,16 @@ fn check(
                 )),
                 // The run is shorter than this write limit.
                 Ok(cold) if cold.crashes == 0 => break,
-                Ok(_) => crashed += 1,
+                Ok(_) => crashed = true,
                 Err(error) => {
-                    crashed += 1;
+                    crashed = true;
                     failures.push(format!("{name} {crash:?}: {error}"));
                 }
             }
         }
-        checked += usize::from(crashed > 0);
+        if crashed {
+            checked = checked.checked_add(1).ok_or("plan count overflow")?;
+        }
     }
     if checked < least {
         failures.push(format!("only {checked} plans were retried"));
