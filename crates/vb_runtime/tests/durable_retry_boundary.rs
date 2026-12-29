@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
 
+#[macro_use]
+#[path = "../../vb_storage/src/test_assertions.rs"]
+mod test_assertions;
+
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -263,26 +267,21 @@ fn auto_recovery_restores_zero_delay_retry_ticket_after_step_restart()
     live.tick_all()?;
 
     let events = journal.events_for_run(run)?;
-    let retry_rows = events
+    let ticket = events
         .windows(3)
-        .find(|rows| {
-            matches!(
-                rows,
-                [
-                    JournalEvent::ActionFailedEvent { attempt: 1, .. },
-                    JournalEvent::StepStarted { attempt: 1, .. },
-                    JournalEvent::ActionScheduledTicket { ticket, .. },
-                ] if ticket.attempt == 2
-            )
+        .find_map(|rows| match rows {
+            [
+                JournalEvent::ActionFailedEvent { attempt: 1, .. },
+                JournalEvent::StepStarted { attempt: 1, .. },
+                JournalEvent::ActionScheduledTicket { ticket, .. },
+            ] if ticket.attempt == 2 => Some(*ticket),
+            _ => None,
         })
         .ok_or_else(|| {
             proptest::test_runner::TestCaseError::fail(format!(
                 "missing ActionFailed -> StepStarted -> attempt 2 ticket: {events:?}"
             ))
         })?;
-    let JournalEvent::ActionScheduledTicket { ticket, .. } = retry_rows[2] else {
-        unreachable!();
-    };
 
     drop(live);
     drop(journal);
