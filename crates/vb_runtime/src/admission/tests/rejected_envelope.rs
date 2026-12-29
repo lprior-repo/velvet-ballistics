@@ -154,6 +154,33 @@ fn check_exit(
 }
 
 #[test]
+fn store_mismatch_and_invalid_evidence_preserve_the_refusal()
+-> proptest::test_runner::TestCaseResult {
+    // The store can report an inner envelope mismatch. Do not substitute the
+    // outer lookup key for either field or silently reverse their roles.
+    let inner = WorkflowDigest::from_bytes([0x11; 32]);
+    let other = WorkflowDigest::from_bytes([0x22; 32]);
+    for (requested, found) in [(REQUEST, other), (inner, other), (other, inner)] {
+        let expected = AdmissionError::ArtifactDigestMismatch { requested, found };
+        proptest::prop_assert_ne!(
+            &expected,
+            &AdmissionError::ArtifactDigestMismatch {
+                requested: found,
+                found: requested,
+            }
+        );
+        check_refusal(
+            ArtifactEnvelopeError::ArtifactDigestMismatch { requested, found },
+            expected,
+        )?;
+    }
+    check_refusal(
+        ArtifactEnvelopeError::ArtifactEvidenceInvalid,
+        AdmissionError::ArtifactInvalidProofFlag { flag: "evidence" },
+    )
+}
+
+#[test]
 fn store_refusals_stop_before_verification() -> proptest::test_runner::TestCaseResult {
     use ArtifactEnvelopeError as E;
     check_refusal(
