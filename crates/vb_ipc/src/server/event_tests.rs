@@ -222,8 +222,9 @@ fn an_accepted_cancel_is_queryable_before_and_after_delivery() -> Check {
 fn set_aside_total_is_not_the_waiting_queue_length() -> Check {
     let mut daemon = Daemon::new()?;
     daemon.0.set_aside_run(RunId::new(20), "policy".into());
-    daemon.0.set_aside_run(RunId::new(10), "capacity".into());
-    daemon.0.set_waiting_count(1);
+    daemon
+        .0
+        .register_waiting_run(RunId::new(10), "capacity".into())?;
     let header = IpcFrameHeader::new(IpcCommand::ListSetAside, 0, 8, 3);
     let reply = dispatch_command(&header, &[16, 0, 1], &mut daemon.0);
     assert_eq!(
