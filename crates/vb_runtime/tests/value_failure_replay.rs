@@ -3,7 +3,7 @@
 use vb_core::ConstValue;
 use vb_core::capability::CapabilitySet;
 use vb_core::ids::{ConstIdx, ExprIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
-use vb_core::limits::MAX_VALUE_STORE_BYTES;
+use vb_core::limits::MAX_VALUE_STORE_BYTES as CAP;
 use vb_core::value_store::{list_bytes, text_bytes};
 use vb_core::workflow::{
     CompiledNodeKind as K, CompiledWorkflow, ExprOp, ExprProgram, ResourceContract, WorkflowParts,
@@ -11,6 +11,7 @@ use vb_core::workflow::{
 };
 use vb_runtime::RuntimeError;
 use vb_runtime::shard::{Shard, ShardCommand, ShardConfig};
+use vb_runtime::trace::TraceEvent;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -109,8 +110,6 @@ fn submit(shard: &mut Shard, run: u64, workflow: CompiledWorkflow) -> Result<boo
     shard.tick()
 }
 
-use vb_runtime::trace::TraceEvent;
-const CAP: u64 = MAX_VALUE_STORE_BYTES;
 fn resume(shard: &mut Shard, run: RunId) -> TestResult {
     let entry = shard.timer_entry(run).ok_or("missing timer")?;
     std::thread::sleep(
@@ -127,15 +126,12 @@ fn resume(shard: &mut Shard, run: RunId) -> TestResult {
     assert!(shard.tick()?);
     Ok(())
 }
-fn replay(pool: u64, before: u64, asked: u64, outcome: &str, after: u64) -> TestResult {
-    let mut shard = shard()?;
-    shard.set_value_bytes_limit(2 * CAP)?;
-    let run = RunId::new(1);
-    if pool == 6 {
-        submit(&mut shard, 2, copying()?)?;
-    }
-    submit(&mut shard, 1, copying()?)?;
-    assert_eq!(shard.value_bytes_reserved(), (pool * (CAP / 3), 2 * CAP));
+
+// The pool uses fixed thirds of CAP. For the store, scale the free space
+// so the actual two-item Append costs exactly `asked` local units.
+fn pad_store(shard: &mut Shard, run: RunId, before: u64, asked: u64) -> TestResult<u64> {
+    assert!(matches!(asked, 1 | 2));
+    assert_eq!(list_bytes(2) % asked, 0);
     let store = &mut shard.run_state_get_mut(run).ok_or("missing run")?.store;
     let target = CAP - (3 - before) * (list_bytes(2) / asked);
     store.insert_blob(vec![0; usize::try_from(CAP / 3)?])?;
@@ -146,15 +142,29 @@ fn replay(pool: u64, before: u64, asked: u64, outcome: &str, after: u64) -> Test
         )?
     ])?;
     assert_eq!(store.used_bytes(), target);
+    Ok(target)
+}
+
+fn replay(pool: u64, before: u64, asked: u64, outcome: &str, after: u64) -> TestResult {
+    let mut shard = shard()?;
+    shard.set_value_bytes_limit(2 * CAP)?;
+    let run = RunId::new(1);
+    if pool == 6 {
+        submit(&mut shard, 2, copying()?)?;
+    }
+    submit(&mut shard, 1, copying()?)?;
+    assert_eq!(shard.value_bytes_reserved(), (pool * (CAP / 3), 2 * CAP));
+    let target = pad_store(&mut shard, run, before, asked)?;
     resume(&mut shard, run)?;
     let failed = shard
         .trace_ring()
         .snapshot_for_run(run, 100)
         .contains(&TraceEvent::RunFailed { run });
-    assert_eq!(failed, outcome == "Refused");
+    assert_eq!(outcome, if failed { "Refused" } else { "Stored" });
     assert_eq!(shard.value_bytes_reserved(), (after * (CAP / 3), 2 * CAP));
     if failed {
-        submit(&mut shard, 3, copying()?)?;
+        assert!(submit(&mut shard, 3, copying()?)?);
+        assert_eq!(shard.value_bytes_reserved(), (pool * (CAP / 3), 2 * CAP));
     } else {
         assert_eq!(
             shard
@@ -171,7 +181,9 @@ fn replay(pool: u64, before: u64, asked: u64, outcome: &str, after: u64) -> Test
 #[test]
 fn value_failure_replays_tlc_pool_edges() -> TestResult {
     let rows = include_str!("fixtures/value_failure.txt");
+    let mut unique = std::collections::BTreeSet::new();
     for row in rows.lines() {
+        assert!(unique.insert(row));
         let fields: Vec<_> = row.split('|').collect();
         let [pool, before, asked, outcome, after] = fields.as_slice() else {
             return Err(row.into());
