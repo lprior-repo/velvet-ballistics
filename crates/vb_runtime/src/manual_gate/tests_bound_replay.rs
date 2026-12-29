@@ -359,3 +359,38 @@ fn bound_recovery_rechecks_high_risk_facts_outside_receipt() -> proptest::test_r
     }
     Ok(())
 }
+
+#[test]
+fn bound_recovery_rejects_same_person_even_with_fresh_digest()
+-> proptest::test_runner::TestCaseResult {
+    let mut gate = bound_gate()?;
+    gate.gate.separation_of_duties = SeparationOfDuties::Disabled;
+    let submitted = input(GateDecision::Approve)?;
+    let mut record = evaluate_bound_decision(
+        &gate,
+        0,
+        1,
+        &person("bob")?,
+        OperatorTrust::InProcessCaller,
+        &submitted,
+    )?;
+    let requester = person("alice ")?;
+    record.record.requester = requester.clone();
+    let receipt = record
+        .bound_receipt
+        .as_mut()
+        .ok_or_else(|| proptest::test_runner::TestCaseError::fail("missing receipt"))?;
+    receipt.requester = requester.clone();
+    receipt.digest = compute_bound_receipt_digest(receipt)?;
+    proptest::prop_assert!(record.is_structurally_valid());
+    let events = [
+        bound_gate_opened_event(gate.clone(), 0, requester, vb_storage::EventSeq::new(1)),
+        bound_gate_decision_event(gate.gate.run, vb_storage::EventSeq::new(2), record),
+    ];
+    let result = reconstruct_bound_open_gates(&events);
+    proptest::prop_assert_eq!(
+        result,
+        Err(GateError::ReplaySeparationViolation { gate: 7 })
+    );
+    Ok(())
+}
