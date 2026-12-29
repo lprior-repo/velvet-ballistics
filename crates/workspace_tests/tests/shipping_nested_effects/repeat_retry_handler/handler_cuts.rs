@@ -3,7 +3,7 @@
 use super::super::case::{SOURCE, replace_event, truncate_events_after};
 use super::{
     OTHER_RUN, OwnedCase, RETRY_ONLY_SOURCE, RUN, TestResult, action_step, pending_action,
-    retry_timer, wait_for_retry,
+    retry_timer, wait_for_retry, action_output, output_for,
 };
 use vb_core::{
     ActionTicket, CompiledNodeKind, SlotValue, StepIdx,
@@ -494,9 +494,34 @@ fn cold_handler_recovery_refuses_forged_ticket_history_after_abandon_and_foreign
         let third = pending_action(&mut runtime, &journal, &case, step, 128)?;
         ensure!(third.seq > retry.seq)?;
         let events = journal.events_for_run_full(case.run)?;
+        try_assert_eq!(expected("owned", &case, retry, &events)?, true)?;
+        let owned_handler = case
+            .workflow
+            .node(step)
+            .and_then(|node| node.routing.error.handler())
+            .ok_or("handler missing")?;
+        try_assert_eq!(
+            events
+                .iter()
+                .filter(|event| matches!(event, JournalEvent::StepSucceeded { step, .. } if *step == owned_handler))
+                .count(),
+            1
+        )?;
         drop(runtime);
         drop(journal);
         let (event, reason) = cut(&events, &case, retry, name)?;
+        let handler = case
+            .workflow
+            .node(step)
+            .and_then(|node| node.routing.error.handler())
+            .ok_or("handler missing")?;
+        try_assert_eq!(
+            events
+                .iter()
+                .filter(|event| matches!(event, JournalEvent::StepSucceeded { step, .. } if *step == handler))
+                .count(),
+            1
+        )?;
         replace_event(&case, &event)?;
         let mut durable = events;
         let replaced = durable
@@ -512,6 +537,13 @@ fn cold_handler_recovery_refuses_forged_ticket_history_after_abandon_and_foreign
             )?;
             try_assert_eq!(ticket_count(&durable), 3)?;
             let result = runtime.recover_product(case.run);
+            try_assert_eq!(
+                durable
+                    .iter()
+                    .filter(|event| matches!(event, JournalEvent::StepSucceeded { step: succeeded, .. } if *succeeded == handler))
+                    .count(),
+                1
+            )?;
             try_assert_eq!(result.as_ref().is_ok_and(|p| p.is_resumable()), false)?;
             let Err(RuntimeError::Recovery { error }) = result else {
                 return Err(format!("{name}: unexpected product: {result:?}").into());
