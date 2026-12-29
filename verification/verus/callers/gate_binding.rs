@@ -42,6 +42,19 @@ impl Shard {
 #[path = "crates/vb_runtime/src/runtime/registered_executor/gate_approval.rs"]
 mod gate_approval {
 
+fn verified_policy_digest(
+    pin: vb_core::policy::PinnedAdmissionPolicy,
+) -> Result<GateDigest, RegisteredExecutionError> {
+    match pin {
+        vb_core::policy::PinnedAdmissionPolicy::Artifact(digest) => {
+            Ok(GateDigest::from_bytes(digest.as_bytes()))
+        }
+        vb_core::policy::PinnedAdmissionPolicy::Unverified => {
+            Err(ExecutorError::Unauthorized.into())
+        }
+    }
+}
+
 fn verify_live_binding(
     events: &[JournalEvent],
     approval: &BoundApprovalReceipt,
@@ -49,14 +62,7 @@ fn verify_live_binding(
     ticket: ActionTicket,
 ) -> Result<(), RegisteredExecutionError> {
     let (input, policy) = admission_binding(events, ticket.run)?;
-    let expected_policy = match context.admission_pin {
-        vb_core::policy::PinnedAdmissionPolicy::Artifact(digest) => {
-            GateDigest::from_bytes(digest.as_bytes())
-        }
-        vb_core::policy::PinnedAdmissionPolicy::Unverified => {
-            return Err(ExecutorError::Unauthorized.into());
-        }
-    };
+    let expected_policy = verified_policy_digest(context.admission_pin)?;
     let expected = GateBinding {
         artifact_digest: GateDigest::from_bytes(context.artifact.digest.as_bytes()),
         policy_digest: expected_policy,
