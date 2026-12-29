@@ -1,4 +1,4 @@
-measured	95809486a5ae6f70a58b060d05dc8433c1772126
+measured	3e1dd9c49e2d10a4806e072348f0cbf94c15e807
 batch::model_tests::write_batch_replays_every_tlc_path	vb_storage/batch/commit.rs::JournalWriteBatch < 'j >::commit
 batch::model_tests::write_batch_replays_every_tlc_path	vb_storage/batch/putters.rs::JournalWriteBatch < 'j >::put_blob
 batch::model_tests::write_batch_replays_every_tlc_path	vb_storage/batch/putters/index.rs::JournalWriteBatch < 'j >::delete_action_index
@@ -7,9 +7,13 @@ codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u16
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u32
 codec::decode_model::journal_decode_replays_tlc_fault_pairs	vb_storage/binary.rs::write_u64
+collect_checkpoint_replays_only_the_unconsumed_slot_evidence	vb_storage/recovery/complete_scalar/driver/image.rs::RunReplay < 'a >::take_collect_snapshots
 compile::publication_tests::retry_after_every_compile_publication_cut	velvet_ballistics/compile.rs::atomic_write
+continuation_carrier::loan_tests::carrier_loan_replays_tlc_lifecycle	vb_storage/continuation_carrier/budget.rs::ComponentAllowance < '_ >::drop
+continuation_carrier::loan_tests::carrier_loan_replays_tlc_lifecycle	vb_storage/continuation_carrier/budget.rs::ContinuationCarrierBudget::component_allowance
 engine::drive::loop_step::tick_rows::tests::tick_row_budget_replays_tlc_rows	vb_runtime/engine/types/evidence.rs::EvidenceCollector::limit_tick_rows
 engine::drive::loop_step::tick_rows::tests::tick_row_budget_replays_tlc_rows	vb_runtime/shard/lifecycle/chunk_005_drive_apply.rs::Shard::cap_tick_rows
+engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership	vb_core/frame/handled_failure_rearm.rs::RunFrame::rearm_handled_failure
 engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership	vb_runtime/engine/drive/loop_rearm.rs::loop_body_rearm
 engine::drive::tests::cat_handled_rearm::handler_rearm_replays_tlc_ownership	vb_runtime/engine/drive/loop_rearm.rs::reset_completed
 engine::drive::tests::collect_drive::collect_drive_replays_tlc_edges	vb_runtime/engine/execute/dispatch/compound.rs::dispatch_collect
@@ -265,6 +269,7 @@ every_modelled_history_recovers_the_state_the_live_run_held	vb_runtime/runtime/r
 every_modelled_history_recovers_the_state_the_live_run_held	vb_runtime/runtime/recovery_product/retried_run.rs::RetriedRows::use_checkpoint
 every_modelled_history_recovers_the_state_the_live_run_held	vb_runtime/shard/impl_parts/chunk_001/journal_sequences.rs::Shard::publish_journal_attempt
 every_modelled_history_recovers_the_state_the_live_run_held	vb_runtime/shard/impl_parts/chunk_001/run_slots.rs::Shard::reserve_journal_attempt_slot
+every_modelled_history_recovers_the_state_the_live_run_held	vb_storage/recovery/complete_scalar/driver/image.rs::RunReplay < 'a >::grant
 every_modelled_history_recovers_the_state_the_live_run_held	vb_storage/recovery/complete_scalar/driver/rewind.rs::Driver < '_ >::clear_attempt
 every_modelled_history_recovers_the_state_the_live_run_held	vb_storage/recovery/complete_scalar/driver/rewind.rs::Driver < '_ >::fail_attempt
 every_modelled_history_recovers_the_state_the_live_run_held	vb_storage/recovery/complete_scalar/driver/rewind.rs::Driver < '_ >::grant_checkpoint
@@ -396,6 +401,7 @@ owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	vb_storage/
 owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	vb_storage/owned_writer/registry.rs::OwnedWriterRegistry::release
 owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	vb_storage/owned_writer/registry.rs::OwnedWriterRegistry::validate
 owned_writer::lease_model_tests::writer_lease_replays_every_tlc_path	vb_storage/owned_writer/types.rs::Generations::issue
+pending_output_replays_tlc_recovery	vb_runtime/recovery/full/pending/rows.rs::PendingTickets::refuse
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_extra_with_context
 primitives::collect::tests::collect_restore_replays_tlc_edges	vb_runtime/primitives/collect/states.rs::CollectStates::hydrate_frame_extra
@@ -763,6 +769,8 @@ runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match
 runtime::tests::scenarios::checkpoint_differential::checkpoint_crash_paths_match_tlc	vb_runtime/runtime/checkpoint_startup.rs::Runtime::select_checkpoint
 runtime::tests::scenarios::checkpoint_differential::recovery_fold_replays_tlc_paths	vb_runtime/runtime/recovery_product/recovery_fold.rs::RecoveryFold < 'a >::push
 runtime::tests::scenarios::checkpoint_differential::recovery_fold_replays_tlc_paths	vb_runtime/runtime/recovery_product/recovery_fold.rs::replay_row
+runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	vb_runtime/recovery/image.rs::head
+runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	vb_runtime/recovery/image.rs::take
 runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	vb_runtime/runtime/recovery_product/run_image.rs::HeadRows::push
 runtime::tests::scenarios::checkpoint_differential::run_image_model::run_image_paths_match_tlc	vb_runtime/runtime/recovery_product/run_image.rs::RowsDigest::push
 runtime::tests::scenarios::checkpoint_differential::worker_round_robin_replays_rolling_turns	vb_runtime/runtime/checkpoint_worker.rs::CheckpointWorker::begin
@@ -786,6 +794,7 @@ runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/runtime/retry_recovery/timer_rows.rs::RetryTimerRows::resolve
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/runtime/retry_recovery/validation.rs::replace_schedule
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/runtime/retry_recovery/validation/retry_tail.rs::validate_retry_tail_event
+runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/shard/fencing.rs::FencingTokens::reserve_failed
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::drop
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001.rs::CompletionCaptureGuard < '_ >::tick
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/shard/impl_parts/chunk_001/run_state.rs::Shard::reinject_pending_action
@@ -813,6 +822,8 @@ runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/shard/lifecycle/retry_delay_recovery.rs::Shard::recovered_retry_timer
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/shard/lifecycle/retry_delay_recovery.rs::Shard::restore_retry_boundary_frame
 runtime::tests::scenarios::delayed_retry_model::delayed_retry_replays_every_tlc_path	vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::pending_action_remove
+runtime::tests::scenarios::delayed_retry_model::terminal_rollback::terminal_rollback_replays_every_tlc_outcome	vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_refused_terminal
+runtime::tests::scenarios::delayed_retry_model::terminal_rollback::terminal_rollback_replays_every_tlc_outcome	vb_runtime/shard/types/run_aggregate_terminal.rs::RunAggregate::restore_terminal_position
 runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	vb_runtime/policy.rs::LivePolicy::activate_emergency_deny
 runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	vb_runtime/policy.rs::LivePolicy::configure
 runtime::tests::scenarios::emergency_deny_model::emergency_deny_replays_every_tlc_path	vb_runtime/runtime/construction.rs::Runtime::activate_emergency_deny
@@ -1223,6 +1234,7 @@ shard::value_reservation::tests::value_ledger_replays_tlc_rows	vb_runtime/shard/
 startup_discovery_matches_every_tlc_row	vb_storage/journal/startup_discovery.rs::RunRows::absorb
 startup_discovery_matches_every_tlc_row	vb_storage/journal/startup_discovery.rs::RunScan < 'j >::next_run
 startup_discovery_matches_every_tlc_row	vb_storage/journal/startup_discovery.rs::RunScan < 'j >::read_history
+terminal_checkpoint_batch_replays_tlc_cuts	vb_storage/batch/putters/checkpoint.rs::JournalWriteBatch < 'j >::delete_checkpoints
 tests::blob_custody::blob_custody_replays_tlc_edges	vb_storage/blobs.rs::FjallJournal::put_blob
 tests::blob_custody::blob_custody_replays_tlc_edges	vb_storage/blobs.rs::FjallJournal::trim_blob
 tests::header_commit::commit_run_header_replays_tlc_edges	vb_storage/headers.rs::FjallJournal::put_run_header
