@@ -247,7 +247,7 @@ pub(crate) enum Command {
     },
 }
 
-pub(crate) const VALID_COMMANDS: &str = "help, version, agent-context, ai-context, status, system, action, validate, verify, explain, compile, run, run-compiled, ipc-serve, inspect, events, replay, trace, retry, resume, bench-run, doctor, inspect-pending-ask, list-set-aside, command-outcome, events-with-stats, answer, graph, diff, incident, submit, simulate, cancel, kill";
+pub(crate) use crate::command_registry::VALID_COMMANDS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) struct StatusOptions {

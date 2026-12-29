@@ -1,228 +1,166 @@
-use serde_json::{Map, Value};
+use crate::command_registry::Verb;
+use serde_json::Value;
 
 pub(super) fn commands() -> Value {
-    Value::Object(Map::from_iter([
-        command("ai-context", run_id_db_command("AI context")),
-        command(
-            "status",
-            serde_json::json!({"summary": "Runtime status", "flags": output_flags()}),
-        ),
-        command(
-            "system",
-            serde_json::json!({"summary": "System status", "flags": output_flags()}),
-        ),
-        command(
-            "action",
-            serde_json::json!({"summary": "Action registry", "flags": output_flags()}),
-        ),
-        command(
-            "agent-context",
-            serde_json::json!({
-                "summary": "CLI schema",
-                "outputs": ["json"]
-            }),
-        ),
-        command(
-            "validate",
-            serde_json::json!({
-                "summary": "Check",
-                "positionals": ["workflow.yaml"],
-                "flags": output_flags()
-            }),
-        ),
-        command(
-            "verify",
-            serde_json::json!({
-                "summary": "Verify",
-                "positionals": ["workflow.yaml"],
-                "flags": {
-                    "--profile": {"type": "enum", "values": ["quick", "standard", "full"], "default": "standard"},
-                    "--emit": output_emit_flag()
-                }
-            }),
-        ),
-        command(
-            "explain",
-            serde_json::json!({
-                "summary": "Errors",
-                "positionals": ["workflow.yaml"],
-                "flags": output_flags()
-            }),
-        ),
-        command(
-            "compile",
-            serde_json::json!({
-                "summary": "Compile",
-                "positionals": ["workflow.yaml"],
-                "flags": {
-                    "--emit": {"type": "enum", "values": ["ir", "yaml", "postcard"], "required": true},
-                    "--out": {"type": "path", "required": true}
-                }
-            }),
-        ),
-        command(
-            "run",
-            serde_json::json!({
-                "summary": "Execute",
-                "positionals": ["workflow.yaml"],
-                "flags": {
-                    "--input-bin": {"type": "path", "required": true},
-                    "--durability": {"type": "enum", "values": ["strict", "journaled", "none"], "required": true},
-                    "--db": "path",
-                    "--step": "u16",
-                    "--step-input": "path",
-                    "--emit": output_emit_flag()
-                }
-            }),
-        ),
-        command(
-            "run-compiled",
-            serde_json::json!({
-                "summary": "Run IR",
-                "positionals": ["workflow.vbir"],
-                "flags": {
-                    "--input-bin": {"type": "path", "required": true},
-                    "--durability": {"type": "enum", "values": ["strict", "journaled", "none"], "required": true},
-                    "--db": "path",
-                    "--emit": output_emit_flag()
-                }
-            }),
-        ),
-        command(
-            "ipc-serve",
-            serde_json::json!({
-                "summary": "Serve IPC",
-                "flags": {"--socket": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}}
-            }),
-        ),
-        command("inspect", run_id_db_command("State")),
-        command(
-            "events",
-            run_query_command(
-                "Run log",
-                serde_json::json!({
-                    "--status": event_status_flag(),
-                    "--limit": {"type": "i64"}
-                }),
-            ),
-        ),
-        command("replay", run_id_db_command("Replay")),
-        command(
-            "trace",
-            run_query_command(
-                "Steps",
-                serde_json::json!({
-                    "--step": {"type": "u16"},
-                    "--action": {"type": "u16"},
-                    "--status": event_status_flag(),
-                    "--since-seq": {"type": "u64"},
-                    "--until-seq": {"type": "u64"},
-                    "--limit": {"type": "usize"}
-                }),
-            ),
-        ),
-        command(
-            "retry",
-            run_query_command(
-                "Retry",
-                serde_json::json!({"--step": {"type": "u16", "required": false}, "--from-start": {"type": "bool", "required": false}}),
-            ),
-        ),
-        command("resume", run_id_db_command("Continue")),
-        command(
-            "bench-run",
-            serde_json::json!({
-                "summary": "Timing",
-                "positionals": ["workflow.yaml"],
-                "flags": output_flags()
-            }),
-        ),
-        command(
-            "doctor",
-            serde_json::json!({
-                "summary": "Health",
-                "flags": db_output_flags()
-            }),
-        ),
-        command("inspect-pending-ask", run_id_db_command("Ask slot/seq")),
-        command(
-            "list-set-aside",
-            run_query_command("Set aside", serde_json::json!({"--limit": {"type": "u32"}})),
-        ),
-        command(
-            "command-outcome",
-            run_query_command(
-                "Command outcome",
-                serde_json::json!({"--ticket": {"type": "u64", "required": true}}),
-            ),
-        ),
-        command(
-            "events-with-stats",
-            run_query_command(
-                "Events with stats",
-                serde_json::json!({"--from-sequence": {"type": "u64"}}),
-            ),
-        ),
-        command(
-            "answer",
-            serde_json::json!({
-                "summary": "Answer Ask",
-                "positionals": ["run_id"],
-                "flags": {"--slot": {"type": "u16", "required": true}, "--boundary-seq": {"type": "u64", "required": true}, "--value": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}, "--emit": output_emit_flag()}
-            }),
-        ),
-        command(
-            "graph",
-            serde_json::json!({
-                "summary": "Graph",
-                "positionals": ["workflow.yaml"],
-                "flags": output_flags()
-            }),
-        ),
-        command(
-            "diff",
-            serde_json::json!({
-                "summary": "Runs",
-                "positionals": ["run_a", "run_b"],
-                "flags": db_output_flags(),
-                "variants": {"workflow": workflow_diff_variant()}
-            }),
-        ),
-        command("incident", run_id_db_command("Failure")),
-        command(
-            "cancel",
-            serde_json::json!({
-                "summary": "Cancel run",
-                "positionals": ["run_id"],
-                "flags": {"--db": {"type": "path", "required": true}, "--reason": {"type": "string"}, "--emit": output_emit_flag()}
-            }),
-        ),
-        command(
-            "submit",
-            serde_json::json!({
-                "summary": "Queue",
-                "positionals": ["workflow.yaml"],
-                "flags": {
-                    "--input-bin": {"type": "path", "required": true},
-                    "--db": {"type": "path", "required": true},
-                    "--durability": {"type": "enum", "values": ["strict", "journaled", "none"], "required": true},
-                    "--emit": output_emit_flag()
-                }
-            }),
-        ),
-        command(
-            "simulate",
-            serde_json::json!({
-                "summary": "Dry run",
-                "positionals": ["workflow.yaml"],
-                "flags": output_flags()
-            }),
-        ),
-    ]))
+    Value::Object(
+        Verb::entries()
+            .map(|(verb, name)| (name.to_owned(), describe(verb)))
+            .collect(),
+    )
 }
 
-fn command(name: &str, value: Value) -> (String, Value) {
-    (name.to_owned(), value)
+fn describe(verb: Verb) -> Value {
+    match verb {
+        Verb::Help => serde_json::json!({"summary":"Usage"}),
+        Verb::Version => serde_json::json!({"summary":"Version"}),
+        Verb::AgentContext => serde_json::json!({
+            "summary": "CLI schema",
+            "outputs": ["json"], "flags":{"--deliver":"stdout|file:<absolute-path>"}
+        }),
+        Verb::AiContext => run_id_db_command("AI context"),
+        Verb::Status => {
+            serde_json::json!({"summary":"Status","flags":{"--emit":output_emit_flag(),"--active-runs":"usize","--queue-depth":"usize","--trace-dropped":"u64"}})
+        }
+        Verb::System => {
+            serde_json::json!({"summary":"System","positionals":["status"],"flags":{"--emit":"text|yaml","--profile":"quick|standard|full","--server":"none"}})
+        }
+        Verb::Action => {
+            serde_json::json!({"summary":"Actions","positionals":["list|inspect <action>"],"flags":{"--emit":output_emit_flag(),"--registry":"registered|empty|uninitialized"}})
+        }
+        Verb::Validate => serde_json::json!({
+            "summary": "Check",
+            "positionals": ["workflow.yaml"],
+            "flags": output_flags()
+        }),
+        Verb::Verify => serde_json::json!({
+            "summary": "Verify",
+            "positionals": ["workflow.yaml"],
+            "flags": {
+                "--profile": {"type":"enum","values":["quick","standard","full"],"default":"standard"},
+                "--emit": output_emit_flag()
+            }
+        }),
+        Verb::Explain => serde_json::json!({
+            "summary": "Errors",
+            "positionals": ["workflow.yaml"],
+            "flags": output_flags()
+        }),
+        Verb::Compile => serde_json::json!({
+            "summary": "Compile",
+            "positionals": ["workflow.yaml"],
+            "flags": {
+                "--emit": {"type": "enum", "values": ["ir", "yaml", "postcard"], "required": true},
+                "--out": "path!"
+            }
+        }),
+        Verb::Run => serde_json::json!({
+            "summary": "Execute",
+            "positionals": ["workflow.yaml"],
+            "flags": {
+                "--input-bin": {"type": "path", "required": true},
+                "--durability": "strict|journaled|none!",
+                "--db": "path",
+                "--step": "u16",
+                "--step-input": "path",
+                "--emit": output_emit_flag()
+            }
+        }),
+        Verb::RunCompiled => serde_json::json!({
+            "summary": "Run IR",
+            "positionals": ["workflow.vbir"],
+            "flags": {
+                "--input-bin": "path!",
+                "--durability": "strict|journaled|none!",
+                "--db": "path",
+                "--emit": output_emit_flag()
+            }
+        }),
+        Verb::IpcServe => serde_json::json!({
+            "summary": "IPC",
+            "flags": {"--checkpoint-every-rows":"u64","--checkpoint-max-bytes":"1..=1048576","--checkpoint-mode":"shadow|on","--socket": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}}
+        }),
+        Verb::Inspect => run_id_db_command("State"),
+        Verb::Events => run_query_command(
+            "Run log",
+            serde_json::json!({
+                "--status": event_status_flag(),
+                "--limit": {"type":"i64"}
+            }),
+        ),
+        Verb::Replay => run_id_db_command("Replay"),
+        Verb::Trace => run_query_command(
+            "Steps",
+            serde_json::json!({
+                "--step": {"type":"u16"},
+                "--action": {"type":"u16"},
+                "--status": event_status_flag(),
+                "--since-seq": {"type":"u64"},
+                "--until-seq": {"type":"u64"},
+                "--limit": {"type":"usize"}
+            }),
+        ),
+        Verb::Retry => run_query_command(
+            "Retry",
+            serde_json::json!({"--step": {"type":"u16","required":false}, "--from-start": "bool"}),
+        ),
+        Verb::Resume => run_id_db_command("Continue"),
+        Verb::BenchRun => serde_json::json!({
+            "summary": "Timing",
+            "positionals": ["workflow.yaml"],
+            "flags": output_flags()
+        }),
+        Verb::Doctor => serde_json::json!({
+            "summary": "Health",
+            "flags": serde_json::json!({"--db":"path","--emit":output_emit_flag()})
+        }),
+        Verb::InspectPendingAsk => {
+            run_query_command("Ask slot/seq", serde_json::json!({"--socket":"path"}))
+        }
+        Verb::ListSetAside => run_query_command("Set aside", serde_json::json!({"--limit": "u32"})),
+        Verb::CommandOutcome => {
+            run_query_command("Outcome", serde_json::json!({"--ticket": "u64!"}))
+        }
+        Verb::EventsWithStats => {
+            run_query_command("Log stats", serde_json::json!({"--from-sequence": "u64"}))
+        }
+        Verb::Answer => serde_json::json!({
+            "summary": "Answer Ask",
+            "positionals": ["run_id"],
+            "flags": {"--socket":"path","--slot": {"type": "u16", "required": true}, "--boundary-seq": {"type": "u64", "required": true}, "--value": {"type": "path", "required": true}, "--db": {"type": "path", "required": true}, "--emit": output_emit_flag()}
+        }),
+        Verb::Graph => serde_json::json!({
+            "summary": "Graph",
+            "positionals": ["workflow.yaml"],
+            "flags": output_flags()
+        }),
+        Verb::Diff => serde_json::json!({
+            "summary": "Runs",
+            "positionals": ["run_a", "run_b"],
+            "flags": db_output_flags(),
+            "variants": {"workflow": workflow_diff_variant()}
+        }),
+        Verb::Incident => run_id_db_command("Failure"),
+        Verb::Submit => serde_json::json!({
+            "summary": "Queue",
+            "positionals": ["workflow.yaml"],
+            "flags": {
+                "--input-bin": "path!",
+                "--db": "path!",
+                "--durability": {"type": "enum", "values": ["strict", "journaled", "none"], "required": true},
+                "--emit": output_emit_flag()
+            }
+        }),
+        Verb::Simulate => serde_json::json!({
+            "summary": "Dry run",
+            "positionals": ["workflow.yaml"],
+            "flags": output_flags()
+        }),
+        Verb::Cancel => run_query_command(
+            "Cancel",
+            serde_json::json!({"--socket":"path","--reason":"string"}),
+        ),
+        Verb::Kill => run_id_db_command("Kill"),
+    }
 }
 
 fn output_flags() -> Value {
@@ -234,8 +172,8 @@ fn workflow_diff_variant() -> Value {
         "summary": "Workflows",
         "positionals": ["workflow.yaml"],
         "flags": {
-            "--against": {"type": "path", "baseline": true},
-            "--db": {"type": "path", "baseline": true},
+            "--against": "path",
+            "--db": "path",
             "--emit": output_emit_flag()
         },
         "mutually_exclusive": [["--against", "--db"]],
@@ -271,8 +209,5 @@ fn run_query_command(summary: &str, extra_flags: Value) -> Value {
 }
 
 fn event_status_flag() -> Value {
-    serde_json::json!({
-        "type": "enum",
-        "values": ["pending", "active", "waiting_answer", "cancelled", "completed", "failed"]
-    })
+    serde_json::json!({"type":"enum","values":["pending","active","waiting_answer","cancelled","completed","failed"]})
 }
