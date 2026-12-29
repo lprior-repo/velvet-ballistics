@@ -29,20 +29,20 @@ fn replay(row: &str, limit: usize, budget: u64) -> Check<()> {
     let after = after.parse::<usize>()?;
     let admitted = units < budget && may_start_step(rows, limit, WORST);
     match *kind {
-        "Start" => assert!(admitted && after <= limit, "{row}"),
-        "End" => assert!(!admitted || after == 0, "{row}"),
+        "Start" => check_condition!(admitted && after <= limit, "{row}"),
+        "End" => check_condition!(!admitted || after == 0, "{row}"),
         _ => return Err(format!("unknown tick action: {row}").into()),
     }
     Ok(())
 }
 
 fn check_room(shard: &Shard, evidence: &mut EvidenceCollector, room: usize) -> Check<usize> {
-    assert_eq!(shard.journal.batch_room()?, Some(room));
+    check_assert_eq!(shard.journal.batch_room()?, Some(room));
     let expected = CAP.min(room.saturating_sub(TRAILER));
     for requested in [0, 1, 3] {
         let budget = shard.cap_tick_rows(evidence, requested)?;
-        assert_eq!(evidence.tick_row_limit(), expected, "room={room}");
-        assert_eq!(budget, requested.min(u64::try_from(expected / WORST)?));
+        check_assert_eq!(evidence.tick_row_limit(), expected, "room={room}");
+        check_assert_eq!(budget, requested.min(u64::try_from(expected / WORST)?));
     }
     let budget = shard.cap_tick_rows(evidence, 3)?;
     let fixture = include_str!("../../../tests/fixtures/tick_row_budget.txt");
@@ -59,7 +59,7 @@ fn check_room(shard: &Shard, evidence: &mut EvidenceCollector, room: usize) -> C
             count += 1;
         }
     }
-    assert!(count > 0, "no TLC rows for room={room}");
+    check_condition!(count > 0, "no TLC rows for room={room}");
     Ok(count)
 }
 
@@ -81,7 +81,7 @@ fn tick_row_replays_tlc_rows() -> Check<()> {
             shard.journal.append_sequenced(event, seq)?;
         }
     }
-    assert_eq!(
+    check_assert_eq!(
         count,
         include_str!("../../../tests/fixtures/tick_row_budget.txt")
             .lines()
@@ -98,7 +98,7 @@ fn tick_row_rejects_static_shortfall() -> Check<()> {
         let shard = queued(&db, capacity)?;
         let mut evidence = EvidenceCollector::with_capacity(buffer);
         evidence.limit_tick_rows(2);
-        assert!(matches!(
+        check_condition!(matches!(
             shard.cap_tick_rows(&mut evidence, 1),
             Err(RuntimeEngineError::Core(
                 vb_core::engine::EngineError::EvidenceCapacityExceeded {
@@ -108,10 +108,10 @@ fn tick_row_rejects_static_shortfall() -> Check<()> {
                 }
             ))
         ));
-        assert_eq!(evidence.tick_row_limit(), 2);
+        check_assert_eq!(evidence.tick_row_limit(), 2);
     }
     let mut evidence = EvidenceCollector::with_capacity(WORST);
-    assert_eq!(queued(&db, 10)?.cap_tick_rows(&mut evidence, 2)?, 1);
-    assert_eq!(evidence.tick_row_limit(), WORST);
+    check_assert_eq!(queued(&db, 10)?.cap_tick_rows(&mut evidence, 2)?, 1);
+    check_assert_eq!(evidence.tick_row_limit(), WORST);
     Ok(())
 }

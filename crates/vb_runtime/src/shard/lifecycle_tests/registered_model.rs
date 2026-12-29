@@ -374,18 +374,18 @@ fn replay_row(fixture: &mut Fixture, row: Row) -> Check {
         );
     }
 
-    assert_eq!(
+    check_assert_eq!(
         *fixture.offers.lock().map_err(|_| "offer lock")?,
         decode_codes(offered),
         "{row:?}"
     );
     let after = fixture.record_codes(run)?;
-    assert!(
+    check_condition!(
         after.starts_with(&before) && before.starts_with(&initial),
         "{row:?}"
     );
-    assert_eq!(after[before.len()..], decode_codes(accepted), "{row:?}");
-    assert_eq!(
+    check_assert_eq!(after[before.len()..], decode_codes(accepted), "{row:?}");
+    check_assert_eq!(
         after[initial.len()..],
         decode_codes(expected_journal),
         "{row:?}"
@@ -425,9 +425,9 @@ fn registered_model_replays_tlc_receipts() -> Check {
             .collect::<Vec<_>>()
             .try_into()
             .map_err(|_| format!("invalid registered-delivery fixture row: {line}"))?;
-        assert!(unique.insert(row));
+        check_condition!(unique.insert(row));
         replay_row(&mut fixture, row)?;
     }
-    assert_eq!(unique.len(), 17);
+    check_assert_eq!(unique.len(), 17);
     Ok(())
 }

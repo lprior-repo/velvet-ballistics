@@ -148,7 +148,7 @@ fn tiny_journal_ask_workflow() -> Option<vb_core::workflow::CompiledWorkflow> {
 fn finish_budget_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
     use crate::shard::transitions::TransitionOutcome;
     let rows = include_str!("../../../tests/fixtures/finish_budget.txt");
-    assert_eq!(rows.lines().count(), 3);
+    check_assert_eq!(rows.lines().count(), 3);
     for row in rows.lines() {
         let fields = row.split('|').collect::<Vec<_>>();
         let &[limit, writes, ended] = fields.as_slice() else {
@@ -181,17 +181,17 @@ fn finish_budget_replays_tlc_edges() -> Result<(), Box<dyn std::error::Error>> {
         shard.admit_run_state(run, state, crate::shard::RuntimeState::Initial)?;
         let state = shard.take_run_state(run)?;
         match shard.finish_run(run, state)? {
-            TransitionOutcome::Applied => assert_eq!(ended, "TRUE"),
+            TransitionOutcome::Applied => check_assert_eq!(ended, "TRUE"),
             TransitionOutcome::JournalBudgetExceeded(state) => {
-                assert_eq!(ended, "FALSE");
-                assert_eq!(state.journal_bytes_written, 1);
+                check_assert_eq!(ended, "FALSE");
+                check_assert_eq!(state.journal_bytes_written, 1);
             }
         }
         let actual = journal.snapshot()?;
-        assert_eq!(actual.len(), writes.parse::<usize>()?);
-        assert!(actual.iter().all(|row| *row == event));
-        assert_eq!(shard.terminal_runs_contains(run), ended == "TRUE");
-        assert_eq!(
+        check_assert_eq!(actual.len(), writes.parse::<usize>()?);
+        check_condition!(actual.iter().all(|row| *row == event));
+        check_assert_eq!(shard.terminal_runs_contains(run), ended == "TRUE");
+        check_assert_eq!(
             shard.counters().snapshot().runs_completed,
             writes.parse::<u64>()?
         );

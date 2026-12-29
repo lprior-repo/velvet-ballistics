@@ -39,34 +39,34 @@ fn assert_recover_model_row(
     prior: vb_storage::EventSeq,
     row: Row,
 ) -> Check {
-    assert_eq!(
+    check_assert_eq!(
         row[4].parse::<usize>()?,
         shard.command_queue_len(),
         "{row:?}"
     );
-    assert_eq!(
+    check_assert_eq!(
         row[5] == "Recovered",
         shard.run_state_contains(run),
         "{row:?}"
     );
-    assert_eq!(
+    check_assert_eq!(
         row[6] == "Y",
         shard.checked_out_run_contains(run),
         "{row:?}"
     );
     match row[7] {
-        "Prior" => assert_eq!(shard.journal_seq_get(run), Some(prior), "{row:?}"),
-        "Next" => assert_eq!(
+        "Prior" => check_assert_eq!(shard.journal_seq_get(run), Some(prior), "{row:?}"),
+        "Next" => check_assert_eq!(
             shard.journal_seq_get(run),
             Some(command.next_seq),
             "{row:?}"
         ),
-        "Next+2" => assert_eq!(
+        "Next+2" => check_assert_eq!(
             shard.journal_seq_get(run).map(vb_storage::EventSeq::get),
             command.next_seq.get().checked_add(2),
             "{row:?}"
         ),
-        "None" => assert_eq!(shard.journal_seq_get(run), None, "{row:?}"),
+        "None" => check_assert_eq!(shard.journal_seq_get(run), None, "{row:?}"),
         other => return Err(format!("unknown sequence state {other}").into()),
     }
     let crate::shard::types::RecoveredAdmissionKind::Historical(admission) = &command.admission
@@ -74,12 +74,12 @@ fn assert_recover_model_row(
         return Err("missing historical admission".into());
     };
     let requested = admission.budget().ok_or("missing budget")?;
-    assert_eq!(
+    check_assert_eq!(
         shard.aggregate_reservation(run),
         (row[8] == "Active").then_some(vb_core::AggregateReservation { run, requested }),
         "{row:?}"
     );
-    assert_eq!(
+    check_assert_eq!(
         shard.global_cost_usage(),
         if row[8] == "Empty" {
             0
@@ -91,7 +91,7 @@ fn assert_recover_model_row(
     let events = journal.snapshot()?;
     let pending = shard.pending_action_get(run);
     match (row[9], events.as_slice()) {
-        ("Empty", []) => assert_eq!(pending, None),
+        ("Empty", []) => check_assert_eq!(pending, None),
         (
             "StepStarted,ActionScheduledTicket",
             [
@@ -108,30 +108,30 @@ fn assert_recover_model_row(
                 },
             ],
         ) => {
-            assert_eq!(*owner, run);
-            assert_eq!(
+            check_assert_eq!(*owner, run);
+            check_assert_eq!(
                 (ticket.run, ticket.step, ticket.action, ticket.attempt),
                 (run, StepIdx::ZERO, ActionId::new(0), 1)
             );
-            assert_eq!(pending, Some(*ticket));
-            assert_eq!(*output, SlotIdx::new(1));
-            assert_eq!(
+            check_assert_eq!(pending, Some(*ticket));
+            check_assert_eq!(*output, SlotIdx::new(1));
+            check_assert_eq!(
                 *action_abi_digest,
                 crate::recovery::action_contract_abi_digest(&action_recovery_test_contract()?)?
             );
         }
         _ => return Err(format!("{row:?}: {events:?}").into()),
     }
-    assert_eq!(
+    check_assert_eq!(
         shard.open_gate_for(RunId::new(87)),
         (row[10] == "Y").then_some(vb_core::manual_gate::GateId::new(8))
     );
-    assert_eq!(
+    check_assert_eq!(
         shard.open_gate_count(run),
         if row[7] == "Next" { 2 } else { 0 }
     );
     for other in 100..116 {
-        assert_eq!(
+        check_assert_eq!(
             shard.journal_seq_get(RunId::new(other)),
             (row[11] == "Y").then_some(prior)
         );
@@ -171,13 +171,13 @@ fn replay_recover_command_rows(
             &[recovery_test_open_gate(RunId::new(87), 8).map_err(|e| e.to_string())?],
         )?;
     }
-    assert_eq!(shard.command_queue_len(), 0);
-    assert_eq!(shard.run_state_contains(run), scenario == "Duplicate");
-    assert_eq!(
+    check_assert_eq!(shard.command_queue_len(), 0);
+    check_assert_eq!(shard.run_state_contains(run), scenario == "Duplicate");
+    check_assert_eq!(
         shard.checked_out_run_contains(run),
         scenario == "CheckedOut"
     );
-    assert_eq!(
+    check_assert_eq!(
         shard.journal_seq_get(run),
         match scenario {
             "Duplicate" => Some(vb_storage::EventSeq::new(command.next_seq.get() + 2)),
@@ -185,18 +185,18 @@ fn replay_recover_command_rows(
             _ => Some(prior),
         }
     );
-    assert_eq!(
+    check_assert_eq!(
         shard.aggregate_reservation(run).is_some(),
         scenario == "Duplicate"
     );
-    assert_eq!(!journal.snapshot()?.is_empty(), scenario == "Duplicate");
-    assert_eq!(
+    check_assert_eq!(!journal.snapshot()?.is_empty(), scenario == "Duplicate");
+    check_assert_eq!(
         shard.open_gate_for(RunId::new(87)).is_some(),
         scenario == "GateRetry"
     );
 
     for (index, &row) in rows.iter().enumerate() {
-        assert_eq!(row[1].parse::<usize>()?, index + 1);
+        check_assert_eq!(row[1].parse::<usize>()?, index + 1);
         let journal_before = journal.snapshot()?;
         let usage_before = shard.usage_snapshot().aggregate;
         match (row[2], row[3]) {
@@ -212,20 +212,20 @@ fn replay_recover_command_rows(
             ("Dispatch", _) => {
                 let result = shard.tick();
                 match row[3] {
-                    "Recovered" => assert_eq!(result, Ok(true), "{row:?}"),
+                    "Recovered" => check_assert_eq!(result, Ok(true), "{row:?}"),
                     "RunAlreadyExists" => {
-                        assert_eq!(result, Err(RuntimeError::RunAlreadyExists), "{row:?}")
+                        check_assert_eq!(result, Err(RuntimeError::RunAlreadyExists), "{row:?}")
                     }
-                    "AuthorityMismatch" => assert!(
+                    "AuthorityMismatch" => check_condition!(
                         matches!(&result, Err(RuntimeError::Recovery { error }) if error.starts_with("workflow digest mismatch:")),
                         "{row:?}: {result:?}"
                     ),
-                    "SequenceFailure" => assert_eq!(
+                    "SequenceFailure" => check_assert_eq!(
                         result,
                         Err(RuntimeError::ActiveRunCapacityExceeded { capacity: 16 }),
                         "{row:?}"
                     ),
-                    "GateConflict" => assert_eq!(
+                    "GateConflict" => check_assert_eq!(
                         result,
                         Err(RuntimeError::GateAlreadyOpen {
                             gate: vb_core::manual_gate::GateId::new(8),
@@ -238,8 +238,8 @@ fn replay_recover_command_rows(
             other => return Err(format!("unknown recover action {other:?}").into()),
         }
         if row[3] != "Recovered" {
-            assert_eq!(journal.snapshot()?, journal_before, "{row:?}");
-            assert_eq!(shard.usage_snapshot().aggregate, usage_before, "{row:?}");
+            check_assert_eq!(journal.snapshot()?, journal_before, "{row:?}");
+            check_assert_eq!(shard.usage_snapshot().aggregate, usage_before, "{row:?}");
         }
         assert_recover_model_row(&shard, &journal, &command, run, prior, row)?;
     }
@@ -256,10 +256,10 @@ fn recover_command_replays_tlc_outcomes() -> Check {
             .collect::<Vec<_>>()
             .try_into()
             .map_err(|_| line)?;
-        assert!(keys.insert((row[0], row[1])));
+        check_condition!(keys.insert((row[0], row[1])));
         rows.push(row);
     }
-    assert_eq!(
+    check_assert_eq!(
         rows.iter()
             .map(|row| row[0])
             .collect::<std::collections::BTreeSet<_>>(),
@@ -274,7 +274,7 @@ fn recover_command_replays_tlc_outcomes() -> Check {
         .into_iter()
         .collect()
     );
-    assert_eq!(rows.len(), 18);
+    check_assert_eq!(rows.len(), 18);
     for scenario in [
         "Authority",
         "CheckedOut",

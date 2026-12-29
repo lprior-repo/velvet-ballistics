@@ -30,13 +30,13 @@ fn execute(shard: &mut Shard, journal: &StopJournal, run: RunId, row: Row) -> Ch
         .snapshot_for_run(run, shard.trace_ring().capacity());
     let before = shard.counters().snapshot();
     let quota = shard.usage_snapshot();
-    assert_eq!(ticket.is_some(), matches!(source, "Action" | "Foreign"));
-    assert_eq!(timer.is_some(), source == "Timer");
-    assert_eq!(
+    check_assert_eq!(ticket.is_some(), matches!(source, "Action" | "Foreign"));
+    check_assert_eq!(timer.is_some(), source == "Timer");
+    check_assert_eq!(
         frame.is_some(),
         matches!(source, "Action" | "Foreign" | "Timer")
     );
-    assert_eq!(shard.terminal_runs_contains(run), source == "Terminal");
+    check_assert_eq!(shard.terminal_runs_contains(run), source == "Terminal");
     journal.refuse.store(io == "Refuse", Ordering::Relaxed);
     let reason = Some(String::from("operator stop"));
     let actual = match op {
@@ -55,7 +55,7 @@ fn execute(shard: &mut Shard, journal: &StopJournal, run: RunId, row: Row) -> Ch
         }) => "JournalError",
         Err(error) => return Err(error.into()),
     };
-    assert_eq!(observed, result, "{row:?}");
+    check_assert_eq!(observed, result, "{row:?}");
     let decode = |code: &str| -> Check<Vec<Event>> {
         if code == "-" {
             return Ok(Vec::new());
@@ -82,7 +82,7 @@ fn execute(shard: &mut Shard, journal: &StopJournal, run: RunId, row: Row) -> Ch
     } else {
         Some((decode(offered)?, seq))
     };
-    assert_eq!(
+    check_assert_eq!(
         journal
             .attempted
             .lock()
@@ -92,40 +92,40 @@ fn execute(shard: &mut Shard, journal: &StopJournal, run: RunId, row: Row) -> Ch
         "{row:?}"
     );
     events.extend(decode(accepted)?);
-    assert_eq!(journal.accepted.snapshot()?, events, "{row:?}");
+    check_assert_eq!(journal.accepted.snapshot()?, events, "{row:?}");
     match trace {
         "-" => (),
         "Cancel" => history.push(TraceEvent::RunCancelled { run }),
         "Kill" => history.push(TraceEvent::RunKilled { run }),
         _ => return Err(trace.into()),
     }
-    assert_eq!(
+    check_assert_eq!(
         shard
             .trace_ring()
             .snapshot_for_run(run, shard.trace_ring().capacity()),
         history
     );
-    assert_eq!(shard.terminal_runs_contains(run), after == "Terminal");
-    assert!(!shard.checked_out_run_contains(run));
+    check_assert_eq!(shard.terminal_runs_contains(run), after == "Terminal");
+    check_condition!(!shard.checked_out_run_contains(run));
     if accepted == "-" {
-        assert_eq!(shard.run_state_get(run), frame.as_ref());
-        assert_eq!(shard.pending_timer_get(run), timer);
-        assert_eq!(shard.pending_action_get(run), ticket);
-        assert_eq!(shard.counters().snapshot(), before);
-        assert_eq!(shard.usage_snapshot(), quota);
-        assert_eq!(shard.journal_sequence_for(run), seq);
+        check_assert_eq!(shard.run_state_get(run), frame.as_ref());
+        check_assert_eq!(shard.pending_timer_get(run), timer);
+        check_assert_eq!(shard.pending_action_get(run), ticket);
+        check_assert_eq!(shard.counters().snapshot(), before);
+        check_assert_eq!(shard.usage_snapshot(), quota);
+        check_assert_eq!(shard.journal_sequence_for(run), seq);
     } else {
-        assert!(shard.run_state_get(run).is_none());
-        assert!(shard.pending_timer_get(run).is_none());
-        assert!(shard.pending_action_get(run).is_none());
-        assert!(shard.runtime_state_get(run).is_none());
-        assert_eq!(
+        check_condition!(shard.run_state_get(run).is_none());
+        check_condition!(shard.pending_timer_get(run).is_none());
+        check_condition!(shard.pending_action_get(run).is_none());
+        check_condition!(shard.runtime_state_get(run).is_none());
+        check_assert_eq!(
             shard.counters().snapshot().runs_failed,
             before.runs_failed + 1
         );
-        assert!(shard.journal_seq_get(run).is_none());
+        check_condition!(shard.journal_seq_get(run).is_none());
         if let Some(ticket) = ticket {
-            assert_eq!(
+            check_assert_eq!(
                 shard.require_pending_action_ownership(ticket),
                 Err(RuntimeError::RunNotFound)
             );
@@ -144,10 +144,10 @@ fn terminal_model_replays_tlc_stop_outcomes() -> Check {
             .collect::<Vec<_>>()
             .try_into()
             .map_err(|_| line)?;
-        assert!(keys.insert((row[0], row[1], row[2])));
+        check_condition!(keys.insert((row[0], row[1], row[2])));
         rows.push(row);
     }
-    assert_eq!(keys.len(), 25);
+    check_assert_eq!(keys.len(), 25);
     rows.retain(|row| row[1] != "Restart");
     let run = RunId::new(50901);
     let mut pairs = 0;
@@ -202,6 +202,6 @@ fn terminal_model_replays_tlc_stop_outcomes() -> Check {
             pairs += 1;
         }
     }
-    assert_eq!(pairs, 52);
+    check_assert_eq!(pairs, 52);
     Ok(())
 }

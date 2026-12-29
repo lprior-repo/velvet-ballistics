@@ -144,9 +144,9 @@ fn ticket_authority_replays_tlc_deliveries() -> Result<(), Box<dyn std::error::E
             .run_state_get_mut(run)
             .ok_or("missing live state")?
             .action_attempts[0] = 3;
-        assert_eq!(shard.pending_action_remove(run), Some(initial));
+        check_assert_eq!(shard.pending_action_remove(run), Some(initial));
         if present == "1" {
-            assert_eq!(shard.pending_action_insert(run, current)?, None);
+            check_assert_eq!(shard.pending_action_insert(run, current)?, None);
         }
         for row in rows.lines().filter(|line| line.starts_with(present)) {
             let [live, variation, epoch, attempt, fence, decision]: [&str; 6] = row
@@ -154,8 +154,8 @@ fn ticket_authority_replays_tlc_deliveries() -> Result<(), Box<dyn std::error::E
                 .collect::<Vec<_>>()
                 .try_into()
                 .map_err(|_| row)?;
-            assert_eq!(live, present);
-            assert!(seen.insert((live, variation, epoch, attempt, fence)));
+            check_assert_eq!(live, present);
+            check_condition!(seen.insert((live, variation, epoch, attempt, fence)));
             let mut incoming = rekey_run_ticket(current, epoch.parse()?);
             incoming.attempt = attempt.parse()?;
             incoming.fencing_token = match fence {
@@ -174,7 +174,7 @@ fn ticket_authority_replays_tlc_deliveries() -> Result<(), Box<dyn std::error::E
             }
             let expected = match decision {
                 "Owned" => {
-                    assert_eq!(
+                    check_assert_eq!(
                         shard.require_pending_action_ownership(incoming),
                         Ok(()),
                         "{row}"
@@ -202,8 +202,8 @@ fn ticket_authority_replays_tlc_deliveries() -> Result<(), Box<dyn std::error::E
             .map_err(|error| format!("{row}: {error}"))?;
         }
     }
-    assert_eq!(seen.len(), 600);
-    assert_eq!(rows.lines().count(), seen.len());
+    check_assert_eq!(seen.len(), 600);
+    check_assert_eq!(rows.lines().count(), seen.len());
     Ok(())
 }
 

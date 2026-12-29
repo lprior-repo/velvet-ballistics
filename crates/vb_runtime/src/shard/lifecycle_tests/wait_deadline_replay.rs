@@ -203,7 +203,7 @@ fn wait_deadline_replays_every_tlc_restart() -> proptest::test_runner::TestCaseR
         };
         let full = Duration::from_millis(full.parse()?);
         let key = (kind, dated, full);
-        if !suspended.contains_key(&key) {
+        if let std::collections::btree_map::Entry::Vacant(entry) = suspended.entry(key) {
             let timer = match kind {
                 "Wait" => suspend_timer(PendingTimerKind::Wait, full, &clock)?,
                 "Ask" => suspend_timer(PendingTimerKind::Ask, full, &clock)?,
@@ -215,7 +215,7 @@ fn wait_deadline_replays_every_tlc_restart() -> proptest::test_runner::TestCaseR
                 "undated" => without_deadline_row(timer, full)?,
                 other => return Err(proptest::test_runner::TestCaseError::fail(other.to_owned())),
             };
-            suspended.insert(key, timer);
+            entry.insert(timer);
         }
         let timer = suspended
             .get(&key)
