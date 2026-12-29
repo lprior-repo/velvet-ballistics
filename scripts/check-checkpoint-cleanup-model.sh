@@ -19,6 +19,7 @@ awk '/^<< *"CLEANUP",/ {sub(/^<< *"CLEANUP", */, ""); sub(/ *>>$/, ""); gsub(/"/
 awk -F '\t' 'NF!=5 || seen[$1,$2]++ {exit 1} END {if(NR!=6) exit 1}' rows
 diff -u "$root/crates/vb_runtime/tests/fixtures/checkpoint/cleanup.tsv" rows
 # Treating a failed quota release as a clean refusal must break safety.
-sed -i 's/THEN "CleanupFailed" ELSE "Clean"/THEN "Clean" ELSE "Clean"/' CheckpointCleanup.tla
+sed -i 's/THEN "CleanupFailed" ELSE "Clean"/THEN (IF selected THEN "Clean" ELSE "CleanupFailed") ELSE "Clean"/' CheckpointCleanup.tla
 if check > mutant.log; then echo 'cleanup fallthrough survived' >&2; exit 1; fi
-grep -E 'Invariant (CleanBeforeRetry|FailureStops) is violated' mutant.log
+grep -qF 'Invariant CleanBeforeRetry is violated' mutant.log || { cat mutant.log >&2; exit 1; }
+echo 'Rejected On-mode cleanup fallthrough mutant'
