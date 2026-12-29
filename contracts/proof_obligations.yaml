@@ -1889,6 +1889,21 @@ verus_registry:
     verus: verification/verus/derived_admission.rs
     production: crates/vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs
 
+  - id: PO-VERUS-177
+    description: "A retry timer row binds the checkpoint and ticket to the same run, step and run attempt, the exact successor sequence and the indexed next action attempt"
+    verus: verification/verus/timer_position.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs
+
+  - id: PO-VERUS-178
+    description: "A retry timer matches the plan action, capacity and exact delay without clock wrap, stays within its attempt limit and uses the schedule sequence as generation"
+    verus: verification/verus/timer_policy.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs
+
+  - id: PO-VERUS-179
+    description: "The preceding failure supplied to retry timer recovery must exist and match the ticket run, step, action and action attempt"
+    verus: verification/verus/adjacent_failure.rs
+    production: crates/vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

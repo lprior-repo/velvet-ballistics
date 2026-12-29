@@ -464,6 +464,15 @@ verify_kernel completion_fit vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel completion_taint vb_core/src/value.rs \
     vb_core/src/value/taint.rs \
     taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret covering_is_joining matches_label pass_on
+verify_kernel timer_position vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/timer_position.rs \
+    timer_position::bound unique_sequence
+verify_kernel timer_policy vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/timer_policy.rs \
+    timer_policy::permitted deadline_fits
+verify_kernel adjacent_failure vb_runtime/src/runtime/retry_recovery/validation/timer_checks.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/adjacent_failure.rs \
+    adjacent_failure::exact unique_failure
 verify_kernel durable_admission vb_runtime/src/runtime/retry_recovery/validation.rs \
     vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
     durable_admission::agrees authority_required

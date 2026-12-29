@@ -13,15 +13,15 @@ mod reschedule_kernel;
 mod retry_tail;
 #[path = "validation/tail_kernel.rs"]
 mod tail_kernel;
-#[cfg(test)]
-#[path = "validation/timer_guard_tests.rs"]
-mod timer_guard_tests;
+#[path = "validation/timer_checks.rs"]
+mod timer_checks;
 use super::timer_rows::FailureRow;
 pub(super) use retry_tail::{ScheduledRetryAction, scheduled_action};
 use retry_tail::{
     scheduled_retry_action, validate_rescheduled_action, validate_rescheduled_ticket,
     validate_retry_tail,
 };
+use timer_checks::{validate_checkpoint_schedule, validate_failure_adjacency};
 
 /// The checkpoint of a retry timer, if it agrees with the admission, the plan and the rows
 /// in front of it.
@@ -147,51 +147,6 @@ fn validate_admission_matches_rows(
     Ok(())
 }
 
-fn validate_checkpoint_schedule(
-    checkpoint: &RunCheckpointV1,
-    run: RunId,
-    schedule: (vb_storage::EventSeq, vb_core::StepIdx, u16),
-    timer: &RetryTimerV1,
-    workflow: &CompiledWorkflow,
-) -> RuntimeResult<()> {
-    let (seq, step, attempt) = schedule;
-    let ticket = timer.failed_ticket;
-    let node = workflow.node(step).ok_or_else(|| invalid("step missing"))?;
-    let policy = node.retry.ok_or_else(|| invalid("policy missing"))?;
-    validate_checkpoint_ticket_fields(checkpoint, run, (seq, step, attempt), ticket, timer)?;
-    if ticket.capacity != policy.max_attempts
-        || timer.next_attempt > policy.max_attempts
-        || timer.deadline_unix_ms.checked_sub(timer.scheduled_unix_ms) != Some(policy.delay_ms)
-        || timer.generation != seq.get()
-        || !matches!(node.kind, vb_core::CompiledNodeKind::Do { action, .. } if action == ticket.action)
-    {
-        return Err(invalid("checkpoint/failure/policy identity mismatch"));
-    }
-    Ok(())
-}
-
-fn validate_checkpoint_ticket_fields(
-    checkpoint: &RunCheckpointV1,
-    run: RunId,
-    schedule: (vb_storage::EventSeq, vb_core::StepIdx, u16),
-    ticket: vb_core::ActionTicket,
-    timer: &RetryTimerV1,
-) -> RuntimeResult<()> {
-    let (seq, step, attempt) = schedule;
-    if checkpoint.run_id != run
-        || ticket.run != run
-        || ticket.step != step
-        || ticket.run_attempt != attempt
-        || checkpoint.run_attempt.get() != attempt
-        || checkpoint.retry_step != step
-        || checkpoint.prior_seq.checked_add(1) != Some(seq.get())
-        || checkpoint.action_attempts.get(step.as_usize()).copied() != Some(timer.next_attempt)
-    {
-        return Err(invalid("checkpoint/failure/policy identity mismatch"));
-    }
-    Ok(())
-}
-
 fn validate_failed_prefix(
     timer: &RetryTimerV1,
     failure: Option<FailureRow>,
@@ -207,22 +162,6 @@ fn validate_failed_prefix(
         .filter(|contract| contract.id == ticket.action)
         .ok_or_else(|| invalid("action contract"))?;
     validate_failed_schedule_identity(ticket, workflow, schedule, contract)
-}
-
-fn validate_failure_adjacency(
-    failure: Option<FailureRow>,
-    ticket: vb_core::ActionTicket,
-) -> RuntimeResult<()> {
-    let failed = FailureRow {
-        run: ticket.run,
-        step: ticket.step,
-        action: ticket.action,
-        attempt: ticket.attempt,
-    };
-    if failure != Some(failed) {
-        return Err(invalid("timer is not adjacent to the exact action failure"));
-    }
-    Ok(())
 }
 
 /// Only the last schedule of each step can be the one that failed.
