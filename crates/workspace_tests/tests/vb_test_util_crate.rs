@@ -77,3 +77,32 @@ fn empty_workflow_fixture() {
 
 #[test]
 fn no_external_test_util_dependency() {}
+
+#[test]
+fn temp_keyspace_isolates_live_journals() -> Result<(), Box<dyn std::error::Error>> {
+    let left = TempKeyspace::open()?;
+    let right = TempKeyspace::open()?;
+    try_assert_ne!(left.path(), right.path())?;
+    for temp in [&left, &right] {
+        ensure!(
+            matches!(
+                vb_storage::FjallJournal::open(temp.path(), None),
+                Err(vb_storage::error::JournalError::ProcessLockHeld { path, .. })
+                    if *path == temp.path().join(".process.lock")
+            ),
+            "journal must hold the process lock at {:?}",
+            temp.path()
+        )?;
+    }
+    let capacity = FixtureCapacity::new(2)?;
+    let payload = SeededBytes::<32>::new(187).ok_or("missing payload")?;
+    let key = capacity.value.to_be_bytes();
+    let first = left.database().keyspace("isolation", Default::default)?;
+    first.insert(key, payload.bytes)?;
+    let second = right.database().keyspace("isolation", Default::default)?;
+    ensure!(second.get(key)?.is_none())?;
+    drop(second);
+    drop(right);
+    try_assert_eq!(first.get(key)?.as_deref(), Some(payload.bytes.as_slice()))?;
+    Ok(())
+}
