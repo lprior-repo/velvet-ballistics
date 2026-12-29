@@ -45,11 +45,12 @@ fn check_window(
     let Reply::Events { events } = reply else {
         return Err(format!("{reply:?}").into());
     };
-    assert_eq!(events, expected, "legacy {run_id:?} cursor {from_sequence}");
+    check_assert_eq!(events, expected, "legacy {run_id:?} cursor {from_sequence}");
     let (with_stats, dropped) = stats(client, run_id, from_sequence)?;
-    assert_eq!(dropped, lost, "{run_id:?} cursor {from_sequence}");
-    assert_eq!(
-        with_stats, expected,
+    check_assert_eq!(dropped, lost, "{run_id:?} cursor {from_sequence}");
+    check_assert_eq!(
+        with_stats,
+        expected,
         "stats {run_id:?} cursor {from_sequence}"
     );
     Ok(())
@@ -68,23 +69,26 @@ fn submit_live(
     workflow: vb_core::WorkflowDigest,
     index: u64,
 ) -> TestResult<Vec<IpcTraceEvent>> {
-    let run_id = 100 + index;
+    let run_id = 100_u64.checked_add(index).ok_or("run id overflow")?;
     let run = RunId::new(run_id);
     let payload = IpcPayload::SubmitRun(SubmitRunPayload {
         run_id: run,
         workflow,
         input: vec![],
     });
-    assert_eq!(
+    check_assert_eq!(
         ask(a, IpcCommand::SubmitRun, &payload)?,
         Reply::AcceptedRun { run_id }
     );
     let (events, dropped) = finished(b, run)?;
-    let start = SEED + index * FRESH;
-    let end = start + FRESH;
-    assert_eq!(dropped, end.saturating_sub(CAPACITY));
-    assert!(events.iter().map(|e| e.sequence).eq(start..end));
-    assert_eq!(
+    let start = index
+        .checked_mul(FRESH)
+        .and_then(|offset| SEED.checked_add(offset))
+        .ok_or("trace start overflow")?;
+    let end = start.checked_add(FRESH).ok_or("trace end overflow")?;
+    check_assert_eq!(dropped, end.saturating_sub(CAPACITY));
+    check_condition!(events.iter().map(|e| e.sequence).eq(start..end));
+    check_assert_eq!(
         events.first().ok_or("missing admission")?.kind,
         IpcTraceEventKind::RunSubmitted { run }
     );
@@ -99,9 +103,9 @@ fn check_edges(
 ) -> TestResult {
     // 4,823 events: first 727 gone, including seed and 125 from run 100.
     let retained = old.get(125..).ok_or("short first run")?;
-    assert_eq!(retained.first().ok_or("oldest")?.sequence, 727);
+    check_assert_eq!(retained.first().ok_or("oldest")?.sequence, 727);
     let terminal = new.last().ok_or("newest")?;
-    assert_eq!(terminal.sequence, 4822);
+    check_assert_eq!(terminal.sequence, 4822);
     check_window(client, seed, 0, &[], 727)?;
     let first = RunId::new(100);
     check_window(client, first, 0, retained, 727)?;
@@ -116,7 +120,7 @@ fn check_edges(
 fn both_clients_see_exact_trace_window_after_overflow() -> TestResult {
     let dir = tempfile::tempdir()?;
     submit(dir.path(), &chain(STEPS), "journaled")?;
-    let headers = FjallJournal::open(&dir.path().join("db"), None)?.run_headers()?;
+    let headers = FjallJournal::open(dir.path().join("db"), None)?.run_headers()?;
     let [seed] = headers.as_slice() else {
         return Err("expected seed".into());
     };
@@ -124,8 +128,8 @@ fn both_clients_see_exact_trace_window_after_overflow() -> TestResult {
     let mut a = server.client()?;
     let mut b = server.client()?;
     let (events, dropped) = finished(&mut a, seed.run)?;
-    assert_eq!(dropped, 0);
-    assert!(events.iter().map(|e| e.sequence).eq(0..SEED));
+    check_assert_eq!(dropped, 0);
+    check_condition!(events.iter().map(|e| e.sequence).eq(0..SEED));
     let first = submit_live(&mut a, &mut b, seed.compiled_digest, 0)?;
     for index in 1..6 {
         submit_live(&mut a, &mut b, seed.compiled_digest, index)?;

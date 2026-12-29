@@ -23,7 +23,7 @@ fn submit_output(dir: &Path, mode: &str) -> TestResult<Output> {
 
 fn accepted(dir: &Path, mode: &str) -> TestResult<RunId> {
     let output = submit_output(dir, mode)?;
-    assert!(output.status.success(), "{mode}: {output:?}");
+    check_condition!(output.status.success(), "{mode}: {output:?}");
     let text = String::from_utf8(output.stdout)?;
     let ids: Vec<_> = text
         .lines()
@@ -33,13 +33,13 @@ fn accepted(dir: &Path, mode: &str) -> TestResult<RunId> {
         return Err(format!("expected one receipt: {text}").into());
     };
     let run = RunId::new(id.parse()?);
-    assert_ne!(run.get(), 0);
-    let db = FjallJournal::open(&dir.join("db"), None)?;
+    check_assert_ne!(run.get(), 0);
+    let db = FjallJournal::open(dir.join("db"), None)?;
     let rows = db.events_for_run_full(run)?;
-    assert!(
+    check_condition!(
         matches!(rows.first(), Some(JournalEvent::RunAccepted {run: found, ..}) if *found == run)
     );
-    assert!(!rows.iter().any(|row| matches!(
+    check_condition!(!rows.iter().any(|row| matches!(
         row,
         JournalEvent::StepStarted { .. } | JournalEvent::RunFinished { .. }
     )));
@@ -68,12 +68,14 @@ fn none_has_no_receipt_or_header_even_beside_a_valid_submission() -> TestResult 
     let run = accepted(dir.path(), "strict")?;
     let db = dir.path().join("db");
     let before = FjallJournal::open(&db, None)?.run_headers()?;
-    assert_eq!(before.iter().map(|row| row.run).collect::<Vec<_>>(), [run]);
+    check_assert_eq!(before.iter().map(|row| row.run).collect::<Vec<_>>(), [run]);
     let output = submit_output(dir.path(), "none")?;
-    assert_eq!(output.status.code(), Some(2));
-    assert!(output.stdout.is_empty(), "unexpected receipt: {output:?}");
-    assert!(String::from_utf8(output.stderr)?.contains("durability none cannot be submitted"));
-    assert_eq!(FjallJournal::open(&db, None)?.run_headers()?, before);
+    check_assert_eq!(output.status.code(), Some(2));
+    check_condition!(output.stdout.is_empty(), "unexpected receipt: {output:?}");
+    check_condition!(
+        String::from_utf8(output.stderr)?.contains("durability none cannot be submitted")
+    );
+    check_assert_eq!(FjallJournal::open(&db, None)?.run_headers()?, before);
     Ok(())
 }
 
@@ -88,21 +90,21 @@ fn only_durable_receipt_ids_finish_beside_a_legacy_none_header() -> TestResult {
         .ok_or("missing legacy header")?;
     let strict = accepted(dir.path(), "strict")?;
     let journaled = accepted(dir.path(), "journaled")?;
-    assert_ne!(strict, journaled);
+    check_assert_ne!(strict, journaled);
     let mut server = Server::start(dir.path(), "outcomes")?;
     wait_for_finish(&server, strict)?;
     wait_for_finish(&server, journaled)?;
     server.health()?;
     super::signal(&server, "-TERM")?;
     let exit = until(|| Ok(server.child.try_wait()?))?;
-    assert!(exit.success(), "journal flush failed: {exit}");
+    check_condition!(exit.success(), "journal flush failed: {exit}");
     drop(server);
     let journal = FjallJournal::open(&db, None)?;
-    assert_eq!(journal.run_header(legacy)?, Some(header));
-    assert!(journal.events_for_run_full(legacy)?.is_empty());
+    check_assert_eq!(journal.run_header(legacy)?, Some(header));
+    check_condition!(journal.events_for_run_full(legacy)?.is_empty());
     for id in [strict, journaled] {
         let rows = journal.events_for_run_full(id)?;
-        assert!(
+        check_condition!(
             matches!(rows.last(),Some(JournalEvent::RunFinished{run,..}) if *run == id),
             "{id:?}: {rows:?}"
         );

@@ -1,6 +1,11 @@
 //! `ipc-serve` must refuse one bad request or one bad row, never stop serving.
 #![forbid(unsafe_code)]
 
+#[cfg(test)]
+#[macro_use]
+#[path = "support/test_assertions.rs"]
+mod test_assertions;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -227,7 +232,7 @@ fn require_finished(dir: &Path, seconds: u64, stage: &str) -> TestResult {
 }
 
 fn last_event(dir: &Path) -> TestResult<Option<JournalEvent>> {
-    let journal = FjallJournal::open(&dir.join("db"), None)?;
+    let journal = FjallJournal::open(dir.join("db"), None)?;
     let mut run = None;
     let rows = std::num::NonZeroUsize::MAX;
     journal.try_for_each_startup_run_bounded(rows, rows, |found| {
@@ -327,7 +332,7 @@ fn a_client_with_any_own_address_is_served() -> TestResult {
         }
         server.require_running(name)?;
         sent?;
-        assert_eq!(header?.correlation, 9, "{name}");
+        check_assert_eq!(header?.correlation, 9, "{name}");
     }
     server.health()
 }
@@ -335,7 +340,7 @@ fn a_client_with_any_own_address_is_served() -> TestResult {
 fn ask(client: &mut IpcClient, command: IpcCommand, payload: &IpcPayload) -> TestResult<Reply> {
     client.send_command(command, 11, payload)?;
     let (header, reply) = client.recv_response(MaxPayloadBytes::DEFAULT)?;
-    assert_eq!((header.command, header.correlation), (command, 11));
+    check_assert_eq!((header.command, header.correlation), (command, 11));
     Ok(reply)
 }
 
@@ -369,7 +374,7 @@ fn clients_in_line_are_served_when_descriptors_come_back() -> TestResult {
     drop(line);
     last.set_read_timeout(Some(Duration::from_secs(5)))?;
     last.write_all(&vb_ipc::encode_frame(IpcCommand::Health, 0, 3, &[])?)?;
-    assert_eq!(vb_ipc::read_frame_header(&mut last)?.correlation, 3);
+    check_assert_eq!(vb_ipc::read_frame_header(&mut last)?.correlation, 3);
     Ok(())
 }
 
@@ -454,7 +459,7 @@ fn a_live_run_answers_every_inspection_and_control_command() -> TestResult {
     let run = run_id.get();
     let inspect = IpcPayload::InspectRun { run_id };
     let reply = ask(&mut client, IpcCommand::InspectRun, &inspect)?;
-    assert_eq!(reply, Reply::Inspected { run_id: run });
+    check_assert_eq!(reply, Reply::Inspected { run_id: run });
     let list = IpcPayload::ListEvents {
         run_id,
         from_sequence: 0,
@@ -468,8 +473,8 @@ fn a_live_run_answers_every_inspection_and_control_command() -> TestResult {
     };
     let reply = ask(&mut client, IpcCommand::DrainTrace, &drain)?;
     let count = u32::try_from(events.len())?;
-    assert!(count > 0);
-    assert_eq!(reply, Reply::TraceCount { count });
+    check_condition!(count > 0);
+    check_assert_eq!(reply, Reply::TraceCount { count });
 
     let ticket = foreign_ticket(run_id);
     let complete = IpcPayload::CompleteActionTicket {
@@ -477,23 +482,23 @@ fn a_live_run_answers_every_inspection_and_control_command() -> TestResult {
         output: Vec::new(),
     };
     let reply = ask(&mut client, IpcCommand::CompleteAction, &complete)?;
-    assert_eq!(reply, Reply::BadRequest);
+    check_assert_eq!(reply, Reply::BadRequest);
     let fail = IpcPayload::FailActionTicket {
         ticket,
         error: Vec::new(),
     };
     let reply = ask(&mut client, IpcCommand::FailAction, &fail)?;
-    assert_eq!(reply, Reply::BadRequest);
+    check_assert_eq!(reply, Reply::BadRequest);
     let decide = IpcPayload::SubmitBoundGateDecision {
         run_id,
         input: gate_approval()?,
     };
     let reply = ask(&mut client, IpcCommand::SubmitBoundGateDecision, &decide)?;
-    assert!(matches!(reply, Reply::RuntimeError { .. }), "{reply:?}");
+    check_condition!(matches!(reply, Reply::RuntimeError { .. }), "{reply:?}");
 
     let cancel = IpcPayload::CancelRun { run_id };
     let reply = ask(&mut client, IpcCommand::CancelRun, &cancel)?;
-    assert_eq!(reply, Reply::AcceptedRun { run_id: run });
+    check_assert_eq!(reply, Reply::AcceptedRun { run_id: run });
     until(|| {
         let Reply::Events { events } = ask(&mut client, IpcCommand::ListEvents, &list)? else {
             return Err("events expected".into());
@@ -559,7 +564,7 @@ fn vb124_cancel_uses_custom_socket_not_offline_db() -> TestResult {
         .arg("--socket")
         .arg(db.with_extension("sock"))
         .output()?;
-    assert_eq!(wrong.status.code(), Some(6));
+    check_assert_eq!(wrong.status.code(), Some(6));
     vb(
         &["cancel", &id],
         &[("--db", &db), ("--socket", &server.socket)],
@@ -592,8 +597,8 @@ fn vb124_storage_failure_is_not_a_socket_failure() -> TestResult {
         .arg("--socket")
         .arg(dir.path().join("s"))
         .output()?;
-    assert_eq!(output.status.code(), Some(5));
-    assert!(String::from_utf8(output.stderr)?.contains("error opening journal"));
+    check_assert_eq!(output.status.code(), Some(5));
+    check_condition!(String::from_utf8(output.stderr)?.contains("error opening journal"));
     Ok(())
 }
 
@@ -604,7 +609,7 @@ fn vb124_blocked_stderr_does_not_stall_service_or_shutdown() -> TestResult {
     let socket = dir.path().join("busy");
     // A known refused run forces a diagnostic before the server can bind.
     let run = submit_question(dir.path())?;
-    FjallJournal::open(&dir.path().join("db"), None)?.inject_damaged_run_inputs(run)?;
+    FjallJournal::open(dir.path().join("db"), None)?.inject_damaged_run_inputs(run)?;
     let (_unread, mut sink) = UnixStream::pair()?;
     sink.set_nonblocking(true)?;
     loop {
@@ -630,14 +635,14 @@ fn vb124_blocked_stderr_does_not_stall_service_or_shutdown() -> TestResult {
         Ok(server.health().is_ok().then_some(()))
     })?;
     server.health()?;
-    assert!(
+    check_condition!(
         Command::new("kill")
             .args(["-TERM", &server.child.id().to_string()])
             .status()?
             .success()
     );
     let status = until(|| Ok(server.child.try_wait()?))?;
-    assert!(status.success());
+    check_condition!(status.success());
     Ok(())
 }
 
@@ -650,7 +655,7 @@ fn close_and_read_reporter(mut server: Server) -> TestResult<String> {
     let mut log = String::new();
     let mut stderr = server.child.stderr.take().ok_or("missing reporter pipe")?;
     std::io::Read::read_to_string(&mut stderr, &mut log)?;
-    assert!(status.success(), "shutdown failed: {status}: {log}");
+    check_condition!(status.success(), "shutdown failed: {status}: {log}");
     Ok(log)
 }
 
@@ -659,7 +664,7 @@ fn vb124_two_servers_isolate_reporters_through_close_and_restart() -> TestResult
     let clean = tempfile::tempdir()?;
     let damaged = tempfile::tempdir()?;
     let run = submit_question(damaged.path())?;
-    FjallJournal::open(&damaged.path().join("db"), None)?.inject_damaged_run_inputs(run)?;
+    FjallJournal::open(damaged.path().join("db"), None)?.inject_damaged_run_inputs(run)?;
     let healthy = Server::start(clean.path(), "clean")?;
     let noisy = Server::start(damaged.path(), "damaged")?;
     healthy.health()?;
@@ -668,14 +673,14 @@ fn vb124_two_servers_isolate_reporters_through_close_and_restart() -> TestResult
         run.get()
     );
     let log = close_and_read_reporter(noisy)?;
-    assert_eq!(log.matches(&warning).count(), 1, "{log}");
+    check_assert_eq!(log.matches(&warning).count(), 1, "{log}");
     healthy.health()?;
     let restarted = Server::start(damaged.path(), "restarted")?;
     let isolated = close_and_read_reporter(healthy)?;
-    assert!(!isolated.contains(&warning), "{isolated}");
+    check_condition!(!isolated.contains(&warning), "{isolated}");
     restarted.health()?;
     let again = close_and_read_reporter(restarted)?;
-    assert_eq!(again.matches(&warning).count(), 1, "{again}");
+    check_assert_eq!(again.matches(&warning).count(), 1, "{again}");
     Ok(())
 }
 
