@@ -7,10 +7,6 @@ impl RunFrame {
             .ok_or(CoreError::SlotUninitialized { slot })
     }
 
-    pub(crate) fn slot_cell(&self, slot: SlotIdx) -> Option<Option<&SlotValue>> {
-        self.cells.get(slot.as_usize()).map(|cell| cell.value_ref())
-    }
-
     pub fn write_slot(&mut self, slot: SlotIdx, value: SlotValue) -> CoreResult<()> {
         self.write_slot_with_taint(slot, value, Taint::Clean)
     }

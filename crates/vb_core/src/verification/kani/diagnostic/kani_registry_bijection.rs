@@ -66,13 +66,21 @@ mod harnesses {
     }
 
     #[kani::proof]
-    #[kani::unwind(287)]
     fn kani_registry_nonzero() {
+        const NUMBERS: [u16; CODE_REGISTRY.len()] = {
+            let mut values = [0; CODE_REGISTRY.len()];
+            let mut i = 0;
+            while i < values.len() {
+                values[i] = CODE_REGISTRY[i].numeric;
+                i += 1;
+            }
+            values
+        };
+        let i = kani::any::<usize>() % NUMBERS.len();
         assert_ne!(
-            entry().numeric,
-            0,
+            NUMBERS[i], 0,
             "No diagnostic code may have numeric value 0x0000"
         );
-        assert_eq!(numeric_to_symbolic(0), None);
+        assert!(const { numeric_to_symbolic(0).is_none() });
     }
 }

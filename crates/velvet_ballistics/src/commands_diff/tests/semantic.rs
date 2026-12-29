@@ -14,6 +14,30 @@ mod fixtures;
 type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
 #[test]
+fn diff_event_summary_returns_retry_timer_scheduled() {
+    let run = vb_core::RunId::new(1);
+    let step = vb_core::StepIdx::new(2);
+    let ticket = vb_core::ActionTicket {
+        step,
+        ..fixtures::ticket(run)
+    };
+    let event = JournalEvent::RetryTimerScheduled {
+        run,
+        seq: vb_storage::EventSeq::new(10),
+        step,
+        attempt: 1,
+        timer: fixtures::timer(ticket, 8),
+    };
+    assert_eq!(
+        diff_event_summary(&event),
+        serde_json::json!({
+            "type": "RetryTimerScheduled", "seq": 10, "step": 2,
+            "attempt": 1, "timer": "[REDACTED]"
+        })
+    );
+}
+
+#[test]
 fn every_ordered_variant_pair_matches_only_its_own_kind() -> Check {
     let rows = catalog::rows(1, 1, 100)?;
     check_assert_eq!(rows.len(), 38);

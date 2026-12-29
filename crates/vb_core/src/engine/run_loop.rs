@@ -84,12 +84,17 @@ fn bounded_step_dispatch() {
 }
 
 #[cfg(test)]
+#[path = "run_loop/fixtures.rs"]
+mod fixtures;
+
+#[cfg(test)]
 mod tests {
-    use super::*;
-    use crate::EngineSignal;
-    use crate::ids::{ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
+    use super::fixtures::{suspending_workflow, test_frame, two_step_workflow};
+    use super::{drive_deterministic, run_until_blocked};
+    use crate::ids::StepIdx;
     use crate::value::{ConstValue, SlotValue, Taint};
-    use crate::workflow::{CompiledNodeKind, CompiledWorkflow, WorkflowParts, node};
+    use crate::value_store::ValueStore;
+    use crate::{EngineSignal, StepBudget};
 
     fn ensure_equal<T>(actual: T, expected: T) -> Result<(), String>
     where
@@ -100,54 +105,6 @@ mod tests {
         } else {
             Err(format!("expected {expected:?}, found {actual:?}"))
         }
-    }
-
-    fn two_step_workflow(value: ConstValue) -> Result<CompiledWorkflow, String> {
-        CompiledWorkflow::try_from_parts(WorkflowParts {
-            semantic_source_identity: None,
-            source_metadata: None,
-            input_slots: Box::new([]),
-            name: Box::<str>::from("run_loop_test"),
-            digest: WorkflowDigest::from_bytes([0x99; 32]),
-            nodes: vec![
-                node(
-                    StepIdx::new(0),
-                    CompiledNodeKind::SetConst {
-                        value: ConstIdx::new(0),
-                    },
-                    Some(SlotIdx::new(0)),
-                    Some(StepIdx::new(1)),
-                ),
-                node(
-                    StepIdx::new(1),
-                    CompiledNodeKind::Finish {
-                        result: SlotIdx::new(0),
-                    },
-                    None,
-                    None,
-                ),
-            ]
-            .into_boxed_slice(),
-            expressions: Box::new([]),
-            accessors: Box::new([]),
-            constants: vec![value].into_boxed_slice(),
-            slot_count: 1,
-            symbols_count: 0,
-            entry: StepIdx::new(0),
-            resource_contract: crate::ResourceContract::DEFAULT,
-            step_names: Box::new([]),
-        })
-        .map_err(|e| e.to_string())
-    }
-
-    fn test_frame(workflow: &CompiledWorkflow) -> Result<RunFrame, String> {
-        RunFrame::new(
-            RunId::new(1),
-            workflow.entry(),
-            workflow.node_count(),
-            workflow.slot_count(),
-        )
-        .map_err(|e| e.to_string())
     }
 
     #[test]
@@ -213,46 +170,7 @@ mod tests {
 
     #[test]
     fn drive_deterministic_stops_on_do_node_suspension() -> Result<(), String> {
-        let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
-            semantic_source_identity: None,
-            source_metadata: None,
-            input_slots: Box::new([crate::workflow::CompiledInputSlot {
-                slot: SlotIdx::new(0),
-                kind: crate::workflow::InputSlotKind::Any,
-                constraint: crate::workflow::CompiledInputConstraint::required(),
-            }]),
-            name: Box::<str>::from("do_suspend"),
-            digest: WorkflowDigest::from_bytes([0xDD; 32]),
-            nodes: vec![
-                node(
-                    StepIdx::new(0),
-                    CompiledNodeKind::Do {
-                        action: crate::ids::ActionId::new(1),
-                        input: SlotIdx::new(0),
-                    },
-                    Some(SlotIdx::new(0)),
-                    Some(StepIdx::new(1)),
-                ),
-                node(
-                    StepIdx::new(1),
-                    CompiledNodeKind::Finish {
-                        result: SlotIdx::ZERO,
-                    },
-                    None,
-                    None,
-                ),
-            ]
-            .into_boxed_slice(),
-            expressions: Box::new([]),
-            accessors: Box::new([]),
-            constants: Box::new([]),
-            slot_count: 1,
-            symbols_count: 0,
-            entry: StepIdx::new(0),
-            resource_contract: crate::ResourceContract::DEFAULT,
-            step_names: Box::new([]),
-        })
-        .map_err(|e| e.to_string())?;
+        let workflow = suspending_workflow()?;
         let mut run = test_frame(&workflow)?;
         let mut store = ValueStore::new();
 

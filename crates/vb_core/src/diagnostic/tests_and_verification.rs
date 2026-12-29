@@ -518,3 +518,47 @@ mod tests {
         );
     }
 }
+
+#[test]
+fn symbolic_names_serde_wire_contract() -> Result<(), serde_json::Error> {
+    use crate::diagnostic::{CODE_REGISTRY, SymbolicCode};
+    for entry in CODE_REGISTRY {
+        let encoded = serde_json::to_string(entry.symbolic)?;
+        let code: SymbolicCode = serde_json::from_str(&encoded)?;
+        assert_eq!(code.as_str(), entry.symbolic);
+        assert_eq!(Some(code), SymbolicCode::from_static(entry.symbolic));
+        assert_eq!(serde_json::to_string(&code)?, encoded);
+    }
+    for unknown in ["__UNKNOWN__", "NOT_A_CODE", "", "RANDOM_STRING_123"] {
+        assert!(serde_json::from_str::<SymbolicCode>(&serde_json::to_string(unknown)?).is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn numeric_lookup_and_parser_match_registry_including_gaps() -> Result<(), String> {
+    use crate::diagnostic::{
+        CODE_REGISTRY, DiagnosticCode, DiagnosticCodeParseError, is_supported_code,
+    };
+    let mut entries = std::collections::BTreeMap::new();
+    for entry in CODE_REGISTRY {
+        check_condition!(entries.insert(entry.numeric, entry).is_none());
+    }
+    for raw in 0..=u16::MAX {
+        let code = DiagnosticCode::new(raw);
+        let expected = entries.get(&raw);
+        check_assert_eq!(is_supported_code(raw), expected.is_some());
+        check_assert_eq!(code.category(), expected.map(|entry| entry.category));
+        check_assert_eq!(
+            code.symbolic_code().map(|s| s.as_str()),
+            expected.map(|entry| entry.symbolic)
+        );
+        check_assert_eq!(
+            format!("E{raw:04X}").parse::<DiagnosticCode>(),
+            expected
+                .map(|_| code)
+                .ok_or(DiagnosticCodeParseError::UnsupportedCode)
+        );
+    }
+    Ok(())
+}

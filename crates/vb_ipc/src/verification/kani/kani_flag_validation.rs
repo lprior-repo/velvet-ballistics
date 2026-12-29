@@ -475,7 +475,7 @@ fn flag_validate_zero_mask() {
             }
         }
         Err(_) => {
-            kani::cover!(true, "zero_mask: invalid command ID path (skipped)");
+            kani::assert(false, "known wire command must decode");
         }
     }
 }
@@ -560,7 +560,7 @@ fn flag_validate_small_mask() {
             }
         }
         Err(_) => {
-            kani::cover!(true, "small_mask: invalid command ID path (skipped)");
+            kani::assert(false, "known wire command must decode");
         }
     }
 }
@@ -614,26 +614,18 @@ fn reserved_bits_all_commands() {
                     );
                 }
                 FlagCheckResult::InvalidFlags { .. } => {
-                    kani::cover!(
-                        false,
-                        "reserved_bits: InvalidFlags path (SHOULD NOT BE REACHED — precedence violation)"
-                    );
                     kani::assert(
                         false,
                         "ReservedBitsSet must be returned, not InvalidFlags, when reserved bits are set",
                     );
                 }
                 FlagCheckResult::Valid => {
-                    kani::cover!(
-                        false,
-                        "reserved_bits: Valid path (SHOULD NOT BE REACHED — reserved bits accepted)"
-                    );
                     kani::assert(false, "flags with reserved bits must never be Valid");
                 }
             }
         }
         Err(_) => {
-            kani::cover!(true, "reserved_bits: invalid command ID path (skipped)");
+            kani::assert(false, "known wire command must decode");
         }
     }
 }

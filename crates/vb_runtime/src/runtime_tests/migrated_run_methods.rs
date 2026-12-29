@@ -619,3 +619,35 @@ fn runtime_drain_trace_after_drain_returns_empty() -> proptest::test_runner::Tes
     proptest::prop_assert_eq!(second.len(), 0);
     Ok(())
 }
+
+// Exercise the four-owner domain against the real lookup, including duplicate
+// records: home wins, otherwise the lowest matching shard wins.
+#[test]
+fn shard_for_run_prefers_home_then_first_owner() -> proptest::test_runner::TestCaseResult {
+    let count = NonZeroUsize::new(4).unwrap();
+    let mut runtime = Runtime::new_for_tests_and_benchmarks_only(count, runtime_config())?;
+    for home in 0..4 {
+        let run = RunId::new(4 + home as u64);
+        for mask in 0u8..16 {
+            for (index, shard) in runtime.shards.iter_mut().enumerate() {
+                shard.terminal_runs_remove(run);
+                if mask & (1 << index) != 0 {
+                    shard.checked_out_run_insert(run)?;
+                    proptest::prop_assert!(shard.terminal_runs_insert(run)?);
+                }
+            }
+            let result = runtime.shard_for_run(run);
+            if mask == 0 {
+                proptest::prop_assert!(matches!(result, Err(RuntimeError::RunNotFound)));
+            } else {
+                let expected = if mask & (1 << home) != 0 {
+                    home
+                } else {
+                    mask.trailing_zeros() as usize
+                };
+                proptest::prop_assert!(std::ptr::eq(result?, &runtime.shards[expected]));
+            }
+        }
+    }
+    Ok(())
+}
