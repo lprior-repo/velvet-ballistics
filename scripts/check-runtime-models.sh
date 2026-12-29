@@ -38,6 +38,13 @@ check_model() (
     fi
 )
 
+recovery_staging=()
+if [[ $mode == --update-fixture ]]; then
+    recovery_staging=(--stage-fixture "$work/fixtures")
+fi
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-receipt-rollback.sh" "${recovery_staging[@]}"
+TLA2TOOLS_JAR="$jar" "$root/scripts/check-scalar-barriers.sh" "${recovery_staging[@]}"
+
 check_model EmptyPage 9 6 vb_runtime/tests/fixtures/empty_page.txt <<'CFG'
 SPECIFICATION Spec
 INVARIANTS TypeOK Retire
