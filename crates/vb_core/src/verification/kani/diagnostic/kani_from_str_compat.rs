@@ -49,6 +49,9 @@ mod harnesses {
     #[kani::unwind(287)]
     fn kani_from_str_agrees_with_registry() {
         let raw: u16 = kani::any();
+        let member = super::super::registered(raw);
+        assert_eq!(crate::diagnostic::is_registered_numeric(raw), member);
+
         let e_str = format_e_code(raw);
         let result = DiagnosticCode::from_str(&e_str);
         if is_registered_numeric(raw) {
@@ -79,7 +82,9 @@ mod harnesses {
             0x0604, 0x0900, 0x0F00, 0x1000, 0x1007, 0x1010, 0x1016, 0x1100, 0x1107, 0x1200, 0x1204,
             0x1300, 0x130F, 0x1310, 0x1400, 0x2000, 0x3000, 0x301C, 0x4000, 0xFFFF,
         ];
-        for code in unsupported.iter() {
+        {
+            // One symbolic choice reaches every anchor without thirty nested scans.
+            let code = &unsupported[kani::any::<usize>() % unsupported.len()];
             assert!(
                 !is_registered_numeric(*code),
                 "Anchor {:04X} became registered; refresh the anchor list",

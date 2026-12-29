@@ -63,6 +63,9 @@ mod harnesses {
     #[kani::unwind(287)]
     fn kani_arbitrary_diagnostic_code_agreement() {
         let raw: u16 = kani::any();
+        let member = super::super::registered(raw);
+        assert_eq!(crate::diagnostic::is_registered_numeric(raw), member);
+
         let dc = DiagnosticCode::new(raw);
         let first = dc.symbolic_code();
         let second = dc.symbolic_code();

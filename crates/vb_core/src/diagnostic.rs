@@ -75,13 +75,11 @@ pub fn symbolic_to_numeric(symbolic: &str) -> Option<u16> {
 }
 
 #[must_use]
-pub fn numeric_to_symbolic(numeric: u16) -> Option<&'static str> {
-    for entry in CODE_REGISTRY {
-        if entry.numeric == numeric {
-            return Some(entry.symbolic);
-        }
+pub const fn numeric_to_symbolic(numeric: u16) -> Option<&'static str> {
+    match registry::numeric_entry(numeric) {
+        Some(entry) => Some(entry.symbolic),
+        None => None,
     }
-    None
 }
 
 #[must_use]
@@ -95,7 +93,7 @@ pub fn is_registered_symbolic(name: &str) -> bool {
 }
 
 #[must_use]
-pub fn is_registered_numeric(code: u16) -> bool {
+pub const fn is_registered_numeric(code: u16) -> bool {
     numeric_to_symbolic(code).is_some()
 }
 
@@ -165,7 +163,7 @@ impl DiagnosticCode {
     }
 
     #[must_use]
-    pub fn category(self) -> Option<CodeCategory> {
+    pub const fn category(self) -> Option<CodeCategory> {
         if !is_supported_code(self.0) {
             return None;
         }
@@ -249,16 +247,14 @@ pub trait HasSymbolicCode {
 }
 
 #[must_use]
-pub fn category_from_numeric(numeric: u16) -> CodeCategory {
-    for entry in CODE_REGISTRY {
-        if entry.numeric == numeric {
-            return entry.category;
-        }
+pub const fn category_from_numeric(numeric: u16) -> CodeCategory {
+    if let Some(entry) = registry::numeric_entry(numeric) {
+        return entry.category;
     }
     category_from_prefix(numeric)
 }
 
-fn category_from_prefix(numeric: u16) -> CodeCategory {
+const fn category_from_prefix(numeric: u16) -> CodeCategory {
     let [high_byte, _] = numeric.to_be_bytes();
     match high_byte {
         0x01 => CodeCategory::Schema,
@@ -283,7 +279,7 @@ fn category_from_prefix(numeric: u16) -> CodeCategory {
 }
 
 #[must_use]
-pub(crate) fn is_supported_code(code: u16) -> bool {
+pub(crate) const fn is_supported_code(code: u16) -> bool {
     is_registered_numeric(code)
 }
 
