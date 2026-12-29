@@ -44,7 +44,8 @@ fn prefix(rows: &[&str]) -> Result<(), Failure> {
     let sender = channel.producer();
     let mut senders = Some((sender.clone(), sender));
     let mut owner = Some(channel);
-    for (index, row) in rows.iter().enumerate() {
+    let mut steps = rows.iter().peekable();
+    while let Some(row) = steps.next() {
         let mut fields = row.split('|');
         let [
             Some(_),
@@ -111,7 +112,7 @@ fn prefix(rows: &[&str]) -> Result<(), Failure> {
         if status != "live" || q.len() != contents.len() || q.is_empty() != contents.is_empty() {
             return Err(format!("unexpected queue depth at {row}").into());
         }
-        if index + 1 == rows.len() {
+        if steps.peek().is_none() {
             for label in contents.split("").filter(|s| !s.is_empty()) {
                 receive(q, label)?;
             }
