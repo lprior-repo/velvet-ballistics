@@ -172,7 +172,13 @@ fn authorize_recovered_decision(
     requester: &ApproverId,
     record: &GateOutcomeRecord,
 ) -> Result<(), GateError> {
-    let decision = record.decision.ok_or(GateError::InvalidRecord)?;
+    let Some(decision) = record.decision else {
+        return if record.outcome == GateOutcome::Escalated {
+            Ok(())
+        } else {
+            Err(GateError::InvalidRecord)
+        };
+    };
     authorize_recovered(
         decision,
         AuthorizationInput {
