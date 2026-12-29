@@ -70,3 +70,15 @@ pub use helpers::{
     result_slot_for_finished_run, retry_metadata_exists, retry_policy_after_action,
     seed_input_slots, snapshot_from_state, timer_registration_required, validate_action_completion,
 };
+
+/// Whether a journal with `held` rows can fit another drive of `batch` evidence
+/// rows and still reserve its ending. Callers supply the effective batch size.
+#[must_use]
+pub const fn history_fits_drive(held: u64, batch: u64) -> bool {
+    history_room::may_serve(
+        held,
+        batch.saturating_add(history_room::ROWS_AROUND_A_DRIVE),
+        history_room::ENDING_ROWS,
+        vb_storage::MAX_RUN_EVENTS,
+    )
+}
