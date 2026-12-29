@@ -8,7 +8,8 @@ work=$(cd "$work" && pwd)
 trap 'rm -rf -- "$work"' EXIT
 rustc --edition 2024 -Dwarnings scripts/dst-replace.rs -o "$work/replace-once"
 audit="$PWD/scripts/check-verus-production-binding.sh"
-manifest="$PWD/Cargo.toml"
+source scripts/build-dst-verus.sh
+build_dst_verus "$PWD/Cargo.toml" "$work"
 queue=crates/vb_storage/src/queue
 group=crates/vb_storage/src/queue/writer/group
 proof=verification/verus/queue_crash.rs
@@ -53,28 +54,33 @@ cp -R verification/verus "$work/verification/verus"
 cd "$work"
 
 gate() {
-    cargo run --quiet --locked --manifest-path "$manifest" \
-        -p velvet-ballistics-workspace-tests --bin dst-verus -- "$@"
+    "$work/dst-verus" "$@"
+}
+
+# A separate shell preserves errexit even when a caller expects failure.
+audit_binding() {
+    bash -c 'binding_checker=$1; audit=$2; shift 2; source "$audit" "$@"' \
+        vb-mutation-audit "$work/dst-verus" "$audit" "$@"
 }
 
 replace_once() {
     ./replace-once "$1" "$1" "$2" "$3"
 }
 
-bash "$audit" "$PWD"
+audit_binding "$PWD"
 echo 'Baseline passed'
 
 unbound=verification/verus/unbound.rs
 printf 'use vstd::prelude::*;\nverus! {\npub(crate) proof fn orphan(n: nat) ensures n + 1 > n {}\n}\n' > "$unbound"
 verus --no-cheating --crate-type=lib "$unbound"
-if bash "$audit" "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq "Unbound proof: $unbound" audit.log; then
+if audit_binding "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq "Unbound proof: $unbound" audit.log; then
     cat audit.log >&2
     exit 1
 fi
 echo 'Killed: unbound restricted proof'
 mkdir -p verification/verus/production_inner
 mv "$unbound" "verification/verus/production_inner/unbound.rs"
-if bash "$audit" "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq 'Unbound proof: verification/verus/production_inner/unbound.rs' audit.log; then
+if audit_binding "$PWD" wiring >audit.log 2>&1 || ! grep -Fxq 'Unbound proof: verification/verus/production_inner/unbound.rs' audit.log; then
     cat audit.log >&2
     exit 1
 fi
@@ -687,7 +693,7 @@ kernel_mutant image_envelope vb_runtime/src/recovery/image/envelope.rs \
     'Some(whole) if whole == total => Ok(end),' 'Some(whole) if whole <= total => Ok(end),' 'bytes behind an image are ignored'
 
 expect_rejected_binding() {
-    if bash "$audit" "$PWD" wiring > audit.log 2>&1; then
+    if audit_binding "$PWD" wiring > audit.log 2>&1; then
         echo "Survived: $1" >&2
         exit 1
     fi

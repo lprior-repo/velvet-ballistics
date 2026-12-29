@@ -4,9 +4,17 @@ set -euo pipefail
 
 SCRIPT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source "$SCRIPT_ROOT/scripts/verus-env.sh"
+# A direct invocation builds from this checkout. The mutation driver sources
+# this script in a fresh shell with its own copy of that same helper.
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    source "$SCRIPT_ROOT/scripts/build-dst-verus.sh"
+    binding_work=$(mktemp -d "${TMPDIR:-/tmp}/vb-binding.XXXXXXXX")
+    trap 'rm -rf -- "$binding_work"' EXIT
+    build_dst_verus "$SCRIPT_ROOT/Cargo.toml" "$binding_work"
+    binding_checker="$binding_work/dst-verus"
+fi
 check_binding() {
-    cargo run --quiet --locked --manifest-path "$SCRIPT_ROOT/Cargo.toml" \
-        -p velvet-ballistics-workspace-tests --bin dst-verus -- "$@"
+    "$binding_checker" "$@"
 }
 
 REPO_ROOT="${1:-$(git rev-parse --show-toplevel)}"
