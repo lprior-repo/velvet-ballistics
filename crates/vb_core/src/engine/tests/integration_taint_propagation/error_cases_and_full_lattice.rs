@@ -145,7 +145,22 @@ fn choose_expr_branch_returns_missing_next_step_when_no_match_and_no_otherwise()
                 None,
                 None,
             ),
-            crate::workflow::node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::SetConst {
+                    value: ConstIdx::new(0),
+                },
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(2)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(2),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ]
         .into(),
         expressions: vec![expr_false].into(),
@@ -159,7 +174,7 @@ fn choose_expr_branch_returns_missing_next_step_when_no_match_and_no_otherwise()
     })
     .map_err(|e| e.to_string())?;
 
-    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 2, 1).map_err(|e| e.to_string())?;
+    let mut run = RunFrame::new(RunId::new(1), StepIdx::new(0), 3, 1).map_err(|e| e.to_string())?;
     let mut store = ValueStore::new();
 
     let branches = vec![ExprBranch {

@@ -201,16 +201,20 @@ fn build_list_cannot_produce_clean_taint_from_secret_inputs() -> Result<(), Stri
 #[test]
 fn choose_expr_branch_does_not_accumulate_taint_from_condition() -> Result<(), String> {
     use crate::engine::choose::choose_expr_branch;
-
+    use crate::workflow::{CompiledInputConstraint, CompiledInputSlot, InputSlotKind};
     let expr_true =
-        ExprProgram::try_from_ops(vec![ExprOp::LoadConst(ConstIdx::new(0))].into_boxed_slice())
+        ExprProgram::try_from_ops(vec![ExprOp::LoadSlot(SlotIdx::ZERO)].into_boxed_slice())
             .map_err(crate::WorkflowError::Expression)
             .map_err(|e| e.to_string())?;
 
     let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: Box::new([CompiledInputSlot {
+            slot: SlotIdx::ZERO,
+            kind: InputSlotKind::Bool,
+            constraint: CompiledInputConstraint::required(),
+        }]),
         name: "choose_taint_test".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
         nodes: vec![
@@ -227,13 +231,27 @@ fn choose_expr_branch_does_not_accumulate_taint_from_condition() -> Result<(), S
                 None,
                 None,
             ),
-            crate::workflow::node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
-            crate::workflow::node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+            crate::workflow::node(
+                StepIdx::new(2),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ]
         .into(),
         expressions: vec![expr_true].into(),
         accessors: vec![].into(),
-        constants: vec![ConstValue::Bool(true)].into(),
+        constants: Box::new([]),
         slot_count: 1,
         symbols_count: 0,
         entry: StepIdx::new(0),
@@ -248,6 +266,7 @@ fn choose_expr_branch_does_not_accumulate_taint_from_condition() -> Result<(), S
     run.write_slot_with_taint(SlotIdx::new(0), SlotValue::Bool(true), Taint::Secret)
         .map_err(|e| e.to_string())?;
 
+    let before = run.taint_snapshot();
     let branches = vec![ExprBranch {
         condition: ExprIdx::new(0),
         target: StepIdx::new(1),
@@ -263,6 +282,7 @@ fn choose_expr_branch_does_not_accumulate_taint_from_condition() -> Result<(), S
     .map_err(|e| e.to_string())?;
 
     ensure_equal(result, EngineSignal::Continue)?;
+    ensure_equal(run.taint_snapshot(), before)?;
     ensure_equal(run.pc(), StepIdx::new(1))
 }
 
