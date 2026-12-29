@@ -1889,6 +1889,16 @@ verus_registry:
     verus: verification/verus/replay_ending.rs
     production: crates/vb_storage/src/recovery/replay/core/full/terminal/ending.rs
 
+  - id: PO-VERUS-182
+    description: "Scalar replay admits a same-run first row or exact successor and never wraps the sequence"
+    verus: verification/verus/scalar_sequence.rs
+    production: crates/vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs
+
+  - id: PO-VERUS-183
+    description: "Scalar replay closes its admission prefix permanently at the first non-header row"
+    verus: verification/verus/scalar_prefix.rs
+    production: crates/vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs
+
 evidence_schema:
   kind: ProofEvidence
   bead: string

@@ -518,6 +518,12 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     'None => previous,
     }' 'None => None,
     }' 'the last body value is lost'
+kernel_mutant scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
+    'last.checked_add(1) == Some(seq)' 'last.wrapping_add(1) == seq' 'wrap a scalar sequence at MAX'
+kernel_mutant scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
+    '            None => true,' '            None => seq == 0,' 'reject a nonzero suffix start'
+kernel_mutant scalar_prefix vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs \
+    'was_closed || !header' '!header' 'reopen a closed admission prefix'
 kernel_mutant recovered_evidence vb_runtime/src/recovery/full/admission/evidence.rs \
     'else if !input {' 'else if !policy {' 'accept a missing input when pinned'
 kernel_mutant recovered_evidence vb_runtime/src/recovery/full/admission/evidence.rs \
@@ -1119,6 +1125,12 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_tab
     'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
 caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
+caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'event.run_id() == self.run_id' 'true' \
+    validate_sequence 'allow another run into scalar replay'
+caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'prefix_barrier::after_row(self.admission_prefix_closed, header)' 'prefix_barrier::after_row(false, header)' \
+    close_admission_prefix 'discard previous admission prefix state'
+caller_mutant vb_storage/src/recovery/complete_scalar/driver/events.rs 'self.validate_sequence(event)?;' 'self.previous_seq = Some(event.seq().get());' \
+    apply_row 'skip the sequence barrier before dispatch'
 caller_mutant vb_runtime/src/recovery/full/admission.rs 'admission.budget().is_some(),' 'true,' \
     validate_current_admission 'forget the recorded budget'
 caller_mutant vb_runtime/src/recovery/full/admission.rs 'artifact.policy_digest == expected' 'artifact.policy_digest != expected' \

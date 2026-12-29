@@ -157,6 +157,10 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel scalar_sequence vb_storage/src/recovery/complete_scalar/driver/events.rs vb_storage/src/recovery/complete_scalar/driver/events/row_sequence.rs \
+    row_sequence::follows advance
+verify_kernel scalar_prefix vb_storage/src/recovery/complete_scalar/driver/events.rs vb_storage/src/recovery/complete_scalar/driver/events/prefix_barrier.rs \
+    prefix_barrier::after_row scan
 verify_kernel recovered_evidence vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/evidence.rs \
     evidence::current evidence::policy admissible
 verify_kernel replay_ending vb_storage/src/recovery/replay/core/full/terminal.rs vb_storage/src/recovery/replay/core/full/terminal/ending.rs \
