@@ -1,5 +1,12 @@
 use super::*;
 
+#[cfg(test)]
+#[path = "validation/authority_tests.rs"]
+mod authority_tests;
+#[path = "validation/derived_admission.rs"]
+mod derived_admission;
+#[path = "validation/durable_admission.rs"]
+mod durable_admission;
 #[path = "validation/reschedule_kernel.rs"]
 mod reschedule_kernel;
 #[path = "validation/retry_tail.rs"]
@@ -97,17 +104,19 @@ fn validate_derived_admission(
     admission: &crate::admission::RunAdmission,
     artifact: &vb_storage::AcceptedArtifact,
 ) -> RuntimeResult<()> {
-    if matches!(
-        admission.policy(),
-        vb_core::RuntimePolicy::Strict | vb_core::RuntimePolicy::Journaled
-    ) && (admission.idempotency_attested()
-        != artifact.verification.idempotency_attested.as_ref()
-        || admission.ir_compat_decision()
-            != Some(
+    use vb_core::RuntimePolicy;
+    let stage = derived_admission::evidence(
+        admission.policy() == RuntimePolicy::Strict,
+        admission.policy() == RuntimePolicy::Journaled,
+        admission.idempotency_attested() == artifact.verification.idempotency_attested.as_ref(),
+    );
+    let same_decision = matches!(stage, derived_admission::Evidence::CheckCompatibility)
+        && admission.ir_compat_decision()
+            == Some(
                 crate::admission::check_artifact_ir_version(artifact)
                     .map_err(|_| invalid("artifact compatibility decision"))?,
-            ))
-    {
+            );
+    if !derived_admission::accepts(stage, same_decision) {
         return Err(invalid(
             "checkpoint derived admission authority differs from artifact",
         ));
@@ -120,13 +129,14 @@ fn validate_admission_matches_rows(
     facts: &CheckpointFacts<'_>,
 ) -> RuntimeResult<()> {
     let recorded = facts.run.admission;
-    if admission.artifact_digest() != recorded.artifact_digest()
-        || admission.policy() != recorded.policy()
-        || admission.policy_pin() != recorded.policy_pin()
-        || admission.budget() != recorded.budget()
-        || admission.granted_capabilities() != recorded.granted_capabilities()
-        || admission.tenant() != facts.tenant
-    {
+    if !durable_admission::agrees(durable_admission::Agreement {
+        artifact: admission.artifact_digest() == recorded.artifact_digest(),
+        policy: admission.policy() == recorded.policy(),
+        pin: admission.policy_pin() == recorded.policy_pin(),
+        budget: admission.budget() == recorded.budget(),
+        grants: admission.granted_capabilities() == recorded.granted_capabilities(),
+        tenant: admission.tenant() == facts.tenant,
+    }) {
         return Err(invalid(
             "checkpoint admission differs from durable admission",
         ));

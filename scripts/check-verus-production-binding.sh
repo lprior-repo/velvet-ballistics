@@ -474,6 +474,12 @@ verify_kernel completion_fit vb_runtime/src/shard/helpers/mod.rs \
 verify_kernel completion_taint vb_core/src/value.rs \
     vb_core/src/value/taint.rs \
     taint::join_rank taint::join_taint taint::covers_taint taint::carries_secret covering_is_joining matches_label pass_on
+verify_kernel durable_admission vb_runtime/src/runtime/retry_recovery/validation.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/durable_admission.rs \
+    durable_admission::agrees authority_required
+verify_kernel derived_admission vb_runtime/src/runtime/retry_recovery/validation.rs \
+    vb_runtime/src/runtime/retry_recovery/validation/derived_admission.rs \
+    derived_admission::evidence derived_admission::accepts durable_requires_both
 verify_kernel admission_owner vb_runtime/src/run_checkpoint.rs \
     vb_runtime/src/run_checkpoint/admission_owner.rs admission_owner::bind unique_run
 verify_kernel image_identity vb_runtime/src/run_checkpoint.rs \
