@@ -369,3 +369,76 @@ fn reactor_model_replays_tlc_io() -> Check {
     prop_assert_eq!(rows.next(), None);
     Ok(())
 }
+
+#[test]
+fn vb180_shutdown_poll_replays_tlc_actions() -> Check {
+    let mut rows = include_str!("../../tests/fixtures/shutdown_poll.txt").lines();
+    for ending in ["Deadline", "Disconnect", "Drain"] {
+        TEST_NOW.with(|slot| {
+            let clock = Clock::start(slot);
+            let mut reactor = Reactor::new()?;
+            let mut peer = reactor.connect(1)?;
+            let bystander = reactor.connect(2)?;
+            let filled = fill_send_buffer(&mut reactor)?;
+            let request = IpcFrameHeader::new(IpcCommand::Shutdown, 0, 82, 0);
+            peer.write_all(&request.encode()?)?;
+            drop(bystander);
+            for phase in 1..=4 {
+                if phase == 4 {
+                    match ending {
+                        "Deadline" => clock.advance_to(10)?,
+                        "Disconnect" => peer.shutdown(std::net::Shutdown::Both)?,
+                        "Drain" => discard_filler(&mut peer, filled)?,
+                        _ => return Err(TestCaseError::fail("ending")),
+                    }
+                }
+                let alive = reactor
+                    .server
+                    .poll_once(&mut reactor.runtime, Some(Duration::ZERO))?;
+                prop_assert!(reactor.server.shutdown_acknowledged());
+                let mut delivered = false;
+                if phase == 4 && ending != "Disconnect" {
+                    if ending == "Deadline" {
+                        discard_filler(&mut peer, filled)?;
+                    }
+                    let mut wire = Vec::new();
+                    peer.read_to_end(&mut wire)?;
+                    if !wire.is_empty() {
+                        let mut bytes = wire.as_slice();
+                        let header = read_frame_header(&mut bytes)?;
+                        prop_assert_eq!(
+                            (header.command, header.correlation),
+                            (IpcCommand::Shutdown, 82)
+                        );
+                        let body = read_frame_payload(&mut bytes, &header)?;
+                        prop_assert_eq!(
+                            postcard::from_bytes::<IpcResponse>(&body)?,
+                            IpcResponse::ShuttingDown
+                        );
+                        prop_assert!(bytes.is_empty());
+                        delivered = true;
+                    }
+                }
+                let actual = format!(
+                    "{ending}|{phase}|{}|{}|{}|{}|{}",
+                    reactor.server.client_count(),
+                    u8::from(reactor.server.has_pending_responses()),
+                    u8::from(reactor.server.has_ready_work()),
+                    u8::from(alive),
+                    u8::from(delivered)
+                );
+                prop_assert_eq!(rows.next(), Some(actual.as_str()));
+            }
+            Ok(())
+        })?;
+    }
+    prop_assert_eq!(rows.next(), None);
+    Ok(())
+}
+
+fn discard_filler(peer: &mut UnixStream, filled: usize) -> Check {
+    let mut filler = vec![0; filled];
+    peer.read_exact(&mut filler)?;
+    prop_assert!(filler.iter().all(|byte| *byte == 0));
+    Ok(())
+}
