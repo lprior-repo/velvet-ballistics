@@ -2,6 +2,7 @@
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use vb_core::RunId;
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq, try_assert_ne};
 #[path = "shipping_open_wait_reentry/plan.rs"]
 mod open_wait;
 #[path = "recovery_cuts/plans.rs"]
@@ -32,7 +33,7 @@ fn redrive_has_a_fresh_budget() -> TestResult {
         ("fail", 2),
     ] {
         server.apply(op, 1)?;
-        assert_eq!(server.ticket().map_or(0, |t| t.attempt), attempt, "{op}");
+        try_assert_eq!(server.ticket().map_or(0, |t| t.attempt), attempt, "{op}")?;
     }
     Ok(())
 }
@@ -58,16 +59,16 @@ fn check_receipt(rows: &[E], epoch: u16) -> TestResult {
             _ => None,
         })
         .ok_or("bound approval")?;
-    assert!(verify_bound_receipt(receipt, &opened)?);
+    ensure!(verify_bound_receipt(receipt, &opened)?)?;
     opened.binding.attempt = epoch;
-    assert_eq!(verify_bound_receipt(receipt, &opened)?, epoch == 1);
+    try_assert_eq!(verify_bound_receipt(receipt, &opened)?, epoch == 1)?;
     Ok(())
 }
 
 fn check_pending(server: &Server, rows: &[E], ticket: ActionTicket) -> TestResult {
     let (next, result) = server.leaves(rows)?;
     result?;
-    assert_eq!(next.ticket(), Some(ticket));
+    try_assert_eq!(next.ticket(), Some(ticket))?;
     check_receipt(rows, ticket.run_attempt)?;
     if ticket.run_attempt == 2 {
         let prior = rows
@@ -81,12 +82,12 @@ fn check_pending(server: &Server, rows: &[E], ticket: ActionTicket) -> TestResul
                 _ => None,
             })
             .ok_or("prior invocation")?;
-        assert_ne!(ticket.idempotency_key, prior.idempotency_key);
-        assert!(ticket.fencing_token > prior.fencing_token);
+        try_assert_ne!(ticket.idempotency_key, prior.idempotency_key)?;
+        ensure!(ticket.fencing_token > prior.fencing_token)?;
         let late = next
             .runtime
             .fail_action_from_ipc(prior, ActionFailureCode::Timeout.into());
-        assert!(
+        ensure!(
             matches!(
                 late,
                 Err(vb_runtime::RuntimeError::StaleAttempt {
@@ -95,9 +96,9 @@ fn check_pending(server: &Server, rows: &[E], ticket: ActionTicket) -> TestResul
                 })
             ),
             "{late:?}"
-        );
-        assert_eq!(next.ticket(), Some(ticket));
-        assert_eq!(next.rows()?, rows);
+        )?;
+        try_assert_eq!(next.ticket(), Some(ticket))?;
+        try_assert_eq!(next.rows()?, rows)?;
     }
     Ok(())
 }
@@ -122,8 +123,15 @@ fn behind_decision(live: &[E], prefix: &[E]) -> TestResult<Vec<E>> {
             E::StepStarted { seq, .. }
             | E::SlotWrittenEvent { seq, .. }
             | E::StepSucceeded { seq, .. } => {
-                assert_eq!(seq.get(), u64::try_from(expected.len())? + 1);
-                *seq = vb_storage::EventSeq::new(seq.get() - 1);
+                try_assert_eq!(
+                    seq.get(),
+                    u64::try_from(expected.len())?
+                        .checked_add(1)
+                        .ok_or("expected sequence overflow")?
+                )?;
+                *seq = vb_storage::EventSeq::new(
+                    seq.get().checked_sub(1).ok_or("sequence underflow")?,
+                );
             }
             _ => return Err("unexpected step row".into()),
         }
@@ -142,12 +150,12 @@ fn non_ticket(server: &Server, rows: &[E]) -> TestResult {
     let end = match rows.last() {
         Some(E::GateDecisionBoundEvent { .. }) => {
             result?;
-            assert_eq!(next.ticket(), None);
-            assert_eq!(next.rows()?, behind_decision(&live, rows)?);
+            try_assert_eq!(next.ticket(), None)?;
+            try_assert_eq!(next.rows()?, behind_decision(&live, rows)?)?;
             return Ok(());
         }
-        Some(E::RunResumed { .. }) => rows.len() + 3,
-        Some(E::StepSucceeded { .. }) => rows.len() + 2,
+        Some(E::RunResumed { .. }) => rows.len().checked_add(3).ok_or("resume cut overflow")?,
+        Some(E::StepSucceeded { .. }) => rows.len().checked_add(2).ok_or("step cut overflow")?,
         _ => rows.len(),
     };
     if end > rows.len() {
@@ -158,14 +166,14 @@ fn non_ticket(server: &Server, rows: &[E]) -> TestResult {
         Some(E::ActionScheduledTicket { ticket, .. }) => Some(*ticket),
         _ => None,
     };
-    assert_eq!(next.ticket(), ticket);
-    assert_eq!(next.rows()?, expected);
+    try_assert_eq!(next.ticket(), ticket)?;
+    try_assert_eq!(next.rows()?, expected)?;
     if matches!(
         rows.last(),
         Some(E::ActionFailedEvent { .. } | E::RunFailedEvent { .. } | E::RetryCheckpoint { .. })
     ) {
-        assert!(result.is_err(), "unexpectedly resumed {:?}", rows.last());
-        assert!(next.holds_nothing(Some(rows))?);
+        ensure!(result.is_err(), "unexpectedly resumed {:?}", rows.last())?;
+        ensure!(next.holds_nothing(Some(rows))?)?;
     }
     Ok(())
 }
@@ -193,20 +201,25 @@ fn cut(
             attempt,
             ..
         } => {
-            assert_eq!(*attempt, run_attempt(rows));
+            try_assert_eq!(*attempt, run_attempt(rows))?;
             if *current != step {
-                assert_eq!(*attempt, 1, "redrive repeated a finished step");
+                try_assert_eq!(*attempt, 1, "redrive repeated a finished step")?;
                 return Ok(None);
             }
             'B'
         }
         E::ActionFailedEvent { attempt, .. } => {
-            assert_eq!(*attempt, *action);
+            try_assert_eq!(*attempt, *action)?;
             'X'
         }
         E::RunFailedEvent { .. } => 'F',
         E::RetryCheckpoint { attempt, .. } => {
-            assert_eq!(*attempt, run_attempt(rows) + 1);
+            try_assert_eq!(
+                *attempt,
+                run_attempt(rows)
+                    .checked_add(1)
+                    .ok_or("retry epoch overflow")?
+            )?;
             'K'
         }
         _ => return Ok(None),
@@ -229,11 +242,11 @@ fn project(server: &Server, mode: &str) -> TestResult<Vec<String>> {
         .ok_or("missing action")?;
     let mut action = 0;
     let mut trace = Vec::new();
-    for n in start + 1..=rows.len() {
+    for n in start.checked_add(1).ok_or("first cut overflow")?..=rows.len() {
         let prefix = rows.get(..n).ok_or("cut")?;
         if let Some(kind) = cut(server, prefix, &mut action, step)? {
             let epoch = run_attempt(prefix);
-            let index = trace.len() + 1;
+            let index = trace.len().checked_add(1).ok_or("trace index overflow")?;
             trace.push(format!("{mode}|{index}|{kind}|{epoch}|{action}"));
         }
     }
@@ -247,12 +260,12 @@ fn historical(server: &Server) -> TestResult<Server> {
     let Some(E::ActionScheduledTicket { ticket, .. }) = rows.last_mut() else {
         return Err("missing redrive ticket".into());
     };
-    assert_eq!((ticket.run_attempt, ticket.attempt), (2, 1));
+    try_assert_eq!((ticket.run_attempt, ticket.attempt), (2, 1))?;
     ticket.attempt = 2;
     let expected = *ticket;
     let (mut old, result) = server.leaves(&rows)?;
     result?;
-    assert_eq!(old.ticket(), Some(expected));
+    try_assert_eq!(old.ticket(), Some(expected))?;
     old.apply("fail", 1)?;
     Ok(old)
 }
@@ -273,7 +286,7 @@ fn redrive_cuts_match_tlc() -> TestResult {
     let expected = include_str!("fixtures/redrive_cuts.txt")
         .lines()
         .collect::<Vec<_>>();
-    assert_eq!(actual, expected);
+    try_assert_eq!(actual, expected)?;
     Ok(())
 }
 
@@ -298,15 +311,15 @@ fn immediate_redrive_survives_admission_and_reissue_cuts() -> TestResult {
     let (next, recovered) = server.dies_behind_first_batch("retry", 1)?;
     recovered?;
     let ticket = next.ticket().ok_or("reissued action")?;
-    assert_eq!(
+    try_assert_eq!(
         (ticket.run_attempt, ticket.attempt, ticket.capacity),
         (2, 1, 2)
-    );
-    assert_ne!(old.idempotency_key, ticket.idempotency_key);
-    assert_eq!(server.whole(true)?, next.whole(true)?);
-    assert_eq!(next.deadline(), None);
+    )?;
+    try_assert_ne!(old.idempotency_key, ticket.idempotency_key)?;
+    try_assert_eq!(server.whole(true)?, next.whole(true)?)?;
+    try_assert_eq!(next.deadline(), None)?;
     for damage in ["lose", "late"] {
-        assert!(next.refuses_damage(damage)?, "{damage}");
+        ensure!(next.refuses_damage(damage)?, "{damage}")?;
     }
     Ok(())
 }
