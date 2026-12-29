@@ -109,6 +109,7 @@ fn kani_harness_whole_workflow_budget_compute_domain_case_to_original() {
         assert!(domain::original_projection(nodes, entry));
         super::super::borrowed_domain::check_admission(nodes, entry, contract);
         assert_eq!(Witness::decode(nodes, entry, contract), Some(witness));
+        assert!(super::word::matches(nodes, selected.min(42)));
         cover_cases(selected);
         cover_fields(nodes, entry);
     });
