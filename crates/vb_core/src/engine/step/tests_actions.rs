@@ -1,6 +1,6 @@
 use super::test_support::{
     action_contract, action_ticket, do_then_finish_workflow, ensure_equal, failure_payload,
-    ready_output, single_do_workflow, test_frame,
+    ready_output, test_frame,
 };
 use super::{journal_action_suspended, resume_action_completion, resume_action_failure, step_once};
 use crate::EngineSignal;
@@ -53,7 +53,7 @@ fn resume_action_completion_writes_output_and_advances_pc() -> Result<(), String
 
 #[test]
 fn resume_action_failure_marks_step_failed() -> Result<(), String> {
-    let workflow = single_do_workflow("resume_fail", [0xA2; 32], 1)?;
+    let workflow = do_then_finish_workflow("resume_fail", [0xA2; 32], 1)?;
     let mut run = test_frame(&workflow)?;
     let mut store = ValueStore::new();
 

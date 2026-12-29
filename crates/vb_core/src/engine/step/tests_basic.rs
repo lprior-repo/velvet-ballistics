@@ -50,15 +50,25 @@ fn step_once_do_returns_awaiting_action() -> Result<(), String> {
         input_slots: external_input(),
         name: Box::<str>::from("do_test"),
         digest: WorkflowDigest::from_bytes([0x22; 32]),
-        nodes: vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: ActionId::new(5),
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(0)),
-            None,
-        )]
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::Do {
+                    action: ActionId::new(5),
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]
         .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),

@@ -162,7 +162,7 @@ mod disconnected_unreachable_nodes {
 
     #[test]
     fn rejects_single_isolated_unreachable_node() {
-        let parts = valid_parts_with_nodes(vec![finish_node(0, 0), nop_node(1)]);
+        let parts = valid_parts_with_nodes(vec![finish_node(0, 0), finish_node(1, 0)]);
         let result = validate_compiled_workflow(&parts);
         assert_eq!(
             result,
@@ -176,9 +176,9 @@ mod disconnected_unreachable_nodes {
     fn reports_first_unreachable_node() {
         let parts = valid_parts_with_nodes(vec![
             finish_node(0, 0),
-            nop_node(1),
-            nop_node(2),
-            nop_node(3),
+            finish_node(1, 0),
+            finish_node(2, 0),
+            finish_node(3, 0),
         ]);
         let result = validate_compiled_workflow(&parts);
         assert_eq!(
@@ -191,7 +191,7 @@ mod disconnected_unreachable_nodes {
 
     #[test]
     fn unreachable_node_error_exact_fields_match() -> Result<(), Box<dyn std::error::Error>> {
-        let parts = valid_parts_with_nodes(vec![finish_node(0, 0), nop_node(1)]);
+        let parts = valid_parts_with_nodes(vec![finish_node(0, 0), finish_node(1, 0)]);
         let err = validate_compiled_workflow(&parts)
             .err()
             .ok_or("expected rejection")?;
@@ -341,14 +341,17 @@ mod per_node_kind_invalid_configurations {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            nodes: vec![node(
-                StepIdx::new(0),
-                CompiledNodeKind::Copy {
-                    source: SlotIdx::new(5),
-                },
-                None,
-                None,
-            )]
+            nodes: vec![
+                node(
+                    StepIdx::new(0),
+                    CompiledNodeKind::Copy {
+                        source: SlotIdx::new(5),
+                    },
+                    Some(SlotIdx::ZERO),
+                    Some(StepIdx::new(1)),
+                ),
+                finish_node(1, 0),
+            ]
             .into_boxed_slice(),
             slot_count: 1,
             ..valid_parts()
@@ -605,15 +608,18 @@ mod per_node_kind_invalid_configurations {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            nodes: vec![node(
-                StepIdx::new(0),
-                CompiledNodeKind::Do {
-                    action: crate::ids::ActionId::new(0),
-                    input: SlotIdx::new(99),
-                },
-                None,
-                None,
-            )]
+            nodes: vec![
+                node(
+                    StepIdx::new(0),
+                    CompiledNodeKind::Do {
+                        action: crate::ids::ActionId::new(0),
+                        input: SlotIdx::new(99),
+                    },
+                    Some(SlotIdx::ZERO),
+                    Some(StepIdx::new(1)),
+                ),
+                finish_node(1, 0),
+            ]
             .into_boxed_slice(),
             slot_count: 1,
             ..valid_parts()
@@ -658,12 +664,15 @@ mod per_node_kind_invalid_configurations {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            nodes: vec![node(
-                StepIdx::new(0),
-                CompiledNodeKind::Nop,
-                Some(SlotIdx::new(99)),
-                None,
-            )]
+            nodes: vec![
+                node(
+                    StepIdx::new(0),
+                    CompiledNodeKind::Nop,
+                    Some(SlotIdx::new(99)),
+                    Some(StepIdx::new(1)),
+                ),
+                finish_node(1, 0),
+            ]
             .into_boxed_slice(),
             slot_count: 1,
             ..valid_parts()
@@ -851,14 +860,17 @@ mod target_out_of_bounds {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            nodes: vec![node(
-                StepIdx::new(0),
-                CompiledNodeKind::Copy {
-                    source: SlotIdx::new(77),
-                },
-                None,
-                None,
-            )]
+            nodes: vec![
+                node(
+                    StepIdx::new(0),
+                    CompiledNodeKind::Copy {
+                        source: SlotIdx::new(77),
+                    },
+                    Some(SlotIdx::ZERO),
+                    Some(StepIdx::new(1)),
+                ),
+                finish_node(1, 0),
+            ]
             .into_boxed_slice(),
             slot_count: 1,
             ..valid_parts()
@@ -906,14 +918,17 @@ mod taint_secret_validation {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            nodes: vec![node_with_handler(
-                StepIdx::new(0),
-                CompiledNodeKind::Nop,
-                None,
-                None,
-                StepIdx::new(99),
-                None,
-            )]
+            nodes: vec![
+                node_with_handler(
+                    StepIdx::new(0),
+                    CompiledNodeKind::Nop,
+                    None,
+                    Some(StepIdx::new(1)),
+                    StepIdx::new(99),
+                    None,
+                ),
+                finish_node(1, 0),
+            ]
             .into_boxed_slice(),
             ..valid_parts()
         };
@@ -931,14 +946,17 @@ mod taint_secret_validation {
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
-            nodes: vec![node_with_handler(
-                StepIdx::new(0),
-                CompiledNodeKind::Nop,
-                None,
-                None,
-                StepIdx::new(0),
-                Some(SlotIdx::new(99)),
-            )]
+            nodes: vec![
+                node_with_handler(
+                    StepIdx::new(0),
+                    CompiledNodeKind::Nop,
+                    None,
+                    Some(StepIdx::new(1)),
+                    StepIdx::new(1),
+                    Some(SlotIdx::new(99)),
+                ),
+                finish_node(1, 0),
+            ]
             .into_boxed_slice(),
             slot_count: 1,
             ..valid_parts()
@@ -1082,7 +1100,7 @@ mod complex_nested_workflow_validation {
             outer_foreach_start_node(),
             inner_foreach_start_node(),
             nop_node_with_next(2, 3),
-            nop_node(3),
+            nop_node_with_next(3, 4),
             finish_node(4, 0),
             finish_node(5, 0),
         ]

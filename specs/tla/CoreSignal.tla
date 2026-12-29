@@ -4,7 +4,7 @@ VARIABLES path, pc, executed, first, last, done, probed
 vars == <<path, pc, executed, first, last, done, probed>>
 FinishPaths == {"FinishClean", "FinishSecret", "FinishMissing"}
 Init == /\ path \in FinishPaths \cup {"Ask", "Wait", "Do"}
-        /\ pc = 0 /\ executed = 0 /\ first = "Pending" /\ last = (IF path \in FinishPaths THEN "Pending" ELSE "-") /\ done = FALSE /\ probed = FALSE
+        /\ pc = 0 /\ executed = 0 /\ first = "Pending" /\ last = (IF path \in FinishPaths \cup {"Do"} THEN "Pending" ELSE "-") /\ done = FALSE /\ probed = FALSE
 Signal == CASE path = "Ask" -> "AwaitingAsk"
             [] path = "Do" -> "AwaitingAction"
             [] path = "Wait" -> "AwaitingWait"
@@ -35,6 +35,7 @@ Shape == /\ pc \in 0..1 /\ executed \in 0..2 /\ done \in BOOLEAN
          /\ (pc = 1 <=> first = "Succeeded")
          /\ (executed = 2 <=> last = "Succeeded")
          /\ (last = "Failed" => path = "FinishMissing" /\ executed = 1)
+         /\ (path = "Do" => last = "Pending")
          /\ (probed => done)
 Progress == <>probed
 ====
