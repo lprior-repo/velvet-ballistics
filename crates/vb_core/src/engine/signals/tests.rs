@@ -2,6 +2,8 @@ use super::{EngineSignal, StepBudget};
 use crate::limits::MAX_STEP_BUDGET;
 use crate::value::{SlotValue, Taint};
 
+mod spend;
+
 fn ensure_equal<T>(actual: T, expected: T) -> Result<(), String>
 where
     T: core::fmt::Debug + PartialEq,
