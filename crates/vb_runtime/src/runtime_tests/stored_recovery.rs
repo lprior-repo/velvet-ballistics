@@ -165,6 +165,11 @@ fn a_stored_recovery_goes_on_as_if_it_had_never_stopped() -> Check {
     Ok(())
 }
 
+mod historical_release {
+    use super::*;
+    include!("historical_release.rs");
+}
+
 /// What the release before wrote: a second pass went on at the attempt that the first one
 /// had reached.
 const OLDER: [(&str, &str); 2] = [
