@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-mod checkpoint_due;
+pub(crate) mod checkpoint_due;
 
 mod ask_authority;
 mod await_deadline;
