@@ -3,7 +3,11 @@
 use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 use vb_compile::{CompileError, CompileErrors, compile_workflow};
-use vb_core::{StepIdx, diagnostic::is_registered_symbolic, diagnostic::symbolic_to_numeric};
+use vb_core::workflow::{NodeContinuation, NodeOutput};
+use vb_core::{
+    CompiledNodeKind, ConstIdx, ConstValue, SlotIdx, StepIdx, diagnostic::is_registered_symbolic,
+    diagnostic::symbolic_to_numeric,
+};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
@@ -23,8 +27,22 @@ fn minimal_manual_workflow_compiles_to_single_named_step() -> TestResult {
     let source = manual_workflow("  - id: done\n    finish:\n      result: 0\n");
     let compiled = compile_workflow(source.as_bytes())
         .map_err(|errors| format!("minimal manual workflow rejected: {errors:?}"))?;
-    try_assert_eq!(compiled.node_count(), 1)?;
-    try_assert_eq!(compiled.step_name(StepIdx::new(0)), Some("done"))?;
+    // One source step materializes its literal before finishing under the same name.
+    let literal = StepIdx::new(0);
+    let finish = StepIdx::new(1);
+    let result = SlotIdx::new(0);
+    let value = ConstIdx::new(0);
+    try_assert_eq!(compiled.node_count(), 2)?;
+    try_assert_eq!(compiled.step_name(literal), Some("done"))?;
+    try_assert_eq!(compiled.step_name(finish), Some("done"))?;
+    let set = compiled.node(literal).ok_or("missing literal")?;
+    let end = compiled.node(finish).ok_or("missing finish")?;
+    try_assert_eq!(set.kind, CompiledNodeKind::SetConst { value })?;
+    try_assert_eq!(compiled.constant(value), Some(&ConstValue::I64(0)))?;
+    try_assert_eq!(set.output, NodeOutput::Slot(result))?;
+    try_assert_eq!(set.routing.next, NodeContinuation::Step(finish))?;
+    try_assert_eq!(end.kind, CompiledNodeKind::Finish { result })?;
+    try_assert_eq!(end.routing.next, NodeContinuation::End)?;
     Ok(())
 }
 
