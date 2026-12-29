@@ -23,8 +23,7 @@ pub(crate) fn write_action_registry(registry: &ActionRegistry, output: OutputFor
     }
 
     if output == OutputFormat::Text {
-        write_action_table_rows(&rows);
-        return ExitCode::SUCCESS;
+        return write_action_table_rows(&rows);
     }
 
     let actions: Vec<serde_json::Value> = rows
@@ -107,31 +106,31 @@ pub(crate) fn write_action_contract(
 ) -> ExitCode {
     let detail = action_contract_detail(contract);
     if output == OutputFormat::Text {
-        write_action_contract_text(&detail);
-    } else {
-        emit_json_or_return!(&detail.to_json(), output);
+        return write_action_contract_text(&detail);
     }
+    emit_json_or_return!(&detail.to_json(), output);
     ExitCode::SUCCESS
 }
 
-pub(crate) fn write_action_contract_text(detail: &ActionContractDetail) {
-    outln!("action {}", detail.id);
-    outln!("  input_slot_count: {}", detail.input_slot_count);
-    outln!("  output_slot_count: {}", detail.output_slot_count);
-    outln!("  max_input_bytes: {}", detail.max_input_bytes);
-    outln!("  max_output_bytes: {}", detail.max_output_bytes);
-    outln!("  timeout_ms: {}", detail.timeout_ms);
-    outln!("  idempotency: {}", detail.idempotency);
-    outln!("  retry_safety: {}", detail.retry_safety);
-    outln!("  side_effect: {}", detail.side_effect);
-    outln!("  idempotency_rule: {}", detail.idempotency_rule);
-    outln!(
+pub(crate) fn write_action_contract_text(detail: &ActionContractDetail) -> ExitCode {
+    outln_or_return!("action {}", detail.id);
+    outln_or_return!("  input_slot_count: {}", detail.input_slot_count);
+    outln_or_return!("  output_slot_count: {}", detail.output_slot_count);
+    outln_or_return!("  max_input_bytes: {}", detail.max_input_bytes);
+    outln_or_return!("  max_output_bytes: {}", detail.max_output_bytes);
+    outln_or_return!("  timeout_ms: {}", detail.timeout_ms);
+    outln_or_return!("  idempotency: {}", detail.idempotency);
+    outln_or_return!("  retry_safety: {}", detail.retry_safety);
+    outln_or_return!("  side_effect: {}", detail.side_effect);
+    outln_or_return!("  idempotency_rule: {}", detail.idempotency_rule);
+    outln_or_return!(
         "  required_capabilities: {}",
         detail.required_capabilities.join(",")
     );
-    outln!("  failure_codes: {}", detail.failure_codes.join(","));
-    outln!("  example_input_schema: {}", detail.example_input_schema);
-    outln!("  example_output_schema: {}", detail.example_output_schema);
+    outln_or_return!("  failure_codes: {}", detail.failure_codes.join(","));
+    outln_or_return!("  example_input_schema: {}", detail.example_input_schema);
+    outln_or_return!("  example_output_schema: {}", detail.example_output_schema);
+    ExitCode::SUCCESS
 }
 
 #[derive(Debug, Clone)]
