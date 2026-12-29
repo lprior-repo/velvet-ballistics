@@ -96,13 +96,19 @@ fn public_incident_cli_reports_abandonment_as_unknown_in_all_formats()
                 } else {
                     cli_postcard::decode_postcard_json(&output.stdout)?.1
                 };
-                check_assert_eq!(report["failure_code"], code);
                 check_assert_eq!(
-                    report["side_effects"],
-                    serde_json::json!([{"step":5,"action":9,"certainty":"unknown"}])
+                    report
+                        .get("failure_code")
+                        .and_then(serde_json::Value::as_str),
+                    Some(code)
                 );
-                let hints = report["repair_hints"]
-                    .as_array()
+                check_assert_eq!(
+                    report.get("side_effects"),
+                    Some(&serde_json::json!([{"step":5,"action":9,"certainty":"unknown"}]))
+                );
+                let hints = report
+                    .get("repair_hints")
+                    .and_then(serde_json::Value::as_array)
                     .ok_or("missing repair hints")?;
                 check_assert_eq!(
                     hints.first().and_then(serde_json::Value::as_str),
@@ -149,7 +155,12 @@ fn public_cancel_cli_distinguishes_no_ops_from_the_single_durable_cancellation()
             "already terminal (idempotent no-op)",
             false,
         ),
-        ("17", "already_terminal", "already terminal (idempotent no-op)", true),
+        (
+            "17",
+            "already_terminal",
+            "already terminal (idempotent no-op)",
+            true,
+        ),
         (
             "17",
             "already_terminal",
@@ -161,7 +172,8 @@ fn public_cancel_cli_distinguishes_no_ops_from_the_single_durable_cancellation()
             let journal = FjallJournal::open(&db, None)?;
             let timestamp = vb_core::UtcTimestamp::from_timestamp(100, 0).ok_or("clock")?;
             check_condition!(
-                velvet_ballistics::lifecycle::resume_with_clock(run, &journal, || timestamp).is_err(),
+                velvet_ballistics::lifecycle::resume_with_clock(run, &journal, || timestamp)
+                    .is_err(),
                 "resume of a cancelled run must be refused"
             );
         }
@@ -258,22 +270,22 @@ fn public_kill_cli_is_restart_safe_across_suspended_and_terminal_states()
         let suffix = suffix
             .into_iter()
             .map(|event| match event {
-                JournalEvent::AskScheduledEvent { seq, step, attempt, .. } => {
-                    JournalEvent::AskScheduledEvent {
-                        run,
-                        seq,
-                        step,
-                        attempt,
-                    }
-                }
-                JournalEvent::WaitScheduledEvent { seq, step, attempt, .. } => {
-                    JournalEvent::WaitScheduledEvent {
-                        run,
-                        seq,
-                        step,
-                        attempt,
-                    }
-                }
+                JournalEvent::AskScheduledEvent {
+                    seq, step, attempt, ..
+                } => JournalEvent::AskScheduledEvent {
+                    run,
+                    seq,
+                    step,
+                    attempt,
+                },
+                JournalEvent::WaitScheduledEvent {
+                    seq, step, attempt, ..
+                } => JournalEvent::WaitScheduledEvent {
+                    run,
+                    seq,
+                    step,
+                    attempt,
+                },
                 JournalEvent::RunFinished {
                     seq,
                     result,

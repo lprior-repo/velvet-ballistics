@@ -22,10 +22,10 @@ pub(super) fn replay(fixture: &str) -> TestResult {
         else {
             return Err(format!("invalid answer guard {line}").into());
         };
-        assert!(cases.insert(reason));
+        check_condition!(cases.insert(reason));
         refusal(reason, before, after)?;
     }
-    assert_eq!(cases.len(), 8);
+    check_assert_eq!(cases.len(), 8);
     Ok(())
 }
 
@@ -100,7 +100,7 @@ fn refusal(reason: &str, before: &str, after: &str) -> TestResult {
         _ => return Err(format!("unknown answer guard {reason}").into()),
     }
     journal.append_strict_batch(&events)?;
-    assert_eq!(
+    check_assert_eq!(
         format!("{:?}", derive_lifecycle_state_from_events(&events)),
         before
     );
@@ -111,16 +111,16 @@ fn refusal(reason: &str, before: &str, after: &str) -> TestResult {
     };
     let now = UtcTimestamp::UNIX_EPOCH;
     let error = command.apply_with_clock(run, &journal, || now);
-    assert!(
+    check_condition!(
         matches!(&error, Err(CoreError::LifecycleStaleRequest { command: Some("answer"), context, bead_id: Some(id), timestamp, .. }) if context == reason && *id == run && *timestamp == now),
         "{reason}: {error:?}"
     );
-    assert_eq!(journal.lifecycle_events(run)?, events);
+    check_assert_eq!(journal.lifecycle_events(run)?, events);
     drop(journal);
     let reopened = FjallJournal::open(dir.path(), None)?;
     let rows = reopened.lifecycle_events(run)?;
-    assert_eq!(rows, events);
-    assert_eq!(
+    check_assert_eq!(rows, events);
+    check_assert_eq!(
         format!("{:?}", derive_lifecycle_state_from_events(&rows)),
         after
     );

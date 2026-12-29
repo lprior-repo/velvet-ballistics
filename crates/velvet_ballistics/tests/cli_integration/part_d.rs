@@ -1190,8 +1190,11 @@ fn cli_events_filters_before_limiting_in_each_format_and_distinguishes_empty_pag
         } else {
             cli_postcard::decode_postcard_json(&output.stdout)?.1
         };
-        check_assert_eq!(report["total"], 1);
-        let events = report["events"].as_array().ok_or("events array")?;
+        check_assert_eq!(report.get("total"), Some(&serde_json::json!(1)));
+        let events = report
+            .get("events")
+            .and_then(serde_json::Value::as_array)
+            .ok_or("events array")?;
         check_assert_eq!(events.len(), 1);
         check_assert_eq!(
             events.first(),
@@ -1204,9 +1207,12 @@ fn cli_events_filters_before_limiting_in_each_format_and_distinguishes_empty_pag
         let output = run_cli(&[base.as_slice(), &filter, &emit].concat()).ok_or("empty page")?;
         assert_cli_success(&output, "empty page for known run");
         let report = parse_yaml_stdout(&output, "empty events")?;
-        check_assert_eq!(report["kind"], "events_report");
-        check_assert_eq!(report["total"], 0);
-        check_assert_eq!(report["events"], serde_json::json!([]));
+        check_assert_eq!(
+            report.get("kind"),
+            Some(&serde_json::json!("events_report"))
+        );
+        check_assert_eq!(report.get("total"), Some(&serde_json::json!(0)));
+        check_assert_eq!(report.get("events"), Some(&serde_json::json!([])));
     }
     let missing = run_cli(&[
         OsStr::new("events"),
@@ -1221,7 +1227,7 @@ fn cli_events_filters_before_limiting_in_each_format_and_distinguishes_empty_pag
     .ok_or("unknown run")?;
     check_condition!(!missing.status.success());
     let report: serde_json::Value = serde_saphyr::from_str(&output_stderr(&missing))?;
-    check_assert_eq!(report["status"], "not_found");
+    check_assert_eq!(report.get("status"), Some(&serde_json::json!("not_found")));
     Ok(())
 }
 
