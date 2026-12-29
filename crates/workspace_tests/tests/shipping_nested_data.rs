@@ -14,3 +14,5 @@ mod flow;
 mod legacy_terminal;
 #[path = "shipping_nested_data/support.rs"]
 mod support;
+#[path = "shipping_nested_data/collect_lifetime.rs"]
+mod collect_lifetime;
