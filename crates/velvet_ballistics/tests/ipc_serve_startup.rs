@@ -5,9 +5,11 @@ use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
-use vb_core::RunId;
+use vb_core::{RunId, RuntimePolicy};
 use vb_ipc::MaxPayloadBytes;
 use vb_ipc::client::IpcClient;
+use vb_ipc::server::IpcResponse;
+use vb_ipc::{IpcCommand, IpcPayload, SubmitRunPayload};
 use vb_storage::{EventSeq, FjallJournal, JournalEvent, RecordKind};
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
@@ -135,6 +137,94 @@ fn damaged_runs_are_named_and_every_other_run_is_finished() -> TestResult {
         if !finished(&journal, run)? {
             return Err(format!("run {run:?} was not served").into());
         }
+    }
+    Ok(())
+}
+
+#[test]
+fn sigterm_drains_real_server_and_persists_runtime_work() -> TestResult {
+    let dir = tempfile::tempdir()?;
+    let socket = dir.path().join("sigterm.sock");
+    let db = dir.path().join("db");
+    let workflow = vb_compile::compile_workflow(ONE_STEP.as_bytes())?;
+    let journal = FjallJournal::open(&db, None)?;
+    vb_storage::submit_artifact(&journal, &workflow, RuntimePolicy::Strict)?;
+    drop(journal);
+
+    let mut child = Command::new(PROGRAM)
+        .args(["ipc-serve", "--socket"])
+        .arg(&socket)
+        .arg("--db")
+        .arg(&db)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let started = Instant::now();
+    while started.elapsed() < START_LIMIT && child.try_wait()?.is_none() {
+        if let Ok(mut client) = IpcClient::connect(&socket) {
+            client.set_read_timeout(Some(Duration::from_secs(5)))?;
+            client.health(1)?;
+            let (_, response) = client.recv_response(MaxPayloadBytes::DEFAULT)?;
+            if !matches!(response, IpcResponse::Healthy) {
+                return Err(format!("health response was {response:?}").into());
+            }
+            break;
+        }
+        std::thread::sleep(POLL);
+    }
+    if child.try_wait()?.is_some() {
+        return Err("server exited before SIGTERM test became ready".into());
+    }
+
+    let run = RunId::new(86_071);
+    let mut client = IpcClient::connect(&socket)?;
+    client.set_read_timeout(Some(Duration::from_secs(5)))?;
+    client.send_command(
+        IpcCommand::SubmitRun,
+        2,
+        &IpcPayload::SubmitRun(SubmitRunPayload {
+            run_id: run,
+            workflow: workflow.digest(),
+            input: Vec::new(),
+        }),
+    )?;
+    let (_, response) = client.recv_response(MaxPayloadBytes::DEFAULT)?;
+    if !matches!(response, IpcResponse::AcceptedRun { run_id } if run_id == run.get()) {
+        return Err(format!("submit response was {response:?}").into());
+    }
+
+    let signal = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status()?;
+    if !signal.success() {
+        return Err(format!("kill -TERM failed: {signal}").into());
+    }
+    let output = child.wait_with_output()?;
+    if output.status.code() != Some(0) {
+        return Err(format!("SIGTERM server status: {:?}", output.status).into());
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    if !stdout.contains("shutdown completed after signal") {
+        return Err(format!("missing durable shutdown report: {stdout}").into());
+    }
+
+    let journal = FjallJournal::open(&db, None)?;
+    let events = journal.events_for_run_full(run)?;
+    if !events.iter().any(|event| {
+        matches!(
+            event,
+            JournalEvent::RunAccepted { run: id, .. } if *id == run
+        )
+    }) {
+        return Err("SIGTERM did not durably drain the submitted run".into());
+    }
+    if !events.iter().any(|event| {
+        matches!(
+            event,
+            JournalEvent::RunFinished { run: id, .. } if *id == run
+        )
+    }) {
+        return Err("SIGTERM shutdown did not durably finish the submitted run".into());
     }
     Ok(())
 }
