@@ -61,26 +61,18 @@ pub(crate) fn cmd_retry(
         return CliExitCode::StorageError.into();
     }
 
+    if crate::inspect::server_history_full(&events) {
+        return refuse_redrive(run_id, "history full", output);
+    }
     let analysis = commands_journal::analyze_retry(&events);
     if !analysis.can_retry {
         let state = match events.last() {
             Some(vb_storage::JournalEvent::RunFinished { .. }) => "completed",
             Some(vb_storage::JournalEvent::RunCancelled { .. }) => "cancelled",
+            Some(vb_storage::JournalEvent::RunKilled { .. }) => "killed",
             _ => "live",
         };
-        let message = format!(
-            "run {run_id} is {state}: {}; use retry --from-start",
-            analysis.reason
-        );
-        if output != OutputFormat::Text {
-            json_error(
-                &serde_json::json!({ "success": false, "error": message }),
-                output,
-            );
-        } else {
-            errln!("{message}");
-        }
-        return CliExitCode::LifecycleError.into();
+        return refuse_redrive(run_id, &format!("{state}: {}", analysis.reason), output);
     }
 
     let observed_failed_step = match analysis.failed_at_step {
@@ -250,6 +242,19 @@ pub(crate) fn cmd_retry(
     }
 
     ExitCode::SUCCESS
+}
+
+fn refuse_redrive(run_id: &str, reason: &str, output: OutputFormat) -> ExitCode {
+    let message = format!("run {run_id}: {reason}; use retry --from-start");
+    if output == OutputFormat::Text {
+        errln!("{message}");
+    } else {
+        json_error(
+            &serde_json::json!({"success": false, "error": message}),
+            output,
+        );
+    }
+    CliExitCode::LifecycleError.into()
 }
 
 fn load_latest_retry_checkpoint(
