@@ -3,7 +3,7 @@ use crate::shard::transitions::TransitionOutcome;
 #[test]
 fn empty_terminal_replays_tlc_commits() -> Result<(), Box<dyn std::error::Error>> {
     let rows = include_str!("../../tests/fixtures/empty_terminal.txt");
-    assert_eq!(rows.lines().count(), 4);
+    check_assert_eq!(rows.lines().count(), 4);
     for row in rows.lines() {
         let fields: Vec<_> = row.split('|').collect();
         let [cause, io, appended, home] = fields.as_slice() else {
@@ -26,13 +26,13 @@ fn empty_terminal_replays_tlc_commits() -> Result<(), Box<dyn std::error::Error>
             _ => return Err(row.into()),
         };
         if *io == "full" {
-            assert_eq!(
+            check_assert_eq!(
                 result.err(),
                 Some(RuntimeError::JournalFull { capacity: 1 }),
                 "{row}"
             );
         } else {
-            assert!(matches!(result?, TransitionOutcome::Applied));
+            check_condition!(matches!(result?, TransitionOutcome::Applied));
         }
         let events = journal.snapshot()?;
         let [
@@ -42,20 +42,20 @@ fn empty_terminal_replays_tlc_commits() -> Result<(), Box<dyn std::error::Error>
         else {
             return Err(row.into());
         };
-        assert_eq!(*submitted, run);
+        check_assert_eq!(*submitted, run);
         let actual = match tail {
             [] => "none",
             [RuntimeJournalEvent::RunFinished { run: id, .. }] if *id == run => "finish",
             [RuntimeJournalEvent::RunFailed { run: id, .. }] if *id == run => "fail",
             _ => return Err(format!("{row}: {tail:?}").into()),
         };
-        assert_eq!(actual, *appended);
-        assert_eq!(shard.run_state_get(run), (*home == "map").then_some(&state));
-        assert_eq!(shard.terminal_runs_contains(run), *home == "ended");
-        assert!(!shard.checked_out_run_contains(run));
+        check_assert_eq!(actual, *appended);
+        check_assert_eq!(shard.run_state_get(run), (*home == "map").then_some(&state));
+        check_assert_eq!(shard.terminal_runs_contains(run), *home == "ended");
+        check_condition!(!shard.checked_out_run_contains(run));
         let counters = shard.counters().snapshot();
-        assert_eq!(counters.runs_completed, u64::from(*appended == "finish"));
-        assert_eq!(counters.runs_failed, u64::from(*appended == "fail"));
+        check_assert_eq!(counters.runs_completed, u64::from(*appended == "finish"));
+        check_assert_eq!(counters.runs_failed, u64::from(*appended == "fail"));
     }
     Ok(())
 }

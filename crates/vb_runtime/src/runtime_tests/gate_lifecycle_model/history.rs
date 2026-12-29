@@ -41,18 +41,20 @@ impl Ledger {
                 .rev()
                 .find(|event| !matches!(event, JournalEvent::RunFailedEvent { .. }))
                 .ok_or_else(|| TestCaseError::fail("missing gate write"))?;
-            assert_eq!(last.seq().get(), self.seq, "{}", row.case_id);
+            proptest::prop_assert_eq!(last.seq().get(), self.seq, "{}", row.case_id);
             if suffix.len() == 1 {
                 let size = u64::try_from(postcard::to_allocvec(last)?.len())?;
-                assert_eq!(after.seq, self.seq + 1);
-                assert_eq!(after.bytes, self.bytes.map(|n| n + size));
+                proptest::prop_assert_eq!(after.seq, self.seq + 1);
+                proptest::prop_assert_eq!(after.bytes, self.bytes.map(|n| n + size));
             }
         } else if suffix.is_empty() && row.next_phase != "Missing" {
-            assert_eq!((after.seq, after.bytes), (self.seq, self.bytes));
+            proptest::prop_assert_eq!((after.seq, after.bytes), (self.seq, self.bytes));
         }
         if suffix.ends_with('F') {
-            assert!(
-                matches!(events.last(),Some(JournalEvent::RunFailedEvent{run,seq,attempt:1}) if *run==replay.run && seq.get()==self.seq+u64::from(suffix.starts_with('D')))
+            proptest::prop_assert!(
+                matches!(events.last(),Some(JournalEvent::RunFailedEvent{run,seq,attempt:1}) if *run==replay.run && seq.get()==self.seq+u64::from(suffix.starts_with('D'))),
+                "{}: failure row mismatch",
+                row.case_id
             );
         }
         check_prefix(replay, row, &events)
@@ -81,25 +83,29 @@ fn check_prefix(
             return Err(TestCaseError::fail("missing legacy budget failure"));
         };
         let pending = reconstruct_open_gates(prefix)?;
-        assert!(
+        proptest::prop_assert!(
             matches!(pending.as_slice(), [open] if open.gate.run == *run),
             "{}",
             row.case_id
         );
-        assert!(legacy.is_empty(), "{}", row.case_id);
-        assert!(live.open_gates.is_empty());
+        proptest::prop_assert!(legacy.is_empty(), "{}", row.case_id);
+        proptest::prop_assert!(live.open_gates.is_empty());
     }
-    assert!(live.open_gates.values().eq(&legacy), "{}", row.case_id);
-    assert!(live.bound_open_gates.values().eq(&bound), "{}", row.case_id);
+    proptest::prop_assert!(live.open_gates.values().eq(&legacy), "{}", row.case_id);
+    proptest::prop_assert!(live.bound_open_gates.values().eq(&bound), "{}", row.case_id);
     if let Some(JournalEvent::GateDecisionBoundEvent { record, .. }) = events.last()
         && record.bound_receipt.is_some()
         && bound.is_empty()
     {
         let twice = [events, events].concat();
-        assert!(matches!(
-            reconstruct_bound_open_gates(&twice),
-            Err(GateError::ReplayDuplicateBoundReceipt { .. })
-        ));
+        proptest::prop_assert!(
+            matches!(
+                reconstruct_bound_open_gates(&twice),
+                Err(GateError::ReplayDuplicateBoundReceipt { .. })
+            ),
+            "{}: duplicate receipt not rejected",
+            row.case_id
+        );
     }
     if row.next_kind == "None" {
         return Ok(());
@@ -112,7 +118,7 @@ fn check_prefix(
         .ok_or_else(|| TestCaseError::fail("missing restart shard"))?;
     shard.restore_open_gates(replay.run, &legacy)?;
     shard.restore_bound_open_gates(replay.run, &bound)?;
-    assert_eq!(shard.open_gates, live.open_gates);
-    assert_eq!(shard.bound_open_gates, live.bound_open_gates);
+    proptest::prop_assert_eq!(&shard.open_gates, &live.open_gates);
+    proptest::prop_assert_eq!(&shard.bound_open_gates, &live.bound_open_gates);
     Ok(())
 }

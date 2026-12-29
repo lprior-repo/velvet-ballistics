@@ -51,7 +51,7 @@ fn waiting_for_action() -> Check<Server> {
         CapabilitySet::empty(),
         Box::from([contract]),
     )?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     Ok(Server { dir, db, runtime })
 }
 
@@ -61,7 +61,7 @@ fn restart(server: Server) -> Check<Server> {
     crate::runtime::power::lose(dir.path(), db)?;
     let (db, mut runtime) = open(&dir)?;
     runtime.recover_and_resume(RUN)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     Ok(Server { dir, db, runtime })
 }
 
@@ -78,7 +78,7 @@ fn ask(server: &mut Server, taint: Taint, admission_pin: PinnedAdmissionPolicy) 
     }) {
         Ok(decision) => decision,
         Err(RegisteredExecutionError::PolicyDenied(decision)) => {
-            assert_eq!(decision.outcome, DecisionCode::Denied);
+            check_assert_eq!(decision.outcome, DecisionCode::Denied);
             return Ok(match decision.layer {
                 PolicyLayer::Emergency => "DeniedEmergency".to_owned(),
                 PolicyLayer::Live => "DeniedLive".to_owned(),
@@ -87,7 +87,7 @@ fn ask(server: &mut Server, taint: Taint, admission_pin: PinnedAdmissionPolicy) 
         }
         Err(error) => return Err(format!("{error:?}").into()),
     };
-    assert_eq!(decision.outcome, DecisionCode::Allowed);
+    check_assert_eq!(decision.outcome, DecisionCode::Allowed);
     Ok("Allowed".to_owned())
 }
 
@@ -128,6 +128,6 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 #[test]
 fn emergency_deny_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/emergency_deny.txt");
-    assert_eq!(replay(rows, waiting_for_action, step)?, 260);
+    check_assert_eq!(replay(rows, waiting_for_action, step)?, 260);
     Ok(())
 }

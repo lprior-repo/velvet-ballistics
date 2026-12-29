@@ -88,7 +88,7 @@ fn first_attempt(delay_ms: u64) -> Check<Server> {
             CapabilitySet::empty(),
             Box::from([contract]),
         )?;
-        assert_eq!(runtime.tick_all(), Ok(true));
+        check_assert_eq!(runtime.tick_all(), Ok(true));
         Ok(())
     })?;
     let first = runtime.lookup_pending_action_ticket(RUN, 0);
@@ -118,7 +118,7 @@ fn restart(server: Server) -> Check<(Server, &'static str)> {
     let (db, mut runtime) = open(&dir, &refuse)?;
     let reply = match runtime.recover_and_resume(RUN) {
         Ok(()) => {
-            assert_eq!(runtime.tick_all(), Ok(true));
+            check_assert_eq!(runtime.tick_all(), Ok(true));
             "Recovered"
         }
         Err(RuntimeError::RecoveryCannotResume { reason }) if reason == "terminal_state" => "Over",
@@ -164,9 +164,9 @@ fn tick(server: &mut Server, refused: bool) -> Check<&'static str> {
     server.refuse.store(false, Ordering::SeqCst);
     let ended = live && !server.runtime.shards[0].run_state_contains(RUN);
     let finished = ended && failed == server.runtime.counters_snapshot().runs_failed;
-    assert_eq!(told[0].first.is_some(), finished);
+    check_assert_eq!(told[0].first.is_some(), finished);
     let capture = &server.runtime.shards[0].control.completion_capture;
-    assert!(!capture.enabled && capture.slot == CompletionObservationSlot::default());
+    check_condition!(!capture.enabled && capture.slot == CompletionObservationSlot::default());
     match outcome.map_err(|error| format!("{error:?}"))?.execution {
         Ok(true) if !refused => Ok("Ok"),
         Err(RuntimeError::JournalFull { .. }) if refused => Ok("Refused"),
@@ -184,7 +184,7 @@ fn assert_ticket(server: &mut Server, rows: &[JournalEvent]) -> Check {
     if server.handed.len() < attempt {
         server.handed.push(ticket);
     }
-    assert_eq!(server.handed.get(attempt - 1), Some(&ticket));
+    check_assert_eq!(server.handed.get(attempt - 1), Some(&ticket));
     let stored: Vec<ActionTicket> = rows
         .iter()
         .filter_map(|row| match row {
@@ -192,14 +192,18 @@ fn assert_ticket(server: &mut Server, rows: &[JournalEvent]) -> Check {
             _ => None,
         })
         .collect();
-    assert_eq!(stored, server.handed);
+    check_assert_eq!(stored, server.handed);
     let first = server.handed.first().ok_or("no first ticket")?;
     let again = ActionTicket {
         attempt: ticket.attempt,
         fencing_token: ticket.fencing_token,
         ..*first
     };
-    assert_eq!(ticket, again, "an attempt changes only its number and its fence");
+    check_assert_eq!(
+        ticket,
+        again,
+        "an attempt changes only its number and its fence"
+    );
     Ok(())
 }
 
@@ -214,7 +218,7 @@ fn observe(server: &mut Server, reply: &str) -> Check<String> {
     let timer = server.runtime.capture_timer_entry(RUN).is_ok();
     let phase = match (ticket, timer) {
         (Some(ticket), false) => {
-            assert_eq!(ticket.fencing_token, u64::from(ticket.attempt));
+            check_assert_eq!(ticket.fencing_token, u64::from(ticket.attempt));
             format!("Acting{}", ticket.attempt)
         }
         (None, true) => "Waiting".to_owned(),
@@ -256,7 +260,7 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
             "refuse-end" => {
                 let ticket = ticket.ok_or("no ticket")?;
                 report(&mut server, ticket, true)?;
-                assert_eq!(tick(&mut server, true)?, "Refused");
+                check_assert_eq!(tick(&mut server, true)?, "Refused");
                 server.replaced = Some(ticket);
                 "Half"
             }
@@ -266,8 +270,8 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
             }
             "late" => {
                 let ticket = server.replaced.ok_or("no replaced ticket")?;
-                assert!(report(&mut server, ticket, true).is_err());
-                assert!(report(&mut server, ticket, false).is_err());
+                check_condition!(report(&mut server, ticket, true).is_err());
+                check_condition!(report(&mut server, ticket, false).is_err());
                 "Late"
             }
             "crash" => {
@@ -284,8 +288,12 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
             matches!(event, TraceEvent::ActionFailed { run: RUN, step: StepIdx::ZERO, code: seen } if *seen == code)
         });
         let results = traced(|event| matches!(event, TraceEvent::ActionCompleted { run: RUN, .. }));
-        assert_eq!(failures, usize::from(op == "fail"), "{op}");
-        assert_eq!(results, usize::from(matches!(op, "complete" | "refuse-end")), "{op}");
+        check_assert_eq!(failures, usize::from(op == "fail"), "{op}");
+        check_assert_eq!(
+            results,
+            usize::from(matches!(op, "complete" | "refuse-end")),
+            "{op}"
+        );
         let seen = observe(&mut server, reply)?;
         Ok((server, seen))
     })
@@ -299,11 +307,18 @@ fn recovered_delay_advances_attempt_and_fence_together() -> Check {
     let (server, _) = step(server, "crash")?;
     let (server, _) = step(server, "expire")?;
     let (server, seen) = step(server, "tick")?;
-    assert_eq!(seen, "Ok|Acting2|1011200");
-    let retry = ActionTicket { attempt: 2, fencing_token: 2, ..first };
-    assert_eq!(server.handed, [first, retry]);
+    check_assert_eq!(seen, "Ok|Acting2|1011200");
+    let retry = ActionTicket {
+        attempt: 2,
+        fencing_token: 2,
+        ..first
+    };
+    check_assert_eq!(server.handed, [first, retry]);
     let (server, _) = step(server, "late")?;
-    assert_eq!(server.runtime.lookup_pending_action_ticket(RUN, 0), Some(retry));
+    check_assert_eq!(
+        server.runtime.lookup_pending_action_ticket(RUN, 0),
+        Some(retry)
+    );
     Ok(())
 }
 
@@ -323,7 +338,7 @@ fn delayed_retry_replays_every_tlc_path() -> Check {
             step(server, op).map(|(server, seen)| (Some(server), seen))
         },
     )?;
-    assert_eq!(walked, 577);
+    check_assert_eq!(walked, 577);
     Ok(())
 }
 
@@ -337,7 +352,7 @@ fn a_refused_queued_recovery_leaves_nothing_behind() -> Check {
         .lookup_pending_action_ticket(RUN, 0)
         .ok_or("no ticket")?;
     let (server, seen) = step(first, "fail")?;
-    assert_eq!(seen, "Ok|Waiting|1010100");
+    check_assert_eq!(seen, "Ok|Waiting|1010100");
     let Server {
         dir,
         db,
@@ -362,24 +377,24 @@ fn refuse_then_recover(mut runtime: Runtime, ticket: ActionTicket) -> Check {
         requested: 1,
         available: 0,
     };
-    assert_eq!(runtime.tick_all(), Err(refused));
+    check_assert_eq!(runtime.tick_all(), Err(refused));
     let shard = &runtime.shards[0];
     let other = ActionTicket {
         idempotency_key: 7,
         ..ticket
     };
-    assert_eq!(shard.fencing_tokens.retried_key(&other), 7);
-    assert!(shard.fencing_tokens.accepts(RUN, ticket.fencing_token + 1));
-    assert!(!shard.knows_run(RUN));
-    assert_eq!(shard.journal_seq_get(RUN), None);
-    assert_eq!(shard.charged_quotas.len(), 0);
-    assert_eq!(runtime.global_cost_usage(), 0);
+    check_assert_eq!(shard.fencing_tokens.retried_key(&other), 7);
+    check_condition!(shard.fencing_tokens.accepts(RUN, ticket.fencing_token + 1));
+    check_condition!(!shard.knows_run(RUN));
+    check_assert_eq!(shard.journal_seq_get(RUN), None);
+    check_assert_eq!(shard.charged_quotas.len(), 0);
+    check_assert_eq!(runtime.global_cost_usage(), 0);
     runtime.set_shard_aggregate_capacity(0, capacity(1))?;
     runtime.recover_and_resume(RUN)?;
-    assert_eq!(runtime.tick_all(), Ok(true));
-    assert_eq!(runtime.capture_timer_entry(RUN).map(|_| ()), Ok(()));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.capture_timer_entry(RUN).map(|_| ()), Ok(()));
     let shard = &runtime.shards[0];
-    assert_eq!(
+    check_assert_eq!(
         shard.fencing_tokens.retried_key(&other),
         ticket.idempotency_key
     );
