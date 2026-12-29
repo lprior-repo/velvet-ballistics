@@ -102,9 +102,10 @@ impl Trace<'_> {
         };
         let mut origin = None;
         let mut prefix = Vec::new();
-        ensure!(rows.len() >= self.cut + 2)?;
+        let recover_turn = self.cut.checked_add(1).ok_or("recovery turn overflow")?;
+        ensure!(rows.len() > recover_turn)?;
         let mut completed = false;
-        let mut replayed = 0;
+        let mut replayed = 0_usize;
         for (index, row) in rows.iter().enumerate() {
             let mut fields = row.split('|').skip(5);
             let [
@@ -124,9 +125,13 @@ impl Trace<'_> {
             };
             try_assert_eq!(turn.parse::<usize>()?, index)?;
             try_assert_eq!(op == "Reopen", index == self.cut)?;
-            try_assert_eq!(op == "Recover", index == self.cut + 1)?;
+            try_assert_eq!(op == "Recover", index == recover_turn)?;
             let at = at.parse::<u64>()?;
-            try_assert_eq!(at, (u64::try_from(index)? + 1) * 1000)?;
+            let expected_at = u64::try_from(index)?
+                .checked_add(1)
+                .and_then(|turn| turn.checked_mul(1000))
+                .ok_or("turn timestamp overflow")?;
+            try_assert_eq!(at, expected_at)?;
             let instant = base
                 .checked_add(Duration::from_millis(at))
                 .ok_or("clock overflow")?;
@@ -245,7 +250,9 @@ impl Trace<'_> {
                 .ok_or("rows of the other run missing")?;
             node.check_shared_queue(own, other, records.len())?;
             prefix = records;
-            replayed += 1;
+            replayed = replayed
+                .checked_add(1)
+                .ok_or("replayed turn count overflow")?;
         }
         try_assert_eq!(replayed, rows.len())?;
         node.check_queue(0)?;

@@ -151,7 +151,8 @@ async fn serve(edges: std::rc::Rc<[Edge]>) -> turmoil::Result {
     for (index, &edge) in edges.iter().enumerate() {
         let mut packet = [0; 5];
         let (len, peer) = socket.recv_from(&mut packet).await?;
-        owner.step(packet[..len].try_into()?, edge)?;
+        let received = packet.get(..len).ok_or("invalid packet length")?;
+        owner.step(received.try_into()?, edge)?;
         socket.send_to(&[u8::try_from(index)?], peer).await?;
     }
     Ok(())
@@ -160,7 +161,11 @@ async fn serve(edges: std::rc::Rc<[Edge]>) -> turmoil::Result {
 async fn send(cancel_first: bool, delay: u8) -> turmoil::Result {
     let socket = UdpSocket::bind("0.0.0.0:9501").await?;
     let delay = u64::from(delay);
-    let order = deliveries(cancel_first, delay, delay.max(1) + 1).map_err(|e| format!("{e:?}"))?;
+    let horizon = delay
+        .max(1)
+        .checked_add(1)
+        .ok_or("delivery horizon overflow")?;
+    let order = deliveries(cancel_first, delay, horizon).map_err(|e| format!("{e:?}"))?;
     for (index, row) in order.into_iter().enumerate() {
         let kind = match row.event {
             Delivery::Cancel => b'C',
@@ -176,7 +181,8 @@ async fn send(cancel_first: bool, delay: u8) -> turmoil::Result {
         socket.send_to(&packet, ("owner", 9401)).await?;
         let mut ack = [0; 2];
         let (n, _) = socket.recv_from(&mut ack).await?;
-        compare(&ack[..n], &[u8::try_from(index)?][..])?;
+        let received = ack.get(..n).ok_or("invalid acknowledgement length")?;
+        compare(received, [u8::try_from(index)?].as_slice())?;
     }
     Ok(())
 }
