@@ -308,14 +308,14 @@ mod vb_3l40a_contract_validation_tests {
                 input: SlotIdx::ZERO,
             },
             Some(SlotIdx::ZERO),
-            None,
+            Some(StepIdx::new(1)),
         );
         let parts = WorkflowParts {
             semantic_source_identity: None,
             source_metadata: None,
             name: Box::from("test-do"),
             digest: vb_core::ids::WorkflowDigest::from_bytes([3u8; 32]),
-            nodes: Box::from([node]),
+            nodes: Box::from([node, contract_finish(StepIdx::new(1), SlotIdx::ZERO)]),
             expressions: Box::from([]),
             accessors: Box::from([]),
             constants: Box::from([]),
