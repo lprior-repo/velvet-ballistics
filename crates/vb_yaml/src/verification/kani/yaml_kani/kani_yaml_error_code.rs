@@ -10,7 +10,7 @@ use vb_core::diagnostic::is_registered_symbolic;
 #[kani::unwind(37)]
 fn kani_yaml_error_code_registered() {
     // The production match dispatches only on the discriminant. Choose a
-    // representative of each of the 24 variants without an outer array loop.
+    // representative of each of the 25 variants without an outer array loop.
     let (error, expected) = match kani::any::<u8>() {
         0 => (
             YamlError::DuplicateKey {
@@ -110,6 +110,13 @@ fn kani_yaml_error_code_registered() {
             "FORBIDDEN_YAML_FEATURE",
         ),
         22 => (YamlError::UnsupportedEncoding, "FORBIDDEN_YAML_FEATURE"),
+        23 => (
+            YamlError::NonCanonicalScalar {
+                scalar: Box::from("True"),
+                accepted: Box::from("true"),
+            },
+            "FORBIDDEN_YAML_FEATURE",
+        ),
         _ => (
             YamlError::LegacyPrimitive {
                 primitive: "parallel",
