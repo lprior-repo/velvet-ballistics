@@ -260,15 +260,36 @@ fn parse_cancel_accepts_run_id_and_db() {
     if let Ok(Command::Cancel {
         run_id,
         db,
+        socket,
         reason,
         output,
     }) = parsed
     {
         assert_eq!(run_id, "42");
         assert_eq!(db, PathBuf::from("journal-db"));
+        assert_eq!(socket, None);
         assert_eq!(reason, None);
         assert_eq!(output, OutputFormat::Text);
     }
+}
+
+#[test]
+fn parse_cancel_preserves_socket_and_database_paths() -> Result<(), String> {
+    let parsed = parse_args(&args(&[
+        "velvet-ballistics",
+        "cancel",
+        "42",
+        "--db",
+        "journal-db",
+        "--socket",
+        "runtime.sock",
+    ]));
+    let Ok(Command::Cancel { db, socket, .. }) = parsed else {
+        return Err(format!("unexpected parse result: {parsed:?}"));
+    };
+    check_assert_eq!(db, PathBuf::from("journal-db"));
+    check_assert_eq!(socket, Some(PathBuf::from("runtime.sock")));
+    Ok(())
 }
 
 #[test]
