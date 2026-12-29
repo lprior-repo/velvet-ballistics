@@ -4,7 +4,7 @@
 pub mod reentry_harnesses {
     use vb_core::frame::{RunFrame, StepState};
     use vb_core::ids::{RunId, SlotIdx, StepIdx};
-    use vb_core::value::SlotValue;
+    use vb_core::value::{SlotValue, Taint};
     use vb_core::value_store::ValueStore;
     use vb_core::{EngineError, EngineSignal};
 
@@ -93,6 +93,7 @@ pub mod reentry_harnesses {
         let result = for_each_next(&mut run, &mut store, STATE, BODY, DONE, Some(OUTPUT));
         check_entry(&run, before, 0, result);
         assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
+        assert!(matches!(run.read_taint(OUTPUT), Ok(Taint::Clean)));
     }
 
     #[kani::proof]
@@ -111,6 +112,37 @@ pub mod reentry_harnesses {
         );
         check_entry(&run, before, 0, result);
         assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
+    }
+
+    // Keep the uninitialized accumulator case above. Also exercise a live
+    // accumulator and both iterator labels through the real reducer.
+    #[kani::proof]
+    #[kani::unwind(4)]
+    fn reduce_reentry_preserves_accumulator_and_label() {
+        let (mut run, mut store) = iterator();
+        let accumulator = SlotValue::I64(kani::any());
+        let label = if kani::any() {
+            Taint::Secret
+        } else {
+            Taint::Clean
+        };
+        assert!(run.write_slot(SOURCE, accumulator).is_ok());
+        assert!(run.write_taint(STATE, label).is_ok());
+        let before = seed_body(&mut run);
+        let result = reduce_next(
+            &mut run,
+            &mut store,
+            STATE,
+            SOURCE,
+            BODY,
+            DONE,
+            Some(OUTPUT),
+        );
+        check_entry(&run, before, 0, result);
+        assert!(matches!(run.read_slot(OUTPUT), Ok(SlotValue::I64(8))));
+        assert!(matches!(run.read_slot(SOURCE), Ok(value) if *value == accumulator));
+        assert!(matches!(run.read_taint(OUTPUT), Ok(value) if value == label));
+        assert!(matches!(run.read_taint(STATE), Ok(value) if value == label));
     }
 
     // The existing CollectStates Kani configuration uses a BTreeMap.
@@ -145,10 +177,30 @@ pub mod reentry_harnesses {
             )
             .is_ok()
         );
+        check_page(&run, &states, &store, 2, [10, 20]);
         let before = seed_body(&mut run);
         let executed = run.executed();
         let result = collect_next(&mut run, &mut store, &mut states, STATE, BODY, DONE);
         check_entry(&run, before, executed, result);
+        check_page(&run, &states, &store, 4, [30, 40]);
+    }
+
+    fn check_page(
+        run: &RunFrame,
+        states: &CollectStates,
+        store: &ValueStore,
+        cursor: usize,
+        expected: [i64; 2],
+    ) {
+        let Ok(SlotValue::List(page)) = run.read_slot(STATE) else {
+            panic!("collector did not publish a page")
+        };
+        let state = states.find(run.run_id(), STATE, *page);
+        assert_eq!(state.map(|s| s.cursor), Some(cursor));
+        assert!(
+            matches!(store.list(*page), Ok([SlotValue::I64(a), SlotValue::I64(b)])
+            if [*a, *b] == expected)
+        );
     }
 
     #[kani::proof]
