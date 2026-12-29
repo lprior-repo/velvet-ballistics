@@ -17,7 +17,7 @@ pub use gates::validate_gate_15_determinism_proof;
 
 #[path = "shared/order.rs"]
 mod order;
-use order::Gate;
+pub(crate) use order::Gate;
 pub use order::ValidationPipeline;
 
 impl ValidationPipeline {
