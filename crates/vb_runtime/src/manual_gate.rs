@@ -10,6 +10,7 @@ mod gate_replay;
 mod participants;
 mod receipt;
 mod receipt_check;
+mod recovery_authorization;
 mod replay;
 mod window;
 

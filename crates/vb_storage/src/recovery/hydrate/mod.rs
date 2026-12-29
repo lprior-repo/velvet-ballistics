@@ -8,6 +8,8 @@ mod preconditions;
 mod tail_kernel;
 mod validate;
 
+#[cfg(test)]
+pub(crate) use accounting::apply_replay_accounting;
 pub use classify::classify_snapshot_tail_cannot_resume;
 pub use from_events::hydrate_run_frame_from_events;
 #[cfg(test)]
@@ -48,6 +50,8 @@ pub fn hydrate_run_frame(
 
     let mut frame = vb_core::RunFrame::new(run_id, first_step, step_count, slot_count)
         .map_err(|_| RecoveryError::FrameDimensionOverflow { run: run_id })?;
+    // A legacy snapshot carries no admitted parallel budget.
+    frame.set_max_parallel_in_flight(0);
     apply_snapshot_slots(&mut frame, &snapshot_slots)?;
 
     let mut tracker = ActionReplayTracker::new();

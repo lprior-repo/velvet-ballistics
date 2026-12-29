@@ -1,7 +1,10 @@
 #![forbid(unsafe_code)]
 
 use super::FjallJournal;
-use crate::{JournalError, JournalWriteBatch, constants::MAX_CHECKPOINT_BYTES};
+use crate::{
+    JournalError, JournalWriteBatch,
+    constants::{KEYSPACE_RUN_CHECKPOINT, MAX_CHECKPOINT_BYTES},
+};
 use vb_core::RunId;
 
 use crate::types::EventSeq;
@@ -101,6 +104,61 @@ fn checkpoint_put_rejects_payload_over_limit_without_storing_it()
             if len == expected_len && max == MAX_CHECKPOINT_BYTES
     ));
     assert!(journal.checkpoints(run)?.is_empty());
+    Ok(())
+}
+
+#[test]
+fn checkpoint_read_rejects_torn_key_at_each_byte_boundary() -> crate::test_assertions::TestResult {
+    for actual_len in [9_usize, 10, 16] {
+        let temp = tempfile::tempdir()?;
+        {
+            let database = fjall::Database::builder(temp.path()).open()?;
+            let keyspace = database.keyspace(
+                KEYSPACE_RUN_CHECKPOINT,
+                fjall::KeyspaceCreateOptions::default,
+            )?;
+            let valid = crate::keys::run_checkpoint_key(RunId::new(91), EventSeq::new(1))?;
+            let key = valid[..actual_len.min(valid.len())].to_vec();
+            keyspace.insert(key, [0xA5_u8])?;
+            database.persist(fjall::PersistMode::SyncAll)?;
+        }
+
+        let journal = FjallJournal::open(temp.path(), None)?;
+        let result = journal.checkpoints(RunId::new(91));
+        assert!(
+            matches!(
+                result,
+                Err(JournalError::MalformedKeyspaceRow {
+                    actual_len: observed,
+                    ..
+                }) if observed == actual_len
+            ),
+            "expected malformed checkpoint key length {actual_len}, got {result:?}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn checkpoint_keyspace_opener_tolerates_extra_and_older_keyspaces()
+-> crate::test_assertions::TestResult {
+    let temp = tempfile::tempdir()?;
+    {
+        let database = fjall::Database::builder(temp.path()).open()?;
+        database.keyspace(
+            "legacy_extra_keyspace",
+            fjall::KeyspaceCreateOptions::default,
+        )?;
+        database.keyspace(
+            crate::constants::KEYSPACE_WORKFLOW_SOURCE,
+            fjall::KeyspaceCreateOptions::default,
+        )?;
+        database.persist(fjall::PersistMode::SyncAll)?;
+    }
+
+    let journal = FjallJournal::open(temp.path(), None)?;
+    journal.put_checkpoint(RunId::new(92), EventSeq::new(1), b"older-opener")?;
+    assert_eq!(journal.checkpoints(RunId::new(92))?.len(), 1);
     Ok(())
 }
 

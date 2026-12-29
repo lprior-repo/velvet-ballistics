@@ -39,7 +39,7 @@ impl BoundedActionCompletionQueue {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
-        if inner.items.len() >= self.capacity.get() {
+        if depth::full(inner.items.len(), self.capacity.get()) {
             return (
                 Err(ActionQueueError::QueueFull {
                     capacity: self.capacity,
@@ -99,12 +99,12 @@ impl BoundedActionCompletionQueue {
 
     #[must_use]
     pub fn is_full(&self) -> bool {
-        self.len() >= self.capacity.get()
+        depth::full(self.len(), self.capacity.get())
     }
 
     #[must_use]
     pub fn remaining_capacity(&self) -> usize {
-        self.capacity.get().saturating_sub(self.len())
+        depth::remaining(self.len(), self.capacity.get())
     }
 
     #[must_use]

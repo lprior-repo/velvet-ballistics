@@ -125,6 +125,7 @@ pub(super) fn take_unordered<T>(entries: &mut [Option<T>], at: usize, len: usize
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(out => ensures
     out == (has_timer || (used < capacity && used < places)),
 ))]
+#[cfg_attr(flux, flux_rs::sig(fn(has_timer: bool, used: usize, capacity: usize, places: usize) -> bool[has_timer || (used < capacity && used < places)]))]
 pub(super) const fn may_set(has_timer: bool, used: usize, capacity: usize, places: usize) -> bool {
     has_timer || (used < capacity && used < places)
 }

@@ -45,23 +45,20 @@ args=(--edition 2024 --crate-type lib --cfg flux -A dead_code -Fsolver=z3 -Fsumm
 check() {
     (cd "$work" && flux "${args[@]}" --out-dir "$work" "$@")
 }
-check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/baseline.log"
-sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
-jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits", "frame_size::admitted", "frame_size::complete", "answer_ticket::step", "answer_ticket::valid", "poll_policy::earlier", "receipt_guard::room", "receipt_guard::bounded", "stage_limit::within", "ticket_guard::in_capacity", "ticket_guard::next_fits", "ticket_guard::delay_fits", "ticket_guard::successor", "ticket_guard::timely", "register_policy::shape", "pack_list::populated", "pack_list::ordered", "pack_list::complete", "pack_list::envelope", "submission_policy::exact_grants", "payload_bound::fits_payload", "status_byte::index_status_allowed", "push_limit::has_place", "key_guard::usable_run", "digest_binding::newer", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "bundle_limits::before", "peak_policy::accumulate", "scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge", "stack_policy::observe", "stack_policy::exact", "loop_policy::owns", "progress::advances", "budget_bounds::within", "budget_bounds::positive", "graph_domain::in_range", "graph_domain::compose_gathers", "lane_bounds::forward", "lane_bounds::inside", "lane_bounds::nonempty", "lane_bounds::stops", "loop_width::width", "loop_width::passes", "loop_width::active", "gate_identity::text", "choice_peak::peak", "choice_peak::shape", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "loop_guards::ordered", "loop_guards::backedge", "loop_guards::contains", "action_bounds::payload", "action_bounds::declared", "action_bounds::addressable", "action_bounds::reported", "action_bounds::incrementable", "dispatch_guard::input_fits", "dispatch_guard::identity", "dispatch_guard::another", "value_bounds::within", "value_bounds::paired", "value_bounds::exists", "value_bounds::budget", "ticket_match::permitted", "ticket_match::at", "name_rules::bounded", "name_rules::nonempty", "branch_bounds::valid", "branch_bounds::has_previous", "branch_bounds::append_last", "operand_bounds::fits", "operand_bounds::room", "operand_bounds::empty", "operand_bounds::same_key", "operand_policy::remaining", "lane_owner::prefer", "lane_owner::owns", "lane_owner::active", "step_route::contracted", "nested_bounds::eligible", "nested_bounds::possible", "nested_bounds::endpoints", "nested_bounds::inner", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely"])' "$work/log/guards-timings.json" > /dev/null
-grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
-grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
-# The mutants change copies of every production file that the root compiles.
-mkdir -p "$work/verification/flux"
-cp verification/flux/guards.rs "$work/verification/flux/guards.rs"
-sed -n 's|^#\[path = "../../\(.*\)"\]$|\1|p' verification/flux/guards.rs | while IFS= read -r file; do
-    mkdir -p "$work/$(dirname "$file")"
-    cp "$file" "$work/$file"
-done
+prepare_mutants() {
+    # The mutants change copies of every production file that the root compiles.
+    mkdir -p "$work/verification/flux"
+    cp "verification/flux/$suite.rs" "$work/verification/flux/$suite.rs"
+    sed -n 's|^#\[path = "../../\(.*\)"\]$|\1|p' "verification/flux/$suite.rs" | while IFS= read -r file; do
+        mkdir -p "$work/$(dirname "$file")"
+        cp "$file" "$work/$file"
+    done
+}
 rustc --edition 2024 scripts/dst-replace.rs -o "$work/replace-once"
 mutant() {
     local file=$1 from=$2 to=$3 name=$4
     "$work/replace-once" "$file" "$work/$file" "$from" "$to"
-    if check "$work/verification/flux/guards.rs" --error-format=json >"$work/$name.log" 2>&1; then
+    if check "$work/verification/flux/$suite.rs" --error-format=json >"$work/$name.log" 2>&1; then
         printf 'Flux accepted %s\n' "$name" >&2
         return 1
     fi
@@ -76,6 +73,64 @@ mutant() {
     cp "$file" "$work/$file"
     printf 'Flux rejected %s\n' "$name"
 }
+suite=transitions
+table=crates/vb_runtime/src/shard/timer_table.rs
+depth=crates/vb_runtime/src/action_queue/depth.rs
+history=crates/vb_runtime/src/shard/history_room.rs
+rows=crates/vb_runtime/src/engine/drive/tick_rows.rs
+rustc --edition 2024 -A dead_code --test verification/flux/transitions.rs -o "$work/transitions-test"
+"$work/transitions-test"
+check "$root/verification/flux/transitions.rs" 2>&1 | tee "$work/transitions.log"
+sed -E $'s/\x1b\[[0-9;]*m//g' "$work/transitions.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
+jq -e '[.functions[].def_path] | contains(["timer_table::may_set", "depth::full", "depth::remaining", "history_room::may_serve", "tick_rows::may_start_step", "tick_rows::tick_row_limit", "tick_rows::units_within"])' "$work/log/transitions-timings.json" > /dev/null
+grep -Fxq 'fn(bool[has_timer], usize[used], usize[capacity], usize[places]) -> bool[(has_timer || ((used < capacity) && (used < places)))]' "$work/log/transitions.timer_table-may_set.fhir"
+grep -Fxq 'fn(usize[used], usize[capacity]) -> bool[(used >= capacity)]' "$work/log/transitions.depth-full.fhir"
+grep -Fxq 'fn(usize[used], usize[capacity]) -> {n:_. usize[n] | (((used >= capacity) && (n == 0)) || ((used < capacity) && (n == (capacity - used))))}' "$work/log/transitions.depth-remaining.fhir"
+grep -Fxq 'fn(u64[held], u64[serving], u64[ending], u64[limit]) -> bool[(((held + serving) + ending) <= limit)]' "$work/log/transitions.history_room-may_serve.fhir"
+grep -Fxq 'fn(usize[rows_used], usize[limit], usize[worst_case]) -> bool[((rows_used + worst_case) <= limit)]' "$work/log/transitions.tick_rows-may_start_step.fhir"
+grep -Fxq 'fn(usize[capacity], usize[room], usize[trailer]) -> {n:_. usize[n] | (((room < trailer) && (n == 0)) || ((((room >= trailer) && (n <= capacity)) && ((n + trailer) <= room)) && ((n == capacity) || ((n + trailer) == room))))}' "$work/log/transitions.tick_rows-tick_row_limit.fhir"
+grep -Fxq 'fn(usize[limit], usize[worst_case]) -> {n:_. usize[n] | (((worst_case == 0) && (n == 0)) || ((worst_case > 0) && (n == (limit / worst_case))))}' "$work/log/transitions.tick_rows-units_within.fhir"
+prepare_mutants
+mutant "$table" '    has_timer || (used < capacity && used < places)' '    has_timer || (used <= capacity && used < places)' timer_capacity
+mutant "$table" '    has_timer || (used < capacity && used < places)' '    has_timer || (used < capacity && used <= places)' timer_places
+mutant "$table" '    has_timer || (used < capacity && used < places)' '    used < capacity && used < places' timer_replacement
+mutant "$depth" '    used >= capacity' '    used > capacity' queue_full
+mutant "$depth" '        Some(left) => left,' '        Some(left) => capacity,' queue_remaining
+mutant "$history" '            Some(usable) => serving <= usable,' '            Some(usable) => return serving < usable,' history_exact_fit
+mutant "$history" '            None => false,' '            None => return true,' history_no_ending
+mutant "$rows" '        Some(room) => worst_case <= room,' '        Some(room) => worst_case < room,' tick_exact_fit
+mutant "$rows" '        Some(usable) if usable < capacity => usable,' '        Some(usable) if usable < capacity => room,' tick_lost_trailer
+mutant "$rows" '        Some(_) => capacity,' '        Some(_) => room,' tick_buffer_overrun
+mutant "$rows" '        Some(units) => units,' '        Some(units) => limit,' tick_unit_budget
+mutant "$rows" $'        Some(units) => units,\n        None => 0,' $'        Some(units) => units,\n        None => limit,' tick_zero_width
+
+suite=guards
+# Flux automatically trusts macro spans. Keep the source check, then verify
+# *all* bodies again with rustc's derive expansions at root spans.
+check "$root/verification/flux/guards.rs" 2>&1 | tee "$work/direct.log"
+(cd "$work" && flux --edition 2024 --crate-type lib --cfg flux -Fsummary=off \
+    -Zunpretty=expanded "$root/verification/flux/guards.rs") |
+    python3 scripts/flux-derives.py expand > "$work/expanded.rs"
+check "$work/expanded.rs" 2>&1 | tee "$work/baseline.log"
+python3 scripts/flux-derives.py audit "$work"
+sed -E $'s/\x1b\\[[0-9;]*m//g' "$work/baseline.log" | grep -E '^summary\. [1-9][0-9]* functions processed: [1-9][0-9]* checked; 0 trusted; 0 ignored\.' > /dev/null
+jq -e '[.functions[].def_path] | contains(["budget::capped", "dimension::fits", "timer_authority::matches_generation", "retry::valid_ticket", "retry::can_advance", "rearm_bounds::owns_failure", "rearm_bounds::advances", "parallel_capacity::within_limit", "account::limit_holds", "ticket_kernel::in_bounds", "ticket_kernel::recorded_attempt", "decision::certificate_is_current", "decision::grants_nothing_extra", "fencing_kernel::restored_counter", "run_limits::within", "arena_cap::has_room", "step_edge::step_edge_allowed", "lifetime_kernel::is_over", "append_baseline::may_append", "authorization::separation_applies", "connection_policy::starts_clock", "page_kernel::within", "run_table::has_room", "limit_policy::bounded", "limit_policy::deadline", "limit_policy::on_time", "limit_policy::fits", "frame_size::admitted", "frame_size::complete", "answer_ticket::step", "answer_ticket::valid", "poll_policy::earlier", "receipt_guard::room", "receipt_guard::bounded", "stage_limit::within", "ticket_guard::in_capacity", "ticket_guard::next_fits", "ticket_guard::delay_fits", "ticket_guard::successor", "ticket_guard::timely", "register_policy::shape", "pack_list::populated", "pack_list::ordered", "pack_list::complete", "pack_list::envelope", "submission_policy::exact_grants", "payload_bound::fits_payload", "status_byte::index_status_allowed", "push_limit::has_place", "key_guard::usable_run", "digest_binding::newer", "trim_scope::owns_key", "trim_scope::before_snapshot", "batch_shape::batch_head", "batch_shape::singleton", "submission_origin::has_started", "interval::covers", "interval::compatible", "compile_limits::fits_count", "compile_limits::fits_amount", "compile_limits::positive", "bundle_limits::bound_to", "bundle_limits::blob_cap", "bundle_limits::admits", "lane_order::interior", "lane_order::tighten", "lane_order::in_lane", "input_bounds::accepts", "input_bounds::empty", "input_bounds::negative", "peak_policy::effective", "peak_policy::peak", "peak_policy::accounted", "loop_policy::paired", "loop_policy::enters", "loop_policy::exits", "loop_policy::supported", "source_policy::accommodates", "source_policy::consistent", "source_policy::ordered", "target_policy::available", "target_policy::routed", "target_policy::distinct", "bundle_limits::before", "peak_policy::accumulate", "scope_policy::same_lane", "scope_policy::belongs", "scope_policy::covered", "scope_policy::ready", "scope_policy::needs_backedge", "stack_policy::observe", "stack_policy::exact", "loop_policy::owns", "progress::advances", "budget_bounds::within", "budget_bounds::positive", "graph_domain::in_range", "graph_domain::compose_gathers", "lane_bounds::forward", "lane_bounds::inside", "lane_bounds::nonempty", "lane_bounds::stops", "loop_width::width", "loop_width::passes", "loop_width::active", "gate_identity::text", "choice_peak::peak", "choice_peak::shape", "page_identity::same_slot", "page_identity::same_page", "iteration_bounds::admits", "iteration_bounds::has_item", "lane_limits::fits", "lane_limits::pending", "lane_limits::smaller", "loop_guards::ordered", "loop_guards::backedge", "loop_guards::contains", "action_bounds::payload", "action_bounds::declared", "action_bounds::addressable", "action_bounds::reported", "action_bounds::incrementable", "dispatch_guard::input_fits", "dispatch_guard::identity", "dispatch_guard::another", "value_bounds::within", "value_bounds::paired", "value_bounds::exists", "value_bounds::budget", "ticket_match::permitted", "ticket_match::at", "name_rules::bounded", "name_rules::nonempty", "branch_bounds::valid", "branch_bounds::has_previous", "branch_bounds::append_last", "operand_bounds::fits", "operand_bounds::room", "operand_bounds::empty", "operand_bounds::same_key", "operand_policy::remaining", "lane_owner::prefer", "lane_owner::owns", "lane_owner::active", "step_route::contracted", "nested_bounds::eligible", "nested_bounds::possible", "nested_bounds::endpoints", "nested_bounds::inner", "page_kernel::progresses", "page_kernel::stable", "page_kernel::timely"])' "$work/log/guards-timings.json" > /dev/null
+grep -Fxq 'fn(u64[requested], u64[available]) -> bool[(requested <= available)]' "$work/log/guards.dimension-fits.fhir"
+grep -Fxq 'fn(u64[current], u64[captured]) -> bool[(current == captured)]' "$work/log/guards.timer_authority-matches_generation.fhir"
+# A false postcondition on the generated comparison must fail in its body.
+"$work/replace-once" "$work/expanded.rs" "$work/false_eq.rs" \
+    'fn eq(&self, other: &Reserve)' \
+    $'#[flux_tool::sig(fn(&Self, &Self) -> bool[false])]\n        fn eq(&self, other: &Reserve)'
+if check "$work/false_eq.rs" --error-format=json >"$work/false_eq.log" 2>&1; then
+    echo 'Flux accepted false derived equality' >&2
+    exit 1
+fi
+jq -Rse --arg file "$work/false_eq.rs" '
+    split("\n") | map(fromjson?) | any(.level == "error" and .message == "refinement type error" and
+        any(.spans[]?; .is_primary and .file_name == $file and
+            any(.text[]?; .text | contains("__self_discr == __arg1_discr &&"))))' "$work/false_eq.log" >/dev/null
+printf 'Flux rejected false derived equality\n'
+prepare_mutants
 mutant "$budget" 'if requested > limit' 'if requested < limit' uncapped_budget
 mutant "$dim" '    requested <= available' '    requested < available' exact_capacity
 mutant "$timer" '    current == captured' '    current >= captured' stale_generation

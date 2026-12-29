@@ -28,7 +28,7 @@ pub(crate) fn apply_tail_events(
     tracker: &mut ActionReplayTracker,
     expected_action_abi_digests: &[(ActionId, WorkflowDigest)],
 ) -> RecoveryResult<u64> {
-    frame.set_max_parallel_in_flight(0);
+    // The caller supplies the admitted limit. Replay must not replace it.
     let mut executed = 0u64;
     for event in tail_events {
         let outcome = match event {

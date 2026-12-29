@@ -6,5 +6,6 @@ pub(crate) struct PendingQuotaReservation {
 
 pub(crate) struct QueuedShardCommand {
     pub(crate) command: ShardCommand,
+    pub(crate) ticket: Option<u64>,
     pub(crate) quota: Option<PendingQuotaReservation>,
 }

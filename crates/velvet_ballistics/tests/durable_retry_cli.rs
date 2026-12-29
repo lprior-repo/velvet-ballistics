@@ -397,6 +397,12 @@ fn retried_run_survives_the_command(run: RunId, tries: u16) -> Result<(), String
         let mut runtime = resume(path, run)?;
         let ticket = pending_ticket(&runtime, run)?;
         check_assert_eq!((ticket.run_attempt, ticket.attempt), (attempt, 1));
+        for next in 2..=tries {
+            fail_pending_action(&mut runtime, run, tries)?;
+            check_assert_eq!(runtime.counters_snapshot().runs_failed, 0);
+            let ticket = pending_ticket(&runtime, run)?;
+            check_assert_eq!((ticket.run_attempt, ticket.attempt), (attempt, next));
+        }
         fail_pending_action(&mut runtime, run, tries)?;
         check_assert_eq!(runtime.counters_snapshot().runs_failed, 1);
     }
@@ -412,3 +418,31 @@ fn cli_retry_accepts_a_run_whose_action_used_all_its_tries() -> Result<(), Strin
 fn cli_retry_leaves_a_run_that_another_process_resumes() -> Result<(), String> {
     retried_run_survives_the_command(RunId::new(91_005), 1)
 }
+
+#[test]
+fn completed_retry_explains_start_over() -> Result<(), String> {
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let run = RunId::new(91099);
+    let before = produce_completed_run(dir.path(), run)?;
+    let output = run_cli(&[
+        "retry".as_ref(),
+        "91099".as_ref(),
+        "--step".as_ref(),
+        "0".as_ref(),
+        "--db".as_ref(),
+        dir.path().as_os_str(),
+    ])?;
+    let reason = String::from_utf8_lossy(&output.stderr);
+    check_condition!(
+        !output.status.success() && reason.contains("completed") && reason.contains("--from-start"),
+        "unexpected refusal: {reason}"
+    );
+    check_assert_eq!(events_count(dir.path(), run)?, before);
+    Ok(())
+}
+
+#[path = "durable_retry_cli/start_over.rs"]
+mod start_over;
+
+#[path = "durable_retry_cli/restarts.rs"]
+mod restarts;

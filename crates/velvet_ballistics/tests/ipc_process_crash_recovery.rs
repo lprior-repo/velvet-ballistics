@@ -80,8 +80,92 @@ fn scalar_ask_workflow() -> TestResult<vb_core::CompiledWorkflow> {
     Ok(vb_core::CompiledWorkflow::try_from_parts(parts)?)
 }
 
-fn seed_artifact(path: &Path, run: RunId) -> TestResult<(WorkflowDigest, CompiledIrRecord)> {
-    let workflow = scalar_ask_workflow()?;
+fn wait_workflow(timed_ask: bool) -> TestResult<vb_core::CompiledWorkflow> {
+    let mut nodes = vec![vb_core::workflow::node(
+        StepIdx::new(0),
+        CompiledNodeKind::SetConst {
+            value: vb_core::ConstIdx::new(0),
+        },
+        Some(SlotIdx::new(0)),
+        Some(StepIdx::new(1)),
+    )];
+    nodes.push(vb_core::workflow::node(
+        StepIdx::new(1),
+        if timed_ask {
+            CompiledNodeKind::Ask {
+                prompt: SlotIdx::new(0),
+                timeout_slot: Some(SlotIdx::new(0)).into(),
+            }
+        } else {
+            CompiledNodeKind::WaitUntil {
+                deadline_slot: SlotIdx::new(0),
+            }
+        },
+        if timed_ask {
+            Some(SlotIdx::new(1))
+        } else {
+            None
+        },
+        Some(StepIdx::new(2)),
+    ));
+    if timed_ask {
+        nodes.push(vb_core::workflow::node(
+            StepIdx::new(2),
+            CompiledNodeKind::AskResume {
+                answer: SlotIdx::new(1),
+            },
+            Some(SlotIdx::new(1)),
+            Some(StepIdx::new(3)),
+        ));
+        nodes.push(vb_core::workflow::node(
+            StepIdx::new(3),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(1),
+            },
+            None,
+            None,
+        ));
+    } else {
+        nodes.push(vb_core::workflow::node(
+            StepIdx::new(2),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(0),
+            },
+            None,
+            None,
+        ));
+    }
+    let mut parts = vb_core::WorkflowParts {
+        name: if timed_ask {
+            "ipc-timed-ask"
+        } else {
+            "ipc-wait"
+        }
+        .into(),
+        digest: WorkflowDigest::from_bytes([0; 32]),
+        semantic_source_identity: None,
+        source_metadata: None,
+        nodes: nodes.into_boxed_slice(),
+        expressions: Box::new([]),
+        accessors: Box::new([]),
+        constants: Box::from([vb_core::ConstValue::I64(4_000_000_000_000)]),
+        slot_count: if timed_ask { 2 } else { 1 },
+        symbols_count: 0,
+        entry: StepIdx::new(0),
+        step_names: Box::new([]),
+        resource_contract: vb_core::ResourceContract::DEFAULT,
+        input_slots: Box::new([]),
+    };
+    parts.digest =
+        WorkflowDigest::from_bytes(*blake3::hash(&postcard::to_allocvec(&parts)?).as_bytes());
+    Ok(vb_core::CompiledWorkflow::try_from_parts(parts)?)
+}
+
+fn seed_artifact_with_workflow(
+    path: &Path,
+    run: RunId,
+    workflow: vb_core::CompiledWorkflow,
+) -> TestResult<(WorkflowDigest, CompiledIrRecord)> {
     let cache = vb_storage::FjallConfig::try_new(1_048_576).ok_or("invalid seed cache")?;
     let journal = FjallJournal::open(path, Some(cache))?;
     let accepted =
@@ -92,6 +176,10 @@ fn seed_artifact(path: &Path, run: RunId) -> TestResult<(WorkflowDigest, Compile
     check_condition!(journal.events_for_run_full(run)?.is_empty());
     check_condition!(journal.run_header(run)?.is_none());
     Ok((workflow.digest(), record))
+}
+
+fn seed_artifact(path: &Path, run: RunId) -> TestResult<(WorkflowDigest, CompiledIrRecord)> {
+    seed_artifact_with_workflow(path, run, scalar_ask_workflow()?)
 }
 
 fn readback(journal: &FjallJournal, run: RunId, digest: WorkflowDigest) -> TestResult<Readback> {
@@ -422,6 +510,176 @@ fn real_ipc_process_recovers_untimed_ask_after_sigkill() -> TestResult {
     check_condition!(completed.raw.starts_with(&crashed.raw));
     check_assert_eq!(scheduled_ask(&completed.events, run)?, schedule);
     assert_completed_result(&completed.events, run, schedule)?;
+    fixture.delete_copy()?;
+    fixture.finish()
+}
+
+fn submit_and_crash_at_step(
+    fixture: &mut CrashFixture,
+    run: RunId,
+    workflow: WorkflowDigest,
+    step: StepIdx,
+) -> TestResult {
+    fixture.start_server("first.sock")?;
+    let payload = postcard::to_allocvec(&IpcPayload::SubmitRun(vb_ipc::SubmitRunPayload {
+        run_id: run,
+        workflow,
+        input: Vec::new(),
+    }))?;
+    check_assert_eq!(
+        fixture.request(IpcCommand::SubmitRun, 100, &payload)?,
+        IpcResponse::AcceptedRun { run_id: run.get() }
+    );
+    await_trace(&mut *fixture, run, 200, |kind| {
+        matches!(kind, IpcTraceEventKind::StepStarted { run: id, step: started }
+            if *id == run && *started == step)
+    })?;
+    let killed = fixture.kill_and_reap()?;
+    check_assert_eq!(killed.signal(), Some(9));
+    fixture.copy_after_exit()?;
+    Ok(())
+}
+
+fn shutdown_second_server(fixture: &mut CrashFixture, run: RunId) -> TestResult {
+    check_assert_eq!(
+        fixture.request(IpcCommand::Shutdown, 500, &[])?,
+        IpcResponse::ShuttingDown
+    );
+    check_condition!(fixture.wait_for_exit()?.success());
+    let _ = run;
+    Ok(())
+}
+
+fn assert_prefix_history(crashed: &Readback, completed: &Readback) -> TestResult {
+    check_condition!(completed.events.starts_with(&crashed.events));
+    check_condition!(completed.raw.starts_with(&crashed.raw));
+    Ok(())
+}
+
+#[test]
+fn real_ipc_process_recovers_suspended_wait_after_sigkill() -> TestResult {
+    let mut fixture = CrashFixture::new()?;
+    let run = RunId::new(86_071);
+    let (workflow, original_artifact) =
+        seed_artifact_with_workflow(fixture.db_path(), run, wait_workflow(false)?)?;
+    submit_and_crash_at_step(&mut fixture, run, workflow, StepIdx::new(1))?;
+    fixture.start_server("second.sock")?;
+    let query = postcard::to_allocvec(&IpcPayload::InspectRun { run_id: run })?;
+    check_assert_eq!(
+        fixture.request(IpcCommand::InspectRun, 250, &query)?,
+        IpcResponse::Inspected { run_id: run.get() }
+    );
+    shutdown_second_server(&mut fixture, run)?;
+    let crashed =
+        fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
+    check_assert_eq!(
+        crashed
+            .events
+            .iter()
+            .filter(|event| matches!(event, JournalEvent::WaitScheduledEvent { step, attempt, .. } if *step == StepIdx::new(1) && *attempt == 1))
+            .count(),
+        1
+    );
+    check_assert_eq!(
+        crashed
+            .events
+            .iter()
+            .filter(|event| matches!(event, JournalEvent::SuspensionDeadlineEvent { step, attempt, .. } if *step == StepIdx::new(1) && *attempt == 1))
+            .count(),
+        1
+    );
+    check_condition!(!crashed.events.iter().any(|event| matches!(
+        event,
+        JournalEvent::WaitResolvedEvent { .. }
+            | JournalEvent::RunFinished { .. }
+            | JournalEvent::RunFailedEvent { .. }
+            | JournalEvent::RunCancelled { .. }
+            | JournalEvent::RunKilled { .. }
+    )));
+    fixture.delete_copy()?;
+    fixture.copy_after_exit()?;
+    let completed =
+        fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
+    assert_prefix_history(&crashed, &completed)?;
+    check_assert_eq!(completed.events, crashed.events);
+    fixture.delete_copy()?;
+    fixture.finish()
+}
+
+#[test]
+fn real_ipc_process_recovers_timed_ask_after_sigkill() -> TestResult {
+    let mut fixture = CrashFixture::new()?;
+    let run = RunId::new(86_072);
+    let (workflow, original_artifact) =
+        seed_artifact_with_workflow(fixture.db_path(), run, wait_workflow(true)?)?;
+    submit_and_crash_at_step(&mut fixture, run, workflow, StepIdx::new(1))?;
+    fixture.start_server("second.sock")?;
+    let query = postcard::to_allocvec(&IpcPayload::InspectPendingAsk { run_id: run })?;
+    let IpcResponse::PendingAsk {
+        run_id: found,
+        ask_step,
+        boundary_seq,
+        ..
+    } = fixture.request(IpcCommand::InspectPendingAsk, 250, &query)?
+    else {
+        return Err("restarted socket did not report the timed pending ask".into());
+    };
+    check_assert_eq!((found, ask_step), (run.get(), StepIdx::new(1)));
+    let answer = postcard::to_allocvec(&IpcPayload::AnswerAskBound {
+        run_id: run,
+        ticket: u64::from(ask_step.get()),
+        boundary_seq,
+        answer: postcard::to_allocvec(&SlotValue::I64(77))?,
+        taint: Some(vb_core::Taint::Clean),
+    })?;
+    check_assert_eq!(
+        fixture.request(IpcCommand::AnswerAsk, 300, &answer)?,
+        IpcResponse::AcceptedRun { run_id: run.get() }
+    );
+    await_trace(
+        &mut fixture,
+        run,
+        400,
+        |kind| matches!(kind, IpcTraceEventKind::RunFinished { run: id } if *id == run),
+    )?;
+    shutdown_second_server(&mut fixture, run)?;
+    let crashed =
+        fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
+    check_assert_eq!(
+        crashed
+            .events
+            .iter()
+            .filter(|event| matches!(event, JournalEvent::SuspensionDeadlineEvent { step, .. } if *step == StepIdx::new(1)))
+            .count(),
+        1
+    );
+    check_condition!(!crashed.events.iter().any(|event| matches!(
+        event,
+        JournalEvent::AskAnsweredEvent { .. }
+            | JournalEvent::AskTimedOutEvent { .. }
+            | JournalEvent::RunFinished { .. }
+    )));
+    fixture.delete_copy()?;
+    fixture.copy_after_exit()?;
+    let completed =
+        fixture.inspect_copy(|journal| readback(journal, run, original_artifact.digest))?;
+    assert_prefix_history(&crashed, &completed)?;
+    check_assert_eq!(
+        completed
+            .events
+            .iter()
+            .filter(|event| matches!(event, JournalEvent::AskAnsweredEvent { .. }))
+            .count(),
+        1
+    );
+    check_assert_eq!(
+        completed
+            .events
+            .iter()
+            .filter(|event| matches!(event, JournalEvent::RunFinished { .. }))
+            .count(),
+        1
+    );
     fixture.delete_copy()?;
     fixture.finish()
 }

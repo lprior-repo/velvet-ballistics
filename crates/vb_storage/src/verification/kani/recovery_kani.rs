@@ -273,3 +273,6 @@ mod kani_harnesses {
 
 #[cfg(not(kani))]
 mod not_kani {}
+
+#[path = "recovery_boundaries.rs"]
+mod recovery_boundaries;

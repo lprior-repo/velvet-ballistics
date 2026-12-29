@@ -4,6 +4,7 @@ mod action_failure_routing;
 mod admission;
 mod arena;
 mod boundary;
+mod boundary_range;
 mod completed_continuation;
 mod event_wait;
 mod frame_counters;
@@ -181,30 +182,19 @@ fn mark_pending_action_range(
     boundary: RecoveredRunBoundary,
     state: &mut vb_storage::recovery::RecoveryCannotResumeState,
 ) {
-    if let Some(evidence) = boundary.pending_action_ticket()
-        && (evidence.event_seq() < seed.summary.first_seq
-            || evidence.event_seq() > seed.summary.last_seq)
-    {
-        state.pending_actions = true;
-    }
-    if let Some(ask) = boundary.open_ask()
-        && (ask.boundary_seq() < seed.summary.first_seq
-            || ask.boundary_seq() > seed.summary.last_seq)
-    {
-        state.pending_asks = true;
-    }
-    if let Some(ask) = boundary.timed_ask()
-        && (ask.boundary_seq() < seed.summary.first_seq
-            || ask.boundary_seq() > seed.summary.last_seq)
-    {
-        state.pending_asks = true;
-    }
-    if let Some(timer) = boundary.waiting_timer()
-        && (timer.boundary_seq() < seed.summary.first_seq
-            || timer.boundary_seq() > seed.summary.last_seq)
-    {
-        state.pending_timers = true;
-    }
+    let first = seed.summary.first_seq.get();
+    let last = seed.summary.last_seq.get();
+    let action = boundary
+        .pending_action_ticket()
+        .map(|t| t.event_seq().get());
+    let ask = boundary
+        .open_ask()
+        .map(|a| a.boundary_seq().get())
+        .or_else(|| boundary.timed_ask().map(|a| a.boundary_seq().get()));
+    let timer = boundary.waiting_timer().map(|t| t.boundary_seq().get());
+    state.pending_actions = boundary_range::blocked(state.pending_actions, action, first, last);
+    state.pending_asks = boundary_range::blocked(state.pending_asks, ask, first, last);
+    state.pending_timers = boundary_range::blocked(state.pending_timers, timer, first, last);
 }
 
 fn mark_step_recovery_boundaries(

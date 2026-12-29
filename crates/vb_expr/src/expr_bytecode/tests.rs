@@ -589,6 +589,22 @@ fn check_expr_stack_bound_with_one_op_consumed() -> TestCaseResult {
 }
 
 #[test]
+fn check_expr_stack_bound_accepts_64_and_rejects_65() {
+    // Reduce to one result so surplus operands cannot mask an off-by-one.
+    let load = ExprOp::LoadConst(ConstIdx::new(0));
+    let mut ops = vec![load; 64];
+    ops.extend([ExprOp::Add; 63]);
+    assert_eq!(check_expr_stack_bound(&ops), Ok(64));
+
+    ops.insert(0, load);
+    ops.push(ExprOp::Add);
+    assert_eq!(
+        check_expr_stack_bound(&ops),
+        Err(ExprError::StackOverflow { max: 64 })
+    );
+}
+
+#[test]
 fn check_expr_stack_bound_rejects_underflow() -> TestCaseResult {
     let ops = vec![ExprOp::Add];
     let result = check_expr_stack_bound(&ops);

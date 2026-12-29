@@ -32,11 +32,11 @@ struct GatePreflight<'a> {
 impl<'a> GatePreflight<'a> {
     fn new(shard: &'a Shard, run: RunId, count: usize) -> RuntimeResult<Self> {
         let capacity = shard.max_open_gates;
-        let occupied = shard
-            .open_gates
-            .len()
-            .saturating_add(shard.bound_open_gates.len());
-        let remaining = capacity.saturating_sub(occupied);
+        let remaining = gate_preflight::remaining(
+            capacity,
+            shard.open_gates.len(),
+            shard.bound_open_gates.len(),
+        );
         let mut ids = indexmap::IndexSet::new();
         ids.try_reserve(count.min(remaining))
             .map_err(|_| RuntimeError::OpenGateCapacityExceeded { capacity })?;
@@ -57,19 +57,25 @@ impl<'a> GatePreflight<'a> {
                 ),
             });
         }
-        if self.shard.open_gates.contains_key(&gate.id)
-            || self.shard.bound_open_gates.contains_key(&gate.id)
-            || self.ids.contains(&gate.id)
-        {
-            return Err(RuntimeError::GateAlreadyOpen { gate: gate.id });
-        }
-        if self.ids.len() >= self.remaining {
-            return Err(RuntimeError::OpenGateCapacityExceeded {
+        let registered = self.shard.open_gates.contains_key(&gate.id)
+            || self.shard.bound_open_gates.contains_key(&gate.id);
+        match gate_preflight::decide(
+            registered,
+            self.ids.contains(&gate.id),
+            self.ids.len(),
+            self.remaining,
+        ) {
+            gate_preflight::Decision::Conflict => {
+                Err(RuntimeError::GateAlreadyOpen { gate: gate.id })
+            }
+            gate_preflight::Decision::Full => Err(RuntimeError::OpenGateCapacityExceeded {
                 capacity: self.shard.max_open_gates,
-            });
+            }),
+            gate_preflight::Decision::Accept => {
+                self.ids.insert(gate.id);
+                Ok(())
+            }
         }
-        self.ids.insert(gate.id);
-        Ok(())
     }
 }
 

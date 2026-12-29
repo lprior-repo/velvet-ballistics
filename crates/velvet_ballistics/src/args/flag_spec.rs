@@ -78,6 +78,10 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             "--reason" => Some(FlagSpec::Value("--reason")),
             _ => None,
         }),
+        "kill" => output_flag_spec(token).or(match token {
+            "--db" => Some(FlagSpec::Value("--db")),
+            _ => None,
+        }),
         "doctor" => output_flag_spec(token).or_else(|| value_flag_spec(token, "--db")),
         "inspect-pending-ask" => output_flag_spec(token).or(match token {
             "--db" => Some(FlagSpec::Value("--db")),

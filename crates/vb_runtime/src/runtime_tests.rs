@@ -145,6 +145,7 @@ pub(crate) mod scenarios {
         include!("runtime_tests/reader_agreement.rs");
         include!("runtime_tests/stored_recovery.rs");
         include!("runtime_tests/checkpoint_restart.rs");
+        include!("runtime_tests/checkpoint_model.rs");
     }
 
     mod handler_schedule_model {

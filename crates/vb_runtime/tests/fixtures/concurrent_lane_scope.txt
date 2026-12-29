@@ -1,0 +1,14 @@
+Enter|7|7|0
+Enter|none|none|0
+Restore|7|0|0|cut|1|0|7
+Restore|7|0|1|cut|1|0|7
+Restore|7|1|0|cut|2|0|7
+Restore|7|1|1|error|1|0|7
+Restore|7|2|0|value|5|0|7
+Restore|7|2|1|error|1|1|7
+Restore|none|0|0|cut|1|0|none
+Restore|none|0|1|cut|1|0|none
+Restore|none|1|0|cut|2|0|none
+Restore|none|1|1|error|1|0|none
+Restore|none|2|0|value|5|0|none
+Restore|none|2|1|error|1|1|none

@@ -102,16 +102,16 @@ pub(super) fn parse_replay(args: &[OsString]) -> Result<Command, ParseError> {
 pub(super) fn parse_retry(args: &[OsString]) -> Result<Command, ParseError> {
     validate_known_flags(args, "retry")?;
     let a = parse_run_db_args(args, "retry")?;
-    let step_raw = named_flag(args, "--step").ok_or(ParseError::MissingArgument("--step"))?;
-    let step = step_raw
-        .parse::<u16>()
-        .map_err(|_| ParseError::InvalidStep(step_raw))?;
+    let from_start = has_flag(args, "--from-start");
+    let step = named_flag(args, "--step")
+        .map(|raw| raw.parse::<u16>().map_err(|_| ParseError::InvalidStep(raw)))
+        .transpose()?;
     Ok(Command::Retry {
         run_id: a.run_id,
         step,
         db: a.db,
         output: a.output,
-        from_start: has_flag(args, "--from-start"),
+        from_start,
     })
 }
 
@@ -142,6 +142,21 @@ pub(super) fn parse_cancel(args: &[OsString]) -> Result<Command, ParseError> {
         db: PathBuf::from(db),
         socket: named_flag(args, "--socket").map(PathBuf::from),
         reason,
+        output,
+    })
+}
+
+pub(super) fn parse_kill(args: &[OsString]) -> Result<Command, ParseError> {
+    validate_known_flags(args, "kill")?;
+    let run_id = find_positional(args, 2)
+        .and_then(|path| path.to_str().map(String::from))
+        .ok_or(ParseError::MissingArgument("run_id"))?;
+    validate_run_id(&run_id)?;
+    let db = named_flag(args, "--db").ok_or(ParseError::MissingArgument("--db"))?;
+    let output = parse_output_format(args);
+    Ok(Command::Kill {
+        run_id,
+        db: PathBuf::from(db),
         output,
     })
 }

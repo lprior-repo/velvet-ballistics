@@ -7,6 +7,8 @@ mod startup;
 #[cfg(test)]
 use startup::recover_startup;
 
+pub(crate) const SERVER_QUEUE_ROWS: u16 = 1024;
+
 pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> ExitCode {
     let journal = match vb_storage::FjallJournal::open(db, None) {
         Ok(j) => j,
@@ -16,14 +18,17 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         }
     };
     let journal = Arc::new(journal);
-    let queue =
-        match vb_storage::JournalWriterQueue::new(1024, 64, vb_storage::StorageLimits::DEFAULT) {
-            Ok(q) => Arc::new(q),
-            Err(e) => {
-                errln!("error creating journal queue: {e}");
-                return CliExitCode::IpcError.into();
-            }
-        };
+    let queue = match vb_storage::JournalWriterQueue::new(
+        usize::from(SERVER_QUEUE_ROWS),
+        64,
+        vb_storage::StorageLimits::DEFAULT,
+    ) {
+        Ok(q) => Arc::new(q),
+        Err(e) => {
+            errln!("error creating journal queue: {e}");
+            return CliExitCode::IpcError.into();
+        }
+    };
     let runtime_journal = match vb_runtime::journal::RuntimeJournalConfig::new(
         vb_storage::DurabilityProfile::Journaled,
     )
@@ -107,18 +112,12 @@ pub(crate) fn cmd_ipc_serve(socket: &std::path::Path, db: &std::path::Path) -> E
         if terminate.load(std::sync::atomic::Ordering::Relaxed) {
             return finish_signal_shutdown(&mut runtime);
         }
+        runtime.set_waiting_count(recovered.waiting.len());
         let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
         if let Some(error) = server.take_client_error() {
             reporter.client_error(error);
         }
         if let Some(dropped) = runtime.take_dropped_command() {
-            runtime.record_command_outcome(
-                dropped.run,
-                dropped.ticket,
-                vb_runtime::queries::CommandOutcome::Dropped {
-                    reason: dropped.reason.clone(),
-                },
-            );
             reporter.dropped_command(dropped);
         }
         match result {

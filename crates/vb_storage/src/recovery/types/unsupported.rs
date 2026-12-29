@@ -79,8 +79,10 @@ impl UnsupportedRecoveryState {
     #[cfg(not(verus_keep_ghost))]
     pub const fn event_slot_taint_unsupported() -> Self {
         Self {
+            slot_values: false,
             slot_taint: true,
-            ..Self::SUPPORTED
+            action_payloads: false,
+            pending_actions: false,
         }
     }
 
@@ -95,7 +97,9 @@ impl UnsupportedRecoveryState {
     pub const fn slot_values_unsupported() -> Self {
         Self {
             slot_values: true,
-            ..Self::SUPPORTED
+            slot_taint: false,
+            action_payloads: false,
+            pending_actions: false,
         }
     }
 
@@ -109,8 +113,10 @@ impl UnsupportedRecoveryState {
     #[cfg(not(verus_keep_ghost))]
     pub const fn pending_actions_unsupported() -> Self {
         Self {
+            slot_values: false,
+            slot_taint: false,
+            action_payloads: false,
             pending_actions: true,
-            ..Self::SUPPORTED
         }
     }
 

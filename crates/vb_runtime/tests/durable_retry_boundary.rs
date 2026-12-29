@@ -75,6 +75,21 @@ fn retry_action_workflow() -> Result<CompiledWorkflow, String> {
         .map_err(|e| format!("retry-action workflow invalid: {e:?}"))
 }
 
+fn zero_delay_retry_action_workflow() -> Result<CompiledWorkflow, String> {
+    let mut parts = retry_action_workflow()?.to_parts();
+    let do_node = parts
+        .nodes
+        .first_mut()
+        .ok_or_else(|| String::from("missing action node"))?;
+    do_node.retry = Some(vb_core::workflow::CompiledRetryPolicy {
+        max_attempts: 2,
+        delay_ms: 0,
+    });
+    parts.digest = canonical_workflow_digest(&parts)?;
+    CompiledWorkflow::try_from_parts(parts)
+        .map_err(|e| format!("zero-delay retry workflow invalid: {e:?}"))
+}
+
 fn action_contract() -> Result<ActionContract, String> {
     Ok(ActionContract {
         id: ActionId::new(0),
@@ -210,6 +225,89 @@ fn recover_and_schedule(
         .tick_all()
         .map_err(|e| format!("tick failed: {e}"))?;
     Ok(runtime)
+}
+
+#[test]
+fn auto_recovery_restores_zero_delay_retry_ticket_after_step_restart()
+-> proptest::test_runner::TestCaseResult {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().to_path_buf();
+    let run = RunId::new(92_003);
+    let journal = Arc::new(FjallJournal::open(&path, None)?);
+    let workflow =
+        zero_delay_retry_action_workflow().map_err(proptest::test_runner::TestCaseError::fail)?;
+    let contracts = contracts().map_err(proptest::test_runner::TestCaseError::fail)?;
+    vb_storage::submit_artifact_with_contracts(
+        &journal,
+        &workflow,
+        RuntimePolicy::Strict,
+        &contracts,
+    )?;
+    let shared = StorageRuntimeJournal::shared_journaled(journal.clone());
+    let mut live = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    live.submit_direct_with_inputs_grants_and_contracts(
+        run,
+        workflow,
+        Box::from([(SlotIdx::ZERO, SlotValue::I64(0))]),
+        CapabilitySet::empty(),
+        contracts,
+    )?;
+    live.tick_all()?;
+    let first = pending_ticket(&live, run).map_err(proptest::test_runner::TestCaseError::fail)?;
+    live.fail_action(first, ActionFailureCode::Timeout.into())?;
+    live.tick_all()?;
+
+    let events = journal.events_for_run(run)?;
+    let retry_rows = events
+        .windows(3)
+        .find(|rows| {
+            matches!(
+                rows,
+                [
+                    JournalEvent::ActionFailedEvent { attempt: 1, .. },
+                    JournalEvent::StepStarted { attempt: 1, .. },
+                    JournalEvent::ActionScheduledTicket { ticket, .. },
+                ] if ticket.attempt == 2
+            )
+        })
+        .ok_or_else(|| {
+            proptest::test_runner::TestCaseError::fail(format!(
+                "missing ActionFailed -> StepStarted -> attempt 2 ticket: {events:?}"
+            ))
+        })?;
+    let JournalEvent::ActionScheduledTicket { ticket, .. } = retry_rows[2] else {
+        unreachable!();
+    };
+
+    drop(live);
+    drop(journal);
+    let reopened = Arc::new(FjallJournal::open(&path, None)?);
+    let shared = StorageRuntimeJournal::shared_journaled(reopened);
+    let recovered = Runtime::new(
+        shard_count().map_err(proptest::test_runner::TestCaseError::fail)?,
+        ShardConfig::default(),
+        shared,
+    )
+    .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
+    let product = recovered.recover_product(run).map_err(|error| {
+        proptest::test_runner::TestCaseError::fail(format!("recover_product failed: {error}"))
+    })?;
+    proptest::prop_assert!(
+        product.is_resumable(),
+        "zero-delay retry must remain resumable"
+    );
+    let vb_runtime::recovery::RuntimeRecoveryProduct::Resumable(product) = product else {
+        return Err(proptest::test_runner::TestCaseError::fail(
+            "zero-delay retry recovery was not resumable",
+        ));
+    };
+    proptest::prop_assert_eq!(product.pending_action_ticket(), Some(ticket));
+    Ok(())
 }
 
 #[test]

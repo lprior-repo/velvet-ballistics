@@ -98,3 +98,35 @@ fn gate_batch_rejects_duplicate_id_and_capacity_without_inserting_first_gate()
     }
     Ok(())
 }
+
+#[test]
+fn gate_restore_prioritizes_conflict_at_exact_capacity() -> proptest::test_runner::TestCaseResult {
+    let run = vb_core::RunId::new(6244);
+    let mut shard = crate::shard::Shard::new(crate::shard::ShardConfig {
+        max_open_gates: 2,
+        ..small_config()
+    })?;
+    let gate = |id| recovery_test_open_gate(run, id);
+    shard.restore_open_gates(run, &[gate(1)?])?;
+    let conflict = Err(crate::RuntimeError::GateAlreadyOpen {
+        gate: gate(2)?.gate.id,
+    });
+    proptest::prop_assert_eq!(
+        shard.restore_open_gates(run, &[gate(2)?, gate(2)?]),
+        conflict
+    );
+    proptest::prop_assert_eq!(shard.open_gate_count(run), 1);
+    shard.restore_open_gates(run, &[gate(2)?])?;
+    proptest::prop_assert_eq!(
+        shard.restore_open_gates(run, &[gate(1)?]),
+        Err(crate::RuntimeError::GateAlreadyOpen {
+            gate: gate(1)?.gate.id
+        })
+    );
+    proptest::prop_assert_eq!(
+        shard.restore_open_gates(run, &[gate(3)?]),
+        Err(crate::RuntimeError::OpenGateCapacityExceeded { capacity: 2 })
+    );
+    proptest::prop_assert_eq!(shard.open_gate_count(run), 2);
+    Ok(())
+}

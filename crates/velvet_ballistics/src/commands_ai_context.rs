@@ -49,6 +49,10 @@ pub(crate) fn handle(run_id: &str, db: &std::path::Path, output: OutputFormat) -
             return CliExitCode::StorageError.into();
         }
     };
+    let events = vb_storage::recovery::current_attempt_events(&events);
+    if events.is_empty() {
+        return report_run_not_found(run_id, output);
+    }
     let header = match journal.run_header(rid) {
         Ok(header) => header,
         Err(e) => {
