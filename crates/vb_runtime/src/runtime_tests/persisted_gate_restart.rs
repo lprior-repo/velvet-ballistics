@@ -131,3 +131,107 @@ fn persisted_gate_wait() -> Check {
 fn persisted_gate_loop() -> Check {
     matrix(find("gates_in_loop")?)
 }
+
+fn choose(
+    world: &mut World,
+    id: gate::GateId,
+    who: &str,
+    choice: Option<gate::GateDecision>,
+) -> Check {
+    use gate::GateDecision as D;
+    if choice.is_none() {
+        world.clock.0 += Duration::from_millis(3_600_001);
+        world.clock.1 += 3_600_001;
+    }
+    timed(world.clock, || -> Check {
+        if let Some(decision) = choice {
+            let input = gate::GateDecisionInput {
+                gate: id,
+                decision,
+                approver: person(who)?,
+                approver_role: role()?,
+                requester: person("asks")?,
+                reason: Some("seen".to_owned()),
+                evidence_shown: true,
+                evidence_bundle_digest: mark(1),
+                delegated_to: (decision == D::Delegate)
+                    .then(|| person("other"))
+                    .transpose()?,
+                break_glass_justification: (decision == D::BreakGlass)
+                    .then(|| "emergency override".to_owned()),
+                decided_at_ms: world.clock.1,
+            };
+            world.runtime.submit_bound_gate_decision(RUN, input)?;
+        } else {
+            world.runtime.escalate_bound_gate(RUN, id, world.clock.1)?;
+        }
+        world.runtime.tick_all()?;
+        Ok(())
+    })
+}
+
+fn check_choice(
+    world: &World,
+    start: usize,
+    id: gate::GateId,
+    expected: gate::GateOutcome,
+) -> Check {
+    use gate::GateOutcome as O;
+    let rows = world.db.events_for_run_full(RUN)?;
+    let Some(J::GateDecisionBoundEvent { record, .. }) = rows.get(start) else {
+        return Err("decision not journaled at the recovered cursor".into());
+    };
+    assert_eq!(record.record.gate, id);
+    assert_eq!(record.record.outcome, expected);
+    assert_eq!(
+        record.bound_receipt.is_some(),
+        matches!(expected, O::Approved | O::BreakGlassApproved)
+    );
+    let open = matches!(expected, O::MoreEvidenceRequested | O::Delegated);
+    assert_eq!(
+        world.runtime.shards[0].open_gate_for(RUN),
+        open.then_some(id)
+    );
+    let failed = matches!(expected, O::Denied | O::Escalated);
+    assert_eq!(
+        matches!(rows.get(start + 1), Some(J::RunFailedEvent { .. })),
+        failed
+    );
+    Ok(())
+}
+
+#[test]
+fn persisted_gate_choices() -> Check {
+    use gate::{GateDecision as D, GateOutcome as O};
+    let case = find("gates_in_wait")?;
+    let plan = load(case.hex)?;
+    let mut live = checkpoint_wait()?;
+    let seed = live.db.events_for_run_full(RUN)?.len();
+    for n in 1..=5 {
+        scripted_turn(&mut live, &plan, case, n)?;
+        if n == 4 {
+            continue;
+        }
+        let rows = live.db.events_for_run_full(RUN)?;
+        let id = gate::GateId::new(if n == 5 { 8 } else { 7 });
+        let who = if matches!(n, 2 | 3) {
+            "delegate"
+        } else {
+            "approves"
+        };
+        for (decision, outcome) in [
+            (Some(D::Approve), O::Approved),
+            (Some(D::BreakGlass), O::BreakGlassApproved),
+            (Some(D::Deny), O::Denied),
+            (Some(D::Delegate), O::Delegated),
+            (Some(D::RequestMoreEvidence), O::MoreEvidenceRequested),
+            (None, O::Escalated),
+        ] {
+            let mut fresh = restart(&live, &plan, &rows, seed)?;
+            choose(&mut fresh, id, who, decision)
+                .map_err(|e| format!("turn {n} {outcome:?}: {e}"))?;
+            check_choice(&fresh, rows.len(), id, outcome)?;
+        }
+    }
+    Ok(())
+}
