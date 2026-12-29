@@ -121,10 +121,10 @@ pub(crate) fn cmd_ipc_serve(
     outln!("ipc server listening on {}", socket.display());
 
     loop {
-        if terminate.load(std::sync::atomic::Ordering::Relaxed) {
-            return finish_signal_shutdown(&mut runtime);
+        if let Some(exit) = shutdown_on_signal(&terminate, &mut runtime) {
+            return exit;
         }
-        let result = persistence.turn(&mut server, &mut runtime, &mut resolver, Some(TURN_LIMIT));
+        let result = persistence.turn_or_drain(&mut server, &mut runtime, &mut resolver);
         if let Some(error) = server.take_client_error() {
             reporter.client_error(error);
         }
@@ -149,6 +149,7 @@ pub(crate) fn cmd_ipc_serve(
             }
         }
         if let Err(error) = persistence.serve_waiting(&mut runtime, &mut resolver, &mut recovered) {
+            drain_after_failure(&mut runtime);
             errln!("error recovering a waiting run: {error}");
             return CliExitCode::IpcError.into();
         }
@@ -162,6 +163,23 @@ fn register_termination_signals() -> Result<Arc<std::sync::atomic::AtomicBool>, 
     signal_hook::flag::register(signal_hook::consts::SIGINT, Arc::clone(&terminate))?;
     signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&terminate))?;
     Ok(terminate)
+}
+
+fn shutdown_on_signal(
+    terminate: &std::sync::atomic::AtomicBool,
+    runtime: &mut vb_runtime::runtime::Runtime,
+) -> Option<ExitCode> {
+    terminate
+        .load(std::sync::atomic::Ordering::Relaxed)
+        .then(|| finish_signal_shutdown(runtime))
+}
+
+/// A fatal service error still wins, even if the remaining accepted work drains.
+/// Never resume polling, retry indefinitely, or send a successful shutdown reply.
+fn drain_after_failure(runtime: &mut vb_runtime::runtime::Runtime) {
+    if let Err(error) = runtime.shutdown_graceful() {
+        errln!("IPC shutdown after service failure also failed: {error}");
+    }
 }
 
 fn finish_signal_shutdown(runtime: &mut vb_runtime::runtime::Runtime) -> ExitCode {
@@ -228,6 +246,18 @@ struct IpcJournalService {
 }
 
 impl IpcJournalService {
+    /// Only the outer serving loop owns fatal shutdown. A single turn remains
+    /// observable independently, including the work pending at its failure.
+    fn turn_or_drain(
+        &self,
+        server: &mut vb_ipc::server::IpcServer,
+        runtime: &mut vb_runtime::runtime::Runtime,
+        resolver: &mut StorageWorkflowResolver,
+    ) -> Result<bool, IpcServiceError> {
+        self.turn(server, runtime, resolver, Some(TURN_LIMIT))
+            .inspect_err(|_| drain_after_failure(runtime))
+    }
+
     fn turn(
         &self,
         server: &mut vb_ipc::server::IpcServer,
