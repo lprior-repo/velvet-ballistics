@@ -104,3 +104,74 @@ fn lifetime_terminal_capacity_refusal_preserves_live_state() -> proptest::test_r
     proptest::prop_assert_eq!(shard.last_lifetime_expiry(), None);
     Ok(())
 }
+
+#[test]
+fn idle_tick_does_not_require_submission_clock() -> proptest::test_runner::TestCaseResult {
+    let mut shard = Shard::new(small_config())?;
+    crate::shard::helpers::timer::install_wall_clock_unavailable_for_test();
+    let tick = shard.tick();
+    let submission = crate::shard::helpers::submission_time();
+    crate::shard::helpers::timer::restore_wall_clock_for_test();
+    proptest::prop_assert_eq!(tick, Ok(true));
+    proptest::prop_assert!(submission.is_err());
+    prop_assert_eq!(shard.deferred_lifetime_scans(), 0);
+    proptest::prop_assert_eq!(shard.last_lifetime_expiry(), None);
+    Ok(())
+}
+
+fn waiting_with_lifetime(shard: &mut Shard, run: RunId) -> TestCaseResult {
+    let workflow = suspended_workflow().ok_or_else(|| TestCaseError::fail("suspended workflow"))?;
+    let digest = workflow.digest();
+    let mut state = crate::shard::helpers::make_run_state(workflow, run)
+        .ok_or_else(|| TestCaseError::fail("run state"))?;
+    state.admission = Some(RunAdmission::with_budget(
+        digest,
+        run,
+        CapabilitySet::empty(),
+        vb_core::policy::RuntimePolicy::Relaxed,
+        run_time_budget(10),
+    ));
+    state.run_started_millis = Some(10_000);
+    state.frame.mark_running(StepIdx::ZERO)?;
+    state.frame.mark_waiting(StepIdx::ZERO)?;
+    shard.admit_run_state(run, state, super::super::RuntimeState::Resumable)?;
+    Ok(())
+}
+
+#[test]
+fn missing_clock_defers_expiry_but_serves_inspection() -> TestCaseResult {
+    use crate::shard::helpers::timer;
+    let journal = std::sync::Arc::new(crate::journal::VolatileRuntimeJournal::new());
+    let mut shard = Shard::new_with_journal(small_config(), journal.clone())?;
+    let run = RunId::new(79_033);
+    waiting_with_lifetime(&mut shard, run)?;
+    let before = journal.snapshot()?;
+    let other = RunId::new(79_034);
+    shard.enqueue(ShardCommand::Inspect {
+        run: other,
+        correlation: 1,
+    })?;
+    timer::install_wall_clock_unavailable_for_test();
+    let tick = shard.tick();
+    timer::restore_wall_clock_for_test();
+    prop_assert_eq!(tick, Ok(true));
+    prop_assert_eq!(
+        shard.take_inspect_response(),
+        Some(InspectResponse::NotFound {
+            run: other,
+            correlation: 1
+        })
+    );
+    prop_assert_eq!(journal.snapshot()?, before);
+    prop_assert_eq!(shard.deferred_lifetime_scans(), 1);
+    prop_assert_eq!(shard.last_lifetime_expiry(), None);
+    prop_assert!(shard.run_state_contains(run));
+    timer::install_wall_clock_millis_for_test(20_001);
+    let retry = shard.tick();
+    timer::restore_wall_clock_for_test();
+    prop_assert_eq!(retry, Ok(true));
+    prop_assert_eq!(shard.deferred_lifetime_scans(), 1);
+    prop_assert_eq!(shard.last_lifetime_expiry(), Some((run, 10)));
+    prop_assert!(shard.terminal_runs_contains(run));
+    Ok(())
+}
