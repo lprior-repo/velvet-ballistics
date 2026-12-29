@@ -1,4 +1,7 @@
 //! Experimental syntax observations only. No manifest assignments or execution credit.
+mod differential;
+mod operations;
+mod report;
 use super::{TestResult, check};
 use syn::{ImplItemFn, parse_str};
 
@@ -15,13 +18,17 @@ struct Sites {
 }
 
 fn observed(method: &ImplItemFn) -> Vec<String> {
+    observations(&method.sig, &method.block)
+}
+
+fn observations(sig: &syn::Signature, body: &syn::Block) -> Vec<String> {
     let mut sites = Sites {
         roots: BTreeSet::new(),
         events: Vec::new(),
     };
-    for arg in &method.sig.inputs {
+    for arg in &sig.inputs {
         match arg {
-            FnArg::Receiver(_) => {
+            FnArg::Receiver(receiver) if receiver.reference.is_some() => {
                 sites.roots.insert("self".into());
             }
             FnArg::Typed(arg) if matches!(&*arg.ty, Type::Reference(_)) => {
@@ -32,12 +39,12 @@ fn observed(method: &ImplItemFn) -> Vec<String> {
             _ => {}
         }
     }
-    sites.visit_block(&method.block);
+    sites.visit_block(body);
     sites
         .events
         .into_iter()
         .enumerate()
-        .map(|(index, event)| format!("{}::effect:{index}:{event}", method.sig.ident))
+        .map(|(index, event)| format!("{}::effect:{index}:{event}", sig.ident))
         .collect()
 }
 
@@ -64,18 +71,18 @@ impl Sites {
             Expr::Unary(u) if matches!(u.op, syn::UnOp::Deref(_)) => self.shared(&u.expr),
             Expr::Paren(p) => self.shared(&p.expr),
             Expr::Try(t) => self.shared(&t.expr),
-            Expr::MethodCall(m) => {
-                matches!(
-                    m.method.to_string().as_str(),
-                    "lock" | "try_lock" | "write" | "unwrap" | "expect" | "map_err" | "as_mut"
-                ) && self.shared(&m.receiver)
-            }
+            Expr::Group(g) => self.shared(&g.expr),
+            Expr::Cast(c) => self.shared(&c.expr),
+            Expr::MethodCall(m) => operations::wrapper(m) && self.shared(&m.receiver),
             _ => false,
         }
     }
 }
 
 impl<'a> Visit<'a> for Sites {
+    // Nested item bodies have independent bindings and are not run by declaration.
+    fn visit_item(&mut self, _: &'a syn::Item) {}
+
     fn visit_block(&mut self, block: &'a syn::Block) {
         let outer = self.roots.clone();
         visit::visit_block(self, block);
@@ -121,13 +128,8 @@ impl<'a> Visit<'a> for Sites {
                         | BinOp::ShrAssign(_)
                 ) && self.shared_place(&b.left)
             }
-            Expr::MethodCall(m) => match m.method.to_string().as_str() {
-                "commit" | "commit_locked" | "commit_synced" | "append_event" | "persist"
-                | "send" | "try_send" | "enqueue" => true,
-                "push" | "push_back" | "pop_front" | "drain" | "insert" | "remove" | "store"
-                | "fetch_add" => self.shared(&m.receiver),
-                _ => false,
-            },
+            Expr::MethodCall(m) => operations::method(m, self.shared(&m.receiver)),
+            Expr::Call(c) => operations::function(c),
             _ => false,
         };
         if effect {
