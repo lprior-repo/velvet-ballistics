@@ -1,0 +1,3 @@
+# Source length exception ledger for scripts/check-source-length.sh
+# Format: file_path|owner|split_bead|removal_plan|reason
+# No exceptions granted.
