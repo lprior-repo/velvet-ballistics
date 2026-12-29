@@ -12,6 +12,14 @@ fn build_workflow_with_single_action() -> Result<vb_core::workflow::CompiledWork
             action: vb_core::ids::ActionId::new(1),
             input: vb_core::ids::SlotIdx::ZERO,
         },
+        Some(vb_core::SlotIdx::new(1)),
+        Some(vb_core::StepIdx::new(1)),
+    );
+    let finish = vb_core::workflow::node(
+        vb_core::StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: vb_core::SlotIdx::new(1),
+        },
         None,
         None,
     );
@@ -20,11 +28,11 @@ fn build_workflow_with_single_action() -> Result<vb_core::workflow::CompiledWork
         digest: WorkflowDigest::from_bytes([0xAB; 32]),
         semantic_source_identity: None,
         source_metadata: None,
-        nodes: Box::from([node]),
+        nodes: Box::from([node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 1,
+        slot_count: 2,
         entry: vb_core::ids::StepIdx::ZERO,
         input_slots: Box::from([vb_core::CompiledInputSlot {
             slot: vb_core::SlotIdx::new(0),
@@ -32,7 +40,7 @@ fn build_workflow_with_single_action() -> Result<vb_core::workflow::CompiledWork
             constraint: vb_core::CompiledInputConstraint::required(),
         }]),
         resource_contract: ResourceContract::DEFAULT,
-        step_names: Box::from([Box::from("step-0")]),
+        step_names: Box::from([Box::from("step-0"), Box::from("finish")]),
         symbols_count: 0,
     };
     vb_core::workflow::CompiledWorkflow::try_from_parts(parts)
