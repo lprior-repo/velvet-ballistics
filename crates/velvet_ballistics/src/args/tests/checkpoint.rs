@@ -53,3 +53,23 @@ fn checkpoint_rejects_invalid_flags_even_when_disabled() {
     }
     assert!(config(&["--checkpoint-mode=shadow", "--checkpoint-mode=on"]).is_err());
 }
+
+#[test]
+fn checkpoint_help_and_config_match_runtime_and_storage_caps()
+-> Result<(), Box<dyn std::error::Error>> {
+    for name in [
+        "--checkpoint-mode",
+        "--checkpoint-max-bytes",
+        "--checkpoint-every-rows",
+    ] {
+        assert!(crate::constants::HELP.contains(name));
+        assert!(parse_args(&args(&["vb", "doctor", name, "1"])).is_err());
+    }
+    let cap = config(&["--checkpoint-mode=shadow", "--checkpoint-max-bytes=1048576"])?.max_bytes();
+    assert_eq!(cap, vb_runtime::recovery::image::MAX_IMAGE_BYTES);
+    assert_eq!(
+        cap,
+        usize::try_from(vb_storage::constants::MAX_CHECKPOINT_BYTES)?
+    );
+    Ok(())
+}

@@ -12,7 +12,12 @@ commands:
   compile    <workflow.yaml> --emit <ir|yaml|postcard> --out <file>
   run        <workflow.yaml> --input-bin <file> --durability <mode> [--db <path>] [--emit text|yaml|postcard]
   run-compiled <workflow.vbir> --input-bin <file> --durability <mode> [--db <path>] [--emit text|yaml|postcard]
-  ipc-serve  --socket <path> --db <path>
+  ipc-serve  --socket <path> --db <path> [--checkpoint-mode shadow|on]
+             [--checkpoint-every-rows <n>] [--checkpoint-max-bytes <1..1048576>]
+             Off by default. Mode alone uses 4096 rows. A positive interval alone
+             selects shadow. Zero rows disables reads and writes even with a mode.
+             Shadow compares with full replay. On uses a valid checkpoint.
+             The byte cap defaults to 1048576 and does not enable checkpoints.
   inspect    <run_id> --db <path> [--emit text|yaml|postcard]
   events     <run_id> --db <path> [--emit text|yaml|postcard]
   replay     <run_id> --db <path> [--emit text|yaml|postcard]
