@@ -48,35 +48,49 @@ pub(super) const fn next(outcome: RunOutcome, can_wait: bool) -> StartupStep {
 }
 
 #[cfg(test)]
+#[path = "startup_policy/journal.rs"]
+mod journal;
+
+#[cfg(test)]
 mod tests {
     use super::{RunOutcome, StartupStep, next};
 
+    type Check<T> = Result<T, Box<dyn std::error::Error>>;
+
+    fn parse_outcome(outcome: &str) -> Check<RunOutcome> {
+        Ok(match outcome {
+            "Resumed" => RunOutcome::Resumed,
+            "AlreadyTerminal" => RunOutcome::AlreadyTerminal,
+            "Expired" => RunOutcome::Expired,
+            "Refused" => RunOutcome::Refused,
+            "NoPlace" => RunOutcome::NoPlace,
+            "Broken" => RunOutcome::Broken,
+            other => return Err(other.into()),
+        })
+    }
+
+    fn parse_step(step: &str) -> Check<StartupStep> {
+        Ok(match step {
+            "Next" => StartupStep::Next,
+            "FailRun" => StartupStep::FailRun,
+            "SetAside" => StartupStep::SetAside,
+            "Wait" => StartupStep::Wait,
+            "Stop" => StartupStep::Stop,
+            other => return Err(other.into()),
+        })
+    }
+
     #[test]
     fn startup_decisions_match_the_tlc_rows() -> Result<(), Box<dyn std::error::Error>> {
-        let mut rows = 0;
+        let mut rows = Vec::new();
         for line in include_str!("../../tests/fixtures/startup_isolation.txt").lines() {
             let [outcome, room, step]: [&str; 3] = line
                 .split('|')
                 .collect::<Vec<_>>()
                 .try_into()
                 .map_err(|_| line)?;
-            let outcome = match outcome {
-                "Resumed" => RunOutcome::Resumed,
-                "AlreadyTerminal" => RunOutcome::AlreadyTerminal,
-                "Expired" => RunOutcome::Expired,
-                "Refused" => RunOutcome::Refused,
-                "NoPlace" => RunOutcome::NoPlace,
-                "Broken" => RunOutcome::Broken,
-                other => return Err(other.into()),
-            };
-            let expected = match step {
-                "Next" => StartupStep::Next,
-                "FailRun" => StartupStep::FailRun,
-                "SetAside" => StartupStep::SetAside,
-                "Wait" => StartupStep::Wait,
-                "Stop" => StartupStep::Stop,
-                other => return Err(other.into()),
-            };
+            let outcome = parse_outcome(outcome)?;
+            let expected = parse_step(step)?;
             let can_wait = match room {
                 "Room" => true,
                 "Full" => false,
@@ -85,10 +99,9 @@ mod tests {
             if next(outcome, can_wait) != expected {
                 return Err(line.into());
             }
-            rows += 1;
+            rows.push((outcome, can_wait, expected));
         }
-        (rows == 12)
-            .then_some(())
-            .ok_or_else(|| format!("{rows} rows").into())
+        check_assert_eq!(rows.len(), 12);
+        super::journal::replay(&rows)
     }
 }
