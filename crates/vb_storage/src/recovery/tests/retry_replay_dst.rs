@@ -80,6 +80,75 @@ fn retry_timer(failed_ticket: ActionTicket) -> RetryTimerV1 {
 }
 
 #[test]
+fn resolution_reopens_only_the_authorized_owner_across_three_attempts() -> RecoveryResult<()> {
+    let mut tracker = ActionReplayTracker::new();
+    let action = ActionId::new(7);
+    let step = StepIdx::new(9);
+    let other_step = StepIdx::new(10);
+    let other_action = ActionId::new(8);
+    let schedule = |at| Schedule {
+        ticket: ActionTicket {
+            capacity: 3,
+            fencing_token: 1,
+            ..recovery_action_ticket(RunId::new(1), at, action)
+        },
+        input: SlotIdx::ZERO,
+        output: SlotIdx::new(1),
+        abi: sample_digest(8),
+    };
+    // Keep a neighboring failure with its own live grant and a completion
+    // sharing only the step. Neither may move when this owner retries.
+    let neighbor = schedule(other_step);
+    assert_eq!(neighbor.apply(&mut tracker)?, ActionReplayEffect::Apply);
+    tracker.mark_failed(action, other_step);
+    tracker.authorize_retry(&retry_timer(neighbor.ticket))?;
+    tracker.mark_completed(other_action, step);
+    let first = schedule(step);
+    let mut current = first;
+    assert_eq!(first.apply(&mut tracker)?, ActionReplayEffect::Apply);
+    for next_attempt in [2, 3] {
+        tracker.mark_failed(action, step);
+        assert!(tracker.is_resolved(action, step));
+        assert!(tracker.has_failed(action, step));
+        assert!(!tracker.has_completed(action, step));
+        let mut timer = retry_timer(current.ticket);
+        timer.next_attempt = next_attempt;
+        timer.generation = u64::from(next_attempt);
+        tracker.authorize_retry(&timer)?;
+        assert!(tracker.is_resolved(action, step));
+        assert!(matches!(
+            first.apply(&mut tracker),
+            Err(RecoveryError::ReplayDivergence { .. })
+        ));
+        assert_eq!(tracker.retry_grant(action, step), Some(next_attempt));
+        assert!(tracker.is_resolved(action, step));
+        current.ticket.attempt = next_attempt;
+        current.ticket.fencing_token = u64::from(next_attempt);
+        assert_eq!(current.apply(&mut tracker)?, ActionReplayEffect::Apply);
+        assert_eq!(tracker.retry_grant(action, step), None);
+        assert!(!tracker.is_resolved(action, step));
+        assert!(tracker.is_resolved(action, other_step));
+        assert!(tracker.has_failed(action, other_step));
+        assert_eq!(tracker.retry_grant(action, other_step), Some(2));
+        assert!(tracker.is_resolved(other_action, step));
+        assert!(tracker.has_completed(other_action, step));
+        assert!(!tracker.is_resolved(other_action, other_step));
+    }
+    tracker.mark_completed(action, step);
+    assert!(tracker.is_resolved(action, step));
+    assert!(tracker.has_completed(action, step));
+    assert!(!tracker.has_failed(action, step));
+    let mut second = neighbor;
+    second.ticket.attempt = 2;
+    second.ticket.fencing_token = 2;
+    assert_eq!(second.apply(&mut tracker)?, ActionReplayEffect::Apply);
+    assert!(!tracker.is_resolved(action, other_step));
+    assert!(tracker.is_resolved(action, step));
+    assert!(tracker.is_resolved(other_action, step));
+    Ok(())
+}
+
+#[test]
 fn retry_replay_dst_preserves_authority_until_matching_schedule() {
     let first = Schedule {
         ticket: ActionTicket {

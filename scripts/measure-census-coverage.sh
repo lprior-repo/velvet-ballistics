@@ -14,6 +14,12 @@ if [[ ${1:-} == --write && -n ${CENSUS_PACKAGES:-} ]]; then
     echo 'a partial measurement cannot be written' >&2
     exit 1
 fi
+# Default to one exact replay at a time. Validate before any instrumented build.
+replay_jobs=${CENSUS_REPLAY_JOBS-1}
+if [[ ! $replay_jobs =~ ^[1-8]$ ]]; then
+    echo 'CENSUS_REPLAY_JOBS must be an integer from 1 to 8' >&2
+    exit 2
+fi
 revision=$(git rev-parse HEAD)
 ledger=crates/workspace_tests/src/bin/dst/census_executed.tsv
 packages=${CENSUS_PACKAGES:-vb_core vb_runtime vb_storage vb_ipc vb_http velvet-ballistics}
@@ -62,49 +68,81 @@ fi
 grep -E '"profile":\{[^}]*"test":true[,}]' "$work/build.json" |
     grep -o '"executable":"[^"]*"' | cut -d'"' -f4 | LC_ALL=C sort -u > "$work/binaries"
 
-: > "$work/hits"
+# Resolve ownership before dispatch: a failing first match must not conceal
+# a second binary that also owns the selector.
 : > "$work/measured"
-: > "$work/failed"
+: > "$work/jobs"
+selectors=()
+outputs=()
 while IFS= read -r binary; do
     LLVM_PROFILE_FILE="$work/list-%p.profraw" "$binary" --list 2>/dev/null |
         sed -n 's/: test$//p' | LC_ALL=C sort -u > "$work/tests"
     comm -12 "$work/replays" "$work/tests" > "$work/matches"
     while IFS= read -r replay; do
-        if grep -Fxq "$replay" "$work/measured"; then
+        if grep -Fxq -- "$replay" "$work/measured"; then
             echo "ambiguous replay: $replay" >&2
             exit 1
         fi
-        printf 'Measuring %s\n' "$replay" >&2
-        if ! run_replay "$binary" "$replay"; then
-            echo "$replay" >> "$work/failed"
-            continue
-        fi
-        "$tools/llvm-profdata" merge -sparse "$work/run.profraw" -o "$work/run.profdata"
-        # In lcov, FNDA lines carry counts by name and FN lines carry the start line.
-        "$tools/llvm-cov" export -format=lcov -instr-profile="$work/run.profdata" "$binary" |
-            awk -v OFS='\t' -v replay="$replay" -v root="$root/crates/" '
-                /^SF:/ { file = substr($0, 4); keep = index(file, root) == 1
-                    file = substr(file, length(root) + 1); sub("/src/", "/", file); delete line; next }
-                !keep { next }
-                /^FN:/ { split(substr($0, 4), part, ","); at = part[1]
-                    name = $0; sub(/.*,/, "", name); line[name] = at; next }
-                /^FNDA:/ { split(substr($0, 6), part, ","); name = part[2]
-                    if (part[1] > 0 && (name in line)) print replay, file, line[name] }' >> "$work/hits"
-        echo "$replay" >> "$work/measured"
+        printf '%s\n' "$replay" >> "$work/measured"
+        dir=$(mktemp -d "$work/replay.XXXXXXXX")
+        selectors+=("$replay")
+        outputs+=("$dir")
+        printf '%s\0' "$binary" "$replay" "$dir" >> "$work/jobs"
     done < "$work/matches"
 done < "$work/binaries"
-
-if [[ -s $work/failed ]]; then
-    echo 'Failed census replays, refusing to publish any measurements:' >&2
-    cat "$work/failed" >&2
-    exit 1
-fi
 LC_ALL=C sort -u "$work/measured" -o "$work/measured"
 missing=$(comm -23 "$work/replays" "$work/measured")
 if [[ -n $missing ]]; then
     printf 'No test binary holds the census replay %s\n' $missing >&2
     [[ -n ${CENSUS_PACKAGES:-} ]] || exit 1
 fi
+
+measure_one() {
+    # run_replay also uses this selector-local directory for its log and profile.
+    local binary=$1 replay=$2 work=$3
+    run_replay "$binary" "$replay"
+    "$tools/llvm-profdata" merge -sparse "$work/run.profraw" -o "$work/run.profdata"
+    # In lcov, FNDA lines carry counts by name and FN lines carry the start line.
+    "$tools/llvm-cov" export -format=lcov -instr-profile="$work/run.profdata" "$binary" |
+        awk -v OFS='\t' -v replay="$replay" -v root="$root/crates/" '
+            /^SF:/ { file = substr($0, 4); keep = index(file, root) == 1
+                file = substr(file, length(root) + 1); sub("/src/", "/", file); delete line; next }
+            !keep { next }
+            /^FN:/ { split(substr($0, 4), part, ","); at = part[1]
+                name = $0; sub(/.*,/, "", name); line[name] = at; next }
+            /^FNDA:/ { split(substr($0, 6), part, ","); name = part[2]
+                if (part[1] > 0 && (name in line)) print replay, file, line[name] }' > "$work/hits"
+    rm -f "$work/run.profraw" "$work/run.profdata"
+    touch "$work/ok"
+}
+export -f measure_one run_replay
+export root tools
+# A worker exits nonzero on any libtest, profile or export error. xargs waits
+# for the pool. Collect results in discovery order, not completion order.
+failed=0
+if [[ -s $work/jobs ]]; then
+    xargs -0 -x -n 3 -P "$replay_jobs" bash -euo pipefail -c '
+        echo "Measuring $2" >&2
+        measure_one "$@" 2>"$3/error"
+    ' replay < "$work/jobs" || failed=1
+fi
+: > "$work/failed"
+for index in "${!outputs[@]}"; do
+    dir=${outputs[index]}
+    [[ ! -s $dir/error ]] || cat "$dir/error" >&2
+    if [[ ! -f $dir/ok || ! -f $dir/hits ]]; then
+        printf '%s\n' "${selectors[index]}" >> "$work/failed"
+    fi
+done
+if [[ $failed == 1 || -s $work/failed ]]; then
+    echo 'Failed census replays, refusing to publish any measurements:' >&2
+    cat "$work/failed" >&2
+    exit 1
+fi
+: > "$work/hits"
+for dir in "${outputs[@]}"; do
+    cat "$dir/hits" >> "$work/hits"
+done
 awk -v root="$root" -f scripts/census-coverage-rows.awk "$work/claims" "$work/hits" | LC_ALL=C sort > "$work/rows"
 
 if [[ ${1:-} == --write ]]; then

@@ -139,3 +139,7 @@ mod mixed_slice_tests {
         assert!(due(end(cursor, synced), 0, 256, true));
     }
 }
+
+#[cfg(test)]
+#[path = "checkpoint_due/earlier_cuts.rs"]
+mod earlier_cuts;

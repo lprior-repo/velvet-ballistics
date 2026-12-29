@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Exercise the full measurement script in a throwaway repository. Supply only
+# Cargo's claims and binary inventory, not libtest output or coverage data.
+set -euo pipefail
+source_dir=$(cd "$(dirname "$0")" && pwd)
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/census-parallel.XXXXXXXX")
+trap 'rm -rf -- "$fixture"' EXIT
+cd "$fixture"
+unset CENSUS_PACKAGES CENSUS_REPLAY_JOBS REQUIRE_OVERLAP GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+export TMPDIR=$PWD/tmp
+ledger=crates/workspace_tests/src/bin/dst/census_executed.tsv
+mkdir -p tmp scripts crates/demo/src "$(dirname "$ledger")"
+cp "$source_dir"/{measure-census-coverage.sh,census-coverage-run.sh,census-coverage-rows.awk} scripts/
+cat >crates/demo/src/lib.rs <<'RS'
+fn overlap(own: &str, other: &str) {
+    if std::env::var_os("REQUIRE_OVERLAP").is_none() { return; }
+    std::fs::write(own, b"ready").unwrap();
+    for _ in 0..1500 {
+        if std::path::Path::new(other).exists() { return; }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    panic!("selectors did not overlap");
+}
+#[test] fn first() { overlap("a", "b"); }
+#[test] fn second() { overlap("b", "a"); }
+#[test] fn third() {}
+#[test] fn failed() { panic!("planted failure"); }
+#[test] #[ignore] fn skipped() {}
+RS
+rustc --test -Cinstrument-coverage "$PWD/crates/demo/src/lib.rs" -o "$PWD/demo tests"
+cp 'demo tests' duplicate
+printf 'untouched\n' >original
+cp original "$ledger"
+git init -q
+git add crates
+git -c user.name=fixture -c user.email=fixture@example.org -c commit.gpgSign=false commit -qm fixture
+cat >cargo <<'SH'
+#!/usr/bin/env bash
+set -eu
+case $1 in
+    run) cat claims ;;
+    test) cat inventory ;;
+    *) exit 1 ;;
+esac
+SH
+chmod +x cargo
+export PATH="$PWD:$PATH"
+artifact() { printf '{"profile":{"test":true},"executable":"%s/%s"}\n' "$PWD" "$1"; }
+claim() { printf '%s\tdemo/lib.rs::%s\n' "$1" "$1"; }
+measure() { bash scripts/measure-census-coverage.sh --write; }
+reject() {
+    if measure >stdout 2>stderr; then echo "unexpected publication: $1" >&2; exit 1; fi
+    grep -Fq "$1" stderr || { cat stderr >&2; exit 1; }
+    cmp original "$ledger"
+}
+artifact 'demo tests' >inventory
+for replay in first second third; do claim "$replay"; done >good
+cp good claims
+measure
+tail -n +2 "$ledger" | cmp good -
+cp "$ledger" serial
+cp original "$ledger"
+for jobs in 0 9 01 '' bad; do CENSUS_REPLAY_JOBS=$jobs reject CENSUS_REPLAY_JOBS; done
+CENSUS_REPLAY_JOBS=1 measure
+cmp serial "$ledger"
+cp original "$ledger"
+REQUIRE_OVERLAP=1 CENSUS_REPLAY_JOBS=2 measure
+cmp serial "$ledger"
+cp original "$ledger"
+CENSUS_REPLAY_JOBS=8 measure
+cmp serial "$ledger"
+cp original "$ledger"
+export CENSUS_REPLAY_JOBS=3
+claim failed >>claims
+claim skipped >>claims
+reject 'Failed census replays'
+tail -n2 stderr | cmp - <(printf 'failed\nskipped\n')
+cp good claims
+claim missing >>claims
+reject 'No test binary holds the census replay missing'
+cp good claims
+artifact duplicate >>inventory
+reject 'ambiguous replay: first'
+# A successful libtest is insufficient: break the raw profile, then leave
+# it intact but give llvm-cov a shell script instead of an object file.
+cat >driver <<'SH'
+#!/usr/bin/env bash
+set -eu
+./demo\ tests "$@"
+if [[ $1 == --exact ]]; then
+    case $FAULT in
+        missing) rm "$LLVM_PROFILE_FILE" ;;
+        corrupt) printf 'invalid profile' >"$LLVM_PROFILE_FILE" ;;
+    esac
+fi
+SH
+chmod +x driver
+artifact driver >inventory
+for fault in missing corrupt object; do
+    FAULT=$fault reject 'Failed census replays'
+    tail -n3 stderr | cmp - <(printf 'first\nsecond\nthird\n')
+done
+echo 'parallel census checks passed'

@@ -98,3 +98,7 @@ pub(super) const fn queues_fit(target: usize, source: usize, capacity: usize) ->
         None => false,
     }
 }
+
+#[cfg(test)]
+#[path = "merge_boundary_tests.rs"]
+mod merge_boundary_tests;

@@ -10,14 +10,10 @@ use crate::recovery::types::{
 };
 use vb_core::RunId;
 
-pub fn hydrate_run_frame_from_events(
-    events: &[JournalEvent],
-    run_id: RunId,
-) -> RecoveryResult<vb_core::RunFrame> {
-    if events.is_empty() {
-        return Err(RecoveryError::NoRecoveryData { run: run_id });
-    }
+mod ingress;
+pub use ingress::hydrate_run_frame_from_events;
 
+fn hydrate_nonempty(events: &[JournalEvent], run_id: RunId) -> RecoveryResult<vb_core::RunFrame> {
     reject_owned_continuation_events(events)?;
     let seed = crate::recovery::replay::summary::recover_runtime_frame_seed_from_events(events)?;
     ensure_nonzero_step_count(seed.step_count)?;

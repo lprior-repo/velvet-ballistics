@@ -1,5 +1,5 @@
-// What recovery answers for whole, cut and damaged histories, as recorded before its
-// readers became folds. Each history is tried with every cut, and with one row dropped,
+// What recovery answers for whole, cut and damaged histories. Each history is tried
+// with every cut, and with one row dropped,
 // written twice, swapped with the next or changed in one byte, both with the gap in the
 // row numbers that this leaves and numbered again. A damaged history is looked at right
 // behind the damage and at its end. VB_RECORD=<file> writes what the code answers now, and
@@ -7,6 +7,15 @@
 
 use std::fmt::Write as _;
 
+// Review at 3b387ef39 against 63fe0e435, replaying the same 19 old journals:
+// all 8,442 driver answers and the 780 resumable positions agree. Whole recovery
+// materializes 306 source stores and retires three exhausted collect states.
+// 155 damaged summaries now fail edge checks, 195 refusals change reason, and
+// 518 former refusals yield terminal_state only (together and immediate retry).
+// A terminal summary is not validation of every damaged row or authority to run.
+// Fresh histories also change trace/journal limits, including nested checkpoints.
+// Resetting attempts on redrive adds three rows to retried_now and five to
+// retried_later. The new recording covers 8,560 probes of each reader.
 const RECORDED: &str = include_str!("../../tests/fixtures/checkpoint/recorded.txt");
 /// How far behind a damaged row recovery is asked again, and how many bytes of it change.
 #[derive(Clone, Copy)]
@@ -144,6 +153,11 @@ impl Recorder<'_> {
                 .runtime
                 .recover_product_from(RUN, rows.to_vec(), db, policy)
         });
+        if let Ok(product) = &whole
+            && product.summary().terminal.is_some()
+        {
+            assert!(matches!(product, RuntimeRecoveryProduct::CannotResume(_)));
+        }
         let whole = whole.map_err(|error| error.to_string());
         let whole = self.word(whole);
         let inputs: Vec<_> = self
