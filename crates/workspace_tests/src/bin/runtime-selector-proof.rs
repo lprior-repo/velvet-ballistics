@@ -1,6 +1,10 @@
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeSet;
+#[path = "runtime-selector-proof/manifest.rs"]
+mod manifest;
+#[path = "runtime-selector-proof/reviewed.rs"]
+mod reviewed;
+use manifest::check_manifest;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
@@ -80,7 +84,8 @@ fn main() -> Result<(), String> {
                 pending.push(path);
             } else if path.extension().is_some_and(|ext| ext == "rs") {
                 let source = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-                check_source(&source).map_err(|e| format!("{}: {e}", path.display()))?;
+                check_file(path.strip_prefix(root).map_err(|e| e.to_string())?, &source)
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
                 files = files.saturating_add(1);
             }
         }
@@ -90,61 +95,13 @@ fn main() -> Result<(), String> {
     }
     writeln!(
         std::io::stdout().lock(),
-        "{} verifier selectors, {files} Rust files: no normal-build feature edges",
+        "{} verifier selectors, {files} Rust files: no normal-build verifier selector edges",
         SELECTORS.len()
     )
     .map_err(|err| err.to_string())
 }
 
-fn check_manifest(text: &str) -> Result<(), String> {
-    let manifest: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
-    let package = manifest
-        .get("package")
-        .and_then(toml::Value::as_table)
-        .ok_or("missing package")?;
-    if package.get("name").and_then(toml::Value::as_str) != Some("vb_runtime")
-        || ["build", "links", "autolib"]
-            .iter()
-            .any(|k| package.contains_key(*k))
-        || [
-            "lib",
-            "bin",
-            "example",
-            "bench",
-            "test",
-            "build-dependencies",
-            "target",
-        ]
-        .iter()
-        .any(|k| manifest.contains_key(*k))
-    {
-        return Err("runtime build targets or build script changed".into());
-    }
-    let features = manifest
-        .get("features")
-        .and_then(toml::Value::as_table)
-        .ok_or("missing features")?;
-    let expected: BTreeSet<_> = SELECTORS.iter().copied().chain(["default"]).collect();
-    if features.keys().map(String::as_str).collect::<BTreeSet<_>>() != expected
-        || !features
-            .values()
-            .all(|v| v.as_array().is_some_and(Vec::is_empty))
-    {
-        return Err("selector names or dependency edges changed".into());
-    }
-    for section in ["dependencies", "dev-dependencies"] {
-        if let Some(deps) = manifest.get(section).and_then(toml::Value::as_table)
-            && deps
-                .values()
-                .any(|dep| dep.get("optional").and_then(toml::Value::as_bool) == Some(true))
-        {
-            return Err(format!("optional runtime dependency in {section}"));
-        }
-    }
-    Ok(())
-}
-
-fn feature_tokens(mut cursor: Cursor<'_>) -> syn::Result<usize> {
+fn feature_tokens(mut cursor: Cursor<'_>, mut ask: bool) -> syn::Result<usize> {
     let mut count = 0usize;
     let mut stack = Vec::new();
     loop {
@@ -166,7 +123,10 @@ fn feature_tokens(mut cursor: Cursor<'_>) -> syn::Result<usize> {
                     .and_then(|(lit, _)| syn::parse_str::<syn::LitStr>(&lit.to_string()).ok());
                 let allowed = arg.is_some_and(|lit| {
                     let name = lit.value();
-                    if ident == "include" {
+                    if ident == "include" && ask && name == reviewed::ASK_INCLUDE {
+                        ask = false;
+                        true
+                    } else if ident == "include" {
                         name.ends_with(".rs")
                             && Path::new(&name)
                                 .components()
@@ -234,9 +194,15 @@ fn guards(attrs: &[Attribute], inherited: bool) -> (bool, usize) {
     (guarded, used)
 }
 
+#[cfg(test)]
 fn check_source(source: &str) -> Result<(), String> {
+    check_file(Path::new("src/lib.rs"), source)
+}
+
+fn check_file(path: &Path, source: &str) -> Result<(), String> {
+    let ask = reviewed::ask_include(path, source)?;
     let tokens = (|input: ParseStream<'_>| {
-        let count = feature_tokens(input.cursor())?;
+        let count = feature_tokens(input.cursor(), ask)?;
         while !input.is_empty() {
             input.step(|cursor| {
                 cursor
@@ -254,6 +220,7 @@ fn check_source(source: &str) -> Result<(), String> {
     }
     let file = syn::parse_file(source).map_err(|e| e.to_string())?;
     let (guarded, mut proven) = guards(&file.attrs, false);
+    proven = proven.saturating_add(reviewed::sites(path, &file));
     let mut modules = vec![(&file.items, guarded)];
     while let Some((items, parent)) = modules.pop() {
         for item in items {
@@ -268,7 +235,7 @@ fn check_source(source: &str) -> Result<(), String> {
     }
     if proven != tokens {
         return Err(format!(
-            "{tokens} feature uses, only {proven} guarded by a verifier"
+            "{tokens} feature uses, only {proven} verifier-guarded or reviewed test sites"
         ));
     }
     Ok(())
@@ -294,3 +261,11 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "runtime-selector-proof/manifest_tests.rs"]
+mod manifest_tests;
+
+#[cfg(test)]
+#[path = "runtime-selector-proof/source_tests.rs"]
+mod source_tests;
