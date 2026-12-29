@@ -11,30 +11,12 @@ impl Shard {
         state: &RunState,
         gate: BudgetGate,
     ) -> RuntimeResult<Option<FailurePlan>> {
-        let failed = RuntimeJournalEvent::RunFailed {
-            run,
-            attempt: state.run_attempt.get(),
-        };
-        let failed_seq =
-            Self::journal_sequence_after(self.journal_sequence_for(run), before.events)?;
-        let failed_bytes = self.failure_event_bytes(&failed, failed_seq)?;
-        let projected = state
-            .journal_bytes_written
-            .checked_add(before.bytes)
-            .and_then(|bytes| bytes.checked_add(failed_bytes))
-            .ok_or(RuntimeError::EncodeFailed)?;
-        let over_budget = Self::journal_bytes_exceeds_budget(state, projected);
+        let failure = self.project_failure(run, before, state)?;
+        let over_budget = Self::journal_bytes_exceeds_budget(state, failure.projected);
         let mut next = state.clone();
-        next.journal_bytes_written = projected;
-        let checkpoint = self.failed_run_checkpoint(
-            run,
-            retry_step,
-            (
-                failed_seq,
-                projected.saturating_sub(state.journal_bytes_written),
-            ),
-            &mut next,
-        )?;
+        next.journal_bytes_written = failure.projected;
+        let checkpoint =
+            self.failed_run_checkpoint(run, retry_step, failure.position, &mut next)?;
         let batch = failure_batch(
             gate == BudgetGate::Enforced,
             over_budget,
@@ -43,20 +25,7 @@ impl Shard {
         if batch == FailureBatch::OverBudget {
             return Ok(None);
         }
-        let mut tail = vec![failed];
-        let withheld = match checkpoint {
-            Ok((event, bytes)) => {
-                tail.push(event);
-                next.journal_bytes_written = bytes;
-                None
-            }
-            Err(reason) => Some(reason),
-        };
-        Ok(Some(FailurePlan {
-            tail,
-            state: next,
-            withheld,
-        }))
+        Ok(Some(FailurePlan::finish(failure.event, next, checkpoint)))
     }
 
     fn encode_retry_checkpoint(
@@ -101,15 +70,7 @@ impl Shard {
             Ok(authority) => authority,
             Err(reason) => return Ok(Err(reason)),
         };
-        let seq = Self::journal_sequence_after(failed_seq, 1)?;
-        let _after_batch = Self::journal_sequence_after(seq, 1)?;
-        let site = CheckpointSite {
-            run,
-            step,
-            seq,
-            base_bytes: state.journal_bytes_written,
-            batched_bytes,
-        };
+        let site = Self::checkpoint_site(run, step, failed_seq, state, batched_bytes)?;
         Ok(
             RunCheckpointV1::capture(run, digest, attempt, step, failed_seq.get(), state)
                 .map_err(|_| RetryWithheld::StateRejected)
@@ -150,4 +111,114 @@ fn retry_authority(
     Err(withheld)
 }
 
+}
+
+#[path = "crates/vb_runtime/src/shard/run_failure/planning.rs"]
+mod planning {
+impl Shard {
+    pub(super) fn project_failure(
+        &self,
+        run: RunId,
+        before: FailurePrefix,
+        state: &RunState,
+    ) -> RuntimeResult<Projection> {
+        let failed = RuntimeJournalEvent::RunFailed {
+            run,
+            attempt: state.run_attempt.get(),
+        };
+        let failed_seq =
+            Self::journal_sequence_after(self.journal_sequence_for(run), before.events)?;
+        let failed_bytes = self.failure_event_bytes(&failed, failed_seq)?;
+        let projected = state
+            .journal_bytes_written
+            .checked_add(before.bytes)
+            .and_then(|bytes| bytes.checked_add(failed_bytes))
+            .ok_or(RuntimeError::EncodeFailed)?;
+        let batched_bytes = projected.saturating_sub(state.journal_bytes_written);
+        Ok(Projection {
+            event: failed,
+            projected,
+            position: (failed_seq, batched_bytes),
+        })
+    }
+
+    pub(super) fn checkpoint_site(
+        run: RunId,
+        step: StepIdx,
+        failed_seq: EventSeq,
+        state: &RunState,
+        batched_bytes: u64,
+    ) -> RuntimeResult<CheckpointSite> {
+        let seq = Self::journal_sequence_after(failed_seq, 1)?;
+        let _after_batch = Self::journal_sequence_after(seq, 1)?;
+        Ok(CheckpointSite {
+            run,
+            step,
+            seq,
+            base_bytes: state.journal_bytes_written,
+            batched_bytes,
+        })
+    }
+
+    pub(super) fn failure_event_bytes(
+        &self,
+        event: &RuntimeJournalEvent,
+        seq: EventSeq,
+    ) -> RuntimeResult<u64> {
+        crate::journal::charged_batch_bytes(
+            self.journal.as_ref(),
+            core::slice::from_ref(event),
+            seq,
+        )
+    }
+}
+
+impl FailurePlan {
+    pub(super) fn finish(
+        failed: RuntimeJournalEvent,
+        mut next: RunState,
+        checkpoint: Result<(RuntimeJournalEvent, u64), RetryWithheld>,
+    ) -> Self {
+        let mut tail = vec![failed];
+        let withheld = match checkpoint {
+            Ok((event, bytes)) => {
+                tail.push(event);
+                next.journal_bytes_written = bytes;
+                None
+            }
+            Err(reason) => Some(reason),
+        };
+        Self {
+            tail,
+            state: next,
+            withheld,
+        }
+    }
+}
+
+/// A suspended step passes through Running, the only state it can fail from.
+pub(super) fn fail_step(frame: &mut RunFrame, step: StepIdx) -> bool {
+    if matches!(
+        frame.step_state(step),
+        Ok(StepState::Waiting | StepState::Asking)
+    ) && frame.mark_running(step).is_err()
+    {
+        return false;
+    }
+    frame.mark_failed(step).is_ok()
+}
+
+pub(super) fn retry_checkpoint_event(
+    checkpoint: &RunCheckpointV1,
+    site: CheckpointSite,
+) -> Result<RuntimeJournalEvent, RetryWithheld> {
+    let payload = postcard::to_allocvec(checkpoint).map_err(|_| RetryWithheld::Unencodable)?;
+    Ok(RuntimeJournalEvent::RetryCheckpoint {
+        run: site.run,
+        attempt: checkpoint.run_attempt.get(),
+        step: site.step,
+        payload_digest: *blake3::hash(&payload).as_bytes(),
+        payload,
+    })
+}
 }
