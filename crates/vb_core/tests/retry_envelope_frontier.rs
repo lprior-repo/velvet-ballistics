@@ -29,3 +29,11 @@ fn maximum_retries_straddle_independent_event_and_byte_limits() {
         );
     }
 }
+
+#[test]
+fn mixed_counts_charge_only_attempts_above_the_initial_tickets() {
+    let steps = u64::MAX - 2;
+    let exact = retry_envelope::mixed(steps, 2, 4, 1);
+    assert_eq!(exact, Some((u64::MAX, u64::MAX)));
+    assert_eq!(retry_envelope::mixed(steps, 2, 5, 0), None);
+}

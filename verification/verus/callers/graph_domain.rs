@@ -69,11 +69,7 @@ impl WholeWorkflowBudget {
             let max_nesting_depth = compute_structural_depth(nodes, &visited)?;
             let (max_total_slots, max_run_time_seconds) = finalize::limits(contract.max_slots);
 
-            let once = ActionLimits {
-                tickets: max_action_tickets,
-                cost: u64::from(max_action_tickets)
-                    * super::retry_envelope::factor(contract.max_retry_attempts),
-            };
+            let once = initial_action_limits(max_action_tickets, contract)?;
             let actions = super::action_passes::limits(nodes, entry, contract, once);
             let derived = charged_dimensions(max_total_steps, actions, contract)?;
 
