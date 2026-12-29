@@ -147,6 +147,10 @@ pub(crate) mod scenarios {
         include!("runtime_tests/reader_agreement.rs");
         include!("runtime_tests/stored_recovery.rs");
         include!("runtime_tests/checkpoint_restart.rs");
+        mod persisted_gate_restart {
+            use super::*;
+            include!("runtime_tests/persisted_gate_restart.rs");
+        }
         mod run_image_model {
             include!("runtime_tests/run_image_model.rs");
         }
