@@ -107,3 +107,28 @@ fn summary_failure_after_reentry_ignores_prior_successful_join() -> Fallible<()>
     assert_eq!(frame.parallel_in_flight(), 0);
     Ok(())
 }
+
+// Nested groups are rejected at admission. Exercise the defensive frame-level
+// path independently of admission, with no synthetic step-state writes.
+#[test]
+fn nested_failure_after_checkpoint_keeps_only_outer_lanes() -> Fallible<()> {
+    let plan = nested(p(6));
+    let before = ReplayEngine::new(&plan)
+        .replay_frame_up_to(p(2), &mut ValueStore::default())
+        .map_err(|e| format!("before suspension: {e:?}"))?;
+    assert_eq!(before.parallel_in_flight(), 5);
+    let bytes = postcard::to_allocvec(&before.checkpoint_v1())?;
+    let mut restored = RunFrame::from_checkpoint_v1(postcard::from_bytes(&bytes)?)
+        .map_err(|e| format!("restore: {e:?}"))?;
+    let next = crate::replay::suspension::apply(
+        &plan,
+        plan.node(restored.pc()).ok_or("missing action")?,
+        &mut restored,
+        SuspensionKind::ActionPending,
+        crate::replay::ReplaySuspensionOutcome::ActionFailed { handler: p(6) },
+    )
+    .map_err(|e| format!("after restart: {e:?}"))?;
+    assert_eq!(next, p(6));
+    assert_eq!(restored.parallel_in_flight(), 2);
+    Ok(())
+}
