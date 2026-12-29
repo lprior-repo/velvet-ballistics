@@ -98,6 +98,13 @@ fn walk_body<'a>(body: &'a [StepAst], enclosing: &[&'a str]) -> Result<(), Compi
                             check_binding(variable, enclosing)?;
                             let mut nested = enclosing.clone();
                             nested.push(variable.as_str());
+                            if let StepPrimitive::Aggregate {
+                                each: Some(item), ..
+                            } = &step.primitive
+                            {
+                                check_binding(item, &nested)?;
+                                nested.push(item.as_str());
+                            }
                             Op::Push(Frame::Body {
                                 steps: body,
                                 index: 0,
