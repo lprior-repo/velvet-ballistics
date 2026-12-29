@@ -15,6 +15,14 @@ fn action_workflow_without_caller_inputs() -> Result<vb_core::workflow::Compiled
                 input: SlotIdx::ZERO,
             },
             Some(SlotIdx::new(1)),
+            Some(StepIdx::new(2)),
+        ),
+        vb_core::workflow::node(
+            StepIdx::new(2),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::new(1),
+            },
+            None,
             None,
         ),
     ]);
@@ -47,19 +55,21 @@ fn requested_lifetime_submission_reserves_shared_global_quota()
     let workflow = action_workflow_without_caller_inputs()
         .map_err(proptest::test_runner::TestCaseError::fail)?;
     let cost = vb_core::budget::AggregateResourceBudget::from_workflow(&workflow)?.max_cost_units;
+    proptest::prop_assert!(cost > 0);
+    let first = RunId::new(903);
     let journal = Arc::new(VolatileRuntimeJournal::new());
-    let mut runtime = Runtime::new(shard_count, runtime_config(), journal.clone())?;
+    // Observe the transferred charge after SetConst, before Do needs an action contract.
+    let config = ShardConfig {
+        step_budget_per_tick: 1,
+        ..runtime_config()
+    };
+    let mut runtime = Runtime::new(shard_count, config, journal.clone())?;
     runtime.set_resource_quotas(u64::MAX, cost)?;
     let cap = std::num::NonZeroU64::new(1)
         .ok_or_else(|| String::from("positive cap"))
         .map_err(proptest::test_runner::TestCaseError::fail)?;
     runtime
-        .submit_direct_with_lifetime_cap(
-            vb_core::ids::RunId::new(903),
-            workflow.clone(),
-            CapabilitySet::empty(),
-            cap,
-        )
+        .submit_direct_with_lifetime_cap(first, workflow.clone(), CapabilitySet::empty(), cap)
         .map_err(|error| {
             proptest::test_runner::TestCaseError::fail(format!(
                 "first requested lifetime submit: {error:?}"
@@ -85,6 +95,20 @@ fn requested_lifetime_submission_reserves_shared_global_quota()
     );
     proptest::prop_assert_eq!(runtime.global_cost_usage(), cost);
     proptest::prop_assert_eq!(journal.snapshot()?, Vec::new());
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    let submitted: Vec<_> = journal
+        .snapshot()?
+        .into_iter()
+        .filter_map(|event| match event {
+            RuntimeJournalEvent::RunSubmitted { run, .. } => Some(run),
+            _ => None,
+        })
+        .collect();
+    proptest::prop_assert_eq!(submitted, vec![first]);
+    proptest::prop_assert_eq!(runtime.global_cost_usage(), cost);
+    runtime.kill_run(first)?;
+    proptest::prop_assert_eq!(runtime.tick_all(), Ok(true));
+    proptest::prop_assert_eq!(runtime.global_cost_usage(), 0);
     Ok(())
 }
 
