@@ -37,3 +37,14 @@ include!("tests/contracts_and_idempotency.rs");
 include!("tests/idempotency_verification.rs");
 include!("tests/dispatch_and_outcome.rs");
 include!("tests/ticket_and_serialization.rs");
+
+#[test]
+fn reported_payload_length_compares_the_high_word() {
+    use crate::action::action_bounds::reported;
+
+    let short = 2_u32;
+    let long = 0x0001_0002_u32;
+    assert!(reported(long, long));
+    assert!(!reported(short, long));
+    assert!(!reported(long, short));
+}
