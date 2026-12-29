@@ -45,7 +45,25 @@ fn code(source: &str) -> String {
 // Follow aliases, stopping at named primed steps rather than their helpers.
 // An inline Next can have no named leaves. Keep its model in the inventory.
 fn discover(source: &str) -> Actions {
-    let operators = definitions(&code(source));
+    let source = code(source);
+    let mut operators = definitions(&source);
+    if !operators.contains_key("Next") {
+        // A uniformly indented operator block still has relative continuations.
+        let prefix = source.lines().find_map(|line| {
+            let (header, _) = line.split_once("==")?;
+            header
+                .trim_end()
+                .strip_suffix("Next")
+                .filter(|prefix| prefix.trim().is_empty())
+        });
+        if let Some(indent) = prefix {
+            let lines: Vec<_> = source
+                .lines()
+                .map(|line| line.strip_prefix(indent).unwrap_or(line))
+                .collect();
+            operators = definitions(&lines.join("\n"));
+        }
+    }
     leaves("Next", &operators, &mut Inventory::new())
 }
 
@@ -117,6 +135,27 @@ Next == Wrapper \/ Choose
         expected.get("Sample"),
         Some(&Actions::from(["Accept".into(), "Refuse".into()]))
     );
+}
+
+#[test]
+fn nested_choices_require_both_primed_and_unchanged_leaves() {
+    let source = r#"---- MODULE Nested ----
+VARIABLE x
+  Advance == x' = TRUE
+  Wait == UNCHANGED x
+  Dormant == x' = FALSE
+  Choose == /\ x \in BOOLEAN
+            /\ (\/ (~x /\ Advance)
+                \/ (x /\ Wait))
+  Next == Choose
+===="#;
+    let actions = discover(source);
+    assert_eq!(actions, Actions::from(["Advance".into(), "Wait".into()]));
+    let expected = Inventory::from([("Nested".into(), actions)]);
+    for (kept, omitted) in [("Advance", "Nested.Wait"), ("Wait", "Nested.Advance")] {
+        let proposal = Inventory::from([("Nested".into(), Actions::from([kept.into()]))]);
+        assert_eq!(missing(&expected, &proposal), [omitted]);
+    }
 }
 
 #[test]
