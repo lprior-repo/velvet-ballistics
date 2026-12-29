@@ -7,52 +7,26 @@ use crate::slot_extra::DecodedSlotWrittenExtra;
 use super::super::accumulator::FrameSeedAccumulator;
 use super::max_slot;
 
-#[derive(Debug, Clone, Copy)]
-struct RecoveredSlotTaint {
-    taint: Taint,
-    unsupported: bool,
-}
+mod metadata;
 
 fn recovered_slot_taint(
     slot: SlotIdx,
     value: SlotValue,
     extra: &Option<Vec<u8>>,
-) -> RecoveryResult<RecoveredSlotTaint> {
-    match extra {
-        Some(bytes) => decoded_slot_taint(slot, value, bytes),
-        None => Ok(legacy_recovered_slot_taint(value)),
-    }
-}
-
-fn decoded_slot_taint(
-    slot: SlotIdx,
-    value: SlotValue,
-    bytes: &[u8],
-) -> RecoveryResult<RecoveredSlotTaint> {
-    match crate::slot_extra::decode_slot_written_extra(bytes) {
-        Ok(DecodedSlotWrittenExtra::Envelope(envelope)) => Ok(RecoveredSlotTaint {
-            taint: envelope.taint,
-            unsupported: false,
-        }),
-        Ok(DecodedSlotWrittenExtra::LegacyFrameExtra(_)) => {
-            Ok(legacy_frame_extra_recovered_slot_taint(value))
+) -> RecoveryResult<(Taint, bool)> {
+    let classified = match extra
+        .as_deref()
+        .map(crate::slot_extra::decode_slot_written_extra)
+    {
+        None => metadata::Extra::Absent,
+        Some(Ok(DecodedSlotWrittenExtra::Envelope(envelope))) => {
+            metadata::Extra::Envelope(envelope.taint)
         }
-        Err(_) => Err(RecoveryError::CorruptSlotTaint { slot }),
-    }
-}
-
-fn legacy_recovered_slot_taint(value: SlotValue) -> RecoveredSlotTaint {
-    RecoveredSlotTaint {
-        taint: legacy_slot_taint(value),
-        unsupported: false,
-    }
-}
-
-fn legacy_frame_extra_recovered_slot_taint(value: SlotValue) -> RecoveredSlotTaint {
-    RecoveredSlotTaint {
-        taint: legacy_slot_taint(value),
-        unsupported: true,
-    }
+        Some(Ok(DecodedSlotWrittenExtra::LegacyFrameExtra(_))) => metadata::Extra::LegacyFrame,
+        Some(Err(_)) => metadata::Extra::Corrupt,
+    };
+    metadata::resolve(classified, legacy_slot_taint(value))
+        .ok_or(RecoveryError::CorruptSlotTaint { slot })
 }
 
 pub(crate) fn legacy_slot_taint(_value: SlotValue) -> Taint {
@@ -72,16 +46,17 @@ pub(in crate::recovery::replay::summary) fn record_slot_write(
         .map(|bytes| crate::recovery::hydrate_support::decode_postcard_exact::<SlotValue>(bytes))
     {
         Some(Ok(slot_value)) => {
-            let recovered_taint = recovered_slot_taint(slot, slot_value, extra)?;
+            let (taint, unsupported) = recovered_slot_taint(slot, slot_value, extra)?;
             accumulator.capture_slot(
                 at,
                 RecoveredSlotEntry {
                     slot,
                     value: slot_value,
-                    taint: recovered_taint.taint,
+                    taint,
                 },
             );
-            accumulator.event_slot_taint_unsupported |= recovered_taint.unsupported;
+            accumulator.event_slot_taint_unsupported =
+                metadata::after_write(accumulator.event_slot_taint_unsupported, unsupported);
             Ok(accumulator)
         }
         Some(Err(_)) | None => {
@@ -90,3 +65,6 @@ pub(in crate::recovery::replay::summary) fn record_slot_write(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
