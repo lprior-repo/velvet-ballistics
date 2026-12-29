@@ -89,31 +89,31 @@ fn wait_receipt_and_success_cut_obey_attempt_policy() -> TestResult {
         } else {
             ReplayNeed::Required
         };
-        assert_eq!(replay_need(&rows, &plan, &[])?, ReplayNeed::None);
+        check_assert_eq!(replay_need(&rows, &plan, &[])?, ReplayNeed::None);
         rows.push(E::StepSucceeded {
             run,
             seq: seq(3),
             step: plan.entry(),
             output: SlotIdx::ZERO,
         });
-        assert!(!has_replayable_wait(&rows, &plan));
-        assert_eq!(replay_need(&rows, &plan, &[])?, need);
+        check_condition!(!has_replayable_wait(&rows, &plan));
+        check_assert_eq!(replay_need(&rows, &plan, &[])?, need);
         rows.push(E::StepStarted {
             run,
             seq: seq(4),
             step: StepIdx::new(1),
             attempt: 1,
         });
-        assert!(has_replayable_wait(&rows, &plan));
-        assert_eq!(replay_need(&rows, &plan, &[])?, need);
+        check_condition!(has_replayable_wait(&rows, &plan));
+        check_assert_eq!(replay_need(&rows, &plan, &[])?, need);
         rows.push(E::RunCancelled {
             run,
             seq: seq(5),
             attempt: 1,
             reason: None,
         });
-        assert!(!has_replayable_wait(&rows, &plan));
-        assert_eq!(replay_need(&rows, &plan, &[])?, ReplayNeed::None);
+        check_condition!(!has_replayable_wait(&rows, &plan));
+        check_assert_eq!(replay_need(&rows, &plan, &[])?, ReplayNeed::None);
         rows.pop();
         rows.pop();
         rows.push(E::StepStarted {
@@ -124,9 +124,9 @@ fn wait_receipt_and_success_cut_obey_attempt_policy() -> TestResult {
         });
         let later = replay_need(&rows, &plan, &[]);
         if timed {
-            assert_eq!(later?, ReplayNeed::None);
+            check_assert_eq!(later?, ReplayNeed::None);
         } else {
-            assert!(
+            check_condition!(
                 matches!(later, Err(RecoveryError::ReplayDivergence { detail, .. }) if detail == "unproven bound run attempt")
             );
         }
