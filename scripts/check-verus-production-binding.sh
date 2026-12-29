@@ -526,7 +526,7 @@ verify_kernel resume_helpers_kernels vb_runtime/src/shard/lifecycle/chunk_001/re
     has_live_suspension validate_run_exists
 verify_kernel recovery_store vb_runtime/src/shard/lifecycle/recovery_store.rs \
     vb_runtime/src/shard/lifecycle/recovery_store_kernel.rs \
-    decide
+    recovery_store_kernel::decide no_checkpoint_stays_absent retry_rejects_checkpoint non_retry_checkpoint_restores
 # Every other Rust file here is a claim about production that nothing checks.
 listing=$(cd "$REPO_ROOT" && find verification/verus -type f -name '*.rs' | LC_ALL=C sort)
 unbound=()
