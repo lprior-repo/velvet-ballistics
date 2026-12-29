@@ -25,7 +25,7 @@ fn snapshot_slots_and_tail_steps_bound_independent_axes() -> crate::test_asserti
             &[(SlotIdx::new(slot), SlotValue::I64(42), Taint::Clean)],
         )?;
         let slots = decode_snapshot_slots(&snapshot.slots, &snapshot.taint, run, snapshot.seq)?;
-        assert_eq!(
+        check_assert_eq!(
             derive_dimensions_from_snapshot_and_tail(&snapshot, &tail, run, &slots),
             expected
         );

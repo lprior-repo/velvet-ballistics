@@ -117,41 +117,46 @@ fn captured(seq: u64, slot: SlotIdx, value: i64, taint: Taint) -> TestResult<Jou
 }
 
 fn after_wait_and_ask(first: u64) -> TestResult<[JournalEvent; 13]> {
-    let seq = |offset| EventSeq::new(first + offset);
+    let number = |offset| {
+        first
+            .checked_add(offset)
+            .ok_or("suspension sequence overflow")
+    };
+    let seq = |offset| number(offset).map(EventSeq::new);
     Ok([
-        started_event(RUN, seq(0), WAIT),
+        started_event(RUN, seq(0)?, WAIT),
         JournalEvent::WaitScheduledEvent {
             run: RUN,
-            seq: seq(1),
+            seq: seq(1)?,
             step: WAIT,
             attempt: 1,
         },
         JournalEvent::WaitResolvedEvent {
             run: RUN,
-            seq: seq(2),
+            seq: seq(2)?,
             step: WAIT,
             attempt: 1,
         },
-        started_event(RUN, seq(3), ASK),
+        started_event(RUN, seq(3)?, ASK),
         JournalEvent::AskScheduledEvent {
             run: RUN,
-            seq: seq(4),
+            seq: seq(4)?,
             step: ASK,
             attempt: 1,
         },
-        captured(first + 5, ANSWER, 97, Taint::Secret)?,
+        captured(number(5)?, ANSWER, 97, Taint::Secret)?,
         JournalEvent::AskAnsweredEvent {
             run: RUN,
-            seq: seq(6),
+            seq: seq(6)?,
             step: ASK,
             attempt: 1,
         },
-        succeeded_event(RUN, seq(7), ASK, ANSWER),
-        started_event(RUN, seq(8), RESUME),
-        succeeded_event(RUN, seq(9), RESUME, SlotIdx::new(3)),
-        started_event(RUN, seq(10), OVERWRITE),
-        captured(first + 11, ANSWER, 42, Taint::Clean)?,
-        succeeded_event(RUN, seq(12), OVERWRITE, ANSWER),
+        succeeded_event(RUN, seq(7)?, ASK, ANSWER),
+        started_event(RUN, seq(8)?, RESUME),
+        succeeded_event(RUN, seq(9)?, RESUME, SlotIdx::new(3)),
+        started_event(RUN, seq(10)?, OVERWRITE),
+        captured(number(11)?, ANSWER, 42, Taint::Clean)?,
+        succeeded_event(RUN, seq(12)?, OVERWRITE, ANSWER),
     ])
 }
 
