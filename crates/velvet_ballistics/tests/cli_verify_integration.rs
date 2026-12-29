@@ -128,7 +128,8 @@ fn bdd_full_yaml_report_has_artifact_and_durability_evidence() -> Result {
         check_assert_eq!(artifact.get(field).and_then(Value::as_str), Some(digest));
     }
     check_assert_eq!(artifact.get("node_count"), Some(&json!(2)));
-    check_assert_eq!(doc.pointer("/replay/replay_safe"), Some(&json!(true)));
+    check_assert_eq!(doc.pointer("/replay/replay_safe"), Some(&json!(false)));
+    check_assert_eq!(doc.pointer("/replay/status"), Some(&json!("not_performed")));
     check_assert_eq!(doc.pointer("/durability/profile"), Some(&json!("none")));
     check_assert_eq!(
         doc.pointer("/durability/journal_written"),
@@ -196,6 +197,20 @@ fn integration_verify_all_profiles_complete_without_panic() -> Result {
 fn check_replay(profile: &str, expected: &[&str]) -> Result {
     let doc = report(profile)?;
     let sequence = json!(expected);
+    check_assert_eq!(doc.get("checks"), Some(&sequence));
+    check_assert_eq!(doc.pointer("/replay/replay_safe"), Some(&json!(false)));
+    check_assert_eq!(doc.pointer("/replay/status"), Some(&json!("not_performed")));
+    let output = verify(&fixture(MINIMAL), profile, &["--emit", "text"], 0)?;
+    let text = std::str::from_utf8(&output.stdout)?;
+    check_condition!(
+        text.lines()
+            .any(|line| line == format!("profile: {profile}"))
+    );
+    check_condition!(
+        text.lines()
+            .any(|line| line == format!("passed: {}", expected.join(",")))
+    );
+    check_condition!(text.lines().any(|line| line == "replay: not_performed"));
     check_assert_eq!(doc.pointer("/replay/gates_passed"), Some(&sequence));
     check_assert_eq!(doc.pointer("/replay/gate_sequence"), Some(&sequence));
     Ok(())

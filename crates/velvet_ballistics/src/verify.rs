@@ -50,7 +50,12 @@ pub(crate) fn cmd_verify(
     match run_verification(text, &bytes, profile, &mut diagnostics) {
         Ok(result) => {
             if output == OutputFormat::Text {
+                outln!("profile: {}", profile.as_str());
                 outln!("passed: {}", result.checks.join(","));
+                outln!("replay: {}", replay_status(result.replay));
+                for warning in &result.warnings {
+                    outln!("warning: {warning}");
+                }
                 outln!("verified");
             } else {
                 emit_json_or_return!(&verify_success_report(&result, profile), output);
@@ -86,6 +91,12 @@ pub(crate) fn cmd_verify(
     }
 }
 
+const fn replay_status(replay: ReplayVerification) -> &'static str {
+    match replay {
+        ReplayVerification::NotPerformed => "not_performed",
+    }
+}
+
 pub(crate) fn verify_success_report(
     result: &VerifyOk,
     profile: VerifyProfile,
@@ -108,9 +119,7 @@ pub(crate) fn verify_success_report(
             "gates_passed": &result.checks,
             "gate_sequence": &result.checks,
             "replay_safe": false,
-            "status": match result.replay {
-                ReplayVerification::NotPerformed => "not_performed",
-            }
+            "status": replay_status(result.replay)
         },
         "durability": {
             "profile": "none",
