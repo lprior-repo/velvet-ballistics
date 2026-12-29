@@ -90,6 +90,7 @@ pub(crate) mod tests {
     include!("lifecycle_tests/secret_recovery_tests.rs");
     include!("lifecycle_tests/lifetime_clock_regressions.rs");
     include!("lifecycle_tests/fix_e_terminal_commit.rs");
+    include!("lifecycle_tests/failed_step_metrics.rs");
     include!("lifecycle_tests/legacy_completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/completion_budget_ticket_tests.rs");
     include!("lifecycle_tests/issued_action_tests.rs");
