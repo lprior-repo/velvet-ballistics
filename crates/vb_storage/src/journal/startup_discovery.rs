@@ -81,7 +81,10 @@ impl FjallJournal {
             encoded_bytes: max_encoded_bytes_per_run.get(),
         };
         let mut scan = RunScan::new(self).map_err(StartupDiscoveryError::Storage)?;
-        while let Some(rows) = scan.next_run().map_err(StartupDiscoveryError::Storage)? {
+        while let Some(rows) = scan
+            .next_run(limit)
+            .map_err(StartupDiscoveryError::Storage)?
+        {
             visit(rows.describe(limit)).map_err(StartupDiscoveryError::Visitor)?;
         }
         Ok(())
@@ -119,7 +122,7 @@ impl<'j> RunScan<'j> {
         })
     }
 
-    fn next_run(&mut self) -> Result<Option<RunRows>, JournalError> {
+    fn next_run(&mut self, limit: RunLimit) -> Result<Option<RunRows>, JournalError> {
         let header = self.next_header.as_ref().map(|row| row.run);
         let Some(run) = lowest_run(header, self.next_history) else {
             return Ok(None);
@@ -130,38 +133,62 @@ impl<'j> RunScan<'j> {
             self.next_header = next_header(&mut self.headers)?;
         }
         if self.next_history == Some(run) {
-            self.read_history(run, &mut rows)?;
+            self.read_history(run, &mut rows, limit)?;
             self.next_history = self.history_behind(run)?;
         }
         Ok(Some(rows))
     }
 
-    fn read_history(&self, run: RunId, rows: &mut RunRows) -> Result<(), JournalError> {
-        if self.is_over(run)? {
+    fn read_history(
+        &self,
+        run: RunId,
+        rows: &mut RunRows,
+        limit: RunLimit,
+    ) -> Result<(), JournalError> {
+        let ending = self.ending(run)?;
+        if ending == Ending::Over {
             rows.over = true;
             rows.admission = self.first_admission(run)?;
             return Ok(());
         }
         for item in self.view.prefix(self.events, run_prefix_key(run)?) {
             rows.absorb(event_row(item)?);
+            // A stale tail must not introduce an unbounded fallback scan. Stop at
+            // the first witness that this retry cannot fit the startup budget.
+            if ending == Ending::Stale && !rows.fits(limit) {
+                rows.over = false;
+                break;
+            }
         }
         Ok(())
     }
 
-    /// Whether the newest row that says so ends the run. A row that does not decode says
-    /// nothing, and the whole history is read then.
-    fn is_over(&self, run: RunId) -> Result<bool, JournalError> {
+    /// Inspect the same two-row suffix used for a terminal plus retry checkpoint.
+    /// A terminal cannot end a newer attempt immediately preceding it.
+    fn ending(&self, run: RunId) -> Result<Ending, JournalError> {
         let newest = self.view.prefix(self.events, run_prefix_key(run)?).rev();
+        let mut terminal = None;
         for item in newest.take(ENDING_DEPTH) {
-            match event_row(item)?.meaning {
-                Ok(RowMeaning::Event {
-                    over: Some(over), ..
-                }) => return Ok(over),
-                Ok(_) => {}
-                Err(_) => return Ok(false),
+            let Ok(RowMeaning::Event { over, attempt, .. }) = event_row(item)?.meaning else {
+                break;
+            };
+            if let Some(ended) = terminal {
+                if attempt > ended && over == Some(false) {
+                    return Ok(Ending::Stale);
+                }
+                break;
+            }
+            match over {
+                Some(true) => terminal = Some(attempt),
+                Some(false) => break,
+                None => continue,
             }
         }
-        Ok(false)
+        Ok(if terminal.is_some() {
+            Ending::Over
+        } else {
+            Ending::Open
+        })
     }
 
     fn first_admission(&self, run: RunId) -> Result<Option<StartupAdmission>, JournalError> {
@@ -194,6 +221,13 @@ struct RunLimit {
     encoded_bytes: usize,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Ending {
+    Open,
+    Over,
+    Stale,
+}
+
 /// One run's rows across both keyspaces: counts and the newest event's meaning.
 #[derive(Debug)]
 struct RunRows {
@@ -202,6 +236,7 @@ struct RunRows {
     encoded_bytes: usize,
     admission: Option<StartupAdmission>,
     over: bool,
+    newest_attempt: u16,
     damage: Option<JournalError>,
 }
 
@@ -213,6 +248,7 @@ impl RunRows {
             encoded_bytes: 0,
             admission: None,
             over: false,
+            newest_attempt: 1,
             damage: None,
         }
     }
@@ -222,10 +258,16 @@ impl RunRows {
         self.encoded_bytes = self.encoded_bytes.saturating_add(row.encoded_bytes);
         match row.meaning {
             Ok(RowMeaning::Header) => {}
-            Ok(RowMeaning::Event { admission, over }) => {
+            Ok(RowMeaning::Event {
+                admission,
+                over,
+                attempt,
+            }) => {
                 self.admission = admission.or(self.admission);
-                // Rows of one run arrive in sequence order, so the last event is the newest.
-                self.over = over.unwrap_or(self.over);
+                self.newest_attempt = self.newest_attempt.max(attempt);
+                if over != Some(true) || attempt == self.newest_attempt {
+                    self.over = over.unwrap_or(self.over);
+                }
             }
             Err(error) => {
                 self.damage.get_or_insert(error);
@@ -233,11 +275,15 @@ impl RunRows {
         }
     }
 
+    fn fits(&self, limit: RunLimit) -> bool {
+        self.rows <= limit.rows && self.encoded_bytes <= limit.encoded_bytes
+    }
+
     fn describe(self, limit: RunLimit) -> StartupRun {
         let verdict = judge(
             self.damage.is_some(),
             self.over,
-            self.rows <= limit.rows && self.encoded_bytes <= limit.encoded_bytes,
+            self.fits(limit),
             self.admission.is_some(),
         );
         let state = match (verdict, self.damage) {
@@ -273,6 +319,7 @@ enum RowMeaning {
         admission: Option<StartupAdmission>,
         /// Whether the run is over after this event; nothing when it does not say.
         over: Option<bool>,
+        attempt: u16,
     },
 }
 
@@ -326,6 +373,7 @@ fn decode_event_of(run: RunId, seq: EventSeq, value: &[u8]) -> Result<RowMeaning
     Ok(RowMeaning::Event {
         admission: admission_of(&event),
         over: terminal_update(&event),
+        attempt: crate::recovery::run_attempt(std::slice::from_ref(&event)),
     })
 }
 

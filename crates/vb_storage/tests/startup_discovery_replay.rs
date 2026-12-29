@@ -225,3 +225,6 @@ fn startup_discovery_matches_every_tlc_row() -> TestResult {
 
 #[path = "startup_discovery_replay/expiration.rs"]
 mod expiration;
+
+#[path = "startup_discovery_replay/attempt.rs"]
+mod attempt;

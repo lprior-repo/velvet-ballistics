@@ -235,7 +235,10 @@ fn header_and_event_scans_share_one_snapshot_acquisition() -> TestResult {
     batch.append_event(&accepted(4))?;
     batch.strict().commit()?;
     let mut seen = Vec::new();
-    while let Some(rows) = scan.next_run()? {
+    while let Some(rows) = scan.next_run(RunLimit {
+        rows: 4,
+        encoded_bytes: 4096,
+    })? {
         seen.push(rows.run.get());
     }
     check_assert_eq!(seen, [1, 2]);
