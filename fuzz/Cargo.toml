@@ -857,3 +857,10 @@ path = "fuzz_targets/checkpoint_replay.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "ipc_query"
+path = "fuzz_targets/ipc_query.rs"
+test = false
+doc = false
+bench = false
