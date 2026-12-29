@@ -6,6 +6,10 @@ use crate::recovery::RecoveryResult;
 use crate::recovery::types::RecoveryError;
 #[path = "events/admission.rs"]
 mod admission;
+#[path = "events/prefix_barrier.rs"]
+mod prefix_barrier;
+#[path = "events/row_sequence.rs"]
+mod row_sequence;
 
 impl Driver<'_> {
     pub(super) fn apply_bound_event(&mut self, event: &E) -> RecoveryResult<()> {
@@ -35,7 +39,7 @@ impl Driver<'_> {
     }
 
     fn close_admission_prefix(&mut self, event: &E) {
-        if !matches!(
+        let header = matches!(
             event,
             E::RunAccepted { .. }
                 | E::RunAdmission { .. }
@@ -43,23 +47,20 @@ impl Driver<'_> {
                 | E::CompatibilityDecisionEvent { .. }
                 | E::TenantAdmissionEvent { .. }
                 | E::RunBudgetOriginEvent { .. }
-        ) {
-            self.admission_prefix_closed = true;
-        }
+        );
+        self.admission_prefix_closed =
+            prefix_barrier::after_row(self.admission_prefix_closed, header);
     }
 
     pub(in crate::recovery::complete_scalar) fn validate_sequence(
         &mut self,
         event: &E,
     ) -> RecoveryResult<()> {
-        if event.run_id() != self.run_id
-            || self
-                .previous_seq
-                .is_some_and(|seq| seq.checked_add(1) != Some(event.seq().get()))
-        {
+        let seq = event.seq().get();
+        if !row_sequence::follows(event.run_id() == self.run_id, self.previous_seq, seq) {
             return Err(invalid(self.frame.pc(), "incomplete bound event sequence"));
         }
-        self.previous_seq = Some(event.seq().get());
+        self.previous_seq = Some(seq);
         Ok(())
     }
 
