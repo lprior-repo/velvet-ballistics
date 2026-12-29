@@ -1,12 +1,12 @@
 //! VB-026: the live product and the complete journal must agree on retry authority.
 use super::*;
+use crate::test_assertions::TestResult as ResultOf;
 use vb_runtime::recovery::RuntimeRecoveryProduct as Product;
 use vb_storage::JournalEvent as E;
 use vb_storage::recovery::{
     ActionReplayTracker, load_run_plan, recover_run_for_plan,
     replay::summary::apply::summarize_with_workflow, replay_events_for_plan,
 };
-type ResultOf<T = ()> = Result<T, Box<dyn std::error::Error>>;
 const RUN: RunId = RunId::new(92004);
 fn open(j: &Arc<FjallJournal>) -> ResultOf<Runtime> {
     Ok(Runtime::new(
@@ -40,8 +40,8 @@ fn issue(j: &Arc<FjallJournal>) -> ResultOf<(Runtime, ActionTicket)> {
     live.fail_action(first, ActionFailureCode::Timeout.into())?;
     live.tick_all()?;
     let second = pending_ticket(&live, RUN)?;
-    assert_eq!((first.attempt, second.attempt), (1, 2));
-    assert_eq!(first.idempotency_key, second.idempotency_key);
+    check_assert_eq!((first.attempt, second.attempt), (1, 2));
+    check_assert_eq!(first.idempotency_key, second.idempotency_key);
     Ok((live, second))
 }
 #[test]
@@ -51,21 +51,21 @@ fn finished_history_agrees_with_full_replay() -> ResultOf {
     let (mut live, ticket) = issue(&j)?;
     live.complete_action_with_output(ticket, action_output(SlotValue::I64(42))?)?;
     live.tick_all()?;
-    assert_eq!(live.counters_snapshot().runs_completed, 1);
+    check_assert_eq!(live.counters_snapshot().runs_completed, 1);
     drop(live);
     drop(j);
     let j = Arc::new(FjallJournal::open(dir.path(), None)?);
     let events = j.events_for_run_full(RUN)?;
-    assert!(matches!(events.last(), Some(E::RunFinished { .. })));
-    assert!(matches!(
+    check_condition!(matches!(events.last(), Some(E::RunFinished { .. })));
+    check_condition!(matches!(
         open(&j)?.recover_product(RUN)?,
         Product::CannotResume(result) if result.reason() == "terminal_state"
     ));
     let (plan, _) = load_run_plan(&j, RUN)?;
     summarize_with_workflow(&events, &plan)?;
     let mut tracker = ActionReplayTracker::new();
-    assert_eq!(recover_run_for_plan(&j, RUN, &mut tracker)?, events);
-    assert!(tracker.has_completed(ticket.action, ticket.step));
+    check_assert_eq!(recover_run_for_plan(&j, RUN, &mut tracker)?, events);
+    check_condition!(tracker.has_completed(ticket.action, ticket.step));
     Ok(())
 }
 #[test]
@@ -77,7 +77,7 @@ fn only_ordered_restart_authorizes_next_attempt() -> ResultOf {
     let mut reader = open(&j)?;
     reader.recover_and_resume(RUN)?;
     reader.tick_all()?;
-    assert_eq!(pending_ticket(&reader, RUN)?, ticket);
+    check_assert_eq!(pending_ticket(&reader, RUN)?, ticket);
     let events = j.events_for_run_full(RUN)?;
     let (plan, abi) = load_run_plan(&j, RUN)?;
     let [
@@ -91,7 +91,7 @@ fn only_ordered_restart_authorizes_next_attempt() -> ResultOf {
     else {
         return Err(format!("unexpected retry tail {events:?}").into());
     };
-    assert_eq!(*issued, ticket);
+    check_assert_eq!(*issued, ticket);
     let mut swapped = prefix.to_vec();
     let mut early = start.clone();
     let mut late = fail.clone();
@@ -122,19 +122,19 @@ fn only_ordered_restart_authorizes_next_attempt() -> ResultOf {
     }
     wrong_epoch.extend([fail.clone(), restart, schedule.clone()]);
     for bad in [swapped, missing, stale, wrong_epoch] {
-        assert!(summarize_with_workflow(&bad, &plan).is_err());
-        assert!(
+        check_condition!(summarize_with_workflow(&bad, &plan).is_err());
+        check_condition!(
             replay_events_for_plan(&bad, &mut ActionReplayTracker::new(), &plan, &abi).is_err()
         );
         check_durable_tail(bad.get(prefix.len()..).ok_or("bad tail")?, false)?;
     }
     check_durable_tail(events.get(prefix.len()..).ok_or("good tail")?, true)?;
     let delayed = delayed_plan(&plan)?;
-    assert!(summarize_with_workflow(&events, &delayed).is_err());
-    assert!(
+    check_condition!(summarize_with_workflow(&events, &delayed).is_err());
+    check_condition!(
         replay_events_for_plan(&events, &mut ActionReplayTracker::new(), &delayed, &abi).is_err()
     );
-    assert_eq!(
+    check_assert_eq!(
         recover_run_for_plan(&j, RUN, &mut ActionReplayTracker::new())?,
         events
     );
@@ -153,11 +153,11 @@ fn check_durable_tail(tail: &[E], healthy: bool) -> ResultOf {
     let runtime = open(&journal)?;
     let result = runtime.recover_product(RUN);
     if healthy {
-        assert!(result?.is_resumable());
+        check_condition!(result?.is_resumable());
     } else {
-        assert!(result.is_err(), "accepted {tail:?}");
+        check_condition!(result.is_err(), "accepted {tail:?}");
     }
-    assert_eq!(journal.events_for_run_full(RUN)?, before);
+    check_assert_eq!(journal.events_for_run_full(RUN)?, before);
     Ok(())
 }
 
@@ -194,20 +194,20 @@ fn terminal_timer_retry_retains_explicit_authority() -> ResultOf {
     );
     live.tick_all()?;
     let next = pending_ticket(&live, RUN)?;
-    assert_eq!(next.attempt, 2);
+    check_assert_eq!(next.attempt, 2);
     live.complete_action_with_output(next, action_output(SlotValue::I64(42))?)?;
     live.tick_all()?;
-    assert_eq!(live.counters_snapshot().runs_completed, 1);
+    check_assert_eq!(live.counters_snapshot().runs_completed, 1);
     drop(live);
     let events = j.events_for_run_full(RUN)?;
-    assert!(
+    check_condition!(
         events
             .iter()
             .any(|e| matches!(e, E::RetryTimerScheduled { .. }))
     );
     let (plan, _) = load_run_plan(&j, RUN)?;
     summarize_with_workflow(&events, &plan)?;
-    assert!(
+    check_condition!(
         matches!(open(&j)?.recover_product(RUN)?,Product::CannotResume(result) if result.reason()=="terminal_state")
     );
     Ok(())
