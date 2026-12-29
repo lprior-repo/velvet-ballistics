@@ -24,17 +24,8 @@ impl ShardCommandQueue {
         let mut indexes = self.lock_indexes();
         let quota = pending_quota(submit_run, &indexes.submissions, quota_candidate);
         let update = indexes.plan(run, limit, submit_depth, submit_run)?;
-        reserve_queued_quota(quota, quota_ledger)?;
-        self.push_reserved(
-            PendingQueuePush {
-                command: cmd,
-                ticket,
-                quota,
-                ledger: quota_ledger,
-            },
-            &mut indexes,
-            update,
-        )
+        let push = PendingQueuePush::reserve(cmd, ticket, quota, quota_ledger)?;
+        self.push_reserved(push, &mut indexes, update)
     }
 
     fn push_reserved(
@@ -134,6 +125,23 @@ struct PendingQueuePush<'a> {
     command: ShardCommand,
     quota: Option<PendingQuotaReservation>,
     ledger: Option<&'a crate::quota::SharedQuotaLedger>,
+}
+
+impl<'a> PendingQueuePush<'a> {
+    fn reserve(
+        command: ShardCommand,
+        ticket: Option<u64>,
+        quota: Option<PendingQuotaReservation>,
+        ledger: Option<&'a crate::quota::SharedQuotaLedger>,
+    ) -> RuntimeResult<Self> {
+        reserve_queued_quota(quota, ledger)?;
+        Ok(Self {
+            command,
+            ticket,
+            quota,
+            ledger,
+        })
+    }
 }
 
 struct PendingIndexUpdate {
