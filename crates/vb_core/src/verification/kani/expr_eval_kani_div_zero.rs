@@ -62,8 +62,5 @@ fn kani_div_i64_min_neg_one() {
     let result = eval_expr_operator(ExprOp::Div, &mut stack, &mut store);
 
     assert!(result.is_err());
-    assert!(matches!(
-        result,
-        Err(EngineError::InvalidCompiledWorkflow { .. })
-    ));
+    assert!(matches!(result, Err(EngineError::IntegerOverflow)));
 }
