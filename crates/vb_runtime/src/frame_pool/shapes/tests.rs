@@ -98,3 +98,52 @@ fn a_released_frame_is_kept_only_within_both_bounds() {
         assert_eq!(on_release(idle, 4, pooled, frame, limit), expected);
     }
 }
+
+#[test]
+fn oversized_shard_spills_after_exact_pool_boundary() -> CoreResult<()> {
+    let mut pools = FramePools::default();
+    let shape = (1, 0);
+    let held = (0..4_096)
+        .map(|run| pools.take(RunId::new(run), StepIdx::ZERO, shape, 4_097))
+        .collect::<CoreResult<Vec<_>>>()?;
+    let pool = pools.get(&shape).map(|p| (p.capacity(), p.available()));
+    assert_eq!(pool, Some((4_096, 0)));
+    let extra = pools.take(RunId::new(4_096), StepIdx::ZERO, shape, 4_097)?;
+    assert_eq!(extra.run_id(), RunId::new(4_096));
+    assert_eq!(pools.get(&shape).map(|p| p.available()), Some(0));
+    for frame in held.into_iter().chain([extra]) {
+        pools.release(frame);
+    }
+    let pool = pools.get(&shape).map(|p| (p.available(), p.idle()));
+    assert_eq!(pool, Some((4_096, MAX_IDLE_FRAMES)));
+    Ok(())
+}
+
+#[test]
+fn fresh_and_idle_refusals_preserve_permits() -> CoreResult<()> {
+    use vb_core::CoreError;
+    let mut pool = super::FramePool::new(1, 0, 1)?;
+    let run = RunId::new(1);
+    let step = StepIdx::new(1);
+    for idle in [0, 1] {
+        assert_eq!(
+            pool.take(run, step).err(),
+            Some(CoreError::InvalidProgramCounter { step })
+        );
+        assert_eq!((pool.available(), pool.idle()), (1, idle));
+        let frame = pool.take(run, StepIdx::ZERO)?;
+        assert_eq!(
+            pool.take(run, StepIdx::ZERO).err(),
+            Some(CoreError::AllocationFailed)
+        );
+        assert_eq!((pool.available(), pool.idle()), (0, 0));
+        pool.release(frame);
+    }
+    Ok(())
+}
+
+#[test]
+fn idle_storage_reservation_failure_is_not_a_shape_error() {
+    let failure = crate::frame_pool::idle_storage(usize::MAX).err();
+    assert_eq!(failure, Some(vb_core::CoreError::AllocationFailed));
+}

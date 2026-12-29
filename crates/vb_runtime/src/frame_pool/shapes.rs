@@ -5,7 +5,8 @@ use vb_core::errors::CoreResult;
 use vb_core::frame::RunFrame;
 use vb_core::ids::{RunId, StepIdx};
 
-use super::{FramePool, Keep, MAX_IDLE_FRAMES, MAX_POOL_CAPACITY, frame_bytes, on_release};
+use super::admission::shard_capacity;
+use super::{FramePool, Keep, MAX_IDLE_FRAMES, frame_bytes, on_release};
 
 type Shape = (u16, u16);
 
@@ -39,7 +40,7 @@ impl FramePools {
     fn pool(&mut self, shape: Shape, max_active_runs: usize) -> CoreResult<&mut FramePool> {
         let pool = match self.pools.shift_remove(&shape) {
             Some(pool) => pool,
-            None => FramePool::new(shape.0, shape.1, max_active_runs.min(MAX_POOL_CAPACITY))?,
+            None => FramePool::new(shape.0, shape.1, shard_capacity(max_active_runs))?,
         };
         if self.pools.len() >= MAX_SHAPES {
             self.pools.shift_remove_index(0);
