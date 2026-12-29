@@ -6,7 +6,9 @@ use std::{num::NonZeroUsize, sync::Arc};
 use vb_core::{CompiledWorkflow, RunId, RuntimePolicy};
 use vb_runtime::journal::StorageRuntimeJournal;
 use vb_runtime::recovery::RuntimeRecoveryProduct;
-use vb_runtime::runtime::{RunImage, Runtime};
+use vb_runtime::runtime::{
+    CheckpointRejection, CheckpointReport, CheckpointStartup, RunImage, Runtime,
+};
 use vb_runtime::shard::ShardConfig;
 use vb_storage::{FjallJournal, JournalEvent};
 
@@ -56,6 +58,7 @@ fn start(db: &Arc<FjallJournal>, run: RunId, workflow: CompiledWorkflow) -> Chec
 
 struct Restart<'a> {
     runtime: &'a Runtime,
+    db: &'a FjallJournal,
     run: RunId,
     head: &'a [JournalEvent],
     tail: &'a [JournalEvent],
@@ -71,30 +74,48 @@ fn flip(bytes: &mut [u8], offset: usize) -> Check<()> {
 }
 
 impl Restart<'_> {
-    // Selection belongs to the harness until startup consumes images. Record the
-    // path so falling back unconditionally cannot satisfy the differential check.
-    fn recover(&self, bytes: &[u8], digest: [u8; 32]) -> Check<(bool, RuntimeRecoveryProduct)> {
-        if let Ok(image) = RunImage::load(bytes)
-            && let Ok(product) = self
-                .runtime
-                .recover_product_from_image(self.run, image, self.head, digest, self.tail)
-        {
-            return Ok((true, product));
-        }
-        Ok((false, self.runtime.recover_product(self.run)?))
+    fn startup(
+        &self,
+        full: &RuntimeRecoveryProduct,
+        mode: CheckpointStartup,
+    ) -> Check<CheckpointReport> {
+        let mut report = CheckpointReport::default();
+        let product =
+            self.runtime
+                .recover_stored_product_with_checkpoint(self.run, mode, &mut report)?;
+        assert_eq!(&product, full);
+        Ok(report)
     }
 
     fn compare(&self, mut bytes: Vec<u8>, offset: usize) -> Check<()> {
         let full = self.runtime.recover_product(self.run)?;
         assert!(full.is_resumable(), "expected a live pause: {full:?}");
+        let image = RunImage::load(&bytes)?;
+        let key = image.covers().last;
+        let max_bytes = bytes.len();
+        let on = CheckpointStartup::On { max_bytes };
+        self.db.put_checkpoint(self.run, key, &bytes)?;
+        let accepted = self.startup(&full, on)?;
+        assert_eq!(accepted.selected, Some(key));
+        assert!(accepted.rejected.is_empty());
+        let shadow = self.startup(&full, CheckpointStartup::Shadow { max_bytes })?;
+        assert_eq!(shadow.selected, Some(key));
+        assert_eq!(shadow.shadow_match, Some(true));
+        flip(&mut bytes, offset)?;
+        let refusal = RunImage::load(&bytes)
+            .err()
+            .ok_or("damaged image decoded")?;
+        self.db.put_checkpoint(self.run, key, &bytes)?;
+        let rejected = self.startup(&full, on)?;
+        assert_eq!(rejected.selected, None);
+        assert_eq!(rejected.rejected, [CheckpointRejection::Image(refusal)]);
         let mut digest = RunImage::rows_digest(self.head)?;
-        assert_eq!(self.recover(&bytes, digest)?, (true, full.clone()));
-        flip(&mut bytes, offset)?;
-        assert!(RunImage::load(&bytes).is_err());
-        assert_eq!(self.recover(&bytes, digest)?, (false, full.clone()));
-        flip(&mut bytes, offset)?;
         flip(&mut digest, offset)?;
-        assert_eq!(self.recover(&bytes, digest)?, (false, full));
+        assert!(
+            self.runtime
+                .recover_product_from_image(self.run, image, self.head, digest, self.tail)
+                .is_err()
+        );
         Ok(())
     }
 }
@@ -135,6 +156,7 @@ fn exercise(control: u8, values: &[u8]) -> Check<()> {
     let offset = usize::from(u16::from_le_bytes([control, *first]));
     Restart {
         runtime: &runtime,
+        db: &db,
         run,
         head: &head,
         tail,
