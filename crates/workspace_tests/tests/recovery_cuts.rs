@@ -11,6 +11,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use vb_core::RunId;
 use vb_storage::JournalEvent as E;
 use vb_storage::recovery::complete_scalar::keeps_position;
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 #[path = "shipping_open_wait_reentry/plan.rs"]
 mod open_wait;
@@ -36,17 +37,19 @@ fn now_ms() -> TestResult<u64> {
 }
 
 /// The rows that move the run, without their clocks and numbered without the others.
-fn history(rows: &[E]) -> Vec<String> {
+fn history(rows: &[E]) -> TestResult<Vec<String>> {
     let mut number = 0_u64;
     let mut numbers = BTreeMap::new();
     for row in rows {
         numbers.insert(row.seq().get(), number);
-        number += u64::from(!keeps_position(row));
+        number = number
+            .checked_add(u64::from(!keeps_position(row)))
+            .ok_or("history position overflow")?;
     }
     let moving = rows.iter().filter(|row| !keeps_position(row));
-    moving
+    Ok(moving
         .map(|row| renumber(&without_clock(row), &numbers))
-        .collect()
+        .collect())
 }
 
 fn without_clock(row: &E) -> String {
@@ -78,7 +81,7 @@ fn without_clock(row: &E) -> String {
             extra: Some(extra),
             ..
         } if extra.len() > 14 => {
-            let page = extra.get(..extra.len() - 6);
+            let page = extra.get(..extra.len().saturating_sub(6));
             format!("page {slot:?} {value:?} {page:?}")
         }
         other => format!("{other:?}"),
@@ -99,7 +102,12 @@ fn renumber(text: &str, numbers: &BTreeMap<u64, u64>) -> String {
 /// An older release wrote the failure of an action in a batch of its own.
 fn behind_last_failure(rows: &[E]) -> TestResult<usize> {
     let failure = |row: &E| matches!(row, E::ActionFailedEvent { .. });
-    Ok(rows.iter().rposition(failure).ok_or("no failure")? + 1)
+    Ok(rows
+        .iter()
+        .rposition(failure)
+        .ok_or("no failure")?
+        .checked_add(1)
+        .ok_or("failure index overflow")?)
 }
 
 fn moves(rows: &[E]) -> usize {
@@ -224,8 +232,8 @@ impl Walk<'_> {
             return Err(format!("{}:\nlives   {held}\nfollows {taken}", heir.path).into());
         }
         let late = match (self.live.deadline(), heir.server.deadline()) {
-            (Some(live), Some(next)) if next > live => next - live,
-            (Some(live), Some(next)) => live - next,
+            (Some(live), Some(next)) if next > live => next.duration_since(live),
+            (Some(live), Some(next)) => live.duration_since(next),
             (None, None) => Duration::ZERO,
             other => return Err(format!("{}: timers {other:?}", heir.path).into()),
         };
@@ -273,9 +281,9 @@ impl Walk<'_> {
     }
 
     fn compare_histories(&self) -> TestResult {
-        let live = history(&self.live.rows()?);
+        let live = history(&self.live.rows()?)?;
         for heir in &self.heirs {
-            let next = history(&heir.server.rows()?);
+            let next = history(&heir.server.rows()?)?;
             if next != live {
                 let at = next
                     .iter()
@@ -346,7 +354,10 @@ fn walk(
     for (ordinal, op) in ops.split(',').enumerate() {
         walk.ends(plan, &done, died)?;
         done.push_str(op);
-        walk.step(op, i64::try_from(ordinal)? + 1, &done)
+        let ordinal = i64::try_from(ordinal)?
+            .checked_add(1)
+            .ok_or("step ordinal overflow")?;
+        walk.step(op, ordinal, &done)
             .map_err(|error| format!("{done}: {error}"))?;
         done.push(',');
     }
@@ -398,17 +409,17 @@ fn a_server_that_worked_dies_too() -> TestResult {
         let ops: Vec<&str> = path.split([':', ',']).skip(1).collect();
         let first = ops.iter().position(|op| dead(op));
         ops.last().is_some_and(|op| dead(op))
-            && first.is_some_and(|first| ops[first..].iter().any(|op| !dead(op)))
+            && first.is_some_and(|first| ops.iter().skip(first).any(|op| !dead(op)))
     };
     let paths: Vec<&str> = model.seen.keys().filter(worked).copied().collect();
-    assert_eq!(paths.len(), 390);
+    try_assert_eq!(paths.len(), 390)?;
     let mut wrong = Vec::new();
     for path in paths {
         if let Err(error) = dies_at_work(&model, path) {
             wrong.push(format!("{path}: {error}"));
         }
     }
-    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+    ensure!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"))?;
     Ok(())
 }
 
@@ -428,12 +439,12 @@ fn recovery_cuts_replay_every_tlc_path() -> TestResult {
             }
         }
     });
-    assert!(
+    ensure!(
         wrong.is_empty(),
         "{} disagree:\n{}",
         wrong.len(),
         wrong.join("\n")
-    );
+    )?;
     Ok(())
 }
 
@@ -482,9 +493,9 @@ fn a_failure_given_up_early_survives_a_crash() -> TestResult {
             recovered.map_err(|error| format!("{case}: {error}"))?;
         }
         // The next server stands behind the handler and not at the action that failed.
-        assert!(next.ticket().is_none_or(|ticket| ticket.attempt == 1));
+        ensure!(next.ticket().is_none_or(|ticket| ticket.attempt == 1))?;
         let failure = behind_last_failure(&rows)?;
-        assert!(matches!(rows.get(failure), Some(E::StepStarted { .. })));
+        ensure!(matches!(rows.get(failure), Some(E::StepStarted { .. })))?;
     }
     Ok(())
 }
@@ -518,7 +529,7 @@ fn a_handler_that_waits_is_taken_over() -> TestResult {
             }
         }
     }
-    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    ensure!(wrong.is_empty(), "{}", wrong.join("\n"))?;
     Ok(())
 }
 
@@ -541,14 +552,14 @@ fn a_checkpoint_of_another_tenant_is_refused() -> TestResult {
         _ => None,
     });
     let tenant = named.ok_or("no row names the tenant")?;
-    assert_eq!(*tenant, vb_core::ids::TenantId::new(7));
+    try_assert_eq!(*tenant, vb_core::ids::TenantId::new(7))?;
     *tenant = vb_core::ids::TenantId::new(8);
     let (next, recovered) = server.leaves(&rows)?;
     let refusal = recovered.err().ok_or("the run was taken over")?.to_string();
-    assert!(
+    ensure!(
         refusal.contains("checkpoint admission differs from durable admission"),
         "{refusal}"
-    );
-    assert!(next.holds_nothing(Some(&rows))?);
+    )?;
+    ensure!(next.holds_nothing(Some(&rows))?)?;
     Ok(())
 }
