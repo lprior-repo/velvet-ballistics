@@ -1,5 +1,21 @@
 use crate::shard::helpers::retry_rule::Start;
 
+impl Shard {
+    /// Check the frame without committing a retry, journal row or fence.
+    /// Keep the original ticket for ownership and transport, not the raised copy.
+    pub(crate) fn preflight_ipc_failure(
+        &self,
+        ticket: ActionTicket,
+        failure: &ActionFailure,
+    ) -> RuntimeResult<()> {
+        let planned = self.ticket_with_retry_capacity(ticket, failure.retry_policy)?;
+        let state = self
+            .run_state_get(ticket.run)
+            .ok_or(RuntimeError::RunNotFound)?;
+        preflight_action_failure(state, planned, failure).map(|_| ())
+    }
+}
+
 pub(crate) struct ActionFailurePreflight {
     ticket: ActionTicket,
     outcome: ActionFailureOutcome,

@@ -60,6 +60,7 @@ impl Runtime {
     ) -> RuntimeResult<()> {
         let shard = self.shard_for(ticket.run)?;
         shard.require_pending_action_ownership(ticket)?;
+        shard.preflight_ipc_failure(ticket, &failure)?;
         shard.enqueue_ticketed(
             ShardCommand::IpcActionFailed { ticket, failure },
             self.queries.ticket,
