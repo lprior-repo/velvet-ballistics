@@ -96,8 +96,8 @@ fn validate_source_path(path: &Path) -> Result<(), BoundaryInventoryError> {
     {
         return Err(BoundaryInventoryError::WorkspaceNotDiscoverable);
     }
-    let allowed = ["crates", "scripts", "fuzz", "Cargo.toml"];
-    if allowed.iter().any(|prefix| path.starts_with(prefix)) {
+    let allowed = ["crates", "scripts", "fuzz"];
+    if path.as_os_str() == "Cargo.toml" || allowed.iter().any(|prefix| path.starts_with(prefix)) {
         return Ok(());
     }
     Err(BoundaryInventoryError::WorkspaceNotDiscoverable)
