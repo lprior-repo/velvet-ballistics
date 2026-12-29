@@ -135,14 +135,14 @@ fn summarize(
                 ),
             });
         }
+        let (prefix, _) = events.split_at(i);
         summary.last_seq = event.seq();
         if let JournalEvent::StepStarted { step, .. } = event {
             if let Some(workflow) = workflow {
-                validate_step_transition(workflow, last_step, *step)?;
+                validate_step_transition(workflow, last_step, *step, prefix, event)?;
             }
             last_step = Some(*step);
         }
-        let (prefix, _) = events.split_at(i);
         tracker.observe_new_invocation(prefix, event, workflow);
         apply_summary_event_checked(&mut summary, event, &mut tracker)?;
     }
@@ -154,10 +154,15 @@ fn validate_step_transition(
     workflow: &vb_core::CompiledWorkflow,
     previous: Option<StepIdx>,
     next: StepIdx,
+    prefix: &[JournalEvent],
+    event: &JournalEvent,
 ) -> RecoveryResult<()> {
     let allowed = match previous {
         None => next == workflow.entry(),
-        Some(previous) => plan_step_transition_allowed(workflow, previous, next),
+        Some(previous) => {
+            plan_step_transition_allowed(workflow, previous, next)
+                || super::super::fallback::allows(workflow, previous, prefix, event)
+        }
     };
     if allowed {
         return Ok(());

@@ -45,3 +45,20 @@ pub fn plan_step_transition_allowed(
     let successor_found = control_successors(workflow, previous).contains(&next);
     step_edge_allowed(previous.get(), next.get(), successor_found)
 }
+
+/// Conditional successor of a failed expression, never an ordinary control edge.
+/// Use validated lane membership rather than assuming numeric ranges are scopes.
+#[must_use]
+pub fn first_success_fallback(plan: &CompiledWorkflow, failed: StepIdx) -> Option<StepIdx> {
+    if !matches!(plan.node(failed)?.kind, CompiledNodeKind::EvalExpr { .. }) {
+        return None;
+    }
+    let owners = super::concurrent_ownership::owners(&plan.to_parts()).ok()?;
+    let (owner, entry) = (*owners.get(failed.as_usize())?)?;
+    let CompiledNodeKind::FirstSuccessStart { branches, .. } = &plan.node(owner)?.kind else {
+        return None;
+    };
+    let mut lanes = branches.iter().copied();
+    lanes.find(|lane| *lane == entry)?;
+    lanes.next()
+}
