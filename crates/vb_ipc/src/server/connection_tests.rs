@@ -237,3 +237,63 @@ fn no_reply_after(peer: &mut UnixStream, header: &IpcFrameHeader) -> Check {
     prop_assert!(closed(peer)?);
     Ok(())
 }
+
+/// Only the child runs under a small descriptor limit. No other test can free
+/// a descriptor between the failing accept and the recovery turn.
+#[cfg(target_os = "linux")]
+#[test]
+fn queued_health_survives_descriptor_exhaustion() -> Check {
+    const CHILD: &str = "VB_IPC_LIMITED_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        return recover_queued_health();
+    }
+    let unnamed = || TestCaseError::fail("unnamed test");
+    let output = std::process::Command::new("sh")
+        .args(["-c", "ulimit -n 64 && exec \"$0\" --exact \"$1\""])
+        .arg(std::env::current_exe()?)
+        .arg(std::thread::current().name().ok_or_else(unnamed)?)
+        .env(CHILD, "1")
+        .output()?;
+    let report = String::from_utf8_lossy(&output.stdout);
+    prop_assert!(
+        output.status.success() && report.contains("1 passed"),
+        "{} {}",
+        report,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn recover_queued_health() -> Check {
+    let mut reactor = reactor()?;
+    let mut peer = asking(&reactor, 181)?;
+    let mut held = Vec::new();
+    for _ in 0..64 {
+        match std::fs::File::open("/dev/null") {
+            Ok(file) => held.push(file),
+            Err(error) if error.raw_os_error() == Some(24) => break,
+            Err(error) => return Err(error.into()),
+        }
+    }
+    reactor
+        .server
+        .poll_once(&mut reactor.runtime, Some(Duration::ZERO))?;
+    let failure = reactor.server.take_client_error();
+    drop(held);
+    prop_assert!(
+        matches!(failure, Some(crate::server::IpcServerError::AcceptFailed { source }) if source.raw_os_error() == Some(24)),
+        "expected EMFILE from accept"
+    );
+    for _ in 0..4 {
+        reactor.poll_now()?;
+    }
+    let header = read_frame_header(&mut peer)?;
+    prop_assert_eq!(
+        (header.command, header.correlation),
+        (IpcCommand::Health, 181)
+    );
+    let payload = read_frame_payload(&mut peer, &header)?;
+    prop_assert_eq!(postcard::from_bytes(&payload), Ok(IpcResponse::Healthy));
+    Ok(())
+}
