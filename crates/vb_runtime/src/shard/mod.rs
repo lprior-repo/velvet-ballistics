@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod checkpoint_due;
+
 mod ask_authority;
 mod await_deadline;
 mod awaiting_kernel;
