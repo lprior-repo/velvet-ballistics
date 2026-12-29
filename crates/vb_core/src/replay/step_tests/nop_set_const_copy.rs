@@ -58,12 +58,22 @@ fn replay_nop_advances_to_next() -> Result<(), CoreError> {
 #[test]
 fn replay_nop_missing_next_returns_error() -> Result<(), Box<dyn std::error::Error>> {
     let plan = make_plan(
-        vec![crate::workflow::node(
-            StepIdx::new(0),
-            CompiledNodeKind::Nop,
-            None,
-            None,
-        )],
+        vec![
+            crate::workflow::node(
+                StepIdx::new(0),
+                CompiledNodeKind::Nop,
+                None,
+                Some(StepIdx::new(1)),
+            ),
+            crate::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ],
         vec![],
         vec![],
     )?;
@@ -78,7 +88,10 @@ fn replay_nop_missing_next_returns_error() -> Result<(), Box<dyn std::error::Err
         .ok_or(CoreError::InternalInvariantViolation {
             reason: "node 0 missing".into(),
         })?;
-    let result = replay_step(node, &mut run, &mut store, &plan);
+    let mut broken = node.clone();
+    broken.routing.next = None.into();
+    check_unfinishable(&plan, &broken)?;
+    let result = replay_step(&broken, &mut run, &mut store, &plan);
     check_condition!(
         matches!(
             result,
@@ -468,7 +481,7 @@ fn replay_copy_missing_output_returns_error() -> Result<(), Box<dyn std::error::
                 CompiledNodeKind::Copy {
                     source: SlotIdx::new(0),
                 },
-                None,
+                Some(SlotIdx::new(1)),
                 Some(StepIdx::new(2)),
             ),
             crate::workflow::node(
@@ -501,7 +514,10 @@ fn replay_copy_missing_output_returns_error() -> Result<(), Box<dyn std::error::
         .ok_or(CoreError::InternalInvariantViolation {
             reason: "node 1 missing".into(),
         })?;
-    let result = replay_step(node1, &mut run, &mut store, &plan);
+    let mut broken = node1.clone();
+    broken.output = crate::workflow::NodeOutput::Discard;
+    check_unfinishable(&plan, &broken)?;
+    let result = replay_step(&broken, &mut run, &mut store, &plan);
     check_condition!(
         matches!(
             result,
@@ -510,6 +526,24 @@ fn replay_copy_missing_output_returns_error() -> Result<(), Box<dyn std::error::
             })
         ),
         "Copy without output must fail"
+    );
+    Ok(())
+}
+
+// Admission must reject this exact corruption. Exercise replay's defensive
+// check separately with the malformed node and the original validated plan.
+fn check_unfinishable(
+    plan: &crate::workflow::CompiledWorkflow,
+    broken: &CompiledNode,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut parts = plan.to_parts();
+    *parts
+        .nodes
+        .get_mut(broken.id.as_usize())
+        .ok_or("missing node to corrupt")? = broken.clone();
+    check_condition!(
+        matches!(crate::workflow::CompiledWorkflow::try_from_parts(parts), Err(crate::workflow::WorkflowError::UnfinishableNode { step }) if step == broken.id),
+        "wrong admission outcome for malformed node"
     );
     Ok(())
 }

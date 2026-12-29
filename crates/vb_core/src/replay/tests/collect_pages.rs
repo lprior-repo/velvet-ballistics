@@ -323,7 +323,14 @@ fn replay_before_target_stops_when_finish_returns_none() -> Result<(), Box<dyn s
                 None,
                 Some(StepIdx::new(2)),
             ),
-            crate::workflow::node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+            crate::workflow::node(
+                StepIdx::new(2),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ],
         vec![ConstValue::I64(11)],
         vec![],
