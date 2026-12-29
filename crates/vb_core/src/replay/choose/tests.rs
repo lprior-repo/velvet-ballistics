@@ -70,8 +70,7 @@ fn choose_slot_true_branch_advances_pc() -> Result<(), Box<dyn std::error::Error
 }
 
 #[test]
-fn choose_slot_false_branch_falls_through_to_otherwise()
--> Result<(), Box<dyn std::error::Error>> {
+fn choose_slot_false_branch_falls_through_to_otherwise() -> Result<(), Box<dyn std::error::Error>> {
     let mut run = make_frame(2)?;
     run.write_slot(SlotIdx::new(0), SlotValue::Bool(false))
         .map_err(|error| format!("write slot: {error:?}"))?;
@@ -163,8 +162,8 @@ fn choose_slot_no_otherwise_and_all_false_returns_internal_error()
 }
 
 #[test]
-fn choose_slot_set_pc_failure_yields_typed_step_not_found()
--> Result<(), Box<dyn std::error::Error>> {
+fn choose_slot_set_pc_failure_yields_typed_step_not_found() -> Result<(), Box<dyn std::error::Error>>
+{
     let mut run = make_frame(1)?;
     run.write_slot(SlotIdx::new(0), SlotValue::Bool(true))
         .map_err(|error| format!("write slot: {error:?}"))?;
