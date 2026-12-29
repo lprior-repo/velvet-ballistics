@@ -157,9 +157,9 @@ fn two_waiting_shards() -> Check<Server> {
             Box::from([contract.clone()]),
         )?;
     }
-    assert_eq!(runtime.tick_all(), Ok(true));
+    check_assert_eq!(runtime.tick_all(), Ok(true));
     let charged = runtime.global_cost_usage();
-    assert!(charged > 0);
+    check_condition!(charged > 0);
     Ok(Server {
         runtime,
         journal,
@@ -235,6 +235,6 @@ fn step(mut server: Server, op: &str) -> Check<(Server, String)> {
 #[test]
 fn shutdown_custody_replays_every_tlc_path() -> Check {
     let rows = include_str!("../../tests/fixtures/shutdown_custody.txt");
-    assert_eq!(replay(rows, two_waiting_shards, step)?, 123);
+    check_assert_eq!(replay(rows, two_waiting_shards, step)?, 123);
     Ok(())
 }

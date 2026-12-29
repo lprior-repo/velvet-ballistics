@@ -28,7 +28,7 @@ fn replay([mode, fault, outcome, selected, retry]: [&str; 5]) -> Check {
     let hex = include_str!("../../tests/fixtures/checkpoint/wait.hex")
         .split_whitespace()
         .collect::<String>();
-    assert_eq!(hex.len() % 2, 0);
+    check_assert_eq!(hex.len() % 2, 0);
     let bytes = hex
         .as_bytes()
         .chunks_exact(2)
@@ -80,8 +80,8 @@ fn replay([mode, fault, outcome, selected, retry]: [&str; 5]) -> Check {
         }),
         _ => return Err("unknown outcome".into()),
     };
-    assert_eq!(actual, expected, "{mode:?} {fault}");
-    assert_eq!(
+    check_assert_eq!(actual, expected, "{mode:?} {fault}");
+    check_assert_eq!(
         report,
         CheckpointReport {
             selected: (selected == "TRUE").then_some(cut),
@@ -93,20 +93,20 @@ fn replay([mode, fault, outcome, selected, retry]: [&str; 5]) -> Check {
             },
         }
     );
-    assert_eq!(target.occupancy().runs, if actual.is_ok() { 1 } else { 0 });
-    assert_eq!(db.events_for_run_full(RUN)?, rows);
+    check_assert_eq!(target.occupancy().runs, if actual.is_ok() { 1 } else { 0 });
+    check_assert_eq!(db.events_for_run_full(RUN)?, rows);
     if actual.is_err() {
-        assert_eq!(target.global_cost_usage(), 0);
+        check_assert_eq!(target.global_cost_usage(), 0);
         // A failed release retains its charge. Repair the external ledger and
         // prove explicit cleanup succeeds before a fresh request can install.
         if fault == "Drained" {
             target.quota.reserve(None, 1)?;
             target.shard_for_mut(RUN)?.forget_refused_run(RUN)?;
-            assert_eq!(target.global_cost_usage(), 0);
+            check_assert_eq!(target.global_cost_usage(), 0);
         }
         target.recover_stored_run_with_checkpoint(RUN, mode, &mut report)?;
-        assert_eq!(target.occupancy().runs, 1);
-        assert!(report.rejected.is_empty());
+        check_assert_eq!(target.occupancy().runs, 1);
+        check_condition!(report.rejected.is_empty());
     }
     Ok(())
 }
@@ -114,7 +114,7 @@ fn replay([mode, fault, outcome, selected, retry]: [&str; 5]) -> Check {
 #[test]
 fn checkpoint_cleanup_replays_tlc_endings() -> Check {
     let rows = include_str!("../../tests/fixtures/checkpoint/cleanup.tsv");
-    assert_eq!(rows.lines().count(), 6);
+    check_assert_eq!(rows.lines().count(), 6);
     for row in rows.lines() {
         replay(
             row.split('\t')

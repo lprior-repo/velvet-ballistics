@@ -56,11 +56,9 @@ fn run_epoch_histories_are_judged_as_tlc_says() -> Check {
             let attempt = u16::from(pair[1] - b'0');
             events.push(row(pair[0], attempt, EventSeq::new(seq))?);
         }
-        let accepted = read(RunAttemptRows::default(), &events)
-            .validate()
-            .is_ok();
-        assert_eq!(if accepted { "1" } else { "0" }, expected, "{history}");
+        let accepted = read(RunAttemptRows::default(), &events).validate().is_ok();
+        check_assert_eq!(if accepted { "1" } else { "0" }, expected, "{history}");
     }
-    assert_eq!(rows.lines().count(), 1088);
+    check_assert_eq!(rows.lines().count(), 1088);
     Ok(())
 }
