@@ -1415,33 +1415,6 @@ fn terminal_finish_and_fail_retire_open_manual_gates() -> proptest::test_runner:
     Ok(())
 }
 
-/// Takes the retry checkpoint off a gate failure batch, whose RunFailed sits at
-/// `failed_seq`. The caller compares the rest exactly.
-fn pop_checkpoint(
-    events: &mut Vec<RuntimeJournalEvent>,
-    run: RunId,
-    failed_seq: u64,
-) -> proptest::test_runner::TestCaseResult {
-    let Some(RuntimeJournalEvent::RetryCheckpoint {
-        run: owner,
-        attempt,
-        payload_digest,
-        payload,
-        ..
-    }) = events.pop()
-    else {
-        return Err(proptest::test_runner::TestCaseError::fail(
-            "the gate failure batch must end with its checkpoint",
-        ));
-    };
-    proptest::prop_assert_eq!((owner, attempt), (run, 2));
-    proptest::prop_assert_eq!(payload_digest, *blake3::hash(&payload).as_bytes());
-    let checkpoint = crate::run_checkpoint::decode_checkpoint_payload(&payload)
-        .map_err(|error| proptest::test_runner::TestCaseError::fail(error.to_string()))?;
-    proptest::prop_assert_eq!(checkpoint.prior_seq, failed_seq);
-    Ok(())
-}
-
 #[test]
 fn legacy_decision_over_journal_budget_is_refused_and_gate_stays_open()
 -> proptest::test_runner::TestCaseResult {
