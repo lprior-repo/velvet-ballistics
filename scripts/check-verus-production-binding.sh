@@ -157,6 +157,10 @@ verify_kernel() {
 }
 
 pinned=()
+verify_kernel recovered_evidence vb_runtime/src/recovery/full/admission.rs vb_runtime/src/recovery/full/admission/evidence.rs \
+    evidence::current evidence::policy admissible
+verify_kernel replay_ending vb_storage/src/recovery/replay/core/full/terminal.rs vb_storage/src/recovery/replay/core/full/terminal/ending.rs \
+    ending::eligible latest
 verify_kernel encoding_policy vb_http/src/transport.rs vb_http/src/transport/encoding_policy.rs encoding_policy::identity headers
 verify_kernel poll_policy vb_ipc/src/server/mod.rs vb_ipc/src/server/poll_policy.rs poll_policy::mode poll_policy::earlier poll_policy::replace earliest turn
 verify_kernel submission_identity vb_ipc/src/server/handlers/mod.rs vb_ipc/src/server/handlers/submission_identity.rs submission_identity::matches_digest retries

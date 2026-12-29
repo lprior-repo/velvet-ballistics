@@ -515,6 +515,12 @@ kernel_mutant error_parity vb_compile/src/mod_compile_lowering/generic_body_valu
     'None => previous,
     }' 'None => None,
     }' 'the last body value is lost'
+kernel_mutant recovered_evidence vb_runtime/src/recovery/full/admission/evidence.rs \
+    'else if !input {' 'else if !policy {' 'accept a missing input when pinned'
+kernel_mutant recovered_evidence vb_runtime/src/recovery/full/admission/evidence.rs \
+    'Some(false) => Err(PolicyError::Mismatch),' 'Some(false) => Ok(()),' 'accept a mismatched policy'
+kernel_mutant replay_ending vb_storage/src/recovery/replay/core/full/terminal/ending.rs \
+    'terminal && row == current' 'terminal && row <= current' 'take a stale ending'
 kernel_mutant budget_cover vb_runtime/src/recovery/full/admission/budget_cover.rs \
     '    if recorded.run_time == 0 || recorded.run_time > needed.run_time {' '    if recorded.run_time > needed.run_time {' 'a run without a run time goes on'
 kernel_mutant step_charge vb_runtime/src/recovery/full/step_charge.rs \
@@ -1105,6 +1111,14 @@ caller_mutant vb_runtime/src/shard/lifecycle/chunk_001/submit_phases.rs 'run_tab
     'run_table::has_room(0, shard.max_active_runs)' validate_capacity 'a full shard admits a run'
 caller_mutant vb_runtime/src/shard/fencing.rs 'fencing_kernel::may_act(self.current.get(&run).copied(), token)' \
     'fencing_kernel::may_act(None, token)' accepts 'no fence is compared'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'admission.budget().is_some(),' 'true,' \
+    validate_current_admission 'forget the recorded budget'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'artifact.policy_digest == expected' 'artifact.policy_digest != expected' \
+    validate_recovered_policy_digest 'reverse the artifact comparison'
+caller_mutant vb_runtime/src/recovery/full/admission.rs 'Some(pin == artifact.policy_digest)' 'Some(true)' \
+    validate_recovered_policy_pin 'trust any pin'
+caller_mutant vb_storage/src/recovery/replay/core/full/terminal.rs '.rev()' '.skip(0)' \
+    extract_terminal 'select the first matching ending'
 caller_mutant vb_runtime/src/recovery/full/admission.rs 'budget_cover::judge(&limits(recorded), &limits(required))' \
     'budget_cover::judge(&limits(recorded), &limits(recorded))' validate_recorded_budget_limits 'the recorded budget is compared with itself'
 caller_mutant vb_runtime/src/recovery/full/frame_counters.rs 'K::WaitEvent { timeout_slot, .. } if timeout_slot.slot().is_none() => Kind::OpenWait,' \

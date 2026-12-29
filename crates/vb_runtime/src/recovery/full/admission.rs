@@ -5,6 +5,7 @@ use vb_core::{CapabilitySet, CompiledWorkflow, RuntimePolicy};
 use crate::{RuntimeError, RuntimeResult};
 
 mod budget_cover;
+mod evidence;
 mod identity;
 use budget_cover::{Limits, Refusal};
 
@@ -76,50 +77,47 @@ pub(crate) fn validate_recovered_admission_evidence(
 pub(crate) fn validate_current_admission(
     admission: &crate::admission::RunAdmission,
 ) -> RuntimeResult<()> {
-    if admission.budget().is_none() {
-        return Err(cannot_resume_error("admission_budget_missing"));
-    }
-    if !matches!(
-        admission.input_digest(),
-        vb_storage::RunInputBinding::Digest(_)
-    ) {
-        return Err(cannot_resume_error("admission_input_binding_missing"));
-    }
-    if !matches!(admission.policy_pin(), vb_storage::RunPolicyPin::Pinned(_)) {
-        return Err(cannot_resume_error("admission_policy_pin_missing"));
-    }
-    Ok(())
+    evidence::current(
+        admission.budget().is_some(),
+        matches!(
+            admission.input_digest(),
+            vb_storage::RunInputBinding::Digest(_)
+        ),
+        matches!(admission.policy_pin(), vb_storage::RunPolicyPin::Pinned(_)),
+    )
+    .map_err(|missing| {
+        cannot_resume_error(match missing {
+            evidence::Missing::Budget => "admission_budget_missing",
+            evidence::Missing::Input => "admission_input_binding_missing",
+            evidence::Missing::Policy => "admission_policy_pin_missing",
+        })
+    })
 }
 
 fn validate_recovered_policy_digest(
     artifact: &vb_storage::admission::AcceptedArtifact,
     workflow: &CompiledWorkflow,
 ) -> RuntimeResult<()> {
-    let expected = vb_storage::admission::compute_policy_digest(workflow)
-        .map_err(|_| cannot_resume_error("admission_policy_mismatch"))?;
-    if artifact.policy_digest == expected {
-        Ok(())
-    } else {
-        Err(cannot_resume_error("admission_policy_mismatch"))
-    }
+    let comparison = vb_storage::admission::compute_policy_digest(workflow)
+        .ok()
+        .map(|expected| artifact.policy_digest == expected);
+    evidence::policy(comparison).map_err(|_| cannot_resume_error("admission_policy_mismatch"))
 }
 
 pub(crate) fn validate_recovered_policy_pin(
     admission: &crate::admission::RunAdmission,
     artifact: &vb_storage::admission::AcceptedArtifact,
 ) -> RuntimeResult<()> {
-    match admission.policy_pin() {
-        vb_storage::RunPolicyPin::Unverified => {
-            Err(cannot_resume_error("admission_policy_pin_missing"))
-        }
-        vb_storage::RunPolicyPin::Pinned(pin_digest) => {
-            if pin_digest == artifact.policy_digest {
-                Ok(())
-            } else {
-                Err(cannot_resume_error("admission_policy_pin_mismatch"))
-            }
-        }
-    }
+    let comparison = match admission.policy_pin() {
+        vb_storage::RunPolicyPin::Unverified => None,
+        vb_storage::RunPolicyPin::Pinned(pin) => Some(pin == artifact.policy_digest),
+    };
+    evidence::policy(comparison).map_err(|error| {
+        cannot_resume_error(match error {
+            evidence::PolicyError::Missing => "admission_policy_pin_missing",
+            evidence::PolicyError::Mismatch => "admission_policy_pin_mismatch",
+        })
+    })
 }
 
 fn validate_recovered_capabilities(
