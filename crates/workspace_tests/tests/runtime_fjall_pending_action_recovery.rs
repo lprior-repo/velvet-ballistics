@@ -2195,6 +2195,28 @@ fn bound_gate_approval_continues_after_last_success_across_fjall_reopen()
 #[test]
 fn pending_action_with_wrong_output_is_refused_without_installation()
 -> Result<(), Box<dyn std::error::Error>> {
+    replay_pending_output(false)?;
+    replay_pending_output(true)
+}
+
+#[test]
+fn pending_output_replays_tlc_recovery() -> Result<(), Box<dyn std::error::Error>> {
+    use velvet_ballistics_workspace_tests::try_assert_eq;
+    let fixture = include_str!("fixtures/pending_output.txt");
+    let cases = [
+        ("Valid|Resumable|Unchanged", false),
+        ("WrongOutput|Refused|Unchanged", true),
+    ];
+    let mut rows = fixture.split_terminator('\n');
+    for (expected, corrupt) in cases {
+        try_assert_eq!(rows.next(), Some(expected))?;
+        replay_pending_output(corrupt)?;
+    }
+    try_assert_eq!(rows.next(), None)?;
+    Ok(())
+}
+
+fn replay_pending_output(corrupt: bool) -> Result<(), Box<dyn std::error::Error>> {
     use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
     let run = RunId::new(7_715);
     let action = ActionId::new(0);
@@ -2202,71 +2224,68 @@ fn pending_action_with_wrong_output_is_refused_without_installation()
     let workflow = action_then_finish_workflow()?;
     let contracts = [action_contract(action)?];
     let input = SlotValue::I64(0);
-    for corrupt in [false, true] {
-        let directory = tempfile::tempdir()?;
-        let journal = open_journal(directory.path())?;
-        let artifact =
-            submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Strict, &contracts)?;
-        let abi = accepted_artifact_action_abi_digest(&artifact, action)?;
-        append_current_admission(
-            &journal,
-            run,
-            &workflow,
-            &artifact,
-            action_grants(action),
-            RuntimePolicy::Strict,
-            Box::from([(SlotIdx::ZERO, input)]),
-        )?;
-        let mut rows = pending_action_rows(run, ticket, abi, input)?;
-        if corrupt {
-            // Keep authority, ABI and input intact; only the output disagrees with Do.
-            let Some(JournalEvent::ActionScheduledTicket { input, output, .. }) = rows.last_mut()
-            else {
-                return Err("missing pending schedule".into());
-            };
-            ensure!(*input != *output)?;
-            *output = *input;
-        }
-        append_events(&journal, rows.clone())?;
-        drop(journal);
-        let journal = open_journal(directory.path())?;
-        let before = journal.events_for_run_full(run)?;
-        ensure!(before.ends_with(&rows))?;
-        let runtime = Runtime::new(
-            shard_count(1)?,
-            strict_config(),
-            StorageRuntimeJournal::shared_strict(journal.clone()),
-        )?;
-        let boundary = runtime.pending_boundary_snapshot(8);
-        let unchanged = || -> Result<(), Box<dyn std::error::Error>> {
-            try_assert_eq!(runtime.pending_boundary_snapshot(8), boundary)?;
-            try_assert_eq!(journal.events_for_run_full(run)?, before)?;
-            ensure!(matches!(
-                runtime.inspect_run_state(run),
-                Err(RuntimeError::RunNotFound)
-            ))?;
-            ensure!(
-                runtime
-                    .lookup_pending_action_ticket(run, u64::from(ticket.step.get()))
-                    .is_none()
-            )?;
-            Ok(())
+    let directory = tempfile::tempdir()?;
+    let journal = open_journal(directory.path())?;
+    let artifact =
+        submit_artifact_with_contracts(&journal, &workflow, RuntimePolicy::Strict, &contracts)?;
+    let abi = accepted_artifact_action_abi_digest(&artifact, action)?;
+    append_current_admission(
+        &journal,
+        run,
+        &workflow,
+        &artifact,
+        action_grants(action),
+        RuntimePolicy::Strict,
+        Box::from([(SlotIdx::ZERO, input)]),
+    )?;
+    let mut rows = pending_action_rows(run, ticket, abi, input)?;
+    if corrupt {
+        // Keep authority, ABI and input intact; only the output disagrees with Do.
+        let Some(JournalEvent::ActionScheduledTicket { input, output, .. }) = rows.last_mut()
+        else {
+            return Err("missing pending schedule".into());
         };
-        let product = runtime.recover_product(run);
-        if corrupt {
-            let refusal = RuntimeError::RecoveryCannotResume {
-                reason: "pending_actions".into(),
-            };
-            try_assert_eq!(product, Err(refusal.clone()))?;
-            unchanged()?;
-            try_assert_eq!(runtime.recover_and_resume(run), Err(refusal))?;
-        } else {
-            let RuntimeRecoveryProduct::Resumable(live) = product? else {
-                return Err("valid schedule refused".into());
-            };
-            try_assert_eq!(live.pending_action_ticket(), Some(ticket))?;
-        }
-        unchanged()?;
+        ensure!(*input != *output)?;
+        *output = *input;
     }
-    Ok(())
+    append_events(&journal, rows.clone())?;
+    drop(journal);
+    let journal = open_journal(directory.path())?;
+    let before = journal.events_for_run_full(run)?;
+    ensure!(before.ends_with(&rows))?;
+    let runtime = Runtime::new(
+        shard_count(1)?,
+        strict_config(),
+        StorageRuntimeJournal::shared_strict(journal.clone()),
+    )?;
+    let boundary = runtime.pending_boundary_snapshot(8);
+    let unchanged = || -> Result<(), Box<dyn std::error::Error>> {
+        try_assert_eq!(runtime.pending_boundary_snapshot(8), boundary)?;
+        try_assert_eq!(journal.events_for_run_full(run)?, before)?;
+        ensure!(matches!(
+            runtime.inspect_run_state(run),
+            Err(RuntimeError::RunNotFound)
+        ))?;
+        ensure!(
+            runtime
+                .lookup_pending_action_ticket(run, u64::from(ticket.step.get()))
+                .is_none()
+        )?;
+        Ok(())
+    };
+    let product = runtime.recover_product(run);
+    if corrupt {
+        let refusal = RuntimeError::RecoveryCannotResume {
+            reason: "pending_actions".into(),
+        };
+        try_assert_eq!(product, Err(refusal.clone()))?;
+        unchanged()?;
+        try_assert_eq!(runtime.recover_and_resume(run), Err(refusal))?;
+    } else {
+        let RuntimeRecoveryProduct::Resumable(live) = product? else {
+            return Err("valid schedule refused".into());
+        };
+        try_assert_eq!(live.pending_action_ticket(), Some(ticket))?;
+    }
+    unchanged()
 }
