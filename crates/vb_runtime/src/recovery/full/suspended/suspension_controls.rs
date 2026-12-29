@@ -48,14 +48,14 @@ fn event(timeout: Option<SlotIdx>) -> Result<CompiledWorkflow, String> {
     })
 }
 #[test]
-fn suspension_controls() -> Result<(), String> {
+fn suspension_controls() -> crate::test_assertions::TestResult {
     let mut seed = shape_validation_seed();
     let run = seed.summary.run;
     let step = seed.pc;
     let mut rows = SuspensionRows::default();
     let open = event(None)?;
     let timed = event(Some(SlotIdx::new(1)))?;
-    assert_eq!(
+    check_assert_eq!(
         recoverable_open_wait_event_boundary(&seed, &open, &rows),
         None
     );
@@ -71,16 +71,16 @@ fn suspension_controls() -> Result<(), String> {
         (RecoveredStepState::Waiting, true),
     ] {
         seed.steps.first_mut().ok_or("missing entry")?.state = state;
-        assert_eq!(
+        check_assert_eq!(
             recoverable_open_wait_event_boundary(&seed, &open, &rows),
             eligible.then_some(RecoveredOpenWaitEvent::new(step))
         );
-        assert_eq!(
+        check_assert_eq!(
             recoverable_open_wait_event_boundary(&seed, &timed, &rows),
             None
         );
     }
-    assert_eq!(recoverable_waiting_timer(&seed, &timed, step, &rows), None);
+    check_assert_eq!(recoverable_waiting_timer(&seed, &timed, step, &rows), None);
     let seq = EventSeq::new(1);
     rows.push(&E::WaitScheduledEvent {
         run,
@@ -88,11 +88,11 @@ fn suspension_controls() -> Result<(), String> {
         seq,
         attempt: 1,
     });
-    assert_eq!(
+    check_assert_eq!(
         recoverable_open_wait_event_boundary(&seed, &open, &rows),
         None
     );
-    assert_eq!(recoverable_waiting_timer(&seed, &open, step, &rows), None);
+    check_assert_eq!(recoverable_waiting_timer(&seed, &open, step, &rows), None);
     let until = plan(CompiledNodeKind::WaitUntil {
         deadline_slot: SlotIdx::ZERO,
     })?;
@@ -107,7 +107,7 @@ fn suspension_controls() -> Result<(), String> {
         ] {
             seed.summary.first_seq = EventSeq::new(first);
             seed.summary.last_seq = EventSeq::new(last);
-            assert_eq!(
+            check_assert_eq!(
                 recoverable_waiting_timer(&seed, workflow, step, &rows),
                 valid.then_some(RecoveredTimerSuspension::new(step, seq, None))
             );
@@ -115,8 +115,8 @@ fn suspension_controls() -> Result<(), String> {
     }
     seed.summary.first_seq = EventSeq::new(0);
     seed.summary.last_seq = EventSeq::new(u64::MAX);
-    assert!(seq_in_seed_range(&seed, seed.summary.last_seq));
+    check_condition!(seq_in_seed_range(&seed, seed.summary.last_seq));
     seed.pc = StepIdx::new(1);
-    assert_eq!(recoverable_waiting_timer(&seed, &timed, step, &rows), None);
+    check_assert_eq!(recoverable_waiting_timer(&seed, &timed, step, &rows), None);
     Ok(())
 }

@@ -2,7 +2,8 @@ use super::{OpenGroup, RecoveredFrameCounters};
 use vb_core::{RunFrame, RunId, StepIdx};
 
 #[test]
-fn checkpoint_compares_all_three_counters_without_narrowing() -> Result<(), vb_core::CoreError> {
+fn checkpoint_compares_all_three_counters_without_narrowing() -> crate::test_assertions::TestResult
+{
     let counters = RecoveredFrameCounters {
         executed: u64::MAX,
         parallel_in_flight: 2,
@@ -12,15 +13,15 @@ fn checkpoint_compares_all_three_counters_without_narrowing() -> Result<(), vb_c
     frame.executed = u64::MAX;
     frame.parallel_in_flight = 2;
     frame.max_parallel_in_flight = u16::MAX;
-    assert!(counters.matches_checkpoint(&frame));
+    check_condition!(counters.matches_checkpoint(&frame));
     frame.executed = u64::from(u32::MAX);
-    assert!(!counters.matches_checkpoint(&frame));
+    check_condition!(!counters.matches_checkpoint(&frame));
     frame.executed = u64::MAX;
     frame.parallel_in_flight = 1;
-    assert!(!counters.matches_checkpoint(&frame));
+    check_condition!(!counters.matches_checkpoint(&frame));
     frame.parallel_in_flight = 2;
     frame.max_parallel_in_flight -= 1;
-    assert!(!counters.matches_checkpoint(&frame));
+    check_condition!(!counters.matches_checkpoint(&frame));
     Ok(())
 }
 

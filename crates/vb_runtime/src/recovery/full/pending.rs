@@ -203,9 +203,9 @@ mod tests {
             let result =
                 pending_action_ticket_from_events(&seed, &events, &workflow, &[(action, abi)]);
             if valid {
-                assert_eq!(result?.map(|held| held.ticket()), Some(ticket));
+                check_assert_eq!(result?.map(|held| held.ticket()), Some(ticket));
             } else {
-                assert_eq!(
+                check_assert_eq!(
                     result,
                     Err(super::validate::cannot_resume_error("pending_actions"))
                 );

@@ -140,7 +140,7 @@ fn completion_requires_the_matching_node_and_deadline() -> Check {
                     timestamp: UtcTimestamp::UNIX_EPOCH,
                 },
             ];
-            assert_eq!(
+            check_assert_eq!(
                 completed_tail_step(&events, &plan),
                 (Some(index) == accepted).then_some(STEP),
                 "{accepted:?} row {index}"
@@ -156,7 +156,7 @@ fn later_moving_row_blocks_an_older_completion() -> Check {
         action: ActionId::new(1),
         input: INPUT,
     })?;
-    assert_eq!(completed_tail_step(&[], &plan), None);
+    check_assert_eq!(completed_tail_step(&[], &plan), None);
     for step in [StepIdx::ZERO, StepIdx::new(u16::MAX)] {
         let events = [
             action(),
@@ -167,7 +167,7 @@ fn later_moving_row_blocks_an_older_completion() -> Check {
                 output: OUTPUT,
             },
         ];
-        assert_eq!(completed_tail_step(&events, &plan), None);
+        check_assert_eq!(completed_tail_step(&events, &plan), None);
     }
     Ok(())
 }
