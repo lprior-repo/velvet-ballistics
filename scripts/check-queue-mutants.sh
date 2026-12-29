@@ -57,7 +57,7 @@ baseline crates/vb_runtime/src/action_queue/queue.rs \
     -p vb_runtime --test action_queue_dst
 check_mutant threshold 'depth >= threshold' 'depth > threshold' '(0, 1, 1, Submit)'
 check_mutant fifo 'pop_front()' 'pop_back()' '(0, 2, 4, Complete)'
-check_mutant capacity 'inner.items.len() >=' 'inner.items.len() >' '(0, 1, 2, Submit)'
+check_mutant capacity 'depth::full(inner.items.len(), self.capacity.get())' 'inner.items.len() > self.capacity.get()' '(0, 1, 2, Submit)'
 check_mutant warning_full 'BackpressureWarningOutcome::ChannelFull' 'BackpressureWarningOutcome::NotSent' '(0, 1, 4, Submit)'
 check_mutant disconnected 'BackpressureWarningOutcome::ChannelDisconnected' 'BackpressureWarningOutcome::NotSent' '(0, 1, 529, Submit)'
 check_mutant rounding 'checked_add(scaled, 9)' 'checked_add(scaled, 0)' '(0, 2, 1, Submit)'
