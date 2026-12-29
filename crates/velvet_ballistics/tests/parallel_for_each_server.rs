@@ -229,7 +229,7 @@ fn run_compiled_runs_a_parallel_loop() -> TestResult {
     ])?;
     check_assert_eq!(printed, expected);
     for name in ["compiled.db", "source.db"] {
-        let journal = FjallJournal::open(&dir.path().join(name), None)?;
+        let journal = FjallJournal::open(dir.path().join(name), None)?;
         let events = journal.events_for_run_full(RunId::new(1))?;
         check_assert_eq!(result(&events)?, SlotValue::I64(52));
     }

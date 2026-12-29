@@ -114,15 +114,16 @@ fn agent_context_stderr_is_empty_on_success() {
 }
 
 #[test]
-fn agent_context_envelope_fits_with_maximal_version_escaping() -> Result<(), serde_json::Error> {
+fn agent_context_envelope_fits_with_maximal_version_escaping()
+-> Result<(), Box<dyn std::error::Error>> {
     let output = run_cli(&[OsStr::new("agent-context")]);
-    assert!(output.status.success());
+    check_condition!(output.status.success());
     let mut envelope: Value = serde_json::from_slice(&output.stdout)?;
     // The unit test checks that only version varies. Each NUL encodes as
     // six JSON bytes, the maximum per input byte over the 64-byte domain.
-    envelope["version"] = Value::String("\0".repeat(64));
+    *envelope.get_mut("version").ok_or("missing version")? = Value::String("\0".repeat(64));
     let line = format!("{envelope}\n");
-    assert!(
+    check_condition!(
         line.len() <= 8192,
         "escaped envelope uses {} bytes",
         line.len()
@@ -137,7 +138,10 @@ fn agent_context_covers_parser_and_query_flags() -> Result<(), Box<dyn std::erro
     check_condition!(output.stderr.is_empty());
     check_condition!(output.stdout.len() <= 8192 && output.stdout.ends_with(b"\n"));
     let schema: Value = serde_json::from_slice(&output.stdout)?;
-    let commands = schema["commands"].as_object().ok_or("commands")?;
+    let commands = schema
+        .get("commands")
+        .and_then(Value::as_object)
+        .ok_or("commands")?;
     let expected = "help version agent-context ai-context status system action validate verify explain compile run run-compiled ipc-serve inspect events replay trace retry resume bench-run doctor inspect-pending-ask list-set-aside command-outcome events-with-stats answer graph diff incident submit simulate cancel kill";
     check_assert_eq!(commands.len(), expected.split_whitespace().count());
     for name in expected.split_whitespace() {
@@ -156,7 +160,15 @@ fn agent_context_covers_parser_and_query_flags() -> Result<(), Box<dyn std::erro
         ("command-outcome", "--ticket", "u64!"),
         ("events-with-stats", "--from-sequence", "u64"),
     ] {
-        check_assert_eq!(commands[name]["flags"][flag], spec, "{name} {flag}");
+        check_assert_eq!(
+            commands
+                .get(name)
+                .and_then(|cmd| cmd.get("flags"))
+                .and_then(|flags| flags.get(flag))
+                .ok_or_else(|| format!("missing {name} {flag}"))?,
+            spec,
+            "{name} {flag}"
+        );
     }
     for name in [
         "list-set-aside",
@@ -164,8 +176,12 @@ fn agent_context_covers_parser_and_query_flags() -> Result<(), Box<dyn std::erro
         "events-with-stats",
         "kill",
     ] {
-        check_assert_eq!(commands[name]["positionals"], serde_json::json!(["run_id"]));
-        check_assert_eq!(commands[name]["flags"]["--db"], "path!");
+        let command = commands.get(name).ok_or(name)?;
+        check_assert_eq!(
+            command.get("positionals").ok_or("positionals")?,
+            &serde_json::json!(["run_id"])
+        );
+        check_assert_eq!(command.pointer("/flags/--db").ok_or("--db")?, "path!");
     }
     Ok(())
 }
