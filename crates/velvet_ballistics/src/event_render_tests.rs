@@ -1,9 +1,6 @@
 //! VB-123: test both CLI projections against the same typed rows as the diff.
 use crate::commands_diff::event_name;
-#[path = "commands_diff/tests/catalog.rs"]
-mod catalog;
-#[path = "commands_diff/tests/fixtures.rs"]
-mod fixtures;
+use crate::commands_diff::tests::semantic::catalog;
 type Check<T = ()> = Result<T, Box<dyn std::error::Error>>;
 use crate::{events::event_line, replay::event_to_json};
 use vb_storage::JournalEvent;
@@ -19,8 +16,15 @@ fn every_row_has_a_stable_label_and_actual_sequence_on_both_surfaces() -> Check 
         let line = event_line(&row);
         let value = event_to_json(&row);
         check_assert_ne!(label, "Unknown");
-        check_assert_eq!(value["seq"], row.seq().get(), "{label}");
-        check_assert_eq!(value["type"], label);
+        check_assert_eq!(
+            value.get("seq").and_then(serde_json::Value::as_u64),
+            Some(row.seq().get()),
+            "{label}"
+        );
+        check_assert_eq!(
+            value.get("type").and_then(serde_json::Value::as_str),
+            Some(label)
+        );
         check_condition!(line.starts_with("  seq=47"), "{line}");
         check_condition!(line.split_whitespace().nth(1) == Some(label), "{line}");
     }

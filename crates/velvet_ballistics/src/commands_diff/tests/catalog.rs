@@ -148,7 +148,7 @@ fn gates(run: RunId, seq: EventSeq, time: u64) -> Check<Vec<JournalEvent>> {
 }
 
 // Move identity and wall-clock coordinates while keeping business data fixed.
-pub(super) fn rows(run_id: u32, index: u32, millis: u32) -> Check<Vec<JournalEvent>> {
+pub(crate) fn rows(run_id: u32, index: u32, millis: u32) -> Check<Vec<JournalEvent>> {
     let run = RunId::new(u64::from(run_id));
     let seq = EventSeq::new(u64::from(index));
     let time = u64::from(millis);
