@@ -55,7 +55,7 @@ enum OldQueryResponse {
 }
 
 #[test]
-fn ask_boundary_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
+fn ask_boundary_wire_tags_and_field_order_are_stable() -> crate::test_assertions::TestResult {
     let run_id = RunId::new(1);
     let fixtures: &[(&[u8], IpcPayload)] = &[
         (
@@ -80,8 +80,8 @@ fn ask_boundary_wire_tags_and_field_order_are_stable() -> Result<(), postcard::E
         (&[15, 1], IpcPayload::InspectPendingAsk { run_id }),
     ];
     for (bytes, payload) in fixtures {
-        assert_eq!(postcard::to_allocvec(payload)?.as_slice(), *bytes);
-        assert_eq!(
+        check_assert_eq!(postcard::to_allocvec(payload)?.as_slice(), *bytes);
+        check_assert_eq!(
             postcard::take_from_bytes::<IpcPayload>(bytes)?,
             (payload.clone(), &[][..])
         );
@@ -101,8 +101,8 @@ fn ask_boundary_wire_tags_and_field_order_are_stable() -> Result<(), postcard::E
         (&[16], IpcResponse::NoPendingAsk),
     ];
     for (bytes, response) in responses {
-        assert_eq!(postcard::to_allocvec(response)?.as_slice(), *bytes);
-        assert_eq!(
+        check_assert_eq!(postcard::to_allocvec(response)?.as_slice(), *bytes);
+        check_assert_eq!(
             postcard::take_from_bytes::<IpcResponse>(bytes)?,
             (response.clone(), &[][..])
         );
@@ -111,7 +111,7 @@ fn ask_boundary_wire_tags_and_field_order_are_stable() -> Result<(), postcard::E
 }
 
 #[test]
-fn ticketed_result_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
+fn ticketed_result_wire_tags_and_field_order_are_stable() -> crate::test_assertions::TestResult {
     let ticket = ActionTicket {
         run: RunId::new(1),
         step: StepIdx::new(2),
@@ -140,11 +140,11 @@ fn ticketed_result_wire_tags_and_field_order_are_stable() -> Result<(), postcard
         ),
     ] {
         let bytes = [tag, 1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 42];
-        assert_eq!(
+        check_assert_eq!(
             postcard::to_allocvec(&payload)?.as_slice(),
             bytes.as_slice()
         );
-        assert_eq!(
+        check_assert_eq!(
             postcard::take_from_bytes::<IpcPayload>(&bytes)?,
             (payload, &[][..])
         );
@@ -153,7 +153,7 @@ fn ticketed_result_wire_tags_and_field_order_are_stable() -> Result<(), postcard
 }
 
 #[test]
-fn query_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
+fn query_wire_tags_and_field_order_are_stable() -> crate::test_assertions::TestResult {
     let run_id = RunId::new(1);
     let fixtures: &[(&[u8], IpcPayload)] = &[
         (
@@ -176,8 +176,8 @@ fn query_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
         ),
     ];
     for (bytes, payload) in fixtures {
-        assert_eq!(postcard::to_allocvec(payload)?.as_slice(), *bytes);
-        assert_eq!(
+        check_assert_eq!(postcard::to_allocvec(payload)?.as_slice(), *bytes);
+        check_assert_eq!(
             postcard::take_from_bytes::<IpcPayload>(bytes)?,
             (payload.clone(), &[][..])
         );
@@ -207,8 +207,8 @@ fn query_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
         ),
     ];
     for (bytes, response) in responses {
-        assert_eq!(postcard::to_allocvec(response)?.as_slice(), *bytes);
-        assert_eq!(
+        check_assert_eq!(postcard::to_allocvec(response)?.as_slice(), *bytes);
+        check_assert_eq!(
             postcard::take_from_bytes::<IpcResponse>(bytes)?,
             (response.clone(), &[][..])
         );
@@ -217,12 +217,12 @@ fn query_wire_tags_and_field_order_are_stable() -> Result<(), postcard::Error> {
 }
 
 #[test]
-fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture() -> Result<(), postcard::Error>
-{
+fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture()
+-> crate::test_assertions::TestResult {
     let run_id = RunId::new(7);
     let old_request_bytes = [18, 7, 9];
     let current_request = postcard::take_from_bytes::<IpcPayload>(&old_request_bytes)?.0;
-    assert_eq!(
+    check_assert_eq!(
         current_request,
         IpcPayload::ListEventsWithStats {
             run_id,
@@ -235,8 +235,8 @@ fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture() -> Result
         from_sequence: 9,
     };
     let encoded = postcard::to_allocvec(&current_request)?;
-    assert_eq!(encoded, old_request_bytes);
-    assert_eq!(
+    check_assert_eq!(encoded, old_request_bytes);
+    check_assert_eq!(
         postcard::take_from_bytes::<OldQueryPayload>(&encoded)?.0,
         OldQueryPayload::ListEventsWithStats {
             run_id,
@@ -246,7 +246,7 @@ fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture() -> Result
 
     let old_response_bytes = [19, 0, 3];
     let current_response = postcard::take_from_bytes::<IpcResponse>(&old_response_bytes)?.0;
-    assert_eq!(
+    check_assert_eq!(
         current_response,
         IpcResponse::EventsWithStats {
             events: vec![],
@@ -259,8 +259,8 @@ fn query_wire_is_bidirectionally_compatible_with_old_decoder_fixture() -> Result
         dropped: 3,
     };
     let encoded = postcard::to_allocvec(&current_response)?;
-    assert_eq!(encoded, old_response_bytes);
-    assert_eq!(
+    check_assert_eq!(encoded, old_response_bytes);
+    check_assert_eq!(
         postcard::take_from_bytes::<OldQueryResponse>(&encoded)?.0,
         OldQueryResponse::EventsWithStats {
             events: vec![],
