@@ -2,9 +2,9 @@
 kernel_mutant recovery_pending_capacity vb_runtime/src/runtime/recovery_product/attempts/recovery_pending_capacity.rs \
     'maximum == capacity' 'maximum >= capacity' 'accept a smaller inline ticket'
 kernel_mutant recovery_pending_capacity vb_runtime/src/runtime/recovery_product/attempts/recovery_pending_capacity.rs \
-    'capacity != 0 && value == capacity as i64' 'value == capacity as i64' 'accept a zero slot'
+    'capacity != 0 && matches!(u16::try_from(value), Ok(n) if n == capacity)' 'matches!(u16::try_from(value), Ok(n) if n == capacity)' 'accept a zero slot'
 kernel_mutant recovery_pending_capacity vb_runtime/src/runtime/recovery_product/attempts/recovery_pending_capacity.rs \
-    'value == capacity as i64' 'value as u16 == capacity' 'narrow an oversized signed retry slot'
+    'matches!(u16::try_from(value), Ok(n) if n == capacity)' 'value as u16 == capacity' 'narrow an oversized signed retry slot'
 kernel_mutant recovery_pending_capacity vb_runtime/src/runtime/recovery_product/attempts/recovery_pending_capacity.rs \
     '        Source::Default => 1 == capacity,' '        Source::Default => capacity <= 1,' 'accept zero without a policy'
 caller_mutant vb_runtime/src/runtime/recovery_product/attempts.rs \
