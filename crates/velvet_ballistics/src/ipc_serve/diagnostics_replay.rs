@@ -1,3 +1,4 @@
+use super::diagnostics::{after, compare};
 use super::{Diagnostics, IpcReporter};
 use std::collections::VecDeque;
 use std::sync::mpsc;
@@ -27,13 +28,13 @@ fn fixture() -> Result<Vec<Row>> {
 fn replay_ipc_reporter_queue() -> Result<()> {
     let rows = fixture()?;
     let traces = rows.chunk_by(|a, b| a[..3] == b[..3]);
-    assert_eq!(rows.len(), 188);
-    let mut count = 0;
+    compare(rows.len(), 188)?;
+    let mut count = 0_usize;
     for trace in traces {
         replay(trace)?;
-        count += 1;
+        count = count.checked_add(1).ok_or("trace count overflow")?;
     }
-    assert_eq!(count, 8);
+    compare(count, 8)?;
     Ok(())
 }
 
@@ -55,7 +56,7 @@ impl Sink {
             let _release = ready.recv_timeout(WAIT);
         })?);
         reporter.notice("startup".into());
-        assert_eq!(lines.recv_timeout(WAIT)?, "startup");
+        compare(lines.recv_timeout(WAIT)?, "startup")?;
         Ok((
             Self {
                 lines,
@@ -70,8 +71,11 @@ impl Sink {
 
     fn receive(&mut self) -> Result<()> {
         let (id, text) = self.expected.pop_front().ok_or("unexpected delivery")?;
-        assert_eq!(self.lines.recv_timeout(WAIT)?, text);
-        self.delivered += 1;
+        compare(self.lines.recv_timeout(WAIT)?, text)?;
+        self.delivered = self
+            .delivered
+            .checked_add(1)
+            .ok_or("delivery count overflow")?;
         self.last = id;
         Ok(())
     }
@@ -81,10 +85,10 @@ impl Sink {
         while !self.expected.is_empty() {
             self.receive()?;
         }
-        assert_eq!(
+        compare(
             self.lines.recv_timeout(WAIT),
-            Err(mpsc::RecvTimeoutError::Disconnected)
-        );
+            Err(mpsc::RecvTimeoutError::Disconnected),
+        )?;
         Ok(())
     }
 }
@@ -122,7 +126,7 @@ struct Instance {
 impl Instance {
     fn start() -> Result<Self> {
         let (sink, reporter) = Sink::start()?;
-        assert_eq!(reporter.0.last_report(), None);
+        compare(reporter.0.last_report(), None)?;
         Ok(Self {
             sink,
             live: Some(reporter),
@@ -133,32 +137,37 @@ impl Instance {
 
     fn advance(&mut self, row: Row) -> Result<()> {
         let [_, _, _, step, op, tick, last, queued, delivered, tail] = row;
-        assert_eq!(step, self.next);
-        self.next += 1;
+        compare(step, self.next)?;
+        self.next = self.next.checked_add(1).ok_or("step overflow")?;
         if op <= 5 {
             self.produce(step, op, tick, last, queued)?;
         } else {
             lifecycle(op, &mut self.live, &mut self.sink)?;
         }
-        assert_eq!(
+        compare(
             (
                 u64::try_from(self.sink.expected.len())?,
                 self.sink.delivered,
-                self.sink.last
+                self.sink.last,
             ),
-            (queued, delivered, tail)
-        );
+            (queued, delivered, tail),
+        )?;
         Ok(())
     }
 
     fn produce(&mut self, step: u64, op: u64, tick: u64, last: u64, queued: u64) -> Result<()> {
         let log = self.live.as_mut().ok_or("send after shutdown")?;
-        let text = send(log, op, step, self.base + Duration::from_millis(tick))?;
+        let text = send(
+            log,
+            op,
+            step,
+            after(self.base, Duration::from_millis(tick))?,
+        )?;
         let stamp = log.0.last_report().ok_or("missing rate timestamp")?;
         if step == 1 {
             self.base = stamp;
         }
-        assert_eq!(stamp, self.base + Duration::from_millis(last));
+        compare(stamp, after(self.base, Duration::from_millis(last))?)?;
         if queued > u64::try_from(self.sink.expected.len())? {
             self.sink.expected.push_back((step, text));
         }
@@ -173,7 +182,7 @@ impl Instance {
         {
             self.advance(row)?;
         }
-        assert_eq!(self.next, end + 1);
+        compare(self.next, end.checked_add(1).ok_or("trace end overflow")?)?;
         Ok(())
     }
 
@@ -187,7 +196,9 @@ fn replay(trace: &[Row]) -> Result<()> {
     for &row in trace {
         instance.advance(row)?;
     }
-    assert!(instance.closed());
+    if !instance.closed() {
+        return Err("trace ended before shutdown".into());
+    }
     Ok(())
 }
 
@@ -204,11 +215,17 @@ fn replay_ipc_reporter_isolation() -> Result<()> {
         let mut b = Instance::start()?;
         b.through(&rows, flowing, 4)?;
         a.through(&rows, stalled, 23)?;
-        assert!(a.live.is_none() && b.live.is_some());
+        if !(a.live.is_none() && b.live.is_some()) {
+            return Err("stalled reporter must be closed while flowing reporter is live".into());
+        }
         b.through(&rows, flowing, 23)?;
-        assert!(b.closed());
+        if !b.closed() {
+            return Err("flowing reporter did not close".into());
+        }
         a.through(&rows, stalled, 24)?;
-        assert!(a.closed());
+        if !a.closed() {
+            return Err("stalled reporter did not close".into());
+        }
     }
     Ok(())
 }
@@ -222,11 +239,10 @@ fn lifecycle(op: u64, live: &mut Option<IpcReporter>, sink: &mut Sink) -> Result
         7 => {
             let start = Instant::now();
             drop(live.take().ok_or("already closed")?);
-            assert!(
-                (Duration::from_millis(250)..Duration::from_secs(2)).contains(&start.elapsed()),
-                "blocked shutdown must wait only for the grace interval"
-            );
-            assert_eq!(sink.lines.try_recv(), Err(mpsc::TryRecvError::Empty));
+            if !(Duration::from_millis(250)..Duration::from_secs(2)).contains(&start.elapsed()) {
+                return Err("blocked shutdown must wait only for the grace interval".into());
+            }
+            compare(sink.lines.try_recv(), Err(mpsc::TryRecvError::Empty))?;
         }
         8 => sink.flush()?,
         9 => {
