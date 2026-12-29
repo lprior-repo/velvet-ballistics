@@ -159,5 +159,6 @@ pub(super) fn check_admission(
             result.is_ok(),
             "focused nonempty workflow has a valid entry and bounded edges"
         );
+        WholeWorkflowBudget::assert_small_graph_eligible(nodes);
     }
 }
