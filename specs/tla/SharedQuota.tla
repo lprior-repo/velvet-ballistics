@@ -58,9 +58,10 @@ Next == \E s \in Shard :
     \/ \E w \in Who, cost \in 0..2 : Reserve(s, w, cost) \/ Release(s, w, cost)
     \/ \E tl, gl \in 0..MaxLimit, validate \in BOOLEAN : Limits(s, tl, gl, validate)
 
-RaiseLimits == \E s \in Shard : Limits(s, MaxLimit, MaxLimit, TRUE)
-PositiveReserve == \E s \in Shard, w \in Who, cost \in 1..2 : Reserve(s, w, cost) /\ ~refused'
-FairSpec == Init /\ [][Next]_vars /\ WF_vars(RaiseLimits) /\ SF_vars(PositiveReserve)
+\* Persistent callers retry per subject when success is repeatedly possible.
+\* Neither operator intervention nor release of existing usage is fair.
+PositiveReserve(w) == \E s \in Shard, cost \in 1..2 : Reserve(s, w, cost) /\ ~refused'
+FairSpec == Init /\ [][Next]_vars /\ (\A w \in Who : SF_vars(PositiveReserve(w)))
 
 TypeOK == /\ used \in [Who -> 0..MaxUsage] /\ global \in 0..MaxUsage
           /\ tenantLimit \in 0..MaxLimit /\ globalLimit \in 0..MaxLimit
@@ -71,5 +72,6 @@ NoQuotaOverdraft ==
 NoNewDebt == [][ /\ (global' > global => global' <= globalLimit)
                  /\ \A w \in {"A", "B"} : used'[w] > used[w] => used'[w] <= tenantLimit ]_vars
 RefusalAtomicity == [][refused' => UNCHANGED <<ledger, checked>>]_vars
-EventuallyReserved == <> (global > 0)
+Room(w) == global < globalLimit /\ (w = "N" \/ used[w] < tenantLimit)
+EventuallyReserved == \A w \in Who : ([]<>Room(w)) => ([]<>(used[w] > 0))
 ====
