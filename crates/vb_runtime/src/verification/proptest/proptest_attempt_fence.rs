@@ -70,12 +70,20 @@ fn arb_hostile_ticket() -> impl Strategy<Value = ActionTicket> {
         )
 }
 
-fn make_do_run_state(step_count: u16) -> Result<RunState, proptest::test_runner::TestCaseError> {
+fn make_do_run_state() -> Result<RunState, proptest::test_runner::TestCaseError> {
     let do_node = node(
         StepIdx::ZERO,
         CompiledNodeKind::Do {
             action: ActionId::new(0),
             input: vb_core::ids::SlotIdx::new(0),
+        },
+        Some(vb_core::SlotIdx::new(1)),
+        Some(StepIdx::new(1)),
+    );
+    let finish = node(
+        StepIdx::new(1),
+        CompiledNodeKind::Finish {
+            result: vb_core::SlotIdx::new(1),
         },
         None,
         None,
@@ -85,11 +93,11 @@ fn make_do_run_state(step_count: u16) -> Result<RunState, proptest::test_runner:
         source_metadata: None,
         name: Box::from("proptest_do_wf"),
         digest: vb_core::ids::WorkflowDigest::from_bytes([0xBB; 32]),
-        nodes: Box::from([do_node]),
+        nodes: Box::from([do_node, finish]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
-        slot_count: 1,
+        slot_count: 2,
         symbols_count: 0,
         entry: StepIdx::ZERO,
         step_names: Box::from([]),
@@ -101,7 +109,13 @@ fn make_do_run_state(step_count: u16) -> Result<RunState, proptest::test_runner:
         }]),
     };
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
-    let frame = RunFrame::new(RunId::new(1), StepIdx::ZERO, step_count, 1)?;
+    let step_count = workflow.node_count();
+    let frame = RunFrame::new(
+        RunId::new(1),
+        StepIdx::ZERO,
+        step_count,
+        workflow.slot_count(),
+    )?;
 
     Ok(RunState {
         run_attempt: core::num::NonZeroU16::MIN,
@@ -124,7 +138,7 @@ proptest! {
         current in 2u16..100,
     ) {
         let capacity = current;
-        let mut state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -153,7 +167,7 @@ proptest! {
         current in 2u16..100,
     ) {
         let capacity = current;
-        let mut state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -187,7 +201,8 @@ proptest! {
         prop_assume!(incoming <= capacity);
         prop_assume!(capacity > 0);
 
-        let state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
+        *state.action_attempts.first_mut().ok_or_else(|| TestCaseError::fail("missing step zero"))? = current;
         let ticket = ActionTicket {
             run: RunId::new(1),
             step: StepIdx::new(0),
@@ -214,7 +229,7 @@ proptest! {
         let incoming = capacity.saturating_add(1);
         prop_assume!(incoming > capacity);
 
-        let state = make_do_run_state(1)?;
+        let state = make_do_run_state()?;
         let ticket = ActionTicket {
             run: RunId::new(1),
             step: StepIdx::new(0),
@@ -250,7 +265,7 @@ proptest! {
             capacity: max_attempts,
          fencing_token: 0, };
 
-        let mut state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = initial;
         }
@@ -284,7 +299,7 @@ proptest! {
     fn prop_scheduled_attempt_monotonic(
         attempts in proptest::collection::vec(1u16..50, 1..20),
     ) {
-        let mut state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
         let mut max_so_far: u16 = 0;
 
         for attempt in &attempts {
@@ -313,7 +328,7 @@ proptest! {
         (current, incoming, capacity) in (2u16..=u16::MAX)
             .prop_flat_map(|current| (Just(current), 1u16..current, current..=u16::MAX)),
     ) {
-        let mut state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
         state.frame.mark_running(StepIdx::ZERO)?;
         let slot = state.action_attempts.first_mut()
             .ok_or_else(|| TestCaseError::fail("missing attempt counter for step zero"))?;
@@ -335,7 +350,7 @@ proptest! {
             validate_action_completion(&state, ticket),
             Err(RuntimeError::StaleAttempt { incoming, current })
         );
-        prop_assert_eq!(state.action_attempts.as_ref(), &[current]);
+        prop_assert_eq!(state.action_attempts.as_ref(), &[current, 0]);
         prop_assert_eq!(&state.frame, &frame_before);
         prop_assert_eq!(
             validate_action_completion(&state, ActionTicket { attempt: current, ..ticket }),
@@ -363,10 +378,13 @@ proptest! {
             capacity,
          fencing_token: 0, };
 
-        let mut state = make_do_run_state(1)?;
-        let _ = state.frame.mark_running(StepIdx::ZERO);
-
+        let mut state = make_do_run_state()?;
+        state.frame.mark_running(StepIdx::ZERO)?;
+        record_scheduled_attempt(&mut state, ticket);
+        prop_assert_eq!(validate_action_completion(&state, ticket), Ok(()));
+        state.frame.mark_succeeded(StepIdx::ZERO)?;
         let result = validate_action_completion(&state, ticket);
+        prop_assert_eq!(&result, &Err(RuntimeError::InvalidActionCompletion));
         prop_assert_eq!(result, validate_action_completion(&state, ticket));
     }
 }
@@ -398,7 +416,7 @@ proptest! {
         attempt in proptest::prelude::any::<u16>(),
         capacity in proptest::prelude::any::<u16>(),
     ) {
-        let mut state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
@@ -423,7 +441,7 @@ proptest! {
     fn prop_zero_policy_rejects_all(
         (current, ticket_attempt) in (0u16..255, 0u16..255),
     ) {
-        let mut state = make_do_run_state(1)?;
+        let mut state = make_do_run_state()?;
         if let Some(slot) = state.action_attempts.get_mut(0) {
             *slot = current;
         }
