@@ -8,7 +8,7 @@ type Check = Result<(), Box<dyn std::error::Error>>;
 
 pub(in crate::server) fn replay() -> Check {
     let rows = include_str!("../../tests/fixtures/client_admission.txt");
-    assert_eq!(rows.lines().count(), 7);
+    check_assert_eq!(rows.lines().count(), 7);
     for row in rows.lines() {
         replay_edge(row)?;
     }
@@ -46,34 +46,34 @@ fn replay_edge(row: &str) -> Check {
     }
     let mut expected = server.clients.keys().copied().collect::<BTreeSet<_>>();
     if displaced == "1" {
-        assert!(expected.remove(&1));
+        check_condition!(expected.remove(&1));
     }
     if inserted == "1" {
-        assert!(expected.insert(token));
+        check_condition!(expected.insert(token));
     }
     server.admit_client(stream, first_new);
-    assert_eq!(
+    check_assert_eq!(
         server.clients.keys().copied().collect::<BTreeSet<_>>(),
         expected,
         "{row}"
     );
-    assert_eq!(
+    check_assert_eq!(
         server.next_token.checked_sub(token),
         Some(advanced.parse()?),
         "{row}"
     );
-    assert_eq!(
+    check_assert_eq!(
         server.displaced_clients(),
         displaced.parse::<u64>()?,
         "{row}"
     );
-    assert_eq!(server.rejected_clients(), rejected.parse::<u64>()?, "{row}");
+    check_assert_eq!(server.rejected_clients(), rejected.parse::<u64>()?, "{row}");
     let actual = match server.take_client_error() {
         None => "None",
         Some(IpcServerError::TooManyClients) => "Limit",
         Some(IpcServerError::PollFailed { .. }) => "Poll",
         Some(other) => return Err(other.into()),
     };
-    assert_eq!(actual, error, "{row}");
+    check_assert_eq!(actual, error, "{row}");
     Ok(())
 }
