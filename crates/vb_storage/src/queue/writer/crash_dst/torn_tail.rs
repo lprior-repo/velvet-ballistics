@@ -122,6 +122,9 @@ fn check_cut(
 #[test]
 #[ignore = "all byte offsets run in scripts/check-dst.sh"]
 fn every_buffered_tail_prefix_recovers_whole_groups() -> TestResult {
+    let _guard = super::CRASH_MATRIX
+        .lock()
+        .map_err(|_| "crash matrix poisoned")?;
     let size = check_cut(0, None)?;
     for keep in 1..=size {
         check_cut(keep, Some(size)).map_err(|error| format!("WAL cut {keep}/{size}: {error}"))?;
