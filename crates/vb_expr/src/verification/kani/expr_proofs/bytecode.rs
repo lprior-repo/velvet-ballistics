@@ -33,9 +33,11 @@ fn verify_const_fold_literal_never_panics() {
 #[kani::proof]
 #[kani::unwind(66)]
 fn verify_check_expr_stack_bound_never_panics() {
-    let ops = [ExprOp::LoadConst(ConstIdx::new(0)); 256];
-    let len = kani::any::<usize>() % (ops.len() + 1);
-    let result = check_expr_stack_bound(&ops[..len]);
+    const OPS: [ExprOp; 256] = [ExprOp::LoadConst(ConstIdx::new(0)); 256];
+    // Every prefix, including empty and full, is a separate reachable input.
+    let len = usize::from(kani::any::<u16>());
+    kani::assume(len <= OPS.len());
+    let result = check_expr_stack_bound(&OPS[..len]);
     if len == 1 {
         assert!(matches!(result, Ok(1)));
     } else {

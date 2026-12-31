@@ -86,25 +86,40 @@ fn validate_expr_op_count(ops: &[ExprOp]) -> CoreResult<()> {
     }
 }
 
-fn apply_expr_stack_effect(depth: u8, op: ExprOp) -> CoreResult<u8> {
+// Only two errors can occur while walking the bytecode. Carry the small
+// discriminator and limit through each step and convert on the error path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StackFailure {
+    Underflow,
+    Overflow(u8),
+}
+
+impl From<StackFailure> for CoreError {
+    fn from(error: StackFailure) -> Self {
+        match error {
+            StackFailure::Underflow => Self::ExpressionStackUnderflow,
+            StackFailure::Overflow(max) => Self::ExpressionStackOverflow { max },
+        }
+    }
+}
+
+fn apply_expr_stack_effect(depth: u8, op: ExprOp) -> Result<u8, StackFailure> {
     let effect = expr_stack_effect(op);
     let consumed = depth
         .checked_sub(effect.pop)
-        .ok_or(CoreError::ExpressionStackUnderflow)?;
+        .ok_or(StackFailure::Underflow)?;
     consumed
         .checked_add(effect.push)
-        .ok_or(CoreError::ExpressionStackOverflow {
-            max: MAX_EXPRESSION_STACK,
-        })
+        .ok_or(StackFailure::Overflow(MAX_EXPRESSION_STACK))
 }
 
-fn validate_expr_stack_capacity(required: u8, capacity: u8) -> CoreResult<()> {
+fn validate_expr_stack_capacity(required: u8, capacity: u8) -> Result<(), StackFailure> {
     if super::compile_limits::fits_amount(u64::from(required), u64::from(capacity))
         && super::compile_limits::fits_amount(u64::from(required), u64::from(MAX_EXPRESSION_STACK))
     {
         Ok(())
     } else {
-        Err(CoreError::ExpressionStackOverflow { max: capacity })
+        Err(StackFailure::Overflow(capacity))
     }
 }
 
@@ -178,5 +193,33 @@ fn operator_arity_matches_minimal_programs() -> Result<(), Box<dyn std::error::E
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn stack_bound_reports_first_error_for_every_load_prefix() -> Result<(), Box<dyn std::error::Error>>
+{
+    let ops = [ExprOp::LoadConst(ConstIdx::new(0)); MAX_EXPRESSION_OPS + 1];
+    for capacity in 0..=u8::MAX {
+        let limit = usize::from(capacity.min(MAX_EXPRESSION_STACK));
+        for len in 0..=ops.len() {
+            let expected = match len {
+                n if n > MAX_EXPRESSION_OPS => Err(CoreError::ResourceLimitExceeded {
+                    resource: "expression ops",
+                }),
+                0 => Err(CoreError::ExpressionStackUnderflow),
+                n if n > limit => Err(CoreError::ExpressionStackOverflow { max: capacity }),
+                1 => Ok(1),
+                _ => Err(CoreError::InvalidCompiledWorkflow {
+                    reason: "expression leaves non-single result",
+                }),
+            };
+            check_assert_eq!(check_expr_stack_bound(&ops[..len], capacity), expected);
+        }
+    }
+    check_assert_eq!(
+        check_expr_stack_bound(&[ExprOp::Add, ops[0]], 0),
+        Err(CoreError::ExpressionStackUnderflow)
+    );
     Ok(())
 }
