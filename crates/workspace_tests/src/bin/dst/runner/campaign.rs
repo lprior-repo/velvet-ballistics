@@ -66,6 +66,12 @@ pub(crate) fn campaign(plan: &Plan, mode: CampaignMode) -> Result<(), String> {
         &["--test=aggregate_usage_dimensions", "--test=taint_model"],
         &[],
     )?;
+    for case in [
+        "reserve_pair::cancelling_release_cannot_hide_reservation_overflow",
+        "reserve_pair::capacity_failure_precedes_release_underflow",
+    ] {
+        run.passed.require_exact(case)?;
+    }
     run.test(
         "vb_core",
         &["--lib"],

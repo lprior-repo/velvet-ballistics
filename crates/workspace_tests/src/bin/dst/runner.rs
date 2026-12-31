@@ -228,10 +228,10 @@ impl Campaign {
         if package == "vb_core"
             && targets.contains(&"--test=aggregate_usage_dimensions")
             && !log.contains(
-                "test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;",
+                "test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out;",
             )
         {
-            return Err("expected all 25 aggregate usage cases to run".into());
+            return Err("expected all 27 aggregate usage cases to run".into());
         }
         self.passed.record(&log);
         Ok(())
