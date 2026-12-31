@@ -20,6 +20,23 @@ Run `bash scripts/prepare-public-release.sh --dry-run`. Inspect the files and
 history for private data and internal evidence. Resolve any findings before
 staging. Repeat the checks if the candidate changes.
 
+### Prepare a clean snapshot when private history blocks release
+
+If the reviewed tree is clean but its ancestors contain private files, run
+the following in the development clone. The snapshot preserves the exact
+tree and starts a new history. Use a public Git identity for the commit.
+
+```bash
+source_sha=$(git rev-parse HEAD) &&
+sha=$(bash scripts/prepare-public-release.sh --snapshot-public-release "$source_sha") &&
+git branch "public-candidate/$sha" "$sha" &&
+git worktree add --detach "../velvet-public-$sha" "$sha"
+```
+
+Review the snapshot contents and author metadata, then repeat section 2
+in that detached worktree. Continue there with the snapshot SHA. The
+development branch retains its history and remains unsuitable for export.
+
 ## 4. Stage the reviewed commit
 
 From a clean, complete clone, set `sha=$(git rev-parse HEAD)` and run

@@ -146,12 +146,26 @@ good-rewritten() {
   expect_exports "$reviewed"
 }
 
+snapshot() {
+  GIT_AUTHOR_NAME=Fixture GIT_COMMITTER_NAME=Fixture \
+    GIT_AUTHOR_EMAIL=fixture@example.invalid GIT_COMMITTER_EMAIL=fixture@example.invalid \
+    bash scripts/prepare-public-release.sh --snapshot-public-release "$@"
+}
+
 history-leak() {
   private_commit -p "$sha"
   local clean_merge
   clean_merge=$(commit_fixture -p "$sha" -p "$blocked")
   archives "$clean_merge"
   published_tag "$clean_merge"
+  expect_history_refusal "forbidden root .beads in reachable commit $blocked" "$clean_merge"
+  local candidate before
+  before=$(git show-ref)
+  candidate=$(snapshot "$clean_merge")
+  [[ $(git rev-list --parents "$candidate") == "$candidate" ]]
+  [[ $(git rev-parse "$candidate^{tree}") == "$(git rev-parse "$clean_merge^{tree}")" ]]
+  [[ $(git show-ref) == "$before" ]]
+  preflight "$candidate"
   expect_history_refusal "forbidden root .beads in reachable commit $blocked" "$clean_merge"
 }
 
@@ -161,6 +175,7 @@ forbidden-tip() {
     mkdir "$root"; printf 'private' > "$root/item"; git add -f "$root"
     dirty=$(commit_fixture)
     expect_history_refusal "forbidden root $root in reachable commit $dirty" "$dirty"
+    expect_refusal "forbidden root $root" snapshot "$dirty"
     git read-tree "$sha"
   done
 }

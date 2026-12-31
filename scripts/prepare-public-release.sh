@@ -33,6 +33,9 @@ Default behavior is a read-only dry-run audit.
 
 Options:
   --dry-run              Show exact file counts and byte sizes to be removed (default).
+  --snapshot-public-release SHA
+                         Create a parentless commit from exactly the reviewed tree.
+                         Print its SHA after preflight. No refs or files are changed.
   --preflight-public-release SHA
                          Before the first public push, check the reviewed full commit
                          SHA and all reachable ancestry for forbidden roots. Local only;
@@ -398,13 +401,26 @@ both tag downloads before publishing the release.
 EOF
 }
 
-if [[ ${1:-} == --preflight-public-release || ${1:-} == --verify-github-source ]]; then
+if [[ ${1:-} == --snapshot-public-release || ${1:-} == --preflight-public-release || ${1:-} == --verify-github-source ]]; then
   mode=$1
   shift
   REPO_ROOT="$(resolve_repo_root)"
   cd "$REPO_ROOT"
   source "$SCRIPT_DIR/verify-github-source.sh"
   case $mode in
+    --snapshot-public-release)
+      [[ $# == 1 ]] || die 'Usage: --snapshot-public-release SHA'
+      export GIT_NO_REPLACE_OBJECTS=1 GIT_NO_LAZY_FETCH=1 GIT_ALLOW_PROTOCOL=''
+      [[ $1 =~ ^[0-9a-f]{40}$ && $(git cat-file -t "$1") == commit ]] ||
+        die 'Expected the full SHA of a reviewed commit.'
+      tree=$(git rev-parse --verify "$1^{tree}")
+      candidate=$(git commit-tree "$tree" -m 'Velvet public source snapshot')
+      [[ $(git rev-list --parents -1 "$candidate") == "$candidate" &&
+         $(git rev-parse "$candidate^{tree}") == "$tree" ]] ||
+        die 'Snapshot does not match the reviewed source tree.'
+      preflight_public_release "$candidate"
+      printf '%s\n' "$candidate"
+      ;;
     --preflight-public-release)
       [[ $# == 1 ]] || die 'Usage: --preflight-public-release SHA'
       preflight_public_release "$1"
