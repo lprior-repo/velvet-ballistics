@@ -31,8 +31,8 @@ printf 'Veil rejected invalid failure reentry; counterexample: %s\n' "$work/inva
 bash "$lake" lean JournalCommands.lean -- -DwarningAsError=true | tee "$work/journal.log"
 grep -Fxq 'Initialization must establish the invariant:' "$work/journal.log"
 for obligation in doesNotThrow accepted_has_append refusal_preserves_state append_answered_target \
-    append_cancelled_target append_resumed_target append_retried_target duplicate_target \
-    stale_target invalid_target completed_terminal cancelled_resume_exception; do
+    append_cancelled_target resume_never_appends append_retried_target duplicate_target \
+    stale_target invalid_target completed_terminal cancelled_terminal cancelled_resume_stale waiting_resume_invalid answer_reactivates; do
     test "$(grep -Ec "^ +${obligation} \.\.\. " "$work/journal.log")" = 2
 done
 grep -Fq 'No violation (explored 24 states)' "$work/journal.log"
@@ -44,14 +44,14 @@ test "$(wc -l < "$work/journal-observed.tsv")" = 24
 diff -u "$work/journal-fixture.tsv" "$work/journal-observed.tsv"
 
 "$work/replace-once" verification/veil/JournalCommands.lean "$work/InvalidJournalResume.lean" \
-    'requested = resume ∧ (old = cancelled ∨ old = waiting_answer)' \
-    'requested = resume ∧ old = waiting_answer'
+    '(requested = resume ∨ requested = retry) ∧ old = cancelled' \
+    'requested = retry ∧ old = cancelled'
 if bash "$lake" lean "$work/InvalidJournalResume.lean" -- -DwarningAsError=true > "$work/invalid-journal.log" 2>&1; then
     printf 'Veil accepted misclassified cancelled resume\n' >&2
     exit 1
 fi
-awk -v name=cancelled_resume_exception '$1 == name && $2 == "..." {action=1; next} action {if ($0 ~ /Counterexample \(WP\):/) found=1; action=0} END {exit !found}' "$work/invalid-journal.log"
-grep -Fq 'Violation: safety_failure (violates: invalid_target, cancelled_resume_exception)' "$work/invalid-journal.log"
+awk -v name=cancelled_resume_stale '$1 == name && $2 == "..." {action=1; next} action {if ($0 ~ /Counterexample \(WP\):/) found=1; action=0} END {exit !found}' "$work/invalid-journal.log"
+grep -Fq 'Violation: safety_failure (violates: invalid_target, cancelled_resume_stale)' "$work/invalid-journal.log"
 printf 'Veil rejected misclassified cancelled resume; counterexample: %s\n' "$work/invalid-journal.log"
 
 "$work/replace-once" verification/veil/JournalCommands.lean "$work/InvalidJournalRetry.lean" \
@@ -62,7 +62,7 @@ if bash "$lake" lean "$work/InvalidJournalRetry.lean" -- -DwarningAsError=true >
     exit 1
 fi
 awk -v name=accepted_has_append '$1 == name && $2 == "..." {action=1; next} action {if ($0 ~ /Counterexample \(WP\):/) found=1; action=0} END {exit !found}' "$work/invalid-journal-retry.log"
-grep -Fq 'Violation: safety_failure (violates: accepted_has_append, cancelled_resume_exception)' "$work/invalid-journal-retry.log"
+grep -Fq 'Violation: safety_failure (violates: accepted_has_append, cancelled_terminal)' "$work/invalid-journal-retry.log"
 printf 'Veil rejected retry from Cancelled; counterexample: %s\n' "$work/invalid-journal-retry.log"
 
 bash "$lake" lean RuntimeOwners.lean -- -DwarningAsError=true | tee "$work/owners.log"

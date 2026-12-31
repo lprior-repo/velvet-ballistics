@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
-version=$(cargo kani --version) || { echo 'cargo kani is required' >&2; exit 1; }
-if [[ ${version%%$'\n'*} != 'Kani Rust Verifier 0.69.0 (cargo plugin)' ]]; then
+# Prefer the configured plugin. If it targets a different Kani release,
+# use the same pinned installation as the standalone proof gates.
+runner=(cargo kani)
+required='Kani Rust Verifier 0.69.0 (cargo plugin)'
+version=$("${runner[@]}" --version) || version=unavailable
+if [[ ${version%%$'\n'*} != "$required" ]]; then
+    bin=${KANI_BIN:-${KANI_HOME:-$HOME/.kani}/kani-0.69.0/bin}
+    if [[ -x "$bin/kani-driver" ]]; then
+        export PATH="$bin:$bin/../toolchain/bin:$PATH"
+        runner=("$bin/kani-driver" kani)
+        version=$("${runner[@]}" --version)
+    fi
+fi
+if [[ ${version%%$'\n'*} != "$required" ]]; then
     printf 'Required Kani 0.69.0, found %s\n' "$version" >&2
     exit 1
 fi
@@ -24,6 +36,6 @@ limit=${KANI_TIMEOUT_SECONDS:-600}
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 for proof in "${proofs[@]}"; do
-    timeout "$limit" cargo kani "${args[@]}" --harness "$proof" 2>&1 | tee "$log"
+    timeout "$limit" "${runner[@]}" "${args[@]}" --harness "$proof" 2>&1 | tee "$log"
     grep -Fxq 'Complete - 1 successfully verified harnesses, 0 failures, 1 total.' "$log" || exit 1
 done

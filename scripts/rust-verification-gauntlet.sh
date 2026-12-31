@@ -76,12 +76,12 @@ case "$MODE" in
     ;;
 
   proof|all)
-    info "Mode: proof/all (deep + full verification)"
+    info "Mode: proof/all (step-state replay, Kani admission and Verus registry)"
     run_cargo "DRIFT-STEPSTATE-001" bash scripts/check-stepstate-matrix.sh || FAILED=1
-    run_cargo "KANI-ADMISSION-001-MALFORMED-GATE-PROOF-REJECT" "$SCRIPT_DIR/kani-checked.sh" --lib --package vb_runtime --features kani-capability-harnesses --harness strict_admission_invalid_artifact_cases_reject || FAILED=1
+    run_cargo "KANI-ADMISSION-001-MALFORMED-GATE-PROOF-REJECT" "$SCRIPT_DIR/kani-checked.sh" --lib --package vb_runtime --features kani-capability-harnesses -Z stubbing --harness strict_admission_invalid_artifact_cases_reject || FAILED=1
     run_cargo "KANI-ADMISSION-001-CAPABILITY-REJECT" "$SCRIPT_DIR/kani-checked.sh" --lib --package vb_runtime --features kani-capability-harnesses --harness strict_admission_invalid_capability_rejects || FAILED=1
     run_cargo "KANI-ADMISSION-001-IR-VERSION-ACCEPT" "$SCRIPT_DIR/kani-checked.sh" --lib --package vb_runtime --features kani-capability-harnesses --harness strict_admission_current_ir_version_admits || FAILED=1
-    info "NOTE: Verus proofs (VERUS-EXPR-STACK-001, VERUS-SLOT-MAX-001) are WAIVED — toolchain not installed"
+    run_cargo "VERUS-REGISTRY" bash scripts/verify-verus.sh || FAILED=1
     ;;
 
   *)

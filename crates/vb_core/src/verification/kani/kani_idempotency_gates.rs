@@ -221,6 +221,7 @@ fn validate_action_outcome_symbolic_completion_matrix() {
 
 #[kani::proof]
 #[kani::unwind(6)]
+#[kani::solver(z3)]
 fn kani_action_ticket_has_valid_key() {
     let selector = kani::any::<u8>() % 4;
     let (run, seq, action) = match selector {

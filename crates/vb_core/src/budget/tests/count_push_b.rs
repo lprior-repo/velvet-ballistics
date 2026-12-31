@@ -754,11 +754,14 @@ fn aggregate_reservation_debug_format() -> Result<(), String> {
 
 #[test]
 fn aggregate_budget_error_workflow_debug() -> Result<(), String> {
+    #[cfg(kani)]
+    let err = AggregateBudgetError::WorkflowBudget;
+    #[cfg(not(kani))]
     let err = AggregateBudgetError::WorkflowBudget(WorkflowError::EntryOutOfBounds {
         entry: StepIdx::new(5),
     });
-    let debug = format!("{:?}", err);
-    ensure_equal(debug.is_empty(), false)
+    let debug = format!("{err:?}");
+    ensure_equal(debug.contains("WorkflowBudget"), true)
 }
 
 #[test]

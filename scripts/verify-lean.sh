@@ -2,7 +2,14 @@
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-PROOF_DIR="${LEAN_PROOF_DIR:-$ROOT/proofs/lean}"
+# The in-tree package has no default Lake target. Run the model checks
+# explicitly so a successful empty build cannot count as verification.
+if [[ -z ${LEAN_PROOF_DIR:-} ]]; then
+  bash "$ROOT/scripts/check-veil-frame.sh"
+  ELAN_HOME="$ROOT/target/veil-tools/elan" bash "$ROOT/scripts/test-ipc-durability-lean.sh"
+  exit 0
+fi
+PROOF_DIR="$LEAN_PROOF_DIR"
 
 if [ ! -d "$PROOF_DIR" ]; then
   if [ "${LEAN_REQUIRED:-0}" = "1" ]; then

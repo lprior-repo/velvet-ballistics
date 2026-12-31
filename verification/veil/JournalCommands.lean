@@ -33,7 +33,7 @@ action decide (old : Lifecycle) (requested : Command) {
   outcome := invalid
   if requested = answer then
     if old = waiting_answer then
-      current := completed
+      current := active
       outcome := append_answered
       accepted := true
     else
@@ -52,10 +52,6 @@ action decide (old : Lifecycle) (requested : Command) {
         outcome := duplicate
       if old = completed then
         outcome := stale
-  if requested = resume ∧ (old = cancelled ∨ old = waiting_answer) then
-    current := active
-    outcome := append_resumed
-    accepted := true
   if requested = retry ∧ old = failed then
     current := active
     outcome := append_retried
@@ -63,21 +59,24 @@ action decide (old : Lifecycle) (requested : Command) {
   if (requested = resume ∨ requested = retry) ∧ old = active then
     outcome := duplicate
   if ((requested = resume ∨ requested = retry) ∧ old = completed) ∨
-      (requested = retry ∧ old = cancelled) then
+      ((requested = resume ∨ requested = retry) ∧ old = cancelled) then
     outcome := stale
 }
 
 safety [accepted_has_append] accepted ↔ (outcome = append_answered ∨ outcome = append_cancelled ∨ outcome = append_resumed ∨ outcome = append_retried)
 safety [refusal_preserves_state] ¬accepted → current = prior
-safety [append_answered_target] outcome = append_answered → prior = waiting_answer ∧ command = answer ∧ current = completed
+safety [append_answered_target] outcome = append_answered → prior = waiting_answer ∧ command = answer ∧ current = active
 safety [append_cancelled_target] outcome = append_cancelled → (prior = active ∨ prior = waiting_answer) ∧ command = cancel ∧ current = cancelled
-safety [append_resumed_target] outcome = append_resumed → (prior = cancelled ∨ prior = waiting_answer) ∧ command = resume ∧ current = active
+safety [resume_never_appends] command = resume → ¬accepted ∧ outcome ≠ append_resumed
 safety [append_retried_target] outcome = append_retried → prior = failed ∧ command = retry ∧ current = active
 safety [duplicate_target] outcome = duplicate → (prior = completed ∧ command = answer) ∨ (prior = cancelled ∧ command = cancel) ∨ (prior = active ∧ (command = resume ∨ command = retry))
-safety [stale_target] outcome = stale → (command = answer ∧ (prior = active ∨ prior = cancelled ∨ prior = failed)) ∨ (command = cancel ∧ prior = completed) ∨ (command = resume ∧ prior = completed) ∨ (command = retry ∧ (prior = cancelled ∨ prior = completed))
-safety [invalid_target] outcome = invalid → (prior = pending ∧ (command = answer ∨ command = cancel ∨ command = resume ∨ command = retry)) ∨ (command = cancel ∧ prior = failed) ∨ (command = resume ∧ prior = failed) ∨ (command = retry ∧ prior = waiting_answer)
+safety [stale_target] outcome = stale → (command = answer ∧ (prior = active ∨ prior = cancelled ∨ prior = failed)) ∨ (command = cancel ∧ prior = completed) ∨ (command = resume ∧ (prior = cancelled ∨ prior = completed)) ∨ (command = retry ∧ (prior = cancelled ∨ prior = completed))
+safety [invalid_target] outcome = invalid → (prior = pending ∧ (command = answer ∨ command = cancel ∨ command = resume ∨ command = retry)) ∨ (command = cancel ∧ prior = failed) ∨ (command = resume ∧ (prior = waiting_answer ∨ prior = failed)) ∨ (command = retry ∧ prior = waiting_answer)
 safety [completed_terminal] prior = completed → current = completed
-safety [cancelled_resume_exception] prior = cancelled → (accepted ↔ command = resume)
+safety [cancelled_terminal] prior = cancelled → ¬accepted ∧ current = cancelled
+safety [cancelled_resume_stale] prior = cancelled ∧ command = resume → outcome = stale
+safety [waiting_resume_invalid] prior = waiting_answer ∧ command = resume → outcome = invalid
+safety [answer_reactivates] prior = waiting_answer ∧ command = answer → accepted ∧ current = active
 termination false
 
 #gen_spec

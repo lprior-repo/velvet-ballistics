@@ -105,8 +105,9 @@ Drive == CASE pc = "StartOuter"  -> Success(IF Local THEN "Dispatch" ELSE "Start
 
 FinalInvocation == Local \/ (outer = OuterMax /\ inner = InnerMax)
 
+FirstAttempt == 1
 Issue ==
-    /\ pc = "Dispatch" /\ LiveAppend("Dispatch", executed, 1, "Pending")
+    /\ pc = "Dispatch" /\ LiveAppend("Dispatch", executed, FirstAttempt, "Pending")
     /\ UNCHANGED <<executed, outer, inner>>
 
 Complete ==
@@ -247,6 +248,8 @@ HandlerTraceInvariant ==
          (handlerIndex = "owned" /\ handlerEvents = OwnedHandlerTrace)
     /\ handlerOutcome # "Pending" => (handlerOutcome = "Accepted" <=> handlerIndex = "owned")
 
+\* The backedge starts a new invocation. Only the fence continues across it.
+HandlerTicket == <<executed + Cardinality(DOMAIN Route), FirstAttempt, Len(TicketRows(journal,0)) + 1>>
 HandlerAuthority ==
     /\ handlerOutcome = "Accepted" =>
            /\ handlerIndex = "owned"
@@ -255,6 +258,7 @@ HandlerAuthority ==
            /\ handlerEvents[5] = "HandlerSucceeded"
            /\ handlerEvents[14] = "Backedge"
            /\ handlerEvents[16] = "FreshTicket"
+           /\ HandlerTicket = <<5, 1, 3>>
     /\ handlerPhase = "Done" /\ handlerIndex \in (HandlerCases \ {"owned"}) =>
            /\ handlerOutcome = "Blocked"
            /\ ~("FreshTicket" \in {handlerEvents[i] : i \in DOMAIN handlerEvents})
@@ -290,5 +294,5 @@ ExportOracle ==
     /\ handlerPhase \in {"Reopened", "Done"} =>
          PrintT(<<"NESTED_REPEAT_RETRY", "handler", handlerIndex, handlerPhase,
                   handlerOutcome = "Accepted", handlerEvents, TicketRows(journal,0),
-                  IF Len(handlerEvents) = HandlerEventBound THEN <<executed + Cardinality(DOMAIN Route), 2, 3>> ELSE <<>>>>)
+                  IF Len(handlerEvents) = HandlerEventBound THEN HandlerTicket ELSE <<>>>>)
 ====
