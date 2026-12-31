@@ -2,18 +2,51 @@
 
 use libfuzzer_sys::fuzz_target;
 
+fn check_remainder<T>(data: &[u8], decoded: postcard::Result<(T, &[u8])>) {
+    if let Ok((_, remaining)) = decoded {
+        assert!(data.ends_with(remaining));
+    }
+}
+
 fuzz_target!(|data: &[u8]| {
     // Reach payload readers even when the outer checksums do not match.
     if data.len() <= 4096 {
-        let _ = postcard::take_from_bytes::<vb_storage::JournalEvent>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::RunHeaderRecord>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::RunInputsRecord>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::IndexActionRecord>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::IndexWorkflowRecord>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::IndexStatusRecord>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::CompiledIrRecord>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::WorkflowSourceRecord>(data);
-        let _ = postcard::take_from_bytes::<vb_storage::BlobRecord>(data);
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::JournalEvent>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::RunHeaderRecord>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::RunInputsRecord>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::IndexActionRecord>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::IndexWorkflowRecord>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::IndexStatusRecord>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::CompiledIrRecord>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::WorkflowSourceRecord>(data),
+        );
+        check_remainder(
+            data,
+            postcard::take_from_bytes::<vb_storage::BlobRecord>(data),
+        );
     }
     if let Ok(key) = vb_storage::keys::decode_storage_key(data) {
         let encoded = vb_storage::keys::encode_key(key);

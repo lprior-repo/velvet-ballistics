@@ -2,6 +2,9 @@
 #[path = "common/checks.rs"]
 mod checks;
 
+#[path = "common/finish_input.rs"]
+mod finish_input;
+
 use vb_core::engine::eval_expr_with_store;
 use vb_core::value_store::{ObjectField, ValueStore};
 use vb_core::{
@@ -23,12 +26,14 @@ fn evaluate_has(
     let plan = CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: finish_input::slots(),
         name: "has_symbol_boundary".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
         nodes: Box::new([vb_core::workflow::node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
             None,
             None,
         )]),

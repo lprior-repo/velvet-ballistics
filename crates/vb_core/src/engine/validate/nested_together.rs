@@ -150,13 +150,22 @@ fn visit_together_node(
     if super::nested_bounds::inner(step.get(), outer.get(), together_set.contains(&step)) {
         return TogetherWalkVisit::Found(step);
     }
-    if parts.nodes.get(idx).is_none() {
-        return TogetherWalkVisit::Continue;
-    }
-    stack.extend(
-        control_successors_parts(parts, step)
-            .into_iter()
-            .map(|target| target.as_usize()),
-    );
+    stack.extend(branch_successors(parts, step, stop_idx));
     TogetherWalkVisit::Continue
+}
+
+fn branch_successors(
+    parts: &WorkflowParts,
+    step: StepIdx,
+    join: usize,
+) -> impl Iterator<Item = usize> {
+    // An error handler beyond the join runs after this group releases its reservation.
+    let handler = parts
+        .nodes
+        .get(step.as_usize())
+        .and_then(|node| node.routing.error.handler());
+    control_successors_parts(parts, step)
+        .into_iter()
+        .filter(move |target| Some(*target) != handler || target.as_usize() < join)
+        .map(|target| target.as_usize())
 }

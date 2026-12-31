@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn compile_workflow_reports_missing_nested_collect_steps() -> Result<(), String> {
     let yaml = workflow_yaml(
-        "  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 1\n      items: 1\n      steps:\n        - id: inner\n          collect:\n            variable: inner_page\n            source: \"1\"\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: collect_pages\n    collect:\n      variable: batch\n      source: $input.items\n      pages: 1\n      items: 1\n      steps:\n        - id: inner\n          collect:\n            variable: inner_page\n            source: $input.other\n  - id: done\n    finish:\n      result: $input.items\n",
     );
     let errors = compile_yaml_error(&yaml)?;
     let first = first_compile_error(&errors)?;
@@ -21,7 +21,7 @@ fn compile_workflow_reports_missing_nested_collect_steps() -> Result<(), String>
 #[test]
 fn compile_workflow_accepts_nested_collect_body() -> Result<(), String> {
     let yaml = workflow_yaml(
-        "  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 1\n      items: 1\n      steps:\n        - id: inner\n          collect:\n            variable: inner_page\n            source: \"1\"\n            pages: 1\n            items: 1\n            steps:\n              - id: leaf\n                set:\n                  output: picked\n                  value: \"7\"\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: collect_pages\n    collect:\n      variable: batch\n      source: $input.items\n      pages: 1\n      items: 1\n      steps:\n        - id: inner\n          collect:\n            variable: inner_page\n            source: $input.other\n            pages: 1\n            items: 1\n            steps:\n              - id: leaf\n                set:\n                  output: picked\n                  value: \"7\"\n  - id: done\n    finish:\n      result: $input.items\n",
     );
     let workflow = compile_yaml(&yaml)?;
     let nodes = workflow.to_parts().nodes;

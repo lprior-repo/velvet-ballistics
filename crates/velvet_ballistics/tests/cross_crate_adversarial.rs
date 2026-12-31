@@ -1237,8 +1237,25 @@ fn runtime_rejects_duplicate_run_id_on_tick() -> Result<(), Box<dyn std::error::
     use vb_runtime::runtime::Runtime;
     use vb_runtime::shard::ShardConfig;
 
-    let node = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::Nop, None, None);
-    let parts = minimal_parts(Box::from([node]));
+    let mut parts = minimal_parts(Box::from([
+        vb_core::workflow::node(
+            StepIdx::ZERO,
+            CompiledNodeKind::SetConst {
+                value: vb_core::ConstIdx::new(0),
+            },
+            Some(vb_core::SlotIdx::ZERO),
+            Some(StepIdx::new(1)),
+        ),
+        vb_core::workflow::node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        ),
+    ]));
+    parts.constants = Box::new([vb_core::ConstValue::Null]);
     let workflow = match vb_core::workflow::CompiledWorkflow::try_from_parts(parts) {
         Ok(w) => w,
         Err(err) => {

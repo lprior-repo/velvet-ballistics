@@ -36,13 +36,13 @@ pub(super) fn parse_error_handler(node: &saphyr::Yaml<'_>) -> YamlResult<Option<
 
 pub(super) fn parse_wait(sub: &saphyr::Yaml<'_>) -> YamlResult<StepPrimitive> {
     reject_unknown_fields(sub, &["event", "timeout"])?;
-    let event = optional_scalar_text(sub, "event", "wait.event")?;
-    if event.as_ref().is_some_and(String::is_empty) {
+    if lookup(sub, "event").and_then(|value| value.as_str()) == Some("") {
         return Err(YamlError::FieldShape {
             field: "wait.event",
             expected: "non-empty string",
         });
     }
+    let event = optional_scalar_text(sub, "event", "wait.event")?;
     let timeout = optional_scalar_text(sub, "timeout", "wait.timeout")?;
     Ok(StepPrimitive::Wait { event, timeout })
 }

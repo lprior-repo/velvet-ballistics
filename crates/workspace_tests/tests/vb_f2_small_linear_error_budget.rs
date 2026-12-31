@@ -33,15 +33,25 @@ steps:
   - id: work
     on_error: {handler: recovered}
     do: {action: '0', input: '$input.value'}
+  - id: success
+    set: {output: accepted, value: '1'}
   - id: recovered
     finish: {result: '$input.value'}
 "#,
         )?;
         let mut parts = workflow.to_parts();
-        try_assert_eq!(parts.nodes.len(), 2)?;
-        let first = parts.nodes.first_mut().ok_or("first node")?;
-        try_assert_eq!(first.routing.error.handler(), Some(StepIdx::new(1)))?;
-        first.routing.next = NodeContinuation::End;
+        // YAML only permits a final finish. Give the success path its own terminal node.
+        let result = parts.input_slots.first().ok_or("input")?.slot;
+        *parts.nodes.get_mut(1).ok_or("success")? = vb_core::workflow::node(
+            StepIdx::new(1),
+            vb_core::CompiledNodeKind::Finish { result },
+            None,
+            None,
+        );
+        try_assert_eq!(parts.nodes.len(), 3)?;
+        let first = parts.nodes.first().ok_or("first node")?;
+        try_assert_eq!(first.routing.error.handler(), Some(StepIdx::new(2)))?;
+        try_assert_eq!(first.routing.next, NodeContinuation::Step(StepIdx::new(1)))?;
         let budget =
             WholeWorkflowBudget::compute(&parts.nodes, parts.entry, &parts.resource_contract)?;
         let workflow = CompiledWorkflow::try_from_parts(parts)?;
@@ -114,7 +124,7 @@ steps:
                 _ => None,
             })
             .collect();
-        try_assert_eq!(started, vec![StepIdx::new(0), StepIdx::new(1)])?;
+        try_assert_eq!(started, vec![StepIdx::new(0), StepIdx::new(2)])?;
         let failures: Vec<_> = events
             .iter()
             .filter_map(|event| match event {
@@ -133,9 +143,11 @@ steps:
                 |event| matches!(event, E::ActionFailed { run: observed, .. } if *observed == run),
             )
             .ok_or("failure event")?;
-        let recovered = events.iter().position(|event| matches!(event, E::StepStarted { run: observed, step, .. } if *observed == run && *step == StepIdx::new(1))).ok_or("handler start")?;
+        let recovered = events.iter().position(|event| matches!(event, E::StepStarted { run: observed, step, .. } if *observed == run && *step == StepIdx::new(2))).ok_or("handler start")?;
         ensure!(failed < recovered)?;
-        try_assert_eq!(budget.max_total_steps, u64::try_from(started.len())?)?;
+        // Admission covers all three nodes, although only one finish executes.
+        try_assert_eq!(budget.max_total_steps, 3)?;
+        ensure!(u64::try_from(started.len())? <= budget.max_total_steps)?;
         try_assert_eq!(budget.max_action_tickets, 1)?;
         try_assert_eq!(budget.max_timer_entries, 0)?;
     }

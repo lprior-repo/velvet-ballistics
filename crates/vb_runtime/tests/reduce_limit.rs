@@ -14,8 +14,19 @@ fn plan() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
         digest: WorkflowDigest::from_bytes([0; 32]),
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
-        nodes: Box::new([node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]),
+        input_slots: Box::new([vb_core::CompiledInputSlot {
+            slot: SlotIdx::ZERO,
+            kind: vb_core::InputSlotKind::Any,
+            constraint: vb_core::CompiledInputConstraint::required(),
+        }]),
+        nodes: Box::new([node(
+            StepIdx::new(0),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
+            None,
+            None,
+        )]),
         constants: Box::new([ConstValue::I64(42)]),
         expressions: Box::new([]),
         accessors: Box::new([]),

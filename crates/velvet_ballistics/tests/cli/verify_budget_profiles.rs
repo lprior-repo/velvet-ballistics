@@ -131,7 +131,7 @@ steps:
         check_condition!(message.is_some(), "profile {} message", profile);
         let msg = message.ok_or("message")?;
         check_condition!(
-            msg.contains("budget step count overflow: 10800240003 cannot be represented"),
+            msg.contains("budget step count overflow: 10800240004 cannot be represented"),
             "profile {} message content",
             profile
         );

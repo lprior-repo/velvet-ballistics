@@ -786,6 +786,7 @@ steps:
 fn compile_error_code_merge_key_forbidden() {
     let source = br#"
 version: velvet-ballistics/v1
+<<: {name: inherited}
 name: test
 when:
   manual: {}

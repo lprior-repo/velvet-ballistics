@@ -13,18 +13,27 @@ fn node_at(wf: &vb_core::CompiledWorkflow, step: u16) -> Option<&vb_core::Compil
     wf.node(StepIdx::new(step))
 }
 
+fn collect_header() -> String {
+    let mut yaml = String::from(
+        "version: velvet-ballistics/v1\nname: collect_test\nwhen:\n  manual: {}\ninputs:\n",
+    );
+    for i in 0..10 {
+        yaml.push_str(&format!("  pages{i}: {{is: list, of: number, max: 16}}\n"));
+    }
+    yaml.push_str("steps:\n");
+    yaml
+}
+
 fn collect_yaml(
     source_slot: &str,
     pages: Option<u32>,
     items: Option<u32>,
     set_value: &str,
 ) -> String {
-    let mut yaml = String::from(
-        "version: velvet-ballistics/v1\nname: collect_test\nwhen:\n  manual: {}\nsteps:\n",
-    );
+    let mut yaml = collect_header();
     yaml.push_str("  - id: collect_pages\n    collect:\n");
     yaml.push_str("      variable: batch\n");
-    yaml.push_str(&format!("      source: \"{source_slot}\"\n"));
+    yaml.push_str(&format!("      source: \"$input.pages{source_slot}\"\n"));
     if let Some(p) = pages {
         yaml.push_str(&format!("      pages: {p}\n"));
     }
@@ -36,19 +45,17 @@ fn collect_yaml(
     yaml.push_str("          set:\n");
     yaml.push_str("            output: page_seen\n");
     yaml.push_str(&format!("            value: \"{set_value}\"\n"));
-    yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
+    yaml.push_str("  - id: done\n    finish:\n      result: $input.pages0\n");
     yaml
 }
 
 fn collect_yaml_with_preamble(source_slot: &str, pages: Option<u32>, items: Option<u32>) -> String {
-    let mut yaml = String::from(
-        "version: velvet-ballistics/v1\nname: collect_test\nwhen:\n  manual: {}\nsteps:\n",
-    );
+    let mut yaml = collect_header();
     yaml.push_str("  - id: setup_a\n    set:\n      output: a\n      value: \"10\"\n");
     yaml.push_str("  - id: setup_b\n    set:\n      output: b\n      value: \"20\"\n");
     yaml.push_str("  - id: collect_pages\n    collect:\n");
     yaml.push_str("      variable: batch\n");
-    yaml.push_str(&format!("      source: \"{}\"\n", source_slot));
+    yaml.push_str(&format!("      source: \"$input.pages{}\"\n", source_slot));
     if let Some(p) = pages {
         yaml.push_str(&format!("      pages: {}\n", p));
     }
@@ -60,7 +67,7 @@ fn collect_yaml_with_preamble(source_slot: &str, pages: Option<u32>, items: Opti
     yaml.push_str("          set:\n");
     yaml.push_str("            output: page_seen\n");
     yaml.push_str("            value: \"42\"\n");
-    yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
+    yaml.push_str("  - id: done\n    finish:\n      result: $input.pages0\n");
     yaml
 }
 
@@ -78,10 +85,10 @@ struct CollectParams {
 
 fn collect_params_strategy() -> impl Strategy<Value = CollectParams> {
     (
-        "[0-9]+",
-        any::<Option<u32>>(),
-        any::<Option<u32>>(),
-        "[0-9]+",
+        source_digit_str(),
+        (1..=4u32).prop_map(Some),
+        proptest::option::of(1..=4u32),
+        (0..1000u32).prop_map(|n| n.to_string()),
     )
         .prop_map(|(source, pages, items, set_value)| CollectParams {
             source,
@@ -103,7 +110,8 @@ proptest! {
         let yaml = collect_yaml(&params.source, params.pages, params.items, &params.set_value);
         let result = compile_workflow(yaml.as_bytes());
 
-        if let Ok(wf) = result {
+        let wf = result.map_err(|e| TestCaseError::fail(format!("{e:?}")))?;
+        {
             prop_assert!(wf.node_count() >= 5,
                 "workflow with collect should have at least 5 nodes, got {}",
                 wf.node_count());
@@ -145,13 +153,14 @@ proptest! {
     #[test]
     fn collect_four_consecutive_ids_after_preamble(
         source in source_digit_str(),
-        pages in any::<Option<u32>>(),
-        items in any::<Option<u32>>(),
+        pages in (1..=4u32).prop_map(Some),
+        items in proptest::option::of(1..=4u32),
     ) {
         let yaml = collect_yaml_with_preamble(&source, pages, items);
         let result = compile_workflow(yaml.as_bytes());
 
-        if let Ok(wf) = result {
+        let wf = result.map_err(|e| TestCaseError::fail(format!("{e:?}")))?;
+        {
             let base: u16 = 2;
 
             prop_assert!(wf.node_count() >= 6,
@@ -193,11 +202,12 @@ proptest! {
     #[test]
 fn collect_start_fields_match_input_and_offsets_correct(
     source_digit in source_digit_str(),
-    pages in any::<Option<u32>>(),
-    items in any::<Option<u32>>(),
+    pages in (1..=4u32).prop_map(Some),
+    items in proptest::option::of(1..=4u32),
 ) {
     let yaml = collect_yaml(&source_digit, pages, items, "42");
-    if let Ok(wf) = compile_workflow(yaml.as_bytes()) {
+    let wf = compile_workflow(yaml.as_bytes()).map_err(|e| TestCaseError::fail(format!("{e:?}")))?;
+    {
         let source: u16 = source_digit.parse::<u16>().map_err(|e| TestCaseError::fail(format!("{e}")))?;
         let limit = pages.unwrap_or(1).checked_mul(items.unwrap_or(1)).ok_or_else(|| TestCaseError::fail("overflow compiled"))?;
         assert_canonical_collect_roles(&wf, source, limit, items.unwrap_or(1)).map_err(TestCaseError::fail)?;
@@ -279,7 +289,7 @@ fn step_idx_max_is_u16_max_minus_three_for_offset_three() {
 #[test]
 fn collect_two_step_body_scales_edges() -> Result<(), String> {
     let yaml = String::from(
-        "version: velvet-ballistics/v1\nname: collect_two\nwhen:\n  manual: {}\nsteps:\n  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 1\n      items: 1\n      steps:\n        - id: first_page\n          set:\n            output: seen_a\n            value: \"7\"\n        - id: second_page\n          set:\n            output: seen_b\n            value: \"8\"\n  - id: done\n    finish:\n      result: 0\n",
+        "version: velvet-ballistics/v1\nname: collect_two\nwhen:\n  manual: {}\ninputs:\n  pages: {is: list, of: number, max: 16}\nsteps:\n  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"$input.pages\"\n      pages: 1\n      items: 1\n      steps:\n        - id: first_page\n          set:\n            output: seen_a\n            value: \"7\"\n        - id: second_page\n          set:\n            output: seen_b\n            value: \"8\"\n  - id: done\n    finish:\n      result: $input.pages\n",
     );
 
     let result = compile_workflow(yaml.as_bytes());
@@ -341,7 +351,7 @@ fn collect_with_moderate_preamble_has_correct_offsets() -> Result<(), String> {
     yaml.push_str("          set:\n");
     yaml.push_str("            output: page_seen\n");
     yaml.push_str("            value: \"7\"\n");
-    yaml.push_str("  - id: done\n    finish:\n      result: 0\n");
+    yaml.push_str("  - id: done\n    finish:\n      result: $input.pages\n");
 
     let result = compile_workflow(yaml.as_bytes());
     let wf =

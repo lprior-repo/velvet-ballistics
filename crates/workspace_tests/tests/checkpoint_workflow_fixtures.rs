@@ -47,6 +47,6 @@ fn checkpoint_plans_are_what_their_sources_compile_to() -> TestResult {
         )?;
         plans += 1;
     }
-    try_assert_eq!(plans, 10)?;
+    try_assert_eq!(plans, 11)?;
     Ok(())
 }

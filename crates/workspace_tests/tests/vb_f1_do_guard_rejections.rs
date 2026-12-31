@@ -115,13 +115,9 @@ fn guard_forward_reference() -> Result<(), String> {
 
 #[test]
 fn guarded_output_finish_aliases() -> Result<(), String> {
-    let cases = ["$g", "$step.g", "$steps.g", "1"];
+    let cases = ["$g", "$step.g", "$steps.g"];
     for alias in cases.iter() {
-        let result_field = if *alias == "1" {
-            "1".to_string()
-        } else {
-            format!("\"{}\"", alias)
-        };
+        let result_field = format!("{alias:?}");
         let y = yaml(&format!(
             "  - id: seed\n    set: {{ output: x, value: \"42\" }}\n  - id: g\n    do: {{ action: \"1\", input: \"$seed\" }}\n    if: \"true\"\n  - id: end\n    finish: {{ result: {} }}",
             result_field
@@ -139,7 +135,7 @@ fn guarded_output_finish_aliases() -> Result<(), String> {
 
 #[test]
 fn guarded_output_later_do_input() -> Result<(), String> {
-    let cases = ["1", "$g"];
+    let cases = ["$step.g", "$steps.g", "$g"];
     for input in cases.iter() {
         let y = yaml(&format!(
             "  - id: seed\n    set: {{ output: x, value: \"42\" }}\n  - id: g\n    do: {{ action: \"1\", input: \"$seed\" }}\n    if: \"true\"\n  - id: later\n    do: {{ action: \"2\", input: {:?} }}\n  - id: end\n    finish: {{ result: \"$seed\" }}",

@@ -48,13 +48,32 @@ fn make_wf_with_kind(
     slot_count: u16,
     inputs: &[u16],
 ) -> Option<CompiledWorkflow> {
-    let node = vb_core::workflow::node(StepIdx::ZERO, kind, None, None);
+    let nodes: Box<[_]> = if matches!(kind, CompiledNodeKind::Do { .. }) {
+        Box::new([
+            vb_core::workflow::node(
+                StepIdx::ZERO,
+                kind,
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(1)),
+            ),
+            vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ])
+    } else {
+        Box::new([vb_core::workflow::node(StepIdx::ZERO, kind, None, None)])
+    };
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("test_wf"),
         digest: WorkflowDigest::from_bytes([0xAA; 32]),
-        nodes: Box::from([node]),
+        nodes,
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),

@@ -15,7 +15,7 @@ const FINISH: &str = "  - id: done\n    finish:\n      result: \"$steps.folded\"
 
 fn source(prefix: &str, expression: &str, suffix: &str) -> String {
     format!(
-        "version: velvet-ballistics/v1\nname: reduce_lexical_binding\nwhen:\n  manual: {{}}\nsteps:\n{prefix}  - id: folded\n    reduce:\n      variable: total\n      input: \"8\"\n      initial: \"10\"\n      steps:\n        - id: update\n          set:\n            output: local_value\n            value: \"{expression}\"\n{suffix}"
+        "version: velvet-ballistics/v1\nname: reduce_lexical_binding\nwhen:\n  manual: {{}}\ninputs:\n  items: {{is: list, of: any, max: 64}}\nsteps:\n{prefix}  - id: folded\n    reduce:\n      variable: total\n      input: \"$input.items\"\n      initial: \"10\"\n      steps:\n        - id: update\n          set:\n            output: local_value\n            value: \"{expression}\"\n{suffix}"
     )
 }
 
@@ -37,7 +37,11 @@ fn assert_run_value(source: &str, input: &[i64], expected: SlotValue) -> TestRes
         .map_err(|error| format!("input list allocation failed: {error:?}"))?;
     frame
         .write_slot_with_taint(
-            SlotIdx::new(8),
+            workflow
+                .input_slots()
+                .first()
+                .ok_or("missing list input")?
+                .slot,
             SlotValue::List(list),
             Taint::DerivedFromSecret,
         )
@@ -58,13 +62,25 @@ fn assert_run_value(source: &str, input: &[i64], expected: SlotValue) -> TestRes
     try_assert_eq!(signal, RuntimeSignal::Finished(expected))?;
     try_assert_eq!(
         *frame
-            .read_slot(SlotIdx::new(8))
+            .read_slot(
+                workflow
+                    .input_slots()
+                    .first()
+                    .ok_or("missing list input")?
+                    .slot
+            )
             .map_err(|error| format!("input slot: {error:?}"))?,
         SlotValue::List(list)
     )?;
     try_assert_eq!(
         frame
-            .read_taint(SlotIdx::new(8))
+            .read_taint(
+                workflow
+                    .input_slots()
+                    .first()
+                    .ok_or("missing list input")?
+                    .slot
+            )
             .map_err(|error| format!("input taint: {error:?}"))?,
         Taint::DerivedFromSecret
     )?;
@@ -164,14 +180,6 @@ fn global_output_and_step_name_ambiguity_remains_an_error() -> TestResult {
     Ok(())
 }
 
-fn with_typed_list_input(source: String) -> String {
-    source.replacen(
-        "steps:\n",
-        "inputs:\n  items: {is: list, of: any, max: 3}\nsteps:\n",
-        1,
-    )
-}
-
 fn assert_sum_control_compiles(source: &str) -> TestResult {
     let workflow = compile_workflow(source.as_bytes())
         .map_err(|error| format!("sum list control failed compilation: {error:?}"))?;
@@ -202,9 +210,9 @@ fn assert_exact_list_i64_mismatch(source: &str) -> TestResult {
 
 #[test]
 fn accumulator_sum_domain_rejection_has_successful_list_control() -> TestResult {
-    let control = with_typed_list_input(source("", "$total + sum($input.items)", FINISH));
+    let control = source("", "$total + sum($input.items)", FINISH);
     assert_sum_control_compiles(&control)?;
-    let rejected = with_typed_list_input(source("", "sum($total)", FINISH));
+    let rejected = source("", "sum($total)", FINISH);
     assert_exact_list_i64_mismatch(&rejected)
 }
 
@@ -215,9 +223,9 @@ fn reduce_result_sum_domain_rejection_has_successful_list_control() -> TestResul
             "  - id: after\n    set:\n      output: answer\n      value: \"{expression}\"\n  - id: done\n    finish:\n      result: \"$steps.after\"\n"
         )
     };
-    let control = with_typed_list_input(source("", "$total + 1", &suffix("sum($input.items)")));
+    let control = source("", "$total + 1", &suffix("sum($input.items)"));
     assert_sum_control_compiles(&control)?;
-    let rejected = with_typed_list_input(source("", "$total + 1", &suffix("sum($steps.folded)")));
+    let rejected = source("", "$total + 1", &suffix("sum($steps.folded)"));
     assert_exact_list_i64_mismatch(&rejected)
 }
 
@@ -225,17 +233,20 @@ const NUMERIC_DO_REDUCE: &str = r#"version: velvet-ballistics/v1
 name: reduce_numeric_do_body
 when:
   manual: {}
+inputs:
+  items: {is: list, of: any, max: 64}
+  operand: number
 steps:
   - id: folded
     reduce:
       variable: total
-      input: "8"
+      input: "$input.items"
       initial: "10"
       steps:
         - id: update
           do:
             action: "0"
-            input: "1"
+            input: "$input.operand"
   - id: done
     finish:
       result: "$steps.folded"
@@ -293,7 +304,7 @@ fn assert_numeric_do_reduce(input: &[i64], completions: &[i64], expected: i64) -
     let body = bodies.first().ok_or("numeric Do body missing")?;
     ensure!(
         matches!(body.kind, vb_core::CompiledNodeKind::Do { action, input }
-        if action == vb_core::ActionId::new(0) && input == SlotIdx::new(1))
+        if action == vb_core::ActionId::new(0) && Some(input) == workflow.input_slots().get(1).map(|port| port.slot))
     )?;
     let action_output = body.output.slot().ok_or("numeric Do output missing")?;
     let accumulator = parts
@@ -322,13 +333,21 @@ fn assert_numeric_do_reduce(input: &[i64], completions: &[i64], expected: i64) -
         .map_err(|error| error.to_string())?;
     frame
         .write_slot_with_taint(
-            SlotIdx::new(8),
+            workflow
+                .input_slots()
+                .first()
+                .ok_or("missing list input")?
+                .slot,
             SlotValue::List(list),
             Taint::DerivedFromSecret,
         )
         .map_err(|error| error.to_string())?;
     frame
-        .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(7), Taint::Clean)
+        .write_slot_with_taint(
+            workflow.input_slots().get(1).ok_or("missing operand")?.slot,
+            SlotValue::I64(7),
+            Taint::Clean,
+        )
         .map_err(|error| error.to_string())?;
     try_assert_eq!(input.len(), completions.len())?;
     let contracts = [numeric_do_contract()?];
@@ -389,13 +408,25 @@ fn assert_numeric_do_reduce(input: &[i64], completions: &[i64], expected: i64) -
     try_assert_eq!(signal, RuntimeSignal::Finished(SlotValue::I64(expected)))?;
     try_assert_eq!(
         *frame
-            .read_slot(SlotIdx::new(8))
+            .read_slot(
+                workflow
+                    .input_slots()
+                    .first()
+                    .ok_or("missing list input")?
+                    .slot
+            )
             .map_err(|error| error.to_string())?,
         SlotValue::List(list)
     )?;
     try_assert_eq!(
         frame
-            .read_taint(SlotIdx::new(8))
+            .read_taint(
+                workflow
+                    .input_slots()
+                    .first()
+                    .ok_or("missing list input")?
+                    .slot
+            )
             .map_err(|error| error.to_string())?,
         Taint::DerivedFromSecret
     )?;
@@ -422,7 +453,7 @@ fn numeric_do_reduce_empty_input_finishes_with_initial_without_suspending() -> T
 
 fn multi_source(prefix: &str, initial: &str, steps: &str, suffix: &str) -> String {
     format!(
-        "version: velvet-ballistics/v1\nname: reduce_multi_step\nwhen:\n  manual: {{}}\nsteps:\n{prefix}  - id: folded\n    reduce:\n      variable: total\n      input: \"8\"\n      initial: \"{initial}\"\n      steps:\n{steps}{suffix}"
+        "version: velvet-ballistics/v1\nname: reduce_multi_step\nwhen:\n  manual: {{}}\ninputs:\n  items: {{is: list, of: any, max: 64}}\nsteps:\n{prefix}  - id: folded\n    reduce:\n      variable: total\n      input: \"$input.items\"\n      initial: \"{initial}\"\n      steps:\n{steps}{suffix}"
     )
 }
 
@@ -500,7 +531,11 @@ fn f64_accumulator_tracks_the_typed_initial_and_preserves_input_taint() -> TestR
         .map_err(|error| format!("input list allocation failed: {error:?}"))?;
     frame
         .write_slot_with_taint(
-            SlotIdx::new(8),
+            workflow
+                .input_slots()
+                .first()
+                .ok_or("missing list input")?
+                .slot,
             SlotValue::List(list),
             Taint::DerivedFromSecret,
         )
@@ -535,7 +570,7 @@ fn bool_accumulator_folds_with_constants() -> TestResult {
 
 #[test]
 fn empty_body_is_rejected() -> TestResult {
-    let text = "version: velvet-ballistics/v1\nname: reduce_empty\nwhen:\n  manual: {}\nsteps:\n  - id: folded\n    reduce:\n      variable: total\n      input: \"8\"\n      initial: \"10\"\n      steps: []\n  - id: done\n    finish:\n      result: \"$steps.folded\"\n";
+    let text = "version: velvet-ballistics/v1\nname: reduce_empty\nwhen:\n  manual: {}\ninputs:\n  items: {is: list, of: any, max: 64}\nsteps:\n  - id: folded\n    reduce:\n      variable: total\n      input: \"$input.items\"\n      initial: \"10\"\n      steps: []\n  - id: done\n    finish:\n      result: \"$steps.folded\"\n";
     let errors = match compile_workflow(text.as_bytes()) {
         Err(errors) => errors,
         Ok(_) => return Err("empty body was accepted".into()),
@@ -615,11 +650,14 @@ const MULTI_DO_REDUCE: &str = r#"version: velvet-ballistics/v1
 name: reduce_multi_do_body
 when:
   manual: {}
+inputs:
+  items: {is: list, of: any, max: 64}
+  operand: number
 steps:
   - id: folded
     reduce:
       variable: total
-      input: "8"
+      input: "$input.items"
       initial: "10"
       steps:
         - id: tmp_step
@@ -629,7 +667,7 @@ steps:
         - id: update
           do:
             action: "0"
-            input: "1"
+            input: "$input.operand"
   - id: done
     finish:
       result: "$steps.folded"
@@ -647,10 +685,22 @@ fn multi_step_do_suspension_updates_the_accumulator_slot() -> TestResult {
         .insert_list(vec![SlotValue::I64(4), SlotValue::I64(7)])
         .map_err(|error| error.to_string())?;
     frame
-        .write_slot_with_taint(SlotIdx::new(8), SlotValue::List(list), Taint::Clean)
+        .write_slot_with_taint(
+            workflow
+                .input_slots()
+                .first()
+                .ok_or("missing list input")?
+                .slot,
+            SlotValue::List(list),
+            Taint::Clean,
+        )
         .map_err(|error| error.to_string())?;
     frame
-        .write_slot_with_taint(SlotIdx::new(1), SlotValue::I64(7), Taint::Clean)
+        .write_slot_with_taint(
+            workflow.input_slots().get(1).ok_or("missing operand")?.slot,
+            SlotValue::I64(7),
+            Taint::Clean,
+        )
         .map_err(|error| error.to_string())?;
     let contracts = [numeric_do_contract()?];
     let mut signal = drive_numeric_reduce(&workflow, &mut frame, &mut store, &contracts)?;

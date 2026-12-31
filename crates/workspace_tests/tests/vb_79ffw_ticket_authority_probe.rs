@@ -306,25 +306,16 @@ fn stale_completion_rejected_after_two_retries() -> Result<(), String> {
             "current pending ticket must still be present and unchanged after stale completion rejection"
         )?;
 
+        try_assert_eq!(
+            runtime.fail_action(stale_ticket, non_retryable_failure()),
+            Err(vb_runtime::RuntimeError::StaleAttempt {
+                incoming: 1,
+                current: 3
+            })
+        )?;
         runtime
-            .fail_action(stale_ticket, non_retryable_failure())
-            .map_err(|e| format!("stale failure enqueue failed: {e}"))?;
-
-        let tick_result = runtime.tick_all();
-        match &tick_result {
-            Ok(_) => {
-                return Err("tick must reject stale failure".to_string());
-            }
-            Err(e) => match e {
-                vb_runtime::RuntimeError::StaleAttempt { incoming, current }
-                    if *incoming == 1 && *current == 3 => {}
-                _ => {
-                    return Err(format!(
-                        "expected StaleAttempt{{incoming:1,current:3}} from tick, got: {e:?}"
-                    ));
-                }
-            },
-        }
+            .tick_all()
+            .map_err(|e| format!("stale failure reached the queue: {e}"))?;
 
         let events_after_stale = journal
             .events_for_run(run)

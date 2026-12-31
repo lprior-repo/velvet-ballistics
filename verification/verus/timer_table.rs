@@ -1,4 +1,5 @@
-#![feature(proc_macro_hygiene)]
+// Only the Verus loop invariants use expression attributes.
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
 
 #[path = "../../crates/vb_runtime/src/shard/timer_table.rs"]
 mod timer_table;

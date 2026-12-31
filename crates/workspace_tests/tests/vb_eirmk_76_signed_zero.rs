@@ -273,9 +273,7 @@ fn workflow_negation_keeps_typed_errors_and_binary_subtraction() -> Result<(), S
             .ok_or("workflow overflow returned an unexpected error type")?;
         if !matches!(
             runtime_error,
-            RuntimeEngineError::Core(EngineError::InvalidCompiledWorkflow {
-                reason: "integer arithmetic overflow"
-            })
+            RuntimeEngineError::Core(EngineError::IntegerOverflow)
         ) {
             return Err(format!(
                 "expected checked integer overflow, got {runtime_error:?}"

@@ -81,11 +81,11 @@ fn recovered_open_gate_blocks_resume_and_cancel_abandons_original_ticket_once() 
         runtime.tick_all(),
         Err(RuntimeError::GateOpenBlocksResume { run, gate })
     )?;
-    runtime.fail_action(ticket, vb_core::ActionFailureCode::Timeout.into())?;
     try_assert_eq!(
-        runtime.tick_all(),
+        runtime.fail_action(ticket, vb_core::ActionFailureCode::Timeout.into()),
         Err(RuntimeError::GateOpenBlocksResume { run, gate })
     )?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
     try_assert_eq!(journal.events_for_run_full(run)?, prefix)?;
     try_assert_eq!(
         runtime.lookup_pending_action_ticket(run, step),

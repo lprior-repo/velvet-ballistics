@@ -167,8 +167,13 @@ fn test_unsafe_boundary_fuzz_missing_causes_release_gate_failure() {
 
 #[test]
 fn vb_njju_catalog_rows_exist_and_validate() {
-    let scenarios = catalog();
-    assert_eq!(validate_catalog(scenarios), Ok(()));
+    // The master catalog test generates and validates other suites' evidence.
+    let scenarios: Vec<_> = catalog()
+        .iter()
+        .copied()
+        .filter(|row| row.related_bead == "vb-njju")
+        .collect();
+    assert_eq!(validate_catalog(&scenarios), Ok(()));
     for scenario_id in [
         "BDD-NJJU-001",
         "BDD-NJJU-002",

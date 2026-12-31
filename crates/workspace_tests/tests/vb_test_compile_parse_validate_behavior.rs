@@ -739,7 +739,7 @@ steps:
   - id: route
     choose:
       branches:
-        - when: "0"
+        - when: "$flag_value"
           steps:
             - id: body_set
               set:

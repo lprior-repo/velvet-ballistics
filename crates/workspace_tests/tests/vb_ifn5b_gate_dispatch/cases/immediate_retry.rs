@@ -227,10 +227,15 @@ fn uncertain_effect(
         ),
         Err(RegisteredExecutionError::Runtime(RuntimeError::QueueFull))
     ))?;
+    try_assert_eq!(adapter.effect_count()?, 0)?;
+    try_assert_eq!(adapter.value(scope())?, None)?;
+    runtime.tick_all()?;
+    // Simulate an executor that committed the effect but lost its reply.
+    scoped.verify_for_execute(&dispatch, &[])?;
+    let receipt = adapter.execute(&register, ticket, 42)?;
     try_assert_eq!(adapter.effect_count()?, 1)?;
     try_assert_eq!(adapter.value(scope())?, Some(42))?;
-    let receipt = adapter.reconcile(&register, ticket, 42)?;
-    runtime.tick_all()?;
+    try_assert_eq!(adapter.reconcile(&register, ticket, 42)?, receipt)?;
     try_assert_eq!(
         runtime.lookup_pending_action_ticket(ticket.run, u64::from(ticket.step.get())),
         Some(ticket)

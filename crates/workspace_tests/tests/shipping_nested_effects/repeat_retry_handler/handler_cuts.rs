@@ -3,7 +3,7 @@
 use super::super::case::{SOURCE, replace_event, truncate_events_after};
 use super::{
     OTHER_RUN, OwnedCase, RETRY_ONLY_SOURCE, RUN, TestResult, action_step, pending_action,
-    retry_timer, wait_for_retry, action_output, output_for,
+    retry_timer, wait_for_retry,
 };
 use vb_core::{
     ActionTicket, CompiledNodeKind, SlotValue, StepIdx,

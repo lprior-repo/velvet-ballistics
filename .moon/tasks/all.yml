@@ -133,7 +133,6 @@ tasks:
     deps:
       - 'nightly-feature-gate'
       - 'agent-cli-contract'
-      - 'remote-tracker'
       - 'hot-cold-forbidden-apis'
     toolchains:
       - system
@@ -192,6 +191,7 @@ tasks:
     options:
       runInCI: true
 
+  # Maintainers with a provisioned BEADS_DIR can run this task explicitly.
   remote-tracker:
     script: |
       bash scripts/check-remote-tracker.sh
@@ -206,7 +206,7 @@ tasks:
       - '.moon/tasks/all.yml'
     options:
       cache: false
-      runInCI: true
+      runInCI: false
 
   blocker-closure-evidence:
     script: 'bash scripts/check-vb-jpq7-closure-evidence.sh --parent vb-jpq7 --bd-workdir "${VB_JPQ7_BD_WORKDIR:-.}"'

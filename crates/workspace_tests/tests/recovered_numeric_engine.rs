@@ -15,9 +15,7 @@ fn numeric_engine_dispatch_preserves_operand_order_taint_and_exact_errors()
             "/",
             SlotValue::I64(i64::MIN),
             SlotValue::I64(-1),
-            Err(EngineError::InvalidCompiledWorkflow {
-                reason: "integer division overflow",
-            }),
+            Err(EngineError::IntegerOverflow),
         ),
         (
             "-",

@@ -638,11 +638,20 @@ mod invariant_tests {
     }
 
     #[test]
-    fn cli_output_format_has_text_json_jsonl() -> TestResult {
-        let output = run_cli(&["status", "--json"])?;
-        check_condition!(output.status.success(), "--json flag should be accepted");
-        let output2 = run_cli(&["status", "--jsonl"])?;
-        check_condition!(output2.status.success(), "--jsonl flag should be accepted");
+    fn status_accepts_text_and_yaml_and_rejects_legacy_json_flags() -> TestResult {
+        for format in ["text", "yaml"] {
+            let output = run_cli(&["status", "--emit", format])?;
+            check_condition!(output.status.success(), "status should accept {format}");
+            check_condition!(!output.stdout.is_empty());
+        }
+        for flag in ["--json", "--jsonl"] {
+            let output = run_cli(&["status", flag])?;
+            check_condition!(
+                output.status.code() == Some(2),
+                "unexpected exit for {flag}"
+            );
+            check_condition!(String::from_utf8_lossy(&output.stderr).contains("--emit"));
+        }
         Ok(())
     }
 

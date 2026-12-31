@@ -121,14 +121,24 @@ fn suspended_workflow() -> Option<CompiledWorkflow> {
             input: SlotIdx::new(0),
         },
         Some(SlotIdx::ZERO),
-        None,
+        Some(StepIdx::new(1)),
     );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("suspended"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([
+            node,
+            vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
@@ -163,14 +173,25 @@ fn suspended_workflow_2step() -> Option<CompiledWorkflow> {
             input: SlotIdx::new(0),
         },
         Some(SlotIdx::ZERO),
-        None,
+        Some(StepIdx::new(2)),
     );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("suspended_2step"),
         digest: WorkflowDigest::from_bytes([2; 32]),
-        nodes: Box::from([node0, node1]),
+        nodes: Box::from([
+            node0,
+            node1,
+            vb_core::workflow::node(
+                StepIdx::new(2),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),
@@ -318,23 +339,13 @@ fn handle_submit_with_inputs_records_first_action_attempts() -> proptest::test_r
             "run should exist",
         ));
     };
-    proptest::prop_assert_eq!(state.action_attempts.len(), 2, "workflow has 2 steps");
-    proptest::prop_assert_eq!(
-        state.action_attempts.get(0).copied(),
-        Some(1),
-        "step 0 attempt counter is 1 after first scheduling"
-    );
-    proptest::prop_assert_eq!(
-        state.action_attempts.get(1).copied(),
-        Some(0),
-        "step 1 attempt counter remains 0 before scheduling"
-    );
+    proptest::prop_assert_eq!(state.action_attempts.as_ref(), &[1, 0, 0]);
     Ok(())
 }
 
 #[test]
-fn handle_submit_records_first_action_attempt_single_step() -> proptest::test_runner::TestCaseResult
-{
+fn handle_submit_records_first_action_attempt_single_action()
+-> proptest::test_runner::TestCaseResult {
     let mut shard = Shard::new(small_config())?;
     let Some(wf) = suspended_workflow() else {
         return Err(proptest::test_runner::TestCaseError::fail(
@@ -351,12 +362,7 @@ fn handle_submit_records_first_action_attempt_single_step() -> proptest::test_ru
             "run should exist",
         ));
     };
-    proptest::prop_assert_eq!(state.action_attempts.len(), 1, "workflow has 1 step");
-    proptest::prop_assert_eq!(
-        state.action_attempts.get(0).copied(),
-        Some(1),
-        "step 0 attempt counter is 1 after first scheduling"
-    );
+    proptest::prop_assert_eq!(state.action_attempts.as_ref(), &[1, 0]);
     Ok(())
 }
 

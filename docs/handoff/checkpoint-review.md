@@ -57,4 +57,4 @@ request: points 4 and 6 and parts of 2 and 3 are open, see the last section.
   PO-VERUS-118 does so through a state machine written in the proof file, which nothing ties to the driver. I ran no Verus and did not check that all callers are pinned.
 - A second differential run of 840 histories was stopped unfinished, so it counts for nothing. Decisions about unbound gates, and two runs in one server, were not tried.
 - Size of the images of long runs and the time of the fold on them. None of the author's tests was run again. No clippy, fmt or scripts.
-- Worktree restored, nothing committed. Harness: /home/claude/rv7.rs, rv7_promise.rs, rv7_probe.rs, rv7_long.rs, rv7plans/, old tree in /home/claude/rv7old.
+- Worktree restored, nothing committed. Harness: rv7.rs, rv7_promise.rs, rv7_probe.rs, rv7_long.rs, rv7plans/, old tree in rv7old (local review artifacts).

@@ -367,7 +367,10 @@ fn verify_terminal(
     let counters = recovered.counters_snapshot();
     let boundary = recovered.pending_boundary_snapshot(8);
     assert_terminal_resume_refused(&recovered);
-    recovered.complete_action_with_output(ticket, ready)?;
+    assert_eq!(
+        recovered.complete_action_with_output(ticket, ready),
+        Err(RuntimeError::RunNotFound)
+    );
     assert_late_completion_ignored(&mut recovered, counters, boundary);
     assert_terminal_records(
         &journal.events_for_run_full(RUN)?,
@@ -392,7 +395,7 @@ fn assert_late_completion_ignored(
     counters: vb_runtime::counters::CounterSnapshot,
     boundary: vb_runtime::runtime::RuntimePendingBoundarySnapshot,
 ) {
-    assert_eq!(recovered.tick_all(), Err(RuntimeError::RunNotFound));
+    assert_eq!(recovered.tick_all(), Ok(true));
     assert_eq!(recovered.counters_snapshot(), counters);
     assert_eq!(recovered.pending_boundary_snapshot(8), boundary);
 }

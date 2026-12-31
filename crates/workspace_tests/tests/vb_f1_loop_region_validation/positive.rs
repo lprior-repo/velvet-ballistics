@@ -183,6 +183,9 @@ fn asynchronous_body_continuations_are_checked_without_blanket_rejection() -> Te
                 constraint: vb_core::workflow::CompiledInputConstraint::required(),
             },
         ]);
+        if matches!(kind, CompiledNodeKind::Do { .. }) {
+            edit(&mut parts, 2)?.output = NodeOutput::Slot(slot(3));
+        }
         edit(&mut parts, 2)?.kind = kind;
         assert_region(&accept(parts)?, 1, 2, 4, 5)?;
     }

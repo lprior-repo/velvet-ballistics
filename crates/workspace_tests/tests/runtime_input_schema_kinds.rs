@@ -11,7 +11,14 @@ use vb_core::{SlotIdx, SlotValue};
 type TestResult<T> = Result<T, Box<dyn Error>>;
 
 fn fixture(input_slots: Box<[CompiledInputSlot]>) -> TestResult<CompiledWorkflow> {
-    let node = vb_core::workflow::node(StepIdx::ZERO, CompiledNodeKind::Nop, None, None);
+    let node = vb_core::workflow::node(
+        StepIdx::ZERO,
+        CompiledNodeKind::BuildList {
+            items: Box::new([]),
+        },
+        Some(vb_core::SlotIdx::new(0)),
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,

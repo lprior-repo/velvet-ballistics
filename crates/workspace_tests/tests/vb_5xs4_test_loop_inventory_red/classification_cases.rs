@@ -164,7 +164,7 @@ fn report_contains_exact_risky_finding_fields_when_repair_required_is_present() 
     assert_eq!(
         result,
         Ok(InventoryReport::from_findings(
-            0,
+            1,
             vec![ReportFinding::repair_required(
                 FindingSummary::new(
                     "tests/weak.rs",
@@ -198,7 +198,7 @@ fn report_contains_exact_exception_metadata_when_accepted_exception_is_present()
     assert_eq!(
         result,
         Ok(InventoryReport::from_findings(
-            0,
+            1,
             vec![ReportFinding::accepted_exception(
                 "tests/accepted_exception_loop.rs",
                 "7:5",
@@ -229,7 +229,7 @@ fn report_contains_exact_safe_label_evidence_when_safe_labeling_is_present() {
     assert_eq!(
         result,
         Ok(InventoryReport::from_findings(
-            0,
+            1,
             vec![ReportFinding::safe_labeling(
                 "tests/safe_case_labeled_loop.rs",
                 "5:5",

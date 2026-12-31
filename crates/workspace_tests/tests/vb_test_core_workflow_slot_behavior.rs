@@ -105,15 +105,25 @@ fn suspend_on_action_workflow() -> std::result::Result<CompiledWorkflow, Box<dyn
         }]),
         name: Box::<str>::from("test_do_suspend"),
         digest: WorkflowDigest::from_bytes([0xDD; 32]),
-        nodes: vec![node(
-            StepIdx::new(0),
-            CompiledNodeKind::Do {
-                action: vb_core::ids::ActionId::new(1),
-                input: SlotIdx::new(0),
-            },
-            Some(SlotIdx::new(0)),
-            None,
-        )]
+        nodes: vec![
+            node(
+                StepIdx::new(0),
+                CompiledNodeKind::Do {
+                    action: vb_core::ids::ActionId::new(1),
+                    input: SlotIdx::new(0),
+                },
+                Some(SlotIdx::new(0)),
+                Some(StepIdx::new(1)),
+            ),
+            node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::new(0),
+                },
+                None,
+                None,
+            ),
+        ]
         .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
@@ -139,7 +149,6 @@ mod behavior_new_run_frame {
     use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
     use super::*;
-    use vb_core::workflow::node;
 
     #[test]
     fn given_valid_workflow_when_new_run_frame_then_returns_valid_frame()
@@ -159,36 +168,9 @@ mod behavior_new_run_frame {
     }
 
     #[test]
-    fn given_workflow_with_zero_slots_when_new_run_frame_then_returns_valid_frame()
+    fn given_zero_slots_when_constructing_frame_then_returns_valid_frame()
     -> std::result::Result<(), Box<dyn std::error::Error>> {
-        let workflow = CompiledWorkflow::try_from_parts(WorkflowParts {
-            semantic_source_identity: None,
-            source_metadata: None,
-            input_slots: Box::new([]),
-            name: Box::<str>::from("zero_slots"),
-            digest: WorkflowDigest::from_bytes([0xEE; 32]),
-            nodes: vec![
-                node(
-                    StepIdx::new(0),
-                    CompiledNodeKind::Nop,
-                    None,
-                    Some(StepIdx::new(1)),
-                ),
-                node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
-            ]
-            .into_boxed_slice(),
-            expressions: Box::new([]),
-            accessors: Box::new([]),
-            constants: Box::new([]),
-            slot_count: 0,
-            symbols_count: 0,
-            entry: StepIdx::new(0),
-            resource_contract: ResourceContract::DEFAULT,
-            step_names: Box::new([]),
-        })
-        .map_err(|error| format!("workflow should be valid: {error:?}"))?;
-
-        let result = new_run_frame(RunId::new(1), &workflow);
+        let result = RunFrame::new(RunId::new(1), StepIdx::ZERO, 2, 0);
 
         ensure!(
             result.is_ok(),
@@ -445,8 +427,15 @@ mod behavior_slot_management {
             input_slots: Box::new([]),
             name: Box::<str>::from("slot_test"),
             digest: WorkflowDigest::from_bytes([0xFF; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -491,8 +480,15 @@ mod behavior_slot_management {
             input_slots: Box::new([]),
             name: Box::<str>::from("slot_test"),
             digest: WorkflowDigest::from_bytes([0x11; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -523,8 +519,15 @@ mod behavior_slot_management {
             input_slots: Box::new([]),
             name: Box::<str>::from("slot_test"),
             digest: WorkflowDigest::from_bytes([0x22; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -555,8 +558,15 @@ mod behavior_slot_management {
             input_slots: Box::new([]),
             name: Box::<str>::from("taint_test"),
             digest: WorkflowDigest::from_bytes([0x33; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -594,8 +604,15 @@ mod behavior_slot_management {
             input_slots: Box::new([]),
             name: Box::<str>::from("taint_test"),
             digest: WorkflowDigest::from_bytes([0x44; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -626,8 +643,15 @@ mod behavior_slot_management {
             input_slots: Box::new([]),
             name: Box::<str>::from("overwrite_test"),
             digest: WorkflowDigest::from_bytes([0x55; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -687,7 +711,14 @@ mod behavior_step_state_transitions {
                     None,
                     Some(StepIdx::new(2)),
                 ),
-                node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+                node(
+                    StepIdx::new(2),
+                    CompiledNodeKind::BuildList {
+                        items: Box::new([]),
+                    },
+                    Some(vb_core::SlotIdx::new(0)),
+                    None,
+                ),
             ]
             .into_boxed_slice(),
             expressions: Box::new([]),
@@ -761,8 +792,15 @@ mod behavior_step_state_transitions {
             input_slots: Box::new([]),
             name: Box::<str>::from("state_test"),
             digest: WorkflowDigest::from_bytes([0x77; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -791,8 +829,15 @@ mod behavior_step_state_transitions {
             input_slots: Box::new([]),
             name: Box::<str>::from("state_test"),
             digest: WorkflowDigest::from_bytes([0x88; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -997,8 +1042,15 @@ mod behavior_parallel_in_flight {
             input_slots: Box::new([]),
             name: Box::<str>::from("parallel_test"),
             digest: WorkflowDigest::from_bytes([0x99; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -1037,8 +1089,15 @@ mod behavior_parallel_in_flight {
             input_slots: Box::new([]),
             name: Box::<str>::from("parallel_test"),
             digest: WorkflowDigest::from_bytes([0xAA; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -1074,8 +1133,15 @@ mod behavior_slot_snapshots {
             input_slots: Box::new([]),
             name: Box::<str>::from("snapshot_test"),
             digest: WorkflowDigest::from_bytes([0xBB; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -1120,8 +1186,15 @@ mod behavior_slot_snapshots {
             input_slots: Box::new([]),
             name: Box::<str>::from("snapshot_test"),
             digest: WorkflowDigest::from_bytes([0xCC; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -1255,8 +1328,15 @@ mod behavior_taint_propagation {
             input_slots: Box::new([]),
             name: Box::<str>::from("taint_test"),
             digest: WorkflowDigest::from_bytes([0xEE; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -1298,8 +1378,15 @@ mod behavior_taint_propagation {
             input_slots: Box::new([]),
             name: Box::<str>::from("taint_test"),
             digest: WorkflowDigest::from_bytes([0xFF; 32]),
-            nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]
-                .into_boxed_slice(),
+            nodes: vec![node(
+                StepIdx::new(0),
+                CompiledNodeKind::BuildList {
+                    items: Box::new([]),
+                },
+                Some(vb_core::SlotIdx::new(0)),
+                None,
+            )]
+            .into_boxed_slice(),
             expressions: Box::new([]),
             accessors: Box::new([]),
             constants: Box::new([]),
@@ -1360,7 +1447,14 @@ mod behavior_pc_manipulation {
                     None,
                     Some(StepIdx::new(4)),
                 ),
-                node(StepIdx::new(4), CompiledNodeKind::Nop, None, None),
+                node(
+                    StepIdx::new(4),
+                    CompiledNodeKind::BuildList {
+                        items: Box::new([]),
+                    },
+                    Some(vb_core::SlotIdx::new(0)),
+                    None,
+                ),
             ]
             .into_boxed_slice(),
             expressions: Box::new([]),
@@ -1405,7 +1499,14 @@ mod behavior_pc_manipulation {
                     None,
                     Some(StepIdx::new(2)),
                 ),
-                node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+                node(
+                    StepIdx::new(2),
+                    CompiledNodeKind::BuildList {
+                        items: Box::new([]),
+                    },
+                    Some(vb_core::SlotIdx::new(0)),
+                    None,
+                ),
             ]
             .into_boxed_slice(),
             expressions: Box::new([]),

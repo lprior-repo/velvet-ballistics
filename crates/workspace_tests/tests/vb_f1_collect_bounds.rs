@@ -5,11 +5,13 @@ const SOURCE: &str = "version: velvet-ballistics/v1
 name: collect_bounds
 when:
   manual: {}
+inputs:
+  items: {is: list, of: any, max: 2}
 steps:
   - id: bounded
     collect:
       variable: batch
-      source: \"0\"
+      source: $input.items
       pages: 2
       items: 1
       steps:

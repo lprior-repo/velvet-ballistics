@@ -20,6 +20,13 @@ struct Session {
     correlation: u64,
 }
 
+fn check_equal<T: PartialEq + std::fmt::Debug>(actual: T, expected: T) -> Check {
+    if actual != expected {
+        return Err(format!("expected {expected:?}, got {actual:?}").into());
+    }
+    Ok(())
+}
+
 impl Session {
     fn query(&mut self, command: Command, payload: Payload, expected: Reply) -> Check {
         self.client
@@ -30,18 +37,18 @@ impl Session {
         }
         let (header, response) = self.client.recv_query_response(command, self.correlation)?;
         let size = u32::try_from(postcard::to_allocvec(&expected)?.len())?;
-        assert_eq!(
+        check_equal(
             header,
-            IpcFrameHeader::new(command, 0, self.correlation, size)
-        );
-        assert_eq!(response, expected);
+            IpcFrameHeader::new(command, 0, self.correlation, size),
+        )?;
+        check_equal(response, expected)?;
         self.correlation = self.correlation.wrapping_add(1);
         Ok(())
     }
 
     fn events(&mut self, cursor: u64, overflow: bool, inclusive: bool) -> Check {
         let dropped = self.runtime.trace_dropped();
-        assert_eq!(dropped > 0, overflow);
+        check_equal(dropped > 0, overflow)?;
         let history = self.runtime.numbered_events(RUN)?;
         let (last, _) = history.last().ok_or("no retained trace")?;
         let from_sequence = if inclusive { *last } else { cursor };
@@ -71,8 +78,8 @@ impl Session {
             },
             Reply::EventsWithStats { events, dropped },
         )?;
-        assert_eq!(self.runtime.numbered_events(RUN)?, history);
-        assert_eq!(self.runtime.trace_dropped(), dropped);
+        check_equal(self.runtime.numbered_events(RUN)?, history)?;
+        check_equal(self.runtime.trace_dropped(), dropped)?;
         Ok(())
     }
 

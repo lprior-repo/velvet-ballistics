@@ -18,15 +18,25 @@ fn test_digest() -> WorkflowDigest {
 
 fn do_workflow() -> Result<CompiledWorkflow, vb_core::WorkflowError> {
     let digest = test_digest();
-    let nodes: Box<[CompiledNode]> = Box::new([node(
-        StepIdx::new(0),
-        CompiledNodeKind::Do {
-            action: ActionId::new(0),
-            input: SlotIdx::new(0),
-        },
-        Some(SlotIdx::new(0)),
-        None,
-    )]);
+    let nodes: Box<[CompiledNode]> = Box::new([
+        node(
+            StepIdx::new(0),
+            CompiledNodeKind::Do {
+                action: ActionId::new(0),
+                input: SlotIdx::new(0),
+            },
+            Some(SlotIdx::new(0)),
+            Some(StepIdx::new(1)),
+        ),
+        vb_core::workflow::node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish {
+                result: SlotIdx::ZERO,
+            },
+            None,
+            None,
+        ),
+    ]);
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,

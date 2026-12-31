@@ -5,10 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## 0.1.0 (unreleased)
+
+This is the release candidate for the initial V1 workflow engine. The first candidate was
+prepared on 2026-12-15. The storage contract is still pre-stable.
 
 ### Added
 
+- Compile YAML workflows to numeric IR with source maps, bounded expression stacks and checks for control flow, references, schema and taint. Try the [example workflows](examples/README.md).
+- Execute validated workflows in a synchronous, shard-owned interpreter with frame pools, slot budgets, native action dispatch and a bounded trace ring.
+- Persist journal events and snapshots in Fjall with integrity checks and recover interrupted runs. Use the CLI to validate, verify or compare workflows, or communicate over Unix domain sockets.
+- Set optional per-shard budgets through `Runtime::set_shard_aggregate_capacity`, `Shard::set_aggregate_capacity` or `ShardConfig::build_with_aggregate_capacity`. Inspect reservations with `Runtime::shard_status`.
+- Replay seeded queue, timer, admission, retry and workflow histories with [deterministic simulation tests](docs/deterministic-simulation.md). Storage tests exercise process crashes, interrupted recovery and torn journal writes. Rust tests replay bounded TLA+ transitions. Mutation checks exercise failure detection in Rust and Verus.
+- Include cross-crate regression tests, benchmark harnesses and fuzz targets for parsers, decoders and IR validation.
+- Add public project policies, a [release checklist](RELEASE_CHECKLIST.md) and a dry-run audit for internal tracking and evidence files.
 - Run workflows with parallel `for_each` through the server. A restart between two loops goes on where the run stood.
 - Set a run aside at startup when it cannot be recovered, and name the reason, instead of refusing to start the server.
 
@@ -25,34 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A startup reads only the last rows of a finished run, so its time does not grow with the length of old histories.
 - A shutdown that could not write everything ends with an error instead of success.
 
-### Fixed
-
-- One transient failure in a pass of a loop does not take a retry away from the later passes.
-- The failure of an action and the start of its handler are written together, so a crash between them cannot lose the run.
-- A run near the row limit cannot stop the server from starting.
-- A failed run with a retry checkpoint is reported as failed, not as running.
-- A run whose action failed for the last time goes on with its handler when the server dies before the handler starts, or dies again after it has started.
-- A run of a tenant with a retry timer or an operator retry is recovered.
-- A run goes on after the registered call that waited at a restart was reconciled. Its next registered call used to be refused for ever.
-- A workflow that needs more steps than the fixed step cap is not stopped after its effects are done.
-- A clock that is set back does not make a delayed retry wait longer.
-- An artifact is found by workflow, policy and contracts, newest first, also in a store with more than 65,536 artifacts.
-
-## [0.1.0] - 2026-12-15
-
-This is the release candidate for the initial V1 workflow engine. The date
-records candidate preparation. The storage contract is still pre-stable.
-
-### Added
-
-- Compile YAML workflows to numeric IR with source maps, bounded expression stacks and checks for control flow, references, schema and taint. Try the [example workflows](examples/README.md).
-- Execute validated workflows in a synchronous, shard-owned interpreter with frame pools, slot budgets, native action dispatch and a bounded trace ring.
-- Persist journal events and snapshots in Fjall with integrity checks and recover interrupted runs. Use the CLI to validate, verify or compare workflows, or communicate over Unix domain sockets.
-- Set optional per-shard budgets through `Runtime::set_shard_aggregate_capacity`, `Shard::set_aggregate_capacity` or `ShardConfig::build_with_aggregate_capacity`. Inspect reservations with `Runtime::shard_status`.
-- Replay seeded queue, timer, admission, retry and workflow histories with [deterministic simulation tests](docs/deterministic-simulation.md). Storage tests exercise process crashes, interrupted recovery and torn journal writes. Rust tests replay bounded TLA+ transitions. Mutation checks exercise failure detection in Rust and Verus.
-- Include cross-crate regression tests, benchmark harnesses and fuzz targets for parsers, decoders and IR validation.
-- Add public project policies, a [release checklist](RELEASE_CHECKLIST.md) and a dry-run audit for internal tracking and evidence files.
-
 ### Compatibility
 
 - The V1 wire contract retains storage schema version `1`. Public error and journal timestamp fields now use `vb_core::UtcTimestamp` in place of Chrono's `DateTime<Utc>`. Update Rust callers that construct those values. The `time` crate uses `large-dates`, and the legacy UTC string representation in Serde remains unchanged.
@@ -65,11 +47,18 @@ records candidate preparation. The storage contract is still pre-stable.
 - Validate the full open-gate batch before publishing a recovered run. Preserve the journal cursor and suppress the successful submission trace on refused admission.
 - Tighten IPC frame bounds, HTTP body deadlines, journal key and receipt checks, CLI input handling and compiler validation.
 - Remove host-specific Cargo configuration and refresh the locked versions of `spin` and `pin-project-lite`.
+- One transient failure in a pass of a loop does not take a retry away from the later passes.
+- The failure of an action and the start of its handler are written together, so a crash between them cannot lose the run.
+- A run near the row limit cannot stop the server from starting.
+- A failed run with a retry checkpoint is reported as failed, not as running.
+- A run whose action failed for the last time goes on with its handler when the server dies before the handler starts, or dies again after it has started.
+- A run of a tenant with a retry timer or an operator retry is recovered.
+- A run goes on after the registered call that waited at a restart was reconciled. Its next registered call used to be refused for ever.
+- A workflow that needs more steps than the fixed step cap is not stopped after its effects are done.
+- A clock that is set back does not make a delayed retry wait longer.
+- An artifact is found by workflow, policy and contracts, newest first, also in a store with more than 65,536 artifacts.
 
 ### Licensing
 
 - The project is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
 - The standalone `vb_http` crate includes [third-party notices](crates/vb_http/THIRD-PARTY-NOTICES.md) and the [CDLA-Permissive-2.0 terms](crates/vb_http/LICENSE-CDLA-Permissive-2.0) for the trusted root data in `webpki-roots` 1.0.12. Make the terms available when redistributing that data, including in binaries.
-
-[Unreleased]: https://github.com/lprior-repo/velvet-ballistics/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/lprior-repo/velvet-ballistics/releases/tag/v0.1.0

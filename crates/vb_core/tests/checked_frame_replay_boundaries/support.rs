@@ -38,7 +38,16 @@ pub(super) fn plan(otherwise: bool) -> TestResult<CompiledWorkflow> {
         None,
         None,
     );
-    let terminal = |id| node(StepIdx::new(id), CompiledNodeKind::Nop, None, None);
+    let terminal = |id| {
+        node(
+            StepIdx::new(id),
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        )
+    };
     let nodes: Box<[_]> = if otherwise {
         Box::new([choice, terminal(1), terminal(2), terminal(3)])
     } else {

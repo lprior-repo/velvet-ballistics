@@ -141,31 +141,38 @@ fn test_named_internal_finish() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 #[test]
-fn test_numeric_slot_finish() -> Result<(), Box<dyn std::error::Error>> {
+fn numeric_finish_is_a_literal_and_does_not_create_an_input()
+-> Result<(), Box<dyn std::error::Error>> {
     let yaml = "version: velvet-ballistics/v1\nname: input_finish\nwhen:\n  manual: {}\ninputs:\n  count: number\nsteps:\n  - id: write_internal\n    save:\n      output: saved\n      value: '42'\n  - id: done\n    finish:\n      result: 3\n";
     let workflow = compile(yaml)?;
     try_assert_eq!(
         workflow.input_slots(),
-        &[
-            CompiledInputSlot {
-                slot: SlotIdx::new(3),
-                kind: InputSlotKind::Any,
-                constraint: CompiledInputConstraint::required()
-            },
-            CompiledInputSlot {
-                slot: SlotIdx::new(4),
-                kind: InputSlotKind::I64,
-                constraint: CompiledInputConstraint::required()
-            }
-        ]
+        &[CompiledInputSlot {
+            slot: SlotIdx::new(1),
+            kind: InputSlotKind::I64,
+            constraint: CompiledInputConstraint::required()
+        }]
     )?;
     let parts = workflow.to_parts();
-    let terminal = parts.nodes.last().ok_or("missing terminal")?;
+    let [_, literal, terminal] = parts.nodes.as_ref() else {
+        return Err("expected save, literal, finish".into());
+    };
+    let CompiledNodeKind::SetConst { value } = literal.kind else {
+        return Err("missing result literal".into());
+    };
+    try_assert_eq!(
+        parts.constants.get(value.as_usize()),
+        Some(&vb_core::ConstValue::I64(3))
+    )?;
     try_assert_eq!(
         terminal.kind,
         CompiledNodeKind::Finish {
-            result: SlotIdx::new(3)
+            result: literal.output.slot().ok_or("literal slot")?
         }
+    )?;
+    try_assert_eq!(
+        run(&workflow, &[999])?,
+        EngineSignal::Finished(SlotValue::I64(3), Taint::Clean)
     )?;
     Ok(())
 }

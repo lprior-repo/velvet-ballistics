@@ -46,7 +46,7 @@ fn malformed_selected_retry_evidence_refuses_without_mutation() -> TestResult {
         Damage::FailureAttempt,
         Damage::WholeRunEpoch,
     ] {
-        damaged(damage)?;
+        damaged(damage).map_err(|e| format!("{damage:?}: {e:?}"))?;
     }
     Ok(())
 }
@@ -71,7 +71,12 @@ fn damaged(damage: Damage) -> TestResult {
     rewrite(path, &prefix, first, damage)?;
     let before = rows(path)?;
     let journal = Arc::new(FjallJournal::open(path, None)?);
-    let loaded = journal.events_for_run_full(RUN)?;
+    let loaded = journal.events_for_run_full(RUN);
+    if matches!(damage, Damage::ForeignRun) {
+        try_assert_eq!(&loaded, &Err(vb_storage::JournalError::InvalidEvent))?;
+    } else if let Err(error) = &loaded {
+        return Err(format!("unexpected storage rejection: {error:?}").into());
+    }
     let mut cold = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
     let pending = cold.pending_boundary_snapshot(8);
     let counters = cold.counters_snapshot();
@@ -84,6 +89,8 @@ fn damaged(damage: Damage) -> TestResult {
     if matches!(damage, Damage::WholeRunEpoch) {
         ensure!(
             loaded
+                .as_ref()
+                .map_err(|e| e.to_string())?
                 .iter()
                 .filter_map(|event| match event {
                     JournalEvent::ActionScheduledTicket { ticket, .. } => Some(*ticket),
@@ -112,7 +119,7 @@ fn damaged(damage: Damage) -> TestResult {
     try_assert_eq!(cold.counters_snapshot(), counters)?;
     try_assert_eq!(cold.usage_snapshot(), quota)?;
     try_assert_eq!(cold.list_events(RUN), trace)?;
-    try_assert_eq!(journal.events_for_run_full(RUN)?, loaded)?;
+    try_assert_eq!(journal.events_for_run_full(RUN), loaded)?;
     try_assert_eq!(
         fixture::receipt(&journal, &state.workflow, artifact)?,
         receipt

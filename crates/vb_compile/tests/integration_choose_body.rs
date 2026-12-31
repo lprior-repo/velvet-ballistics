@@ -19,7 +19,7 @@ steps:
   - id: pick
     choose:
       branches:
-        - when: "0"
+        - when: "$result"
           steps:
 {body_yaml}
       otherwise: done
@@ -44,14 +44,14 @@ fn compile_workflow_choose_body_set_success() -> Result<(), String> {
     let node_count = wf.node_count();
     check_condition!(
         node_count >= 4,
-        "workflow must have at least 4 nodes (setup + ChooseSlot + body + finish), got {node_count}"
+        "workflow must have at least 4 nodes (setup + Choose + body + finish), got {node_count}"
     );
     let choose_node = wf
         .node(StepIdx::new(1))
         .ok_or_else(|| "node at index 1 must exist".to_owned())?;
     check_condition!(
-        matches!(choose_node.kind, CompiledNodeKind::ChooseSlot { .. }),
-        "node at index 1 must be ChooseSlot, got {:?}",
+        matches!(choose_node.kind, CompiledNodeKind::Choose { .. }),
+        "node at index 1 must be Choose, got {:?}",
         choose_node.kind
     );
     let body_node = wf
@@ -68,7 +68,7 @@ fn compile_workflow_choose_body_set_success() -> Result<(), String> {
         "body node must chain to finish node at index 3"
     );
     match &choose_node.kind {
-        CompiledNodeKind::ChooseSlot { branches, .. } => {
+        CompiledNodeKind::Choose { branches, .. } => {
             let first = branches
                 .first()
                 .ok_or_else(|| "must have at least one branch".to_owned())?;
@@ -78,12 +78,17 @@ fn compile_workflow_choose_body_set_success() -> Result<(), String> {
                 "branch target must point to body node"
             );
             check_assert_eq!(
-                first.condition.get(),
-                0,
-                "condition must be slot 0 (setup output)"
+                wf.to_parts()
+                    .expressions
+                    .get(first.condition.as_usize())
+                    .ok_or("missing condition")?
+                    .ops
+                    .as_ref(),
+                &[vb_core::ExprOp::LoadSlot(vb_core::SlotIdx::ZERO)],
+                "condition must read the setup output"
             );
         }
-        _ => return Err("already asserted ChooseSlot".to_owned()),
+        _ => return Err("already asserted Choose".to_owned()),
     }
     Ok(())
 }
@@ -94,21 +99,21 @@ fn compile_workflow_choose_body_do_success() -> Result<(), String> {
         r#"            - id: body_do
               do:
                 action: "1"
-                input: "0""#,
+                input: "$result""#,
     );
     let wf = compile_workflow(&yaml)
         .map_err(|e| format!("must compile valid choose with Do body: {e:?}"))?;
     let node_count = wf.node_count();
     check_condition!(
         node_count >= 4,
-        "workflow must have at least 4 nodes (setup + ChooseSlot + body + finish), got {node_count}"
+        "workflow must have at least 4 nodes (setup + Choose + body + finish), got {node_count}"
     );
     let choose_node = wf
         .node(StepIdx::new(1))
         .ok_or_else(|| "node at index 1 must exist".to_owned())?;
     check_condition!(
-        matches!(choose_node.kind, CompiledNodeKind::ChooseSlot { .. }),
-        "node at index 1 must be ChooseSlot, got {:?}",
+        matches!(choose_node.kind, CompiledNodeKind::Choose { .. }),
+        "node at index 1 must be Choose, got {:?}",
         choose_node.kind
     );
     let body_node = wf
@@ -125,7 +130,7 @@ fn compile_workflow_choose_body_do_success() -> Result<(), String> {
         "Do body node must chain to finish node at index 3"
     );
     match &choose_node.kind {
-        CompiledNodeKind::ChooseSlot { branches, .. } => {
+        CompiledNodeKind::Choose { branches, .. } => {
             let first = branches
                 .first()
                 .ok_or_else(|| "must have at least one branch".to_owned())?;
@@ -135,12 +140,17 @@ fn compile_workflow_choose_body_do_success() -> Result<(), String> {
                 "branch target must point to Do body node"
             );
             check_assert_eq!(
-                first.condition.get(),
-                0,
-                "condition must be slot 0 (setup output)"
+                wf.to_parts()
+                    .expressions
+                    .get(first.condition.as_usize())
+                    .ok_or("missing condition")?
+                    .ops
+                    .as_ref(),
+                &[vb_core::ExprOp::LoadSlot(vb_core::SlotIdx::ZERO)],
+                "condition must read the setup output"
             );
         }
-        _ => return Err("already asserted ChooseSlot".to_owned()),
+        _ => return Err("already asserted Choose".to_owned()),
     }
     Ok(())
 }

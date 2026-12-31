@@ -8,7 +8,7 @@ fn malformed_suspension_field_context() -> Result<(), String> {
             "$alias",
             "bad",
             "ask.prompt",
-            "integer string",
+            "integer string or slot reference",
             false,
         ),
         (
@@ -16,7 +16,7 @@ fn malformed_suspension_field_context() -> Result<(), String> {
             "$alias",
             "",
             "ask.prompt",
-            "field shape error: ask.prompt expected non-empty string",
+            "field shape error: ask.prompt expected non-empty string or integer scalar",
             true,
         ),
         (
@@ -24,18 +24,25 @@ fn malformed_suspension_field_context() -> Result<(), String> {
             "$steps.clock",
             "bad",
             "ask.timeout",
-            "integer string",
+            "integer string or slot reference",
             false,
         ),
         (
             false,
             "$steps.clock",
             "",
-            "timeout",
-            "a string or integer",
+            "ask.timeout",
+            "field shape error: ask.timeout expected string or integer scalar",
             true,
         ),
-        (true, "$alias", "bad", "wait.event", "integer string", false),
+        (
+            true,
+            "$alias",
+            "bad",
+            "wait.event",
+            "integer string or slot reference",
+            false,
+        ),
         (
             true,
             "$alias",
@@ -49,15 +56,15 @@ fn malformed_suspension_field_context() -> Result<(), String> {
             "$steps.clock",
             "bad",
             "wait.timeout",
-            "integer string",
+            "integer string or slot reference",
             false,
         ),
         (
             true,
             "$steps.clock",
             "",
-            "timeout",
-            "a string or integer",
+            "wait.timeout",
+            "field shape error: wait.timeout expected string or integer scalar",
             true,
         ),
     ];
@@ -68,7 +75,7 @@ fn malformed_suspension_field_context() -> Result<(), String> {
             SOURCE.to_owned()
         };
         let modified = base.replace(old, text);
-        if *is_empty && (*field == "ask.prompt" || *field == "event") {
+        if *is_empty {
             expect_err(
                 &modified,
                 CompileError::CanonicalYaml {

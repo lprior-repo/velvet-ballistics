@@ -2,6 +2,9 @@
 #[path = "common/checks.rs"]
 mod checks;
 
+#[path = "common/finish_input.rs"]
+mod finish_input;
+
 use vb_core::workflow::{ContractResource, WorkflowParts, node};
 use vb_core::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, StepIdx, WorkflowDigest, WorkflowError,
@@ -11,14 +14,21 @@ fn parts(budget: u64) -> WorkflowParts {
     WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: finish_input::slots(),
         name: "nonzero_step_budget".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
-        nodes: Box::new([node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)]),
+        nodes: Box::new([node(
+            StepIdx::new(0),
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        )]),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: Box::new([]),
-        slot_count: 0,
+        slot_count: 1,
         symbols_count: 0,
         entry: StepIdx::new(0),
         resource_contract: ResourceContract {

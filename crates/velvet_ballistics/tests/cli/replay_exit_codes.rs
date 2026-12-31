@@ -138,7 +138,7 @@ fn real_storage_open_failure_keeps_exit_five_and_file_bytes() -> TestResult {
     check_condition!(matches!(&error, JournalError::ProcessLockIo { .. }));
     let fixture = Fixture::at_path(path);
     let message = format!(
-        "error opening journal at {}: {error}",
+        "journal path is not a directory: {}",
         fixture.path.display()
     );
     for emit in ["text", "yaml", "postcard"] {

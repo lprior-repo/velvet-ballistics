@@ -83,7 +83,7 @@ fn lower_single_step_body(
                     slot_types: &types,
                     parent: Some(&config.scope),
                 },
-                "",
+                config.variable,
                 builder,
             )?;
             if inferred != initial_type {

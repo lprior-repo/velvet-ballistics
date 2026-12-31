@@ -4,6 +4,9 @@
 #[path = "common/checks.rs"]
 mod checks;
 
+#[path = "common/finish_input.rs"]
+mod finish_input;
+
 use vb_core::ids::ConstIdx;
 use vb_core::workflow::{ContractResource, SecretResultPolicy, node};
 use vb_core::{
@@ -41,18 +44,26 @@ fn contract(
     }
 }
 
-fn nop_parts(contract: ResourceContract) -> WorkflowParts {
+fn finish_parts(contract: ResourceContract) -> WorkflowParts {
     WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: finish_input::slots(),
         name: Box::<str>::from("validation_test"),
         digest: WorkflowDigest::from_bytes([0xAB; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![ConstValue::Null].into_boxed_slice(),
-        slot_count: 0,
+        slot_count: 1,
         symbols_count: 0,
         entry: StepIdx::new(0),
         resource_contract: contract,
@@ -61,19 +72,19 @@ fn nop_parts(contract: ResourceContract) -> WorkflowParts {
 }
 
 fn slot_parts(contract: ResourceContract, slot_count: u16) -> WorkflowParts {
-    let mut parts = nop_parts(contract);
+    let mut parts = finish_parts(contract);
     parts.slot_count = slot_count;
     parts
 }
 
 fn expr_parts(contract: ResourceContract, expressions: Box<[ExprProgram]>) -> WorkflowParts {
-    let mut parts = nop_parts(contract);
+    let mut parts = finish_parts(contract);
     parts.expressions = expressions;
     parts
 }
 
 fn const_parts(contract: ResourceContract, constants: Box<[ConstValue]>) -> WorkflowParts {
-    let mut parts = nop_parts(contract);
+    let mut parts = finish_parts(contract);
     parts.constants = constants;
     parts
 }
@@ -82,7 +93,7 @@ fn accessor_parts(
     contract: ResourceContract,
     accessors: Box<[vb_core::AccessorProgram]>,
 ) -> WorkflowParts {
-    let mut parts = nop_parts(contract);
+    let mut parts = finish_parts(contract);
     parts.accessors = accessors;
     parts
 }
@@ -93,7 +104,7 @@ fn load(index: u16) -> ExprOp {
 
 #[test]
 fn validation_rejects_nodes_exceeding_max_steps_contract() {
-    let parts = nop_parts(contract(0, 10, 10, 10, 10, 10));
+    let parts = finish_parts(contract(0, 10, 10, 10, 10, 10));
     assert_eq!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::ResourceContractExceeded {
@@ -104,7 +115,7 @@ fn validation_rejects_nodes_exceeding_max_steps_contract() {
 
 #[test]
 fn validation_accepts_nodes_at_exact_max_steps_limit() -> Result<(), Box<dyn std::error::Error>> {
-    let parts = nop_parts(contract(1, 10, 10, 10, 10, 10));
+    let parts = finish_parts(contract(1, 10, 10, 10, 10, 10));
     let _workflow = CompiledWorkflow::try_from_parts(parts)?;
     Ok(())
 }
@@ -249,7 +260,7 @@ fn validation_accepts_expr_stack_at_exact_max_expr_stack_limit()
 #[test]
 fn validation_rejects_contract_when_max_expr_stack_exceeds_hard_limit() {
     use vb_core::limits::MAX_EXPRESSION_STACK;
-    let parts = nop_parts(contract(
+    let parts = finish_parts(contract(
         10,
         10,
         10,
@@ -268,21 +279,21 @@ fn validation_rejects_contract_when_max_expr_stack_exceeds_hard_limit() {
 #[test]
 fn validation_accepts_max_expr_stack_at_hard_limit() -> Result<(), Box<dyn std::error::Error>> {
     use vb_core::limits::MAX_EXPRESSION_STACK;
-    let parts = nop_parts(contract(10, 10, 10, 10, 10, MAX_EXPRESSION_STACK));
+    let parts = finish_parts(contract(10, 10, 10, 10, 10, MAX_EXPRESSION_STACK));
     let _workflow = CompiledWorkflow::try_from_parts(parts)?;
     Ok(())
 }
 
 #[test]
 fn validation_accepts_max_steps_at_boundary() -> Result<(), Box<dyn std::error::Error>> {
-    let parts = nop_parts(contract(u16::MAX, 10, 10, 10, 10, 10));
+    let parts = finish_parts(contract(u16::MAX, 10, 10, 10, 10, 10));
     let _workflow = CompiledWorkflow::try_from_parts(parts)?;
     Ok(())
 }
 
 #[test]
 fn validation_accepts_max_slots_at_boundary() -> Result<(), Box<dyn std::error::Error>> {
-    let parts = slot_parts(contract(10, u16::MAX, 10, 10, 10, 10), 0);
+    let parts = slot_parts(contract(10, u16::MAX, 10, 10, 10, 10), 1);
     let _workflow = CompiledWorkflow::try_from_parts(parts)?;
     Ok(())
 }
@@ -377,7 +388,7 @@ fn resource_contract_preserves_max_transitions_per_tick_field()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.max_transitions_per_tick = 42;
-    let parts = nop_parts(c);
+    let parts = finish_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     check_assert_eq!(
         workflow.resource_contract().max_transitions_per_tick,
@@ -392,7 +403,7 @@ fn resource_contract_preserves_max_transitions_per_tick_at_hard_limit()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.max_transitions_per_tick = vb_core::limits::MAX_STEP_BUDGET;
-    let parts = nop_parts(c);
+    let parts = finish_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     check_assert_eq!(
         workflow.resource_contract().max_transitions_per_tick,
@@ -407,7 +418,7 @@ fn resource_contract_preserves_max_step_budget_per_tick_field()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.max_step_budget_per_tick = 500;
-    let parts = nop_parts(c);
+    let parts = finish_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     check_assert_eq!(
         workflow.resource_contract().max_step_budget_per_tick,
@@ -433,7 +444,7 @@ fn validation_errors_carry_specific_resource_identifiers() {
     ];
 
     for (expected_resource, c, constants) in test_cases {
-        let mut parts = nop_parts(*c);
+        let mut parts = finish_parts(*c);
         parts.constants = constants.clone();
         assert_eq!(
             CompiledWorkflow::try_from_parts(parts),
@@ -447,7 +458,7 @@ fn validation_errors_carry_specific_resource_identifiers() {
 
 #[test]
 fn validation_accepts_when_actual_and_declared_are_both_zero() {
-    let parts = nop_parts(contract(0, 0, 0, 0, 0, 0));
+    let parts = finish_parts(contract(0, 0, 0, 0, 0, 0));
     assert!(matches!(
         CompiledWorkflow::try_from_parts(parts),
         Err(WorkflowError::EmptyNodes | WorkflowError::ResourceContractExceeded { .. })
@@ -459,7 +470,7 @@ fn resource_contract_preserves_allows_secret_results_field()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.allows_secret_results = SecretResultPolicy::Allow;
-    let parts = nop_parts(c);
+    let parts = finish_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     check_assert_eq!(
         workflow.resource_contract().allows_secret_results,
@@ -474,7 +485,7 @@ fn resource_contract_preserves_allows_secret_results_false()
 -> Result<(), Box<dyn std::error::Error>> {
     let mut c = contract(10, 10, 10, 10, 10, 10);
     c.allows_secret_results = SecretResultPolicy::Deny;
-    let parts = nop_parts(c);
+    let parts = finish_parts(c);
     let workflow = CompiledWorkflow::try_from_parts(parts)?;
     check_assert_eq!(
         workflow.resource_contract().allows_secret_results,

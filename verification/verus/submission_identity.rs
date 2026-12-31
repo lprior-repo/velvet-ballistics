@@ -1,4 +1,6 @@
-#![feature(proc_macro_hygiene)]
+// Only the Verus loop invariants use expression attributes.
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
+
 #[path = "../../crates/vb_ipc/src/server/handlers/submission_identity.rs"]
 mod submission_identity;
 use vstd::prelude::*;

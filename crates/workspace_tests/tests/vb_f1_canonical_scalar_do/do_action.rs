@@ -7,7 +7,7 @@ use crate::vb_f1_scalar_do_support::{
     action_output, compile_f1_workflow, decode_slot_value, test_runtime_with_journal,
 };
 
-const DO_YAML: &str = "version: velvet-ballistics/v1\nname: f1_do\nwhen: { manual: {} }\nsteps:\n  - id: s1\n    set:\n      output: input_val\n      value: \"10\"\n  - id: s2\n    do:\n      action: \"7\"\n      input: \"$s1\"\n  - id: s3\n    finish:\n      result: 1\n";
+const DO_YAML: &str = "version: velvet-ballistics/v1\nname: f1_do\nwhen: { manual: {} }\nsteps:\n  - id: s1\n    set:\n      output: input_val\n      value: \"10\"\n  - id: s2\n    do:\n      action: \"7\"\n      input: \"$s1\"\n  - id: s3\n    finish:\n      result: $steps.s2\n";
 
 fn f1_action_contract(action: ActionId) -> Result<ActionContract, String> {
     let name = ActionName::new("f1-action")

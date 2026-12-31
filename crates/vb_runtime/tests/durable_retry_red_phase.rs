@@ -159,14 +159,24 @@ fn suspended_workflow_no_retry() -> Option<CompiledWorkflow> {
             input: SlotIdx::new(0),
         },
         Some(SlotIdx::ZERO),
-        None,
+        Some(StepIdx::new(1)),
     );
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::from("suspended"),
         digest: WorkflowDigest::from_bytes([1; 32]),
-        nodes: Box::from([node]),
+        nodes: Box::from([
+            node,
+            vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]),
         expressions: Box::from([]),
         accessors: Box::from([]),
         constants: Box::from([]),

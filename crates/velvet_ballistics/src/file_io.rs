@@ -164,7 +164,11 @@ pub(crate) fn check_journal_dir(
     if db.is_dir() {
         return Ok(());
     }
-    let msg = format!("journal path is not a directory: {}", db.display());
+    let msg = if matches!(db.try_exists(), Ok(false)) {
+        format!("journal directory does not exist: {}", db.display())
+    } else {
+        format!("journal path is not a directory: {}", db.display())
+    };
     if output != OutputFormat::Text {
         write_failure_message(&msg, output, CliExitCode::StorageError);
     } else {

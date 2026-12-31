@@ -1,3 +1,6 @@
+#[path = "common/finish_input.rs"]
+mod finish_input;
+
 use vb_core::workflow::{ErrorSink, WorkflowParts, node, node_with_handler};
 use vb_core::{
     CompiledNodeKind, CompiledWorkflow, ResourceContract, SlotIdx, StepIdx, WorkflowDigest,
@@ -13,7 +16,7 @@ fn parts(
     WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: finish_input::slots(),
         name: "error_handler_slot".into(),
         digest: WorkflowDigest::from_bytes([0; 32]),
         nodes: Box::new([
@@ -35,7 +38,14 @@ fn parts(
                 None,
                 Some(StepIdx::new(2)),
             ),
-            node(StepIdx::new(2), CompiledNodeKind::Nop, None, None),
+            node(
+                StepIdx::new(2),
+                CompiledNodeKind::Finish {
+                    result: vb_core::SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
         ]),
         expressions: Box::new([]),
         accessors: Box::new([]),

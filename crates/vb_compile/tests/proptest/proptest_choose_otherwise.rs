@@ -9,7 +9,7 @@ fn make_choose_yaml(branch_body_counts: &[u8], has_otherwise: bool) -> String {
     yaml.push_str("  - id: setup\n    set:\n      output: result\n      value: \"true\"\n");
     yaml.push_str("  - id: pick\n    choose:\n      branches:\n");
     for (i, &count) in branch_body_counts.iter().enumerate() {
-        yaml.push_str(&format!("        - when: \"{}\"\n", i));
+        yaml.push_str("        - when: \"$result\"\n");
         if count == 0 {
             yaml.push_str("          steps: []\n");
         } else {
@@ -51,7 +51,7 @@ proptest! {
             let mut found_choose = false;
             for i in 0..nc {
                 if let Some(node) = workflow.node(StepIdx::new(i))
-                    && let CompiledNodeKind::ChooseSlot { otherwise, .. } = &node.kind {
+                    && let CompiledNodeKind::Choose { otherwise, .. } = &node.kind {
                         found_choose = true;
                         prop_assert!(otherwise.step().is_some(), "otherwise must be set");
                         if let Some(target) = otherwise.step() {
@@ -62,7 +62,7 @@ proptest! {
                         }
                     }
             }
-            prop_assert!(found_choose, "must find ChooseSlot");
+            prop_assert!(found_choose, "must find Choose");
         }
     }
 }

@@ -18,7 +18,7 @@ const SENTINELS: &str = "  - id: first\n    set:\n      output: answer\n      va
 const TOGETHER: &str = "  - id: fanout\n    together:\n      branches:\n        - label: left\n          steps:\n            - id: left_value\n              set:\n                output: left_result\n                value: \"7\"\n        - label: right\n          steps:\n            - id: right_value\n              set:\n                output: right_result\n                value: \"11\"\n";
 const REPEAT: &str = "  - id: bounded_repeat\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: body_value\n          set:\n            output: body_result\n            value: \"13\"\n";
 const FOR_EACH: &str = "  - id: bounded_loop\n    for_each:\n      variable: entry\n      input: $input.items\n      at_once: 1\n      steps:\n        - id: item_value\n          set:\n            output: item_result\n            value: \"7\"\n";
-const REDUCE: &str = "  - id: bounded_fold\n    reduce:\n      variable: acc\n      input: \"8\"\n      initial: \"10\"\n      steps:\n        - id: fold_value\n          set:\n            output: fold_result\n            value: \"7\"\n";
+const REDUCE: &str = "  - id: bounded_fold\n    reduce:\n      variable: acc\n      input: $input.items\n      initial: \"10\"\n      steps:\n        - id: fold_value\n          set:\n            output: fold_result\n            value: \"7\"\n";
 
 struct SourceRun {
     workflow: CompiledWorkflow,
@@ -270,26 +270,22 @@ fn implicit_state_writes(node: &CompiledNode) -> Result<Vec<SlotIdx>, String> {
     Ok(writes)
 }
 
+fn list_source(composite: &str) -> String {
+    source(composite, "answer").replacen(
+        "steps:\n",
+        "inputs:\n  items: {is: list, of: any, max: 3}\nsteps:\n",
+        1,
+    )
+}
+
 fn assert_list_preserved(composite: &str, taint: Taint, items: &[SlotValue]) -> Result<(), String> {
-    let source_str = if composite == FOR_EACH {
-        source(composite, "answer").replacen(
-            "steps:\n",
-            "inputs:\n  items: {is: list, of: any, max: 3}\nsteps:\n",
-            1,
-        )
-    } else {
-        source(composite, "answer")
-    };
-    let mut run = SourceRun::new(&source_str)?;
-    let operand = if composite == FOR_EACH {
-        run.workflow
-            .input_slots()
-            .first()
-            .ok_or("missing declared input for ForEach")?
-            .slot
-    } else {
-        SlotIdx::new(8)
-    };
+    let mut run = SourceRun::new(&list_source(composite))?;
+    let operand = run
+        .workflow
+        .input_slots()
+        .first()
+        .ok_or("missing list input")?
+        .slot;
     let parts = run.workflow.to_parts();
     ensure!(
         parts.nodes.iter().any(|node| match &node.kind {
@@ -348,7 +344,7 @@ fn declared_input_for_each_preserves_42_99_and_list_taint() -> Result<(), String
 }
 
 #[test]
-fn numeric_source_reduce_preserves_42_99_and_list_taint() -> Result<(), String> {
+fn declared_input_reduce_preserves_42_99_and_list_taint() -> Result<(), String> {
     for taint in [Taint::Clean, Taint::DerivedFromSecret, Taint::Secret] {
         assert_list_preserved(
             REDUCE,
@@ -402,7 +398,13 @@ fn reduce_two_items_preserve_source_values() -> Result<(), String> {
 
 #[test]
 fn reduce_compiles_with_four_distinct_private_roles_and_no_nop() -> Result<(), String> {
-    let run = SourceRun::new(&source(REDUCE, "answer"))?;
+    let run = SourceRun::new(&list_source(REDUCE))?;
+    let operand = run
+        .workflow
+        .input_slots()
+        .first()
+        .ok_or("missing list input")?
+        .slot;
     let parts = run.workflow.to_parts();
     let (initial_item, accumulator, iterator) = parts
         .nodes
@@ -450,7 +452,7 @@ fn reduce_compiles_with_four_distinct_private_roles_and_no_nop() -> Result<(), S
     ensure!(
         parts.nodes.iter().any(|node| matches!(
             &node.kind,
-            CompiledNodeKind::Copy { source } if *source == SlotIdx::new(8)
+            CompiledNodeKind::Copy { source } if *source == operand
                 && node.output.slot() == Some(initial_item)
         )),
         "Reduce must preserve its authored list through a private Copy"
@@ -461,7 +463,7 @@ fn reduce_compiles_with_four_distinct_private_roles_and_no_nop() -> Result<(), S
             .iter()
             .any(|node| matches!(&node.kind, CompiledNodeKind::Nop))
     )?;
-    assert_role_isolation(&run, Some(SlotIdx::new(8)))
+    assert_role_isolation(&run, Some(operand))
 }
 
 fn payload(store: &mut ValueStore, case: u8, taint: Taint) -> Result<SlotValue, String> {

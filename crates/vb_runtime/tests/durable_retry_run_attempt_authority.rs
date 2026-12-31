@@ -287,12 +287,8 @@ fn stale_old_ticket_rejected_after_durable_retry() -> proptest::test_runner::Tes
     );
 
     let result = runtime.fail_action(old_ticket, non_retryable_failure());
-    proptest::prop_assert!(
-        result.is_ok(),
-        "old failure ticket enqueue must succeed (validation is async in shard)"
-    );
     proptest::prop_assert_eq!(
-        runtime.tick_all(),
+        result,
         Err(vb_runtime::RuntimeError::StaleAttempt {
             incoming: 1,
             current: 2
@@ -300,6 +296,7 @@ fn stale_old_ticket_rejected_after_durable_retry() -> proptest::test_runner::Tes
         "stale failure must retain exact run-attempt diagnostic",
     );
 
+    runtime.tick_all()?;
     let counters_final = runtime.counters_snapshot();
     proptest::prop_assert_eq!(
         counters_before.runs_completed,

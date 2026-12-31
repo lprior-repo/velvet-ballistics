@@ -28,10 +28,11 @@ fn matrix(expression: &str, expected: [V; 3], prefix_reads: bool) -> TestResult 
     for root in TAINTS {
         for item in TAINTS {
             let elements = [item, Taint::Clean, Taint::DerivedFromSecret];
+            let claimed = elements.into_iter().fold(root, vb_core::value::join_taint);
             let mut prefix = Taint::Clean;
             let output_taints = elements.map(|element| {
                 prefix = vb_core::value::join_taint(prefix, element);
-                vb_core::value::join_taint(root, if prefix_reads { prefix } else { element })
+                vb_core::value::join_taint(claimed, if prefix_reads { prefix } else { element })
             });
             verify(expression, expected, root, elements, output_taints)?;
         }

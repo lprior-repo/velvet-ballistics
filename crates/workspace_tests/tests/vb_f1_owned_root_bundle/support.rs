@@ -13,7 +13,14 @@ pub(super) fn fixture(
     max_slots: u16,
     max_blob_bytes: u64,
 ) -> TestResult<CompiledWorkflow> {
-    let node = vb_core::workflow::node(StepIdx::new(0), CompiledNodeKind::Nop, None, None);
+    let node = vb_core::workflow::node(
+        StepIdx::new(0),
+        CompiledNodeKind::BuildList {
+            items: Box::new([]),
+        },
+        Some(vb_core::SlotIdx::new(0)),
+        None,
+    );
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,

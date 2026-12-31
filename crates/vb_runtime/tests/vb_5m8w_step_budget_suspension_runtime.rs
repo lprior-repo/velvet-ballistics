@@ -17,13 +17,36 @@ use vb_runtime::engine::{
 use vb_runtime::primitives::collect::CollectStates;
 use vb_runtime::shard::{InspectResponse, ResumeError, Shard, ShardCommand, ShardConfig};
 
-fn one_step_workflow(kind: CompiledNodeKind, slot_count: u16) -> Result<CompiledWorkflow, String> {
+fn suspension_workflow(
+    kind: CompiledNodeKind,
+    slot_count: u16,
+) -> Result<CompiledWorkflow, String> {
+    let nodes: Box<[_]> = if matches!(kind, CompiledNodeKind::Do { .. }) {
+        Box::new([
+            vb_core::workflow::node(
+                StepIdx::ZERO,
+                kind,
+                Some(SlotIdx::ZERO),
+                Some(StepIdx::new(1)),
+            ),
+            vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ])
+    } else {
+        Box::new([vb_core::workflow::node(StepIdx::ZERO, kind, None, None)])
+    };
     CompiledWorkflow::try_from_parts(WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
         name: Box::<str>::from("vb_5m8w_runtime_suspension"),
         digest: WorkflowDigest::from_bytes([0x8b; 32]),
-        nodes: vec![node(StepIdx::new(0), kind, None, None)].into_boxed_slice(),
+        nodes,
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: Box::new([]),
@@ -231,7 +254,7 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
     let scenarios = [
         (
             "wait_until",
-            one_step_workflow(
+            suspension_workflow(
                 CompiledNodeKind::WaitUntil {
                     deadline_slot: SlotIdx::new(0),
                 },
@@ -244,7 +267,7 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
         ),
         (
             "wait_event",
-            one_step_workflow(
+            suspension_workflow(
                 CompiledNodeKind::WaitEvent {
                     event: SlotIdx::new(0),
                     timeout_slot: None.into(),
@@ -258,7 +281,7 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
         ),
         (
             "ask",
-            one_step_workflow(
+            suspension_workflow(
                 CompiledNodeKind::Ask {
                     prompt: SlotIdx::new(0),
                     timeout_slot: None.into(),
@@ -325,7 +348,7 @@ fn given_action_wait_or_ask_suspension_when_drive_returns_then_signal_is_not_ste
 fn given_action_suspension_when_drive_returns_then_signal_is_awaiting_action_and_no_false_success()
 -> proptest::test_runner::TestCaseResult {
     let action = ActionId::new(0);
-    let workflow = one_step_workflow(
+    let workflow = suspension_workflow(
         CompiledNodeKind::Do {
             action,
             input: SlotIdx::new(0),

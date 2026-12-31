@@ -357,12 +357,9 @@ fn terminal_run_ignores_subsequent_commands() -> Result<(), String> {
             stale_ticket,
             action_output(SlotValue::I64(999), Taint::Clean)?,
         ),
-        Ok(())
-    )?;
-    try_assert_eq!(
-        runtime.tick_all(),
         Err(vb_runtime::RuntimeError::RunNotFound)
     )?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
     let counters_after = runtime.counters_snapshot();
     try_assert_eq!(
         counters_after.runs_completed,
@@ -847,12 +844,9 @@ fn terminal_state_guard_mutation_would_be_caught() -> Result<(), String> {
             stale_ticket,
             action_output(SlotValue::I64(77), Taint::Clean)?,
         ),
-        Ok(())
-    )?;
-    try_assert_eq!(
-        runtime.tick_all(),
         Err(vb_runtime::RuntimeError::RunNotFound)
     )?;
+    try_assert_eq!(runtime.tick_all(), Ok(true))?;
     let counters_after = runtime.counters_snapshot();
 
     try_assert_eq!(

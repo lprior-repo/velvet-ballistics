@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use velvet_ballistics_workspace_tests::try_assert_eq;
+use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 use vb_compile::compile_workflow;
 use vb_core::{
@@ -119,28 +119,31 @@ impl SourceRun {
 }
 
 fn source(composites: &str, finish: &str) -> String {
-    format!("{HEADER}{SENTINELS}{composites}  - id: done\n    finish:\n      result: {finish}\n")
+    let header = if composites.contains("$input.flag") {
+        HEADER.replace("steps:\n", "inputs:\n  flag: boolean\nsteps:\n")
+    } else if composites.contains("$input.items") {
+        HEADER.replace(
+            "steps:\n",
+            "inputs:\n  items: {is: list, of: any, max: 11}\nsteps:\n",
+        )
+    } else {
+        HEADER.to_string()
+    };
+    format!("{header}{SENTINELS}{composites}  - id: done\n    finish:\n      result: {finish}\n")
 }
 
 #[test]
 fn choose_true_branch_executes() -> Result<(), String> {
-    let composites = "  - id: branch\n    choose:\n      branches:\n        - when: \"8\"\n          steps:\n            - id: body\n              set:\n                output: branch_result\n                value: \"7\"\n      otherwise: done\n";
+    let composites = "  - id: branch\n    choose:\n      branches:\n        - when: $input.flag\n          steps:\n            - id: body\n              set:\n                output: branch_result\n                value: \"7\"\n      otherwise: done\n";
     let mut run = SourceRun::new(&source(composites, "answer"))?;
     let original = run.workflow.to_parts();
     let condition_slot = run
         .workflow
-        .to_parts()
-        .nodes
-        .iter()
-        .find_map(|node| match &node.kind {
-            CompiledNodeKind::ChooseSlot { branches, .. }
-                if branches.first().map(|b| b.condition) == Some(SlotIdx::new(8)) =>
-            {
-                branches.first().map(|b| b.condition)
-            }
-            _ => None,
-        })
-        .ok_or("missing choose condition slot")?;
+        .input_slots()
+        .first()
+        .ok_or("missing condition input")?
+        .slot;
+    ensure!(original.nodes.iter().any(|node| matches!(&node.kind, CompiledNodeKind::Choose { branches, .. } if branches.first().and_then(|branch| original.expressions.get(branch.condition.as_usize())).is_some_and(|expr| expr.ops.as_ref() == [vb_core::ExprOp::LoadSlot(condition_slot)]))))?;
     run.frame
         .write_slot(condition_slot, SlotValue::Bool(true))
         .map_err(|error| format!("condition write failed: {error:?}"))?;
@@ -157,23 +160,16 @@ fn choose_true_branch_executes() -> Result<(), String> {
 
 #[test]
 fn choose_false_branch_executes() -> Result<(), String> {
-    let composites = "  - id: branch\n    choose:\n      branches:\n        - when: \"8\"\n          steps:\n            - id: body\n              set:\n                output: branch_result\n                value: \"7\"\n      otherwise: done\n";
+    let composites = "  - id: branch\n    choose:\n      branches:\n        - when: $input.flag\n          steps:\n            - id: body\n              set:\n                output: branch_result\n                value: \"7\"\n      otherwise: done\n";
     let mut run = SourceRun::new(&source(composites, "answer"))?;
     let original = run.workflow.to_parts();
     let condition_slot = run
         .workflow
-        .to_parts()
-        .nodes
-        .iter()
-        .find_map(|node| match &node.kind {
-            CompiledNodeKind::ChooseSlot { branches, .. }
-                if branches.first().map(|b| b.condition) == Some(SlotIdx::new(8)) =>
-            {
-                branches.first().map(|b| b.condition)
-            }
-            _ => None,
-        })
-        .ok_or("missing choose condition slot")?;
+        .input_slots()
+        .first()
+        .ok_or("missing condition input")?
+        .slot;
+    ensure!(original.nodes.iter().any(|node| matches!(&node.kind, CompiledNodeKind::Choose { branches, .. } if branches.first().and_then(|branch| original.expressions.get(branch.condition.as_usize())).is_some_and(|expr| expr.ops.as_ref() == [vb_core::ExprOp::LoadSlot(condition_slot)]))))?;
     run.frame
         .write_slot(condition_slot, SlotValue::Bool(false))
         .map_err(|error| format!("condition write failed: {error:?}"))?;
@@ -190,7 +186,7 @@ fn choose_false_branch_executes() -> Result<(), String> {
 
 #[test]
 fn collect_empty_list() -> Result<(), String> {
-    let composites = "  - id: gather\n    collect:\n      source: \"8\"\n      variable: batch\n      pages: 3\n      items: 5\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
+    let composites = "  - id: gather\n    collect:\n      source: $input.items\n      variable: batch\n      pages: 3\n      items: 5\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
     let mut run = SourceRun::new(&source(composites, "answer"))?;
     let original = run.workflow.to_parts();
     let input_slot = run
@@ -199,7 +195,9 @@ fn collect_empty_list() -> Result<(), String> {
         .nodes
         .iter()
         .find_map(|node| match &node.kind {
-            CompiledNodeKind::CollectStart { source, .. } if *source == SlotIdx::new(8) => {
+            CompiledNodeKind::CollectStart { source, .. }
+                if Some(*source) == run.workflow.input_slots().first().map(|port| port.slot) =>
+            {
                 Some(*source)
             }
             _ => None,
@@ -225,7 +223,7 @@ fn collect_empty_list() -> Result<(), String> {
 
 #[test]
 fn collect_three_items() -> Result<(), String> {
-    let composites = "  - id: gather\n    collect:\n      source: \"8\"\n      variable: batch\n      pages: 3\n      items: 5\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
+    let composites = "  - id: gather\n    collect:\n      source: $input.items\n      variable: batch\n      pages: 3\n      items: 5\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
     let mut run = SourceRun::new(&source(composites, "answer"))?;
     let original = run.workflow.to_parts();
     let input_slot = run
@@ -234,7 +232,9 @@ fn collect_three_items() -> Result<(), String> {
         .nodes
         .iter()
         .find_map(|node| match &node.kind {
-            CompiledNodeKind::CollectStart { source, .. } if *source == SlotIdx::new(8) => {
+            CompiledNodeKind::CollectStart { source, .. }
+                if Some(*source) == run.workflow.input_slots().first().map(|port| port.slot) =>
+            {
                 Some(*source)
             }
             _ => None,
@@ -351,7 +351,7 @@ fn ask_without_timeout_resumes() -> Result<(), String> {
 
 #[test]
 fn collect_eleven_items_three_pages() -> Result<(), String> {
-    let composites = "  - id: gather\n    collect:\n      source: \"8\"\n      variable: batch\n      pages: 3\n      items: 5\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
+    let composites = "  - id: gather\n    collect:\n      source: $input.items\n      variable: batch\n      pages: 3\n      items: 5\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
     let mut run = SourceRun::new(&source(composites, "answer"))?;
     let original = run.workflow.to_parts();
 
@@ -359,7 +359,9 @@ fn collect_eleven_items_three_pages() -> Result<(), String> {
         .nodes
         .iter()
         .find_map(|node| match &node.kind {
-            CompiledNodeKind::CollectStart { source, .. } if *source == SlotIdx::new(8) => {
+            CompiledNodeKind::CollectStart { source, .. }
+                if Some(*source) == run.workflow.input_slots().first().map(|port| port.slot) =>
+            {
                 Some(*source)
             }
             _ => None,
@@ -424,7 +426,7 @@ fn collect_eleven_items_three_pages() -> Result<(), String> {
 
 #[test]
 fn collect_total_item_limit_overflow_rejected() -> Result<(), String> {
-    let composites = "  - id: gather\n    collect:\n      source: \"8\"\n      variable: batch\n      pages: 4294967295\n      items: 2\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
+    let composites = "  - id: gather\n    collect:\n      source: $input.items\n      variable: batch\n      pages: 4294967295\n      items: 2\n      steps:\n        - id: body\n          set:\n            output: collect_result\n            value: \"7\"\n";
     let source_text = source(composites, "answer");
 
     match compile_workflow(source_text.as_bytes()) {

@@ -17,17 +17,19 @@ use vb_runtime::primitives::collect::CollectStates;
 
 pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-pub(super) const INPUT: u16 = 8;
+pub(super) const INPUT: u16 = 0;
 
 pub(super) const SOURCE: &str = r#"version: velvet-ballistics/v1
 name: shipping_reduce_recovery
 when:
   manual: {}
+inputs:
+  items: {is: list, of: any, max: 64}
 steps:
   - id: folded
     reduce:
       variable: total
-      input: "8"
+      input: "$input.items"
       initial: "10"
       steps:
         - id: update
@@ -43,11 +45,14 @@ pub(super) const TWO: &str = r#"version: velvet-ballistics/v1
 name: shipping_reduce_two_activations
 when:
   manual: {}
+inputs:
+  items: {is: list, of: any, max: 64}
+  more: {is: list, of: any, max: 64}
 steps:
   - id: first
     reduce:
       variable: total
-      input: "8"
+      input: "$input.items"
       initial: "10"
       steps:
         - id: first_update
@@ -57,7 +62,7 @@ steps:
   - id: second
     reduce:
       variable: total
-      input: "9"
+      input: "$input.more"
       initial: "0"
       steps:
         - id: second_update

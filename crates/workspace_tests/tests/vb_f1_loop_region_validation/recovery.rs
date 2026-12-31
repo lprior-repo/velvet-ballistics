@@ -114,6 +114,7 @@ fn unrelated_error_and_suspend_topology_is_not_blanket_rejected() -> TestResult 
         action: ActionId::new(0),
         input: slot(0),
     };
+    action.output = NodeOutput::Slot(slot(3));
     action.routing.next = NodeContinuation::Step(step(3));
     edit(&mut parts, 2)?.kind = CompiledNodeKind::AskResume { answer: slot(3) };
     let plan = accept(parts)?;

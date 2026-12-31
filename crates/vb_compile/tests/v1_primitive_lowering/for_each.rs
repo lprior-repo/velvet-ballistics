@@ -128,38 +128,38 @@ pub(super) const PRIMITIVE_CASES: &[PrimitiveCase] = &[
     },
     PrimitiveCase {
         name: "together",
-        yaml_steps: "  - id: fanout\n    together:\n      branches:\n        - label: left\n          steps:\n            - id: left_set\n              set:\n                output: left\n                value: \"1\"\n        - label: right\n          steps:\n            - id: right_set\n              set:\n                output: right\n                value: \"2\"\n  - id: done\n    finish:\n      result: 0\n",
+        yaml_steps: "  - id: fanout\n    together:\n      branches:\n        - label: left\n          steps:\n            - id: left_set\n              set:\n                output: left\n                value: \"1\"\n        - label: right\n          steps:\n            - id: right_set\n              set:\n                output: right\n                value: \"2\"\n  - id: done\n    finish:\n      result: $input.seed\n",
         expected_kinds: TOGETHER_KINDS,
         expected_slot_count: 5,
     },
     PrimitiveCase {
         name: "collect",
-        yaml_steps: "  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 3\n      items: 5\n      steps:\n        - id: remember_page\n          set:\n            output: page_seen\n            value: \"7\"\n  - id: done\n    finish:\n      result: 0\n",
+        yaml_steps: "  - id: collect_pages\n    collect:\n      variable: batch\n      source: $input.items\n      pages: 3\n      items: 5\n      steps:\n        - id: remember_page\n          set:\n            output: page_seen\n            value: \"7\"\n  - id: done\n    finish:\n      result: $input.items\n",
         expected_kinds: COLLECT_KINDS,
         expected_slot_count: 4,
     },
     PrimitiveCase {
         name: "reduce",
-        yaml_steps: "  - id: fold\n    reduce:\n      variable: acc\n      input: \"0\"\n      initial: \"10\"\n      steps:\n        - id: add_one
-          set:\n            output: acc_out\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n",
+        yaml_steps: "  - id: fold\n    reduce:\n      variable: acc\n      input: $input.items\n      initial: \"10\"\n      steps:\n        - id: add_one
+          set:\n            output: acc_out\n            value: \"1\"\n  - id: done\n    finish:\n      result: $input.items\n",
         expected_kinds: REDUCE_KINDS,
         expected_slot_count: 5,
     },
     PrimitiveCase {
         name: "repeat",
-        yaml_steps: "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: 0\n",
+        yaml_steps: "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: attempt\n          set:\n            output: attempted\n            value: \"1\"\n  - id: done\n    finish:\n      result: $input.seed\n",
         expected_kinds: REPEAT_KINDS,
         expected_slot_count: 4,
     },
     PrimitiveCase {
         name: "wait",
-        yaml_steps: "  - id: wait_for_event\n    wait:\n      event: \"0\"\n      timeout: \"1\"\n  - id: done\n    finish:\n      result: 0\n",
+        yaml_steps: "  - id: wait_for_event\n    wait:\n      event: $input.label\n      timeout: $input.delay\n  - id: done\n    finish:\n      result: $input.label\n",
         expected_kinds: WAIT_EVENT_KINDS,
         expected_slot_count: 2,
     },
     PrimitiveCase {
         name: "ask",
-        yaml_steps: "  - id: ask_human\n    ask:\n      prompt: \"0\"\n      timeout: \"1\"\n  - id: done\n    finish:\n      result: 0\n",
+        yaml_steps: "  - id: ask_human\n    ask:\n      prompt: $input.label\n      timeout: $input.delay\n  - id: done\n    finish:\n      result: $input.label\n",
         expected_kinds: ASK_KINDS,
         expected_slot_count: 3,
     },

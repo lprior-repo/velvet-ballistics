@@ -189,7 +189,19 @@ pub(super) fn verify(
 ) -> TestResult {
     let mut fixture = Fixture::new(expression)?;
     let reply = fixture.seed(elements)?;
-    fixture.complete(3, reply, root)?;
+    let claimed = elements.into_iter().fold(root, vb_core::value::join_taint);
+    if claimed != root {
+        let error = fixture
+            .enqueue(3, reply, root)
+            .err()
+            .ok_or("understated taint accepted")?;
+        try_assert_eq!(
+            error.downcast_ref::<vb_runtime::RuntimeError>(),
+            Some(&vb_runtime::RuntimeError::InvalidActionCompletion)
+        )?;
+        try_assert_eq!(fixture.runtime.tick_all(), Ok(true))?;
+    }
+    fixture.complete(3, reply, claimed)?;
     let (observe, _, _) = *fixture.actions.get(4).ok_or("missing observation action")?;
     try_assert_eq!(
         fixture

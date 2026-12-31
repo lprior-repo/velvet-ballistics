@@ -4,6 +4,9 @@
 #[path = "common/checks.rs"]
 mod checks;
 
+#[path = "common/finish_input.rs"]
+mod finish_input;
+
 use vb_core::ResourceContract;
 use vb_core::workflow::{SecretResultPolicy, node};
 
@@ -64,14 +67,22 @@ fn compiled_workflow_accepts_17_field_resource_contract() -> Result<(), Box<dyn 
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: finish_input::slots(),
         name: Box::<str>::from("type_integrity_test"),
         digest: WorkflowDigest::from_bytes([0xCA; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![ConstValue::Null].into_boxed_slice(),
-        slot_count: 0,
+        slot_count: 1,
         symbols_count: 0,
         entry: StepIdx::new(0),
         resource_contract: c,
@@ -104,14 +115,22 @@ fn compiled_workflow_resource_contract_returns_full_17_field_contract()
     let parts = WorkflowParts {
         semantic_source_identity: None,
         source_metadata: None,
-        input_slots: Box::new([]),
+        input_slots: finish_input::slots(),
         name: Box::<str>::from("roundtrip_test"),
         digest: WorkflowDigest::from_bytes([0x1D; 32]),
-        nodes: vec![node(StepIdx::new(0), CompiledNodeKind::Nop, None, None)].into_boxed_slice(),
+        nodes: vec![node(
+            StepIdx::new(0),
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        )]
+        .into_boxed_slice(),
         expressions: Box::new([]),
         accessors: Box::new([]),
         constants: vec![ConstValue::Null].into_boxed_slice(),
-        slot_count: 0,
+        slot_count: 1,
         symbols_count: 0,
         entry: StepIdx::new(0),
         resource_contract: c,

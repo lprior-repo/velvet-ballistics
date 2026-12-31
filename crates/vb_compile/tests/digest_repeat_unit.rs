@@ -180,7 +180,7 @@ fn test_repeat_multi_step_body_compiles_and_changes_digest()
     let steps_multi = "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: a\n          set:\n            output: out1\n            value: \"10\"\n        - id: b\n          set:\n            output: out2\n            value: \"20\"\n        - id: c\n          set:\n            output: out3\n            value: \"30\"\n  - id: done\n    finish:\n      result: 0\n";
 
     let workflow = compile_workflow_from_steps(steps_multi)?;
-    check_assert_eq!(workflow.node_count(), 8);
+    check_assert_eq!(workflow.node_count(), 9);
 
     let source_workflow = compile_source_from_steps(steps_multi)?;
     check_assert_eq!(workflow.to_parts(), source_workflow.to_parts());
@@ -340,7 +340,7 @@ fn check_repeat_check(
 fn check_repeat_finish_and_terminal(
     workflow: &vb_core::CompiledWorkflow,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use vb_core::{CompiledNodeKind, SlotIdx, StepIdx};
+    use vb_core::{CompiledNodeKind, StepIdx};
     let set_c = workflow.node(StepIdx::new(3)).ok_or("missing Set at 3")?;
     let repeat_finish = workflow
         .node(StepIdx::new(6))
@@ -371,15 +371,26 @@ fn check_repeat_finish_and_terminal(
         vb_core::workflow::NodeContinuation::Step(StepIdx::new(7))
     );
 
-    let terminal = workflow
+    let literal = workflow
         .node(StepIdx::new(7))
-        .ok_or("missing Finish at 7")?;
-    match &terminal.kind {
-        CompiledNodeKind::Finish { result } => {
-            check_assert_eq!(*result, SlotIdx::new(0));
+        .ok_or("missing literal result")?;
+    let CompiledNodeKind::SetConst { value } = literal.kind else {
+        return Err("expected SetConst at 7".into());
+    };
+    check_assert_eq!(
+        workflow.to_parts().constants.get(value.as_usize()),
+        Some(&vb_core::ConstValue::I64(0))
+    );
+    check_assert_eq!(literal.routing.next.step(), Some(StepIdx::new(8)));
+    let terminal = workflow
+        .node(StepIdx::new(8))
+        .ok_or("missing Finish at 8")?;
+    check_assert_eq!(
+        terminal.kind,
+        CompiledNodeKind::Finish {
+            result: literal.output.slot().ok_or("missing literal slot")?
         }
-        other => return Err(format!("expected Finish at 7, got {:?}", other).into()),
-    }
+    );
     check_assert_eq!(
         terminal.routing.next,
         vb_core::workflow::NodeContinuation::End

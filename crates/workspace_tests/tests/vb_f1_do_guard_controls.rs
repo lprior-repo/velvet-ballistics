@@ -103,7 +103,7 @@ fn guard_scoped_repeat_executes() -> Result<(), String> {
 #[test]
 fn guard_consumer_ask_rejected() -> Result<(), String> {
     let y = yaml(
-        "  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: g\n    do: { action: \"1\", input: \"$seed\" }\n    if: \"true\"\n  - id: a\n    ask: { prompt: \"1\" }\n  - id: end\n    finish: { result: \"$seed\" }",
+        "  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: g\n    do: { action: \"1\", input: \"$seed\" }\n    if: \"true\"\n  - id: a\n    ask: { prompt: \"$g\" }\n  - id: end\n    finish: { result: \"$seed\" }",
     );
     expect_err(
         &y,
@@ -117,7 +117,7 @@ fn guard_consumer_ask_rejected() -> Result<(), String> {
 #[test]
 fn guard_consumer_wait_rejected() -> Result<(), String> {
     let y = yaml(
-        "  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: g\n    do: { action: \"1\", input: \"$seed\" }\n    if: \"true\"\n  - id: w\n    wait: { event: \"1\", timeout: \"0\" }\n  - id: end\n    finish: { result: \"$seed\" }",
+        "  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: g\n    do: { action: \"1\", input: \"$seed\" }\n    if: \"true\"\n  - id: w\n    wait: { event: \"$g\", timeout: \"0\" }\n  - id: end\n    finish: { result: \"$seed\" }",
     );
     expect_err(
         &y,
@@ -131,13 +131,13 @@ fn guard_consumer_wait_rejected() -> Result<(), String> {
 #[test]
 fn guard_consumer_choose_rejected() -> Result<(), String> {
     let y = yaml(
-        "  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: g\n    do: { action: \"1\", input: \"$seed\" }\n    if: \"true\"\n  - id: c\n    choose:\n      branches:\n        - when: \"1\"\n          steps:\n            - id: s\n              set: { output: local, value: \"1\" }\n      otherwise: end\n  - id: end\n    finish: { result: \"$seed\" }",
+        "  - id: seed\n    set: { output: x, value: \"42\" }\n  - id: g\n    do: { action: \"1\", input: \"$seed\" }\n    if: \"true\"\n  - id: c\n    choose:\n      branches:\n        - when: \"$g\"\n          steps:\n            - id: s\n              set: { output: local, value: \"1\" }\n      otherwise: end\n  - id: end\n    finish: { result: \"$seed\" }",
     );
     expect_err(
         &y,
         CompileError::PossiblySkippedReference {
             slot: SlotIdx::new(1),
-            consumer: "chooseslot.condition",
+            consumer: "expression",
         },
     )
 }

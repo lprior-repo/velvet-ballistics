@@ -92,7 +92,9 @@ fn slot_out_of_bounds_returns_error() {
     if let Some(first) = nodes.first_mut() {
         *first = node(
             StepIdx::new(0),
-            CompiledNodeKind::Nop,
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
             Some(SlotIdx::new(99)),
             None,
         );
@@ -119,7 +121,14 @@ fn unreachable_node_returns_error() {
             None,
             None,
         ),
-        node(StepIdx::new(1), CompiledNodeKind::Nop, None, None),
+        node(
+            StepIdx::new(1),
+            CompiledNodeKind::Finish {
+                result: vb_core::SlotIdx::ZERO,
+            },
+            None,
+            None,
+        ),
     ];
 
     let parts = WorkflowParts {
@@ -222,7 +231,7 @@ proptest! {
         let mut parts = minimal_valid_parts();
         let mut nodes = parts.nodes.to_vec();
         if let Some(first) = nodes.first_mut() {
-            *first = node(StepIdx::new(0), CompiledNodeKind::Nop, Some(SlotIdx::new(slot_idx)), None);
+            *first = node(StepIdx::new(0), CompiledNodeKind::Finish { result: vb_core::SlotIdx::ZERO }, Some(SlotIdx::new(slot_idx)), None);
         }
         parts.nodes = nodes.into_boxed_slice();
 

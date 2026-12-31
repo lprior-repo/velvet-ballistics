@@ -9,7 +9,7 @@ fn choose_yaml(branch_body_counts: &[u8]) -> String {
     yaml.push_str("  - id: setup\n    set:\n      output: result\n      value: \"true\"\n");
     yaml.push_str("  - id: pick\n    choose:\n      branches:\n");
     for (i, &count) in branch_body_counts.iter().enumerate() {
-        yaml.push_str(&format!("        - when: \"{}\"\n", i));
+        yaml.push_str("        - when: \"$result\"\n");
         if count == 0 {
             yaml.push_str("          steps: []\n");
         } else {
@@ -42,21 +42,21 @@ proptest! {
             let expected = 3u16.saturating_add(total_body);
             prop_assert_eq!(
                 workflow.node_count(), expected,
-                "node_count must equal Setup + ChooseSlot + sum(body) + Finish"
+                "node_count must equal Setup + Choose + sum(body) + Finish"
             );
         }
     }
 
     #[test]
-    fn first_node_after_setup_is_choose_slot(body_counts in body_counts_strategy()) {
+    fn first_node_after_setup_is_choose(body_counts in body_counts_strategy()) {
         let yaml = choose_yaml(&body_counts);
         if let Ok(workflow) = vb_compile::compile_workflow(yaml.as_bytes()) {
             let choose_node = workflow.node(StepIdx::new(1));
             prop_assert!(choose_node.is_some(), "node 1 must exist");
             if let Some(n) = choose_node {
                 prop_assert!(
-                    matches!(n.kind, CompiledNodeKind::ChooseSlot { .. }),
-                    "node 1 must be ChooseSlot, got {:?}", n.kind
+                    matches!(n.kind, CompiledNodeKind::Choose { .. }),
+                    "node 1 must be Choose, got {:?}", n.kind
                 );
             }
         }

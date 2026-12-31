@@ -160,14 +160,14 @@ fn unknown_suspension_references() -> Result<(), String> {
 }
 
 #[test]
-fn numeric_suspension_slot_boundaries() -> Result<(), String> {
+fn numeric_suspension_literals_are_not_slot_indices() -> Result<(), String> {
     let cases = [
         (false, "$alias", "ask.prompt"),
         (false, "$steps.clock", "ask.timeout"),
         (true, "$alias", "wait.event"),
         (true, "$steps.clock", "wait.timeout"),
     ];
-    for (wait, old, _field) in cases.iter() {
+    for (wait, old, field) in cases.iter() {
         let base = if *wait {
             derive_wait(SOURCE)
         } else {
@@ -175,10 +175,22 @@ fn numeric_suspension_slot_boundaries() -> Result<(), String> {
         };
         for value in [-1_i64, 65535_i64, 65536_i64].iter() {
             let modified = base.replace(old, &value.to_string());
-            expect_err(
-                &modified,
-                CompileError::SlotIndexOutOfRange { value: *value },
-            )?;
+            use vb_core::CompiledNodeKind as K;
+            let plan = compile_workflow(modified.as_bytes())
+                .map_err(|e| format!("{e:?}"))?
+                .to_parts();
+            let operand = plan
+                .nodes
+                .iter()
+                .find_map(|node| match (&node.kind, *field) {
+                    (K::Ask { prompt, .. }, "ask.prompt") => Some(*prompt),
+                    (K::WaitEvent { event, .. }, "wait.event") => Some(*event),
+                    (K::Ask { timeout_slot, .. }, "ask.timeout")
+                    | (K::WaitEvent { timeout_slot, .. }, "wait.timeout") => timeout_slot.slot(),
+                    _ => None,
+                })
+                .ok_or("no suspension operand")?;
+            ensure!(plan.nodes.iter().any(|n| matches!(n.kind, K::SetConst {value: id} if n.output.slot() == Some(operand) && plan.constants.get(id.as_usize()) == Some(&vb_core::ConstValue::I64(*value)))), "missing {field} literal {value}")?;
         }
     }
     Ok(())

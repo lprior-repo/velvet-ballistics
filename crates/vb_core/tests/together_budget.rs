@@ -2,7 +2,7 @@
 #[path = "common/checks.rs"]
 mod checks;
 
-use vb_core::budget::{BudgetDimension, WholeWorkflowBudget};
+use vb_core::budget::{BoundednessPolicy, BudgetError, WholeWorkflowBudget};
 use vb_core::workflow::node;
 use vb_core::{
     CompiledNode, CompiledNodeKind, CompiledWorkflow, ConstIdx, ConstValue, ResourceContract,
@@ -152,15 +152,19 @@ fn check(scopes: Vec<Body>, parallel: u16, fanout: u16) -> TestResult {
     check_assert_eq!(budget.max_parallel_in_flight, parallel);
     check_assert_eq!(budget.max_fanout, fanout);
     check_assert_eq!(budget.max_together_branches, fanout);
-    let workflow = CompiledWorkflow::try_from_parts(parts.clone())?;
-    check_assert_eq!(workflow.resource_contract(), ResourceContract::DEFAULT);
     check_assert_eq!(
-        vb_core::budget::compute_max_parallel_in_flight(
-            (0..workflow.node_count()).filter_map(|index| workflow.node(StepIdx::new(index))),
-        )?,
-        parallel,
+        vb_core::budget::compute_max_parallel_in_flight(parts.nodes.iter())?,
+        parallel
     );
-    check_assert_eq!(workflow.to_parts(), parts);
+    BoundednessPolicy::DEFAULT.validate(&budget)?;
+    // The budget is computed even for shapes rejected by the execution policy.
+    check_assert_eq!(
+        CompiledWorkflow::try_from_parts(parts),
+        Err(WorkflowError::NestedTogether {
+            outer: StepIdx::ZERO,
+            inner: StepIdx::new(2)
+        })
+    );
     Ok(())
 }
 
@@ -187,9 +191,10 @@ fn nested_parallel_policy_boundary_stays_enforced() -> TestResult {
     let budget = WholeWorkflowBudget::compute(&parts.nodes, parts.entry, &parts.resource_contract)?;
     check_assert_eq!(budget.max_parallel_in_flight, 320);
     check_assert_eq!(
-        CompiledWorkflow::try_from_parts(parts),
-        Err(WorkflowError::BudgetPolicyExceeded {
-            detail: BudgetDimension::Parallel,
+        BoundednessPolicy::DEFAULT.validate(&budget),
+        Err(BudgetError::ParallelExceeded {
+            actual: 320,
+            limit: 256,
         })
     );
     Ok(())

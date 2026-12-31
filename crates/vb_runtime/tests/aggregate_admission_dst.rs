@@ -46,7 +46,7 @@ fn workflow_with_retries(max_retry_attempts: u16, digest_byte: u8) -> TestResult
             input: SlotIdx::ZERO,
         },
         Some(SlotIdx::ZERO),
-        None,
+        Some(StepIdx::new(1)),
     );
     Ok(CompiledWorkflow::try_from_parts(WorkflowParts {
         name: Box::from("aggregate-admission"),
@@ -54,7 +54,17 @@ fn workflow_with_retries(max_retry_attempts: u16, digest_byte: u8) -> TestResult
         semantic_source_identity: None,
         source_metadata: None,
         entry: StepIdx::ZERO,
-        nodes: Box::from([action]),
+        nodes: Box::from([
+            action,
+            vb_core::workflow::node(
+                StepIdx::new(1),
+                CompiledNodeKind::Finish {
+                    result: SlotIdx::ZERO,
+                },
+                None,
+                None,
+            ),
+        ]),
         slot_count: 1,
         symbols_count: 0,
         constants: Box::new([]),
@@ -463,11 +473,11 @@ fn refused_admission_header_never_publishes_submission() -> TestResult {
 fn incident_limit_refuses_overcommit_and_shrink_until_release() -> TestResult {
     let workflow = workflow()?;
     let budget = AggregateResourceBudget::from_workflow(&workflow)?;
-    // One action can emit one incident but allows four transitions with retries.
-    compare(budget.max_incident_emissions, 1)?;
-    compare(budget.max_transitions, 4)?;
+    // Reserve for the action and its finish node.
+    compare(budget.max_incident_emissions, 2)?;
+    compare(budget.max_transitions, 8)?;
     let cap = AggregateResourceCapacity {
-        max_incident_emissions: 1,
+        max_incident_emissions: 2,
         ..capacity(u64::MAX)
     };
     let mut shard = Shard::new(ShardConfig {
@@ -489,8 +499,8 @@ fn incident_limit_refuses_overcommit_and_shrink_until_release() -> TestResult {
         shard.tick(),
         Err(RuntimeError::ResourceQuotaExceeded {
             resource: "max_incident_emissions",
-            requested: 2,
-            available: 1,
+            requested: 4,
+            available: 2,
         }),
     )?;
     check_submission_trace(&mut shard, None)?;
@@ -502,7 +512,7 @@ fn incident_limit_refuses_overcommit_and_shrink_until_release() -> TestResult {
         }),
         Err(RuntimeError::ResourceQuotaExceeded {
             resource: "max_incident_emissions",
-            requested: 1,
+            requested: 2,
             available: 0,
         }),
     )?;

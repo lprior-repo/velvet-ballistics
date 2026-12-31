@@ -10,7 +10,7 @@ fn choose_workflow_yaml(branch_body_counts: &[u8]) -> String {
 
     yaml.push_str("  - id: pick\n    choose:\n      branches:\n");
     for (i, &count) in branch_body_counts.iter().enumerate() {
-        yaml.push_str(&format!("        - when: \"{}\"\n", i));
+        yaml.push_str("        - when: \"$result\"\n");
         if count == 0 {
             yaml.push_str("          steps: []\n");
         } else {
@@ -45,7 +45,7 @@ proptest! {
             let total_body: u16 = body_counts.iter().map(|&c| u16::from(c)).sum();
             let expected = 3u16.saturating_add(total_body);
             prop_assert_eq!(nc, expected,
-                "node_count {} must equal expected {} (Setup + ChooseSlot + body + Finish)",
+                "node_count {} must equal expected {} (Setup + Choose + body + Finish)",
                 nc, expected);
         }
     }
@@ -58,7 +58,7 @@ proptest! {
 
         if let Ok(workflow) = result {
             prop_assert!(workflow.node_count() >= 3,
-                "must have at least Setup + ChooseSlot + Finish nodes, got {}",
+                "must have at least Setup + Choose + Finish nodes, got {}",
                 workflow.node_count());
         }
     }

@@ -73,6 +73,14 @@ fn flip(bytes: &mut [u8], offset: usize) -> Check<()> {
     Ok(())
 }
 
+fn ensure(condition: bool, message: std::fmt::Arguments<'_>) -> Check<()> {
+    if condition {
+        Ok(())
+    } else {
+        Err(message.to_string().into())
+    }
+}
+
 impl Restart<'_> {
     fn startup(
         &self,
@@ -83,39 +91,75 @@ impl Restart<'_> {
         let product =
             self.runtime
                 .recover_stored_product_with_checkpoint(self.run, mode, &mut report)?;
-        assert_eq!(&product, full);
+        ensure(
+            &product == full,
+            format_args!("checkpoint recovery mismatch: {product:?} != {full:?}"),
+        )?;
         Ok(report)
     }
 
     fn compare(&self, mut bytes: Vec<u8>, offset: usize) -> Check<()> {
         let full = self.runtime.recover_product(self.run)?;
-        assert!(full.is_resumable(), "expected a live pause: {full:?}");
+        ensure(
+            full.is_resumable(),
+            format_args!("expected a live pause: {full:?}"),
+        )?;
         let image = RunImage::load(&bytes)?;
         let key = image.covers().last;
         let max_bytes = bytes.len();
         let on = CheckpointStartup::On { max_bytes };
         self.db.put_checkpoint(self.run, key, &bytes)?;
         let accepted = self.startup(&full, on)?;
-        assert_eq!(accepted.selected, Some(key));
-        assert!(accepted.rejected.is_empty());
+        ensure(
+            accepted.selected == Some(key),
+            format_args!(
+                "accepted checkpoint mismatch: {:?} != {:?}",
+                accepted.selected,
+                Some(key)
+            ),
+        )?;
+        ensure(
+            accepted.rejected.is_empty(),
+            format_args!("unexpected checkpoint rejections: {:?}", accepted.rejected),
+        )?;
         let shadow = self.startup(&full, CheckpointStartup::Shadow { max_bytes })?;
-        assert_eq!(shadow.selected, Some(key));
-        assert_eq!(shadow.shadow_match, Some(true));
+        ensure(
+            shadow.selected == Some(key),
+            format_args!(
+                "shadow checkpoint mismatch: {:?} != {:?}",
+                shadow.selected,
+                Some(key)
+            ),
+        )?;
+        ensure(
+            shadow.shadow_match == Some(true),
+            format_args!("shadow match mismatch: {:?}", shadow.shadow_match),
+        )?;
         flip(&mut bytes, offset)?;
         let refusal = RunImage::load(&bytes)
             .err()
             .ok_or("damaged image decoded")?;
         self.db.put_checkpoint(self.run, key, &bytes)?;
         let rejected = self.startup(&full, on)?;
-        assert_eq!(rejected.selected, None);
-        assert_eq!(rejected.rejected, [CheckpointRejection::Image(refusal)]);
+        ensure(
+            rejected.selected.is_none(),
+            format_args!(
+                "damaged checkpoint unexpectedly selected: {:?}",
+                rejected.selected
+            ),
+        )?;
+        ensure(
+            rejected.rejected == [CheckpointRejection::Image(refusal)],
+            format_args!("unexpected rejection list: {:?}", rejected.rejected),
+        )?;
         let mut digest = RunImage::rows_digest(self.head)?;
         flip(&mut digest, offset)?;
-        assert!(
+        ensure(
             self.runtime
                 .recover_product_from_image(self.run, image, self.head, digest, self.tail)
-                .is_err()
-        );
+                .is_err(),
+            format_args!("corrupted digest unexpectedly recovered"),
+        )?;
         Ok(())
     }
 }
@@ -151,7 +195,13 @@ fn exercise(control: u8, values: &[u8]) -> Check<()> {
     let tail = rows
         .strip_prefix(head.as_slice())
         .ok_or("journal prefix changed")?;
-    assert_eq!(tail.is_empty(), end == cut);
+    ensure(
+        tail.is_empty() == (end == cut),
+        format_args!(
+            "tail emptiness mismatch: empty={} end={end} cut={cut}",
+            tail.is_empty()
+        ),
+    )?;
     let first = values.first().ok_or("empty list")?;
     let offset = usize::from(u16::from_le_bytes([control, *first]));
     Restart {

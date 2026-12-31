@@ -4,13 +4,13 @@ use crate::vb_f1_scalar_do_support::{F1SourceRun, assert_finished_with_value};
 
 fn yaml_set_finish(output: &str, value: &str) -> String {
     format!(
-        "version: velvet-ballistics/v1\nname: f1_set\nwhen: {{ manual: {{}} }}\nsteps:\n  - id: s1\n    set:\n      output: {output}\n      value: \"{value}\"\n  - id: s2\n    finish:\n      result: 0\n"
+        "version: velvet-ballistics/v1\nname: f1_set\nwhen: {{ manual: {{}} }}\nsteps:\n  - id: s1\n    set:\n      output: {output}\n      value: \"{value}\"\n  - id: s2\n    finish:\n      result: {output}\n"
     )
 }
 
 fn yaml_set_expr_finish(value: &str) -> String {
     format!(
-        "version: velvet-ballistics/v1\nname: f1_expr\nwhen: {{ manual: {{}} }}\nsteps:\n  - id: s1\n    set:\n      output: x\n      value: \"10\"\n  - id: s2\n    set:\n      output: result\n      value: \"{value}\"\n  - id: s3\n    finish:\n      result: 1\n"
+        "version: velvet-ballistics/v1\nname: f1_expr\nwhen: {{ manual: {{}} }}\nsteps:\n  - id: s1\n    set:\n      output: x\n      value: \"10\"\n  - id: s2\n    set:\n      output: result\n      value: \"{value}\"\n  - id: s3\n    finish:\n      result: result\n"
     )
 }
 

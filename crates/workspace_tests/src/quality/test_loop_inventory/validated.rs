@@ -130,7 +130,9 @@ impl ValidatedInventory {
             .count();
         let safe_labeling_count = findings
             .iter()
-            .filter(|finding| matches!(&finding.disposition, Disposition::SafeLabelingProven { .. }))
+            .filter(|finding| {
+                matches!(&finding.disposition, Disposition::SafeLabelingProven { .. })
+            })
             .count();
         Ok(Self {
             risky_count,
@@ -168,7 +170,12 @@ mod tests {
     #[test]
     fn report_counts_match_validated_findings() -> Result<(), Box<dyn std::error::Error>> {
         let repair = ValidatedFinding::repair_required(
-            FindingSummary::new("fixture.rs", "1", LoopPatternKind::TableLoop, RiskReason::MissingCaseIdentity),
+            FindingSummary::new(
+                "fixture.rs",
+                "1",
+                LoopPatternKind::TableLoop,
+                RiskReason::MissingCaseIdentity,
+            ),
             RepairMetadata::new("reviewer", "repair"),
         );
         let exception = ValidatedFinding::accepted_exception(

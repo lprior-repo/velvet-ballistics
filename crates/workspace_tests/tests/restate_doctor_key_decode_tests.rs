@@ -69,6 +69,7 @@ const KNOWN_PREFIXES: &[(u8, KeyPrefix)] = &[
     (0x10, KeyPrefix::RunHeader),
     (0x11, KeyPrefix::RunEvent),
     (0x12, KeyPrefix::RunSnapshot),
+    (0x13, KeyPrefix::RunCheckpoint),
     (0x20, KeyPrefix::Blob),
     (0x30, KeyPrefix::IndexStatus),
     (0x31, KeyPrefix::IndexWorkflow),
@@ -94,7 +95,7 @@ fn try_key_prefix_rejects_empty_input() {
 }
 
 #[test]
-fn try_key_prefix_rejects_all_247_unknown_bytes() {
+fn try_key_prefix_rejects_all_246_unknown_bytes() {
     let known: std::collections::HashSet<u8> = KNOWN_PREFIXES.iter().map(|(b, _)| *b).collect();
     let mut unknown: Vec<u8> = (0..=255_u8).filter(|b| !known.contains(b)).collect();
     unknown.sort();
@@ -107,7 +108,7 @@ fn try_key_prefix_rejects_all_247_unknown_bytes() {
             "prefix byte {byte:#04x} should be unknown",
         );
     }
-    assert_eq!(unknown.len(), 247);
+    assert_eq!(unknown.len(), 246);
 }
 
 #[test]

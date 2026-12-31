@@ -228,7 +228,7 @@ fn public_compile_apis_accept_step_name_metadata() -> Result<(), String> {
 fn compile_workflow_emits_exact_wait_until_shape_when_wait_has_deadline_only() -> Result<(), String>
 {
     let yaml = workflow_yaml(
-        "  - id: wait_until\n    wait:\n      timeout: \"0\"\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: wait_until\n    wait:\n      timeout: $input.seed\n  - id: done\n    finish:\n      result: $input.seed\n",
     );
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
@@ -246,47 +246,47 @@ fn compile_workflow_returns_step_field_shape_when_each_scoped_primitive_required
     let cases = [
         (
             "for_each",
-            "  - id: loop\n    for_each:\n      variable: \"\"\n      input: \"0\"\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: loop\n    for_each:\n      variable: \"\"\n      input: $input.items\n      steps: []\n  - id: done\n    finish:\n      result: $input.items\n",
             ExpectedShapeError::CanonicalYamlMessage(
                 "field shape error: foreach.variable expected non-empty string",
             ),
         ),
         (
             "together",
-            "  - id: fanout\n    together:\n      branches:\n        - label: \"\"\n          steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: fanout\n    together:\n      branches:\n        - label: \"\"\n          steps: []\n  - id: done\n    finish:\n      result: $input.seed\n",
             ExpectedShapeError::CanonicalYamlMessage(
                 "field shape error: together.branches[].label expected non-empty string",
             ),
         ),
         (
             "collect",
-            "  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"\"\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"\"\n      steps: []\n  - id: done\n    finish:\n      result: $input.items\n",
             ExpectedShapeError::CanonicalYamlMessage(
-                "field shape error: collect.source expected non-empty string",
+                "field shape error: collect.source expected non-empty string or integer scalar",
             ),
         ),
         (
             "reduce",
-            "  - id: fold\n    reduce:\n      variable: acc\n      input: \"0\"\n      initial: \"\"\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: fold\n    reduce:\n      variable: acc\n      input: $input.items\n      initial: \"\"\n      steps: []\n  - id: done\n    finish:\n      result: $input.items\n",
             ExpectedShapeError::CanonicalYamlMessage(
-                "field shape error: reduce.initial expected non-empty string",
+                "field shape error: reduce.initial expected non-empty string or integer scalar",
             ),
         ),
         (
             "repeat",
-            "  - id: retry\n    repeat:\n      max_attempts: 0\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: retry\n    repeat:\n      max_attempts: 0\n      steps: []\n  - id: done\n    finish:\n      result: $input.seed\n",
             ExpectedShapeError::CompileStepField("repeat.max_attempts"),
         ),
         (
             "wait",
-            "  - id: wait_for_event\n    wait:\n      event: \"\"\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: wait_for_event\n    wait:\n      event: \"\"\n  - id: done\n    finish:\n      result: $input.label\n",
             ExpectedShapeError::CanonicalYamlMessage("wait.event must be non-empty"),
         ),
         (
             "ask",
-            "  - id: ask_human\n    ask:\n      prompt: \"\"\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: ask_human\n    ask:\n      prompt: \"\"\n  - id: done\n    finish:\n      result: $input.label\n",
             ExpectedShapeError::CanonicalYamlMessage(
-                "field shape error: ask.prompt expected non-empty string",
+                "field shape error: ask.prompt expected non-empty string or integer scalar",
             ),
         ),
     ];
@@ -305,7 +305,7 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
     let cases = [
         (
             "repeat with two steps in body",
-            "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: step1\n          set:\n            output: out_x\n            value: \"1\"\n        - id: step2\n          set:\n            output: out_y\n            value: \"2\"\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: step1\n          set:\n            output: out_x\n            value: \"1\"\n        - id: step2\n          set:\n            output: out_y\n            value: \"2\"\n  - id: done\n    finish:\n      result: $input.seed\n",
         ),
         (
             "for_each with two steps in body",
@@ -313,11 +313,11 @@ fn compile_workflow_accepts_multi_step_scoped_bodies() -> Result<(), String> {
         ),
         (
             "collect with two steps in body",
-            "  - id: collect_pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 2\n      items: 1\n      steps:\n        - id: step1\n          set:\n            output: out_x\n            value: \"1\"\n        - id: step2\n          set:\n            output: out_y\n            value: \"2\"\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: collect_pages\n    collect:\n      variable: batch\n      source: $input.items\n      pages: 2\n      items: 1\n      steps:\n        - id: step1\n          set:\n            output: out_x\n            value: \"1\"\n        - id: step2\n          set:\n            output: out_y\n            value: \"2\"\n  - id: done\n    finish:\n      result: $input.items\n",
         ),
         (
             "reduce with two steps in body",
-            "  - id: fold\n    reduce:\n      variable: acc\n      input: \"0\"\n      initial: \"10\"\n      steps:\n        - id: step1\n          set:\n            output: out_x\n            value: \"1\"\n        - id: step2\n          set:\n            output: out_y\n            value: \"2\"\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: fold\n    reduce:\n      variable: acc\n      input: $input.items\n      initial: \"10\"\n      steps:\n        - id: step1\n          set:\n            output: out_x\n            value: \"1\"\n        - id: step2\n          set:\n            output: out_y\n            value: \"2\"\n  - id: done\n    finish:\n      result: $input.items\n",
         ),
     ];
 
@@ -1263,13 +1263,21 @@ fn format_compile_errors(errors: &CompileErrors) -> String {
 }
 
 fn workflow_yaml(steps: &str) -> String {
-    let header = if steps.contains("$input.items") {
-        HEADER.replace(
-            "steps:\n",
-            "inputs:\n  items: {is: list, of: any, max: 2}\nsteps:\n",
-        )
+    let inputs = if steps.contains("$input.other") {
+        "  items: {is: list, of: any, max: 2}\n  other: {is: list, of: any, max: 2}\n"
+    } else if steps.contains("$input.items") {
+        "  items: {is: list, of: any, max: 2}\n"
+    } else if steps.contains("$input.label") {
+        "  label: {is: number}\n  delay: {is: number}\n"
+    } else if steps.contains("$input.seed") {
+        "  seed: {is: number}\n"
     } else {
+        ""
+    };
+    let header = if inputs.is_empty() {
         HEADER.to_string()
+    } else {
+        HEADER.replace("steps:\n", &format!("inputs:\n{inputs}steps:\n"))
     };
     let mut yaml = header;
     yaml.push_str(steps);
@@ -1813,19 +1821,19 @@ fn compile_workflow_rejects_empty_body_in_scoped_primitives() -> Result<(), Stri
     let cases = [
         (
             "for_each with empty body",
-            "  - id: loop\n    for_each:\n      variable: item\n      input: \"0\"\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: loop\n    for_each:\n      variable: item\n      input: $input.items\n      steps: []\n  - id: done\n    finish:\n      result: $input.items\n",
         ),
         (
             "collect with empty body",
-            "  - id: pages\n    collect:\n      variable: batch\n      source: \"0\"\n      pages: 2\n      items: 3\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: pages\n    collect:\n      variable: batch\n      source: $input.items\n      pages: 2\n      items: 3\n      steps: []\n  - id: done\n    finish:\n      result: $input.items\n",
         ),
         (
             "reduce with empty body",
-            "  - id: fold\n    reduce:\n      variable: acc\n      input: \"0\"\n      initial: \"10\"\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: fold\n    reduce:\n      variable: acc\n      input: $input.items\n      initial: \"10\"\n      steps: []\n  - id: done\n    finish:\n      result: $input.items\n",
         ),
         (
             "repeat with empty body",
-            "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps: []\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps: []\n  - id: done\n    finish:\n      result: $input.seed\n",
         ),
     ];
 
@@ -1907,14 +1915,14 @@ fn compile_workflow_rejects_terminal_only_scoped_bodies() -> Result<(), String> 
     let cases = [
         (
             "for_each with terminal body",
-            "  - id: loop\n    for_each:\n      variable: entry\n      input: \"$input.items\"\n      steps:\n        - id: bad\n          finish:\n            result: 0\n  - id: done\n    finish:\n      result: $input.items\n",
+            "  - id: loop\n    for_each:\n      variable: entry\n      input: \"$input.items\"\n      steps:\n        - id: bad\n          finish:\n            result: $input.items\n  - id: done\n    finish:\n      result: $input.items\n",
             CompileError::Workflow(WorkflowError::UnreachableNode {
                 step: StepIdx::new(4),
             }),
         ),
         (
             "reduce with terminal body",
-            "  - id: fold\n    reduce:\n      variable: acc\n      input: \"0\"\n      initial: \"10\"\n      steps:\n        - id: bad\n          finish:\n            result: 0\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: fold\n    reduce:\n      variable: acc\n      input: $input.items\n      initial: \"10\"\n      steps:\n        - id: bad\n          finish:\n            result: $input.items\n  - id: done\n    finish:\n      result: $input.items\n",
             CompileError::StepFieldShape {
                 step: 0,
                 field: "reduce.steps",
@@ -1923,7 +1931,7 @@ fn compile_workflow_rejects_terminal_only_scoped_bodies() -> Result<(), String> 
         ),
         (
             "repeat with terminal body",
-            "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: bad\n          finish:\n            result: 0\n  - id: done\n    finish:\n      result: 0\n",
+            "  - id: retry\n    repeat:\n      max_attempts: 3\n      steps:\n        - id: bad\n          finish:\n            result: $input.seed\n  - id: done\n    finish:\n      result: $input.seed\n",
             CompileError::Workflow(WorkflowError::UnreachableNode {
                 step: StepIdx::new(2),
             }),
@@ -1952,7 +1960,7 @@ fn compile_workflow_accepts_multi_step_for_each_at_non_zero_step() -> Result<(),
 #[test]
 fn compile_workflow_accepts_multi_step_together_branch() -> Result<(), String> {
     let yaml = workflow_yaml(
-        "  - id: fanout\n    together:\n      branches:\n        - label: left\n          steps:\n            - id: a\n              set:\n                output: x\n                value: \"1\"\n            - id: b\n              set:\n                output: yy\n                value: \"2\"\n        - label: right\n          steps:\n            - id: c\n              set:\n                output: zz\n                value: \"3\"\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: fanout\n    together:\n      branches:\n        - label: left\n          steps:\n            - id: a\n              set:\n                output: x\n                value: \"1\"\n            - id: b\n              set:\n                output: yy\n                value: \"2\"\n        - label: right\n          steps:\n            - id: c\n              set:\n                output: zz\n                value: \"3\"\n  - id: done\n    finish:\n      result: $input.seed\n",
     );
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
@@ -2011,14 +2019,14 @@ fn compile_workflow_accepts_multi_step_together_branch() -> Result<(), String> {
 #[test]
 fn compile_workflow_choose_two_branches_with_otherwise() -> Result<(), String> {
     let yaml = workflow_yaml(
-        "  - id: setup\n    set:\n      output: condition\n      value: \"true\"\n  - id: pick\n    choose:\n      branches:\n        - when: \"0\"\n          steps: []\n        - when: \"1\"\n          steps: []\n      otherwise: done\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: setup\n    set:\n      output: condition\n      value: \"true\"\n  - id: pick\n    choose:\n      branches:\n        - when: \"true\"\n          steps: []\n        - when: \"false\"\n          steps: []\n      otherwise: done\n  - id: done\n    finish:\n      result: $input.seed\n",
     );
     let workflow = compile_yaml(&yaml)?;
     let kinds = node_kind_names(workflow.to_parts().nodes.as_ref());
     check_assert_eq!(
         kinds,
-        vec!["EvalExpr", "ChooseSlot", "Finish"],
-        "boolean setup and two-branch choose must compile to EvalExpr, ChooseSlot, Finish"
+        vec!["EvalExpr", "Choose", "Finish"],
+        "boolean setup and two-branch choose must compile to EvalExpr, Choose, Finish"
     );
     Ok(())
 }
@@ -2026,14 +2034,14 @@ fn compile_workflow_choose_two_branches_with_otherwise() -> Result<(), String> {
 #[test]
 fn compile_workflow_choose_branch_body_emits_dense_order() -> Result<(), String> {
     let yaml = workflow_yaml(
-        "  - id: pick\n    choose:\n      branches:\n        - when: \"0\"\n          steps:\n            - id: body_a\n              set:\n                output: branch_value\n                value: \"7\"\n      otherwise: done\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: pick\n    choose:\n      branches:\n        - when: \"true\"\n          steps:\n            - id: body_a\n              set:\n                output: branch_value\n                value: \"7\"\n      otherwise: done\n  - id: done\n    finish:\n      result: $input.seed\n",
     );
     let workflow = compile_yaml(&yaml)?;
     let parts = workflow.to_parts();
     let kinds = node_kind_names(parts.nodes.as_ref());
     check_assert_eq!(
         kinds,
-        vec!["ChooseSlot", "SetConst", "Finish"],
+        vec!["Choose", "SetConst", "Finish"],
         "choose body must preserve StepIdx-indexed node order"
     );
     assert_dense_node_ids(&workflow, "choose_branch_body")?;
@@ -2043,7 +2051,7 @@ fn compile_workflow_choose_branch_body_emits_dense_order() -> Result<(), String>
 #[test]
 fn compile_workflow_choose_rejects_unknown_otherwise_label() -> Result<(), String> {
     let yaml = workflow_yaml(
-        "  - id: pick\n    choose:\n      branches:\n        - when: \"0\"\n          steps: []\n      otherwise: missing_label\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: pick\n    choose:\n      branches:\n        - when: \"true\"\n          steps: []\n      otherwise: missing_label\n  - id: done\n    finish:\n      result: $input.seed\n",
     );
     let errors = compile_yaml_error(&yaml)?;
     let first = first_compile_error(&errors)?;
@@ -2068,10 +2076,13 @@ fn compile_workflow_choose_rejects_unknown_otherwise_label() -> Result<(), Strin
 fn compile_workflow_choose_rejects_65_branches() -> Result<(), String> {
     let mut branches = String::new();
     for i in 0..65 {
-        branches.push_str(&format!("        - when: \"{}\"\n          steps: []\n", i));
+        branches.push_str(&format!(
+            "        - when: \"{} == 0\"\n          steps: []\n",
+            i
+        ));
     }
     let yaml = workflow_yaml(&format!(
-        "  - id: pick\n    choose:\n      branches:\n{}      otherwise: done\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: pick\n    choose:\n      branches:\n{}      otherwise: done\n  - id: done\n    finish:\n      result: $input.seed\n",
         branches
     ));
     let errors = compile_yaml_error(&yaml)?;
@@ -2102,10 +2113,13 @@ fn compile_workflow_choose_rejects_65_branches() -> Result<(), String> {
 fn compile_workflow_choose_64_branches_accepted() -> Result<(), String> {
     let mut branches = String::new();
     for i in 0..64 {
-        branches.push_str(&format!("        - when: \"{}\"\n          steps: []\n", i));
+        branches.push_str(&format!(
+            "        - when: \"{} == 0\"\n          steps: []\n",
+            i
+        ));
     }
     let yaml = workflow_yaml(&format!(
-        "  - id: pick\n    choose:\n      branches:\n{}      otherwise: done\n  - id: done\n    finish:\n      result: 0\n",
+        "  - id: pick\n    choose:\n      branches:\n{}      otherwise: done\n  - id: done\n    finish:\n      result: $input.seed\n",
         branches
     ));
     let workflow = compile_yaml(&yaml)?;
@@ -2113,12 +2127,12 @@ fn compile_workflow_choose_64_branches_accepted() -> Result<(), String> {
     check_assert_eq!(
         kinds.len(),
         2,
-        "64-branch choose must compile to exactly 2 nodes (ChooseSlot + Finish)"
+        "64-branch choose must compile to exactly 2 nodes (Choose + Finish)"
     );
     check_assert_eq!(
         kinds.first().copied(),
-        Some("ChooseSlot"),
-        "first node must be ChooseSlot"
+        Some("Choose"),
+        "first node must be Choose"
     );
     check_assert_eq!(
         kinds.get(1).copied(),

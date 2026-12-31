@@ -339,7 +339,7 @@ fn matrix_three_level_mixtures_positive() -> Result<(), String> {
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    repeat:\n      max_attempts: 2\n      steps:\n        - id: mid\n          choose:\n            branches:\n              - when: 'true'\n                steps:\n                  - id: inner\n                    together:\n                      branches:\n                        - label: a\n                          steps:\n                            - id: leaf\n                              set: {{output: picked, value: '1'}}\n            otherwise: after_mid\n        - id: after_mid\n          set: {{output: after_v, value: '2'}}\n{DONE}"
         ),
         format!(
-            "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    collect:\n      variable: obatch\n      source: '$input.a_items'\n      pages: 1\n      items: 1\n      steps:\n        - id: mid\n          for_each:\n            input: '$input.b_items'\n            variable: sub\n            steps:\n              - id: inner\n                reduce:\n                  variable: total\n                  input: '8'\n                  initial: '0'\n                  steps:\n                    - id: leaf\n                      set: {{output: picked, value: '$total'}}\n{DONE}"
+            "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    collect:\n      variable: obatch\n      source: '$input.a_items'\n      pages: 1\n      items: 1\n      steps:\n        - id: mid\n          for_each:\n            input: '$input.b_items'\n            variable: sub\n            steps:\n              - id: inner\n                reduce:\n                  variable: total\n                  input: '$input.a_items'\n                  initial: '0'\n                  steps:\n                    - id: leaf\n                      set: {{output: picked, value: '$total'}}\n{DONE}"
         ),
         format!(
             "{HEADER}{INPUTS}steps:\n{SEED}  - id: outer\n    together:\n      branches:\n        - label: a\n          steps:\n            - id: mid\n              choose:\n                branches:\n                  - when: 'true'\n                    steps:\n                      - id: inner\n                        repeat:\n                          max_attempts: 2\n                          steps:\n                            - id: leaf\n                              set: {{output: picked, value: '1'}}\n                otherwise: after_mid\n            - id: after_mid\n              set: {{output: after_v, value: '2'}}\n{DONE}"
@@ -481,7 +481,7 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
     }
 
     let empty = format!(
-        "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    reduce:\n      variable: total\n      input: '8'\n      initial: '0'\n      steps: []\n{DONE}"
+        "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    reduce:\n      variable: total\n      input: '$input.a_items'\n      initial: '0'\n      steps: []\n{DONE}"
     );
     rejects(&empty, |error| {
         matches!(
@@ -493,7 +493,7 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         )
     })?;
     let mismatch = format!(
-        "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    reduce:\n      variable: total\n      input: '8'\n      initial: '10'\n      steps:\n        - id: leaf\n          set: {{output: x, value: 'true'}}\n{DONE}"
+        "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    reduce:\n      variable: total\n      input: '$input.a_items'\n      initial: '10'\n      steps:\n        - id: leaf\n          set: {{output: x, value: 'true'}}\n{DONE}"
     );
     rejects(&mismatch, |error| {
         matches!(
@@ -505,7 +505,7 @@ fn per_family_malformed_and_one_over() -> Result<(), String> {
         )
     })?;
     let matching = format!(
-        "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    reduce:\n      variable: total\n      input: '8'\n      initial: '10'\n      steps:\n        - id: leaf\n          set: {{output: x, value: '$total'}}\n{DONE}"
+        "{HEADER}{INPUTS}steps:\n{SEED}  - id: r\n    reduce:\n      variable: total\n      input: '$input.a_items'\n      initial: '10'\n      steps:\n        - id: leaf\n          set: {{output: x, value: '$total'}}\n{DONE}"
     );
     if !kind_present(&compile(&matching)?, "reduce") {
         return Err("reduce i64/i64 not lowered".to_owned());

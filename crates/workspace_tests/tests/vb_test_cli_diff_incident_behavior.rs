@@ -99,7 +99,7 @@ fn diff_empty_both_streams() {
     let result = compute_diff(events_a, events_b);
     assert_eq!(result.events_a, 0);
     assert_eq!(result.events_b, 0);
-    assert!(result.diffs.is_empty());
+    assert_eq!(result.diffs, [serde_json::json!({"kind": "missing_run"})]);
 }
 
 #[test]

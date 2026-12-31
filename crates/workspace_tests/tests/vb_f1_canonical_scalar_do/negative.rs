@@ -157,21 +157,31 @@ fn test_invalid_action_id_too_large() -> Result<(), String> {
 }
 
 #[test]
-fn test_invalid_input_slot_negative() -> Result<(), String> {
+fn negative_action_input_is_a_literal() -> Result<(), String> {
     let yaml = "version: velvet-ballistics/v1\nname: invslot\nwhen: { manual: {} }\nsteps:\n  - id: s1\n    set: { output: x, value: \"1\" }\n  - id: s2\n    do: { action: \"1\", input: \"-1\" }\n  - id: s3\n    finish: { result: 0 }\n";
-    match compile_workflow(yaml.as_bytes()) {
-        Err(errors) => {
-            for e in errors.0.iter() {
-                if let CompileError::SlotIndexOutOfRange { value } = e
-                    && *value == -1
-                {
-                    return Ok(());
-                }
-            }
-            Err(format!("expected SlotIndexOutOfRange(-1), got: {errors:?}"))
+    let parts = compile_workflow(yaml.as_bytes())
+        .map_err(|e| format!("{e:?}"))?
+        .to_parts();
+    let input = parts
+        .nodes
+        .iter()
+        .find_map(|node| match node.kind {
+            vb_core::CompiledNodeKind::Do { input, .. } => Some(input),
+            _ => None,
+        })
+        .ok_or("missing Do")?;
+    let literal = parts.nodes.iter().find_map(|node| match node.kind {
+        vb_core::CompiledNodeKind::SetConst { value } if node.output.slot() == Some(input) => {
+            parts.constants.get(value.as_usize())
         }
-        Ok(_) => Err("expected compile error for invalid input slot, got success".to_owned()),
+        _ => None,
+    });
+    if literal != Some(&vb_core::ConstValue::I64(-1)) {
+        return Err(format!(
+            "negative literal was not bound to action input: {literal:?}"
+        ));
     }
+    Ok(())
 }
 
 #[test]

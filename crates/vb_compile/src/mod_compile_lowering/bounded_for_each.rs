@@ -47,7 +47,10 @@ fn resolve_input(
         let input = builder
             .numeric_literal_slot(config.input, index, "for_each.input")
             .map_err(|e| CompileErrors(vec![e]))?;
-        (input, ExprType::List)
+        (
+            input,
+            config.scope.get_type(input).unwrap_or(ExprType::List),
+        )
     } else if prelude == 0 {
         let input = resolve_slot_reference_scoped(config.input, config.scope)
             .map_err(|e| CompileErrors(vec![e]))?;
