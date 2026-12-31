@@ -8,7 +8,11 @@ use std::{
     process::{Command, Stdio},
 };
 
-const TARGETS: [(&str, &str); 8] = [
+const TARGETS: [(&str, &str); 12] = [
+    ("velvet-ballistics", "--bin=velvet-ballistics"),
+    ("vb_runtime", "--test=query_model"),
+    (WORKSPACE, "--test=owned_continuation_model"),
+    (WORKSPACE, "--test=redrive_cuts"),
     ("vb_core", "--lib"),
     ("vb_storage", "--lib"),
     ("vb_runtime", "--lib"),
@@ -60,8 +64,24 @@ impl Campaign {
 }
 
 #[test]
-fn checkpoint_replays_have_distinct_integration_targets() {
+fn required_replays_have_distinct_targets() {
     for (package, target, selector) in [
+        (
+            "velvet-ballistics",
+            "--bin=velvet-ballistics",
+            "ipc_serve::tests::serve_turn::serve_turn_replays_tlc_flush_boundaries",
+        ),
+        ("vb_runtime", "--test=query_model", "replay_query_windows"),
+        (
+            WORKSPACE,
+            "--test=owned_continuation_model",
+            "owned_continuation_replay",
+        ),
+        (
+            WORKSPACE,
+            "--test=redrive_cuts",
+            "invocations::nested_and_legacy_invocation_replay",
+        ),
         (
             "vb_storage",
             "--test=terminal_checkpoint_batch",
