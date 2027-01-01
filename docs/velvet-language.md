@@ -10,9 +10,29 @@ A Velvet workflow starts with a value. It passes that value through a graph of n
 
 A `.vl` file contains the workflow. It cannot grant itself permission to run. Before the first step, the compiler checks the workflow against the host's input types, permissions and limits.
 
-[Six models in one plan](#p1-one-workflow-across-six-models) · [A first example](#a-first-example) · [Dense syntax](#writing-a-dense-workflow) · [Proof generation](#proving-a-dense-workflow) · [Workflows](#part-b--workflows) · [Expressions](#b5-pure-expressions) · [Maps](#b7-map-parallel-and-join) · [Proofs](#part-d--symbolic-proofs) · [Manifest](#c1-portable-manifest-and-data) · [Compact programs](#part-a--compact-programs)
+[What runs today](#what-runs-today) · [Planned changes](#part-e--planned-for-edition-16) · [Six models in one plan](#p1-one-workflow-across-six-models) · [A first example](#a-first-example) · [Dense syntax](#writing-a-dense-workflow) · [Proof generation](#proving-a-dense-workflow) · [Workflows](#part-b--workflows) · [Expressions](#b5-pure-expressions) · [Maps](#b7-map-parallel-and-join) · [Proofs](#part-d--symbolic-proofs) · [Manifest](#c1-portable-manifest-and-data) · [Compact programs](#part-a--compact-programs)
 
 **New in 1.5.** Use a plan for shared dependencies, explicit joins, finite streams, graph traversal, fixed points and supervision. [Part P](#p1-one-workflow-across-six-models) starts with a complete example. For a single workflow with control flow and effects, start here.
+
+## What runs today
+
+This specification describes more than the code does. Check this table before relying on a section.
+
+| What you write | What the code does with it today |
+| --- | --- |
+| Compact programs (Part A) | The `velvet` command checks and runs them. |
+| Dense Flow and plan files | `velvet-compiler` checks them and produces evidence. Nothing runs them. |
+| The expanded `wf v=1` form | `velvet-compiler expand` writes it and `structural` checks its grammar and selected rules. The proof commands do not accept it as input. |
+| `velvet-ballistics/v1` YAML | The Velvet Ballistics runtime executes it. It has its [own specification](../velvet-ballistics-MASTER.md). |
+| The Part C manifest, plan and journal formats | Specified only. No compiler or runtime code reads or writes them. A test builds the C7 example bytes. |
+| The edition 1.6 changes in Part E | Not implemented. The current compiler refuses the new syntax. |
+
+The current compiler also differs from this specification in these ways.
+
+- A rejection prints a bare code such as `E_DIV_ZERO`, without the location line that B10 describes.
+- Only `case` arms narrow a range. A test inside `?:` or `&&` does not, so `in.divisor<=0?0:in.value/in.divisor` is refused as a possible division by zero.
+- For a Dense Flow file the reported `space` is the host's `max_bytes` ceiling rather than a computed total.
+- Static evidence does not record which compiler revision produced it.
 
 ## A first example
 
@@ -75,7 +95,7 @@ Read **Writing a dense workflow** for the syntax of every operation. **Part B** 
 
 **Part D** explains why the checker can reason about a whole collection by considering one arbitrary element. It also specifies the evidence format. **Part C** defines the information tools exchange. **Part A** describes the three smaller file formats already accepted by the compact CLI. The appendices compare Velvet with the [Amazon States Language](https://states-language.net/spec.html) and the [Gleam language](https://tour.gleam.run/flow-control/case-expressions/).
 
-The dense source rules and the requirements in Parts A–D and P are normative for their respective profiles. Examples and comparisons illustrate the rules. An implementation must identify the profiles it supports and reject unsupported forms. The authored file extension is always `.vl`. Natural-language instructions, a model's verdict and an `unsafe_ack` flag confer no authority.
+The dense source rules and the requirements in Parts A–D and P are normative for their respective profiles. Part E lists planned changes. It is not normative and nothing implements it. Examples and comparisons illustrate the rules. An implementation must identify the profiles it supports and reject unsupported forms. The authored file extension is always `.vl`. Natural-language instructions, a model's verdict and an `unsafe_ack` flag confer no authority.
 
 ## Writing a dense workflow
 
@@ -580,7 +600,7 @@ The Rust checker tests join laws on order representatives for chains and on one 
 This is a compiler profile. The shapes of plans are static. Streaming values fit finite lists, vertex counts are fixed by schema, join functions are closed, and restartable leaf expressions are pure. Physical allocation, scheduling fairness, service compliance, durability, information flow and execution equivalence still require separate evidence. No command in this section dispatches a workflow.
 ### P10. What the Rust compiler signs off on
 
-Start with the program, the host contract and a specific compiler revision. Run `explain` to see the maximum work, parallel lanes, logical space and sends. Two runs can have the same totals and still describe different workflows. That is why verification compares the whole derivation, including the input bytes.
+Start with the program, the host contract and a specific compiler revision. The evidence does not record that revision yet, so keep it beside the evidence. Run `explain` to see the maximum work, parallel lanes, logical space and sends. Two runs can have the same totals and still describe different workflows. That is why verification compares the whole derivation, including the input bytes.
 
 The Rust library in `crates/velvet_compiler` exposes the same compilation path as the command line. It uses the standard library and forbids unsafe code. It never starts a solver or opens a workflow connection. The separate quality gate runs Verus and Z3.
 
@@ -718,7 +738,7 @@ Count each call, field selection, operator and constructor toward expression hei
 
 Read the Flow grammar from the start symbol `start`. Consume the whole file. A named token means its entire match. A quoted literal matches exactly, including spaces. No character is ignored. The Rust parser implements the syntax directly.
 
-A leading `?` on a production affects only the shape of the parse tree. Outside literals, `//` introduces a comment in the grammar. Flow source has no such comments. A successful parse establishes syntax alone.
+A leading `?` on a production affects only the shape of the parse tree. Outside literals, `//` introduces a comment in the grammar. Flow source has no such comments in this edition ([E2](#e2-comments) plans them). A successful parse establishes syntax alone.
 
 ```text
 // Velvet 1.2 Flow. UTF-8, exact spaces, mandatory final LF. No ignored tokens.
@@ -878,7 +898,7 @@ Only Part A omits fixed host inputs from `uses`. A `child_run` Map with `uses=[]
 
 Each graph names host-defined input and result types. Validate the root input before starting, a child input before dispatch and each successful return against its result schema. Every successful exit must be assignable to the declared type, including capacity and labels.
 
-Only a handler edge may enter `report_fail`. A `fail` node that reads `err` must receive only handler edges. A handler can never lead to normal success.
+Only a handler edge may enter `report_fail`. A `fail` node that reads `err` must receive only handler edges. A handler can never lead to normal success. [E4](#e4-a-typed-fallback) plans a change to this rule.
 
 ## B4. Values and constraints
 
@@ -1414,7 +1434,7 @@ E@main.fetch:7:3 [E_BOTTOM] field=to_s rule=http_timeout
 
 Here `main.fetch` identifies the graph and node. The error begins on line 7 at byte column 3. Use `-` after `E@` if the location's graph and node are unknown. Line and byte column are one-based decimal numbers. The bracketed code starts with `E_` and contains only uppercase letters, digits and underscores.
 
-Use public schema identifiers or `-` for field and rule. Report an unknown ASCII key exactly when it is a valid identifier. Never echo a source literal, secret, raw payload, credential, normalized URL or untrusted free text. A separate typed witness requires a host-authorized diagnostic channel. No automatic correction may add an effect, change a policy or relax a bound. Compact profiles retain their local diagnostic strings.
+Use public schema identifiers or `-` for field and rule. Report an unknown ASCII key exactly when it is a valid identifier. Never echo a source literal, secret, raw payload, credential, normalized URL or untrusted free text. A separate typed witness requires a host-authorized diagnostic channel. No automatic correction may add an effect, change a policy or relax a bound. Compact profiles retain their local diagnostic strings. The current compiler does not produce this line yet. It prints the bare code.
 
 ### What acceptance proves
 
@@ -1566,6 +1586,8 @@ For a split on a row, check both the row and its exact integer negation. For a B
 * For a constant nonzero divisor, introduce a quotient and remainder using the B5 identity and remainder interval. Check the requested result's width. A variable divisor needs a complete finite split or another proved rule.
 * For `min`, `max`, a conditional or a short circuit, split on the actual guard. Test every reachable arm. Charge only work on the evaluated path, taking the worst path for reservation.
 * For text, compound values and other intrinsics, the structural rules in B4, B5 and C2 determine shape and cost. If a result property depends on an unsupported relation, use a conservative schema bound, an exhaustive finite subproof or refuse. Floating-point arithmetic cannot borrow an integer identity.
+
+The current compiler narrows ranges on `case` arms only, so it does not yet split on a conditional or a short circuit.
 
 A solver may search for weights or counterexamples. The checker verifies the supplied arithmetic independently. A timeout, an unsupported theory or a bare `unsat` string supplies no derivation.
 
@@ -1776,7 +1798,7 @@ A Velvet tool needs three things before it can decide whether to run a workflow.
 
 ## C1. Portable manifest and data
 
-The host must explicitly select `VL1.2`. The major source marker stays `wf v=1`. The manifest pins the grammar edition, including the 1.2 collection methods and conditionals. Reject mismatched versions. Never upgrade an older artifact implicitly. Apply Parts B and C together, with C taking precedence on the matters it specializes. The symbolic profile also requires Part D. Compact byte formats are unchanged.
+No compiler or runtime code implements these formats yet. The host must explicitly select `VL1.2`. The major source marker stays `wf v=1`. The manifest pins the grammar edition, including the 1.2 collection methods and conditionals. Reject mismatched versions. Never upgrade an older artifact implicitly. Apply Parts B and C together, with C taking precedence on the matters it specializes. The symbolic profile also requires Part D. Compact byte formats are unchanged.
 
 ### Encoding a value
 
@@ -2294,6 +2316,112 @@ bash scripts/check-velvet-vl.sh
 The host entry points are `vb_compile::vl::compile`, `compile_batch` and `compile_fold`. Each takes bytes and yields its own opaque plan. The fold returns `FoldValue::Count(u32)`, `FoldValue::Bool(bool)` or an error. The CLI prints a decimal integer or a lowercase Boolean followed by LF. A failed write may leave partial bytes. Check exit status before using the result.
 
 The compact tests enumerate 166 canonical formulas over all 16 rows and all 65,536 truth tables. They also cover row bytes, malformed inputs and a million denials. The CEL and Dhall reference vectors are fixed test data. To reproduce them separately, run `(cd verification/velvet-fold && go run .) | cmp - crates/vb_compile/examples/dense/fold-vectors.txt`. Neither the compiler nor its test gate needs CUE.
+
+# Part E · Planned for edition 1.6
+
+Nothing in this part is implemented, and none of it is normative yet. The current compiler refuses the new forms shown here. An edition 1.5 file keeps its bytes, its meaning and its identity.
+
+## E1. A version in every header
+
+A file written for edition 1.6 or later names its edition in the header. The marker is `edition=1.6`, placed right after the first keyword.
+
+```text
+flow edition=1.6 name(5s,65536,main)
+wf v=1 edition=1.6 name=reviews to=600s max_bytes=134217728 root=main
+wf edition=1.6 name=review start=batch
+```
+
+A header without a marker means edition 1.5, permanently. A tool must not add a marker to an existing file, because that changes its bytes and voids its approval. A checker refuses an edition it does not implement. The marker selects language rules. It leaves `wf v=1`, `VL1.2` and every wire format unchanged. Contract profiles for 1.6 need new names, so `vl-proof-1` and `vl-plan-1.5` keep their present meaning.
+
+## E2. Comments
+
+A comment is a whole line whose first two bytes are `//`. There are no trailing or block comments. The header stays the first line. Comment text follows the same UTF-8 and control character rules as the rest of the file and counts toward the source limits.
+
+```text
+flow edition=1.6 divide(2s,4096,main)
+// A divisor of zero or less has no quotient here.
+fn main(in:request)->quotient@guard
+guard: case{in.divisor<=0=>return 0,_=>-> calculate}
+calculate: return in.value/in.divisor
+```
+
+The identity of an edition 1.6 file is its canonical source, which is the authored bytes with every comment line removed. The host pins the canonical source. Expansion drops comments, and the C1 source field never carries them. Diagnostics count lines in the authored file. A comment can change without a new approval, so it is never evidence of what a reviewer approved and no tool may act on its words.
+
+## E3. Named loop items
+
+A collection form can name its item. The name follows the B2 identifier rules, cannot be a reserved root and cannot shadow a live binding.
+
+| Edition 1.5 | Also allowed in 1.6 |
+| --- | --- |
+| `xs.filter(x,p)` | `xs.filter(row,p)` |
+| `xs.map(x,e)` | `xs.map(row,e)` |
+| `xs.all(x,p)`, `xs.exists(x,p)`, `xs.exists_one(x,p)` | `xs.all(row,p)`, `xs.exists(row,p)`, `xs.exists_one(row,p)` |
+| `xs\|>filter(p)`, `xs\|>map(f)`, `xs\|>all(p)`, `xs\|>exists(p)`, `xs\|>exists_one(p)` | The same stages with a name first, as in `xs\|>filter(row,p)` |
+| `fold(xs,seed,body)`, where the body reads `x` and `a` | `fold(xs,seed,total,row,body)`, naming the accumulator and then the item |
+
+The existing forms keep their meaning. Names let one collection expression nest inside another, which fails today because both need `x`.
+
+```text
+in.groups.map(group,group.rows.filter(row,row.score>=group.limit))
+```
+
+A named item adds no `uses` entry of its own.
+
+## E4. A typed fallback
+
+Today an error handler may end only at `fail` or `report`, so a workflow cannot carry on after an ordinary failure. In 1.6 a handler may also target a local `pass` node or a stand-alone `return`. That node can read `err.code`, `err.cause` and `err.class`, then supply a substitute.
+
+```text
+flow edition=1.6 stamp(5s,4096,main)
+const prefix="event/"
+fn main(in:empty)->event@stamp
+stamp: observe(uuid) ok return concat(c.prefix,res) err([*],observe,recover)
+recover: return "event/unavailable"
+```
+
+- The substitute supplies exactly what the success route supplies. Where the paths merge, the slot names and types match under B3. At a return, the value fits the graph's result type.
+- Only ordinary failures reach it. Hard faults, including `Indeterminate`, cancellation and deadline expiry, still end the run.
+- Only a handler edge may enter a node that reads `err`.
+- Admission reserves the cost of the recovery path with the node's most expensive handler.
+
+This replaces the B3 rule that a handler never leads to normal success, for 1.6 files only.
+
+## E5. Approval and event waits
+
+Two new operations suspend a run until something outside it answers. The [`velvet-ballistics/v1` specification](../velvet-ballistics-MASTER.md) already defines an `ask` step. The `.vl` language has neither operation today. A `token` mode task covers a callback from a service the workflow called; these cover a person and an outside event.
+
+| Operation | Form |
+| --- | --- |
+| Approval | `ask(role,caps,D,value) ok R err(errors,class,N)` |
+| Event wait | `event(name,caps,D,key) ok R err(errors,class,N)` |
+
+```text
+approve: ask(release_owner,[approve],86400s,{pr=in.pr}) ok let approved=res.approved -> gate err([*],approval,stop)
+gate: case{v.approved=>return "ship",_=>return "hold"}
+stop: fail(err.code,err.cause)
+```
+
+- `role` and `name` are aliases that the host grants at that site. The grant fixes who may answer, the answer's type and the required capabilities. The source grants nothing.
+- `value` is what the approver sees. `key` picks the matching event. Each is evaluated once.
+- `D` is a required deadline in seconds. Expiry raises `Timeout`.
+- `res` is the typed answer. The first authenticated matching delivery wins under a single-use ticket, as in B8. Duplicate and late deliveries are refused.
+- The answer is recorded before anything uses it, so replay never asks twice.
+- A model's output or a value computed by the workflow never counts as a person's approval.
+
+Both operations need new tags in a new manifest and journal version. `VL1.2`, `VLJ1` and `VLE1` keep their present meaning.
+
+## E6. Triggers
+
+A source can declare what starts it with one optional line right after the header.
+
+```text
+trigger manual
+trigger schedule("0 * * * *")
+trigger event("github.pull_request")
+trigger webhook
+```
+
+These match the four triggers of the YAML language. Omitting the line means `manual`. The line is part of the program's identity. Declaring a trigger only asks for it, and the host must grant it. An adapter outside the runtime starts the run, and the input still passes root validation before the first step.
 
 # Implementation notes
 

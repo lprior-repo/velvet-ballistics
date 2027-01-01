@@ -319,6 +319,8 @@ References:
 - Compiler rule: all references are parsed, validated, type-checked, and compiled to `SlotIdx` or `AccessorIdx` before execution.
 - Runtime rule: the runtime never resolves reference strings.
 
+**Implementation status of `$error`.** Not implemented. The compiler rejects `$error.code` as an unknown reference, so an `on_error` handler cannot see what failed. The planned shape is `$error.code` (the failure code as text) and `$error.step` (the failed step's `id`), readable only in steps that can be reached through an `on_error` route and in no other way. Documents that do not read `$error` keep their current meaning under `velvet-ballistics/v1`. The runtime writes only the failed step's index into an error slot, and the YAML lowering assigns no slot, so this also needs compiler, runtime, journal and replay work.
+
 Expressions:
 
 - Operators: `==`, `!=`, `>`, `>=`, `<`, `<=`, `and`, `or`, `not`.
@@ -385,6 +387,8 @@ id · name · if · with · try_again · on_error · then
 ```
 
 High-level YAML primitives may lower into multiple IR nodes. Runtime executes IR only in the current milestone.
+
+**How `on_error` behaves today.** The handler is an ordinary step in the step list. It also runs after success when normal step order reaches it, so use `then` to route the success path past it. The handler cannot see the failure (see `$error` in section 8).
 
 ---
 
