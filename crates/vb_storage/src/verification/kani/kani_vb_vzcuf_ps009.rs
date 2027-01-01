@@ -10,6 +10,10 @@ mod kani_duplicate_ps009 {
     use vb_core::{RunId, WorkflowDigest};
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_same_event_same_encoding() {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
@@ -45,6 +49,10 @@ mod kani_duplicate_ps009 {
     }
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_different_events_different_encoding() {
         let e1 = JournalEvent::RunAccepted {
             run: RunId::new(1),

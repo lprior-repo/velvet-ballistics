@@ -11,6 +11,10 @@ mod kani_guards_ps008 {
     }
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_encode_record_max_param() {
         use crate::codec::encode_record;
         use crate::constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};

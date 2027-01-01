@@ -42,4 +42,6 @@ kani-vb-vzcuf = []
 workspace = true
 
 [target.'cfg(kani)'.dependencies]
+# Use BLAKE3's portable backend under Kani. CBMC cannot execute x86 assembly.
+blake3 = { workspace = true, features = ["pure", "no_sse2", "no_sse41", "no_avx2", "no_avx512"] }
 kani_support = { path = "../kani_support" }

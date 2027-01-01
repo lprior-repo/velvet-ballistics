@@ -53,6 +53,10 @@ mod kani_errors_ps003 {
     }
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_valid_encode_produces_ok() {
         let run: u64 = kani::any();
 

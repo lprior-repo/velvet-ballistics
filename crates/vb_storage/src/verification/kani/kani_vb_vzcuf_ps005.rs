@@ -10,6 +10,10 @@ mod kani_encoding_ps005 {
     use vb_core::{RunId, WorkflowDigest};
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_encoded_length_minimum() {
         let run: u64 = kani::any();
 
@@ -42,6 +46,10 @@ mod kani_encoding_ps005 {
     }
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_payload_only_underestimates() {
         let event = JournalEvent::RunAccepted {
             run: RunId::new(1),
@@ -76,6 +84,10 @@ mod kani_encoding_ps005 {
     }
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_multiple_event_kinds_encode() {
         let run = RunId::new(1);
 

@@ -5,6 +5,10 @@ mod kani_overflow_ps002 {
     use core::mem::ManuallyDrop;
 
     #[kani::proof]
+    #[cfg_attr(
+        target_arch = "x86_64",
+        kani::stub(std::arch::x86_64::__cpuid_count, crate::kani_codec::no_cpu_features)
+    )]
     fn check_encode_record_no_panic() {
         use crate::codec::encode_record;
         use crate::constants::{MAGIC_JOURNAL_EVENT, MAX_JOURNAL_EVENT_PAYLOAD_BYTES};
