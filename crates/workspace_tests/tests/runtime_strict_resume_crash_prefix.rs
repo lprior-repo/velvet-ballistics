@@ -600,6 +600,22 @@ fn scripted_retry(case: Case, faults: &[cut::Refusal], reopen: bool) -> TestResu
     let events = if reopen {
         drop(live);
         drop(journal);
+        // Reject the first write on three independent boots, then recover cleanly.
+        for _ in 0..3 {
+            let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
+            let port = Arc::new(cut::CutJournal::refuse_first_write(journal.clone()));
+            let mut recovering = runtime(port.clone())?;
+            recovering.recover_and_resume(RUN)?;
+            assert_poisoned_tick(&mut recovering);
+            compare(port.consumed()?, true)?;
+            compare(&journal.events_for_run_full(RUN)?, &prefix)?;
+            compare(&journal.run_inputs(RUN)?, &receipt)?;
+            compare(
+                recovering.lookup_pending_action_ticket(RUN, u64::from(ticket.step.get())),
+                None,
+            )?;
+            compare(recovering.counters_snapshot().runs_completed, 0)?;
+        }
         let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
         let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
         let events = resume(&mut recovered, &journal, &prefix)?;

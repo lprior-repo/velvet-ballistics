@@ -9,7 +9,7 @@ enum Cut {
     AfterCompletion,
     RefuseResume,
     Resume,
-    AfterResume,
+    RejectNextWrite,
     Finished,
 }
 
@@ -29,6 +29,13 @@ impl CutJournal {
         Self {
             inner: StorageRuntimeJournal::strict(journal),
             cut: Mutex::new(Cut::Completion),
+        }
+    }
+
+    pub(super) fn refuse_first_write(journal: Arc<FjallJournal>) -> Self {
+        Self {
+            inner: StorageRuntimeJournal::strict(journal),
+            cut: Mutex::new(Cut::RejectNextWrite),
         }
     }
 
@@ -99,7 +106,7 @@ impl RuntimeJournal for CutJournal {
                 *cut = Cut::Finished;
                 return Err(RuntimeError::JournalPoisoned);
             }
-            Cut::AfterResume => {
+            Cut::RejectNextWrite => {
                 *cut = Cut::Finished;
                 return Err(RuntimeError::JournalPoisoned);
             }
@@ -119,7 +126,7 @@ impl RuntimeJournal for CutJournal {
                     .iter()
                     .any(|event| matches!(event, RuntimeJournalEvent::Resumed { .. })) =>
             {
-                *cut = Cut::AfterResume
+                *cut = Cut::RejectNextWrite
             }
             _ => {}
         }
