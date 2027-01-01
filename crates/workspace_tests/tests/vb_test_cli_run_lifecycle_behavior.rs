@@ -6,20 +6,22 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 use tempfile::TempDir;
 
-fn vb_binary() -> PathBuf {
-    std::env::var("CARGO_BIN_EXE_velvet-ballistics")
-        .ok()
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::fs::canonicalize(std::path::Path::new(env!("CARGO_MANIFEST_DIR")))
-                .ok()
-                .map(|p| p.join("../../target/debug/velvet-ballistics"))
-        })
-        .unwrap_or_else(|| PathBuf::from("velvet-ballistics"))
+fn vb_binary() -> Result<PathBuf, Box<dyn std::error::Error>> {
+    if let Some(path) = std::env::var_os("CARGO_BIN_EXE_velvet-ballistics") {
+        return Ok(PathBuf::from(path));
+    }
+    // The workspace test lives in <profile>/deps, even with a custom target
+    // directory or a target triple. Use the binary built for that profile.
+    let test = std::env::current_exe()?;
+    let profile = test
+        .parent()
+        .and_then(std::path::Path::parent)
+        .ok_or("test executable is missing its Cargo profile directory")?;
+    Ok(profile.join(format!("velvet-ballistics{}", std::env::consts::EXE_SUFFIX)))
 }
 
 fn run_vb_internal(args: &[&str]) -> Result<(Output, TempDir), Box<dyn std::error::Error>> {
-    let binary = vb_binary();
+    let binary = vb_binary()?;
     let absolute_binary = std::fs::canonicalize(&binary)?;
 
     let tmp_dir = TempDir::new()?;

@@ -3,7 +3,6 @@
 use velvet_ballistics_workspace_tests::{ensure, try_assert_eq};
 
 use std::num::NonZeroUsize;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use vb_core::ids::{ActionId, ConstIdx, RunId, SlotIdx, StepIdx, WorkflowDigest};
@@ -100,14 +99,8 @@ fn unix_socket_command_18_records_local_claim_in_reopened_kind_55()
 -> Result<(), Box<dyn std::error::Error>> {
     let run = RunId::new(78101);
     let storage_dir = tempfile::tempdir()?;
-    let socket_directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.evidence/tmp");
-    std::fs::create_dir_all(&socket_directory)?;
-    let socket_path = socket_directory
-        .canonicalize()?
-        .join(format!("vb-ifn5b-{}.sock", std::process::id()));
-    if socket_path.exists() {
-        std::fs::remove_file(&socket_path)?;
-    }
+    let socket_directory = tempfile::tempdir()?;
+    let socket_path = socket_directory.path().join("gate.sock");
     let storage = Arc::new(FjallJournal::open(storage_dir.path(), None)?);
     let runtime_journal = StorageRuntimeJournal::shared_strict(Arc::clone(&storage));
     let config = ShardConfig {
