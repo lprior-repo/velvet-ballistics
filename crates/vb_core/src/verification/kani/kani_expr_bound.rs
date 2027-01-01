@@ -144,7 +144,7 @@ fn harness_all_unary_ops_valid() {
     }
 }
 
-// A symbolic index ranges over all 18 operators. Production traverses
+// A symbolic index ranges over all 20 operators. Production traverses
 // two loads and the selected operator, followed by the loop exit.
 #[kani::proof]
 #[kani::unwind(4)]
@@ -168,6 +168,8 @@ fn harness_all_binary_ops_valid() {
         ExprOp::Has,
         ExprOp::Append,
         ExprOp::Merge,
+        ExprOp::EuclidDiv,
+        ExprOp::EuclidRem,
     ];
     let op = binary_ops[kani::any::<usize>() % binary_ops.len()];
     let ops = [

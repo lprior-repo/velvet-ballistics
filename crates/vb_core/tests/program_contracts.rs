@@ -10,7 +10,7 @@ fn instruction() -> impl Strategy<Value = (ExprOp, usize)> {
     prop_oneof![
         4=>prop::sample::select(vec![LoadSlot(SlotIdx::new(0)),LoadConst(ConstIdx::new(0)),LoadAccessor(AccessorIdx::new(0))]).prop_map(|op|(op,0)),
         2=>prop::sample::select(vec![Not,Exists,Length,Empty,Sum,Count,Unique]).prop_map(|op|(op,1)),
-        2=>prop::sample::select(vec![Eq,NotEq,Gt,Gte,Lt,Lte,And,Or,Add,Sub,Mul,Div,Contains,StartsWith,EndsWith,Has,Append,Merge]).prop_map(|op|(op,2)),
+        2=>prop::sample::select(vec![Eq,NotEq,Gt,Gte,Lt,Lte,And,Or,Add,Sub,Mul,Div,Contains,StartsWith,EndsWith,Has,Append,Merge,EuclidDiv,EuclidRem]).prop_map(|op|(op,2)),
         1=>Just((AppendIf,3)),
     ]
 }

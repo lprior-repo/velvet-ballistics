@@ -1,10 +1,11 @@
 #![forbid(unsafe_code)]
 
+use vb_core::numeric::{self, NumericError};
 use vb_core::value_store::ValueStore;
 use vb_core::{ConstValue, ExprOp, ExprProgram, SlotValue};
 
 use super::helper_store::eval_helper_op_with_store;
-use super::ops::{eval_binary_op, eval_unary_op};
+use super::ops::{eval_binary_op, eval_unary_op, map_numeric};
 use super::vm_stack::{VmStack, pop_pair, pop_value, push_value};
 use crate::lexer::{BinaryOp, UnaryOp};
 use crate::{ExprError, ExprResult};
@@ -93,6 +94,8 @@ fn eval_expr_op_inner(
         ExprOp::Sub => eval_binary_stack(stack, BinaryOp::Sub),
         ExprOp::Mul => eval_binary_stack(stack, BinaryOp::Mul),
         ExprOp::Div => eval_binary_stack(stack, BinaryOp::Div),
+        ExprOp::EuclidDiv => eval_numeric_stack(stack, numeric::div_euclid),
+        ExprOp::EuclidRem => eval_numeric_stack(stack, numeric::rem_euclid),
         ExprOp::Gt => eval_binary_stack(stack, BinaryOp::Gt),
         ExprOp::Gte => eval_binary_stack(stack, BinaryOp::Gte),
         ExprOp::Lt => eval_binary_stack(stack, BinaryOp::Lt),
@@ -136,6 +139,14 @@ fn eval_binary_stack(stack: &mut VmStack, op: BinaryOp) -> ExprResult<()> {
     let (left, right) = pop_pair(stack)?;
     let value = eval_binary_op(op, left, right)?;
     push_value(stack, value)
+}
+
+fn eval_numeric_stack(
+    stack: &mut VmStack,
+    op: fn(SlotValue, SlotValue) -> Result<SlotValue, NumericError>,
+) -> ExprResult<()> {
+    let (left, right) = pop_pair(stack)?;
+    push_value(stack, op(left, right).map_err(map_numeric)?)
 }
 
 fn eval_unary_stack(stack: &mut VmStack, op: UnaryOp) -> ExprResult<()> {

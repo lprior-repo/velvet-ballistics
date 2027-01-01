@@ -4,6 +4,8 @@ use core::cmp::Ordering;
 
 use crate::value::{FiniteF64, SlotValue};
 
+mod euclid;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NumericError {
     NotNumeric { found: &'static str },
@@ -63,6 +65,18 @@ pub fn compare(left: SlotValue, right: SlotValue) -> Result<Ordering, NumericErr
     }
 }
 
+/// The quotient `q` with `left == q * right + r` and `0 <= r < abs(right)`.
+pub fn div_euclid(left: SlotValue, right: SlotValue) -> Result<SlotValue, NumericError> {
+    let (left, right) = integer_pair(left, right)?;
+    euclid::quotient(left, right).map(SlotValue::I64)
+}
+
+/// The remainder `r` with `left == q * right + r` and `0 <= r < abs(right)`.
+pub fn rem_euclid(left: SlotValue, right: SlotValue) -> Result<SlotValue, NumericError> {
+    let (left, right) = integer_pair(left, right)?;
+    euclid::remainder(left, right).map(SlotValue::I64)
+}
+
 enum NumericPair {
     I64(i64, i64),
     F64(f64, f64),
@@ -95,6 +109,13 @@ fn coerce_pair(left: SlotValue, right: SlotValue) -> Result<NumericPair, Numeric
                 })
             }
         }
+    }
+}
+
+fn integer_pair(left: SlotValue, right: SlotValue) -> Result<(i64, i64), NumericError> {
+    match coerce_pair(left, right)? {
+        NumericPair::I64(left, right) => Ok((left, right)),
+        NumericPair::F64(..) => Err(NumericError::NotNumeric { found: "float" }),
     }
 }
 

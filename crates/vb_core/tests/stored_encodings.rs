@@ -7,8 +7,6 @@ use vb_core::workflow::{
     SlotBranch,
 };
 
-type Checked = Result<(), Box<dyn std::error::Error>>;
-
 const STORED_OPERATORS: [Op; 29] = [
     Op::LoadSlot(SlotIdx::new(1)),
     Op::LoadConst(ConstIdx::new(2)),
@@ -46,15 +44,22 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn stored_operators_keep_their_bytes() -> Checked {
-    let program = postcard::to_allocvec(&STORED_OPERATORS.to_vec())?;
+fn stored_operators_keep_their_bytes() {
+    let stored = STORED_OPERATORS.to_vec();
+    let program = postcard::to_allocvec(&stored).unwrap_or_default();
     assert_eq!(
         hex(&program),
         "1d000101020203030405060708090a0b0c0d0e0f101112131415161718191a1b1c"
     );
-    let decoded: Vec<Op> = postcard::from_bytes(&program)?;
-    assert_eq!(decoded, STORED_OPERATORS);
-    Ok(())
+    assert_eq!(postcard::from_bytes::<Vec<Op>>(&program), Ok(stored));
+}
+
+#[test]
+fn euclidean_operators_are_appended_after_the_stored_ones() {
+    for (op, byte) in [(Op::EuclidDiv, 0x1d), (Op::EuclidRem, 0x1e)] {
+        assert_eq!(postcard::to_allocvec(&op), Ok(vec![byte]));
+        assert_eq!(postcard::from_bytes::<Op>(&[byte]), Ok(op));
+    }
 }
 
 fn scalar_kinds() -> Vec<K> {
@@ -143,16 +148,15 @@ fn suspended_kinds() -> Vec<(u8, K)> {
 }
 
 #[test]
-fn stored_node_kinds_keep_their_bytes() -> Checked {
-    let scalar = postcard::to_allocvec(&scalar_kinds())?;
+fn stored_node_kinds_keep_their_bytes() {
+    let scalar = postcard::to_allocvec(&scalar_kinds()).unwrap_or_default();
     assert_eq!(
         hex(&scalar),
         "090001010202030304010405050206070608090701010201090801010200"
     );
     for (tag, kind) in suspended_kinds() {
-        let bytes = postcard::to_allocvec(&kind)?;
+        let bytes = postcard::to_allocvec(&kind).unwrap_or_default();
         assert_eq!(bytes.first(), Some(&tag), "{kind:?}");
-        assert_eq!(postcard::from_bytes::<K>(&bytes)?, kind);
+        assert_eq!(postcard::from_bytes::<K>(&bytes), Ok(kind));
     }
-    Ok(())
 }

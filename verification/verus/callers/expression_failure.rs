@@ -149,6 +149,8 @@ fn eval_scalar_operator(op: ExprOp, stack: &mut ExprStack) -> Result<(), EngineE
         ExprOp::Sub => eval_numeric_pair(stack, numeric::sub),
         ExprOp::Mul => eval_numeric_pair(stack, numeric::mul),
         ExprOp::Div => eval_div(stack),
+        ExprOp::EuclidDiv => eval_numeric_pair(stack, numeric::div_euclid),
+        ExprOp::EuclidRem => eval_numeric_pair(stack, numeric::rem_euclid),
         ExprOp::Gt => eval_numeric_cmp(stack, core::cmp::Ordering::is_gt),
         ExprOp::Gte => eval_numeric_cmp(stack, core::cmp::Ordering::is_ge),
         ExprOp::Lt => eval_numeric_cmp(stack, core::cmp::Ordering::is_lt),

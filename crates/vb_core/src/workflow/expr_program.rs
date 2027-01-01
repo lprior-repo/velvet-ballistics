@@ -61,6 +61,10 @@ pub enum ExprOp {
     Sum,
     Count,
     Unique,
+    /// Integer quotient whose remainder is never negative.
+    EuclidDiv,
+    /// Integer remainder in `0..abs(divisor)`.
+    EuclidRem,
 }
 
 pub fn check_expr_stack_bound(ops: &[ExprOp], capacity: u8) -> CoreResult<u8> {
@@ -161,9 +165,9 @@ const fn effect(pop: u8, push: u8) -> StackEffect {
 #[test]
 fn operator_arity_matches_minimal_programs() -> Result<(), Box<dyn std::error::Error>> {
     use ExprOp::{
-        Add, And, Append, AppendIf, Contains, Count, Div, Empty, EndsWith, Eq, Exists, Gt, Gte,
-        Has, Length, LoadAccessor, LoadConst, LoadSlot, Lt, Lte, Merge, Mul, Not, NotEq, Or,
-        StartsWith, Sub, Sum, Unique,
+        Add, And, Append, AppendIf, Contains, Count, Div, Empty, EndsWith, Eq, EuclidDiv,
+        EuclidRem, Exists, Gt, Gte, Has, Length, LoadAccessor, LoadConst, LoadSlot, Lt, Lte, Merge,
+        Mul, Not, NotEq, Or, StartsWith, Sub, Sum, Unique,
     };
     let load = LoadSlot(SlotIdx::new(0));
     let arities: [&[ExprOp]; 4] = [
@@ -175,7 +179,7 @@ fn operator_arity_matches_minimal_programs() -> Result<(), Box<dyn std::error::E
         &[Not, Exists, Length, Empty, Sum, Count, Unique],
         &[
             Eq, NotEq, Gt, Gte, Lt, Lte, And, Or, Add, Sub, Mul, Div, Contains, StartsWith,
-            EndsWith, Has, Append, Merge,
+            EndsWith, Has, Append, Merge, EuclidDiv, EuclidRem,
         ],
         &[AppendIf],
     ];

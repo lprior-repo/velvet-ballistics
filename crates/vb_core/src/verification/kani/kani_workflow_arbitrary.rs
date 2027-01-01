@@ -81,6 +81,8 @@ impl kani::Arbitrary for ExprOp {
             26 => Self::Sum,
             27 => Self::Count,
             28 => Self::Unique,
+            29 => Self::EuclidDiv,
+            30 => Self::EuclidRem,
             _ => Self::LoadSlot(SlotIdx::new(kani::any())),
         }
     }

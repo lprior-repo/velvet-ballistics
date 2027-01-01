@@ -105,6 +105,7 @@ fn binary(ctx: &Context<'_>, left: Fact, right: Fact, op: Op) -> FlowResult<u16>
             let float = (left.kinds | right.kinds) & (Fact::F64 | Fact::DYNAMIC) != 0;
             return Ok((if integer { Fact::I64 } else { 0 }) | (if float { Fact::F64 } else { 0 }));
         }
+        Op::EuclidDiv | Op::EuclidRem => (Fact::I64, Fact::I64, Fact::I64),
         Op::Gt | Op::Gte | Op::Lt | Op::Lte => {
             (Fact::I64 | Fact::F64, Fact::I64 | Fact::F64, Fact::BOOL)
         }

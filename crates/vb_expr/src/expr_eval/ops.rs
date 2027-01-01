@@ -25,7 +25,7 @@ pub fn eval_binary_op(op: BinaryOp, left: SlotValue, right: SlotValue) -> ExprRe
     }
 }
 
-fn map_numeric(error: NumericError) -> ExprError {
+pub(super) fn map_numeric(error: NumericError) -> ExprError {
     match error {
         NumericError::NotNumeric { found } => ExprError::TypeMismatch {
             expected: "number".into(),
