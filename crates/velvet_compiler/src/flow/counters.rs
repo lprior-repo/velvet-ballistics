@@ -13,6 +13,7 @@ impl Catalog {
     fn collect(&mut self, source: &str) -> R<()> {
         let mut graph = None;
         let mut node = 0_u32;
+        let source = one_line(source)?;
         for line in source.lines().skip(1) {
             if line.starts_with("const ") {
                 continue;

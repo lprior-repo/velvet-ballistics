@@ -1,5 +1,6 @@
 //! Static checking for Dense Flow. No workflow action is executed.
 use crate::{Check as R, Cost, Env, Json, Proof, Ty, expr, need, schemas};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 mod syntax;
 use syntax::*;
@@ -17,8 +18,12 @@ mod emit;
 mod errors;
 mod regions;
 #[cfg(test)]
+mod spelled_tests;
+#[cfg(test)]
 mod tests;
+mod view;
 pub use emit::expand;
+pub use view::{Accepted, Leave, Operation, Path, Step, accept};
 
 const LIMITS: [&str; 14] = [
     "seconds",
@@ -55,12 +60,26 @@ struct Context<'s, 'h> {
     reads: BTreeSet<String>,
 }
 
+/// The one-line form of either authored form. A spelled-out file passes the grammar
+/// check and must be the exact expansion of its one-line form, so that the checker
+/// judges the program that the host approved.
+fn one_line(source: &str) -> R<Cow<'_, str>> {
+    if !source.starts_with("wf v=1 ") {
+        return Ok(Cow::Borrowed(source));
+    }
+    crate::structural::check(source)?;
+    let dense = crate::structural::dense(source)?;
+    need(expand(&dense)? == source, "E_CANONICAL")?;
+    Ok(Cow::Owned(dense))
+}
+
 /// Verify Dense Flow against an independently supplied manifest.
 ///
 /// # Errors
 /// Returns an error for any unsupported syntax, missing permission or unproved bound.
 pub fn compile(source: &str, host: &Json, p: &mut Proof) -> R<(Ty, Ty, Cost)> {
-    let program = Program::read(source)?;
+    let dense = one_line(source)?;
+    let program = Program::read(&dense)?;
     need(
         host.key("approved")?.text()? == source && host.key("profile")?.text()? == "vl-proof-1",
         "E_POLICY",
@@ -95,7 +114,7 @@ pub fn compile(source: &str, host: &Json, p: &mut Proof) -> R<(Ty, Ty, Cost)> {
     };
     let result = ctx.run()?;
     coverage::required(&program)?.reconcile(ctx.visited, p)?;
-    let full = expand(source)?;
+    let full = expand(&dense)?;
     crate::structural::check(&full)?;
     p.note("expanded", &full)?;
     Ok(result)
@@ -208,7 +227,8 @@ impl<'s> Context<'s, '_> {
 /// # Errors
 /// Invalid Flow sources and malformed map arguments are refused.
 pub fn concurrent(source: &str) -> R<bool> {
-    let program = Program::read(source)?;
+    let dense = one_line(source)?;
+    let program = Program::read(&dense)?;
     let mut found = false;
     for graph in program.graphs.values() {
         for node in graph.nodes.values().filter(|v| v.op == "map") {

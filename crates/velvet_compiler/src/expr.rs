@@ -17,8 +17,10 @@ mod render;
 mod tests;
 mod tree;
 
-#[derive(Debug, PartialEq, Eq)]
-enum Expr {
+/// A parsed expression. An operator, an intrinsic and a record constructor are all
+/// calls: `+`, `len` and `{first,second}`, with the fields of a record in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Expr {
     Int(i64),
     Bool(bool),
     Float(String),
@@ -28,6 +30,23 @@ enum Expr {
     Path(String),
     List(Vec<Expr>),
     Call(String, Vec<Expr>),
+}
+
+impl Expr {
+    /// Parse one expression. Parsing proves nothing about its type or its faults.
+    ///
+    /// # Errors
+    /// Refuse malformed or oversized syntax.
+    pub fn parse(raw: &str) -> Check<Self> {
+        parse::parse(raw)
+    }
+
+    /// The field names of a record constructor, in argument order.
+    #[must_use]
+    pub fn record_fields(call: &str) -> Option<Vec<&str>> {
+        let names = call.strip_prefix('{')?.strip_suffix('}')?;
+        Some(names.split(',').filter(|name| !name.is_empty()).collect())
+    }
 }
 
 /// Infer the result and check each intermediate, including lazy operands.

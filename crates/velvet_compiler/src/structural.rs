@@ -5,10 +5,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::{iter::Peekable, str::Lines};
 
 mod action;
+mod compact;
 mod fields;
 mod graph;
 #[cfg(test)]
 mod tests;
+pub(crate) use compact::dense;
 use fields::{bracket, contracts, fields, id, named, parens, reads, seconds, tokens, unsigned};
 
 const BAD: &str = "E_SYNTAX";

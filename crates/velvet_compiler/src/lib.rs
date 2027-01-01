@@ -86,6 +86,7 @@ pub fn call(s: &str) -> Check<(&str, Vec<&str>)> {
     Ok((name, args))
 }
 pub mod expr;
+pub use expr::Expr;
 pub mod flow;
 pub mod ops;
 mod plan;
