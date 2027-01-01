@@ -163,6 +163,10 @@ pub mod reentry_harnesses {
     #[kani::proof]
     #[kani::unwind(5)]
     fn collect_next_reentry() {
+        // No deadline is set. Exercise every valid start timestamp without a host clock.
+        crate::primitives::collect::install_deterministic_time_source_for_test(
+            vb_core::time::DeterministicTimeSource::new(kani::any()),
+        );
         let mut run = frame();
         let mut store = ValueStore::new();
         let mut states = CollectStates::new();
