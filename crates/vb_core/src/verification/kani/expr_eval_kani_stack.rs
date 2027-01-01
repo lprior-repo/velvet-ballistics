@@ -74,7 +74,6 @@ fn harness_push_overflow_returns_error() {
 }
 
 #[kani::proof]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
 #[kani::unwind(45)]
 fn harness_pop_with_items() {
     // All nonempty lengths of the four-slot fixture.
@@ -111,7 +110,6 @@ fn harness_pop_empty_returns_underflow() {
 }
 
 #[kani::proof]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
 #[kani::unwind(45)]
 fn harness_push_pop_roundtrip() {
     let capacity: u8 = kani::any();
@@ -130,7 +128,6 @@ fn harness_push_pop_roundtrip() {
 }
 
 #[kani::proof]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
 #[kani::unwind(45)]
 fn harness_pop_pair_underflow() {
     let Ok(mut stack) = ExprStack::new(4) else {
@@ -163,11 +160,14 @@ fn harness_push_to_capacity_then_overflow() {
         panic!("valid stack operation failed")
     };
 
+    // Successful pushes contain only (). Check that before omitting drop glue
+    // for unrelated, heap-owning EngineError variants at each iteration.
     for n in 1..=capacity {
-        assert!(stack.push(SlotValue::I64(i64::from(n))).is_ok());
+        let pushed = core::mem::ManuallyDrop::new(stack.push(SlotValue::I64(i64::from(n))));
+        assert!(pushed.is_ok());
         assert_eq!(stack.len(), n);
     }
     let result = stack.push(SlotValue::Null);
-    assert!(result.is_err());
+    assert!(matches!(result, Err(EngineError::ExpressionStackOverflow { max }) if max == capacity));
     assert_eq!(stack.len(), capacity);
 }

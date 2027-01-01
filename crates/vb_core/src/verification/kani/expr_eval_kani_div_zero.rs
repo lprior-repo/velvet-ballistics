@@ -20,7 +20,6 @@ fn operands(left: i64, right: i64) -> ExprStack {
 #[kani::proof]
 // Kani #5101. Division never iterates the store. Fixed seeds prove no iteration order.
 #[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
 #[kani::unwind(45)]
 fn kani_div_by_zero_returns_error() {
     let mut stack = operands(kani::any(), 0);
@@ -34,7 +33,6 @@ fn kani_div_by_zero_returns_error() {
 #[kani::proof]
 // Kani #5101. Division never iterates the store. Fixed seeds prove no iteration order.
 #[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
 #[kani::unwind(45)]
 fn kani_div_by_nonzero_succeeds() {
     let left: i64 = kani::any();
@@ -54,7 +52,6 @@ fn kani_div_by_nonzero_succeeds() {
 #[kani::proof]
 // Kani #5101. Division never iterates the store. Fixed seeds prove no iteration order.
 #[kani::stub(std::hash::RandomState::new, kani_support::fixed_random_state)]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
 #[kani::unwind(45)]
 fn kani_div_i64_min_neg_one() {
     let mut stack = operands(i64::MIN, -1);

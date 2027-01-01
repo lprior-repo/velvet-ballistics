@@ -5,7 +5,6 @@ use crate::limits::MAX_EXPRESSION_STACK_USIZE;
 use crate::value::SlotValue;
 
 #[kani::proof]
-// pop_tainted eagerly compares a 44-byte invariant label plus loop exit.
 #[kani::unwind(45)]
 fn expr_stack_respects_capacity_under_symbolic_ops() {
     let capacity: u8 = kani::any();

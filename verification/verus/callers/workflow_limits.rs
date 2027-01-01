@@ -251,13 +251,13 @@ fn validate_expr_op_count(ops: &[ExprOp]) -> CoreResult<()> {
         Ok(())
     }
 }
-fn validate_expr_stack_capacity(required: u8, capacity: u8) -> CoreResult<()> {
+fn validate_expr_stack_capacity(required: u8, capacity: u8) -> Result<(), StackFailure> {
     if super::compile_limits::fits_amount(u64::from(required), u64::from(capacity))
         && super::compile_limits::fits_amount(u64::from(required), u64::from(MAX_EXPRESSION_STACK))
     {
         Ok(())
     } else {
-        Err(CoreError::ExpressionStackOverflow { max: capacity })
+        Err(StackFailure::Overflow(capacity))
     }
 }
 }

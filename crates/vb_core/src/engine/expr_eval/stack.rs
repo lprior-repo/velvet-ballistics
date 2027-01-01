@@ -65,38 +65,36 @@ impl ExprStack {
             return Err(EngineError::ExpressionStackOverflow { max: self.capacity });
         }
         let index = usize::from(self.len);
-        self.taints
-            .put(index, taint)
-            .ok_or(EngineError::ExpressionStackOverflow { max: self.capacity })?;
-        *self
-            .values
-            .get_mut(index)
-            .ok_or(EngineError::ExpressionStackOverflow { max: self.capacity })? = value;
-        self.len = self
-            .len
-            .checked_add(1)
-            .ok_or(EngineError::ExpressionStackOverflow { max: self.capacity })?;
+        let overflow = || EngineError::ExpressionStackOverflow { max: self.capacity };
+        if self.taints.put(index, taint).is_none() {
+            return Err(overflow());
+        }
+        let Some(slot) = self.values.get_mut(index) else {
+            return Err(overflow());
+        };
+        *slot = value;
+        let Some(next) = self.len.checked_add(1) else {
+            return Err(overflow());
+        };
+        self.len = next;
         Ok(())
     }
 
     pub(super) fn pop_tainted(&mut self) -> Result<(SlotValue, Taint), EngineError> {
-        if self.len == 0 {
+        let Some(index) = self.len.checked_sub(1) else {
             return Err(EngineError::ExpressionStackUnderflow);
-        }
-        self.len = self
-            .len
-            .checked_sub(1)
-            .ok_or(EngineError::ExpressionStackUnderflow)?;
-        let value = self.values.get(usize::from(self.len)).copied().ok_or(
-            EngineError::InternalInvariantViolation {
-                reason: "expression stack pop index checked by length".into(),
-            },
-        )?;
-        let taint = self.taints.take(usize::from(self.len)).ok_or(
-            EngineError::InternalInvariantViolation {
+        };
+        self.len = index;
+        let Some(value) = self.values.get(usize::from(index)).copied() else {
+            return Err(EngineError::InternalInvariantViolation {
+                reason: crate::errors::InvariantKind::ExpressionStackPopIndexCheckedByLength,
+            });
+        };
+        let Some(taint) = self.taints.take(usize::from(index)) else {
+            return Err(EngineError::InternalInvariantViolation {
                 reason: "expression stack taint missing".into(),
-            },
-        )?;
+            });
+        };
         Ok((value, taint))
     }
 }
