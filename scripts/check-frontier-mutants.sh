@@ -87,7 +87,7 @@ mutate allow-zero-owner '    run != 0 && seq != u64::MAX' '    run != 1 && seq !
 mutate allow-reserved-sequence '    run != 0 && seq != u64::MAX && attempt' '    run != 0 && seq != 1 && attempt'
 baseline framing codec/payload every_short_prefix_and_extra_suffix_is_refused
 mutate short-as-extra 'Ordering::Less => Err(Refusal::Short)' 'Ordering::Less => Err(Refusal::Trailing)'
-mutate extra-as-short 'Ordering::Greater => Err(Refusal::Trailing)' 'Ordering::Greater => Err(Refusal::Short)'
+mutate extra-as-short 'Ordering::Greater => Err(Refusal::Trailing)' 'Ordering::Greater => Err(if body.len().abs_diff(len) == 1 { Refusal::Short } else { Refusal::Trailing })'
 baseline codec codec/mod valid_frame_cannot_smuggle_a_second_event
 mutate allow-second-event 'if !remainder.is_empty()' 'if remainder.is_empty()'
 
