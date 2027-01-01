@@ -8,6 +8,8 @@ mod ty;
 pub use json::Json;
 pub use proof::Proof;
 pub use ty::{Ty, schemas};
+/// The checker version that a plan is bound to.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub type Env = BTreeMap<String, Ty>;
 pub type Check<T> = Result<T, &'static str>;
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq)]

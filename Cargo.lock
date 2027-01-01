@@ -1931,6 +1931,7 @@ dependencies = [
  "vb_expr",
  "vb_validate",
  "vb_yaml",
+ "velvet-compiler",
 ]
 
 [[package]]

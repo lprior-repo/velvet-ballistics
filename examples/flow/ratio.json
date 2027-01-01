@@ -1,0 +1,58 @@
+{
+  "approved": "wf v=1 name=ratio to=5s max_bytes=1024 root=main\ngraph main input=pair result=parts start=guard\nnode guard kind=choice uses=[in.by] sets=[]\n  when cond=(in.by<=0) set=[] succeed={quotient=0,rest=0}\n  else set=[] next=split\nnode split kind=succeed uses=[in.by,in.value] sets=[]\n  succeed out={quotient=in.value/in.by,rest=in.value%in.by}\n",
+  "errors": [],
+  "grants": {},
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 60,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "parts",
+  "profile": "vl-proof-1",
+  "returns": [],
+  "root": "pair",
+  "types": {
+    "pair": [
+      "record",
+      {
+        "by": [
+          "int",
+          -10,
+          10
+        ],
+        "value": [
+          "int",
+          -100,
+          100
+        ]
+      }
+    ],
+    "parts": [
+      "record",
+      {
+        "quotient": [
+          "int",
+          -100,
+          100
+        ],
+        "rest": [
+          "int",
+          0,
+          9
+        ]
+      }
+    ]
+  }
+}

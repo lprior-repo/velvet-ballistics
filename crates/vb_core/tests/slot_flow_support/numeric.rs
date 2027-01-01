@@ -77,6 +77,24 @@ fn arithmetic_result_is_integer_only_when_both_operands_are_known_integers() -> 
 }
 
 #[test]
+fn integer_division_refuses_known_floats_and_always_gives_an_integer() -> TestResult {
+    for op in [Op::EuclidDiv, Op::EuclidRem] {
+        for left in NUMERIC_INPUTS {
+            for right in NUMERIC_INPUTS {
+                let mut p = calculation(op, left, right)?;
+                require_integer(&mut p)?;
+                if left == InputSlotKind::F64 || right == InputSlotKind::F64 {
+                    rejected(p, SlotFlowFailure::IncompatibleType)?;
+                } else {
+                    CompiledWorkflow::try_from_parts(p)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn comparisons_produce_boolean_for_each_numeric_pair() -> TestResult {
     for op in [Op::Gt, Op::Gte, Op::Lt, Op::Lte] {
         for left in NUMERIC_INPUTS {
@@ -103,6 +121,8 @@ fn numeric_operators_reject_each_known_non_numeric_operand() -> TestResult {
         Op::Sub,
         Op::Mul,
         Op::Div,
+        Op::EuclidDiv,
+        Op::EuclidRem,
         Op::Gt,
         Op::Gte,
         Op::Lt,

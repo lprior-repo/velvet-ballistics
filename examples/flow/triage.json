@@ -1,0 +1,71 @@
+{
+  "approved": "wf v=1 name=triage to=5s max_bytes=4096 root=main\nconst floor=80\ngraph main input=review result=decision start=rate\nnode rate kind=pass uses=[in.score,in.tries] sets=[points]\n  pass set=[points=in.tries==0?in.score:in.score-in.tries*5] next=decide\nnode decide kind=choice uses=[in.blocked,points] sets=[label]\n  when cond=(!in.blocked&&v.points>=c.floor) set=[label=\"ship\"] next=done\n  else set=[label=\"hold\"] next=done\nnode done kind=succeed uses=[in.owner,label,points] sets=[]\n  succeed out={label=v.label,owner=in.owner,points=v.points}\n",
+  "errors": [],
+  "grants": {},
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 60,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "decision",
+  "profile": "vl-proof-1",
+  "returns": [],
+  "root": "review",
+  "types": {
+    "decision": [
+      "record",
+      {
+        "label": [
+          "labels",
+          [
+            "hold",
+            "ship"
+          ]
+        ],
+        "owner": [
+          "text",
+          1,
+          40
+        ],
+        "points": [
+          "int",
+          -50,
+          100
+        ]
+      }
+    ],
+    "review": [
+      "record",
+      {
+        "blocked": "bool",
+        "owner": [
+          "text",
+          1,
+          40
+        ],
+        "score": [
+          "int",
+          0,
+          100
+        ],
+        "tries": [
+          "int",
+          0,
+          10
+        ]
+      }
+    ]
+  }
+}

@@ -105,7 +105,7 @@ fn binary(ctx: &Context<'_>, left: Fact, right: Fact, op: Op) -> FlowResult<u16>
             let float = (left.kinds | right.kinds) & (Fact::F64 | Fact::DYNAMIC) != 0;
             return Ok((if integer { Fact::I64 } else { 0 }) | (if float { Fact::F64 } else { 0 }));
         }
-        Op::EuclidDiv | Op::EuclidRem => (Fact::I64, Fact::I64, Fact::I64),
+        Op::EuclidDiv | Op::EuclidRem => return integer_division(ctx, left, right),
         Op::Gt | Op::Gte | Op::Lt | Op::Lte => {
             (Fact::I64 | Fact::F64, Fact::I64 | Fact::F64, Fact::BOOL)
         }
@@ -128,4 +128,16 @@ fn binary(ctx: &Context<'_>, left: Fact, right: Fact, op: Op) -> FlowResult<u16>
     ctx.require(left, allowed_left)?;
     ctx.require(right, allowed_right)?;
     Ok(result)
+}
+
+/// A field or a sum of fields may be a float as far as this analysis knows. Refuse
+/// operands that are certainly not integers and leave the rest to the operator.
+fn integer_division(ctx: &Context<'_>, left: Fact, right: Fact) -> FlowResult<u16> {
+    for operand in [left, right] {
+        ctx.require(operand, Fact::I64 | Fact::F64)?;
+        if ctx.checking && operand.kinds & (Fact::I64 | Fact::DYNAMIC) == 0 {
+            return Err(ctx.error(None, SlotFlowFailure::IncompatibleType));
+        }
+    }
+    Ok(Fact::I64)
 }

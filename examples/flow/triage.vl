@@ -1,0 +1,10 @@
+wf v=1 name=triage to=5s max_bytes=4096 root=main
+const floor=80
+graph main input=review result=decision start=rate
+node rate kind=pass uses=[in.score,in.tries] sets=[points]
+  pass set=[points=in.tries==0?in.score:in.score-in.tries*5] next=decide
+node decide kind=choice uses=[in.blocked,points] sets=[label]
+  when cond=(!in.blocked&&v.points>=c.floor) set=[label="ship"] next=done
+  else set=[label="hold"] next=done
+node done kind=succeed uses=[in.owner,label,points] sets=[]
+  succeed out={label=v.label,owner=in.owner,points=v.points}

@@ -1,0 +1,7 @@
+wf v=1 name=ratio to=5s max_bytes=1024 root=main
+graph main input=pair result=parts start=guard
+node guard kind=choice uses=[in.by] sets=[]
+  when cond=(in.by<=0) set=[] succeed={quotient=0,rest=0}
+  else set=[] next=split
+node split kind=succeed uses=[in.by,in.value] sets=[]
+  succeed out={quotient=in.value/in.by,rest=in.value%in.by}

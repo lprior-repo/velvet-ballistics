@@ -23,6 +23,7 @@ vb_core = { version = "0.1.0", path = "../vb_core" }
 vb_yaml = { version = "0.1.0", path = "../vb_yaml" }
 vb_expr = { version = "0.1.0", path = "../vb_expr" }
 vb_validate = { version = "0.1.0", path = "../vb_validate" }
+velvet-compiler = { version = "1.5.0", path = "../velvet_compiler" }
 
 [dev-dependencies]
 proptest.workspace = true

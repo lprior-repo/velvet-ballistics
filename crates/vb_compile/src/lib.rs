@@ -107,6 +107,9 @@ pub use mod_compile_lowering::author_value_to_owned;
 /// Velvet agent workflow compiler.
 pub mod vl;
 
+/// Checked Flow workflows, lowered into the runtime's own plans.
+pub mod flow;
+
 pub mod lattice;
 
 /// Static analysis of bounded Velvet expressions and arithmetic evidence.
