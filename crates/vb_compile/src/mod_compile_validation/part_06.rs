@@ -2,7 +2,6 @@ use super::*;
 use crate::mod_compile_errors::CompileError;
 use crate::mod_compile_errors::non_string_key_error;
 use saphyr::Yaml;
-use vb_core::StepIdx;
 
 pub(super) fn reject_unknown_trigger_fields(
     trigger: &'static str,
@@ -109,15 +108,6 @@ pub(crate) fn required_step_field<'a>(
         .ok_or(CompileError::MissingStepField { step, field })
 }
 
-#[allow(dead_code)]
-pub(super) fn required_next_step(
-    next: Option<StepIdx>,
-    index: usize,
-) -> Result<StepIdx, CompileError> {
-    next.ok_or(CompileError::StepIndexOutOfRange { value: index })
-}
-
-#[allow(dead_code)]
 pub(crate) fn reject_unknown_primitive_fields(
     body: &Yaml<'_>,
     step: usize,

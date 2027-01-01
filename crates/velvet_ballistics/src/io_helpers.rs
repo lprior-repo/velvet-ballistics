@@ -139,9 +139,6 @@ pub(crate) fn write_error_stderr(error: &ParseError) -> io::Result<()> {
             handle,
             "invalid action inspect argument: {reason}\n\n{HELP}"
         ),
-        ParseError::InvalidActionId(action_id) => {
-            writeln!(handle, "invalid action id: {action_id}\n\n{HELP}")
-        }
         ParseError::InvalidActionName(name) => {
             writeln!(handle, "invalid action name: {name}\n\n{HELP}")
         }

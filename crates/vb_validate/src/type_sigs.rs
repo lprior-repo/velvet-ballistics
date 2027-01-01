@@ -125,7 +125,6 @@ pub struct WorkflowTypes {
 }
 
 #[derive(Debug, Clone)]
-#[allow(dead_code)]
 pub struct StepTypes {
     pub id: String,
     pub kind: StepKind,
