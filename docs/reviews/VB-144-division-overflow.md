@@ -16,3 +16,16 @@ Kani verified the corrected harness. The native tests
 `div_i64_min_div_neg_one_returns_overflow_not_division_by_zero`,
 `div_by_zero_still_returns_division_by_zero_error`, and
 `integer_division_on_stack` also passed with all features enabled.
+
+## Reproducing the successful quotient proof
+
+At `ac1d79356`, Kani 0.69.0 and CBMC 6.11.0 with Z3 verified the
+nonzero-divisor harness in 32 seconds. Of 9,840 checks, 553 were
+unreachable and none failed. The command overrides the unwind bound
+for this run only and keeps unwinding assertions enabled.
+
+```sh
+cargo kani --lib -p vb_core --all-features -Z stubbing -Z unstable-options \
+  --harness-timeout 600s --harness kani_div_by_nonzero_succeeds \
+  --unwind 5 --cbmc-args --z3
+```
