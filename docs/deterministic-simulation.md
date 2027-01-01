@@ -35,3 +35,25 @@ revision, use `bash target/soak-1/1-0.replay` to repeat window 1, worker 0.
 Inspect stderr for wait-simulation coverage and failure diagnostics.
 These seeded runs complement the separate storage and mutation campaigns
 in the release and verification commands.
+
+## State machine and record properties
+
+The receipt tests compare every prefix with a set of receipts, and the timer
+tests compare every firing with a stable deadline sort. The bytecode tests
+consume real stack entries in a reference interpreter. The storage tests
+check exact limits, reserved IDs, every truncated prefix, trailing data and
+a second serialized event inside one frame.
+
+Run one million generated cases with a fixed seed from the workspace root.
+
+```sh
+PROPTEST_CASES=100000 PROPTEST_RNG_SEED=820197 cargo test --locked \
+  -p vb_core -p vb_runtime -p vb_storage \
+  --test program_contracts --test frontier_properties --test record_boundaries
+```
+
+Run `bash scripts/check-frontier-mutants.sh` to check the sensitivity of these
+properties. It builds a disposable copy, runs each selected test before
+mutation and changes exactly one site at a time. Only an assertion failure
+with a minimized input counts as a detection. A surviving mutant, a missing
+site, an ambiguous replacement or a build error fails the command.
