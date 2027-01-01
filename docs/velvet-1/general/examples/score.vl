@@ -1,0 +1,5 @@
+flow review(5s,65536,main)
+fn main(in:batch)->decision@score
+score[in.limit:(int&>=0&<=100),points:(int&>=0&<=10000)]: let points=in.rows|>filter(x.ok&&x.score>=in.limit)|>map(x.score)|>fold(0,a+x) -> decide
+decide[label:("hold"|"ship")]: case{v.points>=80=>let label="ship" -> finish,_=>let label="hold" -> finish}
+finish: return v.label

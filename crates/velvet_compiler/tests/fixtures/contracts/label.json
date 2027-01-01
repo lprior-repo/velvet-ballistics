@@ -1,0 +1,120 @@
+{
+  "approved": "flow label(120s,65536,main)\nfn main(in:change)->label@fetch\nfetch[in.pr:(int&>0&<=10000000),draft:(bool),lines:(int&>=0)]: http(GET,reviews,concat(\"/pr/\",decimal(in.pr)),[read],bot,15s,none,none,{},{},null) retry([502..504,Socket],2,1s,2,4s,full) rate([429],5s,2) ok let draft=res.draft,lines=res.lines -> classify err([*],upstream,stop)\nclassify[label:(\"size/L\"|\"size/S\"|\"status/draft\")]: case{v.draft=>let label=\"status/draft\" -> finish,v.lines<=100=>let label=\"size/S\" -> finish,_=>let label=\"size/L\" -> finish}\nfinish: return v.label\nstop: report(ops,[report],3s,{code=err.code})\n",
+  "errors": [],
+  "grants": {
+    "main.fetch.http": {
+      "arg": "request",
+      "caps": [
+        "read"
+      ],
+      "contract": "reviews_v1",
+      "dedup": false,
+      "fence": false,
+      "headers": {},
+      "method": "GET",
+      "mutates": false,
+      "name": "reviews",
+      "origin": "https://example.test",
+      "public": true,
+      "result": "review",
+      "secret": "bot",
+      "timeout": 15
+    },
+    "main.stop.report": {
+      "arg": "message",
+      "caps": [
+        "report"
+      ],
+      "contract": "ops_v1",
+      "dedup": false,
+      "fence": false,
+      "mutates": true,
+      "name": "ops",
+      "public": true,
+      "result": "done",
+      "timeout": 3
+    }
+  },
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 3600,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "label",
+  "profile": "vl-proof-1",
+  "returns": [],
+  "root": "change",
+  "types": {
+    "change": [
+      "record",
+      {
+        "pr": [
+          "int",
+          1,
+          10000000
+        ]
+      }
+    ],
+    "done": "unit",
+    "label": [
+      "labels",
+      [
+        "size/L",
+        "size/S",
+        "status/draft"
+      ]
+    ],
+    "message": [
+      "record",
+      {
+        "code": [
+          "text",
+          1,
+          64
+        ]
+      }
+    ],
+    "request": [
+      "record",
+      {
+        "body": "null",
+        "hdr": [
+          "record",
+          {}
+        ],
+        "path": [
+          "text",
+          1,
+          100
+        ],
+        "qry": [
+          "record",
+          {}
+        ]
+      }
+    ],
+    "review": [
+      "record",
+      {
+        "draft": "bool",
+        "lines": [
+          "int",
+          0,
+          10000
+        ]
+      }
+    ]
+  }
+}

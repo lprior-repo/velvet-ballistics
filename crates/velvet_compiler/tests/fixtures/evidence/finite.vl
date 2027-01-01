@@ -1,0 +1,4 @@
+wf v=1 name=cancel_terms to=5s max_bytes=64 root=main
+graph main input=arg result=zero start=out
+node out kind=succeed uses=[in.x] sets=[]
+  succeed out=in.x-in.x

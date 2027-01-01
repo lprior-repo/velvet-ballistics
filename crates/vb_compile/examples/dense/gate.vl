@@ -1,0 +1,4 @@
+wf name=qa1 to=1s max_bytes=1024 start=g
+node g kind=choice uses=[] sets=[]
+  when cond=(in.clean&&(in.owner||in.review)&&in.tests) succeed=true
+  else succeed=false

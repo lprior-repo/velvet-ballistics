@@ -1,0 +1,26 @@
+{
+  "approved": "flow diamond(30s,1048576,main)\nfn main(in:arg)->out@plan\nlet seed=calc(in,x+1)\nlet left=calc(seed,x*2)\nlet right=calc(seed,x*3)\nlet pair=barrier(left,right)\nlet total=calc(pair,x.left+x.right)\nreturn total\n",
+  "grants": {},
+  "limits": {
+    "fuel": 50000000,
+    "lanes": 100000,
+    "max_bytes": 268435456,
+    "seconds": 3600,
+    "sends": 1000000000,
+    "space": 1000000000000000,
+    "work": 1000000000000000
+  },
+  "profile": "vl-plan-1.5",
+  "types": {
+    "arg": [
+      "int",
+      0,
+      10
+    ],
+    "out": [
+      "int",
+      5,
+      55
+    ]
+  }
+}

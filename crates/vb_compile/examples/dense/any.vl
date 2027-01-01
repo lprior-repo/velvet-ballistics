@@ -1,0 +1,4 @@
+wf name=fold start=f
+node f kind=fold uses=[] sets=[]
+  fold items=in.rows max=1000000 item=u8[0..64] acc=bool seed=false step=(x>0||a)
+  ok succeed=res

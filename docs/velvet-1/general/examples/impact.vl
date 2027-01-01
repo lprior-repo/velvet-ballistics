@@ -1,0 +1,10 @@
+flow impact(30s,1048576,main)
+fn main(in:graph)->decision@plan
+let edges=stream(in,4)|>map(x.edges)|>collect()
+let seen=edges|>traverse(frontier,0,3,4,8,2)
+let flags=fixpoint(in,union,4,17,2)
+let marked=flags|>supervise(2,2,2,1,one_for_one,x!=0)
+let count=stream(marked,4)|>filter(x)|>reduce(count)
+let facts=barrier(count,seen)
+let result=run(facts,review)
+return result

@@ -1,0 +1,181 @@
+{
+  "approved": "flow diamond(30s,1048576,main)\nfn main(in:arg)->out@plan\nlet a=run(in,judge_a)\nlet b=run(in,judge_b)\nlet c=run(in,judge_c)\nlet result=quorum(2,a,b,c)\nreturn result\n",
+  "grants": {
+    "a": {
+      "alias": "judge_a",
+      "domains": {},
+      "flow": {
+        "approved": "flow score(5s,4096,main)\nfn main(in:pulse)->answer@grade\ngrade: return in\n",
+        "errors": [],
+        "grants": {},
+        "limits": {
+          "fuel": 20000000,
+          "handles": 100000000000,
+          "heartbeats_per_attempt": 5,
+          "lookups_per_intent": 2,
+          "loop_iterations": 100000000000,
+          "max_bytes": 4096,
+          "max_loop": 1000000,
+          "node_visits": 100000000000,
+          "processors": 100000000000,
+          "recoveries": 1,
+          "scheduling_units": 100000000000,
+          "seconds": 3600,
+          "sends": 1000000,
+          "worker_lanes": 10000
+        },
+        "observe": {},
+        "post": "answer",
+        "profile": "vl-proof-1",
+        "returns": [],
+        "root": "pulse",
+        "types": {
+          "answer": [
+            "int",
+            0,
+            10
+          ],
+          "pulse": [
+            "int",
+            0,
+            10
+          ]
+        }
+      }
+    },
+    "b": {
+      "alias": "judge_b",
+      "domains": {},
+      "flow": {
+        "approved": "flow score(5s,4096,main)\nfn main(in:pulse)->answer@grade\ngrade: return in\n",
+        "errors": [],
+        "grants": {},
+        "limits": {
+          "fuel": 20000000,
+          "handles": 100000000000,
+          "heartbeats_per_attempt": 5,
+          "lookups_per_intent": 2,
+          "loop_iterations": 100000000000,
+          "max_bytes": 4096,
+          "max_loop": 1000000,
+          "node_visits": 100000000000,
+          "processors": 100000000000,
+          "recoveries": 1,
+          "scheduling_units": 100000000000,
+          "seconds": 3600,
+          "sends": 1000000,
+          "worker_lanes": 10000
+        },
+        "observe": {},
+        "post": "answer",
+        "profile": "vl-proof-1",
+        "returns": [],
+        "root": "pulse",
+        "types": {
+          "answer": [
+            "int",
+            0,
+            10
+          ],
+          "pulse": [
+            "int",
+            0,
+            10
+          ]
+        }
+      }
+    },
+    "c": {
+      "alias": "judge_c",
+      "domains": {},
+      "flow": {
+        "approved": "flow score(5s,4096,main)\nfn main(in:pulse)->answer@grade\ngrade: return in\n",
+        "errors": [],
+        "grants": {},
+        "limits": {
+          "fuel": 20000000,
+          "handles": 100000000000,
+          "heartbeats_per_attempt": 5,
+          "lookups_per_intent": 2,
+          "loop_iterations": 100000000000,
+          "max_bytes": 4096,
+          "max_loop": 1000000,
+          "node_visits": 100000000000,
+          "processors": 100000000000,
+          "recoveries": 1,
+          "scheduling_units": 100000000000,
+          "seconds": 3600,
+          "sends": 1000000,
+          "worker_lanes": 10000
+        },
+        "observe": {},
+        "post": "answer",
+        "profile": "vl-proof-1",
+        "returns": [],
+        "root": "pulse",
+        "types": {
+          "answer": [
+            "int",
+            0,
+            10
+          ],
+          "pulse": [
+            "int",
+            0,
+            10
+          ]
+        }
+      }
+    }
+  },
+  "limits": {
+    "fuel": 50000000,
+    "lanes": 100000,
+    "max_bytes": 268435456,
+    "seconds": 3600,
+    "sends": 1000000000,
+    "space": 1000000000000000,
+    "work": 1000000000000000
+  },
+  "profile": "vl-plan-1.5",
+  "types": {
+    "arg": [
+      "int",
+      0,
+      10
+    ],
+    "out": [
+      "result",
+      [
+        "list",
+        2,
+        2,
+        [
+          "int",
+          0,
+          10
+        ]
+      ],
+      [
+        "record",
+        {
+          "cause": [
+            "text",
+            0,
+            256
+          ],
+          "class": [
+            "text",
+            1,
+            64
+          ],
+          "code": [
+            "text",
+            1,
+            64
+          ]
+        }
+      ]
+    ]
+  }
+}

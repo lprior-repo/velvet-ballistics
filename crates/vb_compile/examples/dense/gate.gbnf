@@ -1,0 +1,1 @@
+root ::= "wf name=qa1 to=1s max_bytes=1024 start=g\nnode g kind=choice uses=[] sets=[]\n  when cond=(in.clean&&" ("(in.owner||in.review)&&in.tests) succeed=true\n  else succeed=false\n" | "in.review&&in.tests) succeed=true\n  else succeed=false\n")

@@ -1,0 +1,83 @@
+{
+  "approved": "flow reviews(600s,134217728,main)\nfn main(in:jobs)->summary@batch\nbatch: map(lane,reviews,1000000,10000,0,0,items(in.rows),item,none,one,collect) ok let answers=res -> total err([*],invalid,stop)\ntotal: return fold(v.answers,0,ifelse(x,a+1,a))\nstop: fail(err.code,err.cause)\nfn one(in:job)->decision@check\ncheck: loop(8,in,advance,carry.approved,return) ok return res.approved err([*],invalid,stop)\nstop: fail(err.code,err.cause)\nfn advance(in:job)->job@step\nstep: return {approved=or_default(get(in.rows,in.i),false),i=in.i+1,rows=in.rows}\n",
+  "errors": [],
+  "grants": {},
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 3600,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "summary",
+  "profile": "vl-proof-1",
+  "returns": [
+    "one.check"
+  ],
+  "root": "jobs",
+  "types": {
+    "decision": "bool",
+    "job": [
+      "record",
+      {
+        "approved": "bool",
+        "i": [
+          "int",
+          0,
+          8
+        ],
+        "rows": [
+          "list",
+          8,
+          8,
+          "bool"
+        ]
+      }
+    ],
+    "jobs": [
+      "record",
+      {
+        "rows": [
+          "list",
+          0,
+          1000000,
+          [
+            "record",
+            {
+              "approved": [
+                "bool_is",
+                false
+              ],
+              "i": [
+                "int",
+                0,
+                0
+              ],
+              "rows": [
+                "list",
+                8,
+                8,
+                "bool"
+              ]
+            }
+          ]
+        ]
+      }
+    ],
+    "summary": [
+      "int",
+      0,
+      1000000
+    ]
+  }
+}

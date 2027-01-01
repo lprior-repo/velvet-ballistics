@@ -1,0 +1,3 @@
+flow invert(10s,2048,main)
+fn main(in:pulse)->answer@route
+route: case{!in.keep=>return -in.value,_=>return in.value}

@@ -1,0 +1,5 @@
+flow stamp(5s,4096,main)
+const prefix="event/"
+fn main(in:empty)->event@stamp
+stamp: observe(uuid) ok return concat(c.prefix,res) err([*],observe,stop)
+stop: fail(err.code,err.cause)

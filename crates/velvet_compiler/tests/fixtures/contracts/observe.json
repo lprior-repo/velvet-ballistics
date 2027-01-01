@@ -1,0 +1,39 @@
+{
+  "approved": "flow stamp(5s,4096,main)\nconst prefix=\"event/\"\nfn main(in:empty)->event@stamp\nstamp: observe(uuid) ok return concat(c.prefix,res) err([*],observe,stop)\nstop: fail(err.code,err.cause)\n",
+  "errors": [],
+  "grants": {},
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 3600,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {
+    "main.stamp": "uuid"
+  },
+  "post": "event",
+  "profile": "vl-proof-1",
+  "returns": [],
+  "root": "empty",
+  "types": {
+    "empty": [
+      "record",
+      {}
+    ],
+    "event": [
+      "text",
+      0,
+      42
+    ]
+  }
+}

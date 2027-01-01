@@ -1,0 +1,22 @@
+wf v=1 name=fork to=90s max_bytes=16384 root=main
+graph main input=number result=pair start=split
+node split kind=parallel uses=[in] sets=[]
+  branch id=first graph=local arg=in
+  branch id=second graph=worker arg=in
+  ok set=[] succeed=res
+  err on=[*] class=branch next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph local input=number result=number start=pause
+node pause kind=wait uses=[] sets=[]
+  wait dur=1 next=copy
+node copy kind=pass uses=[in] sets=[]
+  pass set=[] succeed=in
+graph worker input=number result=number start=call
+node call kind=task uses=[in] sets=[]
+  invoke mode=token act=check caps=[compute] to=10s hb=3s idem=logical token=ctx.task.token args={value=in}
+  retry on=[Timeout] max=1 int=1s bo=1 cap=1s jit=none
+  ok set=[] succeed=res
+  err on=[*] class=worker next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause

@@ -1,0 +1,6 @@
+flow export(120s,65536,main)
+fn main(in:empty)->receipt@export
+export: map(child_run,jobs,500,16,2,10,source(records,[read],5s,{}),item,batch(10,4096,unit),child,sink(ledger,[write],20s)) ok return res err([*],export,stop)
+stop: fail(err.code,err.cause)
+fn child(in:batch)->number@count
+count: return len(in.items)

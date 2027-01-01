@@ -1,0 +1,10 @@
+flow reviews(600s,134217728,main)
+fn main(in:jobs)->summary@batch
+batch: map(lane,reviews,1000000,10000,0,0,items(in.rows),item,none,one,collect) ok let answers=res -> total err([*],invalid,stop)
+total: return fold(v.answers,0,ifelse(x,a+1,a))
+stop: fail(err.code,err.cause)
+fn one(in:job)->decision@check
+check: loop(8,in,advance,carry.approved,return) ok return res.approved err([*],invalid,stop)
+stop: fail(err.code,err.cause)
+fn advance(in:job)->job@step
+step: return {approved=or_default(get(in.rows,in.i),false),i=in.i+1,rows=in.rows}

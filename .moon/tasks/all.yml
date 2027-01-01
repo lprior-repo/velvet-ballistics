@@ -1521,8 +1521,23 @@ tasks:
     options:
       runInCI: false
 
+  velvet-vl:
+    command: 'bash scripts/check-velvet-vl.sh'
+    toolchains:
+      - system
+    inputs:
+      - '@globs(sources)'
+      - 'scripts/check-velvet-vl.sh'
+      - 'scripts/check-velvet-native.sh'
+      - 'crates/velvet_compiler/**/*'
+      - 'docs/velvet-1/**/*'
+    options:
+      cache: false
+      runInCI: true
+
   ci:
     deps:
+      - 'velvet-vl'
       - 'verify-decision-kani'
       - 'verify-transition-kani'
       - 'verify-transition-models'

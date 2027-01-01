@@ -1,0 +1,130 @@
+{
+  "approved": "flow export(120s,65536,main)\nfn main(in:empty)->receipt@export\nexport: map(child_run,jobs,500,16,2,10,source(records,[read],5s,{}),item,batch(10,4096,unit),child,sink(ledger,[write],20s)) ok return res err([*],export,stop)\nstop: fail(err.code,err.cause)\nfn child(in:batch)->number@count\ncount: return len(in.items)\n",
+  "errors": [],
+  "grants": {
+    "main.export.reader": {
+      "arg": "empty",
+      "caps": [
+        "read"
+      ],
+      "contract": "records_v1",
+      "dedup": false,
+      "fence": false,
+      "mutates": false,
+      "name": "records",
+      "public": true,
+      "result": "snapshot",
+      "timeout": 5
+    },
+    "main.export.writer": {
+      "arg": "stream",
+      "caps": [
+        "write"
+      ],
+      "contract": "ledger_v1",
+      "dedup": true,
+      "fence": true,
+      "mutates": true,
+      "name": "ledger",
+      "public": true,
+      "result": "receipt",
+      "timeout": 20
+    }
+  },
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 3600,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "receipt",
+  "profile": "vl-proof-1",
+  "returns": [],
+  "root": "empty",
+  "types": {
+    "batch": [
+      "record",
+      {
+        "input": "unit",
+        "items": [
+          "list",
+          1,
+          10,
+          [
+            "int",
+            0,
+            10
+          ]
+        ]
+      }
+    ],
+    "empty": [
+      "record",
+      {}
+    ],
+    "number": [
+      "int",
+      1,
+      10
+    ],
+    "receipt": [
+      "text",
+      0,
+      64
+    ],
+    "snapshot": [
+      "list",
+      0,
+      500,
+      [
+        "int",
+        0,
+        10
+      ]
+    ],
+    "stream": [
+      "list",
+      0,
+      500,
+      [
+        "result",
+        [
+          "int",
+          1,
+          10
+        ],
+        [
+          "record",
+          {
+            "cause": [
+              "text",
+              0,
+              256
+            ],
+            "class": [
+              "text",
+              1,
+              64
+            ],
+            "code": [
+              "text",
+              1,
+              64
+            ]
+          }
+        ]
+      ]
+    ]
+  }
+}

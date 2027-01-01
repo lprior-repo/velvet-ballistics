@@ -1,0 +1,4 @@
+flow graph(60s,1048576,main)
+fn main(in:arg)->out@plan
+let visit=in|>traverse(frontier,0,3,4,8,2)
+return visit

@@ -1,0 +1,4 @@
+flow maintenance(60s,1048576,main)
+fn main(in:arg)->out@plan
+let stage=in|>levels(2,3,2,40)|>supervise(2,6,4,1,one_for_one,x)
+return stage

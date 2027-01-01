@@ -1,0 +1,8 @@
+wf name=review start=batch
+node batch kind=map uses=[] sets=[]
+  map mode=lane items=in.rows max_items=1000000 conc=10000
+  processor start=round
+  ok succeed=res
+  err on=[*] class=invalid fail="InvalidBatch" cause="rejected"
+node round kind=loop uses=[] sets=[]
+  loop max=8 test=qa1_owner until=true exhausted=deny

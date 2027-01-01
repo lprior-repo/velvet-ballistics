@@ -1,0 +1,9 @@
+wf v=1 name=review to=5s max_bytes=65536 root=main
+graph main input=batch result=decision start=score
+node score kind=pass uses=[in.limit:(int&>=0&<=100),in.rows] sets=[points:(int&>=0&<=10000)]
+  pass set=[points=in.rows.exists_one(x,x.score>=in.limit)?in.rows.size():0] next=decide
+node decide kind=choice uses=[points] sets=[label:("hold"|"ship")]
+  when cond=(v.points>=80) set=[label="ship"] next=finish
+  else set=[label="hold"] next=finish
+node finish kind=succeed uses=[label] sets=[]
+  succeed out=v.label

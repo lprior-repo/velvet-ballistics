@@ -1,0 +1,48 @@
+{
+  "approved": "flow divide(2s,4096,main)\nfn main(in:request)->quotient@guard\nguard: case{in.divisor<=0=>return 0,_=>-> calculate}\ncalculate: return in.value/in.divisor\n",
+  "errors": [],
+  "grants": {},
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 3600,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "quotient",
+  "profile": "vl-proof-1",
+  "returns": [],
+  "root": "request",
+  "types": {
+    "quotient": [
+      "int",
+      0,
+      100
+    ],
+    "request": [
+      "record",
+      {
+        "divisor": [
+          "int",
+          -10,
+          10
+        ],
+        "value": [
+          "int",
+          0,
+          100
+        ]
+      }
+    ]
+  }
+}

@@ -7,6 +7,7 @@ members = [
     "crates/vb_validate",
     "crates/vb_expr",
     "crates/vb_compile",
+    "crates/velvet_compiler",
     "crates/vb_storage",
     "crates/vb_runtime",
     "crates/vb_ipc",

@@ -1,0 +1,42 @@
+{
+  "approved": "flow receipts(60s,1048576,main)\nfn main(in:arg)->out@plan\nlet result=stream(in,100)|>window(8)|>partition(x.tenant,4)|>filter(x.ok,4)|>map(x.price,4)|>reduce(sum)\nreturn result\n",
+  "grants": {},
+  "limits": {
+    "fuel": 50000000,
+    "lanes": 100000,
+    "max_bytes": 268435456,
+    "seconds": 3600,
+    "sends": 1000000000,
+    "space": 1000000000000000,
+    "work": 1000000000000000
+  },
+  "profile": "vl-plan-1.5",
+  "types": {
+    "arg": [
+      "list",
+      0,
+      100,
+      [
+        "record",
+        {
+          "ok": "bool",
+          "price": [
+            "int",
+            0,
+            100
+          ],
+          "tenant": [
+            "int",
+            0,
+            100
+          ]
+        }
+      ]
+    ],
+    "out": [
+      "int",
+      0,
+      10000
+    ]
+  }
+}

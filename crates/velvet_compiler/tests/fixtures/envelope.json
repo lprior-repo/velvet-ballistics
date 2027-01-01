@@ -1,0 +1,16 @@
+{
+  "profile": "vl-envelope-1",
+  "memory": 1048576,
+  "journal": 1048576,
+  "base_bytes": 4096,
+  "lane_bytes": 2048,
+  "byte_factor": 2,
+  "work_bytes": 32,
+  "intent_bytes": 128,
+  "journal_header": 128,
+  "journal_per_work": 128,
+  "journal_per_send": 256,
+  "start_stop_us": 10000,
+  "work_us": 100,
+  "send_us": 10000
+}

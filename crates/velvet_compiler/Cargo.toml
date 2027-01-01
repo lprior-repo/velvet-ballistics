@@ -1,0 +1,11 @@
+[package]
+name = "velvet-compiler"
+version = "1.5.0"
+description = "Offline Velvet language compiler and affine proof generator"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

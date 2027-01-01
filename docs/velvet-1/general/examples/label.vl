@@ -1,0 +1,6 @@
+flow label(120s,65536,main)
+fn main(in:change)->label@fetch
+fetch[in.pr:(int&>0&<=10000000),draft:(bool),lines:(int&>=0)]: http(GET,reviews,concat("/pr/",decimal(in.pr)),[read],bot,15s,none,none,{},{},null) retry([502..504,Socket],2,1s,2,4s,full) rate([429],5s,2) ok let draft=res.draft,lines=res.lines -> classify err([*],upstream,stop)
+classify[label:("size/L"|"size/S"|"status/draft")]: case{v.draft=>let label="status/draft" -> finish,v.lines<=100=>let label="size/S" -> finish,_=>let label="size/L" -> finish}
+finish: return v.label
+stop: report(ops,[report],3s,{code=err.code})

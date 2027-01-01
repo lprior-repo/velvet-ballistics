@@ -1,0 +1,4 @@
+flow divide(2s,4096,main)
+fn main(in:request)->quotient@guard
+guard: case{in.divisor<=0=>return 0,_=>-> calculate}
+calculate: return in.value/in.divisor

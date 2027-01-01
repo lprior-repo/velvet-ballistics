@@ -1,0 +1,41 @@
+{
+  "approved": "flow graph(60s,1048576,main)\nfn main(in:arg)->out@plan\nlet visit=in|>traverse(frontier,0,3,4,8,2)\nreturn visit\n",
+  "grants": {},
+  "limits": {
+    "fuel": 50000000,
+    "lanes": 100000,
+    "max_bytes": 268435456,
+    "seconds": 3600,
+    "sends": 1000000000,
+    "space": 1000000000000000,
+    "work": 1000000000000000
+  },
+  "profile": "vl-plan-1.5",
+  "types": {
+    "arg": [
+      "list",
+      4,
+      4,
+      [
+        "list",
+        0,
+        2,
+        [
+          "int",
+          0,
+          3
+        ]
+      ]
+    ],
+    "out": [
+      "list",
+      1,
+      4,
+      [
+        "int",
+        0,
+        3
+      ]
+    ]
+  }
+}

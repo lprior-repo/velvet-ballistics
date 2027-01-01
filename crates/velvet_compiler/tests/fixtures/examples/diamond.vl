@@ -1,0 +1,8 @@
+flow diamond(30s,1048576,main)
+fn main(in:arg)->out@plan
+let seed=calc(in,x+1)
+let left=calc(seed,x*2)
+let right=calc(seed,x*3)
+let pair=barrier(left,right)
+let total=calc(pair,x.left+x.right)
+return total

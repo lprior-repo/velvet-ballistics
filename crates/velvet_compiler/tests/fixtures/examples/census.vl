@@ -1,0 +1,12 @@
+flow census(60s,1048576,root)
+fn root(in:groups)->totals@fan
+fan: map(lane,groups,100,10,0,0,items(in),item,none,inner,collect) ok return res err([*],group,stop)
+stop: fail(err.code,err.cause)
+fn inner(in:row)->counts@cells
+cells: map(lane,cells,200,5,0,0,items(in),item,none,count,collect) ok return res err([*],cell,stop)
+stop: fail(err.code,err.cause)
+fn count(in:seed)->value@progress
+progress: loop(12,in,tick,carry>=12,return) ok return res err([*],limit,stop)
+stop: fail(err.code,err.cause)
+fn tick(in:value)->value@inc
+inc: return in+1

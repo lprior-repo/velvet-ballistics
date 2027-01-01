@@ -103,3 +103,11 @@ mod tests_target_identity;
 mod source_symbols;
 
 pub use mod_compile_lowering::author_value_to_owned;
+
+/// Velvet agent workflow compiler.
+pub mod vl;
+
+pub mod lattice;
+
+/// Static analysis of bounded Velvet expressions and arithmetic evidence.
+pub mod vl_expr;

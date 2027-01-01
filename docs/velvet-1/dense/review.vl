@@ -1,0 +1,5 @@
+fn reviews(in:Jobs)->Summary[600s,134217728]{
+  in.rows|>map_lane(max:1000000,conc:10000,fail:0,pct:0){
+    loop(max:8,exhaust:return){step_review}|>approved
+  }|>fold(0,ifelse(x,a+1,a))
+}

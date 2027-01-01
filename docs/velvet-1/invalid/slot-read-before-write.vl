@@ -1,0 +1,16 @@
+wf v=1 name=label to=120s max_bytes=65536 root=main
+graph main input=change result=label start=fetch
+node fetch kind=http uses=[in.pr:(int&>0&<=10000000)] sets=[draft:(bool),lines:(int&>=0)]
+  http m=GET target=reviews path=concat("/pr/",decimal(in.pr)) caps=[read] secret=bot to=15s hb=none idem=none hdr={} qry={} body=null
+  retry on=[502..504,Socket] max=2 int=1s bo=2 cap=4s jit=full
+  ratelimit on=[429] wait=5s max_waits=2
+  ok set=[draft=res.draft,lines=res.lines] next=classify
+  err on=[*] class=upstream next=stop
+node classify kind=choice uses=[draft,lines] sets=[label:("size/L"|"size/S"|"status/draft")]
+  when cond=(v.draft) set=[label="status/draft"] next=finish
+  when cond=(v.lines<=100) set=[label="size/S"] next=finish
+  else set=[label="size/L"] next=finish
+node finish kind=succeed uses=[other] sets=[]
+  succeed out=v.other
+node stop kind=report_fail uses=[] sets=[]
+  report target=ops caps=[report] to=3s value={code=err.code}

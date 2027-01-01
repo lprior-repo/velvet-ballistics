@@ -1,0 +1,81 @@
+{
+  "approved": "flow diamond(30s,1048576,main)\nfn main(in:arg)->out@plan\nlet compact=in|>levels(2,3,2,40)\nlet result=publish(compact,manifest)\nreturn result\n",
+  "grants": {
+    "result": {
+      "alias": "manifest",
+      "atomic": true,
+      "dedup": true,
+      "domain": "tables",
+      "fence": true,
+      "retain": true,
+      "snapshot": "epoch_1"
+    }
+  },
+  "limits": {
+    "fuel": 50000000,
+    "lanes": 100000,
+    "max_bytes": 268435456,
+    "seconds": 3600,
+    "sends": 1000000000,
+    "space": 1000000000000000,
+    "work": 1000000000000000
+  },
+  "profile": "vl-plan-1.5",
+  "types": {
+    "arg": [
+      "list",
+      0,
+      9,
+      [
+        "list",
+        0,
+        4,
+        [
+          "record",
+          {
+            "key": [
+              "int",
+              0,
+              31
+            ],
+            "tombstone": "bool",
+            "value": [
+              "text",
+              0,
+              16
+            ],
+            "version": [
+              "int",
+              0,
+              100
+            ]
+          }
+        ]
+      ]
+    ],
+    "out": [
+      "result",
+      "unit",
+      [
+        "record",
+        {
+          "cause": [
+            "text",
+            0,
+            256
+          ],
+          "class": [
+            "text",
+            1,
+            64
+          ],
+          "code": [
+            "text",
+            1,
+            64
+          ]
+        }
+      ]
+    ]
+  }
+}

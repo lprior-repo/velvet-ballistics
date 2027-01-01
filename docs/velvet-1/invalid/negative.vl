@@ -1,0 +1,25 @@
+wf v=1 name=reviews to=600s max_bytes=134217728 root=main
+graph main input=jobs result=summary start=batch
+node batch kind=map uses=[in.rows] sets=[answers]
+  map mode=lane label=reviews max_items=1000000 conc=10000 tol_cnt=0 tol_pct=0
+  items value=in.rows
+  selector value=item
+  batcher none
+  processor graph=one
+  sink collect
+  ok set=[answers=res] next=total
+  err on=[*] class=invalid next=stop
+node total kind=succeed uses=[answers] sets=[]
+  succeed out=fold(v.answers,0,ifelse(x,a+1,a))
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph one input=job result=decision start=check
+node check kind=loop uses=[in] sets=[]
+  loop max=-2 init=in graph=advance until=(carry.approved) exhausted=return
+  ok set=[] succeed=res.approved
+  err on=[*] class=invalid next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph advance input=job result=job start=step
+node step kind=succeed uses=[in.i,in.rows] sets=[]
+  succeed out={approved=or_default(get(in.rows,in.i),false),i=in.i+1,rows=in.rows}

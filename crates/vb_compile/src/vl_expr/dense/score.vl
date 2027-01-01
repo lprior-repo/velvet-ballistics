@@ -1,0 +1,4 @@
+fn review(in:Batch)->Decision[5s,65536]{
+  let points:(int&>=0&<=10000)=in.rows|>filter(x.ok&&x.score>=in.limit)|>map(x.score)|>fold(0,a+x)
+  case points>=80{True->"ship",False->"hold"}
+}

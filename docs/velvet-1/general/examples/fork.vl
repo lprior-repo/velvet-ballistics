@@ -1,0 +1,10 @@
+flow fork(90s,16384,main)
+fn main(in:number)->pair@split
+split: parallel(first=local(in),second=worker(in)) ok return res err([*],branch,stop)
+stop: fail(err.code,err.cause)
+fn local(in:number)->number@pause
+pause: wait(1) -> copy
+copy: pass return in
+fn worker(in:number)->number@call
+call: task(token,check,[compute],10s,3s,logical,ctx.task.token,{value=in}) retry([Timeout],1,1s,1,1s,none) ok return res err([*],worker,stop)
+stop: fail(err.code,err.cause)

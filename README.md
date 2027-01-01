@@ -1,8 +1,28 @@
-# velvet-ballistics
+# Velvet
+
+Velvet compiles agent workflows. The Velvet 1.5 compiler and proof generator run offline in safe Rust. The older compact command below runs a smaller set of workflows.
+
+```bash
+d=docs/velvet-1/general
+cargo run --locked -q -p velvet-compiler -- explain "$d/examples/impact.vl" "$d/contracts/impact.json"
+bash scripts/check-velvet-native.sh
+```
+
+```bash
+cargo build --locked -p vb_compile --bin velvet
+target/debug/velvet check crates/vb_compile/examples/dense/gate.vl
+target/debug/velvet run crates/vb_compile/examples/dense/gate.vl 11
+d=crates/vb_compile/examples/dense
+target/debug/velvet run "$d/count.vl" "$d/decisions.rows"
+```
+
+See the [Velvet 1.5 specification](docs/velvet-language.md), [conformance kit](docs/velvet-1/README.md) and [review record](docs/velvet-1/REVIEW.md). The [general dense compiler](docs/velvet-1/general/README.md) checks all twelve Flow operations and the six-model plan profile offline. See the [combined plan](docs/velvet-1/general/examples/impact.vl). The velvet-proof command replays arithmetic certificates and retains the earlier family commands. The velvet command executes the three compact profiles. General Flow execution remains under development.
+
+## Existing YAML runtime
 
 A synchronous workflow runtime. Strict YAML compiles to validated numeric IR. Shards execute bounded steps, dispatch actions and suspend for external inputs. Fjall stores the journal; Unix sockets carry control commands.
 
-## Quickstart
+### YAML quickstart
 
 Use Unix and `rustup` with the nightly pinned in `rust-toolchain.toml` (Rust 2024, Linux x86-64 CI). From the repository root:
 

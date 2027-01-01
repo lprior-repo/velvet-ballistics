@@ -1,0 +1,7 @@
+flow diamond(30s,1048576,main)
+fn main(in:arg)->out@plan
+let a=run(in,judge_a)
+let b=run(in,judge_b)
+let c=run(in,judge_c)
+let result=quorum(2,a,b,c)
+return result

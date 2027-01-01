@@ -1,0 +1,73 @@
+{
+  "approved": "flow maintenance(60s,1048576,main)\nfn main(in:arg)->out@plan\nlet stage=in|>levels(2,3,2,40)|>supervise(2,6,4,1,one_for_one,x)\nreturn stage\n",
+  "grants": {},
+  "limits": {
+    "fuel": 50000000,
+    "lanes": 100000,
+    "max_bytes": 268435456,
+    "seconds": 3600,
+    "sends": 1000000000,
+    "space": 1000000000000000,
+    "work": 1000000000000000
+  },
+  "profile": "vl-plan-1.5",
+  "types": {
+    "arg": [
+      "list",
+      0,
+      9,
+      [
+        "list",
+        0,
+        4,
+        [
+          "record",
+          {
+            "key": [
+              "int",
+              0,
+              31
+            ],
+            "tombstone": "bool",
+            "value": [
+              "text",
+              0,
+              16
+            ],
+            "version": [
+              "int",
+              0,
+              100
+            ]
+          }
+        ]
+      ]
+    ],
+    "out": [
+      "list",
+      0,
+      36,
+      [
+        "record",
+        {
+          "key": [
+            "int",
+            0,
+            31
+          ],
+          "tombstone": "bool",
+          "value": [
+            "text",
+            0,
+            16
+          ],
+          "version": [
+            "int",
+            0,
+            100
+          ]
+        }
+      ]
+    ]
+  }
+}

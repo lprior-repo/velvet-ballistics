@@ -1,0 +1,69 @@
+{
+  "approved": "flow fork(90s,16384,main)\nfn main(in:number)->pair@split\nsplit: parallel(first=local(in),second=worker(in)) ok return res err([*],branch,stop)\nstop: fail(err.code,err.cause)\nfn local(in:number)->number@pause\npause: wait(1) -> copy\ncopy: pass return in\nfn worker(in:number)->number@call\ncall: task(token,check,[compute],10s,3s,logical,ctx.task.token,{value=in}) retry([Timeout],1,1s,1,1s,none) ok return res err([*],worker,stop)\nstop: fail(err.code,err.cause)\n",
+  "errors": [],
+  "grants": {
+    "worker.call.task": {
+      "arg": "args",
+      "caps": [
+        "compute"
+      ],
+      "contract": "check_v1",
+      "dedup": true,
+      "fence": true,
+      "mode": "token",
+      "mutates": true,
+      "name": "check",
+      "public": true,
+      "result": "number",
+      "timeout": 10
+    }
+  },
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 3600,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "pair",
+  "profile": "vl-proof-1",
+  "returns": [],
+  "root": "number",
+  "types": {
+    "args": [
+      "record",
+      {
+        "value": [
+          "int",
+          0,
+          100
+        ]
+      }
+    ],
+    "number": [
+      "int",
+      0,
+      100
+    ],
+    "pair": [
+      "list",
+      2,
+      2,
+      [
+        "int",
+        0,
+        100
+      ]
+    ]
+  }
+}

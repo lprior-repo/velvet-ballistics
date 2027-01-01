@@ -1,0 +1,119 @@
+{
+  "approved": "flow impact(30s,1048576,main)\nfn main(in:graph)->decision@plan\nlet edges=stream(in,4)|>map(x.edges)|>collect()\nlet seen=edges|>traverse(frontier,0,3,4,8,2)\nlet flags=fixpoint(in,union,4,17,2)\nlet marked=flags|>supervise(2,2,2,1,one_for_one,x!=0)\nlet count=stream(marked,4)|>filter(x)|>reduce(count)\nlet facts=barrier(count,seen)\nlet result=run(facts,review)\nreturn result\n",
+  "grants": {
+    "result": {
+      "alias": "review",
+      "domains": {},
+      "flow": {
+        "approved": "flow review(3s,4096,main)\nfn main(in:pulse)->answer@decide\ndecide: return in.count>=len(in.seen)\n",
+        "errors": [],
+        "grants": {},
+        "limits": {
+          "fuel": 20000000,
+          "handles": 100000000000,
+          "heartbeats_per_attempt": 5,
+          "lookups_per_intent": 2,
+          "loop_iterations": 100000000000,
+          "max_bytes": 4096,
+          "max_loop": 1000000,
+          "node_visits": 100000000000,
+          "processors": 100000000000,
+          "recoveries": 1,
+          "scheduling_units": 100000000000,
+          "seconds": 3600,
+          "sends": 1000000,
+          "worker_lanes": 10000
+        },
+        "observe": {},
+        "post": "answer",
+        "profile": "vl-proof-1",
+        "returns": [],
+        "root": "pulse",
+        "types": {
+          "answer": "bool",
+          "pulse": [
+            "record",
+            {
+              "count": [
+                "int",
+                0,
+                4
+              ],
+              "seen": [
+                "list",
+                1,
+                4,
+                [
+                  "int",
+                  0,
+                  3
+                ]
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "limits": {
+    "fuel": 50000000,
+    "lanes": 100000,
+    "max_bytes": 268435456,
+    "seconds": 3600,
+    "sends": 1000000000,
+    "space": 1000000000000000,
+    "work": 1000000000000000
+  },
+  "profile": "vl-plan-1.5",
+  "types": {
+    "decision": [
+      "result",
+      "bool",
+      [
+        "record",
+        {
+          "cause": [
+            "text",
+            0,
+            256
+          ],
+          "class": [
+            "text",
+            1,
+            64
+          ],
+          "code": [
+            "text",
+            1,
+            64
+          ]
+        }
+      ]
+    ],
+    "graph": [
+      "list",
+      4,
+      4,
+      [
+        "record",
+        {
+          "edges": [
+            "list",
+            0,
+            2,
+            [
+              "int",
+              0,
+              3
+            ]
+          ],
+          "seed": [
+            "int",
+            0,
+            15
+          ]
+        }
+      ]
+    ]
+  }
+}

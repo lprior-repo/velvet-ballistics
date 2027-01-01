@@ -1,0 +1,90 @@
+{
+  "approved": "flow census(60s,1048576,root)\nfn root(in:groups)->totals@fan\nfan: map(lane,groups,100,10,0,0,items(in),item,none,inner,collect) ok return res err([*],group,stop)\nstop: fail(err.code,err.cause)\nfn inner(in:row)->counts@cells\ncells: map(lane,cells,200,5,0,0,items(in),item,none,count,collect) ok return res err([*],cell,stop)\nstop: fail(err.code,err.cause)\nfn count(in:seed)->value@progress\nprogress: loop(12,in,tick,carry>=12,return) ok return res err([*],limit,stop)\nstop: fail(err.code,err.cause)\nfn tick(in:value)->value@inc\ninc: return in+1\n",
+  "errors": [],
+  "grants": {},
+  "limits": {
+    "fuel": 20000000,
+    "handles": 100000000000,
+    "heartbeats_per_attempt": 5,
+    "lookups_per_intent": 2,
+    "loop_iterations": 100000000000,
+    "max_bytes": 134217728,
+    "max_loop": 1000000,
+    "node_visits": 100000000000,
+    "processors": 100000000000,
+    "recoveries": 1,
+    "scheduling_units": 100000000000,
+    "seconds": 3600,
+    "sends": 1000000,
+    "worker_lanes": 10000
+  },
+  "observe": {},
+  "post": "totals",
+  "profile": "vl-proof-1",
+  "returns": [
+    "count.progress"
+  ],
+  "root": "groups",
+  "types": {
+    "counts": [
+      "list",
+      0,
+      200,
+      [
+        "int",
+        0,
+        12
+      ]
+    ],
+    "groups": [
+      "list",
+      0,
+      100,
+      [
+        "list",
+        0,
+        200,
+        [
+          "int",
+          0,
+          0
+        ]
+      ]
+    ],
+    "row": [
+      "list",
+      0,
+      200,
+      [
+        "int",
+        0,
+        0
+      ]
+    ],
+    "seed": [
+      "int",
+      0,
+      0
+    ],
+    "totals": [
+      "list",
+      0,
+      100,
+      [
+        "list",
+        0,
+        200,
+        [
+          "int",
+          0,
+          12
+        ]
+      ]
+    ],
+    "value": [
+      "int",
+      0,
+      12
+    ]
+  }
+}

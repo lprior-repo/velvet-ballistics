@@ -1,0 +1,16 @@
+wf v=1 name=export to=120s max_bytes=65536 root=main
+graph main input=empty result=receipt start=export
+node export kind=map uses=[] sets=[]
+  map mode=child_run label=jobs max_items=500 conc=16 tol_cnt=2 tol_pct=10
+  source id=records caps=[read] to=5s args={}
+  selector value=item
+  batcher max_items=10 max_bytes=4096 input=unit
+  processor graph=child
+  sink id=ledger caps=[write] to=20s
+  ok set=[] succeed=res
+  err on=[*] class=export next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph child input=batch result=number start=count
+node count kind=succeed uses=[in.items] sets=[]
+  succeed out=len(in.items)

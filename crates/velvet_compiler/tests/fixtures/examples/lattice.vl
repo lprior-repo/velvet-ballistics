@@ -1,0 +1,4 @@
+flow graph(60s,1048576,main)
+fn main(in:arg)->out@plan
+let visit=fixpoint(in,union,4,17,2)
+return visit

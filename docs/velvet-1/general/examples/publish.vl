@@ -1,0 +1,5 @@
+flow diamond(30s,1048576,main)
+fn main(in:arg)->out@plan
+let compact=in|>levels(2,3,2,40)
+let result=publish(compact,manifest)
+return result

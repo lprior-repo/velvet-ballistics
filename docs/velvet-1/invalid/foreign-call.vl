@@ -1,0 +1,9 @@
+wf v=1 name=stamp to=5s max_bytes=4096 root=main
+const prefix="event/"
+graph main input=empty result=event start=stamp
+node stamp kind=observe uses=[] sets=[]
+  observe kind=uuid
+  ok set=[] succeed=fetch(c.prefix,res)
+  err on=[*] class=observe next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
