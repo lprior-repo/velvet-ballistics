@@ -8,7 +8,8 @@ use std::{
 
 const WORKSPACE: &str = "velvet-ballistics-workspace-tests";
 const WORKFLOW: &str = "seeded_strict_workflow_replay_matches_uninterrupted";
-const RUNTIME: &[&str] = &[
+pub(crate) const RUNTIME: &[&str] = &[
+    "every_modelled_history_recovers_the_state_the_live_run_held",
     "seeded_queue_and_warning_schedules",
     "virtual_time_matches_insertion_order_log",
     "seeded_aggregate_admission_history",

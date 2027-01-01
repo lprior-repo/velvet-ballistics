@@ -1,6 +1,7 @@
 //! The shard command writes libtest's pretty output to stdout. Cargo progress
 //! and target paths are on stderr and are deliberately outside this grammar.
 use super::{Check, number};
+use crate::runner::RUNTIME;
 use std::collections::BTreeSet;
 
 const ADMISSION: &str = "seeded_aggregate_admission_history";
@@ -12,10 +13,14 @@ const ADMISSION_CHECKS: [&str; 6] = [
     "shard_reservations::recovery_matrix::recover_every_projected_pending_action",
     "shard_reservations::replay_projected_reservation_matrix",
 ];
-const RUNTIME: [&str; 3] = [
-    "seeded_queue_and_warning_schedules",
-    ADMISSION,
-    "virtual_time_matches_insertion_order_log",
+const QUEUE: &str = "seeded_queue_and_warning_schedules";
+const RECOVERY: &str = "every_modelled_history_recovers_the_state_the_live_run_held";
+const ASSERTIONS: &str =
+    "test_assertions::tests::fallible_assertions_report_the_first_failed_check";
+const MIXED: [&str; 3] = [
+    "mixed_ticket::completed_legacy_dispatch_precedes_current_pending_ticket",
+    "mixed_ticket::foreign_legacy_completion_is_not_owned_by_this_run",
+    "mixed_ticket::independently_valid_legacy_completion_must_match_issued_identity",
 ];
 const WORKFLOW: &str = "seeded_strict_workflow_replay_matches_uninterrupted";
 const STABILITY: &str = "dst::schedule_is_stable";
@@ -43,7 +48,7 @@ fn summary(line: &str, count: u64, runtime: bool, had_notice: bool) -> Check<()>
     let Some((filtered, duration)) = fields else {
         return Err(format!("missing or inconsistent test summary {line:?}"));
     };
-    if number(filtered)? != if runtime { 0 } else { 3 } {
+    if number(filtered)? != if runtime { 0 } else { 8 } {
         return Err("unexpected number of filtered tests".into());
     }
     let (seconds, fraction) = duration.split_once('.').ok_or("invalid duration")?;
@@ -107,9 +112,17 @@ fn seeded_test<'a>(passed: &BTreeSet<&'a str>, runtime: bool) -> Check<&'a str> 
         return Err("expected one seeded test per binary".into());
     };
     if runtime && RUNTIME.contains(name) {
-        let mut required = BTreeSet::from([*name, STABILITY]);
-        if *name == ADMISSION {
-            required.extend(ADMISSION_CHECKS);
+        let mut required = BTreeSet::from([*name]);
+        if *name == RECOVERY {
+            required.insert(ASSERTIONS);
+            required.extend(MIXED);
+        } else {
+            required.insert(STABILITY);
+            if *name == QUEUE {
+                required.extend(["action_queue_replays_tlc_edges", ASSERTIONS]);
+            } else if *name == ADMISSION {
+                required.extend(ADMISSION_CHECKS);
+            }
         }
         if *passed == required {
             return Ok(name);

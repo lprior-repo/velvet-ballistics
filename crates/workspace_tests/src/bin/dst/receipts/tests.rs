@@ -20,6 +20,12 @@ fn runtime_log(worker: u64, seed: u64, count: u64) -> String {
              test shard_reservations::recovery_matrix::recover_every_projected_pending_action ... ok\n\
              test shard_reservations::replay_projected_reservation_matrix ... ok\n",
             )
+        } else if name == QUEUE {
+            (
+                4,
+                "test action_queue_replays_tlc_edges ... ok\n\
+                 test test_assertions::tests::fallible_assertions_report_the_first_failed_check ... ok\n",
+            )
         } else {
             (2, "")
         };
@@ -28,6 +34,15 @@ fn runtime_log(worker: u64, seed: u64, count: u64) -> String {
              test result: ok. {size} passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"
         ));
     }
+    output.push_str(
+        "running 5 tests\n\
+         test mixed_ticket::completed_legacy_dispatch_precedes_current_pending_ticket ... ok\n\
+         test mixed_ticket::foreign_legacy_completion_is_not_owned_by_this_run ... ok\n\
+         test mixed_ticket::independently_valid_legacy_completion_must_match_issued_identity ... ok\n\
+         test test_assertions::tests::fallible_assertions_report_the_first_failed_check ... ok\n\
+         test every_modelled_history_recovers_the_state_the_live_run_held ... ok\n\
+         test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n",
+    );
     output
 }
 
@@ -36,7 +51,7 @@ fn workflow_log() -> String {
         "DST revision={REV} worker=0 runtime=false seed=73 count=1\n\n\
              running 1 test\ntest {STRICT} has been running for over 60 seconds\n\
              test {STRICT} ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; \
-             0 measured; 3 filtered out; finished in 61.20s\n\n"
+             0 measured; 8 filtered out; finished in 61.20s\n\n"
     )
 }
 
@@ -65,6 +80,10 @@ fn rejects_corrupt_transcripts() {
         valid.replace("count=2", "count=02"),
         valid.replace("worker=0", "worker=1"),
         valid.replace(QUEUE, TIMER),
+        valid.replace("action_queue_replays_tlc_edges", "other"),
+        valid.replace("mixed_ticket::", "unrelated::"),
+        valid.replace("8 filtered", "3 filtered"),
+        valid.replace("running 5 tests", "running 4 tests"),
         valid.replace(QUEUE, &format!("{QUEUE}_alias")),
         valid.replace(ADMIT, STRICT),
         valid.replace("dst::schedule_is_stable", "other"),
@@ -79,7 +98,7 @@ fn rejects_corrupt_transcripts() {
         valid.replace("61.20s", "59.99s"),
         valid.replace('\n', "\r\n"),
         valid.replace("61.20s", "1e2s"),
-        valid.replace("3 filtered", "4 filtered"),
+        valid.replace("8 filtered", "4 filtered"),
         valid.replace(
             "refused_admission_header_never_publishes_submission",
             "substitute",
