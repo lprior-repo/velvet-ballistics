@@ -17,8 +17,8 @@ const GROUPS: [(usize, usize); 3] = [(0, 1), (1, 3), (3, 4)];
 // at two it must be deferred behind the first row and then fit exactly.
 const LIMITS: [usize; 2] = [1, 2];
 
-// A concurrent spawn can inherit a journal lock until exec. Keep the two
-// exhaustive parent drivers separate, as in the release campaign.
+// A concurrent spawn can inherit a journal lock until exec. Serialize all parent
+// drivers through the final reopen, including the single-crash tests.
 static CRASH_MATRIX: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 thread_local! {
@@ -266,6 +266,7 @@ fn schedule(first: Cut, second: Option<Cut>, limit: usize) -> TestResult {
 
 #[test]
 fn durable_prefix_recovers_at_every_boundary() -> TestResult {
+    let _guard = CRASH_MATRIX.lock().map_err(|_| "crash matrix poisoned")?;
     for limit in LIMITS {
         for first in cuts() {
             schedule(first, None, limit)

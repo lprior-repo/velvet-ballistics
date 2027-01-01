@@ -134,6 +134,9 @@ fn every_buffered_tail_prefix_recovers_whole_groups() -> TestResult {
 
 #[test]
 fn journaled_pair_survives_process_exit_without_destructors() -> TestResult {
+    let _guard = super::CRASH_MATRIX
+        .lock()
+        .map_err(|_| "crash matrix poisoned")?;
     let temp = tempfile::tempdir()?;
     crash(
         temp.path(),
@@ -154,6 +157,9 @@ fn journaled_pair_survives_process_exit_without_destructors() -> TestResult {
 
 #[test]
 fn journaled_duplicate_flushes_visible_but_unbuffered_row() -> TestResult {
+    let _guard = super::CRASH_MATRIX
+        .lock()
+        .map_err(|_| "crash matrix poisoned")?;
     let temp = tempfile::tempdir()?;
     crash(
         temp.path(),
