@@ -70,7 +70,6 @@ impl IndexStatusState {
         Ok(byte)
     }
 
-    #[allow(dead_code)]
     const _INDEX_STATUS_STATE_EXHAUSTIVE: () = {
         fn _check(state: IndexStatusState) -> u8 {
             match state {

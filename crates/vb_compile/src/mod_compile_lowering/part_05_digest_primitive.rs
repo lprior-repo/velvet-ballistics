@@ -186,7 +186,7 @@ pub(super) fn digest_step_post(
     super::digest_optional_string(hasher, b"step_then:", step.then.as_deref())
 }
 
-#[allow(dead_code)]
+#[cfg_attr(not(test), allow(dead_code))]
 pub(crate) fn digest_step_primitive(
     hasher: &mut blake3::Hasher,
     primitive: &crate::StepPrimitive,

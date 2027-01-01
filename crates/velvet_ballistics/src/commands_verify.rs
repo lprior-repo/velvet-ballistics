@@ -16,13 +16,14 @@ pub(crate) enum ReplayVerification {
     NotPerformed,
 }
 
-#[allow(dead_code)]
 pub(crate) enum VerifyError {
     YamlParse(String),
     Compile(Vec<String>),
     IrValidation(String),
     BudgetPolicy(String),
+    #[cfg_attr(not(test), allow(dead_code))]
     StorageError(String),
+    #[cfg_attr(not(test), allow(dead_code))]
     ReplayDivergence(String),
 }
 
