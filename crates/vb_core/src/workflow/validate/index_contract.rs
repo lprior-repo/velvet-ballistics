@@ -59,6 +59,7 @@ fn entry_verdict_for_every_count() {
 
 #[cfg(kani)]
 #[kani::proof]
+#[kani::unwind(3)]
 fn node_id_verdict_for_every_index() {
     let raw: u16 = kani::any();
     let index: usize = kani::any();

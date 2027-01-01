@@ -545,6 +545,45 @@ fn check_next_resume(prefix: &[JournalEvent], event: &JournalEvent) -> TestResul
     compare(last.seq().get().checked_add(1), Some(event.seq().get()))
 }
 
+// A reply racing a failed resume must never replace the durable completion,
+// enqueue work, or advance the journal, even if the retry changes the value.
+fn reject_redelivery(
+    live: &mut Runtime,
+    journal: &FjallJournal,
+    ticket: vb_core::ActionTicket,
+    ready: vb_core::ActionOutputReady,
+) -> TestResult {
+    let before = live.inspect_run_state(RUN)?.clone();
+    let boundary = live.pending_boundary_snapshot(8);
+    let prefix = journal.events_for_run_full(RUN)?;
+    let receipt = journal.run_inputs(RUN)?;
+    let SlotValue::I64(original) = ready.value else {
+        return Err("expected integer action output".into());
+    };
+    let value = SlotValue::I64(!original);
+    let conflicting = vb_core::ActionOutputReady {
+        value,
+        encoded_len: u32::try_from(postcard::to_allocvec(&value)?.len())?,
+        taint: if ready.taint == Taint::Clean {
+            Taint::Secret
+        } else {
+            Taint::Clean
+        },
+        ..ready
+    };
+    for reply in [ready, conflicting] {
+        assert_eq!(
+            live.complete_action_with_output(ticket, reply),
+            Err(RuntimeError::InvalidActionCompletion)
+        );
+        compare(live.inspect_run_state(RUN)?, &before)?;
+        compare(&live.pending_boundary_snapshot(8), &boundary)?;
+        compare(&journal.events_for_run_full(RUN)?, &prefix)?;
+        compare(&journal.run_inputs(RUN)?, &receipt)?;
+    }
+    Ok(())
+}
+
 fn scripted_retry(case: Case, faults: &[cut::Refusal], reopen: bool) -> TestResult<Observation> {
     let directory = tempfile::tempdir()?;
     let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
@@ -554,6 +593,7 @@ fn scripted_retry(case: Case, faults: &[cut::Refusal], reopen: bool) -> TestResu
     let receipt = journal.run_inputs(RUN)?;
     for &fault in faults {
         check_refusal(&mut live, &journal, &port, fault, ticket)?;
+        reject_redelivery(&mut live, &journal, ticket, ready)?;
     }
     let prefix = journal.events_for_run_full(RUN)?;
     drop(port);
@@ -563,7 +603,7 @@ fn scripted_retry(case: Case, faults: &[cut::Refusal], reopen: bool) -> TestResu
         let journal = Arc::new(FjallJournal::open(directory.path(), None)?);
         let mut recovered = runtime(StorageRuntimeJournal::shared_strict(journal.clone()))?;
         let events = resume(&mut recovered, &journal, &prefix)?;
-        compare(journal.run_inputs(RUN)?, receipt.clone())?;
+        compare(&journal.run_inputs(RUN)?, &receipt)?;
         events
     } else {
         live.resume_run(RUN)?;
@@ -633,7 +673,19 @@ fn seeded_strict_workflow_replay_matches_uninterrupted() -> TestResult {
         eprintln!("Replay with VB_DST_SEED={seed} VB_DST_WORKFLOW_CASES=1 {case:?}");
         let expected = observe(uninterrupted(case)?, case)?;
         let actual = observe(recover(case, seed & 1 != 0)?, case)?;
-        compare(actual, expected)?;
+        compare(&actual, &expected)?;
+        // Every aligned 64-seed window crosses all 16 four-refusal histories
+        // with both taints and both live retry and cold reopen.
+        let faults: [cut::Refusal; 4] = std::array::from_fn(|index| {
+            if seed & (4 << index) == 0 {
+                cut::Refusal::ResumeAppend
+            } else {
+                cut::Refusal::FirstDriveWrite
+            }
+        });
+        let reopen = seed & 1 != 0;
+        eprintln!("resume refusals={faults:?} reopen={reopen}");
+        compare(scripted_retry(case, &faults, reopen)?, expected)?;
     }
     Ok(())
 }

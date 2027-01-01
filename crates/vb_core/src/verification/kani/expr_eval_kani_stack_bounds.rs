@@ -5,7 +5,8 @@ use crate::limits::MAX_EXPRESSION_STACK_USIZE;
 use crate::value::SlotValue;
 
 #[kani::proof]
-#[kani::unwind(45)]
+// Four symbolic operations plus the loop exit. Kani checks the bound.
+#[kani::unwind(5)]
 fn expr_stack_respects_capacity_under_symbolic_ops() {
     let capacity: u8 = kani::any();
     kani::assume(capacity >= 1);
