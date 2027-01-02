@@ -26,5 +26,21 @@
     "expect": "admit",
     "spec": "Loop",
     "why": "One owned child graph has matching input and result types and every path ends."
+  },
+  {
+    "file": "refuse-target.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_TARGET",
+    "spec": "Graphs",
+    "why": "The err transition targets missing, which is not a node in the same graph."
+  },
+  {
+    "file": "refuse-orphan.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_ORPHAN",
+    "spec": "Graphs",
+    "why": "The added orphan graph is unreachable from root and has no owner."
   }
 ]
