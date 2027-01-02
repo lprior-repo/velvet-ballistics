@@ -92,6 +92,7 @@ impl Shard {
 
     fn finish_stopped_run(&mut self, run: RunId, trace: TraceEvent) -> RuntimeResult<()> {
         self.checked_out_run_insert(run)?;
+        self.control.result_watch.abandon(run);
         self.clear_pending_ask_authority(run);
         self.retire_run_gates(run);
         let _removed_timer = self.pending_timer_remove(run);

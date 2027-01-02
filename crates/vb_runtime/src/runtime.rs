@@ -23,6 +23,10 @@ pub use checkpoint_worker::{CheckpointTurn, CheckpointWorker};
 pub mod completion_observation;
 mod home;
 mod owned_activation;
+mod result_watch;
+pub use result_watch::{FinishedResult, ResultValue};
+pub(crate) type ResultWatch = result_watch::Watch<FinishedResult>;
+pub(crate) use result_watch::observe as observe_result;
 mod shutdown;
 pub use shutdown::{ShutdownFailure, ShutdownPhase, ShutdownReport};
 

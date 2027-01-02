@@ -14,6 +14,9 @@ impl crate::shard::Shard {
         self.control
             .completion_capture
             .capture_terminal(run, &state);
+        self.control
+            .result_watch
+            .settle(run, || crate::runtime::observe_result(&state));
         self.counters.inc_completed();
         self.complete_terminal_cleanup(run, state, TraceEvent::RunFinished { run })
     }
@@ -43,6 +46,7 @@ impl crate::shard::Shard {
         state: RunState,
         trace: TraceEvent,
     ) -> RuntimeResult<()> {
+        self.control.result_watch.abandon(run);
         let _removed_timer = self.pending_timer_remove(run);
         let _removed_action = self.pending_action_remove(run);
         self.clear_pending_ask_authority(run);

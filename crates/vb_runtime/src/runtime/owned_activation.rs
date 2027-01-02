@@ -31,6 +31,26 @@ impl Runtime {
 }
 
 impl Runtime {
+    /// Keep the result of `run` when it finishes. Call this before the run is driven.
+    /// Each shard keeps one result at a time.
+    pub fn watch_result(&mut self, run: RunId) -> RuntimeResult<()> {
+        if self.shard_for_mut(run)?.control.result_watch.begin(run) {
+            return Ok(());
+        }
+        Err(RuntimeError::UnsupportedOperation {
+            operation: "watch_result_busy",
+        })
+    }
+
+    /// The result of a watched run, once. Nothing while it runs, and nothing when it
+    /// ended without finishing.
+    pub fn take_result(
+        &mut self,
+        run: RunId,
+    ) -> RuntimeResult<Option<crate::runtime::FinishedResult>> {
+        Ok(self.shard_for_mut(run)?.control.result_watch.take(run))
+    }
+
     pub fn inspect_run_state(&self, run: RunId) -> RuntimeResult<&crate::shard::types::RunState> {
         self.shard_for_run(run)?
             .run_state_get(run)
