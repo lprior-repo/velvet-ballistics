@@ -1,0 +1,10 @@
+wf v=1 edition=1.6 name=index_off_by_one runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{item_index:int&>=0&<=3,items:[...{item_count:int&>=0&<=100}]&len<=4}
+#output:{item_count:int&>=0&<=100}
+graph main input=#input result=#output start=finish
+  requires cond=(in.item_index>=0)
+  ensures cond=(out.item_count>=0)
+node finish kind=succeed uses=[in.item_index,in.items] sets=[]
+  never cond=(in.item_index<0)
+  succeed out={item_count=len(in.items)>=in.item_index?in.items[in.item_index].item_count:0}

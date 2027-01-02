@@ -1,0 +1,10 @@
+wf v=1 edition=1.6 name=range_removed runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{base_count:int&>=0&<=1,exponent_count:int&>=0&<=64}
+#output:{power_count:int&>=0&<=1}
+graph main input=#input result=#output start=finish
+  requires cond=(in.exponent_count>=0)
+  ensures cond=(out.power_count>=0)
+node finish kind=succeed uses=[in.base_count,in.exponent_count] sets=[]
+  never cond=(in.exponent_count<0)
+  succeed out={power_count=pow(in.base_count,in.exponent_count)}
