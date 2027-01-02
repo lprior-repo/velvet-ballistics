@@ -209,13 +209,33 @@ pub fn float_text(value: f64) -> String {
     if value == 0.0 {
         return "0".to_owned();
     }
-    let fixed = value.to_string();
+    let mut shortest = value.to_string();
     let exponent = format!("{value:e}");
-    if exponent.len() < fixed.len() {
-        exponent
-    } else {
-        fixed
+    if exponent.len() < shortest.len() {
+        shortest = exponent.clone();
     }
+    if let Some(whole) = whole_mantissa(&exponent)
+        && whole.len() < shortest.len()
+    {
+        shortest = whole;
+    }
+    shortest
+}
+
+/// Move the decimal point behind all significant digits, adjusting the exponent.
+fn whole_mantissa(scientific: &str) -> Option<String> {
+    let (mantissa, exponent) = scientific.split_once('e')?;
+    let exponent = exponent.parse::<i32>().ok()?;
+    let (sign, unsigned) = mantissa
+        .strip_prefix('-')
+        .map_or(("", mantissa), |rest| ("-", rest));
+    let (whole, fraction) = unsigned
+        .split_once('.')
+        .map_or((unsigned, ""), |parts| parts);
+    let digits = whole.to_owned() + fraction;
+    let places = i32::try_from(fraction.len()).ok()?;
+    let adjusted = exponent.checked_sub(places)?;
+    Some(format!("{sign}{digits}e{adjusted}"))
 }
 
 /// Round a binary64 value to decimal places using an exact decimal midpoint rule.
@@ -466,6 +486,12 @@ mod tests {
         assert_eq!(round_to(1e300, 15), Ok(1e300));
         assert_eq!(float_text(1e300), "1e300");
         assert_eq!(float_text(5e-324), "5e-324");
+        assert_eq!(float_text(0.00123), "123e-5");
+        assert_eq!(float_text(1.5e10), "15e9");
+        assert_eq!(float_text(1000.0), "1e3");
+        assert_eq!(float_text(100.0), "100");
+        assert_eq!(float_text(0.1), "0.1");
+        assert_eq!(float_text(0.0), "0");
         assert!(float_text(1e300).len() <= 32);
         assert!(float_text(5e-324).len() <= 32);
         for text in ["0", "1", "0.01", "1.2345678901234567", "1e20", "5e-324"] {
