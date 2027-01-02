@@ -13,6 +13,7 @@ prepared on 2026-12-15. The storage contract is still pre-stable.
 ### Added
 
 - Compile YAML workflows to numeric IR with source maps, bounded expression stacks and checks for control flow, references, schema and taint. Try the [example workflows](examples/README.md).
+- Run a checked Velvet Flow file on the same runtime and journal with `run-flow`. It covers `pass`, `choice` and `succeed` nodes. See [Running a Flow](docs/flow-runtime.md).
 - Execute validated workflows in a synchronous, shard-owned interpreter with frame pools, slot budgets, native action dispatch and a bounded trace ring.
 - Persist journal events and snapshots in Fjall with integrity checks and recover interrupted runs. Use the CLI to validate, verify or compare workflows, or communicate over Unix domain sockets.
 - Set optional per-shard budgets through `Runtime::set_shard_aggregate_capacity`, `Shard::set_aggregate_capacity` or `ShardConfig::build_with_aggregate_capacity`. Inspect reservations with `Runtime::shard_status`.
@@ -42,6 +43,7 @@ prepared on 2026-12-15. The storage contract is still pre-stable.
 
 ### Fixed
 
+- `replay` reads runs with text, list or record inputs. `retry --from-start` keeps a run time limit that was shorter than the plan allows.
 - Upgrade Fjall to 3.1.13 to prevent a shutdown hang observed during the two-crash recovery campaign. Its worker pool can now close without blocking on a full channel.
 - Reject a stale journal batch if another writer committed any of its event keys after staging. Queue flushes now share the journal writer lock with direct appends. Existing records and their serialized format are unchanged.
 - Validate the full open-gate batch before publishing a recovered run. Preserve the journal cursor and suppress the successful submission trace on refused admission.

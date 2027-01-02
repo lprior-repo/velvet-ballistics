@@ -6,6 +6,8 @@ Sample `velvet-ballistics/v1` workflows demonstrating the strict YAML authoring 
 - `branching.yaml` — arithmetic/comparison expressions and conditional branching (`choose` with `branches` and `otherwise`)
 - `webhook_approval.yaml` — webhook-triggered human-in-the-loop approval (`webhook` trigger, `set`, `ask` with `$`-referenced prompt and timeout, `finish`)
 
+`flow/` holds workflows in the Velvet Flow language with their host contracts and inputs. See [Running a Flow](../docs/flow-runtime.md).
+
 ## Quickstart
 
 Build the CLI binary once from the repository root:

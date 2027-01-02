@@ -16,7 +16,7 @@ d=crates/vb_compile/examples/dense
 target/debug/velvet run "$d/count.vl" "$d/decisions.rows"
 ```
 
-See the [Velvet 1.5 specification](docs/velvet-language.md), [conformance kit](docs/velvet-1/README.md) and [review record](docs/velvet-1/REVIEW.md). The [general dense compiler](docs/velvet-1/general/README.md) checks all twelve Flow operations and the six-model plan profile offline. See the [combined plan](docs/velvet-1/general/examples/impact.vl). The velvet-proof command replays arithmetic certificates and retains the earlier family commands. The velvet command executes the three compact profiles. General Flow execution remains under development.
+See the [Velvet 1.5 specification](docs/velvet-language.md), [conformance kit](docs/velvet-1/README.md) and [review record](docs/velvet-1/REVIEW.md). The [general dense compiler](docs/velvet-1/general/README.md) checks all twelve Flow operations and the six-model plan profile offline. See the [combined plan](docs/velvet-1/general/examples/impact.vl). The velvet-proof command replays arithmetic certificates and retains the earlier family commands. The velvet command executes the three compact profiles. The [run-flow command](docs/flow-runtime.md) executes checked Flow files with `pass`, `choice` and `succeed` nodes on the workflow runtime.
 
 ## Existing YAML runtime
 
