@@ -133,12 +133,9 @@ pub(crate) fn call(name: &str, args: &[Value], types: &[Ty]) -> Option<Result<Va
     Some(result)
 }
 
-// The coordinator connects this to Ty::contains when the types lane is merged.
-fn belongs(_ty: &Ty, _value: &Value) -> EvalResult<bool> {
-    Err(EvalError::new(
-        "E_UNPROVED",
-        "type membership needs the types lane",
-    ))
+fn belongs(ty: &Ty, value: &Value) -> EvalResult<bool> {
+    ty.try_contains(value)
+        .map_err(|_| EvalError::new("E_UNPROVED", "type membership is not provable"))
 }
 
 fn kind(value: &Value) -> &'static str {
@@ -258,11 +255,19 @@ fn slice(values: &[Value], lo: i64, hi: i64) -> EvalResult<Value> {
     if hi <= lo {
         return Ok(Value::List(Vec::new()));
     }
+    let capacity = usize::try_from(hi)
+        .ok()
+        .and_then(|end| end.checked_sub(usize::try_from(lo).ok()?))
+        .ok_or_else(EvalError::overflow)?;
     let start = usize::try_from(lo).map_err(|_| EvalError::range())?;
     let end = usize::try_from(hi).map_err(|_| EvalError::range())?;
     values
         .get(start..end)
-        .map(|part| Value::List(part.to_vec()))
+        .map(|part| {
+            let mut result = Vec::with_capacity(capacity);
+            result.extend_from_slice(part);
+            Value::List(result)
+        })
         .ok_or_else(EvalError::index)
 }
 
@@ -631,12 +636,8 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs the types lane"]
     fn check_accepts_a_member_and_refuses_a_nonmember() {
-        let ty = Ty {
-            alts: Vec::new(),
-            default: None,
-        };
+        let ty = Ty::int(i64::MIN, i64::MAX);
         let args = [Value::Int(1)];
         assert_eq!(
             call("check", &args, std::slice::from_ref(&ty)),
@@ -651,12 +652,8 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs the types lane"]
     fn as_wraps_members_and_returns_none_for_nonmembers() {
-        let ty = Ty {
-            alts: Vec::new(),
-            default: None,
-        };
+        let ty = Ty::int(i64::MIN, i64::MAX);
         assert_eq!(
             call("as", &[Value::Int(1)], std::slice::from_ref(&ty)),
             Some(Ok(some(Value::Int(1))))
