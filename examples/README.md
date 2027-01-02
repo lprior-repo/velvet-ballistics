@@ -1,6 +1,6 @@
 # Examples
 
-Sample `velvet-ballistics/v1` workflows demonstrating the strict YAML authoring surface:
+Sample `velvet-ballistics/v1` workflows demonstrating the strict YAML authoring surface. YAML is what runs today. It is frozen, and the language for new workflows is [Flow](../docs/velvet-language.md), which does not run yet.
 
 - `minimal.yaml` — minimal runnable workflow (`manual` trigger, `set`, `finish`)
 - `branching.yaml` — arithmetic/comparison expressions and conditional branching (`choose` with `branches` and `otherwise`)

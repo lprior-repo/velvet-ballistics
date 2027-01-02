@@ -1,6 +1,8 @@
-# Velvet • agent workflow compiler (.vl)
+# Velvet qa1 gate design note
 
-Velvet accepts one agent format, .vl. The initial qa1 profile has a closed Boolean input schema and a fixed host contract. Existing YAML programs retain their separate compatibility path.
+This note covers the first compact program, the qa1 gate. It is a test profile of the `velvet` command and is not Flow. [The Flowlang Specification](velvet-language.md) defines the language for new workflows. [Legacy forms](velvet-1/legacy-forms.md#part-a--compact-programs) defines the compact programs. Where this note differs from it, that document wins.
+
+The qa1 profile has a closed Boolean input schema and a fixed host contract.
 
 ## Generation contract
 

@@ -2,7 +2,7 @@
 
 **Decision — keep execution disabled for the general language.** The Rust compiler can reject a workflow, derive static evidence and check a submitted derivation against trusted inputs. Its evidence is useful for review. It does not establish the safety of an executor.
 
-Read the [language specification](../velvet-language.md) alongside this record. In the repository, run `bash scripts/check-velvet-native.sh` from the root. The gate requires the Rust workspace toolchain, Bash, jq, ripgrep, Verus and Z3. The compiler and proof generator themselves use only Rust's standard library.
+Read [Legacy forms](legacy-forms.md) alongside this record. In the repository, run `bash scripts/check-velvet-native.sh` from the root. The gate requires the Rust workspace toolchain, Bash, jq, ripgrep, Verus and Z3. The compiler and proof generator themselves use only Rust's standard library.
 
 ## What passed
 

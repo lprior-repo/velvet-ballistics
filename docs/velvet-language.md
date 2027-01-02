@@ -1,2464 +1,3880 @@
-# The Velvet language specification
+# The Flowlang Specification
 
-**Edition 1.5** · Plans 1.5 · Dense Flow 1 · Flow 1.2 · Manifest `VL1.2`
+Language edition 2.0
 
-The offline Velvet 1.5 compiler and proof generator are written in safe Rust. Start with Part P for a combined plan or use the Dense Flow examples for a single workflow. Part D defines the broader proof system. The implementation table near the end lists the supported fragment.
+This document defines the language. [The Formal Foundation](flowlang-formal.md) is its second part. It gives the language a mathematical meaning and proves the guarantees, on paper and not by machine. [Flowlang status](flowlang-status.md) records what the tools in this repository implement.
 
-![A ribbon divides into four lanes as it crosses a bridge, then rejoins on the far side.](velvet-assets/bridge.png)
+## Contents
 
-A Velvet workflow starts with a value. It passes that value through a graph of named steps and ends with a result or a failure. A step can calculate a value, choose a path, wait, or ask a service to do something. The host decides which services the workflow may use and how much work it may do.
+- [Introduction](#introduction)<br>[Principles](#principles)
+- [Notation](#notation)
+- [Source code representation](#source-code-representation)<br>[Source limits](#source-limits)
+- [Lexical elements](#lexical-elements)<br>[Comments](#comments) · [Tokens](#tokens) · [Reserved words](#reserved-words) · [Layout](#layout)
+- [Program structure](#program-structure)<br>[Ordering and omission](#ordering-and-omission) · [Graphs](#graphs) · [Slots](#slots) · [Routes](#routes) · [Derived facts](#derived-facts) · [Names and units](#names-and-units) · [Functions](#functions) · [Modules](#modules) · [Assertions](#assertions) · [Triggers](#triggers)
+- [Canonical form](#canonical-form)
+- [Types](#types)<br>[Kinds and their values](#kinds-and-their-values) · [Custom types](#custom-types) · [Predeclared types](#predeclared-types) · [The value lattice](#the-value-lattice) · [Meet rules](#meet-rules) · [Records](#records) · [Text patterns](#text-patterns) · [Defaults](#defaults) · [Type declarations](#type-declarations) · [Host types and effective types](#host-types-and-effective-types) · [Explicit bounds](#explicit-bounds) · [Deciding inclusion](#deciding-inclusion) · [Joining control paths](#joining-control-paths) · [Logical size](#logical-size) · [Decoding JSON](#decoding-json) · [Encoding JSON](#encoding-json)
+- [Constants](#constants)
+- [Expressions](#expressions)<br>[Grammar of expressions](#grammar-of-expressions) · [Names in scope](#names-in-scope) · [Interpolation](#interpolation) · [Records, lists and tuples](#records-lists-and-tuples) · [Comprehensions](#comprehensions) · [Pipelines](#pipelines) · [Claims](#claims) · [Typing](#typing) · [Evaluation](#evaluation) · [Operators](#operators) · [Context values](#context-values) · [Cost](#cost)
+- [Matching](#matching)<br>[Patterns](#patterns) · [Clauses and guards](#clauses-and-guards) · [Coverage](#coverage)
+- [Built-in functions](#built-in-functions)<br>[General](#general) · [Numbers](#numbers) · [Lists](#lists) · [Folds](#folds) · [Functions that take a body](#functions-that-take-a-body) · [Dictionaries](#dictionaries) · [Text](#text) · [Encoding, hashing and JSON](#encoding-hashing-and-json) · [Time functions](#time-functions) · [Transformations](#transformations)
+- [States](#states)<br>[Common parts](#common-parts) · [States that move on](#states-that-move-on) · [Case](#case) · [Wait](#wait) · [Task](#task) · [HTTP](#http) · [Parallel](#parallel) · [Map](#map) · [Reduce](#reduce) · [Loop](#loop) · [Call](#call) · [Ask](#ask) · [Event](#event) · [Observe](#observe)
+- [Execution](#execution)<br>[Runs](#runs) · [Steps](#steps) · [Waiting](#waiting) · [Deadlines](#deadlines) · [Cancellation](#cancellation) · [Evaluation and commit](#evaluation-and-commit)
+- [Effects](#effects)<br>[Operation identity](#operation-identity) · [Intent and outcome](#intent-and-outcome) · [Repeating an effect](#repeating-an-effect) · [Unresolved effects](#unresolved-effects)
+- [Errors](#errors)<br>[Error names](#error-names) · [Hard faults](#hard-faults) · [Propagation](#propagation)
+- [Durability](#durability)<br>[History](#history) · [Late writes](#late-writes) · [Resume](#resume) · [Redrive](#redrive)
+- [The engine](#the-engine)<br>[Engine requirements](#engine-requirements) · [Simulation](#simulation)
+- [The host contract](#the-host-contract)<br>[Limits](#limits) · [Grants](#grants) · [Conditions on the program](#conditions-on-the-program) · [Public data](#public-data) · [Program identity](#program-identity)
+- [Verification](#verification)<br>[Admission](#admission) · [Verification conditions](#verification-conditions) · [Symbolic values](#symbolic-values) · [Facts about results](#facts-about-results) · [Merging facts](#merging-facts) · [Accumulators and carries](#accumulators-and-carries) · [Maps of any size](#maps-of-any-size) · [Budgets](#budgets) · [The logic](#the-logic) · [Certificates](#certificates) · [Determinism](#determinism) · [Theorems](#theorems) · [Evidence](#evidence) · [When the check runs](#when-the-check-runs) · [Diagnostics](#diagnostics)
+- [The compiler](#the-compiler)
+- [Strictness](#strictness)<br>[What the guarantee covers](#what-the-guarantee-covers) · [What the guarantee does not cover](#what-the-guarantee-does-not-cover)
+- [Conformance](#conformance)<br>[Checkers](#checkers) · [Runtimes](#runtimes) · [Hosts](#hosts) · [What an implementation chooses](#what-an-implementation-chooses)
+- [Compatibility](#compatibility)
+- [Appendix A: Step Functions parity](#appendix-a-step-functions-parity)
+- [Appendix B: JSONata parity](#appendix-b-jsonata-parity)
+- [Appendix C: Diagnostic codes](#appendix-c-diagnostic-codes)
+- [Appendix D: Worked programs](#appendix-d-worked-programs)
+- [Appendix E: Complete grammar](#appendix-e-complete-grammar)
+- [Appendix F: Canonical encoding](#appendix-f-canonical-encoding)
+- [Appendix G: CUE parity](#appendix-g-cue-parity)
+- [Appendix H: Tiger Style](#appendix-h-tiger-style)
+- [Appendix I: Ideas from Rattle, Blood and Lean](#appendix-i-ideas-from-rattle-blood-and-lean)
+- [Appendix J: Moving to Flow](#appendix-j-moving-to-flow)
+- [Appendix K: Instructions for an agent](#appendix-k-instructions-for-an-agent)
+- [Appendix L: Gleam parity](#appendix-l-gleam-parity)
 
-A `.vl` file contains the workflow. It cannot grant itself permission to run. Before the first step, the compiler checks the workflow against the host's input types, permissions and limits.
+## Introduction
 
-[Six models in one plan](#p1-one-workflow-across-six-models) · [A first example](#a-first-example) · [Dense syntax](#writing-a-dense-workflow) · [Proof generation](#proving-a-dense-workflow) · [Workflows](#part-b--workflows) · [Expressions](#b5-pure-expressions) · [Maps](#b7-map-parallel-and-join) · [Proofs](#part-d--symbolic-proofs) · [Manifest](#c1-portable-manifest-and-data) · [Compact programs](#part-a--compact-programs)
+Flowlang, or Flow for short, is a language for workflows. It replaces YAML as the source language of this engine. [Appendix J](#appendix-j-moving-to-flow) maps the old notations to this one. A program is one text file with the suffix `.vl`. It describes a graph of typed states that compute values, choose paths, wait, call services, fan out over collections and end in a result or a failure.
 
-**New in 1.5.** Use a plan for shared dependencies, explicit joins, finite streams, graph traversal, fixed points and supervision. [Part P](#p1-one-workflow-across-six-models) starts with a complete example. For a single workflow with control flow and effects, start here.
+Flow has five parts.
 
-## A first example
+- **States** control execution. They cover the work of every state in the [Amazon States Language](https://states-language.net/spec.html), waiting included, and each has an exact bound. [Appendix A](#appendix-a-step-functions-parity) maps every ASL construct and lists the few that Flow leaves out.
+- **[Flow expressions](#expressions)** compute on data. They are pure and total. Types form a lattice in the manner of [CUE](https://cuelang.org/docs/concept/the-logic-of-cue/), and comprehensions, interpolation and modules follow it too. Operators follow [CEL](https://github.com/cel-expr/cel-spec/blob/master/doc/langdef.md), and folds follow [Dhall](https://docs.dhall-lang.org/references/Built-in-types.html).
+- **[Matching](#matching)** is the only way to choose. Custom types, patterns and exhaustive `case` come from [Gleam](https://tour.gleam.run/), and Flow applies them to data, to the outcome of every operation and to every set of errors. There is no null, no exception and no catch-all over a closed type.
+- **[Verification](#verification)** decides whether a program may run. A checker generates proof obligations from the program and discharges them with a pinned build of Z3. A small separate kernel then checks each proof. A program with one undischarged obligation does not run.
+- **[The compiler](#the-compiler)** is the only way from a source file to something an engine will execute. The engineering rules of [Tiger Style](https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md) are compile errors here. [Appendix H](#appendix-h-tiger-style) traces each one.
 
-Suppose a review contains a list of scores. Discard any score that failed review or fell below the minimum. Add the rest. Return `"ship"` when the sum reaches 80 and `"hold"` otherwise.
+There is one language and one [runtime](#execution). A run that finishes in a millisecond and a run that waits a year for an answer follow the same rules.
+
+The author of a program is not trusted. The author may be a language model. A **host**, which is trusted, supplies a [host contract](#the-host-contract) that fixes what the program may receive, return, call and spend. Nothing written in a program can widen the contract.
+
+This is a complete program. It divides two numbers and returns zero when the divisor is not positive.
+
+```vl
+vl 2.0 divide within:2s bytes:4096 on:manual
+graph main(#request) -> #quotient
+  requires in.value>=0
+  ensures out<=in.value
+  // A divisor of zero or less has no quotient here.
+  guard: case in.divisor
+    ..0 -> end 0
+    1.. -> calculate
+  calculate -> end div_floor(in.value,by:in.divisor)
+    never in.divisor==0
+```
+
+The division is legal because the only way into `calculate` is the clause `1..`, which carries the fact `in.divisor>=1`. If the first pattern were `..-1`, the compiler would refuse the program twice over: with `E_CASE` and the missing pattern `0`, and, once `0` was sent to `calculate`, with `E_DIV_ZERO`. `E_ASSERT` would join it, because the `never` line would be false. The `requires`, `ensures` and `never` lines are [assertions](#assertions). The checker proves each of them, and a program without them does not compile. The types `#request` and `#quotient` come from the host, whose `#request` never has a negative `value`.
+
+### Principles
+
+Every rule in this document serves one of these.
+
+1. **One spelling.** For each thing that can be said there is one way to say it and one layout for it.
+2. **Write what was decided, derive what follows.** The author writes each bound, time limit, error, authority and claim. The compiler derives everything that those determine, such as which slots a state reads, and [shows it](#derived-facts). Nothing is silently assumed.
+3. **Every case, by name.** A choice covers what can happen, and the compiler knows what can happen.
+4. **Proved or refused.** There are no warnings, no suppressions and no second way in.
+
+## Notation
+
+The syntax is given in Extended Backus-Naur Form, in the notation that the [Go specification](https://go.dev/ref/spec#Notation) uses.
 
 ```text
-flow review(5s,65536,main)
-fn main(in:batch)->decision@score
-score[in.limit:(int&>=0&<=100),points:(int&>=0&<=10000)]: let points=in.rows|>filter(x.ok&&x.score>=in.limit)|>map(x.score)|>fold(0,a+x) -> decide
-decide[label:("hold"|"ship")]: case{v.points>=80=>let label="ship" -> finish,_=>let label="hold" -> finish}
-finish: return v.label
+Syntax      = { Production } .
+Production  = production_name "=" [ Expression ] "." .
+Expression  = Term { "|" Term } .
+Term        = Factor { Factor } .
+Factor      = production_name | token [ "…" token ] | Group | Option | Repetition .
+Group       = "(" Expression ")" .
+Option      = "[" Expression "]" .
+Repetition  = "{" Expression "}" .
 ```
 
-Read the pipeline from left to right. Each `|>` passes the previous result to the next operation. The host defines `batch` as a record containing a minimum score `limit` in 0..100 and up to 100 rows. Each row has a Boolean field `ok` and an integer `score` from 0 through 100. The result type `decision` allows just the two labels in the example.
+`|` separates alternatives, `()` groups, `[]` marks an optional part and `{}` marks a part repeated zero or more times. `a … b` is any one character from `a` through `b`.
 
-Try the workflow with a minimum of 30 and these four rows.
+Production names in lower case are **tokens**, and the productions of a token match characters with nothing between them. Production names in `CamelCase` match a sequence of tokens. Terminals stand between double quotes or back quotes. [Layout](#layout) says where a space stands between two tokens. Three tokens describe line structure: `nl` is the end of a line, `i1` the end of a line and two spaces, and `i2` the end of a line and four spaces.
 
-| Row | ok | score | What happens |
-| ---: | --- | ---: | --- |
-| 0 | true | 35 | Keep 35 |
-| 1 | false | 90 | Discard the row because it failed review |
-| 2 | true | 25 | Discard the row because 25 is below 30 |
-| 3 | true | 45 | Keep 45 |
+[Appendix E](#appendix-e-complete-grammar) collects every production. The word **must** states a requirement. A program that breaks one is refused with the named code. Every code is an error. Flow has no warnings.
 
-The filter keeps rows 0 and 3. The projection produces `[35,45]`. The fold starts at zero and adds 45, then 35. It works from right to left. The `case` expression compares the resulting `v.points` with 80. Equality counts, so the result is `"ship"`. With no rows, the fold returns its seed and the result is `"hold"`.
+## Source code representation
 
-```mermaid
-flowchart LR
-    A["4 reviews"] --> B["filter<br/>2 qualify"]
-    B --> C["map<br/>35, 45"]
-    C --> D["fold<br/>0 + 45 + 35"]
-    D --> E{"At least 80?"}
-    E -->|Yes| F["ship"]
-    E -->|No| G["hold"]
-    classDef keep fill:#143353,color:#fff,stroke:#143353
-    classDef choice fill:#ffdf99,color:#132a44,stroke:#bd7714
-    class F keep
-    class E choice
+Source text is Unicode encoded in UTF-8, with no byte order mark. Text is not normalized. Two strings are equal only when their scalar values are equal.
+
+```ebnf
+unicode_char = /* any Unicode scalar value except U+0000…U+001F and U+007F */ .
+lower        = "a" … "z" .
+upper        = "A" … "Z" .
+digit        = "0" … "9" .
+nonzero      = "1" … "9" .
+nl           = "\n" .
+i1           = "\n  " .
+i2           = "\n    " .
 ```
 
-### What the compiler knows
-
-The declaration `points:(int&>=0&<=10000)` makes a promise about **every** permitted input. The host admits at most 100 rows, each worth at most 100 points. Filtering cannot add a row. That gives the checker a way to prove the promise without trying every list.
-
-Change the upper bound to 9,999. A batch of 100 approved rows worth 100 points each breaks the promise, so the compiler must refuse it. Widening the annotation to 10,001 changes the approved bytes. Even if the wider promise is true, the old approval no longer applies.
-
-### The language features in this example
-
-| Write this in `.vl` | Meaning |
-| --- | --- |
-| `in.rows.filter(x,x.ok).map(x,x.score)` | Keep approved rows and extract their scores. The two collection operations use the [CEL expression model](https://github.com/cel-expr/cel-spec/blob/master/doc/langdef.md). |
-| `int&>=0&<=100` | Apply all three constraints to the same value. This follows [CUE's intersection rules](https://cuelang.org/docs/tour/basics/constraints/). |
-| `fold(xs,0,a+x)` | Give the accumulator an integer seed. Each step must return an integer. The right-fold rule follows [Dhall's list operations](https://docs.dhall-lang.org/references/Built-in-types.html). |
-
-Here `xs` stands for a list expression. Velvet parses each form itself. There is no language selector, external expression string or CUE installation. B4 and B5 describe these operations in the expanded graph. The dense syntax below explains how a pipeline becomes that graph.
-
-## How to read this specification
-
-Read **Writing a dense workflow** for the syntax of every operation. **Part B** defines the expanded form and meaning of those operations. B1–B3 describe files, graphs and bindings. B4–B5 cover values, constraints and expressions. B6–B8 explain control flow, concurrency and service calls. B9–B11 cover recovery, compiler checks and safety. B12 follows one job through a million-record Map.
-
-**Part D** explains why the checker can reason about a whole collection by considering one arbitrary element. It also specifies the evidence format. **Part C** defines the information tools exchange. **Part A** describes the three smaller file formats already accepted by the compact CLI. The appendices compare Velvet with the [Amazon States Language](https://states-language.net/spec.html) and the [Gleam language](https://tour.gleam.run/flow-control/case-expressions/).
-
-The dense source rules and the requirements in Parts A–D and P are normative for their respective profiles. Examples and comparisons illustrate the rules. An implementation must identify the profiles it supports and reject unsupported forms. The authored file extension is always `.vl`. Natural-language instructions, a model's verdict and an `unsafe_ack` flag confer no authority.
-
-## Writing a dense workflow
-
-Use one line per node. The name on the left gives other nodes a destination. The operation on the right says what this visit does. A graph starts with `fn`. Its argument and result name two schemas in the host contract. The name after `@` selects the first node.
-
-The compiler expands this notation into B2 Flow. It derives the input and output lists from expressions and bindings. Expansion preserves the order of guards, branches, retries and handlers. It never creates authority. The host pins the authored bytes separately, and the C1 source field contains the exact expanded bytes.
-
-### Quick reference
-
-Letters in these tables are placeholders. Replace `E` with a B2 expression, `G` with a graph name, `N` with a node label and `R` with a route. `D` is a positive integer followed by `s`. Bracketed capability and error lists are literal source syntax.
-
-| Declaration | Form |
-| --- | --- |
-| Workflow | `flow name(D,max_bytes,G)` |
-| Constant | `const name=E` |
-| Named graph | `fn G(in:input_type)->result_type@N` |
-| Node | `N: operation` |
-| Refined node | `N[in.field:(int&>0),slot:(bool)]: operation` |
-
-| Node kind | Operation |
-| --- | --- |
-| Pass | `let name=E -> N` or `pass R` |
-| Choice | `case{E=>R,E=>R,_=>R}` |
-| Wait | `wait(E) -> N` or `until(E) -> N` |
-| Succeed | `return E` |
-| Fail | `fail(code,cause)` |
-| Task | `task(mode,action,caps,D,hb,idem,token,args)` |
-| HTTP | `http(method,target,path,caps,secret,D,hb,idem,hdr,qry,body)` |
-| Parallel | `parallel(left=G(E),right=G(E))` |
-| Map | `map(mode,label,max_items,conc,tol_cnt,tol_pct,source,selector,batch,G,sink)` |
-| Loop | `loop(max,init,G,test,exhausted)` |
-| Observe | `observe(kind)` |
-| Report failure | `report(target,caps,D,value)` |
-
-Task, HTTP, Parallel, Map, Loop and Observe require an outcome suffix. Only Task and HTTP allow retry and rate rules before that suffix.
-
-| Clause | Form |
-| --- | --- |
-| Retry | ` retry(errors,max,D,bo,D,jit)` |
-| Rate wait | ` rate(errors,D,max_waits)` |
-| Success | ` ok R` |
-| Error | ` err(errors,class,N)` |
-
-### Declarations and bindings
-
-Use UTF-8 and LF after every line, including the last. Follow the spaces shown. The clause separator is one ASCII space. Quoted strings keep their own whitespace. No comments, indentation, blank lines or trailing whitespace. The file and every expanded line must fit B2. Dense lines also have the 16,384-byte ceiling including LF.
-
-Start with one workflow header. Declare zero or more constants in strictly increasing ASCII name order. Then declare one or more graphs, each with one or more nodes. A new `fn` begins the next graph. The header's last argument selects the root. Each `@` selects a local entry label. The name `in` is fixed. Input and output type names refer to host schemas. A graph is a named unit of ownership under B3. Recursion and arbitrary graph calls remain forbidden.
-
-Read a constant as `c.name` and an earlier slot as `v.name`. An input read contributes its complete path to `uses`. A read of `v.user.name` contributes `user`. All `let` targets contribute to `sets`. Both lists are sorted and deduplicated. The expander examines actual expression references, including lazy arms. A string containing `"in.secret"` contributes no read.
-
-Supply only the refinements needed at this node. Each path can appear once and must name an actual read or write. Annotations accept the B2 integer, string byte-length, Boolean and label-union constraints, including `str&len>0` and `"hold"|"ship"`. Enclose each constraint in parentheses. The expander never invents a grant or infers a proof from a refinement.
-
-### Routes and control flow
-
-A route is `-> N`, `let first=E,second=E -> N`, `return E` or `fail(code,cause)`. List one or more fresh bindings in ASCII order. All read the same entry snapshot. `pass` takes any route. A stand-alone `let` abbreviates `pass let`. A stand-alone `return` or `fail` creates its own terminal node.
-
-`case` requires one or more ordered Boolean arms and one final `_` fallback. Use `=>` followed immediately by the route. For a direct jump, write `case{in.ok=>-> accept,_=>-> reject}`. The first true guard wins. B3 governs the bindings on each outgoing edge. Relative waits take integer seconds. Absolute waits take an Instant.
-
-### Actions and outcomes
-
-Use a nonempty ordered sequence of handlers after exactly one `ok` route. The final handler must catch `[*]`. Other error lists use explicit codes or ascending status ranges, for example `[502..504,Socket]`. Handlers transfer only to local `fail` or `report` nodes. Use `res` on success and `err.code` or `err.cause` at an error destination.
-
-```text
-send: task(token,check,[compute],10s,3s,logical,ctx.task.token,{value=in}) retry([Timeout],1,1s,1,1s,none) ok return res err([*],worker,stop)
-stop: fail(err.code,err.cause)
-```
-
-Modes are `req`, `sync` and `token`. Only `token` uses `ctx.task.token`. Supply `none` otherwise. A heartbeat is `none` or a duration shorter than the timeout. Idempotency is `none` or `logical` under B8. Use sorted capability IDs such as `[read,write]`. An empty list is `[]`. HTTP methods are `GET`, `HEAD`, `OPTIONS`, `PUT`, `POST`, `PATCH` and `DELETE`. Target and credential are manifest aliases. Use `none` for an absent credential. Path, headers, query and body are expressions.
-
-Write zero or more retry clauses and then at most one rate clause. Retry durations are the initial interval and cap. The integer factor is `bo`. Jitter is `none` or `full`. Omission emits `retry none`. The rate rule uses a wait duration and maximum wait count. All B8 and C4 restrictions still apply.
-
-Use `observe(time)`, `observe(uuid)` or `observe(random)` for a permitted recorded fact. A report sends its value once and preserves the original ordinary failure.
-
-### Child graphs
-
-`parallel` takes two or more `label=graph(argument)` branches in declaration order. A loop takes a positive maximum, initial expression, body graph, post-test over `carry` and either `fail` or `return` for exhaustion. B6 requires explicit permission for exhaustion by return.
-
-A Map uses `lane` or `child_run`. Supply all six control fields before the data stages. The selector expression sees `item` and `index`. The processor receives the selected value or batch as `in`.
-
-| Position | Alternatives |
-| --- | --- |
-| Source | `items(E)` or `source(name,caps,D,args)` |
-| Batch | `none` or `batch(max_items,max_bytes,input)` |
-| Sink | `collect` or `sink(name,caps,D)` |
-
-```text
-export: map(child_run,jobs,500,16,2,10,source(records,[read],5s,{}),item,batch(10,4096,unit),child,sink(ledger,[write],20s)) ok return res err([*],export,stop)
-```
-
-The child Map takes up to 500 original items, runs at most 16 processors concurrently and batches at most ten items per unit. A failed full batch would exceed the count tolerance of two even if the percentage limit allowed it. B7 defines ordering and publication.
-
-### Expressions and pipes
-
-All B2 expression forms retain their spelling. A pipe takes the whole preceding conditional expression as its first argument. Pipes associate left. Use parentheses when a pipeline is itself an operand or one arm of a ternary. Inside argument lists, lists, records and parentheses a new expression can contain its own pipeline. Each chain admits at most ten stages. B2 still limits the expanded expression.
-
-| Stage after `xs` | Expansion for a simple receiver |
-| --- | --- |
-| `\|>filter(p)` | `xs.filter(x,p)` |
-| `\|>map(f)` | `xs.map(x,f)` |
-| `\|>all(p)` | `xs.all(x,p)` |
-| `\|>exists(p)` | `xs.exists(x,p)` |
-| `\|>exists_one(p)` | `xs.exists_one(x,p)` |
-| `\|>size()` | `len(xs)` |
-| `\|>fold(seed,body)` | `fold(xs,seed,body)` |
-
-The receiver stages bind `x`. A fold binds `x` and `a` as in B5. Unary and conditional heads keep their grouping. For example, `in.flag?in.left:in.right|>map(x.score)` maps the selected list. A `|>` inside a string is literal text.
-
-## Proving a dense workflow
-
-The offline compiler takes two files. One is a workflow. The other is a contract supplied by the host. The contract fixes which source the host reviewed, which values may enter, which effects are permitted and the maximum cost the host will accept. Never let the author of an untrusted workflow choose both files.
-
-Run the following commands from the repository root with the workspace Rust toolchain.
-
-```sh
-d=docs/velvet-1/general
-f="$d/examples/census.vl"
-m="$d/contracts/census.json"
-tmp=$(mktemp -d)
-cargo run --locked -q -p velvet-compiler -- expand "$f"
-cargo run --locked -q -p velvet-compiler -- explain "$f" "$m"
-cargo run --locked -q -p velvet-compiler -- prove "$f" "$m" > "$tmp/census.proof"
-cargo run --locked -q -p velvet-compiler -- verify "$f" "$m" "$tmp/census.proof"
-```
-
-Use the exit status. A partial output file has no standing. Verification rebuilds the evidence from the two trusted inputs and compares the exact canonical bytes. A missing judgment, changed limit or trailing byte fails. The only success message is `verified static evidence only`.
-
-### From a guard to a safe division
-
-```text
-flow divide(2s,4096,main)
-fn main(in:request)->quotient@guard
-guard: case{in.divisor<=0=>return 0,_=>-> calculate}
-calculate: return in.value/in.divisor
-```
-
-Suppose the host permits a divisor from −10 through 10 and a value from 0 through 100. Only the fallback reaches `calculate`. There the divisor lies in 1..10 and the quotient in 0..100. Change `<=0` to `<0` and zero now reaches the division. Even with the revised source pinned, the checker rejects that program.
-
-The checker visits nodes in dependency order. A guard on an integer path and a literal can narrow that path on either edge. Earlier false guards remain in force. At a join it keeps the smallest interval containing both incoming ranges. An unsupported test keeps the wider type. Every arm is checked. Divergent routes must agree on the types of their shared writes even when they never meet again.
-
-### What multiplies in a nested Map?
-
-```text
-flow census(60s,1048576,root)
-fn root(in:groups)->totals@fan
-fan: map(lane,groups,100,10,0,0,items(in),item,none,inner,collect) ok return res err([*],group,stop)
-stop: fail(err.code,err.cause)
-fn inner(in:row)->counts@cells
-cells: map(lane,cells,200,5,0,0,items(in),item,none,count,collect) ok return res err([*],cell,stop)
-stop: fail(err.code,err.cause)
-fn count(in:seed)->value@progress
-progress: loop(12,in,tick,carry>=12,return) ok return res err([*],limit,stop)
-stop: fail(err.code,err.cause)
-fn tick(in:value)->value@inc
-inc: return in+1
-```
-
-The input holds up to 100 rows of up to 200 zeros. Each counter starts at zero, increments once per round and stops at twelve. The declared result permits 0..12 per cell. This is deliberately a weaker claim than saying every result equals twelve.
-
-```mermaid
-flowchart LR
-    A["100 rows"] --> B["200 cells per row"]
-    B --> C["12 rounds per cell"]
-    C --> D["240,000 body calls"]
-    A -.-> E["10 active rows"]
-    B -.-> F["5 active cells per row"]
-    E --> G["50 workers"]
-    F --> G
-    classDef total fill:#143353,color:#fff,stroke:#143353
-    class D,G total
-```
-
-| Quantity | How to derive the ceiling | Result |
-| --- | --- | ---: |
-| Processor invocations | 100 outer units plus 100 × 200 inner units | 20,100 |
-| Loop rounds | 100 × 200 × 12 | 240,000 |
-| Active worker lanes | 10 × 5 with parked parents | 50 |
-| Reorder positions | 10 outer positions plus 10 × 5 inner positions | 60 |
-
-The checker analyzes one body with a symbolic iteration index. Before round `k`, the counter equals `k` and `0 ≤ k < 12`. Substituting the only body result gives `k+1`. The next rank is `12−(k+1)`, which is nonnegative and one smaller than `12−k`. No graph copies are created for the other 19,999 cells. Lower the worker ceiling to 49 and the checker refuses the workflow even though the arithmetic still fits.
-
-### What goes into the contract?
-
-The development profile is called `vl-proof-1`. It accepts one UTF-8 JSON object with exactly the following keys. Duplicate keys, fractional numbers and unknown fields fail. See the paired files in `general/examples` and `general/contracts` for complete contracts.
-
-| Key | Meaning |
-| --- | --- |
-| `profile`, `approved` | Profile identifier and exact authored text including its final LF |
-| `root`, `post`, `types` | Names of the root input and result types and a dictionary of closed type definitions |
-| `grants` | One entry per authorized `graph.node.role` for task, http, reader, writer or report |
-| `observe`, `returns`, `errors` | A site-to-observation dictionary, sorted sites permitting loop exhaustion by return, sorted additional ordinary error codes |
-| `limits` | Nonnegative integer limits. All fields are required. |
-
-Scalar types are `"unit"`, `"null"`, `"bool"` and `"float"`. Use `["bool_is",false]` to fix a Boolean. Use `["int",lo,hi]` for signed integers. Replace `int` with `instant`, `text` or `bytes` for seconds or byte lengths. A finite string domain is `["labels",["hold","ship"]]`. Use `["list",lo,hi,T]`, `["option",T]`, `["result",T,E]`, `["tuple",T,U]`, `["record",{"x":T}]` or `["variant",{"tag":T}]` for nested shapes. Here T, U and E stand for inline shapes. Bounds are inclusive.
-
-A grant specifies `name`, `contract`, `caps`, `arg`, `result`, `timeout`, `public`, `mutates`, `dedup` and `fence`. The argument and result refer to named schemas. A task also specifies `mode`. HTTP adds `method`, `secret`, `origin` and a `headers` alias dictionary. A reader supplies a bounded list. A writer receives an ordered stream described by a list type. Each staged unit must fit the workflow byte limit. A collected list must fit as a whole. The compiler checks the declarations. The host must establish the actual behavior of services and adapters.
-
-The limits are `seconds`, `max_bytes`, `max_loop`, `recoveries`, `lookups_per_intent`, `heartbeats_per_attempt`, `node_visits`, `loop_iterations`, `processors`, `sends`, `worker_lanes`, `handles`, `scheduling_units` and `fuel`. The first six constrain the workflow and external protocol. The next seven cap the computed counts. Fuel limits evidence generation, including cumulative search work. It is a development meter separate from C2.
-
-### How an arithmetic witness is found
-
-For each implication, the compiler appends the strict negation of the goal and eliminates variables with opposite coefficient signs. It keeps the nonnegative multipliers used to form every row. When all variables cancel, a nonpositive constant containing a positive contribution from the strict row gives a contradiction. The contribution from the goal becomes the scale. The other contributions become the premise weights. For example, proving `x ≥ 0` from `3x ≥ 0` takes scale 3 and weight 1.
-
-The Rust generator eliminates variables with checked 128-bit integer arithmetic and carries the weights that justify each row. It reconstructs an integer assignment to the premises to rule out vacuous proofs. It then checks the D2 residual using the encoded weights and scale. Overflow, an exhausted budget or failure to construct a witness stops compilation. A feasible system can be refused when the chosen partial assignment has no integer extension. The audit gate also asks Z3 for a model of each context and checks that adding the negated goal makes it unsatisfiable. An unknown answer or timeout fails the gate.
-
-For a separate arithmetic check, generate the goal file locally from the pinned inputs. Accepting both files from a prover would let it choose the theorem.
-
-```sh
-cargo run --locked -q -p velvet-compiler -- goals "$f" "$m" > "$tmp/goals.bin"
-cargo run --locked -q -p velvet-compiler -- affine "$f" "$m" > "$tmp/proof.w"
-cargo run --locked -p vb_compile --bin velvet-proof -- affine "$tmp/proof.w" "$tmp/goals.bin"
-```
-
-The `VGO1` file begins with those four ASCII bytes and a big-endian u32 count. Each entry has a u16 column count and u16 premise count, followed by the goal and then the strictly sorted premises. Every coefficient is a big-endian signed i64. The Rust reader checks the paired D7 wire proof, including scales, ordering and exact exhaustion of both streams. The current profile derives its invariants internally and requires the wire invariant table to be empty.
-
-### Where verification stops
-
-The offline generator handles unfamiliar graph names, topology and combinations of all twelve operations. It implements a conservative fragment of Parts B–D. It can reject safe programs when a join loses a correlation, a recurrence needs a stronger invariant, a glob has a dynamic pattern, a variant lacks an expected type or floating-point arithmetic needs a range proof. General user-supplied invariant tables are unsupported.
-
-This profile assumes public payloads and trusted host contracts. The independent Rust reader checks arithmetic against regenerated goals. If the generator omits a necessary judgment, replay alone cannot detect the omission. The evidence is separate from C1 admission and cannot authorize execution.
-
-# Part P · Plans
-
-## P1. One workflow across six models
-
-Suppose each vertex in a dependency graph carries four flags. A flag propagates from a dependency to anything that relies on it. We need two facts. How many vertices can we reach from vertex zero? How many vertices in the whole graph eventually carry a flag?
-
-The two questions can be answered independently. Only the decision needs both answers.
-
-```text
-flow impact(30s,1048576,main)
-fn main(in:graph)->decision@plan
-let edges=stream(in,4)|>map(x.edges)|>collect()
-let seen=edges|>traverse(frontier,0,3,4,8,2)
-let flags=fixpoint(in,union,4,17,2)
-let marked=flags|>supervise(2,2,2,1,one_for_one,x!=0)
-let count=stream(marked,4)|>filter(x)|>reduce(count)
-let facts=barrier(count,seen)
-let result=run(facts,review)
-return result
-```
-
-```mermaid
-flowchart LR
-    A["4 vertices"] --> B["Project edges"]
-    B --> C["Walk from 0"]
-    A --> D["Propagate flags"]
-    D --> E["Mark nonzero flags"]
-    E --> F["Count marks"]
-    C --> G["Join facts"]
-    F --> G
-    G --> H["Review"]
-    classDef final fill:#143353,color:#fff,stroke:#143353
-    classDef test fill:#ffdf99,color:#132a44,stroke:#bd7714
-    class G test
-    class H final
-```
-
-The input is a list of four records. Each has up to two outgoing edges and a mask in 0..15. The child named `review` returns `in.count>=len(in.seen)`. This compares counts. It does not prove that every reachable vertex is marked.
-
-Try edges `[[1],[0],[],[]]` and seeds `[0,1,0,0]`. The walk discovers vertices 0 and 1 once each. The first propagation round changes vertex 0. The next round confirms stability. The supervisor produces two true values followed by two false ones. The child receives `{count=2,seen=[0,1]}` and returns true. This is a worked trace of the rules. The compiler checks bounds without running that trace.
-
-| Model | Where it appears | Obligation |
-| --- | --- | --- |
-| DAG | Shared input and the `facts` barrier | Dependencies point forward and each binding has one producer |
-| Flow | `run(facts,review)` | Prove the child with its pinned contract and fit the argument |
-| Dataflow | Project edges and count marks | Bound positions, lengths and reductions |
-| Traversal | `traverse` | Discover each vertex at most once and bound edge scans |
-| Lattice | `fixpoint` | Bound productive rounds and allow one equality check |
-| Hierarchy | `supervise` | Count nested restarts and bound simultaneous workers |
-
-The compiler expands the eight bindings into eleven operations. With the supplied contract it reserves 708 abstract work units, 14 lane reservations, 6,181 logical bytes and zero external sends. These figures sum the reservations for all stages, even sequential ones. They are conservative ceilings under the plan accounting rules.
-
-## P2. Syntax and identity
-
-A plan has one root function. Its entry marker is `@plan`. A host selecting the plan profile must provide a separate `vl-plan-1.5` contract. A Flow file continues to use `vl-proof-1`. A failed check never switches profiles.
-
-```text
-plan     ::= "flow " id "(" seconds "s," bytes "," id ")" LF
-             "fn " id "(in:" id ")->" id "@plan" LF
-             binding+ "return " id LF
-binding  ::= "let " id "=" pipeline LF
-pipeline ::= (call | id "|>" call) ("|>" call)*
-call     ::= id "(" arguments? ")"
-```
-
-An operation determines its exact argument grammar. A reference is a bare binding name or `in`. Other positions take a B5 expression, a closed keyword, an alias or a canonical unsigned decimal. A pipe inserts the previous value as the first argument of the following operation. Split only at the outermost delimiter and never inside quoted strings. The shorter form `x|>calc(x+1)` uses the first x as a reference. Inside the expression x always denotes the operand.
-
-Use the B2 identifier, UTF-8, string and line-ending rules. Omit all optional whitespace. Keep spaces inside quoted strings. Limit source to 1 MiB, a line including LF to 16,384 bytes, delimiter nesting to 32, each split list to 128 parts and the expanded plan to 1,024 operations. A numeric pipeline suffix such as `stage.0` belongs to the compiler. It may appear in evidence and host grants. Authored references cannot name it.
-
-Each binding is immutable. Declare dependencies before their consumers. The name after `return` must be defined and every operation must contribute to it. Cycles, unused operations, duplicate names, unknown operations and missing or spare grants fail. The plan has no dynamic code construction or arbitrary recursion. Map sizes, traversed inputs and convergence times may vary within their proved ceilings.
-
-## P3. Fan-out and fan-in
-
-```text
-flow diamond(30s,1048576,main)
-fn main(in:arg)->out@plan
-let seed=calc(in,x+1)
-let left=calc(seed,x*2)
-let right=calc(seed,x*3)
-let pair=barrier(left,right)
-let total=calc(pair,x.left+x.right)
-return total
-```
-
-The value of `seed` is computed once per plan invocation. Both consumers read that same immutable value. Each is eligible as soon as its operands are committed. Textual order breaks ties in diagnostic numbering. It creates no extra dependency. A consumer never replays its producer to obtain a second copy.
-
-`calc(value,expr)` checks the pure expression with the value bound to `x`. A barrier takes 2..64 distinct named references and builds a closed record with those field names. It waits for every named result. It can combine values of different types. The ordinary B3 choice merge follows only the selected predecessor. A barrier unconditionally requires all of them.
-
-The compiler assigns input rank zero and every producer one plus the greatest rank among its operands. For each edge from u to v the witness establishes `rank(v)−rank(u) ≥ 1`. A reverse scan from the return value checks coverage. A shared dependency appears once in the cost sum. A repeated operator such as a supervisor accounts for all internal invocations in its own charge.
-
-## P4. Flow calls and selection
-
-```text
-flow diamond(30s,1048576,main)
-fn main(in:arg)->out@plan
-let a=run(in,judge_a)
-let b=run(in,judge_b)
-let c=run(in,judge_c)
-let result=quorum(2,a,b,c)
-return result
-```
-
-The three aliases in this test refer to separately approved calls of a simple identity function. This example demonstrates quorum mechanics. It makes no claim that the three voters are independent or that their answers agree.
-
-A `run(value,alias)` imports one dense Flow workflow. The grant has exactly `alias`, `flow` and `domains`. The flow field contains the complete approved child contract. Domains maps every child effect site to a trusted isolation domain. Rebuild the child proof, check the actual argument against the child input type and import every arithmetic obligation. At most 64 children can appear. A child must be a Flow workflow and cannot import a plan. Its timeout must fit the parent ceiling. At invocation the remaining parent deadline also applies.
-
-Return `Result(T,PublicError)` for the child's success or ordinary failure. Hard stops propagate to the plan. Two distinct sites may share an effect domain only when both are read-only. The compiler checks sites even inside one child. It conservatively refuses an imported child containing both a concurrent Map and a mutation. An adapter must substantiate every isolation claim. Aliases alone cannot prove disjointness.
-
-Selection operators take 2..64 distinct direct invocation results with compatible types. Each invocation contributes at most one final ordinary outcome. Retries do not cast extra votes. The host must preserve the authoritative order of completions for replay. Break simultaneous completions by argument order before recording them.
-
-| Form | Selection and returned value |
-| --- | --- |
-| `settle(a,b)` | Return every Result in argument order. |
-| `all(a,b)` | Return Ok of all values in argument order on universal success. Otherwise return the earliest failing argument in argument order. |
-| `first(a,b)` | Select the first recorded completion, including an ordinary failure. |
-| `any(a,b)` | Select the first recorded success. If none succeeds, use the first argument's failure. |
-| `priority(a,b)` | Select the leftmost success by argument order. If none succeeds, use the first argument's failure. |
-| `quorum(k,a,b,c)` | Require 1 ≤ k ≤ n. Select the first k successes in recorded order. On failure use the first failing argument in argument order. |
-
-A decision can be known before an invocation finishes. Reserve **every** invocation until it settles. The parent publishes the selection only after draining all branches. Later ordinary completions cannot replace a selected result. A hard stop still takes precedence. No fire-and-forget effect is permitted.
-
-Write s for successes, f for ordinary failures and p for pending calls. Each completion moves one unit out of p, preserving `s+f+p=n`. At quorum, `p≤n−k`. When `f≥n−k+1`, even all remaining successes leave `s+p≤k−1`. These arithmetic facts bound selection and settlement. A service that never responds still needs the deadline and recovery rules in Parts B and C.
-
-## P5. Dataflow
-
-A stream is a finite sequence with source ordinals. The window controls the number of unresolved positions. It does not limit the total number of records. In this example 100 receipts can pass through a window of eight.
-
-```text
-flow receipts(60s,1048576,main)
-fn main(in:arg)->out@plan
-let result=stream(in,100)|>window(8)|>partition(x.tenant,4)|>filter(x.ok,4)|>map(x.price,4)|>reduce(sum)
-return result
-```
-
-The input is a list of zero through 100 records. Each has a Boolean `ok`, an integer `tenant` and an integer `price`. Both integers range from zero through 100. The greatest possible total is 10,000, even if all records belong to one tenant.
-
-| Form | Rule |
-| --- | --- |
-| `stream(xs,n)` | Require a list with proved length at most positive n. Give it one credit and one shard. |
-| `window(s,w)` | Start an ordered stage with w credits. Later stages inherit the width unless changed. A width of zero is invalid. |
-| `partition(s,key,k)` | Route each record to its nonnegative integer key modulo k. The key sees only `x`. Shard count is 1..10,000. The credit pool is shared. |
-| `map(s,e,p)` | Produce one result per item. The pure B5 expression sees only `x`. |
-| `filter(s,e,p)` | Require a Boolean predicate. Mark rejected ordinals complete, then compact the surviving sequence in order. |
-| `zip(l,r)` | Require the same exact static length on both inputs. Make one `{left=...,right=...}` record per pair. |
-| `merge(l,r)` | Alternate left then right and append the longer tail. Join compatible element types and add the length bounds. |
-| `reduce(s,op)` | Drain in order using one of the closed reductions below. |
-| `collect(s)` | Finish with a plain list in retirement order. |
-
-At a plan boundary, a stream value is a bounded immutable list. A direct return or a consumer outside Dataflow receives that list in retirement order. Applying `stream` again starts a fresh sequence with one credit and one shard. A named result may feed multiple consumers. Each consumer has its own reservations, charged independently.
-
-Map and filter take an optional worker count p, default one. Require 1 ≤ p ≤ min(w, 10,000). A shard receives the full input in the worst case. A partition tag survives map, filter and window until repartition or collection. Zip and merge start fresh with one shard and the smaller input window. All outputs are bounded values. A consumer can retain a complete immutable input, so neither zip nor merge relies on the producer making progress on a second output while holding credits on its first.
-
-Integer `sum` uses the checked right fold with seed zero. Integer `min` and `max` require a guaranteed nonempty input. Boolean `all` and `any` return true and false respectively on an empty input. `count` works for every element type. No operator uses worker completion order to choose an answer.
-
-### Backpressure proof
-
-Let q be the number of reserved positions, including finished results awaiting their turn. Start at zero. Reserve the next ordinal only when q < w. Completing work transfers a position from pending to ready. Retire only the oldest ready position, including a rejection marker for a filtered item. At q = w the producer must stop. A completion consumes no additional credit.
-
-The generator checks both bounds after each reserve and retire, bounds pending and ready counts by the window, and supplies a decreasing rank for the finite stage work. Filter cannot increase cardinality. Neither skew nor late completions increase the number of reserved positions. A worker that never finishes can still prevent progress.
-
-The compiler charges one stage visit plus one per input, summing both inputs for binary stages. Work here counts orchestration visits. It excludes instruction costs inside a pure expression. Each stage reserves payload slots with 24 logical bytes of metadata per position and 16 per shard. Additional charges cover routing tags, operands and reduction storage. Each list must fit the normal value ceiling even if a future scheduler can fuse adjacent stages. These checks establish logical bounds under the stated protocol. They do not establish physical allocation, service fairness or a completion deadline.
-
-## P6. Traversal
-
-The workflow dependency graph must be acyclic. Its input may describe a cyclic graph. A visited bit belongs to a vertex ID, so two paths reaching the same vertex cannot start a second visit.
-
-```text
-flow graph(60s,1048576,main)
-fn main(in:arg)->out@plan
-let visit=in|>traverse(frontier,0,3,4,8,2)
-return visit
-```
-
-In this example the host supplies four adjacency lists. Each contains at most two destination IDs from 0 through 3. The walk starts at 0, follows up to three edges in depth, allows four vertices and eight edges, and reserves two workers. With `[[1,2],[3],[3],[0]]` it returns `[0,1,2,3]`. The second path to 3 and the edge back to 0 add no visits.
-
-Write `traverse(rows,mode,root,depth,nodes,edges,width)`. The outer list must have an exact positive length N. Row i lists its outgoing edges in order. Each destination must be statically within 0..N−1. Parallel edges count individually. If each row can hold D edges, require nodes ≥ N and edges ≥ N×D. The root and depth lie in 0..N−1. The root has depth zero. Include vertices at the limit but do not expand them. Mark at discovery, including the root. Return IDs in visit order unless a mode says otherwise.
-
-| Mode | Order and result |
-| --- | --- |
-| `bfs` | FIFO by discovery. Process each row left to right. |
-| `dfs` | Preorder. Descend on the first unseen neighbor and resume the parent after that child finishes. Depth follows the discovery tree. A shallow revisit does not reopen a vertex. |
-| `postorder` | The same DFS with output on retirement. |
-| `worklist` | A stack of pending vertices. Mark and push all unseen neighbors from left to right before taking the next vertex. |
-| `frontier` | Breadth-first waves. Read at most width rows concurrently. Commit candidates by parent discovery order and then edge position, suppressing duplicates at commit. |
-| `partition` | The same wave order split into width lists by ID modulo width. Keep empty lists and preserve order within each list. |
-| `topo` | Visit all vertices with Kahn's algorithm. Require root 0 and depth N−1 as canonical placeholders. Seed a FIFO in ascending ID order with zero-indegree vertices. Enqueue on the transition to zero while scanning outgoing edges. Return `Ok(order)` or `Error(blocked)` with all unretired IDs in ascending order. Blocked vertices can include descendants of a cycle. |
-
-Only frontier and partition admit width above 1, up to N. Every vertex is admitted at most once. Charge the full row at admission, even if a depth cutoff skips it. After k admissions the scan charge is at most kD per pass. A topological sort also needs an initial indegree pass. The compiler proves scan, pending, stack, depth-by-discovery and partition capacity bounds using the admission rules and affine inequalities. The charge of `1 + 8N + 4ND` counts control and edge events conservatively. Scratch space reserves `64N + 16×width×(1+D)` logical bytes, separate from the result. The checker assumes commit ordering and mark-once behavior. No scheduler executes in this pass.
-
-## P7. Finite lattices
-
-```text
-flow graph(60s,1048576,main)
-fn main(in:arg)->out@plan
-let visit=fixpoint(in,union,4,17,2)
-return visit
-```
-
-Use `fixpoint(rows,join,height,rounds,width)`. Each input row is a closed record with `edges` as above and an integer `seed`. Begin with the seed vector. During each round every vertex joins its current value with its outgoing neighbors' values from the **previous** vector. Reserve one through N workers. Publish all components together. Stop on equality and return the vector in ID order. A cycle is legal.
-
-The permitted joins are `max` on the chain 0..H, `min` on its reverse, `union` on H-bit sets and `intersect` on reverse-inclusion H-bit sets. Bitsets use nonnegative integer masks with 1 ≤ H ≤ 63. All four updates are monotone, inflationary in their specified order and closed on their domains. The starting vector is a lower bound in that order. Induction against any fixed point above the seeds shows that the stable vector is the least such point.
-
-For max, a component's rank is its value. For min it is H minus its value. For union count set bits. For intersection count unset bits among the H positions. Their sum is at most NH. Each productive round increases that sum by at least one. The checker requires **NH + 1** rounds to allow the final equality check, even for initially stable inputs. It verifies base, strict increase, rank safety and the last check symbolically. The example reserves 17 rounds for four vertices carrying four bits each. Sixteen fails. Rust checks the join laws described in P9. The correspondence between these laws and the implementation remains a trust assumption. User-supplied transfer functions are excluded. The abstract charge is `1 + (1+4N+2ND)×(NH+1)` and scratch reserves `32N + 16×width` logical bytes.
-
-## P8. Hierarchy
-
-A hierarchy groups consecutive input positions under a bounded tree of parents. Every node has one owner. A parent owns up to `fan` children. The last group may be short. The shape is fixed before any child starts.
-
-```text
-flow maintenance(60s,1048576,main)
-fn main(in:arg)->out@plan
-let stage=in|>levels(2,3,2,40)|>supervise(2,6,4,1,one_for_one,x)
-return stage
-```
-
-The sample admits nine runs of at most four records each. Two ternary passes can combine all nine. The second stage places up to 36 retained records under a two-level tree with six children per parent. It gives each child one restart. It returns the same records in the same order.
-
-### Shape and ownership
-
-Both operators take a list, depth 1..32, fan 2..1024 and width 1..10,000. Width caps concurrent leaf workers or merge jobs across the stage. Parked parents do not hold a worker permit. With input ceiling N, set n₀ = N and nᵢ₊₁ = ceil(nᵢ / fan). The last ceiling must be at most one. The compiler checks each ceiling by integer division and proves capacity and contraction inequalities. Empty input gives empty output. Depth decreases each time a child is entered. A unary group still consumes one level.
-
-### Compaction
-
-`levels(runs,depth,fan,width,horizon)` takes a bounded list of bounded lists. A row has exactly four fields, `key` of type Int, `version` a nonnegative Int, `tombstone` a Boolean and `value` of any closed payload type. The horizon is a literal from 0 through 4,294,967,295.
-
-Freeze the input. Assign ordinals in run order and then row order. Sort private copies by ascending key, descending version and ascending original ordinal. Every pass merges sibling groups in that order. For each key retain every row newer than the horizon and the first row at or below it. Keep tombstones under the same rule. Flatten the final run.
-
-For any snapshot s ≥ horizon, a read chooses the first row of the key with version ≤ s. A chosen tombstone means absent. If a row below the horizon is discarded, a preceding row at or below the horizon is visible at s and wins by version or ordinal. That remains true across repeated merges. The affine checks cover the version inequalities. Stable ordering and ordinal tie-breaking are operator requirements. A snapshot below the horizon requires the original input.
-
-For a ceiling of N records and depth d, each pass consumes at most N and retains at most its input. Thus logical merge traffic is at most dN record reads and dN writes. The amplification bound d excludes private leaf sorting, which the work charge covers separately. Scratch reserves two buffers, ordinals, run descriptors and worker cursors. This pure operation produces a candidate value. Durable publication, rollback and physical disk costs require a separate storage contract. It grants no permission to retire old files.
-
-### Supervision
-
-`supervise(items,depth,fan,width,retries,strategy,expr)` applies a pure expression to a leaf bound as `x`. Success returns the ordered list. Infrastructure failures use one of two restart policies.
-
-- `one_for_one` gives each child its own retry counter in the current parent invocation. A failure restarts just that child.
-- `one_for_all` gives each sibling group one retry counter. On failure the parent cancels and drains every child, discards the group's unpublished results and restarts the group from its frozen input.
-
-Retries range from 0 to 100. An exhausted parent fails upward. The root starts once. No retry can overlap the attempt it replaces. Hard stops and policy failures propagate immediately. There are no external side effects inside the expression.
-
-At distance j from the root each logical node starts at most (1 + retries)ʲ times. The checker proves each child start bound by adding initial starts and authorized retries, charging every ancestor factor even for a successful sibling. It sums these bounds across all levels and rejects overflow. Each launch counts one unit of orchestration work. The proof excludes the physical cost of evaluating the expression and the implementation of cancellation.
-
-### Publishing a compacted result
-
-```text
-flow diamond(30s,1048576,main)
-fn main(in:arg)->out@plan
-let compact=in|>levels(2,3,2,40)
-let result=publish(compact,manifest)
-return result
-```
-
-Only a direct result of `levels` carries the required provenance. A plain list of identical shape is insufficient. The host binds exactly `alias`, `domain`, `snapshot`, `atomic`, `dedup`, `fence` and `retain`. All four Boolean promises must be true. Reserve a single conditional publication to the named domain against the expected snapshot. Return `Result(Unit,PublicError)`. A confirmed stale snapshot fails without replacement. An uncertain outcome is a hard stop pending reconciliation. Never delete old snapshots as part of this operation. The offline proof checks these contract requirements. It does not connect to a storage engine.
-
-## P9. Checking a plan
-
-A contract contains exactly `profile`, `approved`, `types`, `grants` and `limits`. The profile is `vl-plan-1.5`. The approved string contains the exact source including the last LF. Types binds exactly the input and output names to the closed shapes defined in the Flow contract section. The grants dictionary is keyed by expanded operation ID. A pure plan has `{}`. Limits contains nonnegative integers for `seconds`, `max_bytes`, `work`, `lanes`, `space`, `sends` and `fuel`. Unknown keys and duplicate fields fail. The host must supply the contract independently.
-
-The compiler retains the input and all outputs in the logical space estimate and adds operator scratch. Lane charges and work charges sum across operations. A scalar calculation costs one abstract visit. A barrier costs one plus its arity. A selection costs one plus three visits per participant and 32 logical scratch bytes per participant. A child adds one visit plus its scheduling units, its worker ceiling, one declared host value reservation and its sends. Publication adds two visits plus the row ceiling and one send. The child value reservation is an interface allowance. It does not cover the child's physical working set. The remaining rules appear with each operator. Every positive addition generates an affine bound. Host ceilings cap the final totals.
-
-Run these commands from the repository root.
-
-```sh
-d=docs/velvet-1/general
-f="$d/examples/impact.vl"
-m="$d/contracts/impact.json"
-tmp=$(mktemp -d)
-cargo run --locked -q -p velvet-compiler -- plan "$f" "$m"
-cargo run --locked -q -p velvet-compiler -- explain "$f" "$m"
-cargo run --locked -q -p velvet-compiler -- prove "$f" "$m" > "$tmp/impact.proof"
-cargo run --locked -q -p velvet-compiler -- verify "$f" "$m" "$tmp/impact.proof"
-cargo run --locked -q -p velvet-compiler -- goals "$f" "$m" > "$tmp/goals.bin"
-cargo run --locked -q -p velvet-compiler -- affine "$f" "$m" > "$tmp/proof.w"
-cargo run --locked -p vb_compile --bin velvet-proof -- affine "$tmp/proof.w" "$tmp/goals.bin"
-```
-
-The plan command checks the source against its host contract and lists stages with dependencies, ranks and costs. Each child must fit the remaining generation budget at entry. Its proof consumes parent fuel. Regenerate goals locally before replay.
-
-The Rust checker tests join laws on order representatives for chains and on one Boolean coordinate for bitsets. It checks snapshot visibility and tie handling separately. The arithmetic reader covers the affine implications. The audit gate checks those same implications with Z3. Both rely on the compiler to select the necessary obligations.
-
-This is a compiler profile. The shapes of plans are static. Streaming values fit finite lists, vertex counts are fixed by schema, join functions are closed, and restartable leaf expressions are pure. Physical allocation, scheduling fairness, service compliance, durability, information flow and execution equivalence still require separate evidence. No command in this section dispatches a workflow.
-### P10. What the Rust compiler signs off on
-
-Start with the program, the host contract and a specific compiler revision. Run `explain` to see the maximum work, parallel lanes, logical space and sends. Two runs can have the same totals and still describe different workflows. That is why verification compares the whole derivation, including the input bytes.
-
-The Rust library in `crates/velvet_compiler` exposes the same compilation path as the command line. It uses the standard library and forbids unsafe code. It never starts a solver or opens a workflow connection. The separate quality gate runs Verus and Z3.
-
-#### Size limits
-
-| Object | Maximum |
-| --- | ---: |
-| Source | 1,048,576 bytes |
-| Host contract | 4,194,304 bytes |
-| Expanded stages | 1,024 |
-| Type depth / type nodes | 16 / 4,096 |
-| Trace / static evidence | 8 MiB / 32 MiB |
-| Affine goals | 65,536 |
-| Premises / columns per goal | 256 / 65 |
-| Affine cells | 1,048,576 |
-| Elimination rows | 4,096 |
-
-These limits bound different objects. Satisfying one does not waive another. A million items in a map do not require a million stages. The compiler checks the body for an arbitrary legal index and charges the full cardinality when it computes work. Child compilation also consumes the parent's budget. Reusing a child name cannot reset that budget.
-
-#### Static evidence
-
-A frame is a big-endian unsigned 32-bit byte count followed by exactly that many bytes. Scalar totals use signed 64-bit big-endian integers. Concatenate the following fields without padding.
-
-| Prefix | Fields in wire order |
-| --- | --- |
-| `VLRS1` | Work, lanes, space, sends, framed authored source, framed host contract, framed trace, framed VGO1 goals, framed W proof |
-| `VLENV1` | Framed static evidence, framed price contract, memory, journal, elapsed microseconds, framed aggregate goals, framed aggregate proof |
-
-The trace contains pairs of framed labels and details. Imported judgments appear in traversal order. A verifier receives the expected source and contracts separately, regenerates the evidence and requires byte equality. A valid proof for a different host fails even when the new totals happen to match. Neither prefix grants authority. The C1 transport rules apply separately.
-
-#### Pricing a plan
-
-A host can supply a closed `vl-envelope-1` object. Use the following commands with the impact example from P9.
-
-```sh
-p=crates/velvet_compiler/tests/fixtures/envelope.json
-cargo run --locked -q -p velvet-compiler -- envelope "$f" "$m" "$p" > "$tmp/env"
-cargo run --locked -q -p velvet-compiler -- envelope-check "$f" "$m" "$p" "$tmp/env"
-```
-
-The object contains the profile, positive limits `memory` and `journal`, and the positive coefficients named below. The workflow supplies the time limit in seconds.
-
-```text
-memory_used = base_bytes + lanes × lane_bytes + space × byte_factor
-            + work × work_bytes + sends × intent_bytes
-journal_used = journal_header + work × journal_per_work + sends × journal_per_send
-elapsed_us = start_stop_us + work × work_us + sends × send_us
-```
-
-Check each total against its own ceiling, converting seconds to microseconds. For the supplied impact contract the upper estimates are 67,786 bytes of memory, 90,752 journal bytes and 80,800 microseconds. These numbers hold only if the host can justify every price. For example, an unbounded remote wait breaks the time premise. A logical space allowance does not by itself constrain allocator overhead. Use `envelope-smt` with the same three inputs to audit the arithmetic.
-
-
-# Part B · Workflows
-
-The chapters below use the general Flow syntax. Read a node from top to bottom. Its header declares the values it reads and writes. Its body describes one operation. The last lines say where control goes next.
-
-## B1. Program identity and admission
-
-### A first workflow
-
-A Flow program describes how a run moves through one or more graphs. Here the graph named `main` returns its input unchanged.
-
-```text
-wf v=1 name=echo to=5s max_bytes=64 root=main
-graph main input=answer result=answer start=finish
-node finish kind=succeed uses=[in] sets=[]
-  succeed out=in
-```
-
-Suppose the host defines `answer` as a Boolean. An input of `true` gives `true`. The text `"true"` fails input validation. The host supplies the definition of `answer` and decides whether the program may run.
-
-### What identifies a program
-
-Dense and expanded Flow use the `.vl` suffix. Dense files begin with `flow `. The expanded form begins with `wf v=1 `, including the space after `1`. Part A defines three separate compact encodings. Support for those encodings says nothing about support for Flow.
-
-The application selects one permitted entry point. A file name, a model's suggestion, a failed parse or an untrusted manifest cannot select a profile. The host supplies the trusted manifest separately from the source.
-
-A deployment binds four things together.
-
-1. The exact source bytes.
-2. A versioned manifest.
-3. A checker version.
-4. A target execution profile.
-
-The manifest fixes the exact source identity, the root schema and the postconditions that admission must establish independently of the program's claims. It also fixes the action contracts, grant, disclosure policy, cost schedule and every finite limit. Each identifier must resolve to exactly one definition in its namespace. Reject missing, inconsistent or ambiguous entries.
-
-A caller may narrow a grant. No caller may widen a host limit. Only the host decides whether owner approval suffices, how many bytes a review record occupies or what a zero result means. A file cannot grant itself those choices. For Part A, the host must check the pinned program identity or verified parameters before accepting any input. Running the sample command-line tool does not establish authority.
-
-### When a program can run
-
-Keep four decisions separate.
-
-| Stage | Question |
-| --- | --- |
-| Syntax | Do the complete source bytes match B2? |
-| Static validity | Are the names, graphs, types and other obligations valid? |
-| Admission | Does this particular manifest authorize the program within its limits? |
-| Execution | What happens when the admitted program runs on the validated input? |
-
-No external effect may occur before admission. A schema match, a judge's verdict or a digest supplied in source never proves safety. Reject unknown features. A claim of full Flow support covers every production in B2. Partial support must identify the exact subset.
-
-## B2. Source
-
-### Read the source literally
-
-Spaces matter. In the example above, the line beginning with `succeed out=` has two leading spaces. Changing the indentation changes whether the file parses.
-
-Use UTF-8 without a byte order mark. Every line ends with LF, including the last line. No tabs, trailing spaces or raw control characters are allowed except the line terminators. A quoted string may contain spaces. Its only escapes are the ones shown in the grammar for a quote, a backslash, a newline, a carriage return and a tab. Compare decoded strings as sequences of Unicode scalars, without normalization.
-
-Numbers use ASCII decimal digits. Identifiers are case-sensitive ASCII. An identifier cannot end in two underscores or equal `true`, `false`, `null` or `unit`. The tokens in `ROOT` are reserved at the head of an expression. In a credential position, `none` means no credential. In a sink position, `collect` selects the local sink.
+1. Every line ends with LF, including the last. CR, tabs and every other control character are forbidden.
+2. Blank lines and trailing spaces are forbidden.
+3. A line is indented by zero, two or four spaces, and the indentation is part of the syntax. A declaration or a `graph` line starts in the first column, what belongs to it starts after two spaces, and what belongs to a state starts after four.
+4. A line is never continued. There is no way to break one.
+
+Text that breaks a rule of this section or of [Layout](#layout) and can still be read is `E_FORMAT`, and [Canonical form](#canonical-form) says how to repair it. Anything else that does not match the grammar is `E_SYNTAX`. Bytes that are not UTF-8 are `E_UTF8`.
 
 ### Source limits
 
-Check each limit before growing storage. The host may lower any ceiling.
+A checker tests each limit before it allocates. A host may lower a limit and cannot raise one. Excess is `E_SIZE`. A graph is the unit that a person reads, so it fits on one screen in both directions. Work that needs more lines is split into graphs. A line that needs more columns is split into functions, constants, slots or smaller types.
 
 | Measure | Maximum |
 | --- | ---: |
-| Source bytes | 1,048,576 |
-| Bytes on one line, including LF | 16,384 |
-| Nodes across all graphs | 4,096 |
+| Source bytes, comments included | 1,048,576 |
+| Columns on one line, in Unicode scalar values | 100 |
+| Columns on a line that declares a constant, a type pattern or an import | 1,024 |
+| Lines in one graph, comments excluded | 70 |
+| Lines in one function, comments excluded | 70 |
 | Graphs | 256 |
-| Constants | 256 |
-| Fields in one record | 64 |
-| Entries in one bracketed header or assignment list | 64 |
-| Branches or handlers on one node | 64 |
+| States across all graphs | 4,096 |
 | Levels of graph ownership, counting the root | 16 |
-| Operators on any path in an expression tree | 10 |
-| Nested parentheses | 32 |
-| Tokens in one expression | 4,096 |
+| Declarations of each kind, those of modules included | 256 |
+| Modules, counting those that modules import | 32 |
+| Levels of import, and of calls between functions | 16 |
+| Fields in one record, or slots written by one route | 64 |
+| Branches, retriers or clauses on one state or `case` | 64 |
+| Subjects of one `case` | 8 |
+| Nesting depth of a type after expansion, and of a pattern | 16 |
+| Operators, calls and comprehensions on one path of an expression tree | 32 |
+| Nested parentheses | 16 |
+| Tokens in one expression | 256 |
 | Bytes in one numeric token | 64 |
 
-Count each call, field selection, operator and constructor toward expression height. Include the implicit lambdas in collection operations. Counts, seconds and integer control fields must fit `u32`. A `POS` token cannot be zero.
+A type pattern is a type declaration whose whole type is `string` with bounds and one [text pattern](#text-patterns).
 
-### Grammar
+## Lexical elements
 
-Read the Flow grammar from the start symbol `start`. Consume the whole file. A named token means its entire match. A quoted literal matches exactly, including spaces. No character is ignored. The Rust parser implements the syntax directly.
+### Comments
 
-A leading `?` on a production affects only the shape of the parse tree. Outside literals, `//` introduces a comment in the grammar. Flow source has no such comments. A successful parse establishes syntax alone.
+A comment is a whole line that consists of zero, two or four spaces, `//`, one space and text.
 
-```text
-// Velvet 1.2 Flow. UTF-8, exact spaces, mandatory final LF. No ignored tokens.
-start: header constant* graph+
-header: "wf v=1 name=" ID " to=" duration " max_bytes=" POS " root=" ID LF
-constant: "const " ID "=" expr LF
-graph: "graph " ID " input=" ID " result=" ID " start=" ID LF node+
-node: "node " ID " kind=" body
-?body: "pass" io "  pass" update exit LF                                      -> pass_node
-     | "choice" io when_arm+ "  else" update exit LF                            -> choice_node
-     | "wait" io "  wait " timer " next=" ID LF                                -> wait_node
-     | "succeed" io "  succeed out=" expr LF                                   -> succeed_node
-     | "fail" io "  fail err=" expr " cause=" expr LF                          -> fail_node
-     | "task" io invoke retry rate? outcomes                                   -> task_node
-     | "http" io http retry rate? outcomes                                     -> http_node
-     | "parallel" io branch branch+ outcomes                                   -> parallel_node
-     | "map" io mapping outcomes                                               -> map_node
-     | "loop" io repeat outcomes                                               -> loop_node
-     | "observe" io observation outcomes                                       -> observe_node
-     | "report_fail" io report                                                -> report_node
-io: " uses=" contracts " sets=" contracts LF
-contracts: "[" [contract ("," contract)*] "]"
-contract: ID ("." ID)* [":(" constraint ")"]
-constraint: "int" ("&" REL SIGNED)* | "str" ("&len" REL UINT)* | "bool" | LABEL ("|" LABEL)*
-SIGNED: /0|-?[1-9][0-9]*/
-REL: "==" | ">=" | "<=" | "<" | ">"
-LABEL: /"[a-zA-Z0-9_.\/-]+"/
-ids: "[" [ID ("," ID)*] "]"
-update: " set=[" [binding ("," binding)*] "]"
-binding: ID "=" expr
-exit: " next=" ID -> jump
-    | " succeed=" expr -> success
-    | " fail=" expr " cause=" expr -> failure
-when_arm: "  when cond=(" expr ")" update exit LF
-timer: "dur=" expr | "until=" expr
-invoke: "  invoke mode=" MODE " act=" ID " caps=" ids timing " idem=" key " token=" token " args=" expr LF
-MODE: "req" | "sync" | "token"
-timing: " to=" duration " hb=" ("none" | duration)
-token: "none" | "ctx.task.token"
-key: "none" | "logical"
-http: "  http m=" METHOD " target=" ID " path=" expr " caps=" ids " secret=" ID timing " idem=" key " hdr=" expr " qry=" expr " body=" expr LF
-METHOD: "GET" | "HEAD" | "OPTIONS" | "PUT" | "POST" | "PATCH" | "DELETE"
-retry: "  retry none" LF | retrier+
-retrier: "  retry on=" errors " max=" POS " int=" duration " bo=" POS " cap=" duration " jit=" JITTER LF
-JITTER: "none" | "full"
-rate: "  ratelimit on=" errors " wait=" duration " max_waits=" POS LF
-errors: "[*]" | "[" CODE ("," CODE)* "]"
-CODE: /[A-Z][A-Za-z0-9_]{0,63}|[1-5][0-9][0-9](\.\.[1-5][0-9][0-9])?/
-outcomes: "  ok" update exit LF handler+
-handler: "  err on=" errors " class=" ID " next=" ID LF
-branch: "  branch id=" ID " graph=" ID " arg=" expr LF
-mapping: "  map mode=" MAPMODE " label=" ID " max_items=" POS " conc=" POS " tol_cnt=" UINT " tol_pct=" UINT LF source selector batch processor sink
-MAPMODE: "lane" | "child_run"
-source: "  items value=" expr LF | "  source id=" ID " caps=" ids " to=" duration " args=" expr LF
-selector: "  selector value=" expr LF
-batch: "  batcher none" LF | "  batcher max_items=" POS " max_bytes=" POS " input=" expr LF
-processor: "  processor graph=" ID LF
-sink: "  sink collect" LF | "  sink id=" ID " caps=" ids " to=" duration LF
-repeat: "  loop max=" POS " init=" expr " graph=" ID " until=(" expr ") exhausted=" EXHAUST LF
-EXHAUST: "fail" | "return"
-observation: "  observe kind=" OBS LF
-OBS: "time" | "uuid" | "random"
-report: "  report target=" ID " caps=" ids " to=" duration " value=" expr LF
-duration: POS "s"
-?expr: or_expr ["?" expr ":" expr]
-?or_expr: and_expr ("||" and_expr)*
-?and_expr: cmp ("&&" cmp)*
-?cmp: sum [CMP sum]
-CMP: "==" | "!=" | "<=" | ">=" | "<" | ">"
-?sum: product (ADD product)*
-ADD: "+" | "-"
-?product: unary (MUL unary)*
-MUL: "*" | "/" | "%"
-?unary: "!" unary | "-" unary | postfix
-?postfix: atom receiver*
-receiver: MACRO "x," expr ")" | SIZE
-MACRO.3: ".filter(" | ".map(" | ".all(" | ".exists(" | ".exists_one("
-SIZE.3: ".size()"
-?atom: literal | ref | call | record | list | "(" expr ")"
-literal: UINT | FLOAT | STR | "true" | "false" | "null" | "unit"
-ref: ROOT ("." ID)*
-ROOT.2: /(?:in|v|c|res|err|ctx|item|index|carry|x|a)(?![a-z0-9_])/
-call: ID "(" [expr ("," expr)*] ")"
-record: "{" [field ("," field)*] "}"
-field: ID "=" expr
-list: "[" [expr ("," expr)*] "]"
-ID: /[a-z][a-z0-9_]{0,63}/
-STR: /"([^"\\\x00-\x1f\x7f]|\\["\\nrt])*"/
-FLOAT.2: /(?:0|[1-9][0-9]*)\.[0-9]+/
-UINT: /0|[1-9][0-9]*/
-POS: /[1-9][0-9]*/
-LF: "\n"
+1. Comments may appear anywhere after the first line. The first line is always the header. A comment has the indentation of the line below it.
+2. A `//` after other text and a block comment are errors.
+3. The **canonical source** is the file with every comment line removed, LF included. Parsing, [identity](#program-identity), approval and proof all use the canonical source.
+4. Diagnostics count lines in the file as written.
+5. The rules about comments apply to the file as written, when `flow check` or `flow build` reads it. A later re-check uses the canonical source, which has none.
+6. A comment that contains the word `TODO`, `FIXME`, `HACK` or `XXX` is `E_DEBT`. Unfinished work does not compile.
+
+A comment has no other effect. No tool may treat its words as evidence of what a reviewer approved. Use comments to say why.
+
+### Tokens
+
+```ebnf
+name           = lower { lower | digit | "_" } .
+constructor    = upper { upper | lower | digit } .
+type_name      = "#" name [ "." name ] .
+unsigned       = "0" | nonzero { digit } .
+positive       = nonzero { digit } .
+decimal        = unsigned "." digit { digit } .
+duration       = positive ( "s" | "m" | "h" | "d" ) .
+factor         = positive [ "." digit [ digit ] ] .
+status         = ( "3" | "4" | "5" ) digit digit .
+digest         = /* exactly 64 characters, each a digit or one of a … f */ .
+text           = `"` { text_char | escape } `"` .
+text_char      = /* any unicode_char except U+0022 and U+005C */ .
+escape         = `\` ( `\` | `"` | "n" | "r" | "t" ) .
+template       = `"` { text_char | escape | hole } `"` .
+hole           = `\(` /* an Expr that contains no quotation mark */ `)` .
 ```
 
-### Which orders matter
+A `name` and a `constructor` have at most 64 bytes, and a `name` does not end in an underscore. Where several tokens match, the longest is taken. Of equal ones the grammar takes the one it can use.
 
-Use the field order in the grammar. Sort entries in `uses`, `sets` and `caps`, binding keys, constant declarations and record keys by strictly increasing ASCII bytes. No duplicates are allowed. Reject an entire record at any boundary if a field occurs twice, a key is unknown, a required field is absent or a field belongs to another phase.
+```ebnf
+Signed        = "0" | [ "-" ] positive .
+SignedDecimal = [ "-" ] decimal .
+```
 
-Keep branches, choice arms, handlers, retry rules, list items and arguments in their written order. Graph and node declaration order determines diagnostic numbering.
+A sign is a token of its own, so `a-5` is a subtraction. `-0` does not exist.
 
-Two formulas can have the same meaning and different source bytes. Program identity uses the exact versioned bytes. A generator may restrict its choices to grammar alternatives and fill in fixed fields. Always parse, type-check and verify the final bytes again.
+**Durations.** `90s`, `5m`, `12h` and `2d` are whole numbers of seconds, minutes of 60 seconds, hours of 60 minutes and days of 24 hours. A duration is written in the largest unit that divides it, so `60s` is not canonical and `1m` is.
 
-## B3. Nested DAG and snapshots
+**Templates.** `"exports/\(in.day).csv"` is a text with the value of an expression in it, as in CUE. A `template` has at least one hole. See [Interpolation](#interpolation).
 
-### Following an edge
+### Reserved words
 
-Each graph has a start node. Every `next`, wait target and error handler points to a node in that same graph. Node names are unique within the graph. Include every choice arm when drawing these edges.
+These words cannot name a graph, a state, a slot, a constant, a function, a module or anything that an expression binds. A record field may have any name.
 
-The resulting control graph must be a directed acyclic graph, or DAG. Reject missing targets, cycles of any length including self-edges, and nodes unreachable from the declared start when considering all edges. Every path must reach a terminal outcome.
+```text
+as ask batch call carry case ctx each end err event expect fail false fn for from graph
+http if import in index item let loop map module never null observe out parallel raise rate
+read reduce requires ensures assert res retry rows task true unit vl wait write
+```
 
-If two choice arms lead to the same node, the node starts when the selected arm reaches it. Each visit to a non-start node follows exactly one incoming transition. There is no implicit wait for the other arm.
+A constructor or an error set must not be called `Ok`, `Error`, `Some` or `None`, and a type must not be called `#option`, `#result` or `#problem`. Those are [predeclared](#predeclared-types). Breaking a rule in this section is `E_SYNTAX`.
 
-### Who owns a graph
+### Layout
 
-The graphs form a tree with one root. Every other graph must be reachable from that root and referenced exactly once by a branch, processor or loop. Reject naming collisions, jumps between graphs, shared ownership and recursion.
+One space stands in these places, and nowhere else outside a text or a comment.
 
-| Construct | How it invokes children |
-| --- | --- |
-| `parallel` | The only construct that forks distinct branch programs |
-| `map` | Repeats one processor program for independent units |
-| `loop` | Keeps at most one body active per loop invocation |
+1. On each side of `->`.
+2. After a reserved word of the grammar that is not the last on its line. A label such as `for:`, the `event` of a trigger, and the values `in`, `res`, `err`, `ctx`, `item`, `index`, `batch`, `carry`, `out`, `true`, `false`, `null` and `unit` are not such words.
+3. Between two tokens that the grammar puts side by side with no punctuation, as in `retry Timeout max:3` and `fail Declined "No answer."`.
+4. After the colon of a state or a branch.
+5. Before the `{` of a `case`.
 
-Repetition creates a fresh instance of a checked graph. It never adds a backward edge.
+Commas, colons, semicolons, operators and brackets have no space of their own. `in.total_cents-in.tax_cents` and `{id:o.id,total_cents:0}` are the only spellings of what they say.
 
-### Reading and writing slots
+## Program structure
 
-Each invocation starts with no variable slots. Input, constants and context facts are immutable. A child sees only its explicit, evaluated argument as `in`. It cannot read parent slots directly. A returned result is the only data edge back to the parent.
+```ebnf
+SourceFile  = Program | Module .
+Program     = "vl" "2.0" name "within" ":" duration "bytes" ":" positive "on" ":" Trigger
+              { nl Import } { nl Declaration } nl Graph { nl Graph } nl .
+Declaration = TypeDecl | ErrorDecl | ConstDecl | Function .
+Graph       = "graph" name "(" GraphType ")" "->" GraphType [ "fails" ":" Codes ]
+              { i1 Requires } { i1 Ensures } i1 State { i1 State } .
+GraphType   = TypeRef | Kind | SizedInt .
+State       = name ( "->" Route { i2 Check } | ":" Operation ) .
+Operation   = Case | Wait | Task | Http | Parallel | Map | Reduce | Loop | Call | Ask | Event
+            | Observe .
+```
 
-For every read, draw a data edge from each definition that could supply its value. Within a graph, these edges must point forward in a valid topological ordering of the control graph.
-
-At an ordinary merge, every incoming edge must offer exactly the same visible slot names and types. The selected predecessor supplies their values. A missing slot never becomes `null`, and arrival order never picks a writer. One internal phi per slot may represent this selection.
-
-A node reads a snapshot of its environment at entry. The success clause also sees `res`. Evaluate the bindings in written order, then the exit expression, all against that same snapshot. Publish the changes together only if everything succeeds.
-
-For example, `set=[n=in.count,total=v.n+1]` cannot read the new `n`. If `n` already existed, the write would itself be invalid. Each binding introduces a fresh name. Rebinding, mutation and shadowing are forbidden.
-
-### Declaring reads and writes
-
-The `uses` list must exactly match the reads in all clauses, including lazy arms. Collect the following entries, keeping one copy of each distinct path.
-
-| Expression read | Entry in `uses` |
-| --- | --- |
-| `in` | `in` |
-| `in.user.name` | `in.user.name` |
-| `v.user.name` | `user` |
-| `c.limit`, `res` or any other root besides `in` and `v` | No entry |
-
-Take the longest input path for each occurrence. If a node reads both `in` and `in.user.name`, it needs both entries. If it reads only `in.user.name`, the unique unannotated list is `uses=[in.user.name]`. Reject missing and surplus entries. No slot may have a root token as its name.
-
-The `sets` list accepts only bare slot names. Only a `next` exit may carry nonempty assignments. Every successful `next` alternative must write exactly the declared slots with identical types. A failure writes nothing and has an empty assignment list wherever the syntax includes one. A terminal success requires `sets=[]` for the entire node. Nodes without binding syntax and nodes without a successful exit also require `sets=[]`.
-
-An entry in either list may end in `:(...)` to refine its existing type. Sort and compare entries by path alone. The annotation carries the contract directly. There is no separate schema, precondition or postcondition statement. Leaving off an annotation preserves every host constraint.
-
-Only Part A omits fixed host inputs from `uses`. A `child_run` Map with `uses=[]` needs a separately authorized source and cannot read the parent. To give it parent data, the host must bind a dedicated snapshot before entry into the isolated graph.
-
-### Crossing a graph boundary
-
-Each graph names host-defined input and result types. Validate the root input before starting, a child input before dispatch and each successful return against its result schema. Every successful exit must be assignable to the declared type, including capacity and labels.
-
-Only a handler edge may enter `report_fail`. A `fail` node that reads `err` must receive only handler edges. A handler can never lead to normal success.
-
-## B4. Values and constraints
-
-### Types and sizes
-
-The manifest describes values using a finite set of types. Each type identifier must expand to a finite tree with depth at most 16. Reject cycles, unbounded strings or collections, open records, duplicate members and unresolved parameters. A schema fixes the order of fields, variant arms and tuple positions.
-
-| Type | Values | Logical bytes |
+| Header | Meaning | Limits |
 | --- | --- | --- |
-| `Unit`, `Null`, `Bool` | Unit value, null value or a Boolean, respectively | 1 |
-| `Int` | Signed 64-bit integers in an inclusive interval | 8 |
-| `Float64` | Finite binary64 numbers | 8 |
-| `Instant` | UTC seconds in an interval | 8 |
-| `Text`, `Bytes` | UTF-8 text or binary data with a byte cap | 4 plus content bytes |
-| `Record`, `Tuple` | Named fields or fixed positions | Sum of member sizes in schema order |
-| `List` | One element type and an inclusive length interval | 4 plus the sum of element sizes |
-| `Option(T)`, `Result(T,E)`, `Variant` | Optional value, success or error, or a closed set of named payloads | 2 plus the selected payload size, with no payload for `None` |
+| `vl 2.0` | The language and the edition of this specification that the file is written for | Exactly this. Any other edition is `E_PROFILE`. |
+| A name | The program's name | |
+| `within` | The deadline of a run, from its accepted start | Within the host's limit |
+| `bytes` | The largest [logical size](#logical-size) of any one value | Within the host's limit |
+| `on` | The [trigger](#triggers) | The one in the host contract |
 
-For upper bounds, take maximum lengths and the largest allowed alternative. Charge physical storage separately. Bound arenas independently and include allocator overhead, queue nodes, logs, stacks and external buffers.
+No other notation in this repository begins with `vl `, so the first three bytes decide what a file is. [Compatibility](#compatibility) lists the others.
 
-Validate the entire input, even fields that no expression reads. Never convert implicitly, wrap a scalar, flatten a collection or interpret a missing field as `null`. An adapter boundary may use an ordered, bounded dictionary with text keys. Before evaluation the host must project it to sorted key/value records.
+### Ordering and omission
 
-### Narrowing a domain
+1. Declarations stand in this order: imports, types, error sets, constants, functions, graphs. Within each of the first five they are sorted by strictly increasing ASCII bytes of their names.
+2. Record fields, the slots of a route, the codes of an error set and the names after `needs` are sorted in the same way. A duplicate is `E_DUPLICATE`. A wrong order is `E_FORMAT`.
+3. Clauses, retriers, branches, subjects and list items keep the order the author wrote.
+4. Labels stand in the order of the grammar.
+5. **What is not written is not there.** No construct has a value that it takes when the author says nothing. A state without a `retry` line makes one attempt. A `map` that does not say `lost` tolerates no lost item. An operation whose grant needs a capability, a heartbeat or a body and whose line has none is refused. Where a limit must exist, leaving it out is `E_SYNTAX`.
+6. **Nothing is unused.** A type, constant, function, error set, slot, import or bound name that nothing reads is `E_UNUSED`. `_` stands where a name is not wanted.
 
-Read a constraint as a set of permitted typed values. A smaller set is a stronger constraint. **Top** contains every value of a kind. **Bottom** contains none. A **meet** takes the intersection. A **join** takes the union.
+### Graphs
 
-Suppose a host allows numbers from 1 through 60. A declaration of `int&>=5&<=15` fits. A declaration of `int&>=5&<=90` fails even though it shares many values with the host range. A request must fit entirely inside the grant. Never silently clip it.
+A graph is a unit of control with one input, one result, a set of errors and one start state, which is its first. Its states form a directed acyclic graph through their routes.
 
-For a path `p`, combine every applicable constraint.
+1. Every route must name a state in the same graph, or it is `E_TARGET`.
+2. A cycle of any length is `E_CYCLE`. Repetition is written with [`loop`](#loop), [`map`](#map) or [`reduce`](#reduce).
+3. Every state must be reachable from the first, or it is `E_ORPHAN`.
+4. Every path ends in `end`, `fail` or `raise`.
+5. The first graph is the **root**. Every other graph is used by exactly one branch, `each` line or loop. A second use is `E_OWNER` and no use is `E_ORPHAN`. Graphs therefore form a tree, and a graph cannot invoke itself.
+6. A state name is unique in its graph and a graph name is unique in its file.
 
-```text
-D(p) = host(p) ∩ builtins(p) ∩ deployment(p) ∩ declaration(p)
+A child graph sees only the value passed to it. That value is its `in`. It cannot read its parent's slots. Its result and its errors are the only things that return.
+
+**Errors of a graph.** `fails` lists exactly the [errors](#error-names) with which the graph can end: every code after `fail` in it, and every code that reaches a `raise`. A missing or surplus code is `E_FAILS`. A graph that cannot fail has no `fails`. The state that runs a graph must [handle every one](#outcomes), so an error that is added in a child stops the build until each parent says what to do about it.
+
+### Slots
+
+A **slot** is an immutable variable of one graph invocation. A [route](#routes) writes it, and later states read it by its name.
+
+1. A slot is written at most once on any path. Writing one that exists is `E_SETS`.
+2. Every expression in a state reads the slots as they were when the state was entered. In `-> next(seen_count:in.count,total_count:seen_count+1)`, `seen_count` is the old one, or an unknown name.
+3. All the slots of a route become visible together when the route commits.
+4. A slot is **live** at a state if that state, or one that can follow it, reads it. Where paths meet, every path must carry every live slot, with [compatible](#typing) types, or it is `E_JOIN`. The slot's type after the meeting point is the [join](#joining-control-paths) of the incoming types. A missing slot never becomes an empty value.
+5. A slot is dropped where it is no longer live. Writing a slot that is not live at the target is `E_UNUSED`.
+
+Slots, constants, functions, bound names and modules share one namespace, and no name hides another.
+
+### Routes
+
+A route is how a state is left.
+
+```ebnf
+Route = name [ "(" Field { "," Field } ")" ] | "end" Expr | "fail" constructor Expr | "raise" .
+Field = name ":" [ Expr ] .
 ```
 
-An omitted optional declaration adds no restriction. Meet is commutative, associative and idempotent. Changing layer order cannot change admission. Repeating a restriction never grants another permission. Track each origin and field path separately from its meaning. Follow B10 for diagnostic order. A repeated key within one record remains a syntax or shape error, even if the values agree.
-
-| Kind | Intersection rule |
+| Route | Effect |
 | --- | --- |
-| Intervals | Intersect endpoints exactly. A convex hull may approximate a join only for estimating cost. |
-| Records | Require identical key sets and intersect field by field. |
-| Variants | Keep common tags, intersect their payloads and drop impossible arms. |
-| Lists | Intersect length and element constraints. When the element type is bottom, only an empty list can survive, and only if length zero is allowed. |
-| Incompatible kinds | Return bottom. |
+| `pay` | Enters state `pay` |
+| `pay(amount_cents:in.cents,approved:true)` | Writes the slots and enters state `pay` |
+| `end E` | Ends the graph with result `E` |
+| `fail Declined E` | Ends the graph with the error `Declined` and the cause `E`, a `string` of at most 256 bytes |
+| `raise` | Ends the graph with the error that this clause is handling, its code and cause unchanged. Allowed only on a clause that names errors. |
 
-An untagged use must resolve to exactly one concrete schema. No alternative wins by default. A required field with an empty domain invalidates its record. An optional host field with an empty domain must be absent. C1 represents optional fields as `Option` slots before meet. A missing required field fails even if its domain contains only one possible value. Omission, `null` and an unconstrained value are distinct.
+**Short fields.** `name:` with no expression means `name:name`. It is the only spelling of that, in routes, records, constructors and labelled arguments. `name:name` is `E_FORMAT`.
 
-A schema may remain abstract during checking. At an execution boundary every value must be concrete, recursively closed and validated against its domain. Conditional policies may use only immutable facts or proved cases. Validate every reachable case under its guard. Refuse admission if any case remains unresolved.
+### Derived facts
 
-### Inline annotations
+The compiler derives the following and the source does not state them. `flow show` prints them for each state, and the [artifact](#the-compiler) holds them, so that a reviewer sees what an author did not have to write.
 
-```text
-uses=[in.pr:(int&>0&<=10000000)] sets=[label:("size/L"|"size/S")]
+| Derived | From |
+| --- | --- |
+| What each state reads and writes, and which slots are live in it | The expressions and routes |
+| The type and the proved range of every slot and bound name | [Typing](#typing) and [facts](#facts-about-results) |
+| The errors that each operation can end in | Its kind, its grant and the graphs it runs |
+| Which graph uses which, and the root | The states |
+| The credential, the origin, whether an operation mutates and whether it is deduplicated | The grant |
+| The identity under which each `map` unit and called run is recorded | The names of the graphs and states |
+| The worst case of every resource | [Budgets](#budgets) |
+
+### Names and units
+
+1. A declared name has at least two characters. One letter is allowed only for a name bound inside an expression or a pattern. A shorter name is `E_NAME`.
+2. A numeric name ends in its unit, as `latency_seconds` and `total_cents` do. `min` or `max` may follow, as in `latency_seconds_max`, so that related names sort together. The rule covers every slot, constant, parameter, record field, constructor field and dictionary field of kind `int` or `float` that the source declares or writes. A missing unit is `E_UNIT`.
+3. The units are the words in this table and those that the host contract adds. Names from a host type and names fixed by a built-in are exempt. An outside name that does not fit is given a [wire name](#records), as in `price_cents@"price":#cents`.
+
+| Measure | Words |
+| --- | --- |
+| Count and place | `count`, `index`, `number`, `id`, `rank`, `version`, `seed` |
+| Size | `bytes`, `chars`, `items`, `pages` |
+| Time | `seconds`, `minutes`, `hours`, `days`, `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday` |
+| Money | `cents` |
+| Scale | `percent`, `ratio`, `points` |
+| Network | `port`, `status` |
+
+An index, a count and a size are different things. The suffix makes a mixture visible, and the [range proofs](#verification-conditions) catch the error that remains.
+
+### Functions
+
+A function names a pure computation. It cannot perform an effect, read a slot or read `in` of a graph.
+
+```ebnf
+Function = "fn" name "(" Param { "," Param } ")" "->" GraphType
+           { i1 Requires } { i1 Ensures } i1 "end" Expr .
+Param    = name ":" GraphType .
 ```
 
-Here `in.pr` must be positive and at most ten million. The result slot `label` may contain either literal spelling. Neither a prefix match nor a third label is allowed.
+```vl decl
+#amount:int&>=0&<=1000000
+fn net_cents(gross_cents:#amount,tax_cents:#amount) -> #amount
+  requires gross_cents>=tax_cents
+  ensures out<=gross_cents
+  end gross_cents-tax_cents
+```
 
-An annotation may occupy at most 4,096 ASCII bytes inside its outer parentheses. Check byte and term limits before normalization.
+1. A call gives the first argument without a label and every other with its parameter's name, in the order of the declaration: `net_cents(in.gross_cents,tax_cents:in.tax_cents)`.
+2. A function may call functions declared in its file or in an imported module. A function that reaches itself through any path is `E_CYCLE`, so every call unfolds to a finite expression.
+3. A function is checked once, for arbitrary arguments of its parameter types that meet its `requires`. Each call must prove the types and the `requires`, and may then use the result type and the `ensures`.
+4. A function is not a value. It cannot be passed, stored or returned, and it has no type parameters.
 
-| Form | Rule |
+### Modules
+
+A module is a file of declarations that other files can import. The idea is CUE's package. What is pinned is the content, by digest, and not a version.
+
+```ebnf
+Module = "vl" "2.0" "module" name { nl Import } nl Declaration { nl Declaration } nl .
+Import = "import" name "sha256" ":" digest .
+```
+
+```vl module
+vl 2.0 module shop
+#cents:int&>=0&<=1000000
+#gross:int&>=0&<=1250000
+#line:{cents:#cents,sku:string&len<=32}
+Unavailable:500..599|Socket|Timeout
+fn with_tax(net_cents:#cents,rate_percent:uint8) -> #gross
+  requires rate_percent<=25
+  ensures out>=net_cents
+  end net_cents+div_ceil(net_cents*rate_percent,by:100)
+```
+
+1. `import shop sha256:…` gives the digest of the module's canonical source, and `shop` must be the name in that module's header. Nothing chooses a version, and nothing is fetched by name.
+2. The importing file writes the module's name before each thing it uses: `#shop.line`, `shop.with_tax(…)`, `shop.Unavailable`, `shop.limit_cents`. What a module imports is not visible through it.
+3. The host contract lists the digests of the modules that it accepts and supplies their bytes. An import that is not on the list, or whose bytes have another digest or name, is `E_IMPORT`. The compiler uses no network.
+4. A module has no graphs, no effects and no trigger, and everything in it can be used from outside. Nothing in a module is `E_UNUSED`. A module is checked as strictly as a program, each time it is used.
+5. A digest covers the digests inside the module, so a program's own digest fixes every byte it depends on, and a cycle of imports cannot be written.
+
+### Assertions
+
+An assertion states what must be true at a point. The checker proves it for every input, and the runtime tests it again on every run.
+
+```ebnf
+Requires = "requires" Expr .
+Ensures  = "ensures" Expr .
+Check    = ( "assert" | "never" ) Expr .
+Expect   = "expect" Expr .
+```
+
+| Line | Where | Reads | Meaning |
+| --- | --- | --- | --- |
+| `requires` | After a `graph` or `fn` line | The input or the parameters | True of every input |
+| `ensures` | After `requires` | Also `out` | True of every result, which is `out` |
+| `assert` | First under a state | As an expression of that state | True whenever the state is entered |
+| `never` | First under a state | As an expression of that state | False whenever the state is entered |
+| `expect` | Before the outcomes of `task`, `http`, `call`, `ask` and `event` | Also `res` | True of a result that the program accepts |
+
+All five may read constants. They are evaluated in order, the host's conditions first, and each may rely on those before it. An assertion is an expression like any other, so it must itself be proved to have a value.
+
+1. **`requires`.** Every state that runs the graph, and every call of the function, must prove it for the value it passes. Inside, it is a premise. At the root, the host's input type and [conditions](#conditions-on-the-program) must imply it, or the contract must permit the program to refuse input. Then an input that makes it false is refused with `E_INPUT`, and no run starts.
+2. **`ensures`.** Every `end` must prove it. The state that ran the graph may use it as a premise about the result.
+3. **`assert` and `never`.** These are proved on each path into the state, with the facts of that path, before the facts of several paths are [merged](#merging-facts). Once proved, they are premises for what follows in the state. They are how an author says what different paths have in common.
+4. **`expect`.** Nothing about an outside answer can be proved, so this is a test. The runtime makes it when a successful result arrives, after the result has been checked against its type. If it is false, the operation ends in the ordinary error `Unexpected`, which goes to its clause and never to a retry. If it is true, it is a premise on every `Ok` clause. Use `expect` for what the service promised and a [guard](#clauses-and-guards) for what the program decides.
+5. An assertion of the first four kinds that cannot be proved is `E_ASSERT`. If one is false while the program runs, the engine or the machine is broken, and the run ends with the [hard fault](#hard-faults) `AssertFailed`.
+
+**Density.** These counts are the least that compiles. A host may ask for more. Too few is `E_DENSITY`. A type is **unrestricted** if it equals its [kind form](#typing), as `unit`, `bool`, a type of constructors without payloads and a record of those do. Nothing that can be false is true of all its values, so nothing is asked about it.
+
+1. Every graph has at least one `requires`, unless its input type is unrestricted. It has at least one `ensures`, unless its result type is unrestricted. A function has at least one `ensures` under the same condition.
+2. Every graph has at least one `never` in one of its states. Both the space that is expected and the space that is not are asserted.
+3. A graph with `n` states has at least `n/2` assertions of all kinds, rounded up, and never fewer than two.
+4. A graph whose input type is unrestricted is exempt from rule 2. For rule 3, its `n` counts only the states that read `in` or a slot, `n/2` is rounded down and there is no least number.
+5. An `Ok` clause that reads `res`, or that has a pattern, needs an `expect` that reads `res`, in the five kinds of state that accept one.
+
+**What counts.** Only the program's own lines count, and only these: a `requires` that reads `in`, an `ensures` that reads `out`, an `expect` that reads `res`, and an `assert` or `never` that reads `in` or a slot. Lines of one graph that make the same claim count once. Two claims are the same if they are equal in this form: `never` is written as the `assert` of its negation, `a>b` as `b<a`, `a>=b` as `b<=a`, and the operands of `==`, `!=`, `&&`, `||`, `+` and `*` are in ASCII order.
+
+**Substance.** An assertion that cannot be false says nothing. The checker asks for values of the [kind forms](#typing) of everything it reads that would make it false. If there are none, as for `true`, `in.seen_count==in.seen_count` or `len(in.rows)>=0`, it is `E_VACUOUS`. Repeating a bound that the type already gives is allowed, because the runtime's second test has a use.
+
+**One claim on each line.** `&&` at the top of an assertion and `||` at the top of a `never` are `E_SPLIT`. So is a `case` with a `bool` result at the top of either, since it can spell both. The top of `let x=a;b` is the top of `b`. Write two lines, so that a refusal names the part that failed. Write an implication as `!a||b`.
+
+```vl state
+charge: case total_cents
+  assert total_cents<=in.limit_cents
+  never total_cents<0
+  0 -> end in.limit_cents
+  1.. -> send(left_cents:in.limit_cents-total_cents)
+```
+
+### Triggers
+
+The header says what starts a run.
+
+```ebnf
+Trigger = "manual" | "webhook" | "cron" "(" text ")" | "event" "(" text ")" .
+```
+
+| Trigger | What starts a run |
 | --- | --- |
-| `int` | At most 16 conjuncts with `i64` bounds |
-| `str` | At most 16 length conjuncts. Count UTF-8 bytes, with bounds from 0 through 2³²−1 |
-| `bool` | Boolean values only |
-| Label union | 1–64 distinct, sorted, nonempty literal strings. Each uses the B2 label alphabet and at most 1,024 bytes |
+| `on:manual` | Nothing automatic. An authorized caller starts each run. |
+| `on:cron("0 * * * *")` | Each UTC minute that matches the schedule |
+| `on:event("github.pull_request")` | Each accepted event whose type is exactly this text, of 1–256 bytes |
+| `on:webhook` | Each accepted request at an endpoint the host assigns |
 
-Strict bounds with no solution give bottom. Reordering or repeating conjuncts preserves the denoted set. There are no regular expressions, defaults, expansions or open tails. Constraints have no effects, references, loops or imports. This finite fragment of the [CUE constraint model](https://cuelang.org/docs/concept/the-logic-of-cue/) terminates by construction. The claim covers only this fragment.
+1. The trigger is a request. The host contract must carry the same trigger with the same text, or the program is refused with `E_TRIGGER`.
+2. An adapter outside the run receives the tick, event or request and builds the root input under the host's trigger contract. The input is validated like any other. If it is invalid, no run starts.
+3. Each occurrence has a stable identity. The host starts at most one run for each. For a schedule the identity is the scheduled minute.
+4. Occurrences are independent and their runs may overlap. A minute that passes while the adapter is down is skipped.
+5. An expression cannot read the trigger. An authorized caller may start any admitted program directly, whatever its trigger.
 
-An input refinement in `uses` requires a host-approved entry condition enforced before any effect. For an intermediate read, prove that every incoming path satisfies the refinement. For `sets`, prove that every produced value belongs to both the host schema and the declared refinement. A producer ranging from 1 through 7 cannot promise 1 through 5 just because one sample is 3. An agent's assertion cannot discharge a missing proof.
+A `cron` text has five fields separated by one space, for minute (0–59), hour (0–23), day of month (1–31), month (1–12) and day of week (0–6, Sunday is 0). A field is a comma-separated list of parts. A part is `*`, a number or an ascending range such as `9-17`. A `*` or a range may end in a step such as `/15`, counted from the start of the range. If neither day field is exactly `*`, a day matches when either does. Otherwise both must. A malformed schedule, or one that can never match, is `E_TRIGGER`.
 
-### Built-in policies
+## Canonical form
 
-Apply all relevant host policies by meet. No field overrides a policy.
+A sequence of tokens has one layout. `flow fmt` computes it, and the checker refuses every other with `E_FORMAT`. A source is canonical when formatting it gives the same bytes.
 
-| Policy | Required conditions |
+The formatter reads a **loose** text. In it, spaces, tabs and blank lines may appear between tokens, sorted parts may be in any order and redundant parentheses are allowed. Every other rule of the grammar holds. The formatter then applies these steps in order.
+
+1. **Layout.** It writes the spacing, indentation and line ends of [Layout](#layout) and the grammar.
+2. **Sorting.** It sorts the parts that [Ordering and omission](#ordering-and-omission) calls sorted.
+3. **Graphs.** The root graph is first. Every other graph follows the graph that uses it, in order of use, with the graphs below it before the next one.
+4. **States.** The start state is first. Each later place goes to a state all of whose incoming edges come from states already placed. Among several, the one that became ready first goes first. States that one state makes ready are taken in the order of its clauses. Every edge therefore points down the page.
+5. **Types.** In a meet the order is the kind, name or constructor, then `==`, `>=`, `>`, `<=`, `<` and `!=` bounds, then `len` bounds in the same order, then patterns. Equal operators and the alternatives of a join are sorted by ASCII bytes, without regard to `*`.
+6. **Parentheses.** Inside an expression, a pattern or a type it keeps only those that change the parse.
+7. **Calls.** A call whose first argument is itself a call, a comprehension or a pipeline is written as a [pipeline](#pipelines), and no other call is.
+8. **Conditions.** `!` is not applied to a comparison, to another `!`, to `&&` or to `||`. `!(a<b)` becomes `a>=b`, and `!(a||b)` becomes `!a&&!b`. Nothing is compared with `true` or `false`.
+9. **Short forms.** `name:name` becomes `name:`. A template without a hole becomes a text. A duration takes its largest unit. A decimal has no trailing zero except directly after the point, so `1.50` becomes `1.5`.
+10. **Comments.** A comment is a sentence that begins with a capital letter or a digit and ends with `.`, `:` or `?`. The formatter changes its spacing only, and a comment moves with the line below it.
+
+The formatter never changes a name, adds or removes a line that is not blank, breaks a line or alters what a program means. Formatting twice gives the result of formatting once. It has no options.
+
+Names, clauses, branches and the order of operands remain the author's. They carry meaning, so different choices are different programs.
+
+## Types
+
+A type is a set of values, and a value is a type with one member. Types form a lattice, as in [CUE](https://github.com/cue-lang/cue/blob/master/doc/ref/spec.md). Flow takes CUE's operators and spelling wherever a type can stay finite and decidable, and adds the custom types of [Gleam](https://tour.gleam.run/data-types/custom-types/). [Appendix G](#appendix-g-cue-parity) and [Appendix L](#appendix-l-gleam-parity) compare them feature by feature.
+
+A type constrains one value. An [assertion](#assertions) relates several. There is no other schema or validation language.
+
+```ebnf
+TypeDecl    = type_name [ "(" type_name { "," type_name } ")" ] ":" Type .
+TypeRef     = type_name [ "(" Type { "," Type } ")" ] .
+Type        = Alternative { "|" Alternative } .
+Alternative = [ "*" ] Meet .
+Meet        = TypeTerm { "&" TypeTerm } .
+TypeTerm    = "_|_" | "_" | Kind | SizedInt | LiteralType | Bound | LengthBound | TextPattern
+            | RecordType | ListType | DictType | TupleType | Variant | TypeRef
+            | "(" Type ")" .
+Kind        = "bool" | "int" | "float" | "string" | "bytes" | "instant" | "null" | "unit" .
+SizedInt    = "int8" | "int16" | "int32" | "int64" | "uint8" | "uint16" | "uint32" | "rune" .
+LiteralType = SignedDecimal | Signed | text | "true" | "false" .
+Bound       = RelOp ( SignedDecimal | Signed | text | ConstRef ) .
+LengthBound = "len" RelOp ( unsigned | ConstRef ) .
+ConstRef    = name [ "." name ] .
+TextPattern = ( "=~" | "!~" ) text .
+RecordType  = "{" [ "..." | Member { "," Member } [ "," "..." ] ] "}" .
+Member      = TypeRef "..." | FieldType .
+FieldType   = name [ "?" | "!" ] [ "@" text ] ":" Type .
+ListType    = "[" "..." Type "]" .
+DictType    = "{" "[" Type "]" ":" Type "}" .
+TupleType   = "#(" Type { "," Type } ")" .
+Variant     = constructor [ "@" text ] [ "(" ( Type | FieldType { "," FieldType } ) ")" ] .
+RelOp       = "==" | "!=" | "<=" | ">=" | "<" | ">" .
+```
+
+`&` binds more tightly than `|`.
+
+```vl types
+#address:{city:string&len<=80,street:string&len<=200}
+#money:{cents:int&>=0&<=1000000}
+#order:{id:string&len<=40&=~"[A-Z0-9\\-]+",lines:[...#order_line]&len>=1&len<=100,to:#address}
+#order_line:{#money...,sku:string&len<=32}
+#order_page:#page(#order)
+#page(#row):{next_page?:string&len<=200,rows:[...#row]&len<=100}
+#payment:Card(last_digits:string&=~"\\d{4}")|Cash|Transfer(string&len<=34)
+#port:*8080|int&>=1&<=65535
+#radius:int&>0&<=1000
+#scores:{[string&=~"[a-z]{1,20}"]:int&>=0&<=100}&len<=50
+#shape:Circle(#radius)|Square(#radius)
+#window:{hi_seconds:int32&>=lo_seconds,lo_seconds:int32&>=0}
+```
+
+A `#order` has an `id` of capital letters, digits and hyphens and 1–100 lines. An `#order_line` has the fields of `#money` and a `sku`. `#page` takes a type and gives a page of rows of it. A `#payment` is one of three alternatives, and only two carry data. A `#port` is 8080 unless the data says otherwise. `#scores` maps up to 50 names to numbers. A `#window` never ends before it starts.
+
+### Kinds and their values
+
+| Kind | Values |
 | --- | --- |
-| `StrictHttp` | Host-fixed HTTPS origin, timeout of 1–60 seconds, heartbeat absent or at least 1 second and strictly shorter than the timeout. Resolved header names contain 1–64 ASCII letters, digits or hyphens. Reject case-insensitive duplicates and apply the B8 deny list before adding credentials. |
-| `StrictMutatingHttp` | Count both retries and rate-limit waits when testing for repetition. |
-| `StrictMap` | `max_items` at most 1,000,000 and `conc` at most 10,000, subject to B7. |
-| `StrictChildMap` | Also require isolation, a label and both tolerance fields. |
+| `bool` | `true` and `false` |
+| `int` | Signed 64-bit integers, −2⁶³ through 2⁶³−1 |
+| `float` | Finite IEEE 754 binary64 numbers. Negative zero is stored as zero. |
+| `string` | Unicode text |
+| `bytes` | Binary data |
+| `instant` | Whole UTC seconds from `0001-01-01T00:00:00Z` through `9999-12-31T23:59:59Z`. No leap seconds. |
+| `null` | The JSON value `null`, for data from outside that has one |
+| `unit` | The single value `unit`, used where there is nothing to say |
+| record | Named fields |
+| `[...T]` | A finite sequence of `T` |
+| `{[K]:T}` | A finite map from `string` keys in `K` to `T`, held in increasing key order |
+| `#(T,...)` | Values at 2–64 fixed positions |
+| A constructor | The value `C`, or `C(x)` with a payload |
 
-A ceiling grants no quota. The agent cannot supply the derived scheme, deduplication promise, mutation class or amount of captured state.
+The sized integers are names for bounded `int` types, as in CUE. `int8`, `int16`, `int32` and `int64` are signed. `uint8`, `uint16` and `uint32` are not. `rune` is `int&>=0&<=1114111`.
 
-### Confidentiality
+Every value, slot, field, argument and result has a type that is known before the program runs. There is no `any` and no untyped value, and no cast. Kinds are disjoint. An `int` is never a `float`, `null` is not `None`, and a missing field is neither. No conversion is implicit.
 
-Confidentiality has its own order, `Public < Derived < Secret`. Combine values by taking the highest secrecy level and the union of independent `Time` and `Random` provenance flags. Include selectors, control dependencies, loop counts, errors, sizes and the program-counter label. Even a public constant chosen by a nonpublic branch remains nonpublic.
+### Custom types
 
-Redaction, hashing and comparison never lower a label. No source-level downgrade exists. A `Derived` or `Secret` expression result must never reach a public outcome, exception, variable-length external write, action argument, header, query, dispatch selector, resource bound or observable control decision.
+A custom type is a join of **constructors**, as `#shape` is. A constructor is a name with a capital letter. It carries nothing, one value, or named fields.
 
-Secret material never enters the expression machine. A credential reference is an opaque manifest binding that only the trusted adapter resolves. C6 further restricts portable workflows to recursively public data at its listed boundaries. There is no hardware constant-time guarantee.
+```text
+Cash                                    no payload
+Circle(#radius)                         one value
+Card(last_digits:string&=~"\\d{4}")     a payload that is a record with these fields
+```
 
-## B5. Pure expressions
+1. A constructor is declared by the type declaration of which it is an alternative. A second declaration is `E_DUPLICATE` and a use without one is `E_UNKNOWN`. Elsewhere in a type it may stand only in a meet with a type that has it, as in `#payment&(Card(_)|Cash)`. Where the host and the source both declare the type, the two are [met](#host-types-and-effective-types).
+2. The value is written as the type is: `Cash`, `Circle(3)`, `Card(last_digits:"4242")`. Two values of a custom type are equal if their constructors and payloads are.
+3. The set of constructors in a type is **closed**. Every [`case`](#matching) over the type must name each of them.
+4. A join mixes constructors with nothing else, and it has at most one record, one list, one dictionary and one tuple among its alternatives. `Circle(#radius)|int` and `{a:int8}|{b:int8}` are `E_TYPE`. Give each alternative a constructor.
+5. Use constructors for alternatives that the program reasons about, and [literals](#the-value-lattice) such as `"apac"|"emea"` where the text itself is the data.
 
-### What an expression can do
+### Predeclared types
 
-An expression takes a typed, immutable environment and a finite budget. It yields a typed value or a fault. Only accounting may change during evaluation. For example, `append([1,2],3)` produces a fresh list `[1,2,3]` and leaves the original list intact.
+```vl types
+#option(#value):None|Some(#value)
+#problem:{cause:string&len<=256,code:string&len<=64}
+#result(#value,#error):Error(#error)|Ok(#value)
+```
 
-Expressions have no access to host functions, input or output operations, mutable cells, handles, credentials, unrestricted imports, the clock or entropy. They cannot evaluate code from text, recurse or let function values escape. Even a statically false branch must reject unknown functions and forbidden effects. Type checking cannot perform actions, make observations or access the journal.
+`#option` is the type of something that may be absent, and `#result` of something that may have failed. There is no null reference and no exception. Nothing absent can be used before a `case` has shown that it is present. `#problem` describes an [error](#error-values).
 
-The intrinsic catalog is closed. Every intrinsic must be deterministic and reviewed. Velvet binds the collection methods and typed folds below at compile time. No expression may select a different evaluator.
+### The value lattice
+
+Types are ordered by inclusion. `A ⊑ B` holds when every value of `A` is a value of `B`.
+
+| Element | Written | Meaning |
+| --- | --- | --- |
+| Top | `_` | Every value |
+| Bottom | `_\|_` | No value |
+| Meet, or unification | `A&B` | The values in both. The greatest lower bound. |
+| Join, or disjunction | `A\|B` | The values in either. The least upper bound. |
+| Literal | `3`, `"us"`, `true` | The one value |
+
+Meet and join are commutative, associative and idempotent, and each distributes over the other. `_` is the identity of meet and `_|_` is the identity of join. The order in which constraints are written or combined never changes the result. These are laws of the sets of values. Under a [default](#defaults) each of the two operators keeps the first three laws, and neither distributes over the other.
+
+One use of `&` is not an intersection of values. A dictionary type met with a record type [constrains the record's fields](#meet-rules), although a dictionary and a record are values of different kinds. Before anything else is computed, names are replaced by their types and joins are moved outward. Every operand of a meet is then gathered, the host's included. The records among them are met, and after that each dictionary type is applied to the result and removed. So the order does not matter, also when one of the records is open. The laws above, and absorption (`A|(A&B)` is `A`), hold of what is left.
+
+Types are compared by their values. `{a!:T}`, `{a:T}` with a default and `{a:T}` contain the same values. They differ only in what [decoding](#defaults) does when `a` is absent.
+
+A declared type, a slot, a graph input or a graph result must not be bottom. A program that makes one is refused with `E_BOTTOM`. An optional field whose type is bottom is a field that must be absent. A list whose element type is bottom is the empty list, if its length allows zero.
+
+A join of constructors is a **closed** type, and so are `bool`, a join of literals, an `int` and a join of kinds. Its members can be listed or divided into finitely many parts, and [coverage](#coverage) uses that.
+
+### Meet rules
+
+| Operands | Meet |
+| --- | --- |
+| Two numeric or instant bounds of one kind | The intersection, which may be a union of intervals when `!=` is used |
+| Two length bounds | The intersection of the length intervals |
+| Two text patterns | The texts that match both |
+| Literal and any type | The literal if it is a member, otherwise bottom |
+| Two lists | The meet of the element types and of the lengths |
+| Two dictionaries | The meet of the key types, of the value types and of the lengths |
+| A record and a dictionary type `{[K]:T}` | The record with `T` met into every field. Bottom if the name of a required field is not in `K`. An optional field whose name is not in `K` is dropped. A length bound counts the fields that are present, and must hold for every choice of optional fields. This is CUE's pattern constraint on a closed struct. |
+| Two tuples of one length | The meet position by position |
+| Two equal constructors | The constructor with the payloads met. Bottom if that is bottom. |
+| Two different constructors | Bottom |
+| Two [records](#records) | Field by field, as that section defines |
+| Different kinds | Bottom |
+
+A meet of two custom types therefore keeps the constructors that both have, and `#payment&(Card(_)|Cash)` is a `#payment` that is not a transfer.
+
+A bound applies to the kind it is met with. `int&>=0` is an integer bound and `instant&>="2027-01-01T00:00:00Z"` a time bound. A bound, length bound or pattern on a kind it cannot apply to is `E_TYPE`. A length bound applies to `string` and `bytes` (bytes), lists (items) and dictionaries (entries). `<`, `<=`, `>` and `>=` on a `string` use the order of Unicode scalar values, so the texts that satisfy one form a regular language.
+
+A name in a bound is a [sibling field](#records) or a constant. In a length bound it is a constant, an `int` of at least 0.
+
+### Records
+
+A record type is **closed** unless it ends in `...`. A closed record has exactly the fields it names. An open record may have others.
+
+| Meet of | Result |
+| --- | --- |
+| Closed and closed | Closed, with each common field met. A required field that the other side lacks gives bottom. An optional one is dropped. |
+| Closed and open | Closed. Common fields are met. A required field of the open side that the closed side lacks gives bottom. An optional one is dropped. |
+| Open and open | Open, with the union of the fields |
+
+An open type and `_` are constraints and never the type of a value. Every input, result and slot must have a closed type once the host's type is met. Otherwise it is `E_TYPE`. An unknown field in data is therefore always an error and never ignored.
+
+**Optional and required fields.** A record value holds a value for each field that is present. `name?:T` is a field that may be absent. Reading it gives an `#option(T)`, which is `Some(x)` if the field is present and `None` if not. Writing `Some(x)` makes it present and `None` makes it absent. `name!:T` is a field that the data itself must supply, so a [default](#defaults) never fills it. A plain `name:T` must have a value, from the data or from a default.
+
+These hold as constraints on data, which is the sense in which CUE orders them.
+
+```text
+{a!:T} ⊑ {a:T} ⊑ {a?:T}
+{a?:T}&{a:U} = {a:T&U}        {a!:T}&{a?:U} = {a!:T&U}        {a!:T}&{a:U} = {a!:T&U}
+```
+
+**Embedding.** `{#money...,sku:string&len<=32}` has every field of `#money` and the field `sku`. As in CUE, `...` after a name takes the fields and not the closedness. An embedded type must be a record. A field that appears twice is met. Embeddings come before fields and are sorted.
+
+**Wire names.** `user_id@"userId":int` is a field called `user_id` in expressions and `userId` in JSON. Without `@` the two are the same. A constructor may have one too, as in `Card@"card"(…)`. Two fields or constructors with one wire name are `E_DUPLICATE`, and types with different wire names for one field have a bottom meet.
+
+**References to siblings.** A name in a bound, such as `>=lo_seconds`, is a field of the innermost record that encloses it, if that record has one, and otherwise a constant. If both exist it is `E_SHADOW`. If neither does it is `E_UNKNOWN`. The name is resolved where the bound is written, and again in a record that embeds it. Neither field may be optional, and both must be `int` or both `instant`. Two fields may bound each other. Nothing is computed from a sibling, so this is a constraint and not a cycle. In `#window` above, `hi_seconds` is at least `lo_seconds` in every value.
+
+### Text patterns
+
+A pattern describes a regular language. It always matches the whole text.
+
+```ebnf
+pattern     = branch { "|" branch } .
+branch      = { piece } .
+piece       = unit_match [ "*" | "+" | "?" | "{" unsigned [ "," [ unsigned ] ] "}" ] .
+unit_match  = "." | class | "(" pattern ")" | pattern_esc | pattern_char .
+class       = "[" [ "^" ] class_item { class_item } "]" .
+class_item  = class_char [ "-" class_char ] | pattern_esc .
+pattern_esc = `\` ( "d" | "w" | "s" | `\` | "." | "*" | "+" | "?" | "(" | ")" | "[" | "]"
+            | "{" | "}" | "|" | "^" | "-" ) .
+pattern_char = /* any unicode_char except . * + ? ( ) [ ] { } | \ */ .
+class_char   = /* any unicode_char except ] \ ^ - */ .
+```
+
+`.` is any one Unicode scalar value, LF included. A class is any one of its items, or with `^` any one scalar that is not among them. `a-z` is every scalar from `a` to `z`, and a range that descends is `E_PATTERN`. `\d` is an ASCII digit, `\w` an ASCII letter, digit or underscore, and `\s` a space, tab, LF or CR. `{m}` is exactly `m` repetitions, `{m,}` at least `m` and `{m,n}` from `m` to `n`, with `m <= n`. Repetition counts are at most 1,000. Text that does not match `pattern` is `E_PATTERN`. Inside a Flow text literal a backslash is written `\\`.
+
+Unlike in CUE, `^` and `$` are never needed, because a match is always of the whole text. There are no anchors, back references, look-around, capture groups or flags. Because every pattern denotes a regular language, emptiness, intersection and inclusion are decidable, and a checker decides them by automaton construction. Two limits keep that work small. A pattern has at most 4,096 positions, which are its single-character parts after every counted repetition is written out. Its subset construction reaches at most 4,096 states, before any minimization. More is `E_PATTERN`. A meet or union of patterns that passes the second limit is `E_UNPROVED`.
+
+### Defaults
+
+`*` marks one alternative of a join as the default. `*8080|int&>=1&<=65535` is a port that is 8080 when data does not give one.
+
+1. A marked type is a pair `⟨V,D⟩`, where `V` is the type and `D ⊑ V` its default part. A type with no mark is `⟨V⟩` and has no default part, which is not the same as the empty one, `⟨V,_|_⟩`.
+2. `⟨V,D⟩&⟨W,E⟩ = ⟨V&W,D&E⟩` and `⟨V,D⟩&⟨W⟩ = ⟨V&W,D&W⟩`. `⟨V,D⟩|⟨W,E⟩ = ⟨V|W,D|E⟩` and `⟨V,D⟩|⟨W⟩ = ⟨V|W,D⟩`. `*⟨V⟩` is `⟨V,V⟩` and `*⟨V,D⟩` is `⟨V,D⟩`. In a join where some alternative has a `*`, one without a `*` first loses any default of its own. These are CUE's rules U0–U2, D0–D2 and M0–M3. They are applied to the type as written. Joins are moved outward only to compute `V`, because the default part does not distribute: `(*1|2)&(*3|1)` has the empty default, and `(*1|2)&*3|(*1|2)&1` the default 1.
+3. A default applies only if `D` is exactly one value after every meet, the host's included. A marked type whose `D` is empty or has several values is refused with `E_DEFAULT`.
+4. Defaults act in one place, the type of a required field. Anywhere else, as in the items of a list or an optional field, the type `⟨V,D⟩` means `V`, and a `*` written there directly is `E_DEFAULT`. When JSON or adapter data is [decoded](#decoding-json) into a record and a required field is absent, its default is used.
+5. Defaults never act on a program. A record expression must write every field, and a `None` for an optional one. A `null`, an empty text or a value of the wrong type is never replaced.
+
+A default can only choose a value that the host already allows, so it cannot grant anything.
+
+### Type declarations
+
+`#name:T` names a type. A name may be used before its declaration. A reference that reaches itself through any path is `E_CYCLE`, so every type expands to a finite tree. An undeclared name is `E_UNKNOWN`.
+
+**Parameters.** `#page(#row):T` declares a type with parameters, as a generic type in Gleam. `#page(#order)` is `T` with `#order` in place of `#row`. The number of arguments must match, or it is `E_TYPE`. A declaration with parameters is not a type by itself, and every type is fully applied before anything is checked. A parameter that `T` does not use is `E_UNUSED`.
+
+### Host types and effective types
+
+A host contract names types of its own. Where a name is declared by the host and by the source, the two are met.
+
+```text
+effective(T) = host(T) ⊓ source(T)
+```
+
+1. A name declared on one side only has that side's type. The root graph's input and result types must be names that the host declares.
+2. A source bound, length bound or literal that admits a value the host excludes is `E_WIDEN`. If the host allows 1–60, then `int&>=5&<=15` is accepted and `int&>=5&<=90` is refused. Flow never clips a request to fit.
+3. An unstated bound adds no restriction and is not a widening.
+4. A source field that a closed host record does not have is `E_WIDEN`. To restrict some fields and leave the rest, write an open record: `#request:{divisor:int&>=1,...}`.
+5. A run's input is validated against the effective type. A program may not refuse an input that the host allows. If the root's effective input type is smaller than the host's, or a root `requires` excludes some of it, the program is refused with `E_NARROW`, unless the contract [permits it](#conditions-on-the-program).
+
+The effective type is never larger than the host's type. That is a property of meet, not a check that could be forgotten.
+
+### Explicit bounds
+
+Everything has a limit, and the limit is written down.
+
+1. Every `string`, `bytes`, list and dictionary in a declared type or a claim has a finite greatest length. It comes from a `len` bound, or from a pattern or literals that allow only finitely many texts.
+2. Every `int` and `float` has a finite least and greatest value. A sized integer and a literal have both. `instant` has the range of its kind.
+3. The rule applies to the effective type, so the host's bound counts. A type that still lacks a bound is `E_UNBOUNDED`. The header's `bytes` is a ceiling and not a substitute.
+
+A plain `int`, such as the result of `len`, may appear inside an expression. It needs a bound when it is stored in a declared place.
+
+### Deciding inclusion
+
+`A ⊑ B` is decided, not approximated. Both types expand to finite trees. Joins are moved outward until each side is a union of join-free types, with at most 256 alternatives. A join of literals of one kind, and of ranges of one kind, counts as one alternative, so the type of `err.code` on `300..599` is one. The checker then asks whether a value of `A` exists outside every alternative of `B`. Each numeric, length and sibling bound becomes a linear constraint on integers. A list or dictionary needs one arbitrary element for each alternative of `B`, because one bad element is enough to leave a type. Text patterns and orders are decided by automata and floating-point bounds by interval comparison. A length bound on a text is compared with the set of byte lengths that the automaton accepts, and one on a dictionary also with the number of texts in `K` if that is finite, since keys differ. What remains is a [verification condition](#verification-conditions) in linear integer arithmetic. More than 256 alternatives is `E_UNPROVED`. A type is bottom when it is included in `_|_`, which is decided in the same way.
+
+### Joining control paths
+
+Where control paths meet, a slot's type is the join of its incoming types, taken member by member. It contains every incoming type and may contain more: `{a:1,b:1}` and `{a:2,b:2}` give `{a:1|2,b:1|2}`. A [sibling bound](#records) is kept if every incoming type has it. The types must be [compatible](#typing), or `E_JOIN` results. [Merging facts](#merging-facts) says what stays known about the value.
+
+A type may be a join of several kinds, such as `int|string` or `string|null`. A value of such a type supports `==`, `!=`, [`as`](#general) and a `case` over its [kinds](#patterns), and nothing else.
+
+### Logical size
+
+The header's `bytes` and every other byte limit count logical bytes.
+
+| Value | Logical bytes |
+| --- | --- |
+| `bool`, `null`, `unit` | 1 |
+| `int`, `float`, `instant` | 8 |
+| `string`, `bytes` | 4 plus the content bytes |
+| record, tuple | The sum of the members |
+| `list` | 4 plus the sum of the items |
+| `dict` | 4 plus the sum of the keys and values |
+| constructor | 2 plus the payload, if any |
+
+### Decoding JSON
+
+Decoding turns JSON text into a value of a declared type. It happens for a run's input, for adapter data and in [`parse_json`](#encoding-hashing-and-json).
+
+| Type | JSON |
+| --- | --- |
+| `bool`, `null` | The same JSON value |
+| `int` | A number with no fraction and no exponent, in range |
+| `float` | Any number, rounded to nearest with ties to even. An overflow is invalid. |
+| `string` | A string. Unpaired surrogates are invalid. |
+| `bytes` | A string of canonical padded Base64 |
+| `instant` | A string `YYYY-MM-DDTHH:MM:SSZ` |
+| `unit` | `null` |
+| record, `dict` | An object. A repeated key is invalid. |
+| `list`, `tuple` | An array |
+| `#option(T)` | `null` for `None`, otherwise `T`. For an optional field, absence is `None` and a `null` must be allowed by `T`. |
+| Any other constructor | Without a payload, a string that is its wire name. With one, an object with exactly one key, its wire name. |
+
+For a join of kinds the JSON value's own kind selects the alternative. If two alternatives accept one JSON value with different meanings, such as `string|instant`, decoding into the type is `E_TYPE`. Data that does not fit is rejected whole. It is never repaired, truncated or partly accepted. `#option(T)` where `T` itself accepts `null` is ambiguous in the same way and is refused with `E_TYPE` where it would be decoded or encoded.
+
+### Encoding JSON
+
+Encoding is the inverse of decoding and gives one text for one value. [`to_json`](#encoding-hashing-and-json), the adapters and the writers use it.
+
+1. There is no space outside strings. Keys are wire names, in ASCII order. An absent optional field is left out.
+2. In a string, `"` and `\` are escaped with a backslash, and LF, CR and tab are written `\n`, `\r` and `\t`. Every other character below U+0020 is `\u` and four lower-case hexadecimal digits. Nothing else is escaped.
+3. An `int` is its shortest decimal spelling. A `float` is the spelling of [`float_text`](#numbers).
+4. The longest form of a type is computed from its bounds. A text of `p` bytes has at most `6p+2`.
+
+## Constants
+
+```ebnf
+ConstDecl = name ":" Expr .
+```
+
+A constant is a name with one value, as a concrete field is in CUE: `regions:["apac","emea","us"]`. Its expression may use literals, functions and other constants, written before or after it. A constant that needs its own value is `E_CYCLE`. The checker evaluates it, and the cost counts toward the [checker fuel](#determinism). Every proof that its operations need is made on the values themselves. Its type is the one that [Typing](#typing) infers for the value written out as literals, so `regions` has type `[..."apac"|"emea"|"us"]&len==3`. An undefined name is `E_UNKNOWN`.
+
+## Expressions
+
+The data language of Flow is called **Flow expressions**. It computes a value from values and does nothing else.
+
+1. **Pure.** An expression cannot perform I/O, read a clock, draw randomness, change a value or call a host function.
+2. **Total.** Evaluating an expression of an admitted program always yields a value of its type. Every operation that is undefined for some operands needs a [proof](#verification-conditions) that those operands cannot occur, or returns an `#option` or a `#result`.
+3. **Deterministic.** The same operands give the same bytes on every machine.
+4. **Bounded.** There is no recursion and no unbounded iteration. Every list has a maximum length, so every expression has a maximum cost that is known before the run.
+5. **Closed.** Every function is a built-in or is declared in a file whose bytes are fixed. There are no function values and no dynamic evaluation.
+
+Time, identifiers and randomness enter a program only through [`observe`](#observe), which records them.
+
+### Grammar of expressions
+
+```ebnf
+Expr        = Let | PipeExpr { "&" ClaimType } .
+Let         = "let" Pattern "=" Expr ";" Expr .
+ClaimType   = TypeRef | Kind | "(" Type ")" .
+PipeExpr    = OrExpr { "|>" Invocation } .
+OrExpr      = AndExpr { "||" AndExpr } .
+AndExpr     = CompareExpr { "&&" CompareExpr } .
+CompareExpr = SumExpr [ RelOp SumExpr ] .
+SumExpr     = ProductExpr { ( "+" | "-" ) ProductExpr } .
+ProductExpr = UnaryExpr { ( "*" | "/" | "%" ) UnaryExpr } .
+UnaryExpr   = ( "!" | "-" ) UnaryExpr | PostfixExpr .
+PostfixExpr = Primary { "." name | "[" Expr "]" } .
+Primary     = decimal | unsigned | text | template | "true" | "false" | "null" | "unit" | name
+            | Invocation | Construct | RecordExpr | DictExpr | ListExpr | TupleExpr | CaseExpr
+            | "(" Expr ")" .
+Invocation  = name [ "." name ] "(" [ Argument { "," Argument } ] ")" .
+Argument    = name ":" [ Expr ] | Lambda | TypeRef | Expr .
+Lambda      = ( name | "(" name "," name ")" ) "->" Expr .
+Construct   = constructor [ "(" ( Expr | Field { "," Field } ) ")" ] .
+RecordExpr  = "{" [ RecordItem { "," RecordItem } ] "}" .
+RecordItem  = ".." Expr | Field .
+DictExpr    = "{" ( Entry { "," Entry } | Comprehension "->" Entry ) "}" .
+Entry       = "(" Expr ")" ":" Expr .
+ListExpr    = "[" [ ListItem { "," ListItem } | Comprehension "->" Expr ] "]" .
+ListItem    = [ ".." ] Expr .
+TupleExpr   = "#(" Expr { "," Expr } ")" .
+```
+
+From strongest to weakest, precedence is postfix, unary, product, sum, one comparison, `&&`, `||`, `|>` and `&`. Binary operators associate to the left. Comparisons do not chain. A `name` directly followed by `(` is a call of a [built-in](#built-in-functions) or a [declared function](#functions). An unknown one is `E_UNKNOWN`. A `Lambda` or a `TypeRef` may stand only where a built-in's signature has one.
+
+A `let` takes the whole expression after its `;`, so its body ends where the text around it does.
+
+There is no conditional operator. A `case` over a `bool` is the one way to choose.
 
 ### Names in scope
 
-Scope is lexical. A reserved root cannot shadow a live binding. A nested collection operation that needs the same root as an enclosing operation is invalid.
-
-| Name | Meaning and scope |
-| --- | --- |
-| `in` | Current graph input |
-| `v.name` | A slot visible at node entry |
-| `c.name` | An earlier constant. A constant is a typed, pure, closed expression whose only reads are earlier constants. |
-| `res` | Successful result, available only in `ok` |
-| `err` | Error, available only at an error destination |
-| `item`, `index` | Current item and position, only in a Map selector |
-| `carry` | Current loop value, only in the loop test |
-| `x` | Current collection element or payload of the selected matching arm |
-| `a` | Immutable accumulator in a fold |
-| `ctx.run.id`, `ctx.step.name` | Bounded host text |
-| `ctx.step.retry_count` | Ordinary retry count at entry. Arguments are evaluated once per invocation, so the original call sees zero. |
-| `ctx.task.token` | Permitted only in the dedicated token field |
-
-Bare `v`, `c` and `ctx` are invalid. Additional context fields require a later language version. Typed input may contain recorded metadata. It cannot stand in for a privileged capability.
-
-### Evaluation order
-
-From strongest to weakest, precedence is field selection and calls, unary operators, products, sums, one comparison, logical AND, logical OR and finally the conditional. Binary operators associate to the left. Unary operators bind to the right. Parentheses never change types.
-
-Evaluate operands, arguments and collection members from left to right. The first fault wins. Boolean AND and OR short-circuit. In `ifelse`, matchers and `or_default`, evaluate only the selected alternative. Type-check and cost every alternative. Reserve the discriminator plus the most expensive possible arm. At execution charge the discriminator and only the arm evaluated. An empty collection or a constructor missing type arguments needs an unambiguous expected type.
-
-### Arithmetic and comparisons
-
-An unsigned integer token denotes an `Int` magnitude. To write the minimum signed integer, use `-9223372036854775808`. The unary minus must touch the digits. Reject `-(9223372036854775808)` because the intervening parenthesis leaves an out-of-range magnitude. Reject all other out-of-range literals.
-
-Integer addition, subtraction, multiplication and negation trap on overflow. For a nonzero divisor `b`, division and remainder satisfy
-
-```text
-q = a/b
-r = a%b
-a = bq + r
-0 ≤ r < abs(b)
-```
-
-Compute in mathematical integers and check only the requested result. For example, `-7/3` gives `-3` and `-7%3` gives `2`. Dividing the minimum integer by `-1` overflows. Its remainder by `-1` is zero. A zero divisor traps.
-
-Round decimal floats to nearest binary64 with ties to even. Round each addition, subtraction, multiplication and division separately. Normalize negative zero to positive zero. Forbid NaN, infinity, a zero divisor, fused evaluation and floating-point remainder. Numeric operators cannot mix types.
-
-Order comparisons require scalars of the same type. `false` precedes `true`. Text follows Unicode scalar order. Equality compares like-typed closed data recursively. Guards and short-circuit operators require `Bool`.
-
-### Intrinsics
-
-The argument names below describe roles and have no special spelling in source. Each operation requires finite bounds on inputs, intermediate storage, work and output. A certain fault in a statically reachable operation prevents admission. A dynamic fault becomes `QueryEval` and publishes no partial state.
-
-| Form | Result and requirements |
-| --- | --- |
-| `ifelse(p,t,f)` | Select exactly one arm using Boolean `p`. Both arms have the same type. |
-| `len(xs)`, `get(xs,i)` | Count items. Fetch a zero-based list element as an `Option`, returning `None` outside the list. |
-| `append(xs,e)`, `contains(xs,e)` | Return a fresh list with one extra item, or test structural membership. |
-| `some(e)`, `none()` | Construct a typed `Option`. |
-| `is_some(o)`, `or_default(o,d)` | Test presence, or unwrap the value and evaluate `d` only when absent. |
-| `match_option(o,n,s)` | Evaluate `n` for `None` or `s` for `Some` with payload `x`. |
-| `ok(e)`, `error(e)` | Construct a typed `Result`. |
-| `match_result(r,s,f)` | Evaluate `s` for `Ok` or `f` for `Err`, binding the payload to `x`. Arms agree in type. |
-| `map(xs,b)`, `filter(xs,p)` | Bind `x` per item. Transform or retain items in source order. The predicate returns `Bool`. |
-| `fold(xs,z,b)` | Bind `x` and `a`. Return the type of the seed `z`. |
-| `range(lo,hi,delta)` | Generate integers starting at `lo`, stopping before `hi` in the direction of nonzero `delta`. A step pointing away gives an empty list. |
-| `partition(xs,k)`, `unique(xs)` | Split in order into chunks of positive size `k` with a possibly shorter last chunk, or keep each first occurrence by structural equality. |
-| `decimal(i)` | Shortest signed base-ten `Int` spelling with no padding or leading plus. Zero is `0`. |
-| `merge(l,r)` | Shallow record union. On a same-typed collision, take the right value. |
-| `concat(l,r)`, `split(s,d)` | Join two texts, or split on each scalar in delimiter text `d` and retain empty fields. |
-| `bytes_len(b)`, `encode64(b)` | Count UTF-8 or binary bytes, or turn `Bytes` into standard padded Base64. |
-| `decode64(s)` | Return `Result(Bytes,Text)`. Noncanonical input gives the error `"InvalidBase64"`. |
-| `glob(s,p)` | Match the entire text using bounded dynamic programming. Star matches zero or more scalars. Backslash escapes only star or backslash. |
-| `tuple(e,...)`, `at(t,i)` | Construct a tuple from a nonempty argument list, or select a position using a statically in-range literal. |
-| `variant(k,e)`, `tag(t)`, `payload(t,k)` | Construct a host-declared variant with a literal text tag, read its tag text, or return an `Option` of the named tag's payload. |
-
-### Collection methods and conditionals
-
-A collection method follows the value it operates on. For instance, `in.rows.filter(x,x.ok).map(x,x.score)` first selects approved records, then projects their scores. The second `x` denotes a row in the filtered list. The first binding is already out of scope.
-
-The receiver is evaluated once. With the exception of `.size()`, which has no body, each method binds the identifier `x` in its body. They cannot shadow a live `x`. Evaluate the list from left to right, stopping at the first fault or the specified decision. Check all bodies for type, scope, potential effects and worst-case work before execution. A predicate must return Bool.
-
-| Form | Result | Empty list |
+| Name | Meaning | Where |
 | --- | --- | --- |
-| `xs.filter(x,p)` | The elements satisfying p in their original order | Empty list |
-| `xs.map(x,e)` | The value of e for each element, in order | Empty list |
-| `xs.all(x,p)` | False at the first false predicate, otherwise true | true |
-| `xs.exists(x,p)` | True at the first match, otherwise false | false |
-| `xs.exists_one(x,p)` | True for exactly one match. Stop with false at a second match | false |
-| `xs.size()` | Number of list elements as Int | 0 |
+| `in` | The input of this graph | Everywhere in a graph |
+| `out` | The result | In `ensures` |
+| `res` | The successful result of the state's operation | In `expect` and on `Ok` clauses |
+| `err` | The [error](#error-values) being handled | On clauses that name errors |
+| `item`, `index` | The current item and its zero-based position | In the `each` line of [`map`](#map) and [`reduce`](#reduce) |
+| `batch`, `index` | The current batch and the position of its first item | In the `each` line of a `map` with a `batch` line |
+| `carry` | The value carried between rounds | In the `each` line of `reduce`, the `until` of [`loop`](#loop) and its `LoopLimit` clause |
+| `ctx` | [Context values](#context-values) | Everywhere in a state |
+| Any other name | A slot, constant, parameter, or a name that a pattern, comprehension or lambda binds | In the body it introduces, for a bound name |
 
-In this table `xs` stands for any list expression. The compiler normalizes the first two methods to `filter(xs,p)` and `map(xs,e)`, and the last to `len(xs)`. The three quantifiers are intrinsic receiver operations. They charge one operator, one visit per inspected element and each predicate evaluation, using C2. They have no bare function spelling. A method call contributes one operator to the expression height, plus the implicit binder on its body. A field named `map` is still an ordinary field in `in.map`. Only the literal `.map(` starts the method.
+1. A bound name must not repeat a name already in scope, or it is `E_SHADOW`. Separate bodies may reuse a name.
+2. Reading a name that is not in scope is `E_SCOPE`.
+3. What a name is bound to is outside the scope of that name.
 
-The conditional `p?t:f` means `ifelse(p,t,f)`. It associates to the right. Both alternatives must have compatible types, but only one is evaluated. For example, `in.rows.all(x,x.ok)&&in.rows.exists(x,x.score>=in.limit)?100:0` awards 100 points only if all reviews passed and at least one reached the limit. An empty list earns zero.
+### Interpolation
 
-Velvet fixes the binder name, requires statically bounded lists, has no dynamic host methods and uses B5's short-circuit and integer rules. It accepts this closed subset of CEL syntax. Values do not become executable expressions, and text cannot name a function to call.
+`"\(e)"` is a text with the value of `e` in it, as in CUE. `e` is a `string`, which is inserted as it is, an `int`, which is inserted as its shortest decimal spelling, or a `bool`. Any other kind is `E_TYPE`. Use [`fixed`](#numbers), [`instant_text`](#time-functions) or another function to say how it is spelled. An expression in a hole contains no quotation mark. Interpolation is the only way to join texts, apart from [`join`](#text) for a list of them.
 
-### Folding from the right
-
-Try `fold([1,2,3],0,x-a)`. The final element is visited first. The result is `1-(2-(3-0))`, which is `2`.
-
-The defining equations use `h::t` for a list with head `h` and tail `t`.
-
-```text
-fold([],z,b)   = z
-fold(h::t,z,b) = b[x=h,a=fold(t,z,b)]
+```vl expr
+"/pr/\(in.pr_number)/files"
+"\(in.last_name), \(in.first_name)"
 ```
 
-Evaluate the list and seed once. Traverse from last to first without recursion, evaluating the body once per element. Prove that the seed establishes and every step preserves an accumulator invariant covering byte size and numeric range. The invariant may depend on the number of elements already processed.
+### Records, lists and tuples
 
-A conformance test must check `fold([1,2],0,x-a)`. The result is `-1`. A left fold using accumulator minus element would give `-3`. Use serial order by default. Parallel reassociation requires a separate proof that values, faults, order and accounting are preserved.
+```vl expr
+{..in.defaults,retry_count:3}
+[..in.tags,"new"]
+[..in.left_rows,..in.right_rows]
+#(in.total_cents,"ok")
+{("apac"):1,("emea"):2}
+```
 
-## B6. Outcomes, state machine and time
+1. `{..r,a:e}` has the fields of `r`, and `a` with the value `e` whether or not `r` had it. The new type must be [compatible](#typing) with that of a field it replaces. An optional field of `r` stays optional, and `e` is then an `#option`. Spreads come first. Two spreads that both have a field are `E_DUPLICATE`.
+2. `[..xs,e]` is the items of `xs` followed by `e`. A spread may stand anywhere in a list.
+3. `{(k):e}` is a dictionary. Its keys are texts, and the parentheses are CUE's mark of a computed field. A record's fields are fixed by its type and can never be computed. Keys in one expression that are not distinct literals are `E_KEYS`.
+4. A tuple is taken apart by a pattern. It has no other operation but `==`.
+5. `{}` is the empty record, or the empty dictionary where a dictionary is expected.
 
-### A run and its frames
+### Comprehensions
 
-A run carries the pinned deployment and input, next logical sequence number, remaining budgets, immutable observations, journal and a finite set of graph frames. Each frame holds an invocation path, graph, current node, immutable input and environment, phase, attempt counters, pending obligations and an optional typed error.
+A comprehension builds a list or a dictionary from others, as in CUE. It is the only way to map, filter and flatten.
 
-After admission, enter the root start once. A running workflow may suspend. A durable resume continues the same run. The run ends in exactly one state, `succeeded`, `failed`, `cancelled` or `faulted`. Terminal states are absorbing. Reject a second terminal record or any attempt to execute a node after termination.
+```ebnf
+Comprehension = ForClause { ForClause | IfClause | LetClause } .
+ForClause     = "for" [ ( name | "_" ) "," ] Pattern "in" Expr .
+IfClause      = "if" Expr .
+LetClause     = "let" Pattern "=" Expr .
+```
 
-Each logical transition checks authorization and remaining budgets, computes the change from a snapshot and commits the event and successor together or neither. Use B9's intent protocol for external work. Internal steps may be batched only if observable behavior, total charges, cancellation points and replay remain identical. Children with distinct state cannot race to write it.
+```vl expr
+[for o in in.orders if o.open -> o.id]
+[for i,o in in.orders -> {position_index:i,sku:o.sku}]
+[for g in in.groups for r in g.rows let net_cents=r.cents-g.fee_cents if net_cents>0 -> net_cents]
+{for k,v in in.labels if starts_with(k,"app/") -> (k):v}
+[for #(a,b) in zip(in.left_rows,in.right_rows) -> a==b]
+```
 
-Given identical source, manifest, input and ordered observations, outcomes, logical charges and dispatch identities must match. Actual elapsed time and external completion order are observations. Source alone cannot determine them.
+1. Clauses nest from left to right. For each choice of items that passes every `if`, the part after `->` gives one item or one entry. The order of the result is the order of the sources.
+2. `for x in xs` takes each item of a list. `for i,x in xs` also binds its zero-based position. `for k,x in d` takes each entry of a dictionary in key order. With a dictionary both names must be written, and `_` stands for one that is not wanted.
+3. The patterns of `for` and `let` must be **irrefutable**: alone they [cover](#coverage) the type. An item that does not match is never skipped in silence. Use `case` in the body, or an `if`.
+4. **Distinct keys.** The keys of a dictionary comprehension must be distinct by construction. That is so if it has one `for` clause and the key is the first name of `for k,x in d`, the item of `unique(xs)` or of a constant list of distinct literals, or the `k` of `distinct_by(xs,x -> k)` written on the same item. Anything else is `E_KEYS`. Where keys can repeat, [`group_by`](#lists) keeps every item.
 
-### Node behavior
+### Pipelines
 
-| Kind | Rule |
+`x|>f(a)` means `f(x,a)`, as in Gleam. The left side becomes the first argument.
+
+```vl expr
+[for l in in.lines -> l.cents]|>sum()
+in.people|>sort_by(p -> p.last_name)|>reverse()
+distinct_by(in.tags,t -> lower(t))|>slice(from:0,to:5)|>join(",")
+```
+
+[Canonical form](#canonical-form) decides between the two spellings. A first argument that is itself a call, a comprehension or a pipeline is piped, and any other is written inside the parentheses. Nested calls therefore always read from left to right. The second example above is not canonical for that reason. Its one spelling is `sort_by(in.people,p -> p.last_name)|>reverse()`.
+
+### Claims
+
+`e&#total` is CUE's unification of a value with a type. In CUE a value outside the type gives bottom. Here the checker must prove that this cannot happen, so a claim never changes a value and never converts it. It gives `e` the static type `#total`. What was proved before stays known.
+
+```vl expr
+[for l in in.lines -> l.cents]|>sum()&#total
+```
+
+### Typing
+
+The checker gives every expression one **static type**. The type decides which operators and functions apply, and a mistake is `E_TYPE`. Beside the type the checker carries [facts](#facts-about-results), such as the range of an integer, and the facts decide the proofs.
+
+**Kind forms.** The kind form `U(T)` of a type is `T` with every literal, bound, length bound and pattern replaced by its kind, every `!` and default dropped and equal alternatives merged. Constructors stay, with the kind forms of their payloads. `U(int&>=0&<=9)` is `int`, `U("a"|"b")` is `string`, `U({xs:[...int8]&len<=9})` is `{xs:[...int]}` and `U(Circle(#radius)|Cash)` is `Cash|Circle(int)`.
+
+- `S` **fits** `T` when `U(S) ⊑ U(T)`. An `int` fits `int|string`, `{a:int}` fits `{a?:int}` and `None` fits `#option(int)`.
+- `S` and `T` are **compatible** if one is `_|_`, or if all of these hold. The kinds in one are among the kinds in the other, where all constructors are one kind. Records in both have compatible common fields, and a field that one lacks is optional in the other. Tuples in both have one length and compatible members. Lists and dictionaries in both have compatible items. A constructor in both has compatible payloads, or none in either. So `S` and `T` are compatible whenever one fits the other, and `{a:None}` and `{a:Some(1)}` are too.
+- Several types are compatible if every two of them are. The order of clauses or paths never decides it. Their join is the union, in which records, tuples, lists, dictionaries and payloads are joined member by member, so that they stay one.
+
+**Expected types.** Some places say what type they want: a claim, a graph's input or result, a parameter and a field of an operation that the contract types. An expression `e` is checked against an expected type `T` as follows.
+
+1. A record expression must have exactly the fields of `T`, and each member is checked against its field. Against an optional field `a?:F` the member is checked against `#option(F)`. A missing field is `E_TYPE` and an unknown one `E_UNKNOWN`.
+2. The items of a list, and the body of a comprehension, are checked against the item type of `T`. The payload of a constructor is checked against its payload in `T`.
+3. A `case` and a `let` pass `T` on to their clauses and body.
+4. If `T` is a join, rules 1–3 use the one alternative whose kind, and for a record whose field names, agree with `e`. With none or several, rule 5 applies.
+5. Any other expression has its type inferred. The inferred type must fit `T`, and the [type goal](#verification-conditions) proves that the value is in `T`.
+
+**Inference.** Without an expected type, the type comes from the parts.
+
+| Expression | Static type |
 | --- | --- |
-| `pass` | Evaluate the update and exit once without effects. |
-| `choice` | Test Boolean guards in written order. Take the first true arm, otherwise `else`. A fault never counts as false. |
-| `wait` | Use a nonnegative `Int` duration in seconds for `dur` or an `Instant` target for `until`. Suspend until the observed deadline. A past target resumes immediately and still costs a transition. Never resume early. |
-| `succeed` | Evaluate and type-check the output. Close only this invocation. |
-| `fail` | Evaluate the `Text` code, then the `Text` cause. Emit a declared failure. The parent receives a child error at the graph boundary. |
-| `task`, `http` | Follow B8. Only a validated success supplies `res`. |
-| `parallel` | Evaluate arguments in branch order on one snapshot. Then run one graph per branch. All return the same type. Produce a `List` in declaration order. B7 defines failure handling. |
-| `map` | Follow B7 in stage order even when work overlaps. |
-| `loop` | Use the counted rule below. |
-| `observe` | Request one authorized, recorded fact. `time` yields an `Instant`, `uuid` a lowercase hyphenated version-4 UUID string and `random` a uniform `Int` from 0 through 2⁶³−1. Each needs host permission even without a named adapter. |
-| `report_fail` | Enter only from a handler. Send one bounded report through the named reviewed adapter. Keep the original error for ordinary report outcomes. Hard faults take precedence. Record delivery status separately. Reporting cannot recurse. |
+| A literal | Its literal type. `null` and `unit` are kinds. |
+| A template | `string` |
+| `in`, `out`, `res`, `err`, `item`, `batch`, `carry`, `ctx.x`, a parameter | The type declared for it |
+| A constant | The type of its [value](#constants) |
+| `index` | `int`, from 0 to one less than `max` |
+| A slot | The [join](#joining-control-paths) of what the routes write |
+| A bound name | The type of the part of the subject where it stands. A position that `for` binds is `int&>=0`. |
+| The accumulator of a fold | `T` if the seed is `e&#T`. Otherwise the [kind form](#typing) of the seed's type, which the body must fit. A seed such as `None` or `[]` therefore needs a claim. |
+| Arithmetic | `int` or `float`. Both operands must be of that kind. `a%b` has type `int&>=0`. |
+| A comparison, `!`, `&&`, `\|\|` | `bool`. The operands of `==` and `!=` must be compatible. |
+| `r.name` | The field's type `F`, or `#option(F)` if it is optional. A constructor has no fields until a pattern has opened it. |
+| `xs[i]` | The item type |
+| `{a:e,...}`, `#(e,...)` | A closed record or a tuple with the inferred types, no field optional |
+| `C`, `C(e)` | That constructor alone, with the inferred payload, which must fit its declaration |
+| `[e1,...,en]` | `[...T]&len==n`, where `T` is the join of the item types, which must be compatible. `T` is `_\|_` for `[]`, so `[]` fits every list. A spread adds the length of its list. |
+| `[for ... -> e]` | `[...T]`, where `T` is the type of `e`. With one `for` and no `if` it has the length bounds of its source, and otherwise only a greatest length, the product of those of its sources. |
+| `{for ... -> (k):e}` | `{[K]:T}`, where `K` and `T` are the types of `k` and `e` |
+| `case ... {...}` | The join of the clauses, which must be compatible |
+| `let p=a;b` | The type of `b` |
+| `e&T` | `T`, if the type of `e` fits it |
+| A call | As its table or declaration says. A type variable that several operands share is the join of their types, which must be compatible. |
 
-A `next` exit transfers to a local node with the original graph input and updated variables. A `succeed` exit returns a terminal success. A `fail` exit follows the failure rule. Neither terminal arm may update slots.
+Two expressions depend on the type expected where they stand: a record with a field that is optional there, where `None` leaves the field out, and `{}`. `{a:None}` without an expected type is a record whose field `a` holds `None`. Nothing else depends on its place.
 
-### Clocks and deadlines
+### Evaluation
 
-Use checked integer seconds for temporal fields. An external `Instant` must be a valid Gregorian UTC date and time in years 0001–9999, written `YYYY-MM-DDTHH:MM:SSZ`. Reject leap seconds and invalid calendar values.
+Operands, arguments and members are evaluated from left to right. `&&` and `||` evaluate the right side only when the left side does not decide the result. A `case` evaluates its subjects, then guards in order until one clause is chosen, and only the body of that clause. Order is not observable except through [cost](#cost), because evaluation has no effects and cannot fail.
 
-The host supplies monotone scheduling durations and recorded UTC snapshots. Expressions cannot read the clock. Convert an absolute wait once to `max(0,target−observed UTC)` and persist the target. A restart grants no extra time.
+**Guards are premises.** When the checker proves something about an operand, it assumes the conditions under which that operand is evaluated.
 
-The root deadline starts at accepted start. Cap each local deadline by the earliest applicable ancestor deadline. Time windows exclude their end. If an attempt expires at second 10, a result observed at second 10 loses to expiry. The root deadline ends the run. Neither a successor nor a retry can extend it.
+| Expression, with `in.d` in −10..10 | Verdict |
+| --- | --- |
+| `div_floor(in.n,by:in.d)` | Refused, `E_DIV_ZERO` |
+| `in.d!=0&&div_floor(in.n,by:in.d)>1` | Accepted |
+| `case in.d {0 -> 0;..-1\|1.. -> div_floor(in.n,by:in.d)}` | Accepted |
 
-### Simultaneous events
+### Operators
 
-At an identical observed instant within a C5 sealed cut, process pending events in this priority order.
+| Operator | Operands | Result | Must be proved |
+| --- | --- | --- | --- |
+| `+` `-` `*` | Two `int` | `int` | The result fits 64 bits |
+| `+` `-` `*` `/` | Two `float` | `float` | The result is finite. A divisor is not zero. |
+| `%` | Two `int` | `int` | The divisor is not zero |
+| `-x` | `int` or `float` | Same | The result fits |
+| `==` `!=` | Two values of compatible types | `bool` | |
+| `<` `<=` `>` `>=` | Two `int`, `float`, `string`, `bytes`, `instant` or `bool` | `bool` | |
+| `!` `&&` `\|\|` | `bool` | `bool` | |
+| `xs[i]` | A list and an `int` | The item | `0 <= i` and `i < len(xs)` |
+| `r.name` | A record | The field | The field exists, by type |
+| `e&T` | A value and a type | The value | It is in `T` |
 
-1. Hard fault.
-2. Authenticated cancellation.
-3. Root deadline.
-4. Attempt timeout.
-5. Heartbeat expiry.
-6. Timer wake.
-7. Normal delivery.
+`/` divides floats only. An integer division names its rounding: [`div_exact`, `div_floor` or `div_ceil`](#numbers). `a%b` is the Euclidean remainder `r`, with `a = b*q + r` for some integer `q` and `0 <= r < |b|`.
 
-Break remaining ties by increasing durable arrival ordinal. Assign each external arrival a unique ordinal at serialized ingestion.
+| `a` | `b` | `div_floor(a,by:b)` | `div_ceil(a,by:b)` | `a%b` |
+| ---: | ---: | ---: | ---: | ---: |
+| 7 | 3 | 2 | 3 | 1 |
+| −7 | 3 | −3 | −2 | 2 |
+| 7 | −3 | −3 | −2 | 1 |
+| −7 | −3 | 2 | 3 | 2 |
 
-Within each sealed cut, a clock tick expands all due timers atomically. Sort by `(due time, priority, invocation path, node declaration index, generation)` and assign consecutive ordinals in that order. Compare invocation paths lexicographically by numeric declaration indices and zero-based iteration positions. A shorter prefix comes first.
+Each floating-point operation rounds separately to nearest, ties to even. Results are never fused or computed at higher precision. A result of negative zero is zero. There is no infinity, no NaN and no floating-point `%`.
 
-Journal the ordered expansion before delivery. Replay it without consulting the scheduler. Record clocks, cancellations and dispatch failures before their consequences.
+Equality compares structure. Text compares by Unicode scalar value, bytes as unsigned numbers, and `false` is before `true`. Integer magnitudes above 2⁶³−1 are invalid, except that `-9223372036854775808` is the smallest `int`.
 
-### Counted loops
+### Context values
 
-A loop tests its condition **after** the body. With `max=1` the body still gets one invocation, even if the starting value would already pass the test.
-
-The carry has a declared type `A`. Evaluate `init` once. Its type may be a subtype of `A`. Both the body input and result must have type `A`. The `until` expression is a pure Boolean test of `carry` at type `A`.
-
-1. Set `remaining` to `max`, a positive `u32` within the host ceiling.
-2. Durably spend one unit of `remaining` before invoking the body. Give the child a fresh frame and the current carry. Retries inside the body never reset the counter.
-3. Route a body failure to the loop error path. On success, replace the carry with the body's result and evaluate `until`.
-4. If the test is true, succeed with the new carry, even on the last iteration. If false and `remaining` is positive, repeat from step 2.
-5. Otherwise `exhausted=fail` yields `LoopLimit`. The alternative `exhausted=return` yields the final carry only with explicit manifest permission.
-
-Exhaustion proves no business predicate. The host enforces the graph postcondition on both paths. Part A's compact review uses a specialized first-hit rule without general recursive calls.
-
-## B7. Map, Parallel and join
-
-Use `map` to run the same processor over a finite collection. Use `parallel` to run different branch graphs on the same entry snapshot. Both preserve a defined result order even when workers finish out of order.
-
-### From items to units
-
-An **item** is one element of the source. A **unit** is the input to one processor invocation. A batch of five items produces one unit and one result. Keep both counts because failure thresholds use the original item count.
-
-1. **Read.** Supply a typed `List` through `items` or use a source adapter. Under one declared deadline, the adapter must provide an immutable snapshot ID, the exact item count `N` and an ordered cursor bounded by its schema. Require `0 ≤ N ≤ max_items`. Failure to pin a snapshot or a count mismatch raises `ReaderFail`. Number items from zero. An empty source launches no processors. In that case `collect` returns `[]` and an external writer finalizes one empty stream.
-2. **Select.** Evaluate the selector exactly once for each item in source order. It sees `item`, `index` and the frozen entry view. A selector fault belongs to the Map. A `child_run` Map requires `uses=[]`, a label unique within the workflow containing 1–40 identifier characters, isolated child identities and no parent slot reads. A local `lane` also receives only its argument.
-3. **Batch.** With `batcher none`, pass each selected value directly to its processor. Otherwise evaluate the shared batch input once and build records of the form `{input=...,items=[...]}`. Require positive batch limits. Append each item to the current batch while both the count and logical byte limits allow it. Include shared input and list overhead in the byte count. If adding an item would exceed either limit, flush the nonempty batch and try the item once in an empty batch. An item that cannot fit alone raises `DataLimit`. Never split an item, pad a batch or emit an empty trailing batch. Record the number of original items in each unit.
-4. **Dispatch.** Launch in ascending source ordinal order. Across all windows of this Map, keep at most `conc` processor invocations unresolved at once. Require `1 ≤ conc ≤ max_items` and apply the B4 ceilings. A processor can contain its own bounded control flow. Global and tenant reservations still apply. A nested Map must fit within its ancestors' reservations.
-5. **Resolve.** Commit units in source order. If `tol_cnt` and `tol_pct` are both zero, return successful processor values directly. Otherwise the element type is `Result(Output,PublicError)` even when every invocation succeeds. A final declared processor failure adds the entire unit's original item count to `F` exactly once, even for a partial failure. Exclude failed attempts, cancellations and faults in reading, selection, batching, writing, authorization or the engine.
-6. **Test the prefix.** After each ordered commit, apply both thresholds below. Stop on the first violating prefix.
-7. **Publish.** A `collect` sink must materialize the ordered list within budget. An external sink must use a manifest adapter with private staging, stable per-unit keys, bounded acknowledgements and atomic final publication. Stage in source order, finalize once and return the declared receipt as `res`. Raise `WriterFail` only after confirming under C4 that publication cannot occur. Then discard staging or keep it unreachable until bounded cleanup. Reject a sink that lacks these guarantees. Completed independent external actions remain in effect.
-
-### When the first item is slow
-
-Imagine three jobs and a window with two places. Job 1 finishes before job 0. Its result must wait, and that result still occupies its place. Starting job 2 now would need a third place.
-
-```text
-                 slot A       slot B        committed output
-launch 0 and 1   running 0    running 1     []
-1 finishes       running 0    ready   1     []
-0 finishes       ready   0    ready   1     []
-retire 0 and 1   free         free          [result 0, result 1]
-launch 2         running 2    free          [result 0, result 1]
-```
-
-Launching 1 and 2 first would fill the window while 0 still needed a place to start. Ascending launch order rules out that deadlock. D5 explains the invariant that keeps the window bounded.
-
-### Failure thresholds
-
-Require `0 ≤ tol_cnt ≤ max_items` and `0 ≤ tol_pct ≤ 100`. Use checked, widened integer arithmetic for this test. The denominator is the full source size `N`, even early in the run.
-
-```text
-exceeded = F > tol_cnt  or  100 × F > tol_pct × N
-```
-
-Equality passes. Setting either limit to zero permits no failed items. When the test first becomes true, emit `ExceedTol`, stop dispatch, fence outstanding work and withhold a successful aggregate.
-
-For example, take 20 items with `tol_cnt=2` and `tol_pct=10`. If a two-item batch fails, `F=2` and both comparisons are equalities. The Map may continue. A third failed item gives `3 > 2` and `300 > 200`. Either comparison alone would stop the Map.
-
-### Which Parallel error wins?
-
-Assign ordinals in branch declaration order. The lowest ordinal with a declared failure supplies the primary error. If branch `j` fails, stop launching branches above `j` and cancel higher active branches. Wait for every lower ordinal to settle before choosing the primary error. Cancellation or the run deadline can still end the run first.
-
-Suppose branches 0, 1 and 2 are active when branch 1 fails. Cancel branch 2. If branch 0 then fails, report branch 0's failure. If it succeeds, report branch 1's failure.
-
-A child that has exhausted its capacity cannot hold a worker while waiting for an ancestor. Reserve enough capacity for progress or reject admission.
-
-### Backpressure
-
-Before dispatch, reserve completion space, a position in the ordered result buffer, maximum result bytes, cancellation metadata and control capacity for that unit. Maintain this invariant throughout execution.
-
-```text
-outstanding + completed_but_uncommitted ≤ reorder_capacity
-```
-
-A completion that is waiting for an earlier unit still occupies its position. Release it only on ordered commit or fenced disposal. When the buffer fills, pause new reads and dispatch. Continue draining admitted completions and cancellations. Give a stalled writer its own deadline.
-
-Reserve separate control capacity for an error, cancellation and terminal commit even when data queues are full. Bound queued work, executing work, unresolved work and committed history separately.
-
-## B8. Effects, retries and errors
-
-### What a workflow may call
-
-The manifest fixes each action's adapter identity, argument and result schemas, exact capabilities, allowed modes, public errors, time and resource limits, credential binding, effect class and deduplication contract. The declared `caps` must equal the adapter's requirements and fit within the authenticated grant.
-
-Workflow code cannot mint capabilities or return them as data. A child needs an explicit manifest grant. Check current authority at dispatch, at every resume and on completion. Revocation terminates the affected run without ordinary success.
-
-A source, sink or report adapter performs a single bounded operation with no automatic retry. All adapters follow B9 and C4 when the outcome is uncertain.
-
-### Task modes
-
-| Mode | What completes the task | Token field |
+| Name | Type | Meaning |
 | --- | --- | --- |
-| `req` | The immediate result | `none` |
-| `sync` | A correlated final job result. On stop, request bounded cancellation | `none` |
-| `token` | An authenticated callback for the exact live ticket | Exactly one dedicated `ctx.task.token` |
+| `ctx.run.id` | `string&len>=1&len<=128` | The run's identity |
+| `ctx.run.redrives` | `int&>=0&<=65535` | How many [redrives](#redrive) led to this run |
+| `ctx.flow.name` | `string&len>=2&len<=64` | The name in the header |
+| `ctx.flow.deployment` | `string&len>=1&len<=128` | The [deployment's](#program-identity) identity |
+| `ctx.step.name` | `string&len>=2&len<=64` | The name of the current state |
+| `ctx.step.retry_count` | `int&>=0&<=6500` | On an outcome clause, the number of retries that the operation used. Elsewhere 0. |
 
-In token mode, the engine creates one opaque capability for the run, graph instance, node, attempt and generation in the same commit as the intent. The trusted adapter receives it once through its protocol. Ordinary values cannot carry it.
+There are no other context values. In particular there is no start time or entry time, and a callback ticket cannot be read. Use [`observe`](#observe) for the time.
 
-Consuming the ticket and recording the result are atomic. Expiry, cancellation, retry or terminal failure revokes that generation before another becomes live. Reject duplicate, stale, mismatched or replayed deliveries without publishing data. Restoring an accepted event from the journal consumes no second ticket. Verify that every terminal path consumes or revokes every issued obligation.
+### Cost
 
-### HTTP boundaries
+Every evaluation is charged in abstract work units, and the worst case is [proved](#budgets) to fit the run's budget before it starts.
 
-The host fixes the HTTPS origin, permitted verbs, path schema, allowed header keys and credential binding. The workflow supplies an absolute path underneath that origin. Reject an origin, redirect or query string in the path. Decode and canonicalize the request before enforcing the allowlist. Query and header records use manifest aliases that map to fixed wire names.
+Let `W(v)` be the length of the [canonical encoding](#appendix-f-canonical-encoding) of a value. Let `L` be the sum of `W` over the direct operands and the result of one operation.
 
-Compare header names case-insensitively. Reject any direct use of these names or prefixes.
+```text
+cost of an operator, constructor, selection or built-in = 1 + L + surcharge
+cost of a comprehension, a fold or a function that takes a body =
+                     1 + L + one unit per item visited + each evaluation of the body
+```
 
-| Match | Forbidden names |
+The [built-in tables](#built-in-functions) give the surcharges. A branch that is not evaluated is not charged, but the most expensive one is reserved.
+
+## Matching
+
+Matching takes a value apart and chooses by what it finds. Flow has one construct for it, `case`, which has two forms. In an expression it chooses a value. As a [state](#case) it chooses a route. The [outcomes](#outcomes) of every operation are the clauses of a `case` over its result. All three use the same patterns and the same rule: what can happen is covered, and nothing else is written.
+
+```ebnf
+CaseExpr = "case" Expr { "," Expr } "{" Arm { ";" Arm } "}" .
+Arm      = Pattern { "," Pattern } [ "if" Expr ] "->" Expr .
+```
+
+```vl expr
+case in.shape {Circle(r) -> 3*r*r;Square(s) -> s*s}
+case in.size {"large" -> 3;"medium"|"small" -> 1}
+case in.score_points {..49 -> "fail";50..89 -> "pass";90.. -> "merit"}
+case in.paid,in.shipped {true,true -> "done";true,false -> "pack";false,_ -> "wait"}
+case in.tags {[] -> "none";[only] -> only;[first,..] -> "\(first) and others"}
+case in.key {"app/\(rest)" -> rest;other -> other}
+```
+
+### Patterns
+
+```ebnf
+Pattern      = PatternAs { "|" PatternAs } .
+PatternAs    = PatternTerm [ "as" name ] .
+PatternTerm  = "_" | name [ "&" Kind ] | LiteralPat | RangePat | template | constructor
+             | constructor "(" ( Pattern | FieldPats ) ")" | "{" [ FieldPats ] "}"
+             | "#(" Pattern { "," Pattern } ")" | ListPat | "(" Pattern ")" .
+LiteralPat   = Signed | text | "true" | "false" | "null" | "unit" .
+RangePat     = Signed ".." [ Signed ] | ".." Signed .
+FieldPats    = FieldPat { "," FieldPat } [ "," ".." ] .
+FieldPat     = name ":" [ Pattern ] .
+ListPat      = "[" [ Pattern { "," Pattern } [ "," ".." [ name ] ] ] "]" .
+```
+
+| Pattern | Matches | Binds |
+| --- | --- | --- |
+| `_` | Every value | |
+| `x` | Every value | `x` |
+| `x&int` | In a join of kinds, a value of that kind | `x`, with that kind |
+| `3`, `"us"`, `true`, `null` | That value | |
+| `2..5`, `1..`, `..0` | An `int` from 2 through 5, at least 1, at most 0 | |
+| `"app/\(rest)"` | A text that begins with what stands before the hole and ends with what stands after it, and is at least as long as both | `rest`, the text between |
+| `Cash` | That constructor, without a payload | |
+| `Circle(p)` | That constructor, if its payload matches `p` | What `p` binds |
+| `Card(last_digits:d)` | That constructor, if each named field matches | What the fields bind |
+| `{id:x,total_cents:0,..}` | A record whose named fields match. `..` says that it has others, and must be written if it does. | What the fields bind |
+| `#(p,q)` | A tuple, position by position | What the parts bind |
+| `[]`, `[p,q]` | A list of exactly that length whose items match | What the parts bind |
+| `[p,..]`, `[p,..rest]` | A list of at least that length whose first items match | `rest`, the remaining items |
+| `p\|q` | A value that `p` or `q` matches | What both bind |
+| `p as x` | What `p` matches | `x`, the whole, and what `p` binds |
+
+1. A pattern must be able to match its subject: each constructor, field and literal must be in the subject's static type. Otherwise it is `E_TYPE`.
+2. A field pattern `id:` with no pattern means `id:id` and binds `id`.
+3. The sides of `|` must bind the same names, with compatible types. Alternatives may be nested, which Gleam does not allow.
+4. A name is bound once in a pattern. Two values are compared with a guard.
+5. In a pattern, a `template` has exactly one hole, and the hole holds one name that is not yet bound, or `_`.
+6. There are no patterns for `float`, `instant`, `bytes` and dictionaries except `_` and a name. Compare them in a guard.
+7. A literal or range pattern over an `int` gives both ends inclusive, and the first must not exceed the second.
+
+### Clauses and guards
+
+A clause has one pattern for each subject, perhaps a guard, and a body. Clauses are tried in order. The first whose patterns all match and whose guard is true is taken.
+
+1. A **guard** is a `bool` expression after `if`. It can read everything in scope and what the patterns bind.
+2. A clause with a guard never counts as covering anything, even if the guard is always true. The value that fails every guard must be matched by a clause without one.
+3. In the body, the patterns and the guard are premises, and so is the fact that no earlier clause matched. Under those premises a guard, and every clause of a `case` state, must be [able to be taken](#verification-conditions), or it is `E_DEAD`.
+4. `&&`, `||` or a `bool` `case` at the [top](#assertions) of a guard or of a `bool` subject of a `case` state is `E_SPLIT`. Write a subject for each condition. The compiler then shows for each combination what happens.
+
+### Coverage
+
+The clauses of a `case` must be **exhaustive**: every value of the subjects' static types is matched by a clause without a guard. They must be free of **redundancy**: no clause, and no side of a `|`, is completely covered by earlier clauses without guards. Flow goes further than Gleam and makes both of these errors, and it adds a third: a **wildcard**, which is `_` or a bare name, must not stand for constructors that were left out.
+
+These are decided on types and patterns alone, before any proof, by the algorithm below. It is the usefulness algorithm of Maranget, which Gleam's compiler also builds on, with intervals and regular languages added.
+
+**Parts.** Each type divides into parts.
+
+| Type | Parts | Closed |
+| --- | --- | --- |
+| `bool`, `null`, `unit` | The values | Yes |
+| A join of literals | The literals | Yes |
+| A join of constructors | One for each constructor, with its payload as the one argument | Yes |
+| A join of kinds | One for each kind, with the value as its argument | Yes |
+| `int` | The pieces into which the ends of all literal and range patterns in the column cut the type's numbers, which need not be one interval | Yes |
+| A record | One, with the fields as arguments in ASCII order. An optional field is an `#option`. | Yes |
+| A tuple | One, with the members as arguments | Yes |
+| A list, `m` being the longest fixed part among the list patterns of the column | One for each length from 0 through `m`, with the items as arguments, and one for every greater length, with the first `m` items and the rest | Yes, without the parts that the type's length bounds exclude, and with only length 0 left if the item type is bottom |
+| `string` | The literal and template patterns in the column, each a regular language, and the rest | No |
+| `float`, `instant`, `bytes`, dictionary | One, without arguments | Yes |
+
+A literal, range, template or list pattern over a join of kinds stands for the part of its own kind, with itself as the argument.
+
+[Sibling bounds](#records) are not considered: a record's fields count as independent. A part without values is left out.
+
+**Matrix.** Write the clauses without guards as the rows of a matrix `P`, one column for each subject, after every `|` has been split into rows of its own and every `p as x` replaced by `p`. Let `q` be a row of patterns. `useful(P,q)` says whether some value is matched by `q` and by no row of `P`.
+
+```text
+useful(P, q), with no columns  = P has no rows
+
+useful(P, q), first column of type T:
+  Σ = the parts of T that a pattern in the first column of P or q names
+  if Σ is empty:
+      useful(default(P), rest of q)
+  else:
+      for each part c of T that the first pattern of q can match, in order:
+          if useful(specialize(c, P), specialize(c, q)) then true
+      false
+
+specialize(c, row) = the row with its first pattern replaced by the patterns of the
+                     arguments of c, or by one _ for each argument if that pattern is a
+                     wildcard. No row if the pattern cannot match c.
+default(P)         = the rows of P whose first pattern is a wildcard, without that column
+```
+
+For a `string` column, a part is a regular language: a cell of the partition that the languages of the patterns in the column generate inside the language of the type. Empty cells are left out. The last cell is what no pattern but a wildcard matches.
+
+1. **Exhaustive.** With `P` holding every clause without a guard, `useful(P,(_,…,_))` must be false. Otherwise it is `E_CASE`.
+2. **No redundancy.** For each row `q` in order, guarded clauses included, with `P` holding the earlier rows without guards, `useful(P,q)` must be true. Otherwise it is `E_REDUNDANT`.
+3. **No catch-all.** For this rule, `P` holds the guarded clauses too. Wherever the algorithm splits a column of a closed type, every part that the type allows must be named by some row that is still in the matrix. A part that only wildcards match is `E_WILDCARD`. A wildcard in a column where no row names a part says that the value does not matter there, as in `false,_`, and is allowed. Only `string` is open, and only there may a wildcard mean "anything else".
+
+**The missing case.** When rule 1 or 3 fails, the compiler reports a pattern that is not handled. It is built on the way back from the recursion: for the first part in the order of the table that leads to failure, the part's constructor is applied to the patterns found for its arguments, and a column that was not split gives `_`. An integer piece is shown as a range, and the rest of a `string` as `_`. The finding carries up to 16 such patterns, in order.
+
+```text
+case in.payment,in.paid {Cash,_ -> 1;Card(last_digits:_),true -> 2}
+
+E_CASE  need: Card(last_digits:_),false
+E_CASE  need: Transfer(_),_
+```
+
+**Termination and cost.** Each call lowers the number of patterns in the matrix that are not wildcards, or keeps it and removes a column, so the algorithm [ends](flowlang-formal.md#soundness-and-completeness). The checker counts the calls. More than 65,536 for one `case` is `E_UNPROVED`, and the author divides the `case`.
+
+**Types and facts.** Coverage asks what the types allow, and [liveness](#verification-conditions) refuses what the facts exclude. Where the facts exclude a part that the type allows, give the subject a narrower type with a [claim](#claims), as in `case in.n&(int&>=5&<=10)`. For two subjects that depend on each other, match one and claim the other in its clauses. For an operation, write `Ok` alone and match the value in the next state.
+
+Adding a constructor to a type, a code to an error set or a value to a join of literals therefore breaks every `case` that looks at it, in the file and in every module that uses it, until each has said what the new one means.
+
+## Built-in functions
+
+The catalog is closed. A host cannot add to it. Each function is total on operands that satisfy the "Must be proved" column. A function with nothing in that column accepts every value of its types.
+
+`T`, `U`, `K` and `E` stand for any types. `n` is the number of items in `xs`, `w` the largest `W` of an item, and `p` and `q` the byte lengths of the first and second text. "—" means no surcharge. Result lengths are exact upper bounds that the checker uses.
+
+**Labels.** Where a signature shows `label:`, the call must write it, in that place. Elsewhere a label is not allowed. Either mistake is `E_LABEL`. An argument has a label wherever its place alone does not say what it is.
+
+### General
+
+| Signature | Result | Must be proved | Surcharge |
+| --- | --- | --- | --- |
+| `as(e:T,#U)` → `#option(U)` | `Some(e)` if `e` is in `U`, otherwise `None` | | `W(e)` |
+| `or_default(o:#option(T),e:T)` → `T` | The payload, or `e` if absent. `e` is evaluated only then. | | — |
+| `oks(xs:[...#result(T,E)])` → `[...T]` | The payloads of the successes, in order | | `n` |
+| `errors(xs:[...#result(T,E)])` → `[...E]` | The payloads of the failures, in order | | `n` |
+
+### Numbers
+
+| Signature | Result | Must be proved | Surcharge |
+| --- | --- | --- | --- |
+| `abs(x:N)` → `N` | Absolute value | It fits | — |
+| `min(a:N,b:N)`, `max(a:N,b:N)` → `N` | The lesser or greater | | — |
+| `clamp(x:N,min:N,max:N)` → `N` | `x` held to that range | `min <= max` | — |
+| `div_exact(a:int,by:int)` → `int` | `a` divided by `by` | `by != 0`, the remainder is zero and the result fits | — |
+| `div_floor(a:int,by:int)`, `div_ceil(a:int,by:int)` → `int` | The quotient rounded down, or up | `by != 0` and the result fits | — |
+| `pow(a:int,exponent:int)` → `int` | `a` to that power. `pow(a,exponent:0)` is 1. | `0 <= exponent <= 63` and the result fits | 64 |
+| `sqrt(x:float)` → `float` | Correctly rounded square root | `x >= 0.0` | 64 |
+| `to_float(i:int)` → `float` | The nearest `float`, ties to even | | — |
+| `floor(x:float)`, `ceil(x:float)`, `round(x:float)` → `int` | The integer below, above or nearest. `round` takes ties to even. | The result fits | — |
+| `round_to(x:float,places:int)` → `float` | `x` rounded to that many decimal places, ties to even on the exact value | `-15 <= places <= 15` and the result is finite | 64 |
+| `radix(i:int,base:int)` → `string&len<=65` | Spelling in that base, with digits `0-9a-z` and a leading `-` if negative | `2 <= base <= 36` | 64 |
+| `fixed(x:float,places:int)` → `string&len<=330` | Decimal spelling with exactly that many places, no exponent | `0 <= places <= 15` | 330 |
+| `float_text(x:float)` → `string&len<=32` | Shortest spelling that decodes to `x` | | 64 |
+| `parse_int(s:string)` → `#option(int)` | The value, if `s` is a decimal `int` with no leading zero or plus | | — |
+| `parse_float(s:string)` → `#option(float)` | The value, if `s` is a finite JSON number | | — |
+| `mix(seed:int,index:int)` → `int&>=0` | A well-spread number from two numbers. The first 8 bytes of SHA-256 over the canonical encoding of the list of the two, with the top bit cleared. | | 64 |
+
+`N` is `int` or `float`, the same throughout a call.
+
+### Lists
+
+| Signature | Result | Must be proved | Surcharge |
+| --- | --- | --- | --- |
+| `len(xs)` → `int&>=0` | The number of items, or of entries in a dictionary | | — |
+| `get(xs:[...T],i:int)` → `#option(T)` | The item at `i`, or `None` outside the list | | — |
+| `last(xs)` → `#option(T)` | The last item | | — |
+| `set_at(xs,index:int,item:T)` → `[...T]` | `xs` with that item replaced | `0 <= index < len(xs)` | — |
+| `slice(xs,from:int,to:int)` → `[...T]` | Items `from` up to but not including `to`. Both are first clamped to `0..len(xs)`. Empty if `to <= from`. | | — |
+| `contains(xs,e:T)` → `bool` | Whether an item equals `e` | | `n·(1+2w)` |
+| `index_of(xs,e:T)` → `#option(int&>=0)` | The position of the first item equal to `e` | | `n·(1+2w)` |
+| `reverse(xs)` → `[...T]` | The items in reverse | | `n` |
+| `unique(xs)` → `[...T]` | The first of each group of equal items | | `n·(n−1)/2·(1+2w)` |
+| `sort(xs)` → `[...T]` | Increasing order, stable | | `n·⌈log₂(n+1)⌉·(1+2w)` |
+| `zip(xs:[...T],ys:[...U])` → `[...#(T,U)]` | Pairs, up to the shorter length | | `n` |
+| `range(from:int,to:int,step:int)` → `[...int]` | `from`, `from+step`, and so on, stopping before `to`. Empty if `step` points away. | `step != 0` | 1 per item |
+| `partition(xs,size:int)` → `[...[...T]]` | Chunks of that size in order. The last may be shorter. | `size >= 1` | `n` |
+| `sum(xs:[...N])` → `N` | The total, from first to last. 0 for `[]`. | Every partial total fits | `n` |
+| `average(xs:[...float])` → `#option(float)` | The sum divided by the number of items, or `None` for `[]` | Every partial total is finite | `n` |
+| `min_of(xs:[...N])`, `max_of(xs:[...N])` → `#option(N)` | The least or greatest, or `None` for `[]` | | `n` |
+
+`sort_by`, `sort_desc_by` and `group_by` have the surcharge of `sort` on their keys. `distinct_by` has the surcharge of `unique` on its keys. `sum` of an empty list takes its kind from the item type, and a list whose item type is `_|_` is `E_TYPE` there.
+
+### Folds
+
+```vl expr
+fold(in.xs,0,(total,x) -> x-total)
+fold_right(in.xs,0,(total,x) -> x-total)
+```
+
+| Form | Order | On `[1,2]` with seed 0 and body `x-total` |
+| --- | --- | --- |
+| `fold(xs,seed,(total,x) -> body)` | From first to last | `2-(1-0)` is 1 |
+| `fold_right(xs,seed,(total,x) -> body)` | From last to first. The fold of Dhall. | `1-(2-0)` is −1 |
+
+```text
+fold([],z)       = z        fold(h::t,z)       = fold(t, body[x=h, total=z])
+fold_right([],z) = z        fold_right(h::t,z) = body[x=h, total=fold_right(t,z)]
+```
+
+These two show the order only. No bound holds for `x-total` in every round, so a checker refuses them with `E_UNPROVED` until the body is clamped.
+
+The body runs once for each item. Its type must [fit](#typing) the accumulator's type. The [accumulator rule](#accumulators-and-carries) says how that type is found.
+
+### Functions that take a body
+
+These take a list and an expression with a name for the item. Items are visited from first to last.
+
+| Form | Result | On an empty list |
+| --- | --- | --- |
+| `all(xs,x -> p)` | Whether `p` is true for every item. Stops at the first false. | `true` |
+| `any(xs,x -> p)` | Whether `p` is true for some item. Stops at the first true. | `false` |
+| `count(xs,x -> p)` | The number of items where `p` is true, an `int&>=0` | `0` |
+| `sort_by(xs,x -> k)` | The items in increasing order of `k`. Equal keys keep their order. | `[]` |
+| `sort_desc_by(xs,x -> k)` | The items in decreasing order of `k`. Equal keys keep their order. | `[]` |
+| `group_by(xs,x -> k)` | A dictionary from each text key `k` to the list of its items, in order | The empty dictionary |
+| `distinct_by(xs,x -> k)` | The first item for each distinct `k`, in order | `[]` |
+| `min_by(xs,x -> k)`, `max_by(xs,x -> k)` | `#option` of the first item with the least or greatest `k` | `None` |
+
+`p` is `bool`. A sort key is any kind that `<` accepts. To sort by two keys, sort by the second and then by the first.
+
+### Dictionaries
+
+| Signature | Result | Must be proved | Surcharge |
+| --- | --- | --- | --- |
+| `get(d:{[K]:T},k:string)` → `#option(T)` | The value at `k` | | `1+2w` |
+| `put(d,key:K,value:T)` → `{[K]:T}` | `d` with that entry set | | `n` |
+| `without(d,k:string)` → `{[K]:T}` | `d` without `k` | | `n` |
+| `merge(l,over:r)` → `{[K]:T}` | The union, with `r` winning. Not recursive. | | `n` |
+| `to_dict(r)` → `{[string]:T}` | A record's fields by name. `T` is the join of the field types, which must be of one kind. | | `n` |
+
+Keys, values and filtered entries are [comprehensions](#comprehensions).
+
+### Text
+
+Positions and lengths count Unicode scalar values unless a row says bytes.
+
+| Signature | Result | Must be proved | Surcharge |
+| --- | --- | --- | --- |
+| `join(xs:[...string],sep:string)` → `string` | The texts with `sep` between them | | — |
+| `text_len(s)` → `int&>=0` | The number of scalar values | | — |
+| `substring(s,from:int,to:int)` → `string` | Scalars `from` up to but not including `to`, clamped like `slice` | | — |
+| `upper(s)`, `lower(s)` → `string&len<=3p` | Unicode 16.0 full case mapping, with no locale | | — |
+| `trim(s)` → `string` | `s` without spaces, tabs, LF and CR at either end | | — |
+| `squeeze(s)` → `string` | `s` with each run of those characters replaced by one space | | — |
+| `pad_left(s,to:int,with:string)`, `pad_right(s,to:int,with:string)` → `string` | `s` padded to `to` scalars with a one-scalar literal | `0 <= to` | `to` |
+| `starts_with(s,t)`, `ends_with(s,t)` → `bool` | Whether `t` is at that end | | — |
+| `includes(s,t)` → `bool` | Whether `t` occurs in `s` | | `(p+1)·(q+1)` |
+| `before(s,t)`, `after(s,t)` → `#option(string)` | The text before or after the first `t`, or `None` if `t` does not occur | | `(p+1)·(q+1)` |
+| `replace(s,find:string,with:string,count:int)` → `string` | The first `count` separate occurrences replaced, from left to right | `find` is not empty and `count >= 0` | `(p+1)·(q+1)` |
+| `split(s,any_of:string)` → `[...string]` | `s` split at every scalar that occurs in the second text. Empty pieces are kept. | It is not empty | `(p+1)·(q+1)` |
+| `split_text(s,at:string)` → `[...string]` | `s` split at every occurrence of the whole text. Empty pieces are kept. | It is not empty | `(p+1)·(q+1)` |
+| `glob(s,g)` → `bool` | Whether `g` matches all of `s`. `*` matches any run of scalars. `\` escapes `*` and `\`. Any other use of `\` matches itself. | | `(p+1)·(q+1)` |
+| `matches(s,P)` → `bool` | Whether the [pattern](#text-patterns) `P` matches all of `s` | | `p` |
+| `find_all(s,P,count:int)` → `[...{end_index:int,start_index:int,text:string}]` | The first `count` matches of `P`, as below | `count >= 0` | `(p+1)²` |
+| `replace_matches(s,P,with:string,count:int)` → `string` | Those matches replaced | `count >= 0` | `(p+1)²` |
+| `split_matches(s,P)` → `[...string]` | The pieces of `s` between all matches | | `(p+1)²` |
+
+`P` must be a text literal. Matches are found from left to right. At each position the longest match wins. Matches do not overlap, and a pattern that matches the empty text is `E_PATTERN` in the last three functions. There are no capture groups.
+
+### Encoding, hashing and JSON
+
+| Signature | Result | Surcharge |
+| --- | --- | --- |
+| `utf8(s:string)` → `bytes` | The UTF-8 bytes of `s` | — |
+| `text(b:bytes)` → `#result(string,string)` | The text, or `Error("InvalidUtf8")` | — |
+| `bytes_len(b)` → `int&>=0` | The bytes in a `bytes` or a `string` | — |
+| `encode64(b:bytes)` → `string` | Padded standard Base64 | — |
+| `decode64(s:string)` → `#result(bytes,string)` | The bytes, or `Error("InvalidBase64")` for anything but the canonical spelling | — |
+| `hex(b:bytes)` → `string`, `unhex(s:string)` → `#result(bytes,string)` | Lower-case hexadecimal, and its inverse or `Error("InvalidHex")` | — |
+| `uri_component(s:string)` → `string` | Percent-encoding of every byte except `A-Z a-z 0-9 - _ . ! ~ * ' ( )` | — |
+| `uri_text(s:string)` → `string` | The same, also leaving `; / ? : @ & = + $ , #` | — |
+| `uri_decode(s:string)` → `#result(string,string)` | The decoded text, or `Error("InvalidUri")` | — |
+| `hash(b:bytes,with:a)` → `string` | The digest in lower-case hexadecimal. `a` is one of the literals `"md5"`, `"sha1"`, `"sha256"`, `"sha384"` and `"sha512"`. | `8·len(b)` |
+| `to_json(e:T)` → `string` | The [JSON form](#encoding-json) of `e` | — |
+| `parse_json(s:string,#T)` → `#result(T,string)` | The [decoded](#decoding-json) value, or `Error("InvalidJson")` if `s` is not JSON, or `Error("InvalidValue")` if it does not fit `T` | `W(T)` at its maximum |
+
+None of these has anything to prove. `md5` and `sha1` exist for interoperability and give no security.
+
+### Time functions
+
+| Signature | Result | Must be proved |
+| --- | --- | --- |
+| `parse_instant(s:string)` → `#option(instant)` | The instant, if `s` is a valid `YYYY-MM-DDTHH:MM:SSZ` | |
+| `instant_text(t:instant)` → `string&len==20` | That spelling | |
+| `epoch_seconds(t:instant)` → `int` | Seconds since 1970-01-01T00:00:00Z | |
+| `from_epoch(i:int)` → `instant` | The inverse | The result is an `instant` |
+| `add_seconds(t:instant,i:int)` → `instant` | `t` moved by `i` seconds | The result is an `instant` |
+| `seconds_between(from:instant,to:instant)` → `int` | `to` minus `from` | |
+| `date_parts(t:instant)` → `{day:int,hour:int,minute:int,month:int,second:int,weekday:int,year:int}` | UTC calendar fields. Sunday is weekday 0. | |
+| `from_parts(r:{day:int,hour:int,minute:int,month:int,second:int,year:int})` → `#option(instant)` | The instant, if the fields name a real one | |
+
+These have a surcharge of 32. There are no time zones. A fixed offset is `add_seconds`.
+
+### Transformations
+
+Together these cover the work that a query language usually does. Each line is one complete expression.
+
+```vl expr
+[for o in in.orders if o.open -> {id:o.id,total_cents:[for l in o.lines -> l.cents]|>sum()}]
+[for k,g in group_by(in.orders,o -> o.region) -> {order_count:len(g),region:k}]
+[for p in sort_by(in.people,p -> p.first)|>sort_by(p -> p.last) -> "\(p.last), \(p.first)"]
+{for k,v in in.labels if starts_with(k,"app/") -> (k):v}
+{..in.defaults,retry_count:3}
+distinct_by(in.tags,t -> lower(t))|>slice(from:0,to:5)|>join(",")
+get(in.prices,in.sku)|>or_default(0)
+case parse_json(in.body,#order) {Error(_) -> None;Ok(o) -> Some(o.id)}
+[for i,card in in.deck -> {card:,rank:mix(seed:in.seed,index:i)}]|>sort_by(e -> e.rank)
+```
+
+The last line shuffles `in.deck` using a seed that an [`observe`](#observe) state recorded.
+
+## States
+
+A state either moves on at once or performs one operation. A state that moves on is a name, `->` and a [route](#routes). One that performs an operation is a name, `:` and the operation.
+
+| State | Purpose | Operation leaves the run | Can suspend | Retriers |
+| --- | --- | --- | --- | --- |
+| [A route](#states-that-move-on) | Compute, then continue, end or fail | | | |
+| [`case`](#case) | Choose a path | | | |
+| [`wait`](#wait) | Wait for a time | | Yes | |
+| [`task`](#task) | Call an action or hand work to a worker | Yes | Yes | Allowed |
+| [`http`](#http) | Call an HTTPS endpoint | Yes | Yes | Allowed |
+| [`parallel`](#parallel) | Run different graphs at once | | Yes | Allowed |
+| [`map`](#map) | Run one graph for each item, concurrently | With a reader or writer | Yes | Allowed |
+| [`reduce`](#reduce) | Run one graph for each item, in order, carrying a value | With a reader | Yes | Allowed |
+| [`loop`](#loop) | Run one graph until a test passes, with a ceiling | | Yes | Allowed |
+| [`call`](#call) | Run another workflow | Yes | Yes | Allowed |
+| [`ask`](#ask) | Wait for a person's answer | Yes | Yes | |
+| [`event`](#event) | Wait for an outside event | Yes | Yes | |
+| [`observe`](#observe) | Record a time, an identifier or a random number | | | |
+
+The lines under a state stand in this order: [assertions](#assertions), the lines of its own kind, [retriers](#retry), `expect` lines and [outcomes](#outcomes). Every operation but `case` and `wait` has outcomes.
+
+### Common parts
+
+```ebnf
+Args     = "(" [ Expr ] ")" .
+Needs    = "needs" ":" name { "," name } .
+Within   = "within" ":" Duration .
+Duration = duration | "(" Expr ")" .
+Quantity = positive | "(" Expr ")" .
+```
+
+**Computed limits.** A `Duration` or a `Quantity` may be an `int` expression in parentheses, in seconds for a `Duration`. It is evaluated once, when the state is entered. The checker must prove that it is at least 1 and at most the host's ceiling for that field. Budgets reserve its proved maximum.
+
+**Time limits.** `within` is the time for one attempt. Every operation that leaves the run must write it.
+
+**Capabilities.** `needs` names the exact capabilities that the host contract requires for the operation at this state. A difference in either direction is `E_GRANT`. Writing a capability does not grant it. An operation that needs none has no `needs`, and its grant must say so.
+
+**Frozen requests.** The parts of an operation are evaluated once, before the first attempt. Every retry sends the same bytes.
+
+**Empty arguments.** `()` is used exactly where the contract's argument type is `unit`.
+
+#### Error values
+
+An **ordinary error** has a **code** and a cause. On the clause that handles it, it is `err`.
+
+| Field | Meaning |
+| --- | --- |
+| `err.code` | The [error name](#error-names), as a `string`. An HTTP status is its three digits. Its type is the join of the codes on the clause. |
+| `err.cause` | Public text. The runtime cuts a longer one after the last whole character within 256 bytes. |
+
+#### Error sets
+
+```ebnf
+Codes     = Code { "|" Code } .
+Code      = constructor | status [ ".." status ] | name "." constructor .
+ErrorDecl = constructor ":" Codes .
+```
+
+`Lost:500..599|Socket|Timeout` declares an **error set**, a name for the codes on the right. Where a code may stand, the name of a set may stand, and means its members. Sets may use sets. A name that reaches itself is `E_CYCLE`. A set must not have the name of a code.
+
+1. A code matches exactly. `502..504` matches the HTTP statuses from 502 through 504.
+2. Codes are sorted in ASCII order. They must not repeat or overlap, also after every set is replaced by its members, or it is `E_ERRORS`.
+3. There is no code that means "every error". The set of errors of an operation is closed and known, so the program names them.
+
+#### Retry
+
+```ebnf
+Retry = "retry" Codes "max" ":" positive "wait" ":" duration "factor" ":" factor
+        "cap" ":" duration "jitter" ":" ( "none" | "full" ) .
+Rate  = "rate" Codes "max" ":" positive "wait" ":" duration .
+```
+
+| Label | Meaning | Limits |
+| --- | --- | --- |
+| `max` on `retry` | The number of extra attempts this rule allows | 1–100 |
+| `wait` on `retry` | The delay before the first retry | Up to `cap` |
+| `factor` | The factor applied to the delay after each retry | 1–100, two decimals |
+| `cap` | The longest delay | Up to the root deadline |
+| `jitter` | `none` waits the exact delay. `full` waits a whole number of seconds drawn uniformly from 0 through the delay, and the draw is recorded. | |
+| `max` on `rate` | The number of rate-limit waits allowed | 1–100 |
+| `wait` on `rate` | The delay after a rate-limit error | Up to the root deadline |
+
+The delay before retry `k`, counting from 1, is exact.
+
+```text
+delay(k)  = min(cap, floor(wait × factor^(k−1)))
+max_sends = 1 + sum of max over the retriers + max of the rate line
+```
+
+1. When an attempt ends in an ordinary error, the `rate` line is tested first. If it matches, it alone applies. When its waits are spent, control goes to the outcomes.
+2. Otherwise the first retrier that matches applies. Each retrier has its own count for one entry of the state. When the one that matches is spent, control goes to the outcomes, and later retriers are not tried.
+3. Each code must be one that the operation can end in. A retrier that earlier ones fully cover is `E_ERRORS`, and so is `Unexpected` or a hard fault on either line.
+4. An operation that changes something outside the run may be attempted again only as [Effects](#effects) allows.
+5. The attempt's time limit starts again for each attempt. Delays count toward every enclosing deadline.
+6. On `parallel`, `map`, `reduce` and `loop`, a retrier runs the whole operation again from fresh children. Each repeat is a new set of operations with new identities, so the host contract must allow repeats at that state if any state below it can change something outside the run. Otherwise it is `E_REPEAT`. These states have no `rate` line.
+
+#### Outcomes
+
+The result of an operation is a closed type: `Ok` with a value, or one of its errors. The lines that end an operation are the clauses of a `case` over it.
+
+```ebnf
+Outcomes = i2 Success { i2 Success } { i2 Failure } .
+Success  = "Ok" [ "(" Pattern ")" ] [ "if" Expr ] "->" Route .
+Failure  = Codes "->" Route .
+```
+
+1. **Success.** The `Ok` clauses are tried in order. `Ok` alone matches every result, and `res` is the result. `Ok(p)` matches where the [pattern](#patterns) does. The `Ok` clauses together must [cover](#coverage) the result type, under every rule of [Matching](#matching). A pattern that is only a name or `_` is `E_FORMAT`, because `Ok` alone says it.
+2. **Failure.** Every error that the operation can end in must be on exactly one clause. One that is missing is `E_UNHANDLED`, one that appears twice is `E_ERRORS`, and one that cannot occur is `E_ERRORS`. The finding lists the missing codes. Order has no meaning, and these clauses are sorted by their first code.
+3. The errors that an operation can end in are those in the **Errors** paragraph of its kind and those that its grant, its graphs or the called workflow declare. A code added to a contract or to a child therefore stops the build until the program says what to do about it.
+4. Any route may be taken after an error. The graph goes on, if the slots agree where paths meet, or it ends. Only these clauses read `err`. To keep part of it for a later state, write a slot.
+5. A handled error is over when its route commits. The graph has then not failed. Its parent sees a success, and an enclosing `map` does not count a failure.
+6. The clause taken and the error are recorded, so replay takes the same path without calling the service again.
+
+### States that move on
+
+**Purpose.** Compute slots, and continue, end the graph or fail, without effects. These are the `Pass`, `Succeed` and `Fail` states of ASL.
+
+**Grammar.** `name "->" Route`, in [Program structure](#program-structure).
+
+**Static rules.** For `end`, the value must be proved to be in the graph's result type. For `fail`, the cause must be proved to have at most 256 bytes, and the code must be in `fails`. At the root every code in `fails` must be one that the host contract lists as public, or it is `E_ERRORS`. `raise` cannot stand here, because no error is being handled.
+
+**Execution.** Evaluate the expressions of the route from left to right and commit once. If the root ends, the run ends as `succeeded`. If the root fails, the run ends as `failed`, with the code and the cause.
+
+**Errors.** None.
+
+**Example.**
+
+```vl state
+total -> route(amount_cents:[for l in in.lines -> l.cents]|>sum()&#total)
+```
+
+```vl state
+finish -> end {label:,line_count:len(in.lines)}
+```
+
+```vl state
+refuse -> fail OutOfStock "No warehouse holds \(in.sku)."
+```
+
+### Case
+
+**Purpose.** Choose one of several routes.
+
+**Grammar.**
+
+```ebnf
+Case   = "case" Expr { "," Expr } { i2 Check } i2 Clause { i2 Clause } .
+Clause = Pattern { "," Pattern } [ "if" Expr ] "->" Route .
+```
+
+**Static rules.** Those of [Matching](#matching). Each clause is a line.
+
+**Execution.** Evaluate the subjects, and take the route of the first clause that matches.
+
+**Errors.** None. There is always a match.
+
+**Example.**
+
+```vl state
+size: case line_count
+  never line_count<0
+  ..100 -> end "small"
+  101..1000 -> end "medium"
+  1001.. -> end "large"
+```
+
+```vl state
+ready: case in.paid,in.stock_count>0
+  true,true -> ship
+  true,false -> fail OutOfStock "Paid, and nothing to send."
+  false,_ -> remind
+```
+
+### Wait
+
+**Purpose.** Suspend until a duration passes or a time arrives.
+
+**Grammar.**
+
+```ebnf
+Wait = "wait" ( "for" ":" Duration | "until" ":" Expr ) "->" Route { i2 Check } .
+```
+
+| Label | Type | Limits |
+| --- | --- | --- |
+| `for` | A duration | At most the root deadline, proved. A computed one may be 0. |
+| `until` | `instant` | |
+
+**Execution.** Record the wake time and suspend. Wake at the first recorded time that is not before the wake time, then take the route. A wake time in the past wakes at once. A restart keeps the recorded wake time. What a suspended run costs is in [Waiting](#waiting).
+
+**Errors.** None. If an enclosing deadline comes first, that deadline applies.
+
+**Example.**
+
+```vl state
+cool: wait until:in.release_at -> ship
+```
+
+```vl state
+pause: wait for:(in.delay_seconds) -> check
+```
+
+### Task
+
+**Purpose.** Ask an action to do something and use its result. An action is a service adapter, a job or a pool of workers that the host contract names.
+
+**Grammar.**
+
+```ebnf
+Task = "task" ( "req" | "sync" | "token" | "worker" ) name Args [ Needs ] Within
+       [ "beat" ":" Duration ] { i2 Check } { i2 Retry } [ i2 Rate ] { i2 Expect } Outcomes .
+```
+
+| Mode | What completes an attempt |
+| --- | --- |
+| `req` | The adapter's immediate response |
+| `sync` | The final result of a job that the adapter started. If the attempt ends first, the adapter is asked to cancel the job, within a bound. |
+| `token` | An authenticated callback that presents the attempt's ticket |
+| `worker` | A worker that polled for the work and returns a result |
+
+`beat` is the longest time between heartbeats. Without it the action sends none.
+
+**Static rules.**
+
+1. The action and this state must have a grant that matches on mode, capabilities and types, or it is `E_GRANT`.
+2. `beat` must be proved shorter than `within`, or it is `E_TIMEOUT`. It must be written exactly when the contract asks the action for heartbeats.
+3. The program cannot read the ticket. The adapter receives it separately.
+4. `res` has the action's declared result type.
+
+**Execution.** Record the intent, then dispatch. In the modes `sync`, `token` and `worker` the run suspends.
+
+In `worker` mode the request joins the action's queue. A worker outside the run authenticates and polls. It receives the arguments, a ticket for this attempt and the deadline. One attempt is given to one worker. The worker then sends heartbeats, a result or an error. A worker that is silent for longer than `beat` loses the ticket.
+
+A ticket works once. It is bound to the run, the state, the attempt and the deadline. Completion, timeout, retry and cancellation each revoke it. A late, repeated or foreign use is refused and changes nothing.
+
+A heartbeat moves the heartbeat deadline only. It never extends `within`. At most one in each second is recorded. Another in the same second would change nothing, and it is accepted without a record. So an attempt has at most as many heartbeat records as `within` has seconds, and the [budget](#budgets) reserves them.
+
+**Errors.** `DataLimit`, `Socket`, `TaskFailed`, `Timeout`, `HeartbeatTimeout` if there is a `beat`, `Unexpected` if there is an `expect` line or a condition of the host on the result, and the codes that the contract declares for the action.
+
+**Example.**
+
+```vl state
+sign: task token notary({document:in.document}) needs:sign within:1h beat:5m
+  retry HeartbeatTimeout|Timeout max:2 wait:10s factor:2 cap:1m jitter:full
+  expect bytes_len(res.signature)>=64
+  Ok -> store(signature:res.signature)
+  DataLimit|HeartbeatTimeout|Socket|TaskFailed|Timeout|Unexpected -> raise
+```
+
+### HTTP
+
+**Purpose.** Call an HTTPS endpoint directly.
+
+**Grammar.**
+
+```ebnf
+Http   = "http" Method name "(" Expr [ "," "body" ":" Expr ] [ "," "headers" ":" Expr ]
+         [ "," "query" ":" Expr ] ")" [ Needs ] Within
+         { i2 Check } { i2 Retry } [ i2 Rate ] { i2 Expect } Outcomes .
+Method = "GET" | "HEAD" | "OPTIONS" | "PUT" | "POST" | "PATCH" | "DELETE" .
+```
+
+| Part | Type | Limits |
+| --- | --- | --- |
+| The method | | One the contract allows for the target |
+| The name | A target alias. The contract fixes its HTTPS origin and its credential. | |
+| The first argument, the path | `string` | Starts with `/`. No query, fragment, `//`, `.` or `..` segment. In the contract's path type. |
+| `body` | The contract's body type | The contract fixes JSON or form encoding, and how form arrays are written |
+| `headers`, `query` | Records | The contract maps each field to its wire name |
+| `within` | Time for one attempt | At most 60 s |
+
+**Static rules.**
+
+1. The path must be proved to be in the contract's path type. Text that came from data needs a [pattern](#text-patterns) that excludes `/`, `?` and `#`, or [`uri_component`](#encoding-hashing-and-json).
+2. A body, a query or headers must be written exactly when the contract declares a type for them.
+3. A header in the following table is `E_HEADER`. Names compare without regard to case.
+4. Every method but `GET`, `HEAD` and `OPTIONS` counts as changing something. So does a `GET` that the contract marks so.
+
+| Match | Forbidden headers |
 | --- | --- |
 | Exact | `Authorization`, `Proxy-Authorization`, `Cookie`, `Host`, `User-Agent`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `TE`, `Trailer`, `Origin`, `Referer` |
 | Prefix | `X-Forwarded-`, `Sec-Fetch-`, `Sec-CH-UA-` |
 
-Reject duplicates after normalization, invalid separators and control characters. Raw credentials cannot appear in ordinary data. The adapter injects the permitted credential, follows no redirects, handles wire conversion outside the pure evaluator and returns schema-checked data.
+**Execution.** The adapter adds the credential, sends the request and follows no redirect. The program never sees the credential. Statuses 200–299 succeed, and `res` is the decoded response in the contract's result type. A final status from 300 through 599 is an error whose code is the status. Any other answer is `TaskFailed`.
 
-Statuses 200–299 succeed. Other final statuses in 100–599 use the numeric code as the error. A transport failure produces `Socket`.
+**Errors.** `300..599`, `DataLimit`, `Socket`, `TaskFailed`, `Timeout` and, as for a task, `Unexpected`.
 
-### Timeouts and heartbeats
+**Example.**
 
-Start the positive task timeout at committed dispatch. If present, a heartbeat interval must be positive and shorter than the timeout. A valid nonterminal heartbeat moves only the heartbeat deadline, measured from its recorded receipt time. The manifest bounds accepted heartbeat count, rate and bytes. Exhausting those limits cannot extend the attempt.
-
-Evaluate request fields once before the first attempt. Freeze them for every retry. A retry cannot reread a mutable source or regenerate its logical input.
-
-### Choosing a retry
-
-Apply C4's effect decision first. A matching rate-limit rule takes priority over all ordinary retriers. Wait the declared positive interval up to `max_waits` times, with `1 ≤ max_waits ≤ 100`. After exhaustion go directly to handlers, even if an ordinary retry rule also matches.
-
-`retry none` disables ordinary retries. Otherwise select the first matching retrier. Each retrier has a separate counter per logical invocation. Its `max` is the number of additional attempts. When that retrier is exhausted, go to handlers without trying later retriers. Changing error codes resets neither budget.
-
-For retry number `k` starting at 1, use a positive integer factor `bo` and compute the delay in seconds. Saturate at `cap` before any multiplication could overflow.
-
-```text
-base = min(cap, int × bo^(k−1))
-maximum_sends = 1 + sum(max) + max_waits
+```vl state
+fetch: http GET reviews("/pr/\(in.pr_number)") needs:read within:15s
+  retry 502..504|Socket max:2 wait:1s factor:2 cap:4s jitter:full
+  rate 429 max:2 wait:5s
+  expect res.pr_number==in.pr_number
+  Ok -> classify(line_count:res.line_count)
+  300..499|DataLimit|TaskFailed|Unexpected -> raise
+  500..599|Socket|Timeout -> classify(line_count:0)
 ```
 
-Absent retry terms count as zero. With `jit=none` wait exactly `base`. With `jit=full` draw a uniform integer from `0` through `base` inclusive and journal the draw. Even a zero delay spends a retry. Persist the spent count, wait and deadline before suspending.
+### Parallel
 
-For example, `int=2s bo=3 cap=10s jit=none` gives delays of 2, 6 and 10 seconds for three allowed retries. A separate `max_waits=2` raises the total send ceiling to six, including the original send. C4 may permit fewer sends.
+**Purpose.** Run different graphs at the same time and join their results.
 
-### Repeating a mutation
-
-| Action | Required policy |
-| --- | --- |
-| Nonmutating | `idem=none` |
-| Mutating with ordinary retries or rate waits | `idem=logical` and trusted deduplication through the entire recovery horizon |
-| Mutating with neither mechanism | `idem=logical` with that guarantee or `idem=none` without it |
-
-A method name alone cannot establish idempotency. Always classify non-read HTTP verbs as mutating.
-
-Use C4's injective, length-delimited logical key. It binds the deployment, run, graph instance path including branch, unit and loop ordinals, and node, together with the tenant and operation fields in C4. Attempts and ticket generations belong to dispatch identity and stay outside the logical key. Bind the key to identical argument bytes. The adapter must return the same recorded outcome without repeating the mutation.
-
-An uncertain mutation without this guarantee ends the run with `Indeterminate`. Never resend automatically.
-
-### Matching errors
-
-The host fixes a finite set of named public error codes and schemas. Built-ins include `Timeout`, `HbTimeout`, `Socket`, `TaskFailed`, `ReaderFail`, `WriterFail`, `ExceedTol`, `LoopLimit`, `QueryEval`, `DataLimit`, `ChildFailed` and numeric HTTP codes.
-
-Match codes exactly. Numeric ranges are ascending and include both endpoints. Sort each explicit set by ASCII spelling. Reject duplicates, overlaps and wholly shadowed entries within each list of alternatives. A wildcard stands alone and comes last. Every outcomes block requires a final wildcard handler. Rate-limit and retry sets may overlap each other under the precedence rule above.
-
-After permitted retries, try handlers in source order. Bind `err` to `{cause,class,code}` and transfer only to a local `fail` or `report_fail`. The public `class` categorizes an error and grants no permission to clear it. A graph's declared failure reaches its parent as `ChildFailed` with a bounded public cause. Only a host-approved B7 threshold can tolerate a processor failure.
-
-### When error handling fails
-
-An ordinary evaluation fault discards all changes from that clause. If request preparation or evaluation of `ok` fails, go directly to the node's handlers without retrying the action. An ordinary fault at a node without handlers fails its graph. Never enter another handler recursively while processing a failure.
-
-On any secondary ordinary failure, keep the original error unchanged, record only a bounded secondary audit category and end the graph with the original declared failure.
-
-For example, suppose the original fault is `Timeout` and the report adapter returns `Socket`. The graph still fails with `Timeout`. Its parent receives `ChildFailed`. This rule also applies if the handler destination fails while computing the fields of `fail`.
-
-A **hard fault** takes precedence even during error handling. Static violations, invalid host input, exhausted budgets, authorization faults, evidence mismatches, indeterminate mutations, cancellation, deadline expiry and replay divergence bypass every catch, retry and tolerance rule. They never become `ChildFailed` or success. Fence outstanding descendants, discard staged parent output and terminate the root. `DataLimit` refers to a declared data contract. Depleting a hard resource counter always takes the hard-fault path.
-
-## B9. Recovery and resource accounting
-
-### What survives a restart
-
-Keep an ordered logical event history for each run. Pin at least the following data.
-
-| Purpose | Required state |
-| --- | --- |
-| Identify the deployment | Source and verified plan identities, manifest and checker versions, host schema |
-| Resume control flow | Input, graph instance paths, snapshot cursor, committed prefix, observations and terminal status |
-| Preserve obligations | Deadline, billing counters, timer generations, action identity and ticket state |
-
-Commit the input version, charges and successor together. Reject sequence gaps, conflicting duplicates, a wrong tenant, a policy mismatch or malformed state. A checkpoint may shorten recovery only when it reproduces the same accepted state and refusal decisions as replay from the beginning. C5 defines the portable history.
-
-### Did the service act?
-
-Before dispatch, persist the intent and charge the attempt. Acknowledge a completion only after committing its matching generation and result. Replay accepted results without dispatching them again.
-
-Suppose a writer publishes a result and the machine stops before recording the acknowledgement. The journal contains an intent. That proves the engine spent a send allowance. It says nothing about whether the writer published.
-
-Reconcile each unresolved intent with the trusted adapter using its stable logical identity. A definitive result resolves the operation. If a mutation may have occurred, a further attempt to execute that mutation requires the C4 negative fence. Every new physical send consumes a remaining send allowance. An unresolvable mutation ends with `Indeterminate`. C4 governs retry of nonmutating reads.
-
-Keep outstanding requests charged until fenced. A restart never renews budgets, deadlines or authority. Bound recovery attempts and lookup costs separately. On timeout or cancellation, revoke tickets before releasing reservations. Transfer unresolved cleanup obligations to a bounded host ledger and reject new work when it fills. A local terminal state alone cannot establish that remote work has stopped.
-
-```mermaid
-flowchart TD
-    A["Mutation sent<br/>acknowledgement lost"] --> B{"What can the adapter prove?"}
-    B -->|Final| C["Adopt the recorded result<br/>if still eligible"]
-    B -->|FencedNoEffect| D{"Covers every issued generation?"}
-    D -->|Yes| E["Apply retry policy and budget"]
-    D -->|No| F["Indeterminate"]
-    B -->|Pending| G["Bounded lookup only"]
-    G -->|Budget exhausted| F
-    B -->|Absent or unknown| F
-    classDef stop fill:#b53620,color:#fff,stroke:#942917
-    class F stop
-```
-
-The diagram follows one unresolved mutation. A pending lookup that later obtains a definitive result uses the corresponding branch. An expired ticket stays expired even when the adapter finally replies.
-
-### What to charge
-
-Under C2 the host must supply a finite, versioned, monotone schedule with exact primitive prices and peak-memory formulas for the target. Reject admission if the schedule is missing or untrusted.
-
-Include parsing, verification, orchestration, expression evaluation, policy and evidence checks, retained and temporary bytes, active lanes, queue and reorder slots, journal rows, action attempts, child runs, adapter operations, serialized output, cancellation, cleanup and deadlines. Count hidden work as well as explicit source operations.
-
-Charge at least one work unit per operator evaluation, transition, iteration, dispatch and resumed event. Price scans, comparisons, formatting, hashing, copying and matching by worst-case bytes or operations. An unbounded primitive cannot cost one unit.
-
-Use checked unsigned 64-bit counters or wider checked accumulators. Reject overflow before narrowing and apply C2's intermediate bounds. Enforce `max_bytes` separately on every input, intermediate value, output and immutable frame environment. Also enforce independent peak and cumulative limits.
-
-### Combining bounds
-
-| Construct | How to reserve |
-| --- | --- |
-| Sequence | Sum additive costs. For peak usage include earlier values still live at each step and take the maximum. |
-| Choice | Sum worst-case guard costs and add the componentwise maximum of the alternatives. |
-| DAG | Compute remaining cost in reverse topological order. A merge reached through alternative paths executes only once. |
-| Loop | Reserve initialization, `max × (body + test + commits)` and the worst final handler. Sequential iterations share peak capacity only where obligations end with the iteration. Include surviving obligations explicitly. |
-| Action | Multiply full attempt cost by the send ceiling. Add all waits, observations, heartbeats, resolution costs and the worst postprocessing and handler path. Hold timed-out reservations until fenced. |
-| Parallel | Sum branch work. Include overlapping memory, ordered results and join construction under C2. |
-| Map | Include source, validation, selector, batcher, up to `max_items` processor invocations, sink, failure path, reordering and all child budgets. |
-
-The Map window cannot exceed the smallest of the source ceiling, requested concurrency and reserved capacity. Reject a requested ceiling above host permission. Actual concurrency may be lower.
-
-### Time and capacity
-
-Measure elapsed time separately from work. The root deadline is a hard cutoff. It makes no promise that a run will finish successfully. Use conservative serial time unless the execution profile proves a stronger scheduling guarantee. Reserve bounded cancellation and cleanup time separately, including after the deadline. Account for every completion that can queue while a run is paused.
-
-Charge physical capacity before allocation or dispatch and charge each logical step before evaluating it. If capacity is insufficient, fail before the operation and use the terminal reserve. A failed check must never cause wraparound, truncation or a fallback to lower privileges.
-
-## B10. Admission, evidence and diagnostics
-
-### Admission order
-
-A parser returns untrusted structured data. Apply the following phases in order. Later phases cannot weaken earlier decisions.
-
-| Phase | Required decision | Representative refusal |
-| --- | --- | --- |
-| 0. Framing | Pin profile, version, trusted manifest, byte and compile limits | `E_PROFILE`, `E_SIZE`, `E_UTF8` |
-| 1. Grammar | Consume all bytes, validate delimiters and fixed fields | `E_SYNTAX`, `E_UNKNOWN`, `E_DUPLICATE` |
-| 2. Resolution | Resolve declarations, local edges, ownership, acyclicity and reachability | `E_TARGET`, `E_OWNER`, `E_CYCLE`, `E_ORPHAN` |
-| 3. Data | Resolve reads, writes, incoming types, closed records and constraints | `E_USES`, `E_SETS`, `E_JOIN`, `E_BOTTOM`, `E_WIDEN` |
-| 4. Authority | Infer effects, labels, retry safety and linear obligations | `E_EFFECT`, `E_HEADER`, `E_IDEM`, `E_SECRET`, `E_TOKEN` |
-| 5. Bounds | Prove cardinality, arithmetic, budgets, deadlines and termination | `E_OVERFLOW`, `E_LIMIT`, `E_WORK`, `E_UNPROVED` |
-| 6. Lowering | Revalidate IDs, schema, typed stack, targets and outcome agreement | `E_LOWER`, `E_EVIDENCE` |
-| 7. Start | Validate fresh input and grants, reserve capacity and pin identity | `E_INPUT`, `E_REVOKED`, `E_CAPACITY` |
-
-### Selecting one diagnostic
-
-Use the first failing phase. Within it choose the lowest source byte offset, then the diagnostic code in ASCII order, then the field path. Locate a missing required field at its containing declaration. Locate a duplicate at the second occurrence.
-
-A helper working on normalized fields may check supplied fields in caller order, reporting the first invalid one before the first missing required schema field. The full compiler sorts independently collected diagnostics. Helper traversal order cannot change accepted constraints, admission or outcomes.
-
-A Flow rejection yields no executable artifact. Return one ASCII line ending in LF, at most 512 bytes in all.
-
-```text
-E@main.fetch:7:3 [E_BOTTOM] field=to_s rule=http_timeout
-```
-
-Here `main.fetch` identifies the graph and node. The error begins on line 7 at byte column 3. Use `-` after `E@` if the location's graph and node are unknown. Line and byte column are one-based decimal numbers. The bracketed code starts with `E_` and contains only uppercase letters, digits and underscores.
-
-Use public schema identifiers or `-` for field and rule. Report an unknown ASCII key exactly when it is a valid identifier. Never echo a source literal, secret, raw payload, credential, normalized URL or untrusted free text. A separate typed witness requires a host-authorized diagnostic channel. No automatic correction may add an effect, change a policy or relax a bound. Compact profiles retain their local diagnostic strings.
-
-### What acceptance proves
-
-For every admitted path, the checker must establish that execution stays typed and within bounds or reaches a specified controlled fault before violating a bound. A fault cannot authorize output. Prove exact environment accounting, noninterference at public sinks under the stated observation model, discharge of single-use tokens, bounded termination and aggregate budget conservation.
-
-Valid methods include finite exhaustive analysis, interval reasoning and induction on the owned DAG. A solver may discharge remaining arithmetic obligations in a declared decidable fragment. Bounded tests alone establish no theorem about larger inputs. An inconclusive obligation requires refusal.
-
-A proof-carrying implementation must independently check every certificate on which it relies. Reject missing, stale or unsupported evidence. Lean, Z3, Granule-style labels and ATS-style linearity are possible tools and disciplines. Their names confer no trust. C3 specifies the portable proof decisions.
-
-### Validating the plan
-
-Bind the exact source, profile, typed schema, grants, adapter identities, limits, checker and cost schedule unambiguously in the lowered representation. Check structure and identity before execution and again on restore. Reject unknown instructions, invalid offsets, cycles outside structured regions and unsupported versions. A digest can identify bytes. Safety requires separate evidence.
-
-C5 defines the portable interchange layout. Keep internal engine storage and IPC separate. Never reinterpret existing journal identifiers.
-
-## B11. Required safety discipline
-
-Velvet applies [Holzmann's Power of Ten](https://spinroot.com/gerard/pdf/P10.pdf) and [TigerStyle](https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md) to both language design and implementation. The last column lists the evidence each implementation must produce. No certification by NASA, JPL or TigerBeetle follows from these rules.
-
-| Rule | Requirement | Required evidence |
-| --- | --- | --- |
-| 1. Control | Use local DAGs and acyclic ownership. Forbid uncontrolled recursion. | Analyze call and ownership cycles. Include fixtures with forbidden edges. |
-| 2. Bounds | Require positive finite loop ceilings and bound queues, retries, records, expressions and timers. | Test zero, maximum, maximum plus one, overflow and recovery. |
-| 3. Memory | Reserve before activation. Allow no general heap growth on the execution path after initialization. | Use fixed-capacity storage or preallocated bounded arenas. Measure high-water usage. |
-| 4. Size | Give each node one operation. Keep checker helpers small. | Enforce the Rust profile limits of 25 lines per function, 300 lines per file and 100 columns. |
-| 5. Assertions | Pair producer and consumer guards. Check both permitted and forbidden cases. | Review an average of at least two meaningful side-effect-free invariants per function. Check fault handling and mutations. |
-| 6. Scope | Use fresh slots, closed values, explicit captures and isolated children. | Test scope, shadowing, missing paths and joins. |
-| 7. Errors | Handle every fallible result. Never silently discard a failed check or effect. | Test error propagation and inject failures. |
-| 8. Preprocessing | Forbid agent macros, includes, replacement hooks and conditional compilation. | Review compiler-generated forms and the macro inventory. |
-| 9. Indirection | Forbid pointer-valued workflow data, indirect user calls and executable values. | Exclude unsafe Rust in this layer. Review trusted dependencies separately. |
-| 10. Analysis | Reject unproved programs and unknown opcodes. Treat implementation warnings as errors. | Require a strict build, static analysis, daily automation and recorded regression results before production certification. |
-
-Separate admission from execution. Use explicit units and fixed widths. Keep arithmetic checks active in release builds and test both sides of each boundary. For example, check that a 60-second HTTP timeout can satisfy the ceiling and that 61 seconds fails.
-
-Static admission leaves resource monitoring, adapter checks and durable fencing mandatory. A production claim requires evidence from the relevant runtime. Parser tests alone cannot establish it.
-
-## B12. Worked Flow example
-
-### Count the records that received approval
-
-Each job contains eight Boolean review outcomes. Stop at the first approval for each job, then count the approved jobs. Three graphs divide the work.
-
-- `main` maps each job to a Boolean and folds the answers into a count.
-- `one` runs a counted loop for a single job.
-- `advance` checks one review and advances the index.
-
-This is a Flow conformance fixture. The compact CLI does not execute this source.
-
-```text
-wf v=1 name=reviews to=600s max_bytes=134217728 root=main
-graph main input=jobs result=summary start=batch
-node batch kind=map uses=[in.rows] sets=[answers]
-  map mode=lane label=reviews max_items=1000000 conc=10000 tol_cnt=0 tol_pct=0
-  items value=in.rows
-  selector value=item
-  batcher none
-  processor graph=one
-  sink collect
-  ok set=[answers=res] next=total
-  err on=[*] class=invalid next=stop
-node total kind=succeed uses=[answers] sets=[]
-  succeed out=fold(v.answers,0,ifelse(x,a+1,a))
-node stop kind=fail uses=[] sets=[]
-  fail err=err.code cause=err.cause
-graph one input=job result=decision start=check
-node check kind=loop uses=[in] sets=[]
-  loop max=8 init=in graph=advance until=(carry.approved) exhausted=return
-  ok set=[] succeed=res.approved
-  err on=[*] class=invalid next=stop
-node stop kind=fail uses=[] sets=[]
-  fail err=err.code cause=err.cause
-graph advance input=job result=job start=step
-node step kind=succeed uses=[in.i,in.rows] sets=[]
-  succeed out={approved=or_default(get(in.rows,in.i),false),i=in.i+1,rows=in.rows}
-```
-
-### Follow one job
-
-Validate each initial record before execution. Its subtype restricts `i` to `0..0` and `approved` to `["bool_is",false]`. The carry permits `i` in `0..8` and either Boolean. The host must allow `exhausted=return` for this loop.
-
-Suppose the first two reviews are `false` and the third is `true`. Each visit reads position `i`, increments `i` and produces a new carry. The loop checks `carry.approved` after each visit.
-
-| Visit | Position read | New `i` | New `approved` | Decision |
-| --- | --- | --- | --- | --- |
-| 1 | 0 | 1 | `false` | Continue |
-| 2 | 1 | 2 | `false` | Continue |
-| 3 | 2 | 3 | `true` | Return `true` |
-
-The loop invariant is `0 ≤ i ≤ 8`. Entry to `advance` requires the stronger condition `0 ≤ i < 8`. Position 7 is the last legal read. After eight denials the final carry holds `i=8` and `approved=false`. The processor returns `false` and contributes zero to the fold.
-
-For answers `[true,false,true]` the right fold starts at zero, adds one for the last answer, leaves the count unchanged for the middle one and adds one for the first. The result is `2`.
-
-### Check the bounds
-
-The example has six nodes in three ownership scopes. At most 1,000,000 units enter the Map and at most 10,000 lanes remain unresolved at once. The body can visit `step` at most 8,000,000 times. The fold takes at most 1,000,000 steps.
-
-These counts exclude selector, guard, validation, input, result and scheduling costs. Include them before calculating the full admission charge. The compact review profile in A3 uses four-bit rows and returns each record's first approval round. This Flow example uses Boolean evidence and returns one count.
-
-# Part D · Symbolic proofs
-
-![An engineer measures a single arch in a long sequence of identical spans.](velvet-assets/induction.png)
-
-Suppose a Map takes up to a million records. For each record a loop examines at most eight decisions. You can prove the last legal index is seven without examining any of the eight million possible visits. Pick an arbitrary record, call the number of completed iterations `k`, and prove that the next read uses index `k` whenever `k < 8`. Then show that the body increments the index exactly once.
-
-That argument has two separate conclusions. **Every visit is safe** because the invariant holds for any iteration of any record. **The whole run fits** only if the checker also accounts for each visit, the live workers, the results waiting for earlier records and the work needed to stop. A proof of the first claim cannot discharge the second.
-
-## D1. What a checker accepts
-
-A manifest selects `symbolic` under C1. The proof accompanies the program, outside the `.vl` source. An agent may propose an invariant or a derivation. Only the checker can decide which facts hold at entry and which conclusions the workflow needs.
-
-A **judgment** has the form below.
-
-```text
-Γ ; P ⊢ fragment ⇒ { exit ↦ (Γ′, Q) } ▷ (A, M, R)
-```
-
-Read it as follows. Start in a typed environment `Γ` satisfying the facts `P`. On each possible exit, the new environment has the indicated types and satisfies `Q`. The vector `A` bounds cumulative charges. The vector `M` bounds simultaneous occupancy. The vector `R` bounds what remains live on exit. The checker uses separate exits for success, each ordinary error, each hard stop and any transfer to cleanup. A suspended frame keeps its obligations and reservations.
-
-The checker starts with the exact source, manifest, profiles and trusted contracts from B10 and C1. It derives the ownership tree, control edges, type obligations and resource equations itself. Every graph, branch, handler, data path and effect must have a rule. Missing coverage is `E_UNPROVED`. An unreachable arm still has to pass the static checks of B5. A failed proof produces no runnable plan.
-
-### What the symbols stand for
-
-Use mathematical integers for proof variables. Program values retain their B5 machine types. On every successful path, prove that the corresponding operation is defined and fits its machine type. For resource calculations apply the checked intermediate limits in C2. A proof that a later subtraction would bring a wrapped sum back in range is invalid.
-
-Each integer field has a symbol for its value. Each list has a count, a wire-size bound and an element schema. Each text or byte string has a byte count. A Boolean has two cases. A variant has exactly one declared tag and the payload for that tag. Keep a separate symbol for every immutable binding. Two reads of the same field of the same snapshot use the same symbol. Fresh child inputs and distinct service replies never share a symbol just because their types match.
-
-Treat a contract result as **any** member of its declared domain, including each declared failure. A proof may depend on a relation between request and response only when the trusted contract states it and supplies independently checked evidence. No sample, average, completion order or observed success rate is a premise.
-
-## D2. The arithmetic rule
-
-The portable arithmetic fragment uses affine integer inequalities. Write a row as `c + a₁x₁ + … + aₙxₙ ≥ 0`. Equality contributes two opposite rows. Normalize `x < y` to `y − x − 1 ≥ 0`. Negating a row `p ≥ 0` gives `−p − 1 ≥ 0`. The one-unit adjustment is valid for integers only.
-
-To prove a goal row `g` from premise rows `pᵢ`, supply a positive integer `d` and nonnegative integer weights `wᵢ`. Check each coefficient, including the constant. The variable coefficients of the difference below must vanish and its constant must be nonnegative.
-
-```text
-d·g − Σ wᵢ·pᵢ
-```
-
-This works because any nonnegative combination of true premises is nonnegative, and division by a positive number preserves order. To discard an impossible case use the same rule with the goal `−1 ≥ 0`. A checker must first establish that the manifest's initial domain is nonempty. A contradictory entry contract cannot certify an entire program.
-
-For example, a loop has the facts `7−k ≥ 0` and `k−i ≥ 0`. Add them with weights 1 and 1. The result is `7−i ≥ 0`, exactly the upper bound for a read from an eight-element list. The separate lower bound `i ≥ 0` still needs its own proof.
-
-### Case splits and arithmetic outside the fragment
-
-For a split on a row, check both the row and its exact integer negation. For a Boolean or tag, generate every case from the type. Assign a fresh result on each edge. Rejoin only after proving the destination invariant on every incoming edge. Never let a witness silently omit the false branch.
-
-* Addition, subtraction, negation and multiplication by a literal preserve affine form. Check the operation before any algebraic cancellation.
-* For a product of bounded variables, prove inclusive ranges for both operands. Bound their product by the smallest and largest of the four endpoint products. Replace the product by a fresh variable in that range. This loses correlations but preserves every possible result.
-* For a constant nonzero divisor, introduce a quotient and remainder using the B5 identity and remainder interval. Check the requested result's width. A variable divisor needs a complete finite split or another proved rule.
-* For `min`, `max`, a conditional or a short circuit, split on the actual guard. Test every reachable arm. Charge only work on the evaluated path, taking the worst path for reservation.
-* For text, compound values and other intrinsics, the structural rules in B4, B5 and C2 determine shape and cost. If a result property depends on an unsupported relation, use a conservative schema bound, an exhaustive finite subproof or refuse. Floating-point arithmetic cannot borrow an integer identity.
-
-A solver may search for weights or counterexamples. The checker verifies the supplied arithmetic independently. A timeout, an unsupported theory or a bare `unsat` string supplies no derivation.
-
-## D3. Checking expressions and graph edges
-
-The checker visits each graph in ownership postorder. Within a graph it propagates facts from the start along every edge and computes future costs in reverse topological order. An invariant at a join is a proposed common consequence. It never becomes a premise until all predecessors have established it. Use the same rule for the first visit to a loop and a separate induction step for later visits.
-
-| Construct | What the checker must establish |
-| --- | --- |
-| Literal or field read | The declared type, exact identity of the binding, permitted scope and disclosure level |
-| Record or tuple | All fields or positions are present exactly once. Each component fits its declared domain and the aggregate fits both byte limits |
-| Update | Each expression uses the entry snapshot. Only the successful edge introduces the new bindings |
-| Choice | The first true guard determines the arm. Each later arm assumes the earlier guards were false. The final fallback covers the remainder |
-| Call or observation | Check the complete grant tuple, arguments, result and error schemas, ticket consumption and all timeout and revocation paths |
-| Error edge | Discard uncommitted updates. Route only the error classes allowed by B8. Preserve hard stops through every ancestor |
-| Return | Prove the graph's declared result on this path. Every ticket is consumed, revoked or transferred under the applicable rule |
-
-An expression that can fault needs a typed fault edge with its own resource bound. If the proof claims a total result, it must additionally exclude every such fault. For example, `get(xs,i)` always returns an Option for a valid list and integer index. To prove it yields `Some`, establish both `0 ≤ i` and `i < len(xs)`. A default value can handle None but cannot prove an index was valid.
-
-### List expressions
-
-For a list of length `n`, choose an arbitrary `j` with `0 ≤ j < n`. Bind `x` to the element schema at that index. Check the body once, including any exceptional exit. A map returns exactly `n` results. A filter returns between zero and `n` elements satisfying the predicate. Preserve the stable subsequence order. An `all` result of true establishes the predicate for every element. An `exists` result of true establishes it for at least one. For `exists_one`, track the count saturated at two. Never assume a witness exists on the empty list.
-
-For a right fold, `k` counts the elements already processed from the right. An invariant `I(k,a)` describes the accumulator. The checker requires all three implications.
-
-```text
-0 ≤ n ≤ N                         ⇒ I(0,seed)
-I(k,a) ∧ 0 ≤ k < n ∧ x ∈ element  ⇒ I(k+1,body(x,a))
-I(n,a)                             ⇒ result(a)
-```
-
-Each line is under the enclosing type and length facts. The middle line concerns the next element at index `n−1−k`. Charge the seed and list once, then bound the cost and size at every intermediate step. If the body can fault, additionally check the corresponding fault exit before applying the success implication.
-
-To sum at most 100 scores in `0..100`, take `0 ≤ a ≤ 100k`. The seed is zero. Adding one score puts the next accumulator in `0..100(k+1)`. The final upper bound is 10,000. This proof works even if a filter removed every row.
-
-## D4. Counted loops
-
-A Velvet loop runs its body before testing the result. A loop with `max=1` therefore executes once, even when the initial carry would already pass the test.
-
-Let `R` be the positive ceiling. Let `I(k,c)` hold at the head of the body after `k` successful, nonterminating iterations. Let `J(k,c)` describe the carry returned by the body after its kth success. The distinction matters. The last returned carry may be valid as a result and invalid as the input to another iteration.
-
-| Obligation | Premise | Conclusion |
-| --- | --- | --- |
-| Entry | Authorized input and successful initialization | `I(0,init)` |
-| Body | `I(k,c)` and `0 ≤ k < R` | The body admits c. Every success c′ establishes `J(k+1,c′)` |
-| Stop | `J(j,c′)`, `1 ≤ j ≤ R` and a true test | The success postcondition, including at j = R |
-| Continue | `J(j,c′)`, `1 ≤ j < R` and a false test | `I(j,c′)` |
-| Exhaust | `J(R,c′)` and a false test | The authorized exhaustion result or the ordinary `LoopLimit` edge |
-| Fault | Initialization, body, test or exit fails | The corresponding B6–B8 exit with reservations intact |
-
-Spend one iteration before entering the body. On a continuation the natural rank `R−k` falls by exactly one. The body cannot replenish this counter. Its own loops, retries and adapters require independent bounds. This proves at most R invocations even if no business condition ever becomes true.
-
-**A useful distinction.** In B12 the initial job has `i=0`, eight decisions and `approved=false`. A suitable head invariant is `i=k`, `k<8`, `approved=false` and the original eight decisions. The body reads decision k and produces `i=k+1` with that decision in `approved`. A true eighth decision succeeds. Eight denials return false under the explicit exhaustion grant. Neither path reads index eight. If the input allowed `i=1`, the entry proof would fail even though the fallback in `or_default` could hide the extra read.
-
-```mermaid
-flowchart TD
-    A["Start with k = 0"] --> B["Spend one iteration<br/>then run the body"]
-    B --> C{"Test the returned carry"}
-    C -->|True| D["Success, including on the last round"]
-    C -->|False| E{"Another iteration available?"}
-    E -->|Yes| B
-    E -->|No| F{"Return mode?"}
-    F -->|Yes| G["Return the last carry"]
-    F -->|No| H["LoopLimit in fail mode"]
-```
-
-This diagram shows the success and exhaustion paths of an admitted loop. A return mode without its grant fails admission. It cannot fall back to fail mode. A body fault follows its error edge immediately.
-
-## D5. Maps and out-of-order results
-
-Prove the processor once with an arbitrary legal input. The processor gets no parent slots. An index may affect the selected input, so check the selector for every `0 ≤ index < n`. When `n=0`, the processor has no invocations. Source and finalization costs still apply.
-
-Let `n` be the actual source length, `N` its declared maximum, `m` the number of processor units and `w[j]` the number of original items in unit j. Without batching, m equals n and every weight is one. With batching, prove the following facts from B7's greedy construction.
-
-```text
-0 ≤ m ≤ n ≤ N
-1 ≤ w[j] ≤ batch_limit                   for 0 ≤ j < m
-prefix(0) = 0
-prefix(j+1) = prefix(j) + w[j]
-prefix(m) = n
-```
-
-Each successful append consumes the next unassigned item. Flushing a batch preserves that order and never duplicates its pending item. An oversized first item takes the data-failure edge. A byte limit can leave every batch with one item. Never use `ceil(n / batch_limit)` as an upper bound on m without proving that every nonfinal batch is full.
-
-### Induction over the committed prefix
-
-After retiring `p` units, the committed results correspond exactly to ordinals `0..p−1`. Let `F` be the sum of the weights of their declared failures. Initially both are zero. Retiring p extends the prefix by its next result and adds either zero or `w[p]` to F. Thus `0 ≤ F ≤ prefix(p) ≤ n` at every boundary. Test the B7 limits after each extension, before publishing success. In this section the actual length is lowercase n. Fail if `F > tol_cnt` or `100·F > tol_pct·n`. Never use the declared maximum as the denominator. Hard faults never contribute to F.
-
-A completion may fill only its own reserved slot. Use three disjoint sets of ordinals for unlaunched, live and completed-but-uncommitted units outside the prefix. Together with the prefix they partition the m units. Each launch moves the least unlaunched ordinal to live. Otherwise two later units could fill a two-slot window before unit zero starts, preventing any retirement. Completion moves it to its slot. Ordered retirement advances p by one. Repeated or stale completions cannot make another move. On cancellation put discarded units in a separate disposed set and transfer remaining liabilities to the reserved cleanup ledger without turning them into committed results.
-
-Let `u` and `v` be the live and waiting counts, `C` the allowed concurrency and `W` the reserved reorder capacity. Require `W ≥ 1` whenever the Map can have a nonempty input. Before launching `a` units, require `0 ≤ a ≤ m−p−u−v` and both `u+a ≤ C` and `u+v+a ≤ W`. Require `0 ≤ b ≤ u+a` and `0 ≤ c ≤ v+b`. Retire only the consecutive ready prefix and stop at the first failure that ends the Map. For b completions and c ordered retirements the next pair is `(u+a−b,v+b−c)`. The sum cannot exceed W. If unit zero stalls and all later slots fill, dispatch stops. The checker must still reserve independent control and cancellation space. A count proof alone cannot establish identity or order, which is why the partition invariant is also required.
-
-### What can happen in parallel
-
-The work bound uses m invocations even when only C can run together. The active worker bound is `min(m,C,W)`. In the worst case, assume a full result buffer for every reserved position, in addition to worker scratch and any collected prefix. Retention after a worker finishes needs its own bound until disposal. Use C2 for join construction. A lower realized concurrency cannot justify a smaller static reservation unless the host enforces that lower bound as a ceiling.
-
-## D6. Accounting for the entire run
-
-Compute resource bounds in checked natural arithmetic. The equations below apply independently to each additive component. A term includes all local B9 and C2 charges on the path it covers. An omitted charge must have a checked zero bound. Reject an unavailable primitive price or a missing platform row.
-
-| Region | Conservative additive bound |
-| --- | --- |
-| Sequence | Sum the two bounds |
-| Choice | Sum the guards and take the largest arm bound for this component |
-| Fork | Argument preparation + sum of all branches + join + cancellation |
-| Loop | Initialization + R × (body + test + iteration commit) + maximum exit cost |
-| Map | Read + N × (select + batch processing per item) + M × (processor + per-unit scheduling + ordered sink write) + finalize + maximum exit cost |
-| Retry | Preparation + S × (attempt + heartbeat allowance + delay + reconciliation) + maximum exit cost |
-
-Here `M` bounds m, conservatively N. `S = 1 + sum(retry.max) + max_waits`. Include source or batch initialization once. Charge the possible second insertion attempt after flushing a batch. Include both success and failure cleanup in the relevant maxima. Prefixes spent before a failure are never refunded. A path that can terminate early still reserves the largest permitted prefix and its stopping cost. A branch bound may be used only after all exceptional exits have a bound.
-
-For simultaneous resources use live ranges. A sequential loop can reuse scratch only after proving the previous iteration released it. If up to h bytes of liability survive each iteration, add R·h. For nested Maps multiply the outer active count by the **full** inner peak, add parent data, ordered buffers, retained outputs, join construction and any workers outside that subtree. Two levels with 100 and 200 active processors can require 20,000 leaf workers. A shared pool of 10,000 needs a separately proved scheduling bound with guaranteed progress or the deployment fails. An ancestor waiting on a child cannot consume the last slot needed by that child.
-
-### Recovery and progress
-
-Let H be the maximum number of restarts, E the ingress ceiling and L a bound on the number of ordinary journal rows, including all ordinary event reactions and excluding the start, recovery and stop records. Allow at most T extra rows per recovery, covering transfers, cuts and reconciliation. Reserve `1 + L + H·T` plus the stop rows. The first term counts the start exactly once. Bound replay reads conservatively by H times the maximum complete journal byte length and charge each validation pass. Never append the replayed history as fresh actions. Charge each recovery attempt before reading it, including failed attempts before ownership transfer. Preserve the stop reserve, all prior charges and all ticket revocations. Never issue replacement tickets during replay. Rerunning an interrupted pure computation consumes additional bounded work. A recovery that can restart an entire local computation must budget that whole computation per attempt.
-
-A proof of the row bound must count all possible dispatches, callbacks, heartbeats, wakes, failed sends, stale-event handling after ingestion and terminal transactions. Event attempts outside the run belong to the isolated ingress contract. The compiler checks that either the complete bound fits or a separately specified mandatory cutoff reserves an unconditional hard-stop path. A cutoff cannot certify normal completion or excuse a statically underfunded success path.
-
-Structural induction bounds local work. The remaining row allowance bounds durable transitions, with the C3 convention that a terminal has rank zero. A suspension is not a free transition. For each blocked state require a finite wake, effective expiry or supervisor stop. The proof assumes fair processing of those events. It cannot make an unavailable provider respond.
-
-### Evidence for effects
-
-The source proof relies on the platform preserving the partition, reservation, single-use ticket and replay rules. A platform must supply reviewed transition contracts for launch, completion, ordered retirement, cancellation, reserve, release, suspension, recovery and publication. For each contract the checker verifies the applicable predecessor conditions, successor invariants and charges on every outcome. In particular, the proof must cover a lost acknowledgment after publication and a crash between intent and handoff. No arithmetic proof can grant a capability, fence a remote service or validate an untrusted contract. Missing evidence blocks deployment even when the local program proof succeeds.
-
-## D7. Certificates and checking limits
-
-A portable certificate uses C1 wire values. Its two tables contain **suggested invariants** and **arithmetic witnesses**. Neither table lists control-flow edges. The program determines those edges. Every index is zero based.
-
-```text
-certificate = ["symbolic","affine1",invariants:invariant*,proofs:proof*]
-invariant   = [site:address,point:S,vars:S*,rows:row*]
-address     = [graph:N,node:N,expression:N]
-row         = I*
-proof       = [goal:N,scale:N,weights:weight*]
-weight      = [premise:N,multiplier:N]
-```
-
-Number graphs and nodes in declaration order within their enclosing scope. Expression zero denotes the node as a whole. Number expression roots and their descendants from one in source field order, visiting each operator before its operands, left to right. Use the B5 normalized tree. Constants are checked first in declaration order, using their inferred types and the same expression rules. They cannot refer to a graph or require a graph invariant.
-
-The allowed points are `entry` for a join, `head` and `returned` for D4, and `acc` for a fold. An omitted annotation adds no facts. A supplied row must be proved at every incoming edge, including the base and preservation cases of an induction. An annotation may never assume its own initialization. Sort addresses lexicographically by their three numeric components. Break ties by point in unsigned ASCII order. Reject duplicate, unused or inapplicable annotations.
-
-Variable names are the in-scope B5 paths plus the proof-only names `$k` for the induction index, `$n` for input length and `$r` for the declared iteration ceiling. Within a loop invariant `carry` names the carry at that point. Within a fold invariant `a` names the accumulator. A suffix `#len` selects list length or byte count as appropriate. Require distinct variables in ASCII order. Each row contains a signed i64 constant followed by exactly one signed i64 coefficient per listed variable. A row may mention only integer quantities in scope. Interpret the row as in D2. For example, with variables `["$k","carry.i"]` the two rows `[0,1,-1]` and `[0,-1,1]` assert equality.
-
-### Reconstructing the obligations
-
-The checker uses a **pinned generator** identified by C1's checker ID. The registry must fix its version, case splits, normalization rules, ordering, refusal precedence and byte-exact test vectors. Two tools claiming this same ID must derive identical obligations. A tool that lacks this generator refuses its evidence. This allows different compilers to share a checker without relying on a compiler's internal names.
-
-1. Rebuild the typed program in B10 phase order. Defer each proof-dependent decision until its evidence has been checked. Generate the structural obligations in D1–D6. Each rule accounts for every applicable exit, including zero lengths and failures. The checker must discharge tag, ownership, scope, authority and shape obligations directly. An affine row cannot certify one of those properties.
-2. For each remaining affine implication, form the ordered pair `[premises,goal]` using a shared variable order. Introduce fresh temporaries by normalized expression number, then local result position. Qualify names with the invocation site to avoid collisions. Sort names by their ASCII bytes and represent rows in the resulting order. Keep the constant first. Sort premise rows lexicographically by signed numeric entries and remove exact duplicates. A proof may not introduce fresh premises. Each premise must be an entry fact, a branch assumption or a previously established consequence in this scope. Reject self-support and mutual cycles. An induction rule may assume its own invariant only after proving the base case. For every continuation it must establish the invariant at a strictly smaller remaining rank. The checker rejects cycles in all other proof dependencies. Intermediate arithmetic must fit i128 and final row coefficients must fit i64. Reject overflow even while normalizing strict comparisons.
-3. Number obligations consecutively by graph, node, expression, proof point and rule in the pinned generator's order. These numbers identify goals, never premises of other proofs. A premise index is local to the current obligation. Include each case. The generator fixes any impossibility obligation as the constant goal −1 before reading weights. It may prune the case only after verifying the contradiction. Proof entries must cover exactly this sequence, in order. Missing entries, trailing entries and duplicate IDs fail. Treat a proof for another plan as untrusted input and recompute every obligation against this plan.
-4. For each proof use D2. Premise indices increase strictly. Each multiplier and scale lies in 1..4,294,967,295. A missing weight means zero. Check signed 128-bit products and partial differences in increasing premise order. Overflow, a nonzero variable residual or a negative constant residual rejects the proof. A constant tautology needs no weights.
-
-The affine rule is intentionally incomplete. For example, an implication that requires reasoning about parity may have no such witness. Split a finite domain with a checked rule or reject it. A checker must not turn an unsuccessful search into a successful proof.
-
-### Verification fuel
-
-Cap a certificate at 16,777,216 bytes, 65,536 invariant entries, 65,536 goals, 256 premises per goal and 256 rows per invariant. The 64-variable limit applies separately to each goal and each invariant entry. Check the C1 caps too. Reject oversized framing before allocation. No recursive imports, user rewrite programs or solver invocations occur inside the arithmetic kernel.
-
-Start with the source, manifest and certificate byte lengths. Add the C3 unsimplified grammar count, one per emitted structural rule instance, one per invariant coefficient including constants, and the following charge per arithmetic goal. Let v be the number of variables, p the number of distinct premises and t the number of supplied nonzero weights.
-
-```text
-1 + (v+1) × (1+p+t)
-```
-
-Count each split case and generated successor rule exactly once as a structural instance. Generate one summary per static site. Use proved closed bounds for sums over repeated bodies, or charge each enumerated term separately before generating it. Check remaining fuel before expanding a rule. Apply these caps to intermediate rows before deduplication. The generator must supply a finite physical cost envelope for sorting, normalization, comparisons and temporary memory. Missing limits, exhaustion or an unsupported rule yield `E_UNPROVED`. A small final certificate cannot excuse unbounded generation work.
-
-For fixed code, fixed invariants and a fixed split tree, checking the affine witnesses takes at most a constant times the sum of these charges. Enlarging a Map changes numeric bounds. It does not add one obligation per item. Additional branches, larger schemas, deeper nesting and extra splits can all increase proof size. There is no general claim that finding a proof is cheap.
-
-### A witness you can check by hand
-
-Take the variables in the order i, k. The first row below means `k−i ≥ 0`. The second means `7−k ≥ 0`. Suppose these are the only premises for goal zero.
-
-```text
-premises    [[0,-1,1],[7,0,-1]]
-goal        [7,-1,0]
-proof       [0,1,[[0,1],[1,1]]]
-```
-
-The two weighted rows add to exactly the goal. The residual is zero in all three columns. Changing the goal constant to 6 leaves −1 in the constant column and fails. An actual counterexample is `i=k=7`. This proof covers the upper bound alone. An implementation that skipped the lower bound could still accept a negative index.
-
-## D8. A million records
-
-Take the workflow in B12. The source contains one Map, one counted loop per job and one final fold. The input schema gives each job eight decisions, an initial index of zero and an initial approval flag of false.
-
-| Quantity | Reason | Maximum |
-| --- | --- | ---: |
-| Processor invocations | One invocation per unbatched item | 1,000,000 |
-| Simultaneously active processors | Subject to host and window capacity | 10,000 |
-| Loop-body visits | 1,000,000 × 8 | 8,000,000 |
-| Fold iterations | One per returned Boolean on success | 1,000,000 |
-| Combined iterations | Body visits plus fold iterations | 9,000,000 |
-| Successful returned count | Add at most one per Boolean | 1,000,000 |
-
-Suppose the first job returns true on its first decision and the second job returns false after eight. Their combined body cost is nine visits. Their results are `[true,false]`, even if the second finishes first. The right fold in B5 starts at the end of that list. It visits false, then true, and returns 1. On an empty input the fold returns its seed, 0.
-
-The nine-million bound covers **two kinds of iteration**. It says nothing about whether the workflow fits a 600-second deadline or a particular arena. A checker still has to price expression evaluation, serialization, barriers, work queues, failures and recovery. In particular, a proof of bounded fan-out does not promise a million simultaneous requests.
-
-### Why the rules work
-
-Assume the input and trusted contracts satisfy C1, the generated obligations faithfully cover B and C, and the platform implements its declared transitions. Each accepted affine witness proves its implication by nonnegative addition. Induction on the expression tree then establishes the local type and range claims. Induction on the number of completed body visits or consumed elements establishes the loop and fold summaries. The ordinal partition and prefix induction lift the processor result to the Map. Finally, induction over the acyclic ownership and control graphs composes these summaries with their resource bounds. Recovery consumes a separate allowance and cannot reset any of the ranks.
-
-This argument is conditional on the generator and transition contracts. A defective generator could omit an exit. A service might break a fence. Neither failure can be ruled out by testing the arithmetic kernel alone. Keep the generator, contract evidence and execution implementation within the verification boundary.
-
-# Part C · Portable assurance and interchange
-
-A Velvet tool needs three things before it can decide whether to run a workflow. It needs the exact program and its authority (C1), the resources the run can consume (C2), and evidence checked under one proof profile (C3). C4 and C5 specify what survives a lost response or a crash. C6 defines what may be learned from a run. C7 works through a complete small proof.
-
-## C1. Portable manifest and data
-
-The host must explicitly select `VL1.2`. The major source marker stays `wf v=1`. The manifest pins the grammar edition, including the 1.2 collection methods and conditionals. Reject mismatched versions. Never upgrade an older artifact implicitly. Apply Parts B and C together, with C taking precedence on the matters it specializes. The symbolic profile also requires Part D. Compact byte formats are unchanged.
-
-### Encoding a value
-
-The canonical encoding `W` begins each value with a one-byte tag. Use big-endian order for all fixed-width numbers and unsigned 32-bit lengths and counts. Decode exactly one value and reject trailing bytes.
-
-| Hex | Following bytes |
-| --- | --- |
-| 00, 01, 02, 03 | Null, false, true, Unit respectively. No payload |
-| 04 | i64 two's complement Int |
-| 05 | finite binary64 bits, reject negative zero |
-| 06 | i64 UTC seconds after 1970-01-01 within B6 Instant range |
-| 07, 08 | byte length then strict UTF-8 Text or raw Bytes respectively |
-| 09, 0a | count then that many W values for List or nonempty Tuple |
-| 0b | count then pairs of W Text key and W value for Record. Keys are B2 identifiers in strictly increasing unsigned byte order |
-| 0c | W Text identifier then W payload for Variant |
-| 0d, 0e, 0f, 10 | None with no payload, Some, Ok, Err respectively. The last three carry one W value |
-| 11 | unsigned 64-bit administrative natural, forbidden inside workflow data |
-
-Reject padding, references, alternative tags and replacement decoding. Keep the exact Unicode scalar sequence of every text value. Parse external dates under B6 before encoding them.
-
-Count the root at depth one. Reject depth above 64, more than 16,777,216 tagged values including keys, or more than 268,435,456 bytes in an object. Before allocating, reject a count that cannot fit in the remaining bytes even with minimum-size members.
-
-For example, `0b 00 00 00 00` encodes an empty record. Its wire length is five bytes. Its B4 logical size is zero. Both measurements matter.
-
-### Reading the layouts
-
-- Brackets denote a `W` List in the exact order shown. A trailing `*` on a type denotes a List of zero or more elements in that position. An empty List still occupies the position.
-- Quoted words denote Text. `N` is an administrative natural, `I` an Int, `B` a Bool, `S` Text, `D` Bytes and `ID` a Text satisfying the B2 identifier rules.
-- Sort named tables strictly by their first ID. Sort text sets strictly by unsigned UTF-8 payload bytes, excluding tags and lengths. For example, `AB` precedes `B`. Compare sites by ASCII graph name then node name. Compare permission pairs by site then kind.
-- Reject duplicate set elements, duplicate table keys, missing positions and extensions.
-
-### Binding a program to a host
-
-```text
-manifest = ["VL1.2",tenant:ID,deployment:ID,source:D,checker:ID,
-            profile:S,types:type_row*,root:ID,post:ID,grants:grant*,
-            observe:permission*,errors:S*,returns:site*,limits:N*,platform:ID]
-type_row = [name:ID,shape,level:S]
-permission = [site,kind:ID]
-site     = [graph:ID,node:ID]
-grant    = [name:ID,revision:ID,role:S,mode:S,origin:S,methods:S*,
-            credential:ID,caps:ID*,arg:ID,result:ID,mutates:B,
-            dedup:B,fence:B,retention:N,heartbeat_count:N,
-            heartbeat_bytes:N,heartbeat_gap:N,contract:ID,sites:site*]
-```
-
-The `source` field contains the exact `.vl` bytes. The host receives and pins the entire manifest through a trusted channel. Its immutable registry binds tenant, deployment, checker, platform and contract revisions to reviewed implementations, resource envelopes and authenticated endpoints. Changing a binding requires a new deployment. Never reuse an identity for changed semantics.
-
-Reject a registry mismatch, missing authority, revoked grant or agent-supplied replacement before dispatch. Revocation overrides a cached match. Tools comparing admission decisions must have identical trust decisions and availability. A manifest can name a credential alias. It must never contain a credential or ticket.
-
-The `root` and `post` IDs name the input and successful output types of the root graph. The postcondition is membership in the output type, including its refinements. A stricter business rule requires a host-approved pinned source. Set `profile` to `finite`, `inductive` or `symbolic` as described in C3.
-
-### Declaring types
-
-The `types` table gives each type a name, one of the following shapes and a level. Each `T` references a type ID. The `fields` and `arms` tables contain pairs `[ID,T]`.
-
-```text
-["unit"] ["null"] ["bool"] ["bool_is",B] ["float"] ["int",lo:I,hi:I]
-["instant",lo:Instant,hi:Instant] ["text",lo:N,hi:N] ["bytes",lo:N,hi:N]
-["labels",values:S*] ["record",fields] ["tuple",T*]
-["list",lo:N,hi:N,T] ["option",T] ["result",T,T] ["variant",arms]
-```
-
-Check every type, even if unused. Expand references without cycles under the B4 limits. Require nonempty domains and valid primitive bounds with `lo ≤ hi`. Lengths fit `u32`. Expanded values must fit all `W` limits. Check arithmetic on maxima even when records have zero logical size.
-
-- `bool_is` admits only the indicated Boolean. Label alternatives use the B4 nonempty alphabet and ASCII ordering.
-- A record, tuple or variant has at most 64 members. A tuple or variant must have at least one. In `result` the first type describes success and the second failure.
-- All record fields are required. Before intersecting constraints, represent an optional field by a required Option slot. Absence becomes `None`. An explicit null can only become `Some(Null)`. An impossible payload leaves only `None`. A presence requirement permits only `Some`.
-- Use `public`, `derived` or `secret` for `level`. Join the enclosing level down each path. Observing an aggregate as a whole includes the sensitivity of every protected child. C6 limits which types can cross public boundaries.
-
-### Checking grants at a call site
-
-The `grants` table names adapter aliases. Each grant must name at least one site, and the operation at each site must match. Check the entire tuple `(site, name, revision, role, mode, method, credential, caps, contract)` against one grant. Never combine grants. Use different aliases for different contracts. An extra grant cannot trigger an implicit call.
-
-Require the exact role, mode, credential and capability set. Check method membership for HTTP, validate request and response schemas, and resolve credential aliases only in the adapter. Both `methods` and `caps` are sets.
-
-| Role | Mode | Schema requirements |
-| --- | --- | --- |
-| `http` | `req` | Argument record contains `body`, `hdr`, `path` and `qry`. Require a nonempty B8 origin and nonempty B2 verb set. Use credential `none` if absent. |
-| `task` | `req`, `sync` or `token` | Check the registered argument and result types. |
-| `reader` | `req` | Result describes the complete bounded snapshot list. |
-| `writer` | `req` | Argument describes the ordered list of processed units. Result describes the receipt. |
-| `report` | `req` | Result is Unit. |
-
-Every non-HTTP grant has empty origin and methods and credential `none`. The immutable registry supplies the reviewed contract relation and finite limits. A contract fixes wire conversion, path restrictions, permitted errors, public response behavior, cleanup and resource bounds. Include delivery delay ceiling `d` in seconds, cleanup and lookup work, byte ceilings for requests, responses and metadata, per-attempt work, resource row IDs and C6 evidence. Use `N` for numeric maxima.
-
-A positive `heartbeat_count` requires a positive minimum gap in seconds and a positive maximum payload size in bytes. A zero count requires both to be zero. An attempt with `hb=none` disables heartbeats. Otherwise require a positive per-attempt count and `0 < gap < hb < to` in seconds. Measure the first gap from dispatch and later gaps from the last accepted heartbeat. C4 defines fencing, deduplication and retention in seconds.
-
-### Permissions and errors
-
-The `observe` set authorizes B6 observations at specific sites. The `returns` set names loop sites allowed to return on exhaustion. The `errors` set adds named B8 `CODE` tokens disjoint from built-ins and hard faults.
-
-Encode a public error as a `W` record in `cause`, `class`, `code` order. The cause is public Text of at most 256 UTF-8 bytes. The class is a B2 ID, initially `ordinary` until a handler classifies it. The code is one named B8 code or one numeric status from 100 through 599, at most 64 bytes. Ranges and wildcards can select errors but cannot be emitted. A `fail` expression may emit only an ordinary code in the public contract. Reject reserved hard faults and out-of-contract text before publication.
-
-### Resource vector
-
-The positions of `limits` are fixed. All twenty entries are mandatory. Zero disables the corresponding resource. Intersect each ceiling with Part B and trusted host limits. Check source declarations even on untaken paths.
-
-| Position | Limit | Position | Limit |
-| --- | --- | --- | --- |
-| 1 | Source bytes | 11 | Child runs |
-| 2 | Verification fuel | 12 | Adapter operations |
-| 3 | Run work | 13 | Cumulative output wire bytes |
-| 4 | Logical value bytes | 14 | Loop ceiling |
-| 5 | Physical arena bytes | 15 | Root seconds |
-| 6 | Lanes | 16 | Recoveries |
-| 7 | Outstanding slots | 17 | Lookups per intent |
-| 8 | Journal rows | 18 | Cleanup seconds |
-| 9 | Journal bytes | 19 | Cleanup work |
-| 10 | Physical sends | 20 | Ingress events |
-
-## C2. Reference costs and capacity
-
-The portable meter counts abstract work. Each deployment must also show that its implementation fits the physical limits. Neither measure predicts CPU seconds.
-
-Use C1 vector order and inclusive bounds. Compute in mathematical naturals. Reject a charge or reservation if any intermediate exceeds `2⁶⁴−1`, even a product divided later. The comparisons in B7 use widened exact intermediates. Before activation, reserve separate cleanup work, cleanup seconds, ledger slots and a terminal record. Ordinary actions cannot spend those reserves.
-
-### Charging one operation
-
-Write `W(v)` for the byte length of the canonical encoding, including tags, keys, counts and payloads. For a domain use the largest permitted length. For a primitive, let `L` be the sum of the wire lengths of the direct operands and output. Count repeated operands separately, omitting unevaluated arms. Exclude physical scratch space.
-
-Charge a completed operation using its actual values. A fault costs the operands already evaluated plus a Unit result under the same formula. Static admission must bound every outcome, including faults.
-
-| Event | Reference work, additive |
-| --- | --- |
-| Read, copy, validate, decode, encode or persist a complete object | 1 + W(object) per pass. On framed raw bytes use actual length in place of W |
-| One visit to a node, transition, iteration, invocation, dispatch, delivery, timer, cancellation, cleanup, resume or reservation | 1 each, plus all object passes and primitive charges |
-| One expression constructor, literal, projection, operator or intrinsic | 1 + L plus any surcharge below. Subexpressions are separate |
-| unique on n elements of maximum wire width w | Add n·(n−1)/2 · (1+2w), zero for n below two |
-| glob or split on strings of p and q UTF-8 bytes | Add (p+1)·(q+1) |
-| contains over n elements of maximum width w and query width t | Add n·(1+w+t) |
-| map, filter, fold, range or partition | Add one iteration charge per visited or generated element, plus every body evaluation and construction |
-| Adapter call, lookup or fence | One dispatch and the pinned contract work ceiling per call, plus input, output and journal passes |
-
-Charge an iteration only once, including when the table describes it under a collection operation. Charge the body as a subexpression on every invocation. Short circuits consume only the evaluated prefix. An administrative record costs one pass on construction, one on durable write and one per recovery read. Debit replay work again from the remaining recovery allocation.
-
-Arithmetic and bounded scalar comparison are covered by the operator price. For other primitives require a checked implementation bound for the stated cost. If linear work is insufficient, prove a finite platform surcharge or refuse the target. Charge that surcharge only to the physical envelope.
-
-### Reserving the worst case
-
-Sum child and parent expression charges. For a short circuit reserve the left side plus the most expensive reachable continuation. For a fold of length at most `n`, prove a size bound `S(0)` for the seed and `S(i+1)` for every step from `S(i)`. Sum per-index costs through `n`. Bound all intermediates. For example, doubling a one-byte payload ten times creates 1,024 bytes even if the caller returns a single Boolean.
-
-Apply B9 to branches and nested graphs. Check types and authority even in unreachable syntax. Include retained inputs and outputs over their full lifetimes.
-
-- For sequential regions `A` then `B`, reserve `max(peak A, retained A + peak B)`. Count shared allocations once only with an alias proof.
-- For a fork, add live parent data to `max(sum of concurrent branch peaks, sum of retained results + peak of join construction)`. Include join scratch and output while inputs are held. Two 1,000-byte results copied into a 2,000-byte result need 4,000 bytes before overhead. Sum simultaneous peaks unless exclusion is proved.
-- For an ordered Map, reserve the committed prefix separately from the reorder window. Hold each slot from before launch until ordered retirement or transfer to a fenced cleanup slot. A full window blocks new launches.
-
-### Pricing a platform
-
-The platform ID pins immutable registry bytes with the following layout.
-
-```text
-platform = [revision:ID,alignment:N,header:N,base:N,rows:row*]
-row      = [operation:ID,fixed:N,per_byte:N,per_pair:N,extra_work:N]
-```
-
-Require positive alignment and a named table covering every used primitive, frame, object, queue, stack, adapter buffer and journal allocation class. Each operation ID is the unique lowercase operation name in the pinned registry. The registry maps instructions and storage classes to rows. Reject missing or ambiguous mappings.
-
-Let `b` be the maximum combined width of direct operands and result before scratch. Use the following physical reservation.
-
-```text
-round_up(x,a) = a × ceil(x/a)
-reserved      = round_up(header + fixed + per_byte × b + per_pair × b², alignment)
-```
-
-Retained objects use their own rows. Add `base` once per run and `extra_work` per operation in the physical work bound. Both reference and physical work must fit the run work limit. Require a reviewed upper-bound witness covering stack, runtime metadata, hidden copies and external buffers. Zero logical size does not imply zero allocation. Refuse an unbounded service or unproved coverage. A smaller platform may reject the same input.
-
-Bound ingress events, accepted heartbeats, lookups, retries, journal rows, queued responses, restores and elapsed lifetimes independently. Reject invalid or duplicate traffic through an isolated bounded ingress gate before it consumes run capacity. Exceeding a valid event quota invokes the reserved hard stop. Charge the full bounded journal prefix for every allowed recovery. Durably spend a separate supervisor allowance before each attempt. Failure or a crash during restore cannot refund it. A deadline limits eligibility but cannot make an unavailable machine progress.
-
-## C3. Portable proof decisions
-
-Two checkers must agree on the validity of the same evidence under the same profile and trusted bindings. They may use different methods to discover that evidence. No discovery method allows the checker to skip an obligation.
-
-| Profile | What the checker verifies | Rules |
-| --- | --- | --- |
-| `finite` | Every input of a small pure program | Mandatory reference subset below |
-| `inductive` | Every reachable typed history up to a certified bound | History rules below |
-| `symbolic` | A derivation under the symbolic proof rules | Part D |
-
-Reject an unsupported profile with `E_PROFILE`. Never reinterpret a certificate under another profile. An unchecked solver answer cannot certify a program. A wall-clock timeout cannot establish a semantic counterexample. Return `E_UNPROVED` for inconclusive, unavailable or over-budget evidence under a supported profile.
-
-### Finite programs
-
-Use the certificate `["finite",rows:N]`. The program must have one graph containing a single `succeed` node. It has no constants, calls, effects, context, constructors or variables. The input is a public flat Record of Bool or bounded Int fields. The output is a public Bool or bounded Int. Permit only input field references, Bool and Int literals, B5 Boolean and integer operators, comparisons and parentheses. Apply B2–B5, including static typing of skipped operands.
-
-1. Recompute the Cartesian product of the field domains. Reject an empty domain, a row count mismatch or more than 65,536 rows before enumeration. The empty record contributes one row.
-2. Enumerate fields in ASCII order with the last field varying fastest. Visit `false` before `true` and integers in ascending order.
-3. Evaluate every row using mathematical intermediates and B5 checks after each operation. Refuse the first fault, range failure or postcondition violation. No dynamic fault is admissible in this subset.
-4. Take the componentwise maximum C2 run bound across rows. C7 shows why the same input field read twice must have the same value.
-
-Fuel starts with the sum of the source, manifest and certificate byte lengths. Add one per checked syntax node, one per row and one per expression node actually evaluated on that row. Count one syntax node for each workflow header, graph, node declaration, literal, reference including its full path, and operator. Parentheses add none. This abstract fuel is separate from parser and machine limits.
-
-### Inductive histories
-
-Use the certificate `["inductive",K:N]` where `1 ≤ K ≤ journal row ceiling`. Count the start object and the terminal row. A certificate supplies the bound alone. It cannot embed the history or a mask of itself, or choose which transitions to consider. The checker derives transitions from Parts B and C.
-
-**Base case.** Begin with every schema-valid authorized input under the trusted manifest. Reject an empty initial domain. Check all B10 obligations, resource reservations and C6 assumptions independently. Consider only reachable typed histories. A nonterminal prefix of `r` committed objects requires `r < K` and has rank `K−r`. A terminal has rank zero.
-
-**Step.** Generate all enabled transitions, including every permitted scheduler choice, failure, timer, cancellation, expiration, revocation, ambiguous acknowledgement, crash and bounded restoration. Treat an event cut as one atomic batch. Every transition appends at least one object. Waiting without a committed observation consumes no transition. Include a wake, deadline or supervisor stop for each blocked state. Reject silent polling or a nonterminal state with no legal successor.
-
-**Preservation.** Check B3–B11 and C1–C6 invariants at every reachable prefix. Require each successor to precharge its costs, preserve the invariants, lower the rank strictly and satisfy `r′ ≤ K`. Reserve the largest permitted stopping transaction. The last available row may only close the run. Bound ingress independently. A terminal has the specified outcome, no successors and no remaining untransferred obligations.
-
-**Traversal.** Enumerate schema members by encoded length then unsigned wire order. Skip malformed strings. Sort transitions the same way by their encoded appended row sequence. Visit histories breadth first. Include every permitted finite typed observation under the pinned contracts. Never assume independent external successes. Stop at the first violation or exhausted fuel.
-
-A trusted fresh run ID may be an opaque symbol until inspected. An inspection requires every permitted concrete value. Merge opaque cases only when they agree in all inspected fields, lengths, equality relations, eligibility, charges, public behavior up to consistent renaming and successor classes. Preserve the reference fuel calculation even after merging.
-
-**Fuel.** Add source, manifest and certificate byte lengths, one per B2 syntax node, `1 + W(input)` per initial value and `1 + appended wire bytes` per legal transition, including terminal transitions. Count every reachable prefix separately. Count each named production in the unsimplified B2 derivation once, including `start`, `header` and inlined rules. Count each named terminal. Exclude anonymous literal tokens.
-
-For both finite and inductive checks, charge all three artifacts individually even though the manifest embeds the source. A checker may saturate the calculation at `fuel + 1`. Part D specifies the symbolic profile's proof rules and accounting.
-
-**Example.** With `K=5`, start alone gives rank four. A two-row reaction leaves three committed objects and rank two. A two-row terminal transaction fits. A two-row nonterminal transaction fails because no row remains to close the run. Check both if both are enabled.
-
-Rank descent proves finitely many committed transitions. Progress additionally requires fair delivery of a deadline or supervisor stop. Business success and machine availability remain separate questions. Declaring a Map bound alone cannot certify distributed execution. Compact execution remains separate.
-
-## C4. Effects, retries and uncertain outcomes
-
-### Identifying a logical operation
-
-One logical operation can have several physical attempts. Its key is the canonical encoding of the following List.
-
-```text
-[tenant,deployment,run,path,node,role,operation,ordinal]
-```
-
-Include every enclosing invocation index in `path`. Distinguish `invoke`, `read`, `report`, `stage` and `publish`. Use ordinal zero except for ordered staged units. Never concatenate unframed strings. A send identity adds an attempt generation starting at one per key and a separate owner epoch.
-
-Before sending, commit the key, immutable argument bytes, applicable snapshot ID and contract revision. A reused key with different arguments must fail at the adapter. Tickets and transport metadata cannot change logical arguments.
-
-Committing intent spends one send even if the sender crashes before transport. Only the committing owner receives one ephemeral handoff. A historical intent grants no permission to send. Expiry permanently revokes its ticket. A late `Final` can close a liability but cannot revive the attempt. A new authorized lookup may recover the result under the remaining retry budget.
-
-### Reconciling a mutation
-
-A reviewed adapter must make an atomic per-key decision or permit only one nonrepeatable send whose uncertain outcome is terminal `Indeterminate`. Logical deduplication requires fencing, durable outcome lookup and one linearization point shared with the actual effect. Retain evidence through delayed delivery, recovery, cancellation and cleanup.
-
-The receiver must enforce a finite delivery horizon and reject expired authorizations even after retiring its stored result. Refuse a contract permitting replay after expiry or unable to exclude delayed earlier generations.
-
-| Durable answer for the exact key | Only permitted action |
-| --- | --- |
-| Final(result) | Adopt the immutable validated result once if still eligible. Repeated lookups cannot execute the effect. Final includes committed business failures. |
-| FencedNoEffect(g,code) | The adapter has made all attempts through generation g permanently unable to commit and none has committed. If g covers every issued generation, evaluate B8 for code. A permitted later attempt must use a larger generation. |
-| Pending | Keep reservations. Use only bounded recorded reconciliation. No second mutation while pending. |
-| Unknown, absent, inconsistent or expired | No resend. Close as a hard Indeterminate for an uncertain mutation. Absence never proves a fence. |
-
-For example, after an acknowledgement is lost, a timeout cannot prove the mutation failed. A transient rejection carrying `FencedNoEffect` can permit another attempt. A `Final` failure matching a retry rule can only be reread under the same key, consuming both retry and lookup budgets. It cannot create a second effect.
-
-Exhausted reconciliation of a pending mutation yields `Indeterminate`. Recovery grants no new B8 allowance. An unresolved nonmutating read may take a remaining ordinary retry after invalidating the previous generation. Sources, reports and writers have no automatic retry. Their contracts may allow bounded lookup without resending. An ordinary reporting failure preserves the original error. A hard reporting fault takes priority.
-
-### Publishing ordered results
-
-Stage exactly the committed ordered prefix privately against the snapshot and immutable `W` payloads. Publish only by one atomic conditional transition from complete staging to `Final(receipt)`. Permit `WriterFail` only after establishing that publication is impossible.
-
-A lost publication acknowledgement requires reconciliation. Never blindly delete staging or republish. A recovered `Final` supplies the same receipt if the root remains eligible. After a root terminal, route late evidence only to the separate cleanup ledger. Never rewrite the terminal or create a new successful output. A higher-priority hard stop transfers pending liabilities before closing even if their external outcomes remain unknown.
-
-### Retaining evidence
-
-For every effectful contract pin the maximum delivery delay `d` in seconds and forbid commits beyond dispatch eligibility. Require `retention ≥ root_seconds + cleanup_seconds + d` from first intent. Reject arithmetic overflow. The interval excludes its upper endpoint. Reject new deliveries at expiry before removing the record. Best-effort cancellation cannot satisfy a fence. These guarantees depend on the third-party service honoring its contract.
-
-## C5. Portable plan, journal and restoration
-
-The portable plan carries the source through the manifest and the evidence through the certificate. It excludes machine code, addresses, unchecked opcodes and platform caches. Reconstruct the B2 syntax and check B10 evidence before execution or restoration. This versioned format assigns no existing engine storage tags.
-
-```text
-plan   = ["VLP1",manifest:D,certificate:D]
-start  = ["VLJ1",tenant:ID,deployment:ID,run:ID,plan:D,input:D,start_utc:Instant]
-row    = ["VLE1",seq:N,epoch:N,tick:N,kind:S,target:N*,payload:D,charge:N*]
-head   = ["VLH1",tenant:ID,deployment:ID,run:ID,epoch:N,last:N,total:N]
-state  = ["VLS1",start:D,rows:D*]
-```
-
-### Reading the history
-
-Each `D` contains one complete canonical `W` encoding of the named object. Each entry of `rows` wraps one encoded row as Bytes. Fold the ordered rows from `start` to reconstruct the B6 configuration. A checkpoint may contain just this history. An independently trusted store must retain the exact committed bytes and immutable binding to `start`.
-
-Sequence zero belongs to `start`. Rows begin at one and increase by one without wrapping. The head points into the trusted store. Its `total` counts wire bytes of start and rows. A copied head, length or self-asserted digest cannot establish the history. Apply the C1 caps to each object. A journal exceeding one object streams as self-delimiting start and row objects and cannot use a single-object checkpoint.
-
-### Interpreting a row
-
-Use the B6 invocation path followed by a zero-based local declaration index as `target`. All components are `N`. Use the empty path for the supervisor. The `tick` field counts whole elapsed seconds including downtime and must never decrease.
-
-Use the twenty C1 positions for `charge`. Store cumulative debits for consumables and current occupancy for arena bytes, lanes and outstanding slots. Store zero for static source bytes, verification fuel, logical value bytes, loop ceiling and root seconds. Count lookups cumulatively and also check the per-intent limit. Cleanup seconds record elapsed cleanup time. Include the row's own bytes and costs using fixed-width `N` placeholders before filling them. No row may contain raw secrets.
-
-| Kind | Payload |
-| --- | --- |
-| seal | [utc:Instant,arrivals:event*] where event=[ordinal:N,kind:S,target:N*,generation:N,value:D]. Value encodes the typed observation or Unit |
-| step | [phase:ID,generation:N,delta:D] with delta encoding the B6 output, assigned record, public error or Unit when absent |
-| intent | [key:D,attempt:N,arguments:D] |
-| resolution | [key:D,generation:N,status:S,result:D] with the C4 status name and encoded result as specified below |
-| transfer | [old_epoch:N,new_epoch:N] |
-| terminal | [status:S,result:D] with a B6 terminal status and typed return, public error or Unit |
-
-For `FencedNoEffect`, the generation is the inclusive fence and the result is the `W` Text code. For `Final`, encode `Ok(typed outcome)` or `Err(public error)`. A successful reader returns a `W` tuple of immutable snapshot ID as Bytes and the typed list. Restore the identical snapshot. Use Unit for `Pending` and `Unknown`.
-
-A resolution consumes exactly one matching delivery or recorded lookup result in the same transaction. It does not add a delivery. A lookup uses a `delivery` event with value `[key:D,attempt:N,lookup:N,status:S,result:D]`. Number lookups consecutively from one per intent. Authenticate the complete identity. A lookup can return `Pending` or `Unknown`. Normalize absent, expired or inconsistent answers to `Unknown` before journaling. For a fenced lookup, record the covered generation in the corresponding resolution.
-
-### Ordering a cut
-
-A `seal` closes an atomic group of observations. Validate each arrival against its outstanding request, grant, type, generation and timing. Independent observations use generation zero.
-
-| Arrival | Value |
-| --- | --- |
-| `hard` | Fixed public category |
-| `cancel`, `root`, `timeout`, `heartbeat_expiry`, `wake` | Unit |
-| `delivery` | Contractual Ok or Err, or the lookup value above |
-| `heartbeat` | Bounded Bytes |
-| `clock`, `uuid`, `random`, `jitter` | Instant, Text, Int and Int respectively |
-| `recovery` | New owner epoch as `N` |
-
-1. Place each accepted external event once in the first open cut. Assign unique increasing ordinals in ingestion order starting at zero for the run. Use the cut tick as the external event time. Order successive cuts by elapsed second then seal sequence. Never insert a late event into a closed cut.
-2. Before delivery expand every due timer, including equality at expiry, using B6 order and the original due times derived from prior intents, waits and accepted beats. Assign timer ordinals after that cut's external ordinals.
-3. Merge by effective time, B6 priority and ordinal. Heartbeats, clock, UUID, random, jitter and recovery events use normal delivery priority. A callback at its deadline loses even if it arrived first. A cancellation in a later cut cannot undo a committed terminal.
-4. Consume in order. Skip newly stale events without effects. Stop reactions at a terminal. Commit the cut, reactions, tickets, charges, successors, liabilities and any terminal atomically. No newer cut can interrupt. Never wait for a future event to reorder a committed cut.
-5. Recheck time and authority before actual handoff. After takeover process a recovery cut with all overdue timers before fresh dispatch.
-
-### Replaying and taking ownership
-
-Each `step` records a completed B6 transition. Use the node kind as phase, generation zero outside attempts, and the terminal value, error or assignment delta as appropriate. Check the entire transition, including eligibility and charges. Record scheduling choices between enabled internal steps by target as observations. Record observations and intents before their consequences. The first replay step consuming an event marks it spent. Recheck order and eligibility without external I/O.
-
-Reject unknown kinds, extraneous events, mismatched payloads, impossible transitions, gaps, duplicates, stale or missing heads, divergent charges, conflicting terminals and any unused rows after a terminal.
-
-A commit compares the trusted start, owner epoch and head position atomically. It appends one or more rows, updates the head and transfers obligations together, or changes nothing. Include every decision-relevant change.
-
-Epochs start at zero. Before fresh dispatch, a supervisor transaction spends recovery allowance, increments the epoch by one, revokes the old owner's dispatch authority and appends a `transfer` in the new epoch. Never reuse an epoch. Reconcile earlier in-flight requests under C4.
-
-Compare the exact trusted prefix, replay from zero, validate bindings and current authorization and account for downtime before resuming. Fence and refuse if elapsed time is unknown. An incomplete crash tail beyond the committed extent has no force. Reject an intact stale prefix even if every row agrees. Agent input cannot repair a gap or fork. A missing trusted store permits no effects. Completed runs are read-only and cannot acquire recovery records.
-
-## C6. Disclosure and noninterference
-
-### Drawing the public boundary
-
-Every graph input, constant, slot, expression, outcome, observation, error, metadata field, resource account, agent-visible plan and journal must be recursively Public. Reject a Derived or Secret type at any of these boundaries even for an unused field, unreachable branch or an observation limited to a fault or changed byte count.
-
-Credential aliases are public identifiers. The host keeps privileged material in an isolated compartment with a separate capacity budget. Only the trusted adapter injects credentials after crossing the public boundary. Expressions cannot query their presence, length, equality or validity. Validation, error handling and logging never lower sensitivity.
-
-### Comparing two runs
-
-The public trace includes admission and rejection details, logical time and order, scheduler choices, authorization, adapter identities and ordinary arguments, sizes, public responses, faults, report categories, retries, journal projections, meter changes, termination and outputs.
-
-Compare two initial states agreeing on every public component and differing only in protected compartment contents. Require a relation `R` containing every allowed initial pair. Use a common scheduler strategy depending only on the public prefix and independent tape. Quantify over all independent public environment choices. Never assume the two adapters gave equal replies.
-
-For every related pair, supply identical public requests, clock cuts, external public inputs and independent random tape. The adapter and supervisor must satisfy all of the following.
-
-1. Produce equal public responses, statuses, delivery cuts, visible sizes, authorization decisions, charges and next public states. If they refuse, both must issue the same public refusal with identical complete trace changes, including timing, sizes, charges and diagnostic details.
-2. Keep every nonterminal successor pair in `R` with equal enabled public choices. Include refusal, nondelivery, registry lookup, recovery and revocation. Never allow unbounded hidden steps between public observations.
-3. Establish these properties through reviewed compartment isolation and a relational contract over every permitted secret. Reject the binding if the evidence is missing.
-
-For example, a service returning `200` for one allowed credential and `403` for another fails even if both replies are public. Identical first responses cannot establish that the second responses agree. A variable-latency service needs a proved public release schedule with identical outcomes, including misses. These rules can exclude ordinary credentialed services.
-
-### Scope of the guarantee
-
-Induct on the common public event prefix. C1 begins with identical public bytes and public trust decisions. A pure step reads only public data and follows deterministic rules, so C2 charges and cutoffs agree. C4 adapter steps and C5 recovery steps preserve equality by the relational premise and identical public history. The same transitions remain enabled and their visible states and observations agree. Because termination is observable, one side cannot silently stop earlier. Coupling the runs on equal independent random tapes gives equal public trace distributions.
-
-This conclusion depends on the relational premise for each deployed service. It excludes physical microarchitectural timing, electromagnetic signals, shared hardware contention and observations inside the trusted compartment. If such a channel changes a public tick, fault or charge, isolate it or refuse deployment. The argument provides no physical side-channel guarantee.
-
-## C7. Worked evidence and limits of the claims
-
-### Proving a result over ten inputs
-
-```text
-wf v=1 name=cancel_terms to=5s max_bytes=64 root=main
-graph main input=arg result=zero start=out
-node out kind=succeed uses=[in.x] sets=[]
-  succeed out=in.x-in.x
-```
-
-The public input record contains one Int field `x` in `0..9`. The output type admits only the Int `0`. The finite checker visits ten rows. Both operands read the same immutable value, so the subtraction is defined and yields zero every time. Replacing the second operand with literal `0` fails the postcondition at `x=1`. Treating the two reads as independent intervals would lose the very correlation needed for the proof.
-
-The evidence folder includes the exact source and three lowercase hexadecimal files for the manifest, certificate and plan. The final LF in each hex file frames the text outside `W`. The source occupies 163 bytes, the manifest 638, the certificate 25 and the plan 687. The plan size adds no separate verification charge. Count six syntax nodes and three evaluated expression nodes per row.
-
-```text
-fuel = 163 + 638 + 25 + 6 + 10 × (1 + 3) = 872
-```
-
-A budget of 871 fails. The example platform and checker IDs stand for registry entries that a trusted host would need to provide. The files demonstrate serialization and the arithmetic obligation. They confer no deployment authority.
-
-### Why a restriction cannot widen a grant
-
-A constraint meet denotes set intersection. Commutativity, associativity and idempotence follow pointwise from Boolean conjunction. If a program declares domain `D` under grant `G`, require `D ⊆ G`, equivalently `D ∩ G = D`. A nonempty intersection is insufficient. Applying another restriction `H` gives `D ∩ G ∩ H ⊆ G`. These laws do not authenticate the host facts.
-
-### Why the reorder window stays bounded
-
-In an ordered Map, let `u` count outstanding units and `v` completed units awaiting retirement. Launch `a`, complete `b` and retire `c`, all nonnegative counts.
-
-```text
-u + v + a ≤ capacity
-0 ≤ b ≤ u + a
-0 ≤ c ≤ v + b
-u′ = u + a − b
-v′ = v + b − c
-u′ + v′ = u + v + a − c ≤ capacity
-```
-
-The middle two inequalities ensure both successor counts are nonnegative. Retired results can remain in a collected prefix. C2 reserves that prefix separately.
-
-### Why atomicity matters
-
-A successful mutation enters immutable `Final` under its logical key. A new generation would require an authoritative negative fence covering every older generation. That contradicts the earlier commit only if the fence and effect are atomic under C4. Replay likewise depends on an independent trusted head and store. Equal serialized lengths establish neither guarantee.
-
-The accompanying machine checks isolate arithmetic and logical consequences. They do not prove compiler conformance, adapter truthfulness or environmental isolation and progress.
-
-# Part A · Compact programs
-
-The compact compiler accepts three small programs. A **gate** makes a decision about four facts. A **review** applies that decision to successive rounds for each record. A **fold** summarizes the results. A host can use one program on its own or pass the review output straight to a fold.
-
-## A1. Reading a compact file
-
-A host chooses one of the three entry points before reading the source. The file cannot change that choice. A proof, declaration or claimed identity inside a file cannot supply missing authority. Reject unknown names, duplicate keys, incomplete proofs and timeouts. There is no fallback parser, privileged flag or policy override.
-
-A compact source file contains at most 1,024 UTF-8 bytes. Spaces in the grammar are literal. `LF` is byte 0x0a and must appear after the last line. Reject tabs, blank lines, comments, extra keys and alternative escapes.
-
-In the grammar, adjacent terms concatenate, parentheses group terms and braces repeat a term zero or more times. Outside strings, brackets denote optional syntax except for the decimal character classes in `pos`. The fold production appears in A4.
+**Grammar.**
 
 ```ebnf
-file      = (gate | review | fold) EOF
-gate      = "wf name=qa1 to=1s max_bytes=1024 start=g" LF
-            "node g kind=choice uses=[] sets=[]" LF
-            "  when cond=(" formula ") succeed=true" LF
-            "  else succeed=false" LF
-formula   = clause { "&&" clause }
-clause    = atom | "(" atom "||" atom { "||" atom } ")"
-atom      = "in.clean" | "in.owner" | "in.review" | "in.tests"
-review    = "wf name=review start=batch" LF
-            "node batch kind=map uses=[] sets=[]" LF
-            "  map mode=lane items=in.rows max_items=" pos " conc=" pos LF
-            "  processor start=round" LF
-            "  ok succeed=res" LF
-            '  err on=[*] class=invalid fail="InvalidBatch" cause="rejected"' LF
-            "node round kind=loop uses=[] sets=[]" LF
-            "  loop max=" pos " test=qa1_owner until=true exhausted=deny" LF
-pos       = [1-9] { [0-9] }
+Parallel = "parallel" { i2 Check } i2 Branch i2 Branch { i2 Branch } { i2 Retry } Outcomes .
+Branch   = name ":" name Args .
 ```
 
-A positive decimal must fit u32. The compact review header describes local computation only. Its failure arm rejects the entire malformed input. The CLI reports an error code. The gate's one-second timeout is fixed metadata. The compact implementation has no wall-clock watchdog.
+A branch has a name that is unique in the state, a graph that only this branch uses and that graph's input. There are 2–64 branches. `res` is a record with one field for each branch.
 
-## A2. A decision about four facts
+**Execution.**
 
-The following gate allows a clean change when tests pass and either its owner or a reviewer approves it.
+1. Evaluate every argument in order on the same slots. Then start the branches.
+2. The state succeeds when every branch has.
+3. If a branch fails, cancel the branches after it in order and start no more. Wait for the branches before it. The error reported is that of the earliest failed branch, whatever the order of completion.
 
-```text
-wf name=qa1 to=1s max_bytes=1024 start=g
-node g kind=choice uses=[] sets=[]
-  when cond=(in.clean&&(in.owner||in.review)&&in.tests) succeed=true
-  else succeed=false
+**Errors.** Every code that the branches' graphs declare in `fails`.
+
+**Example.**
+
+```vl state
+enrich: parallel
+  address: lookup_address(in.customer)
+  credit: lookup_credit(in.customer)
+  retry Lost max:1 wait:5s factor:1 cap:5s jitter:none
+  Ok -> decide(address:res.address,credit:res.credit)
+  Lost|TaskFailed -> raise
 ```
 
-The input is a byte in 0..15. Interpret false as zero and true as one. The row number is `clean + 2·owner + 4·review + 8·tests`. Row 11 represents a clean change with owner approval and passing tests. The gate above allows it. Row 9 lacks either approval and fails.
+### Map
 
-Inside a clause, alternatives must be distinct and sorted by ASCII name. To form a clause key, remove `in.` and parentheses, then join the remaining names with a vertical bar. Sort clauses by their keys and reject duplicate clauses or any clause that contains all the alternatives of another. The normalized form is `qa1`, one space and the keys separated by single spaces. Allow at most 160 bytes, six clauses and four alternatives per clause.
+**Purpose.** Run one graph for each item of a collection, many at a time, and keep the results in order.
 
-A clause is true if any of its alternatives is true. Every clause must be true for the gate to allow the row. Check both implications on all 16 rows before lowering.
-
-```text
-clean ∧ tests ∧ review ⇒ allow
-allow ⇒ clean ∧ tests ∧ (owner ∨ review)
-```
-
-Then run the two-step lowered workflow on all 16 rows. It must finish in exactly two steps with the same Boolean each time as the reference formula on that row. Bit i of the resulting u16 mask is the decision for row i. Only two masks satisfy the rules, `a000` and `a800` in hexadecimal. The first requires reviewer approval. The second also accepts owner approval. A host that requires one policy must pin its mask. The source cannot establish that anyone approved a real change.
-
-## A3. The first successful round
-
-Suppose the host allows eight rounds. If the first successful round for a record is the second, write the byte 2. If none succeeds, write zero. The positions in the output follow the record order.
-
-| Parameter | Meaning | Limit |
-| --- | --- | --- |
-| N | Maximum records | 1..1,000,000 |
-| C | Active records per window | 1..min(N, 10,000) |
-| R | Rounds per record | 1..64 |
-| N·R | Gate evaluations reserved | At most 8,000,000 |
-
-Reject a zero, a sign, leading zeroes, overflow or a missing parameter. The host supplies n consecutive records, where `0 ≤ n ≤ N`. Each record is exactly R bytes. Before writing any output, validate every byte in 0..15, including the rounds after an early approval. For record i, find the smallest j in 1..R for which the pinned `a800` gate accepts byte `i·R+j−1`. Write j or zero. A denial is an ordinary result. Invalid input is a fault.
-
-Process windows of at most C records. Each round advances every unfinished record at most once, reducing its remaining rounds. A window advances by at least one record. No record may change another record or observe its partial output. The executor uses caller-owned buffers with no allocation in `execute` and no auxiliary queue per item. Discard the whole output on error.
-
-The CLI holds the bounded input and output in memory. The largest example uses 8,000,000 input bytes and 1,000,000 output bytes before overhead. C bounds logically active records. The compact executor runs on one thread. See B7 for distributed processing.
-
-## A4. A typed fold
-
-A review result of `[2,1,0]` means two records were approved and one was denied. With predicate `x>0`, the count is 2, all is false and any is true.
+**Grammar.**
 
 ```ebnf
-fold      = "wf name=fold start=f" LF
-            "node f kind=fold uses=[] sets=[]" LF
-            "  fold items=in.rows max=" pos " item=u8[" nat ".." nat "] " reducer LF
-            "  ok succeed=res" LF
-nat       = "0" | pos
-reducer   = "acc=u32 seed=0 step=(" pred "?a+1:a)"
-          | "acc=bool seed=true step=(" pred "&&a)"
-          | "acc=bool seed=false step=(" pred "||a)"
-pred      = "x" ("==" | "!=" | "<" | "<=" | ">" | ">=") nat
+Map    = "map" ( "lanes" | "runs" ) "max" ":" positive "at_once" ":" Quantity
+         [ "lost" ":" Quantity ] [ "lost_percent" ":" Quantity ] { i2 Check }
+         Source [ i2 Batch ] i2 Each [ i2 Write ] { i2 Retry } Outcomes .
+Source = i2 "from" Expr | i2 "read" name Args [ Needs ] Within [ i2 Rows ] .
+Rows   = "rows" ( "object" | "listing" | "athena" | "inventory" ) Format .
+Format = "json" "(" TypeRef "," "at" ":" text ")" | "jsonl" "(" TypeRef ")"
+       | "parquet" "(" TypeRef ")"
+       | "csv" "(" TypeRef "," "header" ":" ( "first" | "[" text { "," text } "]" ) ","
+         "delimiter" ":" ( "comma" | "pipe" | "semicolon" | "space" | "tab" ) ")" .
+Batch  = "batch" Quantity "bytes" ":" Quantity .
+Each   = "each" name "(" Expr ")" .
+Write  = "write" name Args [ Needs ] Within [ ( "json" | "jsonl" ) ":"
+         ( "full" | "compact" | "flat" ) ] .
 ```
 
-The step sees the element `x` and accumulator `a`. Its type is `Item → A → A`. The seed determines A and the fold returns A. Count increments on a match. All combines matches with conjunction and Any with disjunction. For an empty input these return 0, true and false respectively. If the host needs proof that at least one record exists, require a nonempty input separately.
-
-Require `1 ≤ max ≤ 1,000,000`, `0 ≤ lo ≤ hi ≤ 64` and a comparison literal in 0..64. The declared interval must be entirely within the grant. The accumulator, seed and operation must match one complete production. No imports, callbacks, wildcards, hidden state, effects or operator overloading are available.
-
-Compile the predicate to a 65-bit truth table. Validate the full input before reducing, even when a Boolean result is already determined. An invalid byte aborts without a result. The executor traverses the validated slice in reverse, using the right fold in B5. It needs at most two passes and constant auxiliary space. Use checked addition. The count cannot exceed the input length.
-
-## A5. Trying the compact profiles
-
-Run these commands from the Velvet checkout.
-
-```sh
-cargo build --locked -p vb_compile --bin velvet
-d=crates/vb_compile/examples/dense
-target/debug/velvet check "$d/gate.vl"
-target/debug/velvet run "$d/gate.vl" 11
-target/debug/velvet check "$d/review.vl"
-target/debug/velvet run "$d/review.vl" "$d/rounds.rows" | od -An -tu1
-target/debug/velvet run "$d/count.vl" "$d/decisions.rows"
-target/debug/velvet run "$d/all.vl" "$d/decisions.rows"
-target/debug/velvet run "$d/any.vl" "$d/decisions.rows"
-bash scripts/check-velvet-vl.sh
-```
-
-The host entry points are `vb_compile::vl::compile`, `compile_batch` and `compile_fold`. Each takes bytes and yields its own opaque plan. The fold returns `FoldValue::Count(u32)`, `FoldValue::Bool(bool)` or an error. The CLI prints a decimal integer or a lowercase Boolean followed by LF. A failed write may leave partial bytes. Check exit status before using the result.
-
-The compact tests enumerate 166 canonical formulas over all 16 rows and all 65,536 truth tables. They also cover row bytes, malformed inputs and a million denials. The CEL and Dhall reference vectors are fixed test data. To reproduce them separately, run `(cd verification/velvet-fold && go run .) | cmp - crates/vb_compile/examples/dense/fold-vectors.txt`. Neither the compiler nor its test gate needs CUE.
-
-# Implementation notes
-
-The plan compiler covers Part P. Use [P9](#p9-checking-a-plan) to compile and replay a plan. Its evidence profile extends the offline tools and leaves the C1 interchange version unchanged.
-
-For new files use the general compiler described in [Proving a dense workflow](#proving-a-dense-workflow). The older Rust examples in this section use two separate legacy grammars. These commands print the expanded source or check the corresponding policy and bounds. They never start a workflow.
-
-```sh
-d=docs/velvet-1/dense
-cargo run --locked -p vb_compile --bin velvet-proof -- expand-score "$d/score.vl"
-cargo run --locked -p vb_compile --bin velvet-proof -- dense-score "$d/score.vl"
-cargo run --locked -p vb_compile --bin velvet-proof -- expand-review "$d/review.vl"
-cargo run --locked -p vb_compile --bin velvet-proof -- dense-review "$d/review.vl"
-```
-
-The general Flow language and its executable subsets have different boundaries. The compact `velvet` command executes Part A. The Rust `velvet-proof` command keeps the earlier family commands and adds independent arithmetic replay for the general generator.
-
-| Check | What it accepts today |
-| --- | --- |
-| Dense Flow | All twelve node kinds, B2 expressions, derived contracts and pipelines |
-| General offline generator | Typed graph traversal, path refinements, effect contracts, structural costs, induction, checked affine search and replay |
-| Structural checker | The B2 grammar and selected graph, scope, policy and ordering rules |
-| Native Rust expressions | Bounded Boolean, Int and Text expressions, list literals with inferable element types, closed input projections, typed lookup, collection methods, conditionals and selected right folds |
-| Native output contracts | Scalar interval and length containment, Boolean types and literal label alternatives, including conditional branches |
-| Native affine checker | D2 implications and ordered D7 proofs with an empty invariant table under trusted VGO1 goals |
-| Scoring graph | The legacy scoring example’s fixed graph and input schema with a checked points expression and numeric annotation |
-| Review graph | The B12 source template parameterized by item, concurrency and round ceilings. Index, iteration, count and window arithmetic under its stated input contract |
-| Independent checks | Rust arithmetic replay, Z3 checks of generated implications and portable laws, Verus proofs of selected policy functions and lemmas |
-
-For instance, the native fold checker proves sums, conditional counts and accumulator types preserved by a step. It can refuse a valid order-sensitive recurrence that requires a stronger invariant. The offline profile leaves full D7 invariant tables, complete platform contracts and a distributed runtime outside its scope. The proof command does not authorize calls, guarantee a deadline or grant execution rights.
-
-From the repository root, try the two compiler checks.
-
-```sh
-cargo run --locked -p vb_compile --bin velvet-proof -- score docs/velvet-1/valid/score.vl
-cargo run --locked -p vb_compile --bin velvet-proof -- review docs/velvet-1/valid/review-flow.vl
-```
-
-The first prints the inferred interval `Int(0, 10000)`. The second checks the iteration subtotal against a budget of nine million. The checked input shape and permissions are assumptions of these examples. In a deployment the host must establish them independently.
-
-# Appendix · Compatibility and design references
-
-## Amazon States Language
-
-When translating an [ASL state machine](https://states-language.net/spec.html), first establish the maximum number of visits to each state. A back edge that might run forever has no direct Velvet equivalent. A bounded retry or counted loop may express the intended behavior. The tables describe the mapping for the bounded subset.
-
-A translator must prove bounds for dynamic timeouts and concurrency and specialize them to permitted constants. Reject a conversion whose meaning depends on an unavailable JSONata operation or service contract. Part B defines the permitted behavior. Any call still requires a host grant.
-
-| ASL state | Velvet equivalent | Required behavior and current status |
+| Part | Meaning | Limits |
 | --- | --- | --- |
-| Pass | pass | Immutable assignment, literal or projected output, no effects. Internal lowering only. |
-| Task | task or http | Request/response, synchronous job and callback with linear ticket. Pending. |
-| Choice | choice | Ordered first match, exhaustive fallback and typed guards. Boolean gate live. |
-| Wait | wait | Relative duration or absolute UTC timestamp, bounded by parent deadline. Pending. |
-| Succeed | succeed | Terminal typed result. Boolean and batch results live. |
-| Fail | fail | Stable error and cause with controlled disclosure. Batch rejection live, general payload pending. |
-| Parallel | parallel | Isolated branches, ordered join, failure and cancellation. Pending. |
-| Map | map | Independent processors and ordered results. Local review profile live. General inline and distributed execution pending. |
+| `lanes`, `runs` | `lanes` runs items inside this run. `runs` gives each unit a run of its own. | |
+| `max` | The most items the map accepts | 1–1,000,000 |
+| `at_once` | The most units in progress at once | 1–10,000, and at most `max` |
+| `lost` | The number of failed items tolerated | 1 through `max` |
+| `lost_percent` | The percentage of failed items tolerated | 1–100 |
+| `from` | A list in memory. Its length must be proved at most `max`. | |
+| `read` | A reader alias, its arguments and its time limit | |
+| `rows` | Where the rows are, their format and the declared type of a row. Without it, the reader returns items in the type that the contract declares. | |
+| `batch` | The most items, and the most logical bytes, that are given to one unit together | |
+| `each` | The graph to run, which only this state uses, and its input. The input reads `item` and `index`, or `batch` and `index` if there is a `batch` line. | |
+| `write` | A writer alias, its arguments, its time limit and the format and shape of what it writes. Without a format the contract fixes it. Without the line, the results are collected in `res`. | |
 
-| ASL contract | Velvet disposition |
+**Static rules.**
+
+1. To map over a dictionary, use `[for k,x in d -> {key:k,value:x}]`.
+2. `batch` is a list of 1 to the given number of items.
+3. Let `R` be the graph's result type. Without `lost` and `lost_percent`, the collected result is `[...R]`. With either, it is `[...#result(R,#problem)]`, even when nothing fails.
+4. With a writer, `res` is the receipt type that the contract declares.
+5. Each row is [decoded](#decoding-json) into the declared row type.
+6. The budget of a unit of `runs` comes from the host contract, not from this run.
+
+| `rows` | The reader supplies |
 | --- | --- |
-| Comment, Version, StartAt, States, TimeoutSeconds, QueryLanguage | External descriptive metadata, pinned version, start, declarations, finite deadline and one pure expression language. Reject interpreter selection. |
-| Type, Next, End, Default | kind, explicit target, terminal outcome, mandatory fallback. No implicit fallthrough. |
-| InputPath, Parameters, ResultSelector, ResultPath, OutputPath | Ordered typed projection, request construction, response transformation, immutable merge and final projection. Preserve null-discard versus absent-field semantics explicitly. |
-| Arguments, Assign, Output | Frozen request bindings, simultaneous successor assignments and independently computed output. No same-step assignment visibility. |
-| Variables, context, reserved states data | Separate namespaces for input, lexical variables, successful result, error and recorded context. Restrict item fields to item selection and tokens to designated task calls. |
-| JSONPath reference paths and templates | Resolve fields and indexes statically, bind optional paths explicitly. Translate dynamic keys only when a bounded schema proves them safe. |
-| JSONata condition and expressions | Translate the pure statically bounded subset from B5. Reject implicit flattening unless represented explicitly. Reject unbounded traversal, runtime evaluation and injected functions. |
-| Choice comparison family | Typed Boolean equality, numeric, string and timestamp equality and order, literal or path operands, presence, null and type tests, glob, And, Or and Not. Preserve type-mismatch behavior only via explicit guards. |
-| Seconds, SecondsPath, Timestamp, TimestampPath | Checked seconds or typed timestamp and bounded dynamic projection. Pin precision, clock source and replay observation. |
-| Resource, Credentials, TimeoutSecondsPath, HeartbeatSecondsPath | Registered action, host-owned credential handle, positive upper bound and heartbeat shorter than timeout. Dynamic expressions require range evidence. |
-| ErrorEquals, Retry, Catch | Ordered classification and handling. Explicit retry count, interval, backoff, cap and jitter. Preserve original error when handling fails. |
-| Parallel Branches | Explicit owner IDs, independent slot namespaces, exact input copies, deterministic output ordering and bounded cancellation. |
-| Items, ItemsPath, ItemReader, ItemSelector | Bounded source or typed selection, per-item projection, index or key and source context. |
-| ItemBatcher, ItemProcessor, Iterator | Bound items and bytes per batch. Resolve modern and legacy processors to one owned graph. Reject mixed declarations. |
-| MaxConcurrency and dynamic equivalents | Require positive cap proved against host limits. Never use zero to mean unlimited. |
-| ProcessorConfig, Mode, ExecutionType, Label | Local lanes or isolated child runs with pinned durability, unique labels and per-child authority. |
-| ToleratedFailureCount, ToleratedFailurePercentage and path forms | Typed thresholds with deterministic counting and overflow-safe percentage comparison. Require explicit policy. |
-| ResultWriter and transformation options | Typed bounded sink, ordered offsets, framed format, replay-safe writes and failure reporting. |
-| Error, Cause and dynamic paths | Typed sanitized terminal errors. Reject secret-dependent public messages. |
-| State revisits and service redrive | Counted loop, immutable original ceiling, persisted remaining budget and explicit replay policy. Never infer fresh authority from restart. |
+| `object` | One object, whose rows are the items |
+| `listing` | A list of objects. The rows of all of them, in listing order, are the items. |
+| `athena` | An Athena `UNLOAD` manifest, whose data objects hold the rows |
+| `inventory` | An Amazon S3 inventory manifest. Each inventory row is an item. The format must be `csv`. |
 
-[Distributed Map](https://docs.aws.amazon.com/step-functions/latest/dg/state-map.html) separates inline iteration from child workflows. Velvet's 10,000-lane test does not exercise an AWS service. [Integration patterns](https://docs.aws.amazon.com/step-functions/latest/dg/connect-to-resource.html) require independent host adapters. Service-specific IAM, S3 readers, HTTP, job polling and callback delivery have no automatic equivalent in a pure evaluator.
+For `json`, `at` is an RFC 6901 pointer to an array or an object in the document, and `""` is the document itself. An object gives items `{key,value}` in document order. For `csv`, every cell is text, and a field of the row type is decoded from the cell of the same wire name as if it were JSON of its kind. An empty cell is `None` for an `#option` or an optional field, and empty text for a `string`. A missing column, an extra column or a cell that does not fit is an invalid row.
 
-**Intrinsic coverage.** The following is the target lowering inventory for [ASL intrinsics](https://docs.aws.amazon.com/step-functions/latest/dg/intrinsic-functions.html). None of these names authorizes a call in the three executable profiles.
+**Execution.**
 
-| Source function family | Target operation |
+1. **Read.** Take the list, or pin an immutable snapshot of the source and count its items. More than `max` items, an invalid row or a source that cannot be pinned is `ReadFailed`. An empty collection runs no units and succeeds with an empty result.
+2. **Batch.** Fill each batch in order while both limits allow. An item that exceeds the bytes alone is `DataLimit`. A batch is never empty and never split. A batch or an unbatched item is a **unit**.
+3. **Dispatch.** Evaluate the input of each unit in order, and start units in order, with at most `at_once` started and not yet committed.
+4. **Commit.** Commit results in order, whatever the order of completion. A finished unit waits for the units before it and keeps its place in `at_once`.
+5. **Tolerate.** When a failed unit commits, add its item count to `F`. Units commit in order, so the unit at which a map stops does not depend on which finished first. With `N` items in all, the map stops with `TooManyLost` as soon as one of the tests that are written holds. Equality is tolerated.
+
+   ```text
+   F > lost        100 × F > lost_percent × N
+   ```
+
+   If neither label is written, the first failed unit stops the map with the unit's own error.
+6. **Write.** A writer stages results privately and publishes once, all or nothing. If publication fails, the error is `WriteFailed`, and nothing is visible.
+
+When the map stops, no unit starts, running units are cancelled and nothing is published. Effects that finished units had outside the run remain.
+
+| Shape | What is written for each unit, in order |
 | --- | --- |
-| Array, ArrayPartition, ArrayContains, ArrayRange | Bounded constructor, positive partition size, structural membership, checked nonzero stride and limit |
-| ArrayGetItem, ArrayLength, ArrayUnique | Option lookup with explicit failure mapping, length, stable deduplication |
-| Base64Encode, Base64Decode, Hash | Total size-capped pure byte operations with pinned algorithms and error results |
-| JsonMerge, StringToJson, JsonToString | Closed shallow merge, explicit JSON conversions confined to an authorized boundary |
-| MathAdd, MathRandom | Checked i32 addition with explicit conversion policy, separately recorded randomness |
-| StringSplit, Format, UUID | Bounded delimiter split, checked template with maximum expansion, recorded ID creation |
+| `full` | A record with the unit's position, identity, input, status, start and end times, and its result or problem |
+| `compact` | The result, or the problem of a failed unit |
+| `flat` | As `compact`, with a result that is a list written as its items |
 
-**Failures.** Follow the [Step Functions error catalog](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-error-handling.html) when translating. Distinguish timeout, heartbeat, HTTP socket, task failure, permissions, query evaluation, data limit, item reader, result writer and threshold failures. Do not translate a wildcard into permission to swallow engine faults. Treat unrecognized service exceptions as explicit typed adapter failures. Subscription and storage identities must use the actual Velvet registry.
+**Errors.** `DataLimit` with a `read` or a `batch` line, `ReadFailed` with `read`, `WriteFailed` with `write`, and `TooManyLost` with `lost` or `lost_percent`. Without those two, also every code in the `fails` of the graph and, for `runs`, `ChildEnded` and `ChildRefused`.
 
-## Gleam
+**Example.**
 
-The [Gleam tour](https://tour.gleam.run/) introduces pattern matching, functions and types through small examples. This index follows the [63 lessons in the referenced edition](https://github.com/gleam-lang/language-tour/tree/c033cc1fd8dbcad321e94011fa8faf5346fb5395/src/content). Look up a familiar idea here, then use the corresponding Velvet rule.
+```vl state
+score: map runs max:500000 at_once:1000 lost:500 lost_percent:1
+  read exports({key:"scores/\(in.day).csv"}) needs:read within:1m
+  rows object csv(#score_row,header:first,delimiter:comma)
+  batch 100 bytes:65536
+  each score_batch({day:in.day,first_index:index,rows:batch})
+  write archive({prefix:in.day}) needs:write within:2m jsonl:flat
+  Ok -> finish(receipt:res)
+  DataLimit|ReadFailed|WriteFailed -> raise
+  TooManyLost -> fail BadExport "Too many rows could not be scored."
+```
 
-**Live** means an executable compact profile implements the concept. **Partial** covers a restricted compiler or execution feature. **Adapt** gives the Velvet spelling or representation. **Plan** identifies a feature that still needs general implementation. **Exclude** marks a deliberate restriction.
+### Reduce
 
-| # | Gleam lesson | Status | Velvet mapping |
-| --- | --- | --- | --- |
-| 1 | hello world | Adapt | Host tool receives a typed result. No ambient printing. |
-| 2 | modules | Plan | Host-pinned action and type namespaces. |
-| 3 | unqualified imports | Exclude | Always qualify external names. Reject implicit imports. |
-| 4 | type checking | Partial | Compile closed schemas before execution. The expression checker also understands intervals, bounded lists and closed input records. |
-| 5 | ints | Partial | Checked i64 operators with inferred bounds. |
-| 6 | floats | Plan | Finite f64 only, with no implicit mixing of numeric types. |
-| 7 | number formats | Live | Canonical decimal without signs, leading zeroes or alternative bases for bounds. |
-| 8 | equality | Plan | Structural comparison of like-typed values. Keep absent distinct from null. |
-| 9 | strings | Partial | Bound UTF-8 values by encoded bytes. Check literal labels against closed alternatives. |
-| 10 | bools | Live | Four Boolean inputs, positive conjunctions and disjunctions, terminal true or false. |
-| 11 | assignments | Plan | Immutable entry snapshot, simultaneous writes, no partial updates. |
-| 12 | discard patterns | Adapt | Explicit discard only for unrestricted values. Never discard tokens or failures. |
-| 13 | type annotations | Plan | Bind input and output types in a pinned host schema. |
-| 14 | type imports | Plan | Resolve schema IDs through the host registry, never the source filesystem. |
-| 15 | type aliases | Plan | Expand acyclic aliases before type checking. Limit expansion depth. |
-| 16 | blocks | Adapt | Lower scopes to explicit node ownership and target IDs. |
-| 17 | lists | Partial | Typed expressions track list lengths and element bounds. |
-| 18 | constants | Plan | Acyclic constant pool with a bound on expanded bytes. |
-| 19 | functions | Adapt | Closed typed pure intrinsics and named effectful tasks. |
-| 20 | higher order functions | Adapt | Enumerated processor IDs only. Forbid first-class executable payloads. |
-| 21 | anonymous functions | Exclude | Require a named graph with explicit captures. |
-| 22 | function captures | Plan | Derive capture set, compare to uses, forbid outer child-run slots. |
-| 23 | generic functions | Plan | Specialize finite type instances at compile time with a code-size limit. |
-| 24 | pipelines | Partial | Write `\|>` between bounded collection stages. The compiler inserts the receiver. |
-| 25 | labelled arguments | Live | Fixed-order named fields with a single spelling. |
-| 26 | label shorthand syntax | Exclude | Require full keys and values on every declaration. |
-| 27 | documentation comments | Adapt | Keep documentation in schema metadata outside the canonical program. |
-| 28 | deprecations | Plan | Reject retired versions at admission. Bind active schemas to replay. |
-| 29 | case expressions | Partial | The Boolean choice requires both arms. Add exhaustive tagged unions. |
-| 30 | variable patterns | Plan | Bind fresh immutable names in a selected branch. |
-| 31 | string patterns | Plan | Bound prefix matching and glob evaluation by bytes and operations. |
-| 32 | list patterns | Plan | Statically bounded empty or nonempty split. Require a remainder case. |
-| 33 | recursion | Exclude | Use a compiler-owned decreasing counter. No recursive invocation. |
-| 34 | tail calls | Adapt | Lower approved repeat forms to counted transitions only. |
-| 35 | list recursion | Partial | Bounded map for independent records. Count, All and Any are typed bounded folds. |
-| 36 | multiple subjects | Plan | Match tuples via product types with bounded coverage checking. |
-| 37 | alternative patterns | Plan | Require equal bindings for alternative arms. Detect shadowing. |
-| 38 | pattern aliases | Plan | Bind aliases to immutable values. Linear types cannot be aliased. |
-| 39 | guards | Partial | Pure Boolean guards with an explicit fallback. Restrict effects and cost. |
-| 40 | tuples | Plan | Closed product with ordered positional fields and static arity. |
-| 41 | custom types | Plan | Closed tagged unions with a finite constructor set and bounded payloads. |
-| 42 | records | Plan | Canonical closed records sorted by field ID with no duplicate keys. |
-| 43 | record accessors | Plan | Compile known fields to typed projections. No unchecked dynamic indexing. |
-| 44 | record pattern matching | Plan | Require known tags and field coverage. Reject nonexhaustive patterns. |
-| 45 | record updates | Plan | Build new immutable records and preserve taint. No in-place mutation. |
-| 46 | generic custom types | Plan | Bound specialization and recursive depth or reject the type. |
-| 47 | nil | Plan | Use a unit outcome distinct from null and None. |
-| 48 | results | Partial | Explicit success and failure paths. General typed Result is pending. |
-| 49 | bit arrays | Adapt | Length-bounded host binary schemas with explicit endianness. No arbitrary casts. |
-| 50 | standard library package | Adapt | Pin a versioned intrinsic catalog. No package installation during a run. |
-| 51 | list module | Partial | Bounded map and filter expressions have static checks. Three compact reducers execute today. |
-| 52 | result module | Plan | Require typed result mapping and explicit propagation or failure. |
-| 53 | dict module | Plan | Bound keys, values and total bytes. Iterate in canonical key order. |
-| 54 | option module | Partial | Checked lookup with a typed default. General exhaustive matching remains pending. |
-| 55 | opaque types | Partial | Only the compiler constructs Gate and Batch. Extend to tickets and secrets. |
-| 56 | use | Adapt | Represent continuations as named success or error edges. No implicit callbacks. |
-| 57 | todo | Exclude | Reject incomplete programs. |
-| 58 | panic | Exclude | Reject agent-triggered panic. Return typed domain errors. |
-| 59 | let assert | Adapt | Replace partial destructuring with checked matching and failure routing. |
-| 60 | bool assert | Adapt | Use checked predicates with an explicit failure outcome. |
-| 61 | externals | Adapt | Only host-registered actions with exact effects and capabilities. |
-| 62 | multi target externals | Adapt | Pin a compatible adapter before admission. No target-specific source branches. |
-| 63 | external gleam fallbacks | Exclude | No silent fallback. An alternate implementation needs a reviewed contract. |
+**Purpose.** Run one graph for each item, in order, where each step receives the result of the step before. Use it when a step needs an effect or a service result. For a computation alone, use [`fold`](#folds).
+
+**Grammar.**
+
+```ebnf
+Reduce = "reduce" Expr "max" ":" positive { i2 Check } Source i2 Each { i2 Retry } Outcomes .
+```
+
+The expression is the first carried value. `max` is the most items, 1–1,000,000. The source is that of a [`map`](#map). The input on the `each` line reads `carry`, `item` and `index`.
+
+**Static rules.** The type of `carry` is the graph's result type, `R`. The first value must be proved to be in `R`. `res` has type `R`. The [accumulator rule](#accumulators-and-carries) applies.
+
+**Execution.**
+
+1. Read the source as a `map` does. Evaluate the first value once.
+2. For each item in order, evaluate the input, run the graph and make its result the new `carry`. Commit each step before the next begins.
+3. Succeed with the last `carry`. With no items that is the first value.
+
+One step runs at a time. Nothing is reordered, skipped or tolerated.
+
+**Errors.** `DataLimit` and `ReadFailed` with a `read` line, and every code in the `fails` of the graph, from the first step that fails.
+
+**Example.**
+
+```vl state
+post: reduce 0 max:12
+  from entries
+  each post_entry({balance_cents:carry,entry:item})
+  Ok -> end res
+  Lost|Rejected -> raise
+```
+
+### Loop
+
+**Purpose.** Run one graph repeatedly until a test passes, with a fixed ceiling.
+
+**Grammar.**
+
+```ebnf
+Loop = "loop" name "(" Expr ")" "until" ":" Expr "max" ":" positive { i2 Check } { i2 Retry }
+       Outcomes .
+```
+
+The name is a graph that only this state uses, and the argument is the first carried value. `until` is a `bool` that reads `carry`. `max` is the most rounds, 1 through the host's loop ceiling.
+
+**Static rules.** The graph's input and result types must be the same type `A`, which is the type of `carry` and of `res`. The first value must be proved to be in `A` and to meet the graph's `requires`. So must every value with which another round begins: for an arbitrary result of the graph that meets its `ensures` and fails `until`, the `requires` is a goal.
+
+**Execution.**
+
+1. Evaluate the first value.
+2. Spend one round and run the graph with `carry` as its input. The spent round is recorded first, so no restart gives back a round whose effects can have been seen.
+3. Make the result the new `carry` and evaluate `until`. If it is true, succeed with `carry`.
+4. If rounds remain, repeat from step 2. Otherwise the error is `LoopLimit`.
+
+The graph always runs at least once. The test comes after the round.
+
+On a clause that names `LoopLimit` alone, `carry` is the value of the last round. A program that can use an unfinished answer says so there.
+
+**Errors.** `LoopLimit`, and every code in the `fails` of the graph.
+
+**Example.**
+
+```vl state
+poll: loop poll_once({done:false,job:in.job}) until:carry.done max:30
+  Ok -> end res.job
+  LoopLimit -> fail StillRunning "Job \(carry.job.id) did not finish."
+  Lost -> raise
+```
+
+### Call
+
+**Purpose.** Run another workflow.
+
+**Grammar.**
+
+```ebnf
+Call = "call" ( "sync" | "start" ) name Args [ Needs ] Within
+       { i2 Check } { i2 Retry } [ i2 Rate ] { i2 Expect } Outcomes .
+```
+
+| Part | Meaning | Limits |
+| --- | --- | --- |
+| `sync`, `start` | `sync` runs the other workflow and uses its result. `start` starts it and goes on. | A mode that the host grants |
+| The name | A workflow alias. The contract binds it to one deployment. | |
+| `within` | For `sync`, the time for the called run to finish. For `start`, the time for it to be accepted. | |
+
+**Static rules.**
+
+1. Calls between deployments must not form a cycle, and a chain of `sync` calls is at most 16 deep. The host contract establishes both, or the program is refused with `E_CYCLE`.
+2. With `sync`, `res` has the called workflow's result type. With `start`, `res` is `{run:string&len>=1&len<=128}`, the identity of the new run.
+
+**Execution.** The called run has its own identity, input validation, history, deadline and budget. Its identity is this state's [operation key](#operation-identity) with the number of called runs of this state that have already ended. A lost response, a `Socket` error or a restart therefore finds the same run and never starts a second one. With `sync`, a retry after the called run has ended starts a new run, which needs the same permission as a [repeat](#retry). `Timeout` of a `sync` call first cancels the called run and waits for its end. With `start`, every attempt has the same identity, so a retry finds the run that an earlier attempt may have started.
+
+| | `sync` | `start` |
+| --- | --- | --- |
+| Succeeds when | The called run succeeds | The called run is accepted |
+| If this run is cancelled or times out | The called run is cancelled | The called run continues |
+| If the called run ends as `failed` | Its own code and cause | No effect here |
+| If it ends as `cancelled` or `faulted` | As [Propagation](#propagation) says | No effect here |
+
+**Errors.** `ChildRefused` if the called workflow does not accept the run, `DataLimit`, `Socket`, `Timeout` and, as for a task, `Unexpected`. With `sync`, also `ChildEnded` and the public codes of the called workflow, which the contract lists.
+
+**Example.**
+
+```vl state
+bill: call sync billing({cents:total_cents,customer:in.customer}) needs:run within:10m
+  expect res.cents==total_cents
+  Ok -> ship(invoice:res.invoice)
+  CardDeclined -> end Unpaid
+  ChildEnded|ChildRefused|DataLimit|Socket|Timeout|Unexpected -> raise
+```
+
+### Ask
+
+**Purpose.** Suspend until a person answers.
+
+**Grammar.**
+
+```ebnf
+Ask = "ask" name "(" Expr ")" [ Needs ] Within { i2 Check } { i2 Expect } Outcomes .
+```
+
+The name is a role alias in the contract, which says who may answer. The argument is what the person is shown, in the contract's question type. `within` is how long to wait.
+
+**Static rules.** `res` has the answer type that the contract declares for the role at this state.
+
+**Execution.** Evaluate the argument once and record the open request with its deadline. The run suspends. An adapter outside the run shows the request to people who hold the role, as often as it likes. An answer is accepted only if all of these hold.
+
+1. The request is open and its deadline has not come.
+2. The host has authenticated a person, and the person holds the role.
+3. The grant is still in force.
+4. The answer fits the answer type.
+
+Any other answer is refused and changes nothing. The first accepted answer closes the request. A "no" is an answer and takes an `Ok` clause. The answer of a model, a service account or the workflow itself is not a person's answer, and the host must not accept it.
+
+The record holds a public identity for the person who answered. The program cannot read it. Replay uses the recorded answer and never asks again. A restart leaves an open request open, with its deadline unchanged.
+
+**Errors.** `Timeout` and, as for a task, `Unexpected`.
+
+**Example.**
+
+```vl state
+approve: ask release_owner({pr_number:in.pr_number}) needs:approve within:1d
+  expect res.pr_number==in.pr_number
+  Ok({approved:true,..}) -> release
+  Ok({approved:false,..}) -> end Held
+  Timeout -> end Held
+  Unexpected -> raise
+```
+
+### Event
+
+**Purpose.** Suspend until a matching event arrives from outside. When this workflow itself calls the service that will answer, use a [`task`](#task) in `token` mode.
+
+**Grammar.**
+
+```ebnf
+Event = "event" name Args [ Needs ] Within { i2 Check } { i2 Expect } Outcomes .
+```
+
+The name is an event alias in the contract. It stands for one kind of event from one source. The argument is the **key**, which says which event of that kind: a `string` of 1–256 bytes, or nothing if the contract says that any event will do. `within` is how long to wait.
+
+**Static rules.** `res` has the payload type that the contract declares for the alias.
+
+**Execution.** Evaluate the key once, record the open wait and suspend.
+
+1. An event matches if its tenant and alias are the same and its key has the same bytes. There are no patterns.
+2. Only an event accepted after the wait is recorded can match. An earlier event is not kept. If the event could come first, open the wait in a branch of a [`parallel`](#parallel) before the step that causes it.
+3. An event goes to every open wait that it matches. A wait takes the first event that matches and closes.
+4. An event whose payload does not fit the payload type is refused at the edge and matches nothing.
+5. The adapter authenticates the source. A workflow cannot send an event to itself or to another run.
+
+**Errors.** `Timeout` and, as for a task, `Unexpected`.
+
+**Example.**
+
+```vl state
+deployed: event deploy_finished(in.sha) needs:read within:1h
+  expect res.sha==in.sha
+  Ok -> end res.outcome
+  Timeout|Unexpected -> raise
+```
+
+### Observe
+
+**Purpose.** Bring one fact that is not determined by the input into the run, and record it.
+
+**Grammar.**
+
+```ebnf
+Observe = "observe" ( "time" | "uuid" | "random" ) { i2 Check } Outcomes .
+```
+
+| Fact | Type of `res` | Value |
+| --- | --- | --- |
+| `time` | `instant` | The current UTC time in whole seconds |
+| `uuid` | `string&len==36` | A random version 4 UUID in lower case |
+| `random` | `int&>=0` | A uniform number from 0 through 2⁶³−1 |
+
+**Static rules.** The host contract must permit this fact at this state, or it is `E_GRANT`.
+
+**Execution.** Obtain the fact once, record it and continue. Replay uses the record. This is the only source of time, identity and randomness. To get many random numbers from one observation, use [`mix`](#numbers).
+
+**Errors.** `TaskFailed` if the fact cannot be obtained.
+
+**Example.**
+
+```vl state
+draw: observe random
+  Ok -> announce(winner_index:res%100)
+  TaskFailed -> raise
+```
+
+## Execution
+
+There is one runtime. What a program does, how it waits, what is recorded and what survives a crash are the same for every program. A program cannot ask for a faster or a weaker kind of execution, and neither can a contract.
+
+### Runs
+
+A **run** is one execution of one admitted program on one input. It is in exactly one of these statuses.
+
+| Status | Meaning | Final |
+| --- | --- | --- |
+| `running` | It has work in progress or is [waiting](#waiting) | |
+| `succeeded` | The root graph ended with a result | Yes |
+| `failed` | The root graph ended with an error | Yes |
+| `cancelled` | An authorized caller cancelled it | Yes |
+| `faulted` | A [hard fault](#hard-faults) ended it | Yes |
+
+A final status never changes. A caller starts a run with an input and may give it a name. Within a deployment, the same name with the same input finds the existing run, and the same name with another input is refused.
+
+Each graph invocation has its own frame, which holds its input, its slots, its current state and its counters. An invocation is identified by its **path**: the states and the branch, unit and round numbers that lead to it from the root.
+
+### Steps
+
+Execution proceeds in steps. A step reads the frame as it was, checks authority, budget and [assertions](#assertions), computes, and commits its record and its successor state together or not at all. Two steps of different branches or units may run in any order, because neither can see the other.
+
+Given the same program, contract, input and recorded observations, the sequence of states, the values, the charges and the operations requested are the same on every implementation. Elapsed time and the order in which services answer are observations. They are recorded and replayed. [Schedules](flowlang-formal.md#schedules) proves that the order of independent steps does not change the outcome of a `parallel` or a `map`, and names the three ways in which it still can: a hard fault, a mutation that cannot be settled and a deadline.
+
+### Waiting
+
+Waiting works as it does in the Amazon States Language. A run that waits is **suspended**. It holds its recorded state and its reserved memory, and no thread, worker or connection. It may wait for as long as its deadline allows, and restarts and new versions of the engine do not disturb it.
+
+| What is waited for | Written | Wakes on |
+| --- | --- | --- |
+| A duration | `wait for:` | The recorded wake time |
+| A time | `wait until:` | The recorded wake time |
+| A job that a service runs | `task sync` | The job's final result, seen by the adapter |
+| A callback | `task token` | An accepted use of the ticket |
+| A worker | `task worker` | The worker's result |
+| A run of another workflow | `call sync` | That run's final status |
+| A person | `ask` | The first accepted answer |
+| An outside event | `event` | The first match |
+| The next attempt | `retry`, `rate` | The recorded end of the delay |
+
+1. Every wait has a deadline that is written in the program. An operation's own deadline ends it in `Timeout`, which a clause handles. The run's deadline ends the run.
+2. What ends a wait is recorded once. Of two things that could end it, the first recorded one counts and the other changes nothing.
+3. A wait is registered in the history before anything outside can answer it, so no answer is lost between the two.
+4. `beat` watches a `task`. Each accepted heartbeat is recorded and moves the heartbeat deadline.
+5. Time spent stopped counts. A run that wakes after its deadline has lost.
+6. An engine may run a program that cannot wait in whatever way is fastest. Nobody can tell from its results or its history.
+
+### Deadlines
+
+1. Time is counted in whole seconds, and the time that a run records never goes back. If the machine's clock does, the last recorded time is used until the clock has passed it. The run's deadline is the header's `within` after its accepted start.
+2. Every other deadline is the sooner of its own and those of everything that encloses it.
+3. A deadline excludes its own instant. A result that arrives at the same second as the deadline has lost.
+4. The run's deadline ends the run as `faulted` with `RunTimeout`. No clause sees it and no retry extends it. If the engine is stopped at that second, the first step after the restart records it.
+5. Time spent stopped or restarting counts.
+
+Events that wait to be handled and carry the same second are handled in this order: hard fault, cancellation, the run's deadline, attempt timeout, heartbeat expiry, the end of a wait, everything else. Within one rank the recorded order of arrival decides.
+
+### Cancellation
+
+Cancelling a run revokes its tickets, closes its open waits and requests, and cancels its branches, its units and the runs it started with `call sync`. Jobs started in `sync` mode are asked to stop, within a bound. Cancelling cannot undo an effect that has happened.
+
+Branches and units are also cancelled when a sibling fails. In each case the mutations they had in flight are [settled](#unresolved-effects) within the contract's limit for cleanup.
+
+- **The run goes on.** The error of the `parallel` or `map` is not offered to a retrier or a clause until every cancelled child is settled. If one cannot be, the run ends as `faulted` with `Indeterminate`.
+- **The run has ended.** Its status does not change. What could not be settled stays in the history as unresolved, and a [redrive](#redrive) must settle it first.
+
+### Evaluation and commit
+
+The slots of a route and its target are one step. If the state's operation succeeded and the step has committed, the operation is never performed again.
+
+## Effects
+
+An **effect** is an operation that leaves the run: a `task`, `http`, `call`, reader, writer, `ask` or `event`. The host contract says for each whether it **mutates**, that is, changes something outside.
+
+### Operation identity
+
+Every effect has an **operation key**. It is the [canonical encoding](#appendix-f-canonical-encoding) of this list.
+
+```text
+[tenant, deployment, run, path, state, role, operation, ordinal]
+```
+
+`path` is the invocation path, which includes the attempt number of every enclosing repeat. `role` tells apart the operations of one state. It is `read`, `write`, `unit` or `main`. `operation` is the kind of effect. `ordinal` counts the staged units of a writer and is otherwise zero. The attempt number of the effect itself is not in the key. Every attempt of a mutation sends the key and the same argument bytes.
+
+An effect that does not mutate is sent without its key. A crash can lose a record that it was computed from, such as a random number that had not been made durable, and the effect is then sent again with [other arguments](flowlang-formal.md#replay). A service that matched the two by their key would answer the wrong question.
+
+### Intent and outcome
+
+1. Before an attempt is dispatched, its key, arguments and attempt number are recorded as an **intent**, under the rule for [late writes](#late-writes). A recorded intent spends one send, whether or not the request left the machine.
+2. An outcome counts only when it is recorded. The first outcome recorded for an attempt that is still live is the outcome.
+3. An intent without a recorded outcome is **unresolved**. That happens when an attempt ends in `Timeout`, `HeartbeatTimeout` or `Socket`, or is cancelled after its dispatch. It also happens after a crash, to an attempt that nobody can answer any more. It shows that a request may have been sent. It shows nothing about what the service did.
+4. In the modes `sync`, `token` and `worker`, and for `call sync`, the adapter reports that the request was **accepted**, and that is a record. An accepted attempt, an `ask` and an `event` stay open through a crash, with their deadlines, because their answer can still come.
+5. An attempt of a mutation that was neither accepted nor answered before a crash ends in `Socket`, and a writer's in `WriteFailed`. It is then treated like any other attempt with that error.
+
+### Repeating an effect
+
+| Effect | Retry |
+| --- | --- |
+| Does not mutate | Allowed |
+| Mutates, and the contract guarantees deduplication by key | Allowed |
+| Mutates, without that guarantee | Not allowed. A `retry` or `rate` line is `E_IDEM`. |
+
+Deduplication means that the service performs the operation at most once for a key, returns the outcome of that one performance to every repeat, whether it was good or bad, and keeps that record for as long as the run could still repeat it. An answer that says that the operation was not performed is no such outcome, and a later attempt may perform it. An HTTP method proves nothing about deduplication. The author does not claim it. The contract grants it, and `flow show` prints which row applies.
+
+### Unresolved effects
+
+An effect that does not mutate needs no settling. Its error goes to the retry rules at once, and it may be sent again within its allowance. For a mutation:
+
+1. With deduplication, a matching retrier may send it again without asking, because the service returns the first outcome for the key.
+2. In every other case, and when the retries are spent, the mutation is **settled** before its error reaches a clause. The runtime asks the adapter about the key.
+
+| Answer | Meaning | What follows |
+| --- | --- | --- |
+| `Final(outcome)` | The operation was performed or refused, with this outcome | The outcome is recorded as if it had arrived in time |
+| `Accepted` | After a crash, in the modes that can be accepted: the work is in progress | The attempt stays open, with its old deadlines |
+| `NoEffect` | No attempt so far has had or can have an effect | The error applies and the retry rules decide |
+| `Pending`, or no answer | Not settled | Ask again, within the contract's bound |
+| Anything else, or the bound is reached | Unknown | The run ends as `faulted` with `Indeterminate` |
+
+A mutation whose outcome is unknown is never treated as handled, and without deduplication it is never sent again. A clause for `Timeout`, `HeartbeatTimeout` or `Socket` after a mutation therefore runs only when it is known that nothing happened.
+
+An outcome that is known is not unresolved, even if it is bad. If a mutation succeeded and its answer then fails its type or an `expect`, the error is `TaskFailed` or `Unexpected`. It happened, it is not sent again, and the clause is told so by the code. A retrier on `TaskFailed` for a mutation is therefore allowed only with deduplication, like every other.
+
+## Errors
+
+### Error names
+
+These are the built-in ordinary errors.
+
+| Name | Raised when |
+| --- | --- |
+| `ChildEnded` | A called run, or the run of a unit, was cancelled, or ended in `RunTimeout`, `Revoked` or `BudgetSpent` |
+| `ChildRefused` | A called workflow or a unit's run was not accepted |
+| `DataLimit` | External data, or an item alone in its batch, exceeded its size bound |
+| `HeartbeatTimeout` | No heartbeat came within `beat` |
+| `LoopLimit` | A `loop` used every round |
+| `ReadFailed` | A source could not be pinned or read within its time limit, was too long or held an invalid row |
+| `Socket` | The connection failed or broke before a final status |
+| `TaskFailed` | The service reported a failure that has no declared code, or returned data that does not fit its declared type |
+| `Timeout` | An attempt, an `ask` or an `event` reached its deadline |
+| `TooManyLost` | A `map` lost more items than it tolerates |
+| `Unexpected` | A result failed an `expect` line or a condition of the host |
+| `WriteFailed` | A writer failed or reached its time limit, and it is settled that it published nothing |
+| `300`–`599` | An HTTP status, by number |
+
+A host contract may declare further codes for an action or a workflow, and a program introduces a code of its own by writing it after `fail`. Neither may repeat a name in this table or in the next, and a name in `fail` must not be one that the contract declares for an operation with another meaning.
+
+There is no error for a failed expression, a missing field, an unmatched clause or a wrong type. An admitted program cannot produce one.
+
+### Hard faults
+
+A hard fault ends the run. No retry, clause or tolerance applies to it.
+
+| Fault | Cause |
+| --- | --- |
+| `RunTimeout` | The run's deadline passed |
+| `Cancelled` | An authorized cancellation. The status is `cancelled`. |
+| `Revoked` | A grant the run depends on was withdrawn |
+| `BudgetSpent` | A counter reached a host limit that the proof does not cover, such as the number of restarts |
+| `Indeterminate` | The outcome of a mutation cannot be established |
+| `Diverged` | Replay or stored state does not match the record |
+| `AssertFailed` | A proved assertion was false at run time |
+
+A hard fault has no place in an error set. Naming one is `E_ERRORS`. A program cannot continue past a fault whose consequences it cannot know.
+
+### Propagation
+
+1. An ordinary error is offered to `rate`, then to the retriers, then to the one clause that names it, in the state where it happened.
+2. The route of that clause continues the graph or ends it.
+3. A graph that ends with an error raises that error, with its code and cause, at the state that ran it. In a `map` that tolerates lost items it counts as a failed unit.
+4. A hard fault in a child graph is a hard fault of the run that holds it. A unit of a `map runs` and a called run are runs of their own. If one ends as `cancelled`, or as `faulted` with `RunTimeout`, `Revoked` or `BudgetSpent`, its parent sees `ChildEnded` with the name of the fault as the cause. If it ends with `Indeterminate`, `Diverged` or `AssertFailed`, the parent ends with the same fault, because what the child did is not known.
+5. At the root, the run ends as `failed`, with the code and the cause.
+
+## Durability
+
+### History
+
+A run's **history** is an append-only sequence of records. It begins with the identities of the program, the contract and the checker, and with the input. Each step, observation, intent, outcome, timer, ticket, accepted answer and terminal status is one record. The run's state is a function of its history and of nothing else.
+
+An implementation may store snapshots and may discard records that a snapshot covers, if replay from the snapshot gives the same state and the same decisions.
+
+### Late writes
+
+An engine may keep records in memory and write them in groups, under one rule. **Before anything outside the run can depend on a record, that record and every earlier record of the run must be durable.** These things outside depend on a record: a mutation that is sent, a ticket, a question or an open wait that someone can answer, a called run, a run that is suspended, and a result or status that is given to anyone.
+
+1. After a crash, a run continues from its last durable record. What came after it is done again. That is only computation, observations and effects that do not mutate. Nobody outside has seen anything of it, except a request that changes nothing.
+2. An effect that does not mutate may be sent again by a crash, so the checker reserves it once for each start that the contract's restart limit allows.
+3. Charges are a function of the history. Work that a crash makes the engine do again is not charged again. The physical work of a run is at most its proved work, times one plus the limit on restarts.
+
+### Resume
+
+After a restart, an implementation reads the history, [re-checks admission](#when-the-check-runs), takes exclusive ownership of the run, settles [unresolved effects](#unresolved-effects) and continues. Recorded results are used and never requested again. Deadlines, spent attempts, spent rounds and charges keep their values. At most one owner can extend a history.
+
+### Redrive
+
+A redrive continues work that ended in `failed`, `cancelled` or `faulted`. A final status never changes, so a redrive starts a **successor run**.
+
+1. The successor has the same program, contract identity and input as its predecessor, and its own identity. `ctx.run.redrives` is one greater.
+2. It begins with the predecessor's history up to the states that did not complete. A state is **complete** if its route committed and was not the `fail` or `raise` through which the run failed. Complete states, branches, units and rounds keep their results and are not run again.
+3. Each state that did not complete is entered again with the slots it had, with fresh attempts and fresh retry counts. In a `reduce` or a `loop` that is the step or round that did not complete.
+4. The successor has a new deadline, `within` after its own start, and a new budget.
+5. Every mutation that the predecessor sent in a state that is not complete must first be settled under its old key, also if its outcome was recorded. If the answer is an outcome, the state uses it, sends nothing and does not retry. Only `NoEffect` lets it send again. If one cannot be settled, the redrive is refused. So a payment that went through and then failed its `expect` is not made twice.
+6. A state that only moves on gives the same route again. To change what happens, change the program or the input and start a new run.
+
+The contract says who may redrive, within how many seconds and how many times. A redrive outside those limits, or of a `succeeded` run, is refused with `E_REDRIVE`.
+
+## The engine
+
+An engine that runs Flow must be built like this. The requirements follow the design of the [runtime contract](../velvet-ballistics-MASTER.md) in this repository. They are requirements and not measurements.
+
+### Engine requirements
+
+1. **Numbers and not names.** The engine executes the plan in the artifact. States, slots, constants and operations are indexes into fixed tables. It reads no source, and it looks up no name while it executes a step.
+2. **Hot and cold apart.** What every step needs is kept small and together. Names, source positions, messages and other data for people are stored apart and are not touched by a successful step.
+3. **Everything is reserved first.** Admission of a run reserves its slots, stacks, timers, queue places, in-flight operations and history buffers, at the sizes that the checker [proved](#budgets). If one cannot be reserved, the run does not start and the answer is `E_CAPACITY`.
+4. **No allocation after that.** Executing a run neither allocates nor frees memory. Space belongs to the run until it ends and is then reused.
+5. **Every queue is bounded.** A full queue refuses or suspends. It does not grow, drop or overwrite a record.
+6. **One owner.** A run belongs to one shard at a time. No other thread reads or writes its state.
+7. **Run until something outside is needed.** Steps that only compute execute one after another without a thread, a task or a context switch for each. Calls to services happen elsewhere and never block the shard.
+8. **Work in batches.** The engine takes events, dispatches requests and writes history in bounded batches, at its own pace. An outside event is queued and never handled in place. Group writes must keep the order that [Effects](#effects) and [Late writes](#late-writes) require.
+9. **Waiting is free of workers.** A suspended run holds its reserved state and no thread.
+10. **Assertions stay on.** Assertions are evaluated in production, and their cost is in the budget.
+11. **Tested at both ends.** State is checked before it is written and after it is read. Padding and unused bytes are zero.
+12. **Independent work side by side.** An engine should execute independent branches and units on as many lanes as `at_once` and the contract allow.
+13. **No claim without a measurement.** A statement about speed must come with a benchmark that others can repeat, including the program, the machine, the latency distribution and the number of allocations. A change meant to improve speed shows the numbers before and after.
+
+The compiler knows from the source which programs can never suspend and which never mutate. An engine may use that to choose a faster plan. It may not use it to change a result, a record or an error.
+
+### Simulation
+
+A conforming engine must be able to run in a **simulator**, in which time, storage, network, scheduling and randomness all come from one seed. The same seed gives the same history, byte for byte.
+
+The simulator must inject, at every point where they can occur:
+
+- a crash before, during and after each write
+- lost, torn and corrupted writes
+- lost, late, repeated and reordered answers, callbacks and timers
+- a service that fails, hangs or breaks its contract
+- full queues and exhausted reserves
+- cancellation, revocation and restart.
+
+After each run it checks that the history is allowed by this specification, that no mutation was sent twice without deduplication, that every limit held, and that a simple reference interpreter computes the same result from the same observations. A failure is reported with its seed. Programs that must be refused and inputs that must be rejected are tested as thoroughly as valid ones.
+
+## The host contract
+
+The **host contract** is the trusted half of a deployment. The host writes it, or a tool the host trusts. The author of a program never supplies it, and a checker must obtain it through a channel that the author cannot write to. This specification defines its content. Its file format belongs to the implementation.
+
+| Part | Content |
+| --- | --- |
+| Identity | Tenant, deployment and the accepted checker identities |
+| Program | The canonical source bytes that it approves for running. They may be absent while a program is being written. |
+| Modules | The digest and the bytes of every [module](#modules) that a program may import |
+| Conditions | What the program must require, ensure and keep. See [Conditions on the program](#conditions-on-the-program). |
+| Names | Words added to the [units](#names-and-units), and an assertion density above the least |
+| Types | Named types, in the language of [Types](#types). The input and result types of the root graph. |
+| Trigger | The permitted [trigger](#triggers) and how its adapter builds the input |
+| Grants | For each operation at each state: the alias, its mode, its capabilities, argument and result types, declared errors, credential, origin and methods, path type, limits for `within`, `beat` and `at_once`, whether it sends heartbeats, whether it mutates and whether it deduplicates |
+| Flows | For each workflow alias, the deployment it names, the modes allowed and the codes it can fail with |
+| People and events | For each role, who may answer and the answer type. For each event alias, the source and payload type. |
+| Permissions | The states that may observe `time`, `uuid` or `random`, and the composite states that may [repeat](#retry) effects |
+| Error codes | The codes that the root may fail with |
+| Limits | The ceilings in the next table |
+| Redrive | Who, how soon and how often |
+
+### Limits
+
+| Limit | Limit |
+| --- | --- |
+| Source bytes | Physical sends |
+| Checker fuel and solver resource | Adapter operations, lookups included |
+| Work units for a run | Child runs |
+| The header's `bytes` | Bytes of output |
+| Memory | The run's deadline |
+| Concurrent lanes | Loop rounds |
+| Operations in progress | Restarts of a run |
+| History records | Work and time for cleanup |
+| History bytes | Accepted events |
+
+Every limit must be present. Zero disables the resource.
+
+### Grants
+
+1. An operation is matched as a whole against one grant for its state. Parts of two grants never combine. No match is `E_GRANT`.
+2. A grant for a state that does not exist, or that the program does not use, is `E_GRANT` too, so the contract and the program describe the same thing.
+3. Authority is checked when an operation is dispatched, when its result arrives and when a run resumes. A question to an adapter about a key, and a request to stop, belong to the intent that they concern. They are allowed after its grant is withdrawn, since otherwise nothing could be settled.
+
+### Conditions on the program
+
+The easiest way past a proof is to weaken what is proved. These parts of the contract are therefore out of the author's reach.
+
+1. **Root conditions.** The contract may state `requires` and `ensures` conditions for the root graph, in the language of [assertions](#assertions). Its `requires` is tested on the input at the start of a run and is then a premise. Every success of the root must prove its `ensures`. If one cannot be proved, the program is refused with `E_ASSERT`. The program's own lines add to these and replace none.
+2. **Operation conditions.** A grant may state a condition over `args`, which the program must prove before it uses the operation. It may state one over `args` and `res`, which the runtime tests as it does an `expect`.
+3. **Kept assertions.** The contract may list assertions that a person has approved, each by graph, state, line kind and text. The program must contain every one, or it is refused with `E_RATCHET`. An author can add assertions and cannot quietly remove one.
+4. **Whole input.** The contract may permit the program to refuse some of the input that it allows. Without that permission it is `E_NARROW`.
+5. **Separate hands.** The author of a program must not be able to write, approve or select its contract. A model may draft a contract. A person approves it, and the host records who did. A change to the contract and a change to the program are two approvals.
+
+### Public data
+
+Every value in a program is public to the people who can read its history. A host type may be marked `derived` or `secret`. A program that uses such a type anywhere is refused with `E_SECRET`. Secrets reach a service only through a credential alias, which the adapter resolves. Programs cannot read a secret, test it, measure it or learn whether it exists.
+
+### Program identity
+
+A **deployment** binds five things.
+
+1. The canonical source bytes.
+2. The host contract.
+3. The checker identity.
+4. The adapter and worker identities that the contract names.
+5. The [evidence](#evidence).
+
+Identity is by bytes. Two programs that mean the same and differ in one byte are different programs, and approval of one is not approval of the other. Changing any of the five makes a new deployment. A run is pinned to the deployment it started with. A host may point an alias at a new deployment. Runs that have started do not move.
+
+## Verification
+
+A program runs only if a checker has proved that it cannot go wrong in the ways listed here. The proof is made for every input that the types allow, not for samples.
+
+### Admission
+
+The checker applies these phases in order. The first phase that fails decides the [diagnostic](#diagnostics).
+
+| Phase | Decides | By |
+| --- | --- | --- |
+| 0. Framing | Bytes in the file and on a line, encoding, edition and checker identity | Checker |
+| 1. Grammar | The file as a [loose text](#canonical-form) matches `SourceFile`. Imports by digest. The other source limits, duplicates, names and single claims. | Checker |
+| 2. Structure | Targets, acyclic graphs, ownership, reachability, assertion density and [canonical form](#canonical-form) | Checker |
+| 3. Data | Scope, types, labels, bounds, units, slots, unused names and the [coverage](#coverage) of every `case` and every `Ok` | Checker |
+| 4. Authority | Grants, capabilities, triggers, repeats, the errors of every operation and graph, and public data | Checker |
+| 5. Proof | Every [verification condition](#verification-conditions) | Z3 and the [kernel](#certificates), on goals the checker generates |
+| 6. Evidence | The plan to be run is the program that was checked | Checker |
+| 7. Start | The input fits its effective type. Grants are still in force. Capacity is available. | Runtime |
+
+In phase 7 an input that does not fit its type, or that a root `requires` excludes, is `E_INPUT`, a withdrawn grant is `E_REVOKED` and missing capacity is `E_CAPACITY`. In each case no run starts.
+
+Phases 0–6 depend only on the canonical source, the contract and the checker identity, apart from the [rules about comments](#comments).
+
+### Verification conditions
+
+The checker visits every state once, in [canonical order](#canonical-form), with the facts that hold on entry. Where edges meet it [merges](#merging-facts) their facts, so the work grows with the size of the program and not with the number of paths. At each point below it emits one **goal**: a set of premises and a conclusion. A conclusion with `&&` at the top is one goal for each side.
+
+| Condition | Goal at each place | Refusal |
+| --- | --- | --- |
+| Overflow | The result of every integer operation is an `int`. The result of every float operation is finite. | `E_OVERFLOW` |
+| Division | Every divisor is not zero. The remainder of every `div_exact` is zero, which is `E_RANGE`. | `E_DIV_ZERO` |
+| Index | `0 <= i < len(xs)` for every `xs[i]` and `set_at` | `E_INDEX` |
+| Operand | The "Must be proved" column of every other built-in | `E_RANGE` |
+| Type | Every value is in the type of the place that receives it: a claim, a parameter, an argument, an input, a result, a cause and a computed limit | `E_RANGE` |
+| Merge | Where paths meet, every live slot is carried and the types are compatible, which the checker decides from the types | `E_JOIN` |
+| Coverage | Decided from types and patterns by [Coverage](#coverage), without a goal | `E_CASE`, `E_REDUNDANT`, `E_WILDCARD` |
+| Liveness | The `requires` and the input type of each graph and function can hold together. Every clause of a `case` state, every guard of any `case` and every `Ok` clause after its `expect` lines can be reached. | `E_DEAD` |
+| Size | Every value, intermediate ones included, fits the header's `bytes` | `E_LIMIT` |
+| Count | Every list in `from` fits `max`. Every window fits `at_once`. | `E_LIMIT` |
+| Time limits | `beat` is less than `within`, and every limit is within its ceiling | `E_TIMEOUT` |
+| Budget | The [worst case](#budgets) of each resource is within the contract's limit | `E_WORK` |
+| Termination | Every loop and reduce has a counter that starts at its ceiling and falls by one each round | `E_UNPROVED` |
+| Assertion | Every `requires` where the graph or function is used, every `ensures` at each `end`, every `assert` and the negation of every `never` on each edge into its state, and every condition of the host | `E_ASSERT` |
+| Substance | Each assertion can be false for some values of the kinds it reads | `E_VACUOUS` |
+| Whole input | Every input that the host allows is in the root's effective input type and meets its `requires` | `E_NARROW` |
+
+There is no goal for arithmetic that an author believes cannot happen. If the facts do not rule it out, the program must.
+
+### Symbolic values
+
+The checker represents each value by the symbols that matter for the goals.
+
+| Value | Symbols and facts |
+| --- | --- |
+| `int`, `instant` | One integer variable with the bounds of its type |
+| `bool` | One Boolean variable |
+| A join of literals | One integer variable that ranges over the sorted literals |
+| `string`, `bytes` | One integer variable for the byte length. The text itself is represented by a regular language that contains it. |
+| `float` | An interval of binary64 endpoints. It has no solver variable. |
+| record, tuple | The symbols of each member |
+| list, dictionary | One integer variable for the length, and the symbols of one arbitrary item |
+| constructor types | One integer variable for the constructor, and the symbols of each payload |
+
+1. Two reads of one immutable value have the same symbols, also after it is copied into a slot, a field or an argument, or bound by a pattern. The same expression on the same values has the same symbols, and `==` on a value and itself is true. Two calls of a service have different symbols. So do two items of a list: `xs[i]`, `xs[j]`, the items of a list pattern and the item that a comprehension binds each have symbols of their own, which share only the facts that hold of every item. Only the same index expression gives the same symbols. The distinct texts of all literals in one script are numbered together in sorted order, so that joins of literals can be compared.
+2. The result of a service, a source, a person or a child graph is an arbitrary value of its declared type. The only other premises are the `expect` lines that were tested, the conditions that the host contract gives for the operation, and the `ensures` lines that were proved. Two more come from the execution rules of [`map`](#map): a collected result has one item for each unit, so at most `max`, and exactly the length of the list in `from` if there is no `batch` line. A batch has from 1 to its greatest number of items.
+3. A child graph and a function are checked once, for an arbitrary value of their input types that meets their `requires`. Where they are used, the checker uses the result type and the `ensures`. For a `reduce` or `loop` it also uses the constants between which each integer of the result differs from the integer that the child received as `carry`, where such constants can be proved in the child.
+
+**Conditional facts.** Some symbols stand for a thing that need not exist: the arbitrary item of a list that may be empty, the payload of a constructor that may not be the one, and the quotient, remainder or product of an operation that a guard may skip. Every premise about such a symbol is an implication. Its left side says that the thing exists: the length is at least 1, the constructor is that one, the guard holds. Without this, the facts about an item of type `_|_` or about a division that is not made would contradict each other and [prove anything](flowlang-formal.md#from-values-to-symbols).
+
+**No circles.** A goal is never a premise of itself. Its premises are the facts that arise before it in the order of evaluation, and goals at earlier places, which must be proved as well. In particular, that a result fits `int` is not assumed when that is the goal.
+
+**Conditions.** On each clause, and in each operand that a guard protects, what was matched is a premise and so is the fact that no earlier clause matched. A pattern is a condition on the symbols: a constructor fixes the alternative, a literal or a range bounds the integer, a list pattern bounds the length, and a text pattern narrows the language. A clause for an error carries the facts that held when the state was entered, and nothing about the operation.
+
+**Arithmetic outside the logic.** A product of two variables becomes a fresh variable between the least and greatest products of their bounds. Division by a constant becomes a fresh quotient and remainder with the defining equations. Division by a variable becomes a fresh quotient and remainder, where the quotient is zero or has the sign that the operands give, and its magnitude is at most that of the dividend. These replace an exact value by a range that contains it. They can cause a refusal and never an acceptance that is wrong.
+
+**Floating point.** Goals about `float` values are decided by interval arithmetic with the exact rounding of binary64. They are not sent to Z3. A guard that compares a `float` with a constant narrows the interval where the guard holds. For a total of `k` floats of magnitude at most `m`, every partial total has a magnitude of at most `k·m·(1+2⁻³²)`, for `k` up to 2²⁰. A longer one is `E_RANGE`.
+
+**Text.** A goal that a text is in a type is two goals. One compares byte lengths. The other asks whether the regular language that represents the text is included in the type's patterns and literals, and it is decided by automata. A literal represents itself, a template joins the languages of its parts, an `int` in it represents its spelling, and a built-in without a rule represents every text within its length. A guard that is `matches`, or that compares a text with a literal, narrows the language where it holds.
+
+**Guards on text and floats.** In a guard, and in the fact that an earlier clause did not match, every `!` is first moved inward until it stands before single tests. A single test or its negation narrows the language or interval to exactly the values that pass it. `&&` is then intersection and `||` is union. A test that says nothing about the value leaves it as it was, and so does its negation. Complementing the result of several tests instead would be wrong, because that result may be larger than the exact set. If a route leaves a language or an interval empty, the route is dead, and it is `E_DEAD`. In a script, each test on text or floats is a Boolean variable, fixed to true or false where the language or interval decides it.
+
+**Other tests.** A test that none of these rules can express, such as `contains`, becomes a fresh Boolean variable. The same test on the same values has the same variable.
+
+### Facts about results
+
+These are the facts that a checker uses about the result `r` of a comprehension or a built-in function. It uses no others, so that two checkers accept the same programs. `n` is `len(xs)`, `p`, `q` and `u` are the byte lengths of the first, second and third text, `k` is the last integer operand, and `|r|` is the length of `r` in bytes. Where a product has two unknown factors, the rule for [arithmetic outside the logic](#symbolic-values) applies. "Item facts" are the type, bounds and lengths known of every item.
+
+| Expression | Facts |
+| --- | --- |
+| A comprehension | With one `for` and no `if`, `n` items. Each `if` makes the least number 0. Further `for` clauses multiply the least and the greatest lengths. The item is the body at an arbitrary choice that passes every `if`. A position is in `0..n-1`. |
+| A list expression | The sum of the lengths of its spreads and the number of its other items. An item fact is kept if it holds of everything that went in. |
+| `partition`, `unique`, `distinct_by` | At most `n` items, and at least one if `n >= 1`. Item facts are kept. Chunks have 1 to `k` items. If `k` is a literal, there are `⌈n/k⌉` chunks. |
+| `sort`, `sort_by`, `sort_desc_by`, `reverse`, `set_at` | `n` items. Item facts are kept, for `set_at` if the new item has them. |
+| `all`, `any` | `bool`. Where `all(xs,x -> p)` is true, or `any(xs,x -> !p)` is false, `p` holds of every item of `xs`. |
+| `count` | `0..n` |
+| `oks`, `errors` | At most `n` items each, and `n` together. The payload facts are kept. |
+| `group_by` | At most `n` entries, and at least one if `n >= 1`. Each list has 1 to `n` items. Item facts are kept. |
+| `min_by`, `max_by`, `last` | `Some` exactly if `n >= 1`. The payload has the item facts. |
+| `get(xs,i)`, `index_of` | `Some` exactly if `0 <= i < n`; with a payload in `0..n-1` |
+| `zip` | The lesser length. Item facts are kept. |
+| `slice` | `max(0,min(to,n)-max(from,0))` items. Item facts are kept. |
+| `range` | With a literal `step`, exactly `max(0,⌈(to-from)/step⌉)` items. Otherwise at most `abs(to-from)`. Every item lies from `from` to `to`, and does not equal `to`. |
+| `sum` of `int` | With every item in `a..b`, from `n·a` to `n·b`. Partial totals lie between `min(0,n·a)` and `max(0,n·b)`. |
+| `min_of`, `max_of`, `average` | `Some` exactly if `n >= 1`. The payload is between the least and the greatest item. For `average` it is between `a-m·2⁻³²` and `b+m·2⁻³²`, rounded outward, where the items are in `a..b` and `m` is the greater magnitude, because rounding can carry an average [out of the range](flowlang-formal.md#result-facts) of its items. More than 2²⁰ items is `E_RANGE`. |
+| `put`, `without`, `to_dict`, `merge` | `len(d)` or one more; `len(d)` or one fewer; from the number of required fields to the number of all fields; from the greater length to the sum of the lengths |
+| `as`, `or_default` | The payload of `as` has the facts of `e` and those of `U`. `or_default` is the payload or `e`, one case each. |
+| `abs`, `min`, `max`, `clamp`, `seconds_between`, `add_seconds`, `epoch_seconds`, `from_epoch` | Exact, by cases |
+| `%`, `div_floor`, `div_ceil`, `div_exact` | As [arithmetic outside the logic](#symbolic-values) says |
+| `pow(a,b)` | Exact for literals. Otherwise `0..M` if `a >= 0` and `-M..M` if not, where `M` is the greatest magnitude of `a`, at least 1, to the greatest `b`. |
+| `sqrt`, `to_float`, `floor`, `ceil`, `round`, `round_to` | The function at both ends of the interval. Each is monotonic. |
+| `parse_int`, `parse_float`, `mix` | The range of the result type |
+| A template | `\|r\|` is the sum of the parts. An `int` has 1–20 bytes and a `bool` 4–5. |
+| `join(xs,sep)` | `\|r\|` is at most `n` times the longest item, plus `n` times `q` |
+| `text_len`, `bytes_len` | From `⌈p/4⌉` to `p`; exactly `p` |
+| `substring`, `trim`, `squeeze`, `before`, `after` | `\|r\|` is at most `p` |
+| `upper`, `lower`, `uri_component`, `uri_text` | `\|r\|` is at most `3p` |
+| `pad_left`, `pad_right` | `\|r\|` is from `p` to `p+4k` |
+| `replace`, `replace_matches` | `\|r\|` is at most `p+u·min(k,p)` |
+| `split`, `split_text`, `split_matches` | From 1 to `p+1` items, each of at most `p` bytes |
+| `find_all` | At most `min(k,p)` items, with `0 <= start < end <= p` and a text of at most `p` bytes |
+| `utf8`, `text`, `encode64`, `hex` | `\|r\|` is `p`, `p`, `4·⌈p/3⌉` and `2p` |
+| `decode64`, `unhex`, `uri_decode` | `\|r\|` is at most `3·⌊p/4⌋`, exactly half of `p`, and at most `p` |
+| `hash` | `\|r\|` is 32, 40, 64, 96 or 128, by algorithm |
+| `radix`, `fixed`, `float_text`, `instant_text` | The length in the function's own table |
+| `to_json` | `\|r\|` is at most the longest [JSON form](#encoding-json) of any value of the type |
+| `parse_json(s,#T)` | The payload of `Ok` is an arbitrary value of `T` |
+| `date_parts` | `month` in 1..12, `day` in 1..31, `hour` in 0..23, `minute` and `second` in 0..59, `weekday` in 0..6, `year` in 1..9999 |
+
+### Merging facts
+
+A state with one incoming edge keeps every fact of that edge. At a state with several, each slot gets fresh symbols, and the checker finds what is known about them in this order.
+
+1. **Ranges.** Each integer, length and interval gets the least lower bound and the greatest upper bound that any edge gives. A language becomes the union of the languages.
+2. **Shared facts.** Each fact known on any edge is a candidate, in the order of the edges and then in the order in which the facts arose. Slots in it are replaced by the fresh symbols. It is kept if a goal proves it on every other edge. Otherwise it is dropped.
+3. **Assertions.** Each `assert` and `never` of the state is a goal on **every** edge, with the facts of that edge and the values that its route writes. The start of a graph is an edge into its first state. Once proved on all, it is a fact of the state.
+
+A dropped fact is not an error in itself. A later goal that needed it fails, and the author states it as an `assert` at the meeting point, adds a `case` after it, or makes a [claim](#claims). In the first [worked program](#a-refund-with-approval) one path reaches `pay` with `approved` false and a small amount, and the other with `approved` true and a large one. No fact of either holds on the other. `assert approved||due_cents<=5000` holds on both, and after it the state knows it.
+
+### Accumulators and carries
+
+A fold, a `reduce` and a `loop` need a fact that holds before every round. The checker finds it in a fixed way. It tries these rules in order for each integer, length, list and text that the accumulator holds. A `bool`, a constructor, and an alternative of a join of literals need no rule, because they can only have the values of their type.
+
+1. **Claimed.** If the seed is `e&#T`, the accumulator has type `T`. For a `loop` or `reduce` it has the declared type of `carry`. The goals are that the seed is in `T` and that the body maps `T` into `T`.
+2. **Counted.** Let `k` be the number of rounds done. If the body adds to the value an amount that the facts put between constants `a` and `b`, for an arbitrary item and an arbitrary value of the accumulator's [kind form](#typing), then the value is between `seed + k·a` and `seed + k·b`, with `k` at most the greatest number of rounds less one when a round begins. The goal is the same as in rule 1, with this fact as a further premise. The same rule applies to the byte length of a text and to the length of a list or dictionary. A fact about the items of a list is kept if it holds of the seed's items and a goal proves it for every item of the body's result, with the premise that it holds for every item of the accumulator.
+3. **Floating point.** A `float` uses rule 1 only.
+
+If no rule succeeds, the program is refused with `E_UNPROVED`. The author can claim a tighter type, change the computation or clamp the value.
+
+For example, `fold(xs,0,(total,x) -> total+x.score_points)` with at most 100 scores in 0..100 satisfies rule 2 with `a = 0` and `b = 100`. The total is within 0..10000, and no sample was run to learn that.
+
+### Maps of any size
+
+A `map` is checked with one arbitrary item at an arbitrary position. Its obligations do not grow with the number of items. The checker relies on these facts, which the execution rules for [`map`](#map) establish and a runtime must preserve.
+
+- Each item is in exactly one unit, and units are in order.
+- The units are at all times divided into not started, in progress, finished and waiting, and committed. The committed units are a prefix.
+- In progress and waiting together never exceed `at_once`. Units start in order, so the oldest uncommitted unit always has a place and the map can always proceed.
+- The failure count is the sum over the committed prefix.
+
+### Budgets
+
+The checker computes an upper bound for each resource in the contract's limits, in exact integers. It uses proved maxima for every length, count and computed limit. The comparison with the contract is a goal like any other.
+
+| Construct | Additive resources, such as work, sends and history | Resources held at once, such as memory and lanes |
+| --- | --- | --- |
+| Sequence | The sum | The largest step, with everything still live |
+| `case` and outcomes | The guards, then the costliest route | The largest route |
+| An effect | One attempt times `max_sends`, with waits, heartbeats and lookups | One attempt, held until it is settled |
+| `parallel` | The sum of the branches and the join | The sum of the branches, with the join |
+| `map` | Reading, `max` times selection and processing, and writing | `at_once` times one unit, with the committed results |
+| `reduce`, `loop` | Rounds times one round | One round |
+| A repeat | The whole operation times one plus the sum of `max` | One operation |
+
+Cleanup, cancellation and the final record have a reserve that nothing else may use.
+
+### The logic
+
+Every goal sent to Z3 is a closed script in the SMT-LIB 2.6 language. Its logic is `QF_LIA`: quantifier-free linear arithmetic over the integers, with Boolean structure. The checker eliminates lists, records, text, floats and products as [described](#symbolic-values) before it writes the script. Validity in this logic is decidable.
+
+To prove a conclusion, the script asserts the premises and the negation of the conclusion.
+
+| Goal | Accepted answer | Meaning |
+| --- | --- | --- |
+| Proof | `unsat` | No value breaks the conclusion |
+| Liveness, and the substance of an assertion | `sat` | Some value reaches the route, or makes the assertion false |
+
+A liveness goal is asked about ranges that contain the exact values. It can miss a dead route or an empty assertion and never refuses one that can be taken. [Coverage](#coverage) says what to write where the types demand a clause that the facts exclude.
+
+Every other answer refuses the program. That includes `unknown`, a resource limit, a crash, no answer and output that is not exactly one of the two words. For a proof goal, `sat` refuses with the code of its condition and may give a counterexample. `unknown` refuses with `E_UNPROVED`.
+
+Premises that contradict each other prove anything. That is why [liveness](#verification-conditions) is asked where an author could introduce a contradiction: in a `requires`, a guard or an `expect`. Without it, `expect res.seen_count<0` on a count would make every claim after it provable.
+
+### Certificates
+
+Z3 is a large program, so its word is not enough. For every goal the compiler also makes a **certificate**, and a small program called the **kernel** checks it.
+
+| Answer | Certificate |
+| --- | --- |
+| `unsat` | A finite tree. Each inner node splits on a Boolean variable or a linear inequality `e <= 0` of the script, or on `x <= k` and `x >= k+1` for an integer `x`. An equation counts as two inequalities. A leaf is one of two things. It names an assertion that the choices on the way to it make false. Or it gives a whole-number weight of at least 0 to each inequality that holds there, so that the weighted sum is a constant `c <= 0` with `c` at least 1. |
+| `sat` | A value for every variable of the script |
+
+1. The kernel reads a script and its certificate, does exact integer arithmetic and answers yes or no. It does not search and shares no code with Z3.
+2. A goal is proved only when Z3 gives the accepted answer and the kernel accepts the certificate. A missing or refused certificate is `E_UNPROVED`.
+3. A tree [always exists](flowlang-formal.md#certificates), because every variable in a script has finite bounds, which the script states. One larger than the checker fuel allows is `E_UNPROVED`. How the compiler finds a tree is not specified, because the kernel does not trust it. The method must be deterministic, and it is part of the checker identity.
+4. Goals about text and floats are decided without Z3 and have no certificate. The kernel contains a second implementation of both decisions and repeats them. The two must agree.
+
+The kernel does not check that the goals are the right ones. The part of the checker that reads the source and generates the goals remains [trusted](#what-the-guarantee-does-not-cover).
+
+### Determinism
+
+The same program, contract and checker identity give the same verdict everywhere. These rules make that so.
+
+1. **Checker identity.** The checker identity is a record of the edition, the version and build digest of the checker and of the kernel, the exact Z3 version and the digest of the Z3 binary. Changing any of them makes a new identity. A host lists the identities it accepts.
+2. **Scripts.** The goals, their order, the names of their symbols and the bytes of their scripts are functions of the canonical source and the contract.
+3. **Process.** Each goal runs in a new solver process with no state from another goal. The process has no network, no files and one thread.
+4. **Options.** Every script begins with these lines.
+
+   ```text
+   (set-option :auto_config false)
+   (set-option :smt.random_seed 0)
+   (set-option :sat.random_seed 0)
+   (set-option :parallel.enable false)
+   (set-option :timeout 4294967295)
+   (set-option :rlimit 20000000)
+   (set-logic QF_LIA)
+   ```
+
+   The script then declares its symbols, asserts the premises and the negated conclusion, and ends with one `(check-sat)`. The values for a `sat` certificate come from a second script, which adds `(set-option :produce-models true)` and asks for every variable. Its output is not trusted and decides nothing by itself.
+
+5. **Resource limit.** The solver is stopped by `rlimit`, which counts its own steps and not time. The same binary with the same script is expected to spend the same count everywhere. The re-check records it, and a different answer is refused. The timeout value above turns the wall-clock timeout off. If a watchdog ends the process because of elapsed time, there is no verdict, and the program is not admitted until the check is run again.
+6. **Fuel.** The checker counts its own steps, goals and bytes against the contract's checker fuel. Running out is `E_UNPROVED`.
+
+### Theorems
+
+[The Formal Foundation](flowlang-formal.md) defines a core calculus, translates every construct of this specification into it, and states and proves these results. The proofs are written for a reader. No machine has checked them. Each carries its status there, and the [assumptions](flowlang-formal.md#trust-assumptions) they rest on are listed.
+
+| Result | What it says |
+| --- | --- |
+| [Lattice laws](flowlang-formal.md#lattice-laws) | Types are a bounded distributive lattice, and the [meet rules](#meet-rules) compute it |
+| [Coverage](flowlang-formal.md#soundness-and-completeness) | A `case` that is accepted has a clause for every value, and the algorithm ends |
+| [Expressions](flowlang-formal.md#meaning-of-expressions) | Every expression has one value, and it is in its type |
+| [Preservation](flowlang-formal.md#preservation) and [progress](flowlang-formal.md#progress) | Every state a run reaches is well typed, and a run that has not ended can always go on |
+| [Termination](flowlang-formal.md#termination) and [resources](flowlang-formal.md#resources) | A run ends after a number of steps that is known before it starts, within its reserves |
+| [Replay](flowlang-formal.md#replay) and [schedules](flowlang-formal.md#schedules) | The history determines the run, and the order of independent work does not change what it gives, with the exceptions named there |
+| [Effects](flowlang-formal.md#effects) and [authority](flowlang-formal.md#authority) | No mutating operation happens twice, and nothing leaves the run without a grant |
+| [Goals](flowlang-formal.md#from-values-to-symbols), [merging](flowlang-formal.md#merging) and [certificates](flowlang-formal.md#certificates) | What the kernel accepts is true of every run. Z3 is not trusted for this. |
+| [Admission](flowlang-formal.md#soundness-of-admission) | An admitted program has all of these properties |
+
+Some things that one would like to be true are not. [Statements that are false](flowlang-formal.md#statements-that-are-false) lists them.
+
+### Evidence
+
+A successful check produces a record.
+
+| Field | Content |
+| --- | --- |
+| Identities | Digests of the canonical source and the contract, and the checker identity |
+| Goals | For each goal in order: its condition, its place in the source, the digest of its script, the answer, the `rlimit` count spent and the [certificate](#certificates) |
+| Budgets | The proved worst case of every resource |
+| Plan | The digest of the checked program in the form that the runtime executes |
+
+Evidence records a check. It is not permission to skip one.
+
+### When the check runs
+
+The complete check, phases 0–6, runs at each of these points.
+
+1. When a deployment is created.
+2. Before every start of a run.
+3. Before every resume and every redrive.
+
+At points 2 and 3 the checker generates every goal again, compares the scripts' digests with the evidence, runs Z3 again, compares the answers and has the kernel check every certificate again. Any difference is `E_EVIDENCE`, and nothing runs. An implementation may keep the result of a check in memory for the life of the process that made it, if the source, the contract and the checker are the very bytes that process checked and nothing outside it can write to them. It must not accept a stored result from a disk, a network or another process.
+
+### Diagnostics
+
+A refusal produces findings on the standard output. Each is one JSON object on one line, in ASCII, of at most 1,024 bytes, with these keys in this order.
+
+```json
+{"edition":"2.0","code":"E_DIV_ZERO","at":"main.calculate","line":9,"column":20,"field":"end","rule":"divisor","need":"in.divisor!=0","fix":"add_guard"}
+```
+
+| Key | Content |
+| --- | --- |
+| `code` | A code of [Appendix C](#appendix-c-diagnostic-codes) |
+| `at` | The graph and the state |
+| `line`, `column` | The place in the file as written, in bytes, counted from one |
+| `field`, `rule` | The field and the rule it breaks |
+| `need` | The fact that must hold there, as a Flow expression or type. For a coverage error, one [missing pattern](#coverage), or the missing codes. |
+| `fix` | The kind of edit that can supply it, from the table below |
+
+An unknown part is `"-"`. The first failing phase decides. Its findings are listed by position and then by code, and at most 64 of them. A counterexample, if the host has allowed a channel for it, is a value of the graph's input type.
+
+| `fix` | The author may |
+| --- | --- |
+| `correct` | Correct the text, name or reference |
+| `format` | Run `flow fmt` |
+| `rename` | Choose a name that obeys the rule |
+| `split` | Divide a line, an expression or a graph |
+| `add_guard` | Test the condition before this point, with a `case` or a guard |
+| `add_bound` | Write or tighten a type |
+| `add_clause` | Say what happens in the case that `need` names |
+| `add_assertion` | State more about the graph, with substance |
+| `restore` | Put back what was removed |
+| `remove` | Delete the unused part |
+| `reduce` | Do less work, or reserve less |
+| `fit_contract` | Change the program to fit the contract. The contract is not the author's to change. |
+| `ask_host` | Nothing. Stop and report. |
+
+A diagnostic never contains input data, a secret or a text literal of the source, except a literal of a type in a missing pattern. It never offers to widen a limit, to weaken an assertion or to remove an obligation, and a checker never edits a program.
+
+## The compiler
+
+`flow` is the command that compiles Flow. An engine executes only what `flow build` has written, and there is no second path. A tool, an editor or a model that wants to run a program must satisfy the compiler first.
+
+| Command | Does |
+| --- | --- |
+| `flow fmt FILE` | Writes the [canonical form](#canonical-form) of a loose text to the standard output |
+| `flow check FILE --contract CONTRACT` | Applies phases 0–6 of [admission](#admission) and writes findings. Produces nothing that can run. |
+| `flow build FILE --contract CONTRACT --out ARTIFACT` | Applies the same phases. On success it writes the artifact. |
+| `flow verify ARTIFACT --contract CONTRACT` | Makes the check again from the source inside the artifact, as an engine does before a run |
+| `flow show FILE --contract CONTRACT` | Prints the [derived facts](#derived-facts) of a program that passes, state by state, in the order of the source |
+| `flow explain CODE` | Prints the rule behind a code and a program that breaks it |
+
+| Exit code | Meaning |
+| ---: | --- |
+| 0 | Accepted. For `fmt`, `show` and `explain`, done. |
+| 1 | Refused. Findings are on the standard output. |
+| 2 | The command line is wrong |
+| 3 | A file or the contract is missing, unreadable or not valid |
+| 4 | No verdict. The solver, the kernel or the machine failed. |
+
+1. An **artifact** holds the canonical source, the modules it uses, the digests of the contract and the checker identity, the plan, the derived facts and the [evidence](#evidence). It is written whole or not at all. Any exit code but 0 leaves no artifact.
+2. The commands take the arguments in the table and no others. No option, environment variable or configuration file skips a phase, accepts an unproved goal or changes a severity. Exit code 4 is not a pass.
+3. The contract is an argument because the host chooses it. An engine uses its own copy, so a program built against another contract is refused with `E_EVIDENCE`.
+4. A program can be checked and built before anyone approves it. It runs only after the host has put its exact bytes in the contract, as [The host contract](#the-host-contract) requires.
+5. A result depends only on the bytes of the source, the contract and the checker. The same input gives the same output, byte for byte.
+
+[Appendix K](#appendix-k-instructions-for-an-agent) is the loop that an automated author follows.
+
+## Strictness
+
+This chapter collects what stops an author from getting a program past the rules without obeying them. The author is assumed to be capable, fast and indifferent to intent, as a language model may be.
+
+1. **The grammar is closed.** Every byte of a program is matched by a production. An unknown word, label, option or function is an error. There is no extension point, plug-in or pragma, and no import except of bytes that the host has accepted by digest.
+2. **There are no suppressions.** No annotation, comment, flag, option or environment variable turns off a check, lowers its severity or marks something as trusted. An `allow`, `ignore`, `assume`, `unsafe`, `any`, `panic` or `todo` does not exist in the language.
+3. **There are no warnings.** A program is admitted or refused. Style, size, names and dead weight are rules like any other.
+4. **A claim is an obligation.** `e&#T`, declared types, `fails`, `needs` and assertions are things the checker must prove or match exactly. Nothing the author writes becomes a premise without a proof or, for `expect`, a test at run time.
+5. **Nothing happens by default.** What is not written is not there, and what must exist cannot be left out. What the compiler derives is [shown](#derived-facts), is recorded in the artifact and can never add authority, attempts or time. An absent grant, an absent limit or an absent answer is a refusal. Data defaults can only choose a value the host allows.
+6. **Narrowing only.** A source type is met with the host's type. No syntax joins a source type to a host type, so no program can widen its input, its result or a service's contract.
+7. **The author supplies one file.** The contract, grants, limits, credentials, modules, checker identity and evidence come from the host. A program cannot name, include or influence them, apart from the digest of a module that the host already accepts. Evidence that comes with a program is ignored.
+8. **Exact bytes.** Approval is for the canonical source bytes. Any change, however small, needs approval and a check again.
+9. **Checked again, every time.** The check runs before every start, resume and redrive. A stored verdict is never enough.
+10. **Nothing runs without passing.** There is no mode, environment or entry point that executes a program that has not been admitted under its contract. That includes test runs, previews and dry runs.
+11. **Doubt refuses.** An unknown answer, a limit, a missing file or a mismatch is a refusal. There is no fallback to a weaker check.
+12. **No catch-all.** A wildcard over a closed type, an "every error" code and an `else` do not exist. Every constructor, every code, every range of an integer and every combination of subjects is named by some clause or refused as missing. What a new alternative means is decided by a person or a model that was made to look, and not by an old default.
+13. **No dead cases.** A clause that can never be taken is an error, by [coverage](#coverage) where types decide it and by [liveness](#the-logic) where facts do. Since liveness is asked about ranges, a dead guard can escape it.
+14. **No lost data.** A dictionary key cannot silently replace another, a comprehension cannot silently skip an item that does not match, a `map` loses no item unless the program says how many, and a source longer than `max` is an error and not a shorter source.
+15. **Effects are visible.** Everything that leaves the run is a state of its own, with its capabilities, its time limit and its errors written out. An expression cannot perform an effect.
+16. **Silence is detected.** Every slot, type, constant, function, import and bound name must be read, so a forgotten value is an error. An input field that no state reads is not an error. `flow show` lists what is read.
+17. **Diagnostics do not teach evasion.** A finding gives the missing fact and the kind of edit that can supply it. It never offers a way to remove the rule.
+18. **Contracts are out of reach.** Conditions, approved assertions and the whole input come from the [host contract](#conditions-on-the-program). Weakening what is proved is refused like failing to prove it.
+19. **Two checkers.** A proof counts when Z3 finds it and the [kernel](#certificates) confirms it.
+
+### What the guarantee covers
+
+If a program is admitted and the runtime, the adapters and the host meet their obligations, then for every input of the effective type:
+
+- every expression yields a value of its type, with no overflow, division by zero, bad index or missing case
+- every run ends in a final status, does no step of its work at or after its deadline, and stays within its proved budget
+- every operation the run performs is one that the contract grants at that state
+- no operation that mutates is sent again without deduplication or an answer that it had no effect. A `parallel`, `map`, `reduce` or `loop` that the contract lets repeat performs new operations.
+- every ordinary error that no retry absorbs takes the one clause that names it.
+
+[Soundness of admission](flowlang-formal.md#soundness-of-admission) states this exactly and proves it from the [assumptions](flowlang-formal.md#trust-assumptions). That proof is on paper.
+
+### What the guarantee does not cover
+
+- **Intent.** The checker proves that a program is safe under its contract. It does not prove that the program does what someone wanted. A program that returns `"declined"` for every request can be admitted. A stronger contract narrows this gap. Review closes more of it.
+- **Weak assertions.** The density rules count claims and refuse empty and repeated ones. They cannot tell a useful claim from one that restates a type. Root conditions, kept assertions and review do that.
+- **Refusal by failure.** A program may send any input to a `fail` route, with a code that the contract lists. `E_NARROW` covers types and `requires` only. A host that wants an answer for some input must say so in a root `ensures`, and limit the codes.
+- **Empty handling.** The compiler makes a program name every error. It cannot make the route it chose a wise one. `-> end Done` after `Timeout` compiles. Review reads the error clauses for that reason, and each is a line of its own.
+- **A weak contract.** If the host grants too much or declares a type that is too wide, the checker enforces the host's mistake.
+- **The world outside.** A service can break its contract, a person can answer wrongly and a credential can be stolen. Responses are checked against their types and not against the truth.
+- **The trusted base.** The guarantee rests on the part of the checker that generates goals, on the kernel, on the runtime, on the adapters and on the machines they run on. An error in one of them can break it. An error in Z3 alone cannot, for the goals that have certificates. Re-checking detects changed files and does not detect an error in the checker itself.
+- **Success.** A proof of termination does not promise a good result or a fast one. A run may end in `Timeout`.
+- **Physical side channels.** Timing, power and shared hardware are outside this specification.
+
+## Conformance
+
+### Checkers
+
+A conforming checker:
+
+1. admits a program only if it satisfies every rule of this specification under the given contract
+2. refuses every other program with the code that this specification assigns, apart from the freedom in [What an implementation chooses](#what-an-implementation-chooses)
+3. generates the goals of [Verification](#verification-conditions), sends them to the Z3 build in its identity under the rules of [Determinism](#determinism), and accepts only the stated answers
+4. has no option that accepts a program it would otherwise refuse
+5. names the edition it implements and refuses every other
+6. offers the commands, findings and exit codes of [The compiler](#the-compiler).
+
+A tool that checks some phases and not others must say so, and must not call its result admission.
+
+### Runtimes
+
+A conforming runtime:
+
+1. executes only admitted programs and runs the check at the [required points](#when-the-check-runs)
+2. follows [Execution](#execution), [Effects](#effects), [Errors](#errors) and [Durability](#durability) exactly, for every program alike
+3. validates all external data against its declared type before the program can see it
+4. enforces every limit while running, even though the checker has proved it
+5. preserves the order of `map` results and the facts in [Maps of any size](#maps-of-any-size)
+6. dispatches no effect before its intent is recorded, and keeps the rule for [late writes](#late-writes)
+7. meets the [engine requirements](#engine-requirements) and passes [simulation](#simulation).
+
+### Hosts
+
+A conforming host keeps the contract where the author cannot write it and has a person [approve](#conditions-on-the-program) it, authenticates people, workers and event sources, and protects stored histories from change.
+
+### What an implementation chooses
+
+This specification fixes what a program means, and when it is right. It leaves the following to an implementation, which must document each choice. A change to one that affects a verdict changes the checker identity.
+
+| Choice | What may differ between two conforming tools |
+| --- | --- |
+| The file format of the [host contract](#the-host-contract) | A contract for one tool must be converted for another |
+| The bytes of an [artifact](#the-compiler), a plan, a history and [evidence](#evidence) | Each belongs to the identity that made it. None is exchanged. |
+| The text of the [scripts](#the-logic) and the search for [certificates](#certificates) | Whether a hard goal is proved within the limits, or is `E_UNPROVED` |
+| The bytes of memory and history that the engine needs for each construct | Whether a program near its limit is `E_WORK`. The [rules for adding them up](#budgets) are fixed. |
+| The steps that checker fuel counts | Whether a very large program is `E_UNPROVED` |
+
+Two conforming checkers that both admit a program agree on its meaning. Two that give different verdicts must differ for a reason in this table, and then one of them refuses with `E_WORK` or `E_UNPROVED`. Any other difference is an error in a checker or in this specification.
+
+## Compatibility
+
+The first bytes of a file decide what it is, permanently. This edition reinterprets none of the older notations. Their bytes, meaning and identity do not change, and no tool may turn one into another on its own, because that makes a different program.
+
+| First line begins | Notation | Defined in |
+| --- | --- | --- |
+| `vl 2.0 ` | Flow, this edition | This document |
+| `wf v=1 name=` | Flow, edition 1.5, spelled out | [Legacy forms](velvet-1/legacy-forms.md#flow-edition-15) |
+| `flow name(` | Dense Flow of edition 1.5, or a plan | [Legacy forms](velvet-1/legacy-forms.md#part-l--legacy-dense-flow) |
+| `wf name=` | Compact programs | [Legacy forms](velvet-1/legacy-forms.md#part-a--compact-programs) |
+
+A later edition will begin with `vl ` and another number. A tool must refuse an edition that it does not implement. Drafts of this document used the header `wf v=1 edition=1.6`. No tool ever accepted it, and it is `E_PROFILE`.
+
+[Appendix J](#appendix-j-moving-to-flow) shows how to move a program to this edition. The result is a new program and needs a new approval.
+
+## Appendix A: Step Functions parity
+
+These tables list every state, field, error name, context field and intrinsic function of the [Amazon States Language](https://states-language.net/spec.html) and of [AWS Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/concepts-amazon-states-language.html), and the Flow construct that does the same work. **Excluded** marks what Flow leaves out on purpose, with the reason.
+
+### States in ASL
+
+| ASL state | Flow |
+| --- | --- |
+| Pass | `-> next(slot:value)` |
+| Task | [`task`](#task), [`http`](#http), [`call`](#call) |
+| Choice | [`case`](#case), or the clauses of any operation |
+| Wait | [`wait`](#wait) |
+| Succeed | `-> end value` |
+| Fail | `-> fail Code "cause"` |
+| Parallel | [`parallel`](#parallel) |
+| Map, inline | [`map lanes`](#map) |
+| Map, distributed | [`map runs`](#map) |
+
+[`reduce`](#reduce), [`loop`](#loop), [`ask`](#ask), [`event`](#event) and [`observe`](#observe) have no ASL state of their own.
+
+### State machine fields
+
+| ASL field | Flow |
+| --- | --- |
+| `Comment` | A [comment](#comments) |
+| `StartAt` | The first graph, and the first state of each graph |
+| `States` | The states of a [graph](#graphs) |
+| `Version` | `vl 2.0` |
+| `TimeoutSeconds` | `within` in the header |
+| `QueryLanguage` | Excluded. There is one expression language. |
+
+### Fields common to several states
+
+| ASL field | Flow |
+| --- | --- |
+| `Type` | The word after the state's name |
+| `Next` | The name on a [route](#routes) |
+| `End` | `end` on a route |
+| `InputPath`, `Parameters`, `Arguments` | The arguments of the operation, written as an expression over `in` and the slots |
+| `ResultSelector`, `ResultPath`, `OutputPath`, `Output` | Expressions over `res` in a route |
+| `Result` | A literal in a route |
+| `Assign` | The slots of a route |
+| `Retry`, `Catch` | [Retriers](#retry) and [outcomes](#outcomes) |
+
+### Retry and Catch fields
+
+| ASL field | Flow |
+| --- | --- |
+| `ErrorEquals` | The codes after `retry` or at the start of a clause |
+| `IntervalSeconds` | `wait` |
+| `MaxAttempts` | `max`. For 0, leave the retrier out. |
+| `BackoffRate` | `factor`, to two decimals |
+| `MaxDelaySeconds` | `cap` |
+| `JitterStrategy` `FULL`, `NONE` | `jitter:full`, `jitter:none` |
+| `Next` in a catcher | The route of the clause, to any state |
+| `Assign`, `Output`, `ResultPath` in a catcher | The slots of that route, reading `err` |
+
+### Task fields
+
+| ASL field or pattern | Flow |
+| --- | --- |
+| `Resource` | The alias, bound by the contract |
+| `Credentials` | The credential in the grant |
+| `TimeoutSeconds`, `TimeoutSecondsPath` | `within`, as a duration or a [computed limit](#common-parts) |
+| `HeartbeatSeconds`, `HeartbeatSecondsPath` | `beat`, likewise |
+| Request response | `task req` |
+| Run a job, `.sync` and `.sync:2` | `task sync` |
+| Wait for a callback, `.waitForTaskToken` | `task token` |
+| Activities, `GetActivityTask`, `SendTaskSuccess`, `SendTaskFailure`, `SendTaskHeartbeat` | `task worker`, and the ticket rules of [`task`](#task) |
+| `startExecution` | `call start` |
+| `startExecution.sync`, `startExecution.sync:2` | `call sync` |
+| HTTP task: `ApiEndpoint` | The target alias and the path |
+| HTTP task: `Method`, `Headers`, `QueryParameters`, `RequestBody` | The method, `headers`, `query`, `body` |
+| HTTP task: `Authentication`, `InvocationConfig`, `ConnectionArn` | The credential in the grant |
+| HTTP task: `Transform`, `RequestBodyEncoding`, `RequestEncodingOptions`, `ArrayFormat` | The body encoding in the contract for the target |
+
+### Choice fields and operators
+
+| ASL | Flow |
+| --- | --- |
+| `Choices` | The clauses of a `case` |
+| `Default` | Excluded. Name the remaining cases. Over text, `_` is the last clause. |
+| `Condition`, `Variable` | The subjects |
+| `And`, `Or`, `Not` | Several subjects, `\|` between patterns, and `&&`, `\|\|`, `!` inside an expression |
+| `StringEquals`, `StringEqualsPath`, `NumericEquals`, `NumericEqualsPath`, `BooleanEquals`, `BooleanEqualsPath`, `TimestampEquals`, `TimestampEqualsPath` | `==` |
+| `StringLessThan`, `StringLessThanPath`, `NumericLessThan`, `NumericLessThanPath`, `TimestampLessThan`, `TimestampLessThanPath` | `<` |
+| `StringGreaterThan`, `StringGreaterThanPath`, `NumericGreaterThan`, `NumericGreaterThanPath`, `TimestampGreaterThan`, `TimestampGreaterThanPath` | `>` |
+| `StringLessThanEquals`, `StringLessThanEqualsPath`, `NumericLessThanEquals`, `NumericLessThanEqualsPath`, `TimestampLessThanEquals`, `TimestampLessThanEqualsPath` | `<=` |
+| `StringGreaterThanEquals`, `StringGreaterThanEqualsPath`, `NumericGreaterThanEquals`, `NumericGreaterThanEqualsPath`, `TimestampGreaterThanEquals`, `TimestampGreaterThanEqualsPath` | `>=` |
+| `StringMatches` | [`glob`](#text), `matches`, or a text pattern such as `"app/\(rest)"` |
+| `IsPresent` | `Some(_)` and `None` over an optional field |
+| `IsNull` | The pattern `null` |
+| `IsNumeric`, `IsString`, `IsBoolean` | The patterns `x&int`, `x&float`, `x&string`, `x&bool`, over a join of kinds |
+| `IsTimestamp` | `parse_instant(s)!=None` |
+
+### Wait fields
+
+| ASL field | Flow |
+| --- | --- |
+| `Seconds`, `SecondsPath` | `wait for:` |
+| `Timestamp`, `TimestampPath` | `wait until:` |
+| `Error`, `ErrorPath` of Fail | The code after `fail`. It is written and not computed, so that the errors of a graph are known. To pass an error on, `raise`. |
+| `Cause`, `CausePath` of Fail | The expression after the code |
+
+### Parallel and Map fields
+
+| ASL field | Flow |
+| --- | --- |
+| `Branches` | The branch lines |
+| `Items`, `ItemsPath` | `from`. For an object, a comprehension over its entries. |
+| `ItemReader`, its `Resource`, `Arguments` and `Parameters` | `read` |
+| `ReaderConfig`, `InputType` `JSON`, `JSONL`, `CSV`, `PARQUET` | `rows object json(…)`, `jsonl(…)`, `csv(…)`, `parquet(…)` |
+| `InputType` `MANIFEST` with `ManifestType` `ATHENA_DATA`, `S3_INVENTORY` | `rows athena`, `rows inventory` |
+| `Transformation` `LOAD_AND_FLATTEN`, `NONE` | `rows listing`, or no `rows` line for the listing itself |
+| `CSVHeaderLocation` `FIRST_ROW`, `GIVEN`, and `CSVHeaders` | `header:first`, `header:["a","b"]` |
+| `CSVDelimiter` `COMMA`, `PIPE`, `SEMICOLON`, `SPACE`, `TAB` | `delimiter:` |
+| `ItemsPointer` | `at:` of `json` |
+| `MaxItems`, `MaxItemsPath` | `max`, which is a promise and refuses a longer source. To take only the first items, use `slice`, or a reader argument. |
+| `ItemSelector`, and `Parameters` of a Map | The input on the `each` line |
+| `ItemBatcher`, `MaxItemsPerBatch`, `MaxItemsPerBatchPath` | `batch` |
+| `MaxInputBytesPerBatch`, `MaxInputBytesPerBatchPath` | `bytes` on the `batch` line |
+| `BatchInput` | The other fields of the input on the `each` line |
+| `ItemProcessor`, `Iterator` | The graph on the `each` line |
+| `ProcessorConfig`, `Mode` `INLINE`, `DISTRIBUTED` | `map lanes`, `map runs` |
+| `ExecutionType` `STANDARD`, `EXPRESS` | `map runs`, `map lanes`. See [Exclusions](#exclusions). |
+| `MaxConcurrency`, `MaxConcurrencyPath` | `at_once`. There is no value for "unlimited". |
+| `ToleratedFailureCount`, `ToleratedFailureCountPath` | `lost` |
+| `ToleratedFailurePercentage`, `ToleratedFailurePercentagePath` | `lost_percent` |
+| `ResultWriter`, its `Resource`, `Arguments` and `Parameters` | `write` |
+| `WriterConfig`, `Transformation` `NONE`, `COMPACT`, `FLATTEN`, with `OutputType` `JSON`, `JSONL` | `json:full`, `jsonl:compact`, `jsonl:flat` and so on |
+| `Label` | The names of the graph and the state |
+
+### Error names in ASL
+
+| ASL error | Flow |
+| --- | --- |
+| `States.ALL` | Excluded. The errors are known, so a clause or an [error set](#error-sets) names them. |
+| `States.Timeout` | `Timeout` for a state. `RunTimeout` for the run, which cannot be handled. |
+| `States.HeartbeatTimeout` | `HeartbeatTimeout` |
+| `States.TaskFailed` | `TaskFailed`, which matches only itself |
+| `States.Permissions` | `E_GRANT` before the run, `Revoked` during it. A refusal by the service is a code that the contract declares. |
+| `States.BranchFailed` | The branch's own code |
+| `States.ExceedToleratedFailureThreshold` | `TooManyLost` |
+| `States.ItemReaderFailed` | `ReadFailed` |
+| `States.ResultWriterFailed` | `WriteFailed` |
+| `States.DataLimitExceeded` | `DataLimit` |
+| `States.Http.Socket` | `Socket` |
+| `States.Http.StatusCode.NNN` | The status, such as `503` or `500..599` |
+| `States.NoChoiceMatched` | Cannot occur. A `case` is exhaustive. |
+| `States.QueryEvaluationError`, `States.ParameterPathFailure`, `States.ResultPathMatchFailure`, `States.IntrinsicFailure` | Cannot occur. The checker proves every expression total. |
+| `States.Runtime` | Cannot occur in an admitted program. A damaged record is `Diverged`. |
+| Names that a service or `Fail` defines | Codes that the contract declares, or that a graph lists in `fails` |
+
+### Context object and reserved variables
+
+| ASL | Flow |
+| --- | --- |
+| `$states.input` | `in` and the slots |
+| `$states.result` | `res` |
+| `$states.errorOutput`, with `Error` and `Cause` | `err.code` and `err.cause` |
+| `Execution.Id`, `Execution.Name` | `ctx.run.id` |
+| `Execution.Input` | `in` of the root graph, passed on as an argument where it is needed |
+| `Execution.StartTime`, `State.EnteredTime`, `Execution.RedriveTime` | `observe time` at the point that needs it |
+| `Execution.RoleArn` | Excluded. Authority is not data. |
+| `Execution.RedriveCount` | `ctx.run.redrives` |
+| `State.Name`, `State.RetryCount` | `ctx.step.name`, `ctx.step.retry_count` |
+| `StateMachine.Id`, `StateMachine.Name` | `ctx.flow.deployment`, `ctx.flow.name` |
+| `Task.Token` | The adapter of a `task token` receives it. The program cannot read it, so it cannot leak it. |
+| `Map.Item.Index`, `Map.Item.Value`, `Map.Item.Key` | `index`, `item`, and a field of `item` from a comprehension |
+| `Map.Item.Source` | A field of the item type that the reader's contract declares |
+| Variables | Slots |
+
+### Intrinsic functions
+
+| ASL intrinsic | Flow |
+| --- | --- |
+| `States.Format` | `"…\(e)…"` |
+| `States.StringToJson` | `parse_json`, into a declared type |
+| `States.JsonToString` | `to_json` |
+| `States.Array` | A list expression |
+| `States.ArrayPartition` | `partition` |
+| `States.ArrayContains` | `contains` |
+| `States.ArrayRange` | `range`. Its end is not included, so add one step. |
+| `States.ArrayGetItem` | `get`, a list pattern, or `xs[i]` with a proof |
+| `States.ArrayLength` | `len` |
+| `States.ArrayUnique` | `unique` |
+| `States.Base64Encode`, `States.Base64Decode` | `utf8(s)\|>encode64()`, `decode64` and then `text` |
+| `States.Hash` | `hash` |
+| `States.JsonMerge` | `{..a,b:1}` for records, `merge` for dictionaries. Like the intrinsic, both are shallow. |
+| `States.MathRandom` | `observe random` and `%`, or `mix` from a seed |
+| `States.MathAdd` | `+` |
+| `States.StringSplit` | `split` |
+| `States.UUID` | `observe uuid` |
+
+### Service features
+
+| Step Functions feature | Flow |
+| --- | --- |
+| Execution name as idempotency key | The run's name. See [Runs](#runs). |
+| Waiting for up to a year without a worker | [Waiting](#waiting) |
+| Execution history and replay after failure | [Durability](#durability) |
+| Redrive | [Redrive](#redrive) |
+| Stop an execution | [Cancellation](#cancellation) |
+| Nested executions | [`call`](#call) |
+| Versions and aliases | [Deployments](#program-identity) |
+| Schedules and event rules that start executions | [Triggers](#triggers) |
+| Direct service integrations | Actions that the contract declares. This specification names no service. |
+| `ValidateStateMachineDefinition` | [Admission](#admission) |
+| Variables and JSONata | Slots and [Flow expressions](#expressions) |
+| Standard and Express workflows | One [runtime](#execution) |
+
+### Exclusions
+
+| Left out | Reason | Use instead |
+| --- | --- | --- |
+| A `Next` that goes back to an earlier state | Nothing bounds the number of rounds | `loop`, `map`, `reduce` or a retry |
+| The at-least-once rule of Express workflows | A mutation could happen twice without a record | Nothing. The one runtime groups its [writes](#late-writes) and keeps the effect rules. |
+| Unlimited concurrency | It has no budget | `at_once` with a number |
+| Running without a timeout | It has no end | `within` is required everywhere |
+| `Default` and `States.ALL` | A new case would be handled by an old guess | Clauses that name every case |
+| JSONPath, `QueryLanguage` and dynamic paths | A second language, without static types | Flow expressions |
+| Dynamic `Resource` | The called service would not be known before the run | One state for each service, behind a `case` |
+| A computed `Error` in `Fail` | The errors of a graph would not be known | One `fail` for each code |
+| Catching a run's own timeout, or a fault of the engine | The state after the fault is not known | A shorter `within` on the state |
+| More than 1,000,000 items in one `map` | The limit of this edition. AWS accepts more from an object store. | A `map` over objects whose units each `map` over rows |
+| `TestState` and mocked integrations | A tool and not a language feature. Nothing executes without [admission](#strictness). | [Simulation](#simulation) |
+
+## Appendix B: JSONata parity
+
+These tables list every function of [JSONata](https://docs.jsonata.org/overview.html) and every function that Step Functions adds to it.
+
+### JSONata functions
+
+| JSONata | Flow |
+| --- | --- |
+| `$string(x)` | `"\(x)"`, `float_text` or `to_json`. Indented output is excluded, because it has no meaning for a program. |
+| `$length` | `text_len` |
+| `$substring(s,start,length)` | `substring(s,from:a,to:a+n)`. For a start counted from the end, subtract from `text_len(s)`. |
+| `$substringBefore`, `$substringAfter` | `before`, `after`, which say `None` if the text is not there |
+| `$uppercase`, `$lowercase` | `upper`, `lower` |
+| `$trim` | `squeeze(s)\|>trim()` |
+| `$pad` | `pad_right`, and `pad_left` for a negative width |
+| `$contains` | `includes`. For a pattern, `find_all(s,P,count:1)!=[]`. |
+| `$split` | `split_text`, `split_matches`. For a limit, `slice` the result. |
+| `$join` | `join` |
+| `$match` | `find_all`. Capture groups are excluded. |
+| `$replace` | `replace`, `replace_matches`. `$1` in a replacement is excluded with the groups. |
+| `$eval` | **Excluded.** It runs text as code, so nothing could be proved about it. Use `parse_json` for data. |
+| `$parse` | `parse_json` |
+| `$base64encode`, `$base64decode` | `encode64`, `decode64` |
+| `$encodeUrlComponent`, `$encodeUrl` | `uri_component`, `uri_text` |
+| `$decodeUrlComponent`, `$decodeUrl` | `uri_decode`. It decodes every escape, also for `$decodeUrl`. |
+| `$number` | `parse_int`, `parse_float`, `to_float` |
+| `$abs`, `$floor`, `$ceil` | `abs`, `floor`, `ceil` |
+| `$round` | `round`, `round_to`. Both round halves to even, as JSONata does. |
+| `$power` | `pow` for integers. Fractional powers are excluded, because libraries do not agree on their last bits. |
+| `$sqrt` | `sqrt` |
+| `$random` | `observe random`. For a seed, `mix`. |
+| `$formatNumber` | `fixed`, `"\(i)"`, `pad_left`. Picture strings are excluded. |
+| `$formatBase` | `radix` |
+| `$formatInteger`, `$parseInteger` | `"\(i)"` and `parse_int`. Words, Roman numerals and picture strings are excluded, because they depend on a locale. |
+| `$sum`, `$max`, `$min`, `$average` | `sum`, `max_of`, `min_of`, `average` |
+| `$boolean` | Excluded. There is no truthiness. Write the comparison. |
+| `$not` | `!` |
+| `$exists` | `Some(_)` and `None` |
+| `$count` | `len` |
+| `$append` | `[..xs,..ys]` |
+| `$sort` | `sort`, `sort_by`, `sort_desc_by` |
+| `$reverse` | `reverse` |
+| `$shuffle` | The last line of [Transformations](#transformations), with a recorded seed |
+| `$distinct` | `unique`, `distinct_by` |
+| `$zip` | `zip`. For more lists, zip again. |
+| `$keys`, `$lookup` | `[for k,_ in d -> k]`, `get`. For a record, apply `to_dict` first. |
+| `$spread` | `[for k,x in d -> {key:k,value:x}]` |
+| `$merge` | `merge`, or `fold` over a list of dictionaries |
+| `$sift` | `{for k,x in d if p -> (k):x}` |
+| `$each` | `[for k,x in d -> e]` |
+| `$error` | `fail` |
+| `$assert` | [`assert`](#assertions) for a proof, `expect` for a result, or a `case` with a clause that fails |
+| `$type` | A `case` over the kinds |
+| `$now`, `$millis` | `observe time`. Times are whole seconds. |
+| `$fromMillis` | `from_epoch`, `instant_text`, `date_parts`. Picture strings are excluded. Build other formats with a template and `pad_left`. |
+| `$toMillis` | `parse_instant`, `epoch_seconds`, `from_parts` |
+| `$map`, `$filter`, `$reduce` | A comprehension, `fold`. For the index, `for i,x in xs`. |
+| `$single` | `case [for x in xs if p -> x] {[only] -> Some(only);[]\|[_,_,..] -> None}` |
+| `$partition`, `$range`, `$hash`, `$uuid` | `partition`, `range` with an end that is not included, `hash`, `observe uuid` |
+
+### JSONata operators
+
+| JSONata | Flow |
+| --- | --- |
+| `a.b` | `a.b` |
+| `xs.b` over a list | `[for x in xs -> x.b]` |
+| `xs[p]`, `xs[0]`, `xs[-1]` | `[for x in xs if p -> x]`, `get(xs,0)`, `last(xs)` |
+| `xs^(k)`, `xs^(>k)` | `sort_by(xs,x -> k)`, `sort_desc_by(xs,x -> k)` |
+| `xs{k: v}` | `group_by(xs,x -> k)` |
+| `*` | `[for _,x in d -> x]`. On a record, name the fields. |
+| `**`, `%` | Excluded. The type gives the path, and a name binds the parent. |
+| `#$i`, `@$x` | The names that `for` binds |
+| `[1..5]` | `range(from:1,to:6,step:1)` |
+| `&` | `"\(a)\(b)"` |
+| `+ - * / %` | The same. `/` is for floats. Integers use `div_exact`, `div_floor` or `div_ceil`. |
+| `= != < <= > >=` | `== != < <= > >=` |
+| `and`, `or` | `&&`, `\|\|` |
+| `x in xs` | `contains(xs,x)` |
+| `p ? a : b`, `a ?: b`, `a ?? b` | `case p {true -> a;false -> b}`, `or_default` |
+| `$x := e; ...` | `let x=e;...`, or a slot |
+| `~> \| path \| update \|` | `[for x in xs -> {..x,a:e}]` |
+| `~>` | `\|>` |
+| `function($x){...}` | [`fn`](#functions). Function values, partial application and recursion are excluded, because they could hide an unbounded computation. |
+| `/regex/` | A [pattern](#text-patterns) in a text literal |
+| A missing value that disappears, and a list of one that becomes its item | Excluded. They change a result's type without notice. |
+
+## Appendix C: Diagnostic codes
+
+Every code is an error, reported in the phase shown, in whatever order an implementation computes. The last column is the `fix` that a [finding](#diagnostics) gives.
+
+| Code | Phase | Meaning | Fix |
+| --- | ---: | --- | --- |
+| `E_PROFILE` | 0 | The edition or the checker identity is not accepted | `correct` |
+| `E_SIZE` | 0, 1 | A source limit is exceeded | `split` |
+| `E_UTF8` | 0 | The bytes are not valid UTF-8 | `correct` |
+| `E_DEBT` | 0 | A comment marks unfinished work | `remove` |
+| `E_SYNTAX` | 1 | The text does not match the grammar | `correct` |
+| `E_IMPORT` | 1 | A module is not one that the contract supplies, or its name or digest differs | `fit_contract` |
+| `E_DUPLICATE` | 1 | A name, field, constructor or entry appears twice | `correct` |
+| `E_NAME` | 1 | A declared name is too short | `rename` |
+| `E_SPLIT` | 1 | A condition or an assertion makes more than one claim | `split` |
+| `E_TARGET` | 2 | A route or a use of a graph that does not exist | `correct` |
+| `E_CYCLE` | 2 | A cycle of states, graphs, error sets or called workflows, or among types, constants and functions together | `correct` |
+| `E_OWNER` | 2 | A graph has more than one user | `correct` |
+| `E_ORPHAN` | 2 | A state or graph cannot be reached | `remove` |
+| `E_DENSITY` | 2 | A graph or function has too few assertions | `add_assertion` |
+| `E_FORMAT` | 2 | The text is not in canonical form | `format` |
+| `E_UNKNOWN` | 3 | An unknown type, constructor, name, field or function | `correct` |
+| `E_SCOPE` | 3 | A name is read where it is not in scope | `correct` |
+| `E_SHADOW` | 3 | A bound name repeats a live one | `rename` |
+| `E_LABEL` | 3 | An argument lacks its label, or has one where there is none | `correct` |
+| `E_TYPE` | 3 | A value, pattern or type of the wrong kind, or an open type where a closed one is needed | `correct` |
+| `E_BOTTOM` | 3 | A type has no values | `add_bound` |
+| `E_UNBOUNDED` | 3 | A declared type has no written limit | `add_bound` |
+| `E_UNIT` | 3 | A numeric name has no unit | `rename` |
+| `E_UNUSED` | 3 | Something declared, written or bound is never read | `remove` |
+| `E_WIDEN` | 3 | The source asks for more than the host's type allows | `fit_contract` |
+| `E_PATTERN` | 3 | A text pattern is malformed, too large or matches the empty text where it must not | `correct` |
+| `E_DEFAULT` | 3 | A default is missing or ambiguous after meet, or stands where none can act | `correct` |
+| `E_KEYS` | 3 | The keys of a dictionary expression may repeat | `correct` |
+| `E_CASE` | 3 | A `case`, the `Ok` clauses or a pattern that must be irrefutable leaves a value unmatched. `need` is the missing pattern. | `add_clause` |
+| `E_WILDCARD` | 3 | A wildcard stands for constructors, values or ranges that no clause names. `need` is the first of them. | `add_clause` |
+| `E_REDUNDANT` | 3 | Earlier clauses already match everything that this clause or alternative matches | `remove` |
+| `E_SETS` | 3 | A slot is written twice on one path | `correct` |
+| `E_JOIN` | 3 | Paths that meet carry different live slots or incompatible types | `correct` |
+| `E_GRANT` | 4 | No single grant covers the operation, or a grant has no use | `fit_contract` |
+| `E_TRIGGER` | 4 | The trigger is malformed, or the contract does not carry the same one | `fit_contract` |
+| `E_SECRET` | 4 | A program uses a type that is not public | `fit_contract` |
+| `E_HEADER` | 4 | A forbidden HTTP header | `correct` |
+| `E_IDEM` | 4 | A mutation could be repeated without deduplication | `fit_contract` |
+| `E_REPEAT` | 4 | A composite state repeats mutations without permission | `fit_contract` |
+| `E_ERRORS` | 4 | A code that cannot occur there, a hard fault, a code named twice, or a retrier that can never match | `correct` |
+| `E_UNHANDLED` | 4 | An error that the operation can end in has no clause. `need` lists the missing codes. | `add_clause` |
+| `E_FAILS` | 4 | `fails` is not exactly the set of errors that the graph ends with | `correct` |
+| `E_RATCHET` | 4 | An assertion that the contract keeps is missing | `restore` |
+| `E_ASSERT` | 5 | An assertion may be false | `add_guard` |
+| `E_VACUOUS` | 5 | An assertion cannot be false | `add_assertion` |
+| `E_NARROW` | 5 | The program refuses an input that the host allows | `restore` |
+| `E_OVERFLOW` | 5 | A number may not fit | `add_guard` |
+| `E_DIV_ZERO` | 5 | A divisor may be zero | `add_guard` |
+| `E_INDEX` | 5 | An index may be out of range | `add_guard` |
+| `E_RANGE` | 5 | A value may be outside its type or an operand outside its range | `add_guard` |
+| `E_DEAD` | 5 | A clause or a guard can never be taken, or a `requires` contradicts the input type. If [coverage](#coverage) demands the clause, narrow the subject with a claim. | `remove` |
+| `E_LIMIT` | 5 | A value, list or window may exceed its bound | `add_bound` |
+| `E_TIMEOUT` | 5 | A time limit may exceed its ceiling, or `beat` may not be shorter than `within` | `add_bound` |
+| `E_WORK` | 5 | The worst case exceeds the budget | `reduce` |
+| `E_UNPROVED` | 5 | The checker could not decide within its rules and limits | `add_bound` |
+| `E_EVIDENCE` | 6 | The evidence does not match the program, the contract or the check | `ask_host` |
+| `E_INPUT` | 7 | The input is not in its effective type, or a root `requires` excludes it | `fit_contract` |
+| `E_REVOKED` | 7 | A grant is no longer in force | `ask_host` |
+| `E_CAPACITY` | 7 | The runtime cannot reserve what the run needs | `ask_host` |
+| `E_REDRIVE` | 7 | The run may not be redriven | `ask_host` |
+
+## Appendix D: Worked programs
+
+### A refund with approval
+
+A shop asks for a refund. Small refunds go through. Larger ones wait up to a day for a support lead, and silence counts as a no. The payment service is called with retries and deduplication. Afterwards the ledger workflow is started and the customer is told, both at once.
+
+```vl
+vl 2.0 refund within:2d bytes:65536 on:event("shop.refund_requested")
+#cents:int&>=0&<=1000000
+#line:{cents:#cents,sku:string&len<=32}
+#order_id:string&=~"[A-Z0-9]{1,40}"
+#outcome:Declined|Refunded
+#posting:{cents:#total,order:#order_id}
+#refund:{lines:[...#line]&len>=1&len<=100,order:#order_id}
+#total:int&>=0&<=100000000
+Calling:DataLimit|Socket|TaskFailed|Timeout
+// The root graph. Money moves in one state only.
+graph main(#refund) -> #outcome fails:PaymentLost|Unexpected
+  requires len(in.lines)>=1
+  add -> route(due_cents:[for l in in.lines -> l.cents]|>sum()&#total)
+  route: case due_cents
+    ..5000 -> pay(approved:false)
+    5001.. -> approve
+  approve: ask support_lead({cents:due_cents,order:in.order}) needs:approve within:1d
+    never due_cents<=5000
+    expect res.order==in.order
+    Ok({approved:true,..}) -> pay(approved:true)
+    Ok({approved:false,..}) -> end Declined
+    Timeout -> end Declined
+    Unexpected -> raise
+  pay: http POST payments("/refunds",body:{cents:due_cents,order:in.order}) needs:refund within:20s
+    assert approved||due_cents<=5000
+    retry 502..504|Socket|Timeout max:3 wait:2s factor:1.5 cap:10s jitter:full
+    rate 429 max:3 wait:5s
+    expect res.cents==due_cents
+    Ok -> tell
+    300..599|Calling|Unexpected -> lost(code:err.code)
+  tell: parallel
+    ledger: post({cents:due_cents,order:in.order})
+    mail: notify(in.order)
+    Ok -> end Refunded
+    // The money has moved. A failed mail does not change that.
+    Calling|ChildRefused -> end Refunded
+  lost: task req page({code:,order:in.order}) needs:page within:10s
+    Ok -> fail PaymentLost "The refund was not confirmed."
+    Calling -> fail PaymentLost "The refund was not confirmed, and nobody was told."
+graph post(#posting) -> unit fails:ChildRefused|DataLimit|Socket|Timeout
+  requires in.cents<=100000000
+  begin: call start ledger(in) needs:run within:10s
+    never in.cents<0
+    Ok -> end unit
+    ChildRefused|DataLimit|Socket|Timeout -> raise
+graph notify(#order_id) -> unit fails:Calling
+  requires bytes_len(in)>=1
+  send: task req send_mail({order:in}) needs:mail within:10s
+    never bytes_len(in)>40
+    Ok -> end unit
+    Calling -> raise
+```
+
+What the checker proves and why it holds:
+
+| Obligation | Reason |
+| --- | --- |
+| The sum in `add` does not overflow and is a `#total` | At most 100 lines of at most 1,000,000 cents |
+| `route` covers every amount, and both clauses can be taken | The ranges meet at 5,000, and the sum may be 0 and may be 100,000,000 |
+| A person is asked only above 5,000 | The clause `5001..`, which the `never` in `approve` repeats |
+| Money moves only if it is approved or small | The `assert` in `pay`, which holds on each of the two ways in |
+| The amount refunded is the amount asked for | Not provable. It is tested by the `expect` in `pay`, and a difference goes to `lost`. |
+| `pay` receives `approved` on every path, and `tell` need not | The slot is live in `pay` and nowhere after it |
+| `pay` may be retried | The contract guarantees deduplication for `payments` |
+| `send` is not retried | The mail service does not deduplicate. A retrier here would be `E_IDEM`. |
+| Every error goes somewhere | Each state names each of its codes, and the three graphs list what they let out |
+| Every path ends | No cycles, and every wait has a deadline |
+
+If the machine stops after the payment was sent and before its answer was recorded, the runtime asks the adapter about the operation's key. It does not send the payment again without an answer.
+
+### A nightly import
+
+Each night a schedule starts a run over a CSV export. Rows are checked in batches of 50, each batch in a run of its own. Up to one percent of the rows may be lost to failed batches. The totals for each region are then posted to a ledger one after another, because each posting needs the balance that the one before it returned.
+
+```vl
+vl 2.0 nightly within:4h bytes:67108864 on:cron("30 2 * * *")
+#amount:int&>=-1000000&<=1000000
+#balance:int&>=-1000000000000000&<=1000000000000000
+#entry:{region:#region,sum_cents:#grand}
+#grand:int&>=-5000000000000&<=5000000000000
+#job:{day:string&=~"\\d{4}-\\d{2}-\\d{2}"}
+#part:int&>=-50000000&<=50000000
+#parts:[...#sums]&len<=100000
+#posting:{balance_cents:#balance,entry:#entry}
+#region:"apac"|"emea"|"us"
+#report:{balance_cents:#balance,lost_count:int&>=0&<=100000}
+#row:{amount_cents@"amount":#amount,region:#region}
+#rows:[...#row]&len>=1&len<=50
+#sums:{apac_cents:#part,emea_cents:#part,us_cents:#part}
+Posting:DataLimit|Socket|TaskFailed|Timeout|Unexpected
+regions:["apac","emea","us"]
+fn grand_cents(parts:#parts,region:#region) -> #grand
+  ensures out<=5000000000000
+  end [for p in parts -> part_cents(p,region:)]|>sum()
+fn part_cents(sums:#sums,region:#region) -> #part
+  ensures out>=-50000000
+  end case region {"apac" -> sums.apac_cents;"emea" -> sums.emea_cents;"us" -> sums.us_cents}
+fn sum_of(rows:#rows,region:#region) -> #part
+  ensures out<=50000000
+  end [for r in rows if r.region==region -> r.amount_cents]|>sum()
+fn tally_of(rows:#rows) -> #sums
+  ensures out.apac_cents<=50000000
+  end let [a,b,c]=[for g in regions -> sum_of(rows,region:g)];{apac_cents:a,emea_cents:b,us_cents:c}
+graph main(#job) -> #report fails:BadExport|Posting|ReadFailed
+  requires bytes_len(in.day)==10
+  ensures out.lost_count<=100000
+  import_rows: map runs max:100000 at_once:500 lost_percent:1
+    read exports({key:"exports/\(in.day).csv"}) needs:read within:1m
+    rows object csv(#row,header:first,delimiter:comma)
+    batch 50 bytes:65536
+    each tally(batch)
+    Ok -> total(lost_count:errors(res)|>len(),parts:oks(res))
+    DataLimit|ReadFailed -> raise
+    TooManyLost -> fail BadExport "More than one percent of the rows failed."
+  total -> post(entries:[for g in regions -> {region:g,sum_cents:grand_cents(parts,region:g)}])
+    never len(parts)>100000
+  post: reduce 0 max:3
+    assert len(entries)==3
+    from entries
+    each book({balance_cents:carry,entry:item})
+    Ok -> end {balance_cents:res,lost_count:}
+    Posting -> raise
+graph tally(#rows) -> #sums
+  requires len(in)<=50
+  ensures out.us_cents<=50000000
+  add -> end tally_of(in)
+    never len(in)>50
+graph book(#posting) -> #balance fails:Posting
+  requires in.entry.sum_cents<=5000000000000
+  ensures out>=-1000000000000000
+  write_entry: task req post_entry(in) needs:post within:30s
+    never in.balance_cents<-1000000000000000
+    retry Socket|Timeout max:5 wait:1s factor:2 cap:30s jitter:full
+    expect res.balance_cents==in.balance_cents+in.entry.sum_cents
+    Ok -> end res.balance_cents
+    Posting -> raise
+```
+
+| Obligation | Reason |
+| --- | --- |
+| The object key is in the reader's path type | `in.day` matches `\d{4}-\d{2}-\d{2}`, so the key cannot contain `..` or an extra `/` |
+| A regional sum in `tally` is a `#part` | At most 50 rows of at most 1,000,000 either way |
+| `tally` cannot fail, so it has no `fails` | It only computes |
+| The sum in `grand_cents` is a `#grand` | At most 100,000 units of at most 50,000,000, which is 5 × 10¹² |
+| The collected results fit the header's `bytes` | At most 100,000 results of at most 330 logical bytes, a `#problem` being the largest |
+| `entries` has three items | The comprehension has one `for` and no `if`, and `regions` has three items |
+| The `case` in `part_cents` is complete | `#region` has three literals and there are three clauses |
+| The ledger added what it was sent | Not provable. The `expect` in `write_entry` compares the new balance with the old one. |
+| The import is bounded | At most 100,000 units, 500 at once, whatever the export holds |
+
+An invalid row fails the read with `ReadFailed`, because it means the export is not what was agreed. A batch whose run fails adds its rows to the count that `lost_percent` is tested on. `lost_count` in the report is the number of such batches. A fourth region in the host's `#region` would stop the build at `part_cents`, with the missing pattern in the finding.
+
+## Appendix E: Complete grammar
+
+Every production of this specification, in one place. `SourceFile` is the start symbol for a file after [comment lines](#comments) are removed, and `pattern` for the content of a [text pattern](#text-patterns).
+
+```ebnf
+unicode_char = /* any Unicode scalar value except U+0000…U+001F and U+007F */ .
+lower        = "a" … "z" .
+upper        = "A" … "Z" .
+digit        = "0" … "9" .
+nonzero      = "1" … "9" .
+nl           = "\n" .
+i1           = "\n  " .
+i2           = "\n    " .
+
+name           = lower { lower | digit | "_" } .
+constructor    = upper { upper | lower | digit } .
+type_name      = "#" name [ "." name ] .
+unsigned       = "0" | nonzero { digit } .
+positive       = nonzero { digit } .
+decimal        = unsigned "." digit { digit } .
+duration       = positive ( "s" | "m" | "h" | "d" ) .
+factor         = positive [ "." digit [ digit ] ] .
+status         = ( "3" | "4" | "5" ) digit digit .
+digest         = /* exactly 64 characters, each a digit or one of a … f */ .
+text           = `"` { text_char | escape } `"` .
+text_char      = /* any unicode_char except U+0022 and U+005C */ .
+escape         = `\` ( `\` | `"` | "n" | "r" | "t" ) .
+template       = `"` { text_char | escape | hole } `"` .
+hole           = `\(` /* an Expr that contains no quotation mark */ `)` .
+
+Signed        = "0" | [ "-" ] positive .
+SignedDecimal = [ "-" ] decimal .
+
+SourceFile  = Program | Module .
+Program     = "vl" "2.0" name "within" ":" duration "bytes" ":" positive "on" ":" Trigger
+              { nl Import } { nl Declaration } nl Graph { nl Graph } nl .
+Declaration = TypeDecl | ErrorDecl | ConstDecl | Function .
+Graph       = "graph" name "(" GraphType ")" "->" GraphType [ "fails" ":" Codes ]
+              { i1 Requires } { i1 Ensures } i1 State { i1 State } .
+GraphType   = TypeRef | Kind | SizedInt .
+State       = name ( "->" Route { i2 Check } | ":" Operation ) .
+Operation   = Case | Wait | Task | Http | Parallel | Map | Reduce | Loop | Call | Ask | Event
+            | Observe .
+
+Route = name [ "(" Field { "," Field } ")" ] | "end" Expr | "fail" constructor Expr | "raise" .
+Field = name ":" [ Expr ] .
+
+Function = "fn" name "(" Param { "," Param } ")" "->" GraphType
+           { i1 Requires } { i1 Ensures } i1 "end" Expr .
+Param    = name ":" GraphType .
+
+Module = "vl" "2.0" "module" name { nl Import } nl Declaration { nl Declaration } nl .
+Import = "import" name "sha256" ":" digest .
+
+Requires = "requires" Expr .
+Ensures  = "ensures" Expr .
+Check    = ( "assert" | "never" ) Expr .
+Expect   = "expect" Expr .
+
+Trigger = "manual" | "webhook" | "cron" "(" text ")" | "event" "(" text ")" .
+
+TypeDecl    = type_name [ "(" type_name { "," type_name } ")" ] ":" Type .
+TypeRef     = type_name [ "(" Type { "," Type } ")" ] .
+Type        = Alternative { "|" Alternative } .
+Alternative = [ "*" ] Meet .
+Meet        = TypeTerm { "&" TypeTerm } .
+TypeTerm    = "_|_" | "_" | Kind | SizedInt | LiteralType | Bound | LengthBound | TextPattern
+            | RecordType | ListType | DictType | TupleType | Variant | TypeRef
+            | "(" Type ")" .
+Kind        = "bool" | "int" | "float" | "string" | "bytes" | "instant" | "null" | "unit" .
+SizedInt    = "int8" | "int16" | "int32" | "int64" | "uint8" | "uint16" | "uint32" | "rune" .
+LiteralType = SignedDecimal | Signed | text | "true" | "false" .
+Bound       = RelOp ( SignedDecimal | Signed | text | ConstRef ) .
+LengthBound = "len" RelOp ( unsigned | ConstRef ) .
+ConstRef    = name [ "." name ] .
+TextPattern = ( "=~" | "!~" ) text .
+RecordType  = "{" [ "..." | Member { "," Member } [ "," "..." ] ] "}" .
+Member      = TypeRef "..." | FieldType .
+FieldType   = name [ "?" | "!" ] [ "@" text ] ":" Type .
+ListType    = "[" "..." Type "]" .
+DictType    = "{" "[" Type "]" ":" Type "}" .
+TupleType   = "#(" Type { "," Type } ")" .
+Variant     = constructor [ "@" text ] [ "(" ( Type | FieldType { "," FieldType } ) ")" ] .
+RelOp       = "==" | "!=" | "<=" | ">=" | "<" | ">" .
+
+pattern     = branch { "|" branch } .
+branch      = { piece } .
+piece       = unit_match [ "*" | "+" | "?" | "{" unsigned [ "," [ unsigned ] ] "}" ] .
+unit_match  = "." | class | "(" pattern ")" | pattern_esc | pattern_char .
+class       = "[" [ "^" ] class_item { class_item } "]" .
+class_item  = class_char [ "-" class_char ] | pattern_esc .
+pattern_esc = `\` ( "d" | "w" | "s" | `\` | "." | "*" | "+" | "?" | "(" | ")" | "[" | "]"
+            | "{" | "}" | "|" | "^" | "-" ) .
+pattern_char = /* any unicode_char except . * + ? ( ) [ ] { } | \ */ .
+class_char   = /* any unicode_char except ] \ ^ - */ .
+
+ConstDecl = name ":" Expr .
+
+Expr        = Let | PipeExpr { "&" ClaimType } .
+Let         = "let" Pattern "=" Expr ";" Expr .
+ClaimType   = TypeRef | Kind | "(" Type ")" .
+PipeExpr    = OrExpr { "|>" Invocation } .
+OrExpr      = AndExpr { "||" AndExpr } .
+AndExpr     = CompareExpr { "&&" CompareExpr } .
+CompareExpr = SumExpr [ RelOp SumExpr ] .
+SumExpr     = ProductExpr { ( "+" | "-" ) ProductExpr } .
+ProductExpr = UnaryExpr { ( "*" | "/" | "%" ) UnaryExpr } .
+UnaryExpr   = ( "!" | "-" ) UnaryExpr | PostfixExpr .
+PostfixExpr = Primary { "." name | "[" Expr "]" } .
+Primary     = decimal | unsigned | text | template | "true" | "false" | "null" | "unit" | name
+            | Invocation | Construct | RecordExpr | DictExpr | ListExpr | TupleExpr | CaseExpr
+            | "(" Expr ")" .
+Invocation  = name [ "." name ] "(" [ Argument { "," Argument } ] ")" .
+Argument    = name ":" [ Expr ] | Lambda | TypeRef | Expr .
+Lambda      = ( name | "(" name "," name ")" ) "->" Expr .
+Construct   = constructor [ "(" ( Expr | Field { "," Field } ) ")" ] .
+RecordExpr  = "{" [ RecordItem { "," RecordItem } ] "}" .
+RecordItem  = ".." Expr | Field .
+DictExpr    = "{" ( Entry { "," Entry } | Comprehension "->" Entry ) "}" .
+Entry       = "(" Expr ")" ":" Expr .
+ListExpr    = "[" [ ListItem { "," ListItem } | Comprehension "->" Expr ] "]" .
+ListItem    = [ ".." ] Expr .
+TupleExpr   = "#(" Expr { "," Expr } ")" .
+
+Comprehension = ForClause { ForClause | IfClause | LetClause } .
+ForClause     = "for" [ ( name | "_" ) "," ] Pattern "in" Expr .
+IfClause      = "if" Expr .
+LetClause     = "let" Pattern "=" Expr .
+
+CaseExpr = "case" Expr { "," Expr } "{" Arm { ";" Arm } "}" .
+Arm      = Pattern { "," Pattern } [ "if" Expr ] "->" Expr .
+
+Pattern      = PatternAs { "|" PatternAs } .
+PatternAs    = PatternTerm [ "as" name ] .
+PatternTerm  = "_" | name [ "&" Kind ] | LiteralPat | RangePat | template | constructor
+             | constructor "(" ( Pattern | FieldPats ) ")" | "{" [ FieldPats ] "}"
+             | "#(" Pattern { "," Pattern } ")" | ListPat | "(" Pattern ")" .
+LiteralPat   = Signed | text | "true" | "false" | "null" | "unit" .
+RangePat     = Signed ".." [ Signed ] | ".." Signed .
+FieldPats    = FieldPat { "," FieldPat } [ "," ".." ] .
+FieldPat     = name ":" [ Pattern ] .
+ListPat      = "[" [ Pattern { "," Pattern } [ "," ".." [ name ] ] ] "]" .
+
+Args     = "(" [ Expr ] ")" .
+Needs    = "needs" ":" name { "," name } .
+Within   = "within" ":" Duration .
+Duration = duration | "(" Expr ")" .
+Quantity = positive | "(" Expr ")" .
+
+Codes     = Code { "|" Code } .
+Code      = constructor | status [ ".." status ] | name "." constructor .
+ErrorDecl = constructor ":" Codes .
+
+Retry = "retry" Codes "max" ":" positive "wait" ":" duration "factor" ":" factor
+        "cap" ":" duration "jitter" ":" ( "none" | "full" ) .
+Rate  = "rate" Codes "max" ":" positive "wait" ":" duration .
+
+Outcomes = i2 Success { i2 Success } { i2 Failure } .
+Success  = "Ok" [ "(" Pattern ")" ] [ "if" Expr ] "->" Route .
+Failure  = Codes "->" Route .
+
+Case   = "case" Expr { "," Expr } { i2 Check } i2 Clause { i2 Clause } .
+Clause = Pattern { "," Pattern } [ "if" Expr ] "->" Route .
+
+Wait = "wait" ( "for" ":" Duration | "until" ":" Expr ) "->" Route { i2 Check } .
+
+Task = "task" ( "req" | "sync" | "token" | "worker" ) name Args [ Needs ] Within
+       [ "beat" ":" Duration ] { i2 Check } { i2 Retry } [ i2 Rate ] { i2 Expect } Outcomes .
+
+Http   = "http" Method name "(" Expr [ "," "body" ":" Expr ] [ "," "headers" ":" Expr ]
+         [ "," "query" ":" Expr ] ")" [ Needs ] Within
+         { i2 Check } { i2 Retry } [ i2 Rate ] { i2 Expect } Outcomes .
+Method = "GET" | "HEAD" | "OPTIONS" | "PUT" | "POST" | "PATCH" | "DELETE" .
+
+Parallel = "parallel" { i2 Check } i2 Branch i2 Branch { i2 Branch } { i2 Retry } Outcomes .
+Branch   = name ":" name Args .
+
+Map    = "map" ( "lanes" | "runs" ) "max" ":" positive "at_once" ":" Quantity
+         [ "lost" ":" Quantity ] [ "lost_percent" ":" Quantity ] { i2 Check }
+         Source [ i2 Batch ] i2 Each [ i2 Write ] { i2 Retry } Outcomes .
+Source = i2 "from" Expr | i2 "read" name Args [ Needs ] Within [ i2 Rows ] .
+Rows   = "rows" ( "object" | "listing" | "athena" | "inventory" ) Format .
+Format = "json" "(" TypeRef "," "at" ":" text ")" | "jsonl" "(" TypeRef ")"
+       | "parquet" "(" TypeRef ")"
+       | "csv" "(" TypeRef "," "header" ":" ( "first" | "[" text { "," text } "]" ) ","
+         "delimiter" ":" ( "comma" | "pipe" | "semicolon" | "space" | "tab" ) ")" .
+Batch  = "batch" Quantity "bytes" ":" Quantity .
+Each   = "each" name "(" Expr ")" .
+Write  = "write" name Args [ Needs ] Within [ ( "json" | "jsonl" ) ":"
+         ( "full" | "compact" | "flat" ) ] .
+
+Reduce = "reduce" Expr "max" ":" positive { i2 Check } Source i2 Each { i2 Retry } Outcomes .
+
+Loop = "loop" name "(" Expr ")" "until" ":" Expr "max" ":" positive { i2 Check } { i2 Retry }
+       Outcomes .
+
+Call = "call" ( "sync" | "start" ) name Args [ Needs ] Within
+       { i2 Check } { i2 Retry } [ i2 Rate ] { i2 Expect } Outcomes .
+
+Ask = "ask" name "(" Expr ")" [ Needs ] Within { i2 Check } { i2 Expect } Outcomes .
+
+Event = "event" name Args [ Needs ] Within { i2 Check } { i2 Expect } Outcomes .
+
+Observe = "observe" ( "time" | "uuid" | "random" ) { i2 Check } Outcomes .
+```
+
+## Appendix F: Canonical encoding
+
+`W` is the canonical encoding of a value. It defines [cost](#cost), [operation keys](#operation-identity) and [`mix`](#numbers). Each value has one encoding. It begins with a one-byte tag. Numbers are big-endian. Lengths and counts are unsigned 32-bit integers.
+
+| Tag, in hexadecimal | Value | Following bytes |
+| --- | --- | --- |
+| `00`, `01`, `02`, `03` | `null`, `false`, `true`, `unit` | None |
+| `04` | `int` | Eight bytes, two's complement |
+| `05` | `float` | Eight bytes, binary64 |
+| `06` | `instant` | Eight bytes, seconds since 1970-01-01T00:00:00Z |
+| `07` | `string` | Byte length, then UTF-8 |
+| `08` | `bytes` | Byte length, then the bytes |
+| `09` | `list` | Count, then each item |
+| `0a` | tuple | Count, then each member |
+| `0b` | record | Count, then each field name as a `string` and its value, in ASCII order of names |
+| `0c` | A constructor with a payload | The constructor's name as a `string`, then the payload |
+| `0d` | A constructor without one | The constructor's name as a `string` |
+| `11` | An administrative number, never part of a program's data | Eight bytes, unsigned |
+| `12` | `dict` | Count, then each key and its value, in order of keys |
+
+For example, `[1]` is `09 00 00 00 01 04 00 00 00 00 00 00 00 01`, which is 14 bytes. A decoder accepts exactly this form and refuses trailing bytes, other orders and duplicate keys.
+
+## Appendix G: CUE parity
+
+The [CUE specification](https://github.com/cue-lang/cue/blob/master/doc/ref/spec.md) is the model for Flow's types. This table goes through it. **Excluded** marks what Flow leaves out, with the reason.
+
+| CUE | Flow | Notes |
+| --- | --- | --- |
+| Top `_`, bottom `_\|_` | The same | `_` cannot be the type of a value. Bottom in a program is an error before the run. |
+| Values are types | The same | |
+| Subsumption `⊑` | The same | [Decided](#deciding-inclusion) exactly |
+| Unification `&`, disjunction `\|` | The same, in types | Commutative, associative and idempotent |
+| A value unified with a type | [`e&#T`](#claims) | CUE gives bottom if it does not fit. Flow proves that it does. |
+| Defaults `*` | The same pairs and rewrite rules | They act on incoming data only. [Defaults](#defaults) |
+| `null`, `bool`, `int`, `float`, `string`, `bytes` | The same names | `int` is 64 bits and `float` is binary64. CUE keeps arbitrary precision, whose cost has no bound. |
+| `number` | Excluded | Write `int\|float`. Arithmetic needs one kind. |
+| `int8` … `uint32`, `rune` | The same | `int64` is the whole of `int`. Wider and unsigned 64-bit types do not fit it. |
+| Bounds `>=0&<=10`, `!="x"` | The same | |
+| `=~"re"`, `!~"re"` | The same | They match the whole text. CUE matches anywhere in it. |
+| `len(x)`, `strings.MaxRunes`, `list.MaxItems` | `len<=10` | One spelling for every length. Text counts bytes. |
+| Structs `{a:T}` | Records | |
+| A field with a concrete value, `limit: 10` | A [constant](#constants), `limit_count:10` | Its type is inferred, and it may stand in a bound |
+| Definitions `#Name` | `#name` | Names are in lower case. Capitals are constructors. |
+| Closed structs, `close` | Every record is closed | CUE closes definitions. In Flow every type is treated as one. |
+| Open structs, `...` | `{a:T,...}` | A constraint and never the type of a value |
+| `...T` for the remaining fields | Excluded | CUE's own document marks it as not implemented. Use a dictionary. |
+| Optional field `a?:T` | The same | Read as `option(T)` |
+| Required field `a!:T` | The same spelling | In CUE a plain field in another operand satisfies it. In Flow only data does, because a Flow type is never the data itself. |
+| Pattern constraint `{[P]:T}` | A dictionary, or a constraint met with a record | One pattern for each type. With several, the type of an entry would depend on its key. |
+| Embedding, `#Base...` | `{#base...,b:T}` | Of a record, in a type. In a value, `{..base,b:e}`. An embedding without `...` is excluded, because a closed one allows no more fields. |
+| Lists `[...T]` | The same | The length needs a bound |
+| `[A,B]` | A tuple, `#(A,B)` | A tuple and a list are different kinds |
+| `[A,...T]` | Excluded as a type | Put a tuple and a list in a record. As a pattern, `[a,..rest]`. |
+| References to fields | A sibling or a constant in a bound | A reference that computes, such as `a: b+1`, belongs in an expression, which can be proved total |
+| The same field given twice | `E_DUPLICATE` in one file | The host's and the source's declaration of one name do unify |
+| Comprehensions `for`, `if`, `let` | [Comprehensions](#comprehensions), for lists and dictionaries | Bounded by their sources. Excluded in types, which must expand to a fixed tree, and for records, whose fields are fixed. The `else` clause is a `case` in the body. |
+| Two identifiers in `for` | The same | The index of a list or the key of a dictionary |
+| Dynamic fields `(k): v` | The same, in a dictionary | Excluded for records, because the set of fields would depend on data. Keys must be [distinct by construction](#comprehensions), where CUE unifies the values of a repeated one. |
+| Interpolation `"\(x)"` | [The same](#interpolation) | Floats and bytes must say how they are spelled. Multiline and raw texts are excluded as second spellings. |
+| `let` clauses | `let x=e;…` | |
+| Aliases `~(X)`, `self` | Excluded | A declared name does the same |
+| Hidden fields `_a`, `_#A` | Excluded | Nothing is hidden from the reader |
+| `and`, `or` | `all`, `any`, or `&` and `\|` in a type | |
+| `matchN`, `matchIf`, function validators | Excluded | Conditions between fields are [assertions](#assertions) or a custom type |
+| `div`, `mod`, `quo`, `rem` and the packages of functions | [Built-in functions](#built-in-functions) | The catalog is closed, and `div_floor` and the others name the rounding |
+| `error(...)` with a message | `fail` in a state | An expression cannot fail |
+| Attributes `@go(...)` | `@"wire"` only | An annotation that a tool may read and the language ignores can hide meaning |
+| Reference and structural cycles | `E_CYCLE` | CUE allows some. Every Flow type is finite. |
+| Packages and imports | [Modules](#modules) | A module is one file, so that an import is one digest. Everything in it can be used. |
+| Module versions and minimal version selection | Excluded | A digest names one content. A version that a tool selects would let the program change without its bytes changing. |
+| Registries | Excluded | The host supplies the bytes. The compiler has no network. |
+| `cue fmt`, `cue vet`, `cue export` | `flow fmt`, `flow check`, `flow show` | |
+| Number forms `1_000`, `10Ki`, `0x1F` | Excluded | Each number has one spelling |
+| Incomplete values | Excluded | Every expression has a value |
+| Optional commas and free layout | Excluded | There is [one form](#canonical-form) |
+
+## Appendix H: Tiger Style
+
+[Tiger Style](https://github.com/tigerbeetle/tigerbeetle/blob/main/docs/TIGER_STYLE.md) is how TigerBeetle is written. This table goes through it. A **rule** stops compilation. An **engine** entry binds whoever builds the runtime. **No** marks what has no meaning for a workflow or cannot be decided by a compiler, with the reason.
+
+### Safety
+
+| Principle | Kind | In Flow |
+| --- | --- | --- |
+| Simple, explicit control flow | Rule | A graph is acyclic and every edge points down the page. `E_CYCLE`, `E_FORMAT`. |
+| No recursion | Rule | Graphs form a tree, types are finite, functions unfold and calls between flows have no cycle. `E_OWNER`, `E_CYCLE`. |
+| Few abstractions | Rule | The states and built-ins are a closed list. A function is an abbreviation and not a value. `E_SYNTAX`, `E_UNKNOWN`. |
+| A limit on everything | Rule and engine | Written bounds on types, collections, loops, retries, time and budget. `E_UNBOUNDED`, `E_LIMIT`, `E_WORK`, `E_TIMEOUT`. Bounded queues in the engine. |
+| A loop that cannot end is asserted | No | No loop without an end can be written |
+| Explicitly sized types | Rule | `int` is 64 bits everywhere, with sized names for less |
+| Assert arguments, results and invariants | Rule | `requires`, `ensures`, `assert`. `E_ASSERT`. |
+| At least two assertions for each function | Rule | The function is a graph. `E_DENSITY`. |
+| Pair assertions | Rule and engine | A caller and a graph both hold to `requires`. A bound in a type is tested again by an assertion. Every assertion is proved and then tested. The engine checks data before writing and after reading. |
+| A true assertion as documentation | Rule | Allowed if it could be false for some value of its kinds. `E_VACUOUS`. |
+| Split compound assertions | Rule | `E_SPLIT` |
+| Assert an implication | Rule | `!a\|\|b` |
+| Assert relations of constants | Rule | An assertion may read constants, and it is proved before anything runs |
+| Assert the positive and the negative space | Rule | A `never` in every graph. `E_DENSITY`. |
+| Test exhaustively, valid and invalid | Engine | [Simulation](#simulation). For the program itself a proof covers every input. |
+| Crash on a broken assertion | Engine | The hard fault `AssertFailed` |
+| All memory reserved at the start | Engine | [Engine requirements](#engine-requirements) 3 and 4. The sizes come from the proof. |
+| Smallest scope, fewest variables | Rule | A graph sees its input only, a slot is written once and dropped where it is no longer live, and nothing is unused. `E_SCOPE`, `E_SETS`, `E_UNUSED`. |
+| 70 lines for a function | Rule | 70 lines for a graph. `E_SIZE`. |
+| Control flow in the parent, pure leaves | Rule | States choose and expressions compute. An expression cannot have an effect. |
+| Every warning, at the strictest setting | Rule | There are only errors |
+| Do not act directly on outside events | Engine | Engine requirement 8 |
+| Split compound conditions | Rule | `E_SPLIT`. A `case` takes several subjects instead, and every combination is covered. |
+| Every `if` considers its `else` | Rule | There is no `if`. Every `case` is exhaustive without an `else`. `E_CASE`, `E_WILDCARD`, `E_DEAD`. |
+| State invariants positively | Rule | `!` on a comparison is not canonical. `E_FORMAT`. |
+| Handle every error | Rule | Every code by name. `E_UNHANDLED`. |
+| Always say why | No | A compiler cannot tell a reason from filler, and required filler hides real reasons. Comments are there for it, and a person reads them. |
+| Pass options explicitly | Rule | Nothing is assumed for what is not written, and what must exist is required. `E_SYNTAX`, `E_GRANT`. |
+| No technical debt | Rule | `E_DEBT`, `E_UNUSED`, `E_REDUNDANT`, `E_DEAD`. No warnings to postpone. |
+
+### Performance
+
+| Principle | Kind | In Flow |
+| --- | --- | --- |
+| Sketch the cost of network, disk, memory and CPU first | Rule | The checker computes the worst case of sends, history, memory and work, and the contract limits each. `E_WORK`. |
+| Slowest resource first | Engine | The order in which to optimize. It is advice and nothing can test it. |
+| Control plane and data plane apart | Engine | Engine requirements 1, 2 and 8 |
+| Batch | Engine | Engine requirement 8. `batch` in a `map`. |
+| Predictable work for the CPU | Engine | Engine requirements 1, 6 and 7 |
+| Do not depend on the compiler's optimizer, extract hot loops | No | These concern the engine's own source code |
+
+### Developer experience
+
+| Principle | Kind | In Flow |
+| --- | --- | --- |
+| The right nouns and verbs | No | Taste cannot be decided. A reviewer judges names. |
+| `snake_case` | Rule | The only spelling a name can have. `E_SYNTAX`. |
+| No abbreviations | Rule, in part | No one-letter names. `E_NAME`. A compiler does not know which words are short forms. |
+| Units and qualifiers last | Rule | `E_UNIT` |
+| Related names of equal length, prefixes for helpers, callbacks last | No | There are no helpers or callbacks, and alignment does not change a canonical line |
+| Important things first | Rule | The root graph first, the start state first. `E_FORMAT`. |
+| One meaning for a name | Rule | `E_SHADOW`, `E_DUPLICATE` |
+| Named arguments | Rule | Every argument whose place does not explain it has a mandatory label. `E_LABEL`. |
+| Descriptive commit messages | No | History of the repository and not of the program |
+| Comments are sentences | Rule | `E_FORMAT` |
+| No duplicates or aliases of a variable | Rule, in part | A slot is written once and cannot go out of date |
+| Pass large values by reference, build in place | Engine | The engine's own source code |
+| Check close to use | Rule | The facts of a guard hold only on its own edge, and grants are checked again at dispatch |
+| Simple result types | Rule, in part | No `null` in place of an absent value. `#option` and `#result` must be taken apart. |
+| Run to completion, so that preconditions still hold | Rule and engine | Slots never change, so what held on entry holds after any suspension |
+| Buffer bleeds | Engine | Engine requirement 11. In the language, every encoding has [one form](#appendix-f-canonical-encoding). |
+| Index, count and size are different | Rule | `E_UNIT`, `E_INDEX` |
+| Show how a division rounds | Rule | `/` does not apply to integers. `E_TYPE`. |
+| Use the formatter | Rule | `E_FORMAT` |
+| Four spaces of indentation | No | Flow has two levels, of two and four spaces |
+| 100 columns | Rule | `E_SIZE`, for every line but one that holds a constant, a pattern or a digest |
+| Braces on `if` | No | There is no block syntax to forget |
+| No dependencies | Rule | No plug-ins or host functions. An import is bytes that the host has accepted by digest. `E_IMPORT`. |
+| One small toolbox | Rule | One command, `flow` |
+
+## Appendix I: Ideas from Rattle, Blood and Lean
+
+Flow takes the following from three languages that make a compiler the judge of code it did not write. The descriptions are of their public documents as read on 2027-01-01.
+
+| Source | There | In Flow |
+| --- | --- | --- |
+| [Rattle](https://github.com/anthropics/rattle) | Functions carry `requires` and `ensures`, and a build fails while a proof is missing | [`requires` and `ensures`](#assertions) on every graph |
+| Rattle | Its [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md) asks people to review the contracts, and its instructions for agents forbid weakening one to get a pass | The host owns the contract, and `E_NARROW` and `E_RATCHET` refuse the weakening. See [Conditions on the program](#conditions-on-the-program). |
+| Rattle | Proof generation is not trusted, because a checker checks its output. The front end that produces the goals is trusted, and the document says so. | The [kernel](#certificates), and the same admission about the goal generator |
+| Rattle | Programs can be built without proofs, with no guarantee | No such build |
+| Rattle | A contract can say less than it seems to | `E_VACUOUS` catches one form of it. Review remains for the rest. |
+| [Blood](https://github.com/anomalyco/blood) | A function lists the services it `needs` and the errors it `fails` with, and an error that is not named does not compile | `needs` on operations and `fails` on graphs, both exact. Every error has a clause, or `E_UNHANDLED`. |
+| Blood | Its compiler's own verifier has no `assume` operation and no flag to go without proof | The same rule, in [Strictness](#strictness) |
+| Blood | Types restricted by `where` | Bounds in [types](#types), which are proved and not tested on assignment |
+| Blood | A checker prints findings as JSON for tools | [Diagnostics](#diagnostics), in one format only |
+| Blood | Tests run under a seed that replays a failure | [Simulation](#simulation) |
+| [Lean](https://lean-lang.org/doc/reference/latest/ValidatingProofs/) | A small kernel checks terms that large tactics produce | The kernel checks certificates that Z3 leads to |
+| Lean | `sorry` stands for a missing proof, and a command lists the axioms a theorem rests on | Nothing stands for a missing proof, and an author cannot state an axiom |
+| Lean | For a proof that may mean to deceive, the statement is written separately in a trusted place and compared | The contract is that statement. A program is always treated as if it might deceive. |
+
+Flow's proofs are smaller than those of Rattle or Lean. It has no proof language, and the author writes no proofs. It proves what its [conditions](#verification-conditions) list, in linear arithmetic and regular languages. That the method itself is sound is [proved on paper](flowlang-formal.md#soundness-of-admission) and not in Lean, and [what a mechanization needs](flowlang-formal.md#mechanization) is written down. In return the answer is always found or refused without help.
+
+## Appendix J: Moving to Flow
+
+### From the spelled-out form
+
+The older spelled-out form writes what the compiler can derive, and a word for what is absent. These two programs do the same work, first in edition 1.5 and then in this one. Both choose between a small and a large amount, have a support lead answer for the large one through a callback, call the payment service with retries and a rate limit, and page someone if it does not confirm.
+
+```text
+wf v=1 name=refund to=172800s max_bytes=65536 root=main
+graph main input=refund result=outcome start=route
+node route kind=choice uses=[in.cents] sets=[]
+  when cond=(in.cents<=5000) set=[] next=small
+  else set=[] next=approve
+node small kind=pass uses=[] sets=[approved]
+  pass set=[approved=true] next=gate
+node approve kind=task uses=[in] sets=[approved]
+  invoke mode=token act=support_lead caps=[approve] to=86400s hb=none idem=none token=ctx.task.token args=in
+  retry none
+  ok set=[approved=res.approved] next=gate
+  err on=[*] class=approval next=stop
+node gate kind=choice uses=[approved] sets=[]
+  when cond=(v.approved) set=[] next=pay
+  else set=[] succeed="declined"
+node pay kind=http uses=[in] sets=[]
+  http m=POST target=payments path="/refunds" caps=[refund] secret=payments_key to=20s hb=none idem=logical hdr={} qry={} body=in
+  retry on=[502..504,Socket,Timeout] max=3 int=2s bo=2 cap=10s jit=full
+  ratelimit on=[429] wait=5s max_waits=3
+  ok set=[] succeed="refunded"
+  err on=[*] class=payments next=lost
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+node lost kind=report_fail uses=[in.order] sets=[]
+  report target=oncall caps=[page] to=10s value={code=err.code,order=in.order}
+```
+
+```vl
+vl 2.0 refund within:2d bytes:65536 on:manual
+Calling:DataLimit|Socket|TaskFailed|Timeout
+graph main(#refund) -> #outcome fails:Calling|PaymentLost|Unexpected
+  requires in.cents>=1
+  ensures out=="declined"||out=="refunded"
+  route: case in.cents
+    ..5000 -> pay
+    5001.. -> approve
+  approve: task token support_lead(in) needs:approve within:1d
+    never in.cents<=5000
+    expect res.order==in.order
+    Ok({approved:true,..}) -> pay
+    Ok({approved:false,..}) -> end "declined"
+    Calling|Unexpected -> raise
+  pay: http POST payments("/refunds",body:in) needs:refund within:20s
+    retry 502..504|Socket|Timeout max:3 wait:2s factor:2 cap:10s jitter:full
+    rate 429 max:3 wait:5s
+    Ok -> end "refunded"
+    300..599|Calling -> lost(code:err.code)
+  lost: task req page({code:,order:in.order}) needs:page within:10s
+    Ok -> fail PaymentLost "The payment service did not confirm the refund."
+    Calling -> fail PaymentLost "The refund was not confirmed, and nobody was told."
+```
+
+| | Spelled out | This edition |
+| --- | ---: | ---: |
+| Lines | 25 | 22 |
+| Bytes | 1,233 | 992 |
+| Longest line | 129 | 84 |
+| States | 7 | 4 |
+| Assertions | 0 | 4 |
+| Clauses that catch every error | 2 | 0 |
+
+The first version also leaves open what the second must decide. Its handlers catch `[*]`, so the program does not say that a refused answer and a lost payment are different. Its `else` takes whatever the first condition did not. In the second version each error has a clause, each amount has a range, and the signature says what can come out.
+
+| Edition 1.5 | This edition |
+| --- | --- |
+| `wf v=1 name=N to=5s max_bytes=B root=G` | `vl 2.0 N within:5s bytes:B on:manual` |
+| `graph G input=A result=B start=S` | `graph G(#a) -> #b fails:…`, with `S` first |
+| `node N kind=K uses=[…] sets=[…]` | `N: K …`. Reads, writes and slot types are [derived](#derived-facts). |
+| `v.total_cents`, `c.limit_cents` | `total_cents`, `limit_cents` |
+| `pass set=[x_count=1] next=N` | `-> N(x_count:1)` |
+| `when cond=(…)`, `else` | The clauses of a [`case`](#case), one for each possibility |
+| `invoke mode=req act=A caps=[c] to=5s hb=none idem=logical token=none args=E` | `task req A(E) needs:c within:5s` |
+| `retry on=[…] max=2 int=1s bo=2 cap=4s jit=full` | `retry … max:2 wait:1s factor:2 cap:4s jitter:full` |
+| `ratelimit on=[429] wait=5s max_waits=2` | `rate 429 max:2 wait:5s` |
+| `ok set=[…] next=N`, `err on=[*] class=C next=N` | `Ok -> N(…)`, and a clause that names each error |
+| `report_fail` | A `task` whose clauses all `fail` |
+| `selector`, `batcher input`, `processor` | One `each` line with one expression |
+| `exhausted=return` | `LoopLimit -> end carry` |
+| `ifelse`, `match_option`, `match_result`, `tag`, `payload` | `case` |
+| `xs.map(x,e)`, `xs.filter(x,p)` | `[for x in xs if p -> e]` |
+| `a/b` on integers | `div_exact`, `div_floor` or `div_ceil` |
+| An arithmetic fault at run time raises `QueryEval` | The checker proves that it cannot happen |
+| No assertions | At least the [density](#assertions) of this edition |
+
+### From YAML
+
+Flow replaces YAML. YAML takes no new features and is retired when an engine runs Flow. Until then YAML is what runs, as [Flowlang status](flowlang-status.md) records. The YAML constructs are defined in the [runtime contract](../velvet-ballistics-MASTER.md).
+
+| YAML | Flow |
+| --- | --- |
+| `version`, `name` | `vl 2.0` and the name after it |
+| `when: manual`, `schedule`, `event`, `webhook` | `on:` |
+| `inputs` | The root graph's input type |
+| `vars` | Constants |
+| `secrets` | A credential in the contract. A program cannot hold a secret. |
+| `result` | The root graph's result type and its `end` |
+| `examples` | None. A program holds no fixtures. Tests belong to the host. |
+| `set`, `save` | The slots of a [route](#routes) |
+| `do`, `run` | [`task`](#task), [`http`](#http) or [`call`](#call) |
+| `choose` | [`case`](#case) |
+| `for_each` | [`map lanes`](#map). `at_once` keeps its name. |
+| `together` | [`parallel`](#parallel) |
+| `collect` | A `map` or `reduce` with a `read` line, which reads the pages, or a [`loop`](#loop) that carries a cursor |
+| `reduce` | [`reduce`](#reduce), or `fold` when a step has no effect |
+| `repeat` | [`loop`](#loop) |
+| `wait` | [`wait`](#wait), or [`event`](#event) |
+| `ask` | [`ask`](#ask) |
+| `finish` | `end`, or `fail` |
+| `try_again` | [Retriers](#retry) |
+| `on_error` | The error clauses of an operation. In YAML the handler is a step that also runs after a success if the order of steps reaches it. In Flow only an error leads to it. |
+| `then`, and the order of steps | The name on a route. Order decides nothing. |
+| `if` on a step | A `case` before it |
+| `$input.x`, `$vars.x` | `in.x`, `x` |
+| `$step_id.x` | A slot, `x`, written by that step |
+| `$loop_name.x` | `item`, `index` or `carry` |
+| `$error.x` | `err.code` and `err.cause`. YAML reserves the name and does not implement it. |
+| `$attempt.x`, `$total.x` | `ctx.step.retry_count`, `carry` |
+| `and`, `or`, `not` | `&&`, `\|\|`, `!` |
+| `length`, `empty`, `append`, `append_if` | `len`, the pattern `[]`, `[..xs,e]`, a `case` |
+| `contains`, `starts_with`, `ends_with`, `merge`, `sum`, `unique` | The same names |
+| `has`, `exists`, `count` | `get(d,k)!=None`, `any`, and `len` or `count` |
+
+To move a workflow:
+
+1. The host writes the contract: types, grants, limits and conditions. YAML files have most of this nowhere, so it is new work and a person must approve it.
+2. Write the program from the table and bring it through the compiler.
+3. Run both on the same recorded inputs, with services that are simulated, and compare the results.
+4. Point the alias at the new deployment. Runs that have started in YAML end in YAML.
+
+No tool converts a file unseen. A YAML file does not say what its types, limits and errors are, and a converter that guessed would invent them.
+
+## Appendix K: Instructions for an agent
+
+This is the whole procedure for an automated author. It adds no rule.
+
+1. Read the host contract. You cannot change it, and another contract does not help, because the engine uses its own.
+2. Write one `.vl` file. Begin each graph with its errors, `requires` and `ensures`. State what must be true before you write the states that make it true.
+3. Run `flow fmt FILE` and replace the file with the output.
+4. Run `flow check FILE --contract CONTRACT`. On exit code 1, take the first finding. Go to its `line`, make the fact in `need` true and use the kind of edit in `fix`. Then return to step 3.
+5. If `fix` is `add_clause`, decide what the case in `need` means. Do not send it to the nearest route that compiles.
+6. If a finding says `ask_host`, or a `need` cannot be made true, stop. Report the finding and the reason. Never remove an assertion, widen a type, handle an error in order to ignore it or split a program to hide a cost. The compiler refuses most of these, and a person sees the rest.
+7. Run `flow build FILE --contract CONTRACT --out ARTIFACT`. The work is done when it exits with 0, and not before. Exit code 4 means that nothing was decided. Run it again, and report it if it stays.
+8. Report the result to the person who approves it: what the program does, each `expect`, each error clause that does not `raise` or `fail`, and the output of `flow show`. Those are the places where the proof ends and the outside world begins.
+
+## Appendix L: Gleam parity
+
+[Gleam](https://tour.gleam.run/) is the model for choosing. This table goes through its language tour. **Stricter** marks where Flow refuses what Gleam accepts, and **excluded** what Flow leaves out, with the reason.
+
+| Gleam | Flow | Notes |
+| --- | --- | --- |
+| Custom types and constructors | [The same](#custom-types), `Circle(#radius)\|Square(#radius)` | A join in the lattice, so a contract can narrow one by removing constructors |
+| Records with labelled fields, accessors | Records, and constructors with fields | **Stricter.** A constructor's fields can be read only after a pattern has opened it, also if every variant has the field. |
+| Record update `Teacher(..t, room: 6)` | `{..t,room_number:6}` | |
+| Generic custom types | [Type parameters](#type-declarations) | Applied in full before checking |
+| Recursive custom types | Excluded | Values would have no greatest size. A tree is a list of nodes with indexes. |
+| Opaque types | Excluded | They keep an invariant by hiding how a value is made. In Flow the invariant is in the type, where the compiler proves it and a reader sees it. |
+| `Result(value, error)`, no exceptions | `#result(T,E)`, and the [outcome](#outcomes) of every operation | **Stricter.** An outcome cannot be ignored, where Gleam gives a warning. |
+| `Nil`, no null | `unit`, `#option` | `null` exists only as data from outside |
+| `case` with exhaustive patterns | [`case`](#matching) | The same algorithm, for states, outcomes and errors as well as values |
+| Unreachable clauses | `E_REDUNDANT` | **Stricter.** An error, where Gleam warns |
+| Missing patterns in the message | `need` in the [finding](#diagnostics) | |
+| `_` and a variable as the last clause | For text only | **Stricter.** `E_WILDCARD` over a closed type. A new constructor then stops the build. |
+| Literal, constructor, tuple, record and list patterns | The same | |
+| Ranges of integers | `1..9`, `10..` | Gleam has none. They make an `int` a closed type. |
+| String prefix patterns `"a" <> rest` | `"a\(rest)"` | Also a suffix |
+| Several subjects | The same | |
+| Alternatives `\|` | The same | Also nested, which Gleam does not allow |
+| `as` in patterns | The same | |
+| Guards with `if` | The same | Any total expression. A guarded clause covers nothing, as in Gleam, and a guard that cannot be true is `E_DEAD`. |
+| Spread of fields `..` in a pattern | The same | Must be written if fields are left out |
+| `let` with a pattern | The same | The pattern must be irrefutable |
+| Type inference, static types | [Typing](#typing) | Declarations are always annotated |
+| Immutability | The same | |
+| Functions | [`fn`](#functions) | Annotated, without recursion, with assertions |
+| Labelled arguments | The same | **Stricter.** A label is mandatory where it is declared. |
+| Label shorthand `name:` | The same | **Stricter.** It is the only spelling. |
+| Pipelines `\|>` | The same | **Stricter.** [Canonical form](#canonical-form) says when a call is piped. |
+| Anonymous functions | `x -> e`, as the argument of a built-in | |
+| Functions as values, captures `f(_, 1)` | Excluded | A function value would hide which code runs and what it costs |
+| Generic functions | Excluded | Write the function for the type it is used with. The built-ins are generic. |
+| Recursion and tail calls | Excluded | `fold`, comprehensions and [`loop`](#loop), which have a greatest number of rounds |
+| `use` | Excluded | It passes the rest of a block as a function value. Nested results are taken apart with `case`. |
+| Modules, imports | [Modules](#modules) | By digest. Names are always qualified, so a reader sees where each comes from. |
+| `pub` | Excluded | Everything in a module can be used |
+| Type aliases | `#name:T` | |
+| Blocks `{ }` | `let x=e;…` | |
+| Separate operators for `Int` and `Float` | One operator for two operands of one kind | No conversion is implicit |
+| Dividing by zero gives 0 | `E_DIV_ZERO` | **Stricter.** The checker proves that it cannot happen. |
+| Integers of any size | 64 bits, with overflow proved absent | A value of any size has no greatest cost |
+| `todo`, `panic`, `let assert`, `assert` in programs | Excluded | Nothing may stop a program halfway. `assert` in Flow is proved before the run. |
+| `@external` | Excluded | Nothing could be proved about foreign code. Services are [effects](#effects). |
+| `@deprecated` | Excluded | There are no warnings |
+| Bit arrays | Excluded | `bytes` with `hex`, `encode64` and `hash`. Binary formats belong in an adapter. |
+| Documentation comments | [Comments](#comments) | |
+| `gleam format` | `flow fmt` | **Stricter.** Text in any other form does not compile. |
+
+Gleam decides coverage for values. Flow uses the same decision for control. The outcome of a service, the answer of a person, the errors of a child graph and the last round of a loop are all matched like a constructor, so a workflow has no path that its author did not name.

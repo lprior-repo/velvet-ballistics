@@ -36,6 +36,8 @@ The unit of trust is the accepted artifact, not the YAML source. YAML is a cold 
 
 Strategic source-language rule: strict YAML remains the current v1 cold authoring surface until an explicit master-contract migration replaces it. The long-term authoring target is source-language neutral: a Rust SDK, macro DSL, visual builder, AI generator, or Swamp-like source layer may exist only as a cold front-end that emits canonical source-spec data. Authoring Rust must never execute as workflow logic and must never be called during runtime execution, replay, recovery, incident generation, or runtime verification. No source language is trusted by the runtime.
 
+**Source language status.** The chosen successor to YAML is Flowlang, or Flow for short, defined in [the Flowlang Specification](docs/velvet-language.md). YAML will be retired once Flow runs, by a migration of this contract. [Moving from YAML](docs/velvet-language.md#from-yaml) maps one to the other. Until then YAML remains the only authoring language that this runtime executes. It is frozen and gets corrections but no new syntax.
+
 Adaptive software rule: `velvet-ballistics` may adapt only through evidence. Runtime behavior may observe journaled facts, apply precompiled policy decisions, gate, suspend, select preverified variants, or emit incidents. The runtime must never synthesize new workflow logic, mutate accepted IR, run an LLM, or evaluate source text in the execution path. Any new behavior must leave the runtime, pass through verify -> compile -> accept, and return as a new accepted artifact.
 
 First product wedge: AI-authored internal-platform deploy/runbook automation with durable approval, rollback/retry evidence, policy-bound capability grants, and replayable incident reports. The broader internal development platform vision is the destination; this wedge is the first release target.
@@ -319,6 +321,8 @@ References:
 - Compiler rule: all references are parsed, validated, type-checked, and compiled to `SlotIdx` or `AccessorIdx` before execution.
 - Runtime rule: the runtime never resolves reference strings.
 
+**Implementation status of `$error`.** The root is reserved and not implemented. The compiler rejects `$error.code` as an unknown reference, so an `on_error` handler cannot see what failed. YAML is frozen, so there is no plan to add it. A Flow error clause reads `err.code` and `err.cause` instead.
+
 Expressions:
 
 - Operators: `==`, `!=`, `>`, `>=`, `<`, `<=`, `and`, `or`, `not`.
@@ -385,6 +389,8 @@ id · name · if · with · try_again · on_error · then
 ```
 
 High-level YAML primitives may lower into multiple IR nodes. Runtime executes IR only in the current milestone.
+
+**How `on_error` behaves today.** The handler is an ordinary step in the step list. It also runs after success when normal step order reaches it, so use `then` to route the success path past it. The handler cannot see the failure (see `$error` in section 8).
 
 ---
 
@@ -3655,6 +3661,7 @@ Strict operational distinction between lifecycle commands:
 - Semantic diff: changes in step count, control flow graph, resource contracts, secret usage, action contracts, retry policies
 - Digest comparison: if a compiled artifact exists in the DB, compare BLAKE3 digests
 - Exit codes: 0 = no semantic changes, 1 = semantic changes detected, 2 = error
+- Trigger changes are not compared today. Changing `when` from `manual` to `webhook` changes the source digest, shows as a text change and still exits 0.
 - `--emit yaml` for machine-readable output
 
 ### Structured Observability
@@ -3898,7 +3905,7 @@ The CLI is not just "run workflow." It is a compiler/debugger/operator interface
 
 ### verify Is the Hero Command
 
-`verify` is the flagship. It answers: *is this workflow safe to run, and if not, what must change?*
+`verify` is the flagship. It answers: *is this workflow safe to run, and if not, what must change?* Today it checks parsing, compilation, the compiled form, the step budget and any `examples`. It does not check action contracts, so it does not report a retry that an action's contract forbids.
 
 ```text
 velvet-ballistics verify workflow.yaml --profile strict
