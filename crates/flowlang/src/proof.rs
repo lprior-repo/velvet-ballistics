@@ -1,1 +1,3 @@
-//! Stub. Owned by the `proof` lane.
+//! Phase 5: goals, scripts, solver and certificates.
+
+pub mod interval;
