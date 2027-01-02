@@ -1319,6 +1319,10072 @@
     "spec": "Text"
   },
   {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 15
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": "*"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "a*c"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 36
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "a*d"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 36
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a*c",
+        "b": "a\\*c"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 41
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a\\c",
+        "b": "a\\\\c"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 41
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "ab",
+        "b": "a\\qb"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 35
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "😀x",
+        "b": "*x"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 39
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "**"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 31
+  },
+  {
+    "expr": "glob(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "ab",
+        "b": "a**b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 35
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a|b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[^0-9]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\w+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\s+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|a)b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a{2,3}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(a|ab)*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\".*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"[𐀀-🿿]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a\\\\*b\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"a.c\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aba"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcd"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "A_1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " "
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "\t"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a*b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a.c"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "cdab"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text"
+  },
+  {
+    "expr": "matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "aaa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "aaa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "aaa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "b"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 3,
+        "start": 2,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 3,
+        "start": 2,
+        "text": "a"
+      },
+      {
+        "end": 5,
+        "start": 4,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>baba",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>b<x>ba",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>b<x>b<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "b",
+      "b",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "123",
+      "45"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 5,
+        "start": 4,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 5,
+        "start": 4,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>bcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>bcd<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>bcd<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "bcd",
+      "b"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x😀yz😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 2,
+        "start": 1,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 2,
+        "start": 1,
+        "text": "a"
+      },
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>aab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x><x>ab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x><x><x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a|ab\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      },
+      {
+        "end": 5,
+        "start": 4,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>aba",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x><x>a",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x><x><x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a|ab\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a|ab\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "123",
+      "45"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>cdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>cd<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>cd<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a|ab\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "cd",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"a|ab\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"a|ab\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"a|ab\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x😀yz😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 2,
+        "start": 1,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 1,
+        "start": 0,
+        "text": "a"
+      },
+      {
+        "end": 2,
+        "start": 1,
+        "text": "a"
+      },
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>aab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x><x>ab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x><x><x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      },
+      {
+        "end": 5,
+        "start": 4,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>aba",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x><x>a",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x><x><x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "",
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "123",
+      "45"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 2,
+        "start": 0,
+        "text": "ab"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>cdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>cd<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>cd<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "cd",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"ab|a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"ab|a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"ab|a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x😀yz😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "aaab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "aaab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "aaab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "ababa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "ababa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "ababa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 3,
+        "text": "a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "123<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "123",
+      "45"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "abc"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "abc"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "abc"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>dab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>d<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>d<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "d",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"[a-c]+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"[a-c]+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"[a-c]+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x😀yz😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "aaab"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "ababa"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "123"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "123"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "45"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "123"
+      },
+      {
+        "end": 6,
+        "start": 4,
+        "text": "45"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>a<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>a<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "a",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "abcdab"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\\\\d+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\\\\d+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"\\\\d+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x😀yz😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "aaa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "aaa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 0,
+        "text": "aaa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\".*a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "b"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "ababa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "ababa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "ababa"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\".*a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "123a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "123a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "123a"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>45",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\".*a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "45"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "abcda"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "abcda"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 5,
+        "start": 0,
+        "text": "abcda"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>b",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\".*a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "b"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\".*a\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\".*a\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\".*a\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x😀yz😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 2,
+        "text": "ab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "aa<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "aa<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "aa<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "aa",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "abab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "abab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 4,
+        "start": 0,
+        "text": "abab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>a",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>a",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>a",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "a"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "123a45"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 6,
+        "start": 0,
+        "text": "abcdab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 6,
+        "start": 0,
+        "text": "abcdab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 6,
+        "start": 0,
+        "text": "abcdab"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "<x>",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      ""
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"(ab|cd)+\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"(ab|cd)+\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"(ab|cd)+\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x😀yz😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "aaab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "aaab",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"😀.\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "aaab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "aaab"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "ababa",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "ababa",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"😀.\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ababa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "ababa"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "123a45",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "123a45",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"😀.\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "123a45"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "123a45"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abcdab",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "abcdab",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"😀.\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abcdab"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "abcdab"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 0
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 1,
+        "text": "😀y"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 2
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 1,
+        "text": "😀y"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"😀.\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": 99
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "json": [
+      {
+        "end": 3,
+        "start": 1,
+        "text": "😀y"
+      }
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 0
+      }
+    },
+    "type": "string",
+    "json": "x😀yz😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "x<x>z😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "x<x>z😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace_matches(in.a,\"😀.\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "x😀yz😀",
+        "b": "<x>",
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "x<x>z😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_matches(in.a,\"😀.\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "x😀yz😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "x",
+      "z😀"
+    ],
+    "spec": "Text"
+  },
+  {
+    "expr": "find_all(in.a,\"\",in.b)",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "abc",
+        "b": 1
+      }
+    },
+    "type": "[...{end:int,start:int,text:string}]",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
+    "expr": "replace_matches(in.a,\"\",in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:int&>=0}",
+      "json": {
+        "a": "abc",
+        "b": "x",
+        "c": 1
+      }
+    },
+    "type": "string",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
+    "expr": "split_matches(in.a,\"\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "[...string]",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
+    "expr": "matches(in.a,\"[z-a]\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
+    "expr": "matches(in.a,\"(ab\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
+    "expr": "matches(in.a,\"a{3,2}\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
+    "expr": "matches(in.a,\"\\\\q\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
+    "expr": "matches(in.a,\"*\")",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "bool",
+    "spec": "Text",
+    "refuse": "E_PATTERN"
+  },
+  {
     "expr": "upper(in.a)",
     "in": {
       "type": "{a:string}",
