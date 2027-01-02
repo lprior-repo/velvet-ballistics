@@ -1,0 +1,11 @@
+[package]
+name = "flow-kernel"
+version = "1.6.0"
+description = "Small certificate kernel for Flowlang 1.6. No search, no solver, no dependencies."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lints]
+workspace = true

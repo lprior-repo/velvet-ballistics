@@ -1,0 +1,101 @@
+# Building Flowlang 1.6
+
+`spec.md` in this directory is the only source of truth. Where this guide and the spec differ, the spec wins. Read the sections your lane names in full, plus "Notation", "Diagnostics", "Appendix C" and "Appendix E".
+
+## Rules for every lane
+
+1. Edit only the files your lane owns. Put submodules in a directory of the same name, such as `src/syntax/lexer.rs`. Do not edit `ast.rs`, `diag.rs`, `lib.rs`, `Cargo.toml`, or anything outside `crates/flowlang`, `crates/flow_kernel` and `docs/flowlang`. If a shared file needs a change, say exactly which in your final report.
+2. Keep each file under 1,000 lines. Workspace lints forbid `unwrap`, `expect`, `panic`, indexing, string slicing, `as` casts and unchecked arithmetic, in tests too. Use `get`, `checked_*`, `try_from` and tests that return `Result`. Never add `allow`.
+3. Never stub, weaken or skip a rule to make something pass. Unfinished work goes in the final report as a list. Do not claim that something works unless a test you ran shows it.
+4. Input is hostile. Check every limit before allocating, bound recursion, and return a finding instead of crashing.
+5. Tests: at least one accepting and one refusing case for each rule and each diagnostic code in your sections, with the expected values taken from the spec text and not from your output.
+6. Output must be deterministic. Use `BTreeMap`, never iterate a `HashMap`, and read no clock, environment or locale.
+7. Finish with `cargo fmt`, `cargo clippy -p flowlang -p flow-kernel --all-targets -- -D warnings` and `cargo test -p flowlang -p flow-kernel` all passing. Commit on the branch you are on. Do not push, merge, rebase or switch branches, and do not touch `/home/lewis/src/Velvet`.
+8. Final report: public API as built, test count, spec rules not covered, and problems found in the spec.
+
+## Interfaces between lanes
+
+Lanes run at the same time, so these signatures are fixed. Adding functions is fine.
+
+```text
+syntax::frame(bytes: &[u8]) -> Phase<Source>            phase 0 for the file: size, line length, UTF-8, controls, comments, edition
+syntax::parse(source: &Source) -> Phase<Program>        phase 1, accepts loose text
+syntax::parse_type(text: &str) -> Phase<Type>           one type, for the contract and tests
+syntax::parse_expr(text: &str) -> Phase<Expr>           one expression
+syntax::parse_error_codes(text: &str) -> Phase<Errors>
+syntax::strip_comments(text: &str) -> String            canonical source from canonical text
+Source { text: String, comments: Vec<Comment> }
+
+format::canonicalize(program: Program) -> Program       steps 2 to 8 on the tree
+format::print(program: &Program) -> String              layout, with comments
+format::expr(e: &Expr) -> String                        canonical spelling, also used for `need`
+format::ty(t: &Type) -> String
+format::check(source: &Source, program: &Program) -> Phase<()>   E_FORMAT
+
+pattern::Lang                                            a regular language over Unicode scalar values
+  parse(&str), literal(&str), any(), none(), byte_len(lo: u64, hi: Option<u64>), order(RelOp, &str)
+  and(&self,&Self), or, not, concat                      -> Result<Lang, LangError>
+  is_empty(), contains(&str), is_subset(&self,&Self) -> Result<bool, LangError>
+  byte_lengths() -> (u64, Option<u64>)                   least and greatest accepted byte length
+  count_up_to(limit: u64) -> Option<u64>                 number of texts if finite and within limit
+LangError { Syntax, TooLarge }                           E_PATTERN, E_UNPROVED after a meet or union
+
+ty::Types                                                resolved declarations, host met with source
+  resolve(host: &[TypeDecl], source: &[TypeDecl]) -> Phase<Types>
+  get(&self, name: &str) -> Option<&Ty>
+  lower(&self, t: &ast::Type) -> Phase<Ty>               an annotation
+Ty: meet, join, kind_form, fits, compatible, is_subset, is_bottom, is_closed, is_bounded, contains(&Value), default_value()
+
+value::Value: logical_size() -> u64, encode() -> Vec<u8>, decode(&[u8]) -> Result<Value, DecodeError>   (W, Appendix F)
+json::decode(text: &str, ty: &Ty, undeclared: Undeclared) -> Result<Decoded, JsonError>
+json::encode(v: &Value, ty: &Ty) -> Result<String, JsonError>
+json::longest(ty: &Ty) -> Option<u64>
+
+builtins::SIGNATURES                                     one table: name, parameter types, result type, proof duty
+builtins::call(name: &str, args: &[Value], types: &[Ty]) -> Result<Value, EvalError>
+eval::Env                                                in, out, v, c, res, err, ctx, item, index, carry and bound names
+eval::eval(e: &Expr, env: &Env) -> Result<Value, EvalError>   counts cost as the spec says
+
+contract::Contract, contract::parse(bytes: &[u8]) -> Phase<Contract>   JSON file format, documented in docs/flowlang/contract.md
+structure::check(p: &Program, density: &Density) -> Phase<Structure>   phase 2, and the graph tree, canonical order and claim counts
+
+proof::lia::{Term, Formula, Script}                      builder that prints the script text below
+proof::solver::{find, ask}                               pinned Z3 process, one per goal
+proof::certify::{unsat_tree, sat_model}                  deterministic certificate search
+flow_kernel::check(script: &str, expected: Answer, certificate: &str) -> Result<(), Refusal>
+flow_kernel::text::decide(goal: &str) -> Result<bool, Refusal>
+flow_kernel::float::decide(goal: &str) -> Result<bool, Refusal>
+```
+
+## Script and certificate text
+
+All three are ASCII S-expressions. The kernel has its own reader. Nothing is shared with `flowlang`.
+
+**Script.** The option lines of "Determinism", `(set-logic QF_LIA)`, `(declare-const NAME Int|Bool)`, `(assert F)` and one final `(check-sat)`.
+
+```text
+F = true | false | NAME | (not F) | (and F F...) | (or F F...) | (=> F F)
+  | (<= T T) | (< T T) | (>= T T) | (> T T) | (= T T)
+T = NATURAL | (- NATURAL) | NAME | (+ T T...) | (- T T) | (* K T)      K = NATURAL | (- NATURAL)
+```
+
+The reader turns `(= a b)` into `(and (<= a b) (<= b a))`, and every comparison into `e <= 0` over integers, so `a < b` is `a-b+1 <= 0` and the negation of `e <= 0` is `1-e <= 0`. Arithmetic is exact. A kernel that uses `i128` refuses on overflow.
+
+**Certificate for `sat`.** `(model (NAME VALUE)...)`, one entry for every declared constant in order. The kernel evaluates every assertion.
+
+**Certificate for `unsat`.** A tree.
+
+```text
+TREE = (bool NAME TREE TREE)        left assumes NAME, right assumes (not NAME)
+     | (le T K TREE TREE)           left assumes T <= K, right assumes T >= K+1, for any linear T
+     | (leaf (REF WEIGHT)...)       a contradiction
+REF  = pN                           the Nth assumption on the path from the root, from 0
+     | aN                           the Nth assertion of the script, from 0
+     | aN.M                         the Mth conjunct of it, after simplification
+```
+
+At a leaf the kernel simplifies each assertion it refers to under the Boolean assumptions of the path, and an atom that equals a path assumption or its negation counts as true or false. The result must be one inequality `e <= 0`, or `false`, which counts as `1 <= 0`. Weights are natural numbers. The weighted sum must be `c <= 0` with every variable cancelled and `c >= 1`. Anything else is refused.
+
+**Text goal.** `(subset L L)` or `(empty L)`, with `L = (any) | (none) | (lit S) | (pat S) | (len LO HI|inf) | (order OP S) | (and L L...) | (or L L...) | (not L) | (cat L L...)`. `S` is a string in double quotes, and every byte outside printable ASCII, and `"` and `\`, is written `\xHH` over its UTF-8.
+
+**Float goal.** `(within E LO HI)`, `(nonzero E)` or `(finite E)`, with `E = (iv LO HI) | (add E E) | (sub E E) | (mul E E) | (div E E) | (neg E) | (abs E) | (min E E) | (max E E) | (sqrt E) | (sum E COUNT)`. Endpoints are 16 hexadecimal digits of binary64. `sum` uses the bound in "Symbolic values".
