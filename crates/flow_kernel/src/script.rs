@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use crate::linear::{name, Formula, Linear, Sort};
 use crate::reader::{expect_list, read_all, SExpr};
-use crate::Refusal;
+use crate::{Budget, Refusal};
 
 const OPTIONS: [&str; 6] = [
     "(set-option :auto_config false)",
@@ -21,8 +21,8 @@ pub(crate) struct Script {
     pub(crate) bools: BTreeMap<String, usize>,
 }
 
-pub(crate) fn parse(text: &str) -> Result<Script, Refusal> {
-    let forms = read_all(text.as_bytes())?;
+pub(crate) fn parse(text: &str, budget: &mut Budget) -> Result<Script, Refusal> {
+    let forms = read_all(text.as_bytes(), 130, budget)?;
     if forms.len() < 8 {
         return Err(Refusal::Syntax);
     }
@@ -90,7 +90,12 @@ pub(crate) fn parse(text: &str) -> Result<Script, Refusal> {
                 seen_assert = true;
                 script
                     .assertions
-                    .push(parse_formula(items.get(1).ok_or(Refusal::Syntax)?, &script)?);
+                    .push(parse_formula(
+                        items.get(1).ok_or(Refusal::Syntax)?,
+                        &script,
+                        0,
+                        budget,
+                    )?);
             }
             _ => return Err(Refusal::Syntax),
         }
@@ -98,7 +103,17 @@ pub(crate) fn parse(text: &str) -> Result<Script, Refusal> {
     Ok(script)
 }
 
-fn parse_formula(value: &SExpr, script: &Script) -> Result<Formula, Refusal> {
+fn parse_formula(
+    value: &SExpr,
+    script: &Script,
+    depth: usize,
+    budget: &mut Budget,
+) -> Result<Formula, Refusal> {
+    budget.tick()?;
+    if depth >= 128 {
+        return Err(Refusal::TooLarge);
+    }
+    let next_depth = depth.checked_add(1).ok_or(Refusal::TooLarge)?;
     if let Ok(text) = value.atom() {
         return match text {
             "true" => Ok(Formula::Constant(true)),
@@ -118,11 +133,13 @@ fn parse_formula(value: &SExpr, script: &Script) -> Result<Formula, Refusal> {
         "not" if args.len() == 1 => Ok(Formula::Not(Box::new(parse_formula(
             args.first().ok_or(Refusal::Syntax)?,
             script,
+            next_depth,
+            budget,
         )?))),
         "and" | "or" if args.len() >= 2 => {
             let mut parsed = Vec::new();
             for arg in args {
-                parsed.push(parse_formula(arg, script)?);
+                parsed.push(parse_formula(arg, script, next_depth, budget)?);
             }
             if head == "and" {
                 Ok(Formula::And(parsed))
@@ -134,12 +151,14 @@ fn parse_formula(value: &SExpr, script: &Script) -> Result<Formula, Refusal> {
             Formula::Not(Box::new(parse_formula(
                 args.first().ok_or(Refusal::Syntax)?,
                 script,
+                next_depth,
+                budget,
             )?)),
-            parse_formula(args.get(1).ok_or(Refusal::Syntax)?, script)?,
+            parse_formula(args.get(1).ok_or(Refusal::Syntax)?, script, next_depth, budget)?,
         ])),
         "<=" | "<" | ">=" | ">" | "=" if args.len() == 2 => {
-            let left = parse_term(args.first().ok_or(Refusal::Syntax)?, script)?;
-            let right = parse_term(args.get(1).ok_or(Refusal::Syntax)?, script)?;
+            let left = parse_term(args.first().ok_or(Refusal::Syntax)?, script, 0, budget)?;
+            let right = parse_term(args.get(1).ok_or(Refusal::Syntax)?, script, 0, budget)?;
             let difference = left.sub(&right)?;
             match head {
                 "<=" => Ok(Formula::Le(difference)),
@@ -157,7 +176,17 @@ fn parse_formula(value: &SExpr, script: &Script) -> Result<Formula, Refusal> {
     }
 }
 
-pub(crate) fn parse_term(value: &SExpr, script: &Script) -> Result<Linear, Refusal> {
+pub(crate) fn parse_term(
+    value: &SExpr,
+    script: &Script,
+    depth: usize,
+    budget: &mut Budget,
+) -> Result<Linear, Refusal> {
+    budget.tick()?;
+    if depth >= 128 {
+        return Err(Refusal::TooLarge);
+    }
+    let next_depth = depth.checked_add(1).ok_or(Refusal::TooLarge)?;
     if let Ok(text) = value.atom() {
         if let Ok(number) = crate::linear::natural(text) {
             return Ok(Linear::constant(number));
@@ -177,15 +206,26 @@ pub(crate) fn parse_term(value: &SExpr, script: &Script) -> Result<Linear, Refus
         "+" if args.len() >= 2 => {
             let mut result = Linear::constant(0);
             for arg in args {
-                result = result.add(&parse_term(arg, script)?)?;
+                result = result.add(&parse_term(arg, script, next_depth, budget)?)?;
             }
             Ok(result)
         }
-        "-" if args.len() == 2 => parse_term(args.first().ok_or(Refusal::Syntax)?, script)?
-            .sub(&parse_term(args.get(1).ok_or(Refusal::Syntax)?, script)?),
+        "-" if args.len() == 2 => parse_term(
+            args.first().ok_or(Refusal::Syntax)?,
+            script,
+            next_depth,
+            budget,
+        )?
+        .sub(&parse_term(
+            args.get(1).ok_or(Refusal::Syntax)?,
+            script,
+            next_depth,
+            budget,
+        )?),
         "*" if args.len() == 2 => {
             let factor = crate::linear::integer(args.first().ok_or(Refusal::Syntax)?)?;
-            parse_term(args.get(1).ok_or(Refusal::Syntax)?, script)?.scale(factor)
+            parse_term(args.get(1).ok_or(Refusal::Syntax)?, script, next_depth, budget)?
+                .scale(factor)
         }
         _ => Err(Refusal::Syntax),
     }

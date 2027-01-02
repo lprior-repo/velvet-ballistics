@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::reader::SExpr;
-use crate::Refusal;
+use crate::{Budget, Refusal};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Sort {
@@ -91,29 +91,52 @@ pub(crate) enum Formula {
 }
 
 impl Formula {
-    pub(crate) fn evaluate(&self, bools: &[bool], ints: &[i128]) -> Result<bool, Refusal> {
-        match self {
-            Self::Constant(value) => Ok(*value),
-            Self::Variable(index) => bools.get(*index).copied().ok_or(Refusal::Undeclared),
-            Self::Not(inner) => Ok(!inner.evaluate(bools, ints)?),
-            Self::And(items) => {
-                for item in items {
-                    if !item.evaluate(bools, ints)? {
-                        return Ok(false);
-                    }
-                }
-                Ok(true)
-            }
-            Self::Or(items) => {
-                for item in items {
-                    if item.evaluate(bools, ints)? {
-                        return Ok(true);
-                    }
-                }
-                Ok(false)
-            }
-            Self::Le(linear) => Ok(linear.evaluate(ints)? <= 0),
+    pub(crate) fn evaluate(
+        &self,
+        bools: &[bool],
+        ints: &[i128],
+        budget: &mut Budget,
+    ) -> Result<bool, Refusal> {
+        enum Step<'a> {
+            Visit(&'a Formula, bool),
+            Combine(usize, bool),
         }
+        let mut work = vec![Step::Visit(self, false)];
+        let mut values = Vec::new();
+        while let Some(step) = work.pop() {
+            budget.tick()?;
+            match step {
+                Step::Visit(current, negated) => match current {
+                    Formula::Constant(value) => values.push(*value != negated),
+                    Formula::Variable(index) => {
+                        let value = bools.get(*index).copied().ok_or(Refusal::Undeclared)?;
+                        values.push(value != negated);
+                    }
+                    Formula::Le(linear) => {
+                        values.push((linear.evaluate(ints)? <= 0) != negated);
+                    }
+                    Formula::Not(inner) => work.push(Step::Visit(inner, !negated)),
+                    Formula::And(items) => {
+                        work.push(Step::Combine(items.len(), true));
+                        for item in items.iter().rev() {
+                            work.push(Step::Visit(item, negated));
+                        }
+                    }
+                    Formula::Or(items) => {
+                        work.push(Step::Combine(items.len(), false));
+                        for item in items.iter().rev() {
+                            work.push(Step::Visit(item, negated));
+                        }
+                    }
+                },
+                Step::Combine(count, and) => {
+                    let split = values.len().checked_sub(count).ok_or(Refusal::InvalidCertificate)?;
+                    let children = values.split_off(split);
+                    values.push(if and { children.into_iter().all(|v| v) } else { children.into_iter().any(|v| v) });
+                }
+            }
+        }
+        values.pop().ok_or(Refusal::InvalidCertificate)
     }
 }
 
@@ -147,6 +170,19 @@ pub(crate) fn name(text: &str) -> Result<(), Refusal> {
     if !(first.is_ascii_alphabetic() || first == b'_')
         || !bytes.all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
     {
+        return Err(Refusal::Syntax);
+    }
+    const RESERVED: &[&str] = &[
+        "Bool", "Int", "Real", "true", "false", "and", "or", "not", "distinct", "ite",
+        "let", "forall", "exists", "match", "par", "as", "assert", "check-sat",
+        "declare-const", "declare-fun", "declare-sort", "define-fun", "define-fun-rec",
+        "define-funs-rec", "define-sort", "echo", "exit", "get-assertions", "get-assignment",
+        "get-info", "get-model", "get-option", "get-proof", "get-unsat-assumptions",
+        "get-unsat-core", "get-value", "pop", "push", "reset", "reset-assertions",
+        "set-info", "set-logic", "set-option", "QF_LIA", "to_real", "to_int", "is_int",
+        "div", "mod", "abs", "divisible",
+    ];
+    if RESERVED.contains(&text) {
         return Err(Refusal::Syntax);
     }
     Ok(())

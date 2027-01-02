@@ -6,6 +6,7 @@
 
 use std::fmt;
 
+mod certificate;
 mod linear;
 mod reader;
 mod script;
@@ -47,13 +48,31 @@ pub enum Answer {
     Unsat,
 }
 
-/// Check a recorded answer against its script and certificate.
-pub fn check(script_text: &str, expected: Answer, certificate: &str) -> Result<(), Refusal> {
-    let parsed = script::parse(script_text)?;
-    match expected {
-        Answer::Sat => certificate::check_sat(&parsed, certificate),
-        Answer::Unsat => certificate::check_unsat(&parsed, certificate),
+pub(crate) struct Budget {
+    steps: usize,
+}
+
+impl Budget {
+    fn new() -> Self {
+        Self { steps: 0 }
+    }
+
+    pub(crate) fn tick(&mut self) -> Result<(), Refusal> {
+        const MAX_STEPS: usize = 20_000_000;
+        self.steps = self.steps.checked_add(1).ok_or(Refusal::TooLarge)?;
+        if self.steps > MAX_STEPS {
+            return Err(Refusal::TooLarge);
+        }
+        Ok(())
     }
 }
 
-mod certificate;
+/// Check a recorded answer against its script and certificate.
+pub fn check(script_text: &str, expected: Answer, certificate: &str) -> Result<(), Refusal> {
+    let mut budget = Budget::new();
+    let parsed = script::parse(script_text, &mut budget)?;
+    match expected {
+        Answer::Sat => certificate::check_sat(&parsed, certificate, &mut budget),
+        Answer::Unsat => certificate::check_unsat(&parsed, certificate, &mut budget),
+    }
+}

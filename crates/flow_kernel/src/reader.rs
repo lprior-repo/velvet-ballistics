@@ -1,16 +1,28 @@
-use crate::Refusal;
+use crate::{Budget, Refusal};
 
-pub(crate) const MAX_BYTES: usize = 262_144;
-const MAX_NODES: usize = 16_384;
-const MAX_DEPTH: usize = 128;
-const MAX_LIST: usize = 4_096;
-const MAX_ATOM: usize = 4_096;
+pub(crate) const MAX_BYTES: usize = 16 * 1_048_576;
+const MAX_NODES: usize = 1_048_576;
+const MAX_LIST: usize = 65_536;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum SExpr {
     Atom(String),
     String(Vec<u8>),
     List(Vec<SExpr>),
+}
+
+impl Drop for SExpr {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        if let Self::List(items) = self {
+            pending.append(items);
+        }
+        while let Some(mut value) = pending.pop() {
+            if let Self::List(items) = &mut value {
+                pending.append(items);
+            }
+        }
+    }
 }
 
 impl SExpr {
@@ -44,7 +56,11 @@ struct Frame {
     items: Vec<SExpr>,
 }
 
-pub(crate) fn read_all(bytes: &[u8]) -> Result<Vec<SExpr>, Refusal> {
+pub(crate) fn read_all(
+    bytes: &[u8],
+    max_depth: usize,
+    budget: &mut Budget,
+) -> Result<Vec<SExpr>, Refusal> {
     if bytes.len() > MAX_BYTES || !bytes.is_ascii() {
         return Err(Refusal::TooLarge);
     }
@@ -53,13 +69,14 @@ pub(crate) fn read_all(bytes: &[u8]) -> Result<Vec<SExpr>, Refusal> {
     let mut nodes = 0usize;
     let mut pos = 0usize;
     while let Some(&byte) = bytes.get(pos) {
+        budget.tick()?;
         if byte.is_ascii_whitespace() {
             pos = pos.checked_add(1).ok_or(Refusal::TooLarge)?;
             continue;
         }
         let (value, next) = match byte {
             b'(' => {
-                if stack.len() >= MAX_DEPTH {
+                if stack.len() >= max_depth {
                     return Err(Refusal::TooLarge);
                 }
                 stack.push(Frame { items: Vec::new() });
@@ -78,7 +95,7 @@ pub(crate) fn read_all(bytes: &[u8]) -> Result<Vec<SExpr>, Refusal> {
                 (SExpr::List(frame.items), pos.checked_add(1).ok_or(Refusal::TooLarge)?)
             }
             b'"' => {
-                let (value, next) = read_string(bytes, pos)?;
+                let (value, next) = read_string(bytes, pos, budget)?;
                 nodes = nodes.checked_add(1).ok_or(Refusal::TooLarge)?;
                 if nodes > MAX_NODES {
                     return Err(Refusal::TooLarge);
@@ -98,7 +115,7 @@ pub(crate) fn read_all(bytes: &[u8]) -> Result<Vec<SExpr>, Refusal> {
                     }
                     pos = pos.checked_add(1).ok_or(Refusal::TooLarge)?;
                 }
-                if pos == start || pos.checked_sub(start).ok_or(Refusal::Syntax)? > MAX_ATOM {
+                if pos == start {
                     return Err(Refusal::Syntax);
                 }
                 let text = std::str::from_utf8(bytes.get(start..pos).ok_or(Refusal::Syntax)?)
@@ -129,18 +146,27 @@ pub(crate) fn read_all(bytes: &[u8]) -> Result<Vec<SExpr>, Refusal> {
     Ok(roots)
 }
 
-pub(crate) fn read(bytes: &[u8]) -> Result<SExpr, Refusal> {
-    let mut values = read_all(bytes)?;
+pub(crate) fn read(
+    bytes: &[u8],
+    max_depth: usize,
+    budget: &mut Budget,
+) -> Result<SExpr, Refusal> {
+    let mut values = read_all(bytes, max_depth, budget)?;
     if values.len() != 1 {
         return Err(Refusal::Syntax);
     }
     values.pop().ok_or(Refusal::Syntax)
 }
 
-fn read_string(bytes: &[u8], start: usize) -> Result<(SExpr, usize), Refusal> {
+fn read_string(
+    bytes: &[u8],
+    start: usize,
+    budget: &mut Budget,
+) -> Result<(SExpr, usize), Refusal> {
     let mut out = Vec::new();
     let mut pos = start.checked_add(1).ok_or(Refusal::TooLarge)?;
     loop {
+        budget.tick()?;
         let &byte = bytes.get(pos).ok_or(Refusal::Syntax)?;
         match byte {
             b'"' => {
@@ -169,9 +195,6 @@ fn read_string(bytes: &[u8], start: usize) -> Result<(SExpr, usize), Refusal> {
                 pos = pos.checked_add(1).ok_or(Refusal::TooLarge)?;
             }
             _ => return Err(Refusal::Syntax),
-        }
-        if out.len() > MAX_ATOM {
-            return Err(Refusal::TooLarge);
         }
     }
 }
