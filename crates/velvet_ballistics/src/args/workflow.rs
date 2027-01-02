@@ -122,6 +122,22 @@ pub(super) fn parse_run_compiled(args: &[OsString]) -> Result<Command, ParseErro
     })
 }
 
+pub(super) fn parse_run_flow(args: &[OsString]) -> Result<Command, ParseError> {
+    validate_known_flags(args, "run-flow")?;
+    let workflow = find_positional(args, 2).ok_or(ParseError::MissingArgument("workflow.vl"))?;
+    let path = |flag: &'static str| {
+        let value = named_flag(args, flag).ok_or(ParseError::MissingArgument(flag))?;
+        Ok(PathBuf::from(value))
+    };
+    Ok(Command::RunFlow {
+        workflow,
+        contract: path("--contract")?,
+        input: path("--input")?,
+        db: path("--db")?,
+        output: parse_output_format(args),
+    })
+}
+
 fn parse_optional_run_db(
     args: &[OsString],
     durability: DurabilityMode,

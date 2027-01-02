@@ -609,6 +609,7 @@ fn commands_includes_all_expected_names() -> Result<(), Box<dyn std::error::Erro
         "retry",
         "run",
         "run-compiled",
+        "run-flow",
         "simulate",
         "submit",
         "trace",
@@ -632,7 +633,7 @@ fn command_count_is_stable() -> Result<(), String> {
         .get("commands")
         .and_then(Value::as_object)
         .ok_or("commands must be an object")?;
-    check_assert_eq!(commands.len(), 34);
+    check_assert_eq!(commands.len(), 35);
     Ok(())
 }
 

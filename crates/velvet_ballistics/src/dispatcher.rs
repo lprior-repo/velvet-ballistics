@@ -77,6 +77,13 @@ pub(crate) fn run_from_env() -> ExitCode {
             db.as_deref(),
             output,
         ),
+        Ok(Command::RunFlow {
+            workflow,
+            contract,
+            input,
+            db,
+            output,
+        }) => crate::run_flow::cmd_run_flow(&workflow, &contract, &input, &db, output),
         Ok(Command::IpcServe {
             socket,
             db,

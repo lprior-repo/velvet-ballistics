@@ -73,6 +73,13 @@ pub(crate) enum Command {
         db: Option<PathBuf>,
         output: OutputFormat,
     },
+    RunFlow {
+        workflow: PathBuf,
+        contract: PathBuf,
+        input: PathBuf,
+        db: PathBuf,
+        output: OutputFormat,
+    },
     IpcServe {
         checkpoint: crate::checkpoint_config::CheckpointConfig,
         socket: PathBuf,

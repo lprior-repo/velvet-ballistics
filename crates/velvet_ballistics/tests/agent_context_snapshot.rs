@@ -142,7 +142,7 @@ fn agent_context_covers_parser_and_query_flags() -> Result<(), Box<dyn std::erro
         .get("commands")
         .and_then(Value::as_object)
         .ok_or("commands")?;
-    let expected = "help version agent-context ai-context status system action validate verify explain compile run run-compiled ipc-serve inspect events replay trace retry resume bench-run doctor inspect-pending-ask list-set-aside command-outcome events-with-stats answer graph diff incident submit simulate cancel kill";
+    let expected = "help version agent-context ai-context status system action validate verify explain compile run run-compiled ipc-serve inspect events replay trace retry resume bench-run doctor inspect-pending-ask list-set-aside command-outcome events-with-stats answer graph diff incident submit simulate cancel kill run-flow";
     check_assert_eq!(commands.len(), expected.split_whitespace().count());
     for name in expected.split_whitespace() {
         check_condition!(commands.contains_key(name), "missing {name}");

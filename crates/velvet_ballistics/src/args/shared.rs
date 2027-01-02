@@ -187,5 +187,6 @@ pub(crate) fn parse_args(args: &[OsString]) -> Result<super::types::Command, Par
         Verb::Simulate => super::workflow::parse_simulate(args),
         Verb::Cancel => super::run_ops::parse_cancel(args),
         Verb::Kill => super::run_ops::parse_kill(args),
+        Verb::RunFlow => super::workflow::parse_run_flow(args),
     }
 }

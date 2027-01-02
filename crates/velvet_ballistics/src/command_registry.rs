@@ -47,4 +47,5 @@ verbs! {
     Simulate => "simulate",
     Cancel => "cancel",
     Kill => "kill",
+    RunFlow => "run-flow",
 }

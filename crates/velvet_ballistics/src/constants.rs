@@ -12,6 +12,7 @@ commands:
   compile    <workflow.yaml> --emit <ir|yaml|postcard> --out <file>
   run        <workflow.yaml> --input-bin <file> --durability <mode> [--db <path>] [--emit text|yaml|postcard]
   run-compiled <workflow.vbir> --input-bin <file> --durability <mode> [--db <path>] [--emit text|yaml|postcard]
+  run-flow   <workflow.vl> --contract <host.json> --input <value.json> --db <path> [--emit text|yaml|postcard]
   ipc-serve  --socket <path> --db <path> [--checkpoint-mode shadow|on] [--checkpoint-every-rows <n>] [--checkpoint-max-bytes <1..1048576>]
              Off by default. Mode alone uses 4096 rows. A positive interval alone
              selects shadow. Zero rows disables reads and writes even with a mode.

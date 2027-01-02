@@ -160,6 +160,16 @@ fn describe(verb: Verb) -> Value {
             serde_json::json!({"--socket":"path","--reason":"string"}),
         ),
         Verb::Kill => run_id_db_command("Kill"),
+        Verb::RunFlow => serde_json::json!({
+            "summary": "Run Flow",
+            "positionals": ["workflow.vl"],
+            "flags": {
+                "--contract": "path!",
+                "--input": "path!",
+                "--db": "path!",
+                "--emit": output_emit_flag()
+            }
+        }),
     }
 }
 

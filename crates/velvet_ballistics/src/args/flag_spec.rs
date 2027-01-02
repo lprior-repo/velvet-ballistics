@@ -51,6 +51,12 @@ pub(crate) fn known_flag_spec(command: &str, token: &str) -> Option<FlagSpec> {
             "--db" => Some(FlagSpec::Value("--db")),
             _ => None,
         }),
+        "run-flow" => output_flag_spec(token).or(match token {
+            "--contract" => Some(FlagSpec::Value("--contract")),
+            "--input" => Some(FlagSpec::Value("--input")),
+            "--db" => Some(FlagSpec::Value("--db")),
+            _ => None,
+        }),
         "ipc-serve" => match token {
             "--checkpoint-every-rows" => Some(FlagSpec::Value("--checkpoint-every-rows")),
             "--checkpoint-max-bytes" => Some(FlagSpec::Value("--checkpoint-max-bytes")),

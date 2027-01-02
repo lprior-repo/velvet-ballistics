@@ -66,8 +66,11 @@ fn start_over(db: &std::path::Path, run: RunId, new_run: RunId) -> Result<(), Fa
         .admitted_run_inputs(run, digest, &workflow, receipt)
         .map_err(storage)?
         .ok_or_else(|| unavailable("inputs are not retained"))?;
-    let submission =
+    let mut submission =
         rebuild(&journal, new_run, artifact, &workflow, inputs)?.with_granted_capabilities(grants);
+    if let Some(limit) = run_time_limit(receipt) {
+        submission = submission.with_run_time_limit(limit);
+    }
     journal
         .commit_run_submission(&submission, policy)
         .map_err(storage)?;
@@ -113,6 +116,16 @@ fn rebuild(
         }
     }
     .map_err(storage)
+}
+
+/// The first run may have had a shorter limit than its plan allows. Keep it.
+fn run_time_limit(receipt: &JournalEvent) -> Option<core::num::NonZeroU64> {
+    match receipt {
+        JournalEvent::RunAdmissionBudget { budget, .. } => {
+            core::num::NonZeroU64::new(budget.max_run_time_seconds)
+        }
+        _ => None,
+    }
 }
 
 fn admission(

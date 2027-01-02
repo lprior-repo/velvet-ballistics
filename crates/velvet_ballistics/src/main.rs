@@ -77,6 +77,7 @@ mod run_cancel;
 mod run_cancel_ops;
 mod run_compiled;
 mod run_compiled_runtime;
+mod run_flow;
 mod run_ops;
 mod run_step;
 mod simulate;

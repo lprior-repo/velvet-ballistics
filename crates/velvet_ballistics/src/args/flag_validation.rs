@@ -16,6 +16,7 @@ fn max_positionals(command: &str) -> Option<usize> {
         | "simulate"
         | "run"
         | "run-compiled"
+        | "run-flow"
         | "submit"
         | "inspect"
         | "events"
@@ -43,6 +44,8 @@ const PATH_VALUE_FLAGS: &[&str] = &[
     "--against",
     "--out",
     "--input-bin",
+    "--contract",
+    "--input",
     "--socket",
     "--value",
     "--step-input",

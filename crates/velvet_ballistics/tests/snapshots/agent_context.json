@@ -377,6 +377,18 @@
       ],
       "summary": "Run IR"
     },
+    "run-flow": {
+      "flags": {
+        "--contract": "path!",
+        "--db": "path!",
+        "--emit": "text|yaml|postcard",
+        "--input": "path!"
+      },
+      "positionals": [
+        "workflow.vl"
+      ],
+      "summary": "Run Flow"
+    },
     "simulate": {
       "flags": {
         "--emit": "text|yaml|postcard"
