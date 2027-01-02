@@ -142,3 +142,12 @@ The corpus is written from the spec alone, before the checker works, so that it 
 **Values.** Where an area tests expressions, `values.json` holds entries such as `{"expr":"div_floor(in.a,in.b)","in":{"type":"{a:int,b:int}","json":{"a":-7,"b":2}},"type":"int","json":-4,"spec":"Operators"}`. `"refuse":"E_..."` replaces `json` where the checker must refuse. `cost` is added where the spec gives one.
 
 **Runs.** Where an area tests execution, `runs.json` holds the program, the contract, the input, the outcome of each request in order, and the expected states, requests and result.
+
+## Rulings
+
+Points that the spec leaves open, decided once for every lane. The evaluator, the budget and the corpus all follow them.
+
+1. **Items of a result.** In the cost of a macro or fold, "one unit per item of its result" counts the items of a `list` and the entries of a `dict`. Every other result adds 0, including `option`, records and tuples. An item is visited once its body has started, so `all`, `exists` and `exists_one` charge only up to the item where they stop.
+2. **No overhead.** A literal, a `let` and a `case` cost nothing beyond the parts that are evaluated.
+3. **Conditional.** `p?a:b` is an operator: `1 + W(p) + W(selected) + W(result)`, plus the cost of evaluating `p` and the selected side. The budget reserves the dearer side.
+4. **Short circuit.** `&&` and `||` cost `1 + W` of each operand that was evaluated `+ W(result)`.
