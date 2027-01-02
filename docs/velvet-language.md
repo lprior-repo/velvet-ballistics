@@ -26,7 +26,7 @@ This document defines the language. [Flowlang status](flowlang-status.md) record
 - [Verification](#verification)<br>[Admission](#admission) · [Verification conditions](#verification-conditions) · [Symbolic values](#symbolic-values) · [Facts about results](#facts-about-results) · [Merging facts](#merging-facts) · [Accumulators and carries](#accumulators-and-carries) · [Maps of any size](#maps-of-any-size) · [Budgets](#budgets) · [The logic](#the-logic) · [Certificates](#certificates) · [Determinism](#determinism) · [Evidence](#evidence) · [When the check runs](#when-the-check-runs) · [Diagnostics](#diagnostics)
 - [The compiler](#the-compiler)
 - [Strictness](#strictness)<br>[What the guarantee covers](#what-the-guarantee-covers) · [What the guarantee does not cover](#what-the-guarantee-does-not-cover)
-- [Conformance](#conformance)<br>[Checkers](#checkers) · [Runtimes](#runtimes) · [Hosts](#hosts)
+- [Conformance](#conformance)<br>[Checkers](#checkers) · [Runtimes](#runtimes) · [Hosts](#hosts) · [What an implementation chooses](#what-an-implementation-chooses)
 - [Compatibility](#compatibility)
 - [Appendix A: Step Functions parity](#appendix-a-step-functions-parity)
 - [Appendix B: JSONata parity](#appendix-b-jsonata-parity)
@@ -746,6 +746,7 @@ The checker gives every expression one **static type**. The type decides which o
 | --- | --- |
 | A literal | Its literal type. `null` and `unit` are kinds. |
 | `in`, `out`, `res`, `err`, `item`, `carry`, `c.x`, `ctx.x` | The type declared for it |
+| `index` | `int`, from 0 to one less than `max_items` |
 | `v.x` | The annotation where the slot was written, or else the inferred type of what was written |
 | A bound name | The type of the item, payload or value it is bound to |
 | Arithmetic | `int` or `float`. Both operands must be of that kind. |
@@ -841,7 +842,9 @@ fold([],z)     = z        fold(h::t,z)  = body[x=h, total=fold(t,z)]
 foldl([],z)    = z        foldl(h::t,z) = foldl(t, body[x=h, total=z])
 ```
 
-The body runs once for each item. Its type must fit the accumulator's type. The [accumulator rule](#accumulators-and-carries) says how that type is found.
+These two show the order only. No bound holds for `x-total` in every round, so a checker refuses them with `E_UNPROVED` until the body is clamped.
+
+The body runs once for each item. Its type must [fit](#typing) the accumulator's type. The [accumulator rule](#accumulators-and-carries) says how that type is found.
 
 ### Macros
 
@@ -1537,7 +1540,7 @@ Encode    = "  encode none" newline
 | `athena` | An Athena `UNLOAD` manifest, whose data objects hold the rows |
 | `inventory` | An Amazon S3 inventory manifest. Each inventory row is an item. `format` must be `csv`. |
 
-For `json`, `pointer` is an RFC 6901 pointer to an array or an object in the document, and `""` is the document itself. An object gives items `{key,value}` in document order. For `csv`, every cell is text, and a field of the row type is decoded from the cell of the same wire name as if it were JSON of its kind. A missing column, an extra column or a cell that does not fit is an invalid row.
+For `json`, `pointer` is an RFC 6901 pointer to an array or an object in the document, and `""` is the document itself. An object gives items `{key,value}` in document order. For `csv`, every cell is text, and a field of the row type is decoded from the cell of the same wire name as if it were JSON of its kind. An empty cell is `none()` for an `option` or an optional field, and empty text for a `string`. A missing column, an extra column or a cell that does not fit is an invalid row.
 
 **Execution.**
 
@@ -1887,7 +1890,7 @@ Given the same program, contract, input and recorded observations, the sequence 
 
 ### Deadlines
 
-1. Time is counted in whole seconds. The run's deadline is `to` seconds after its accepted start.
+1. Time is counted in whole seconds, and the time that a run records never goes back. If the machine's clock does, the last recorded time is used until the clock has passed it. The run's deadline is `to` seconds after its accepted start.
 2. Every other deadline is the sooner of its own and those of everything that encloses it.
 3. A deadline excludes its own instant. A result that arrives at the same second as the deadline has lost.
 4. The run's deadline ends the run as `faulted` with `RunTimeout`. No handler sees it and no retry extends it.
@@ -1920,7 +1923,7 @@ Every effect has an **operation key**. It is the [canonical encoding](#appendix-
 [tenant, deployment, run, path, state, role, operation, ordinal]
 ```
 
-`path` is the invocation path, which includes the attempt number of every enclosing repeat. `operation` is the kind of effect. `ordinal` counts the staged units of a writer and is otherwise zero. The attempt number of the effect itself is not in the key. Every attempt sends the key and the same argument bytes.
+`path` is the invocation path, which includes the attempt number of every enclosing repeat. `role` tells apart the operations of one state. It is `source`, `sink`, `unit` or `main`. `operation` is the kind of effect. `ordinal` counts the staged units of a writer and is otherwise zero. The attempt number of the effect itself is not in the key. Every attempt sends the key and the same argument bytes.
 
 ### Intent and outcome
 
@@ -1952,7 +1955,7 @@ An effect that does not mutate needs no settling. Its error goes to the retry ru
 | `Pending` | Not settled | Ask again, within the contract's bound |
 | Anything else | Unknown | The run ends as `faulted` with `Indeterminate` |
 
-A mutation whose outcome is unknown is never treated as handled, and without deduplication it is never sent again. A handler for `Timeout` after a mutation therefore runs only when it is known that nothing happened.
+A mutation whose outcome is unknown is never treated as handled, and without deduplication it is never sent again. A handler for `Timeout`, `HbTimeout` or `Socket` after a mutation therefore runs only when it is known that nothing happened.
 
 An outcome that is known is not unresolved, even if it is bad. If a mutation succeeded and its answer then fails its type or an `expect`, the error is `TaskFailed` or `Unexpected`. It happened, it is not sent again, and the handler is told so by the code. A retrier on `TaskFailed` for a mutation is therefore allowed only with `idem=logical`, like every other.
 
@@ -2227,11 +2230,11 @@ The checker represents each value by the symbols that matter for the goals.
 | `list`, `dict` | One integer variable for the length, and the symbols of one arbitrary item |
 | `option`, `result`, `variant` | One integer variable for the alternative, and the symbols of each payload |
 
-1. Two reads of one immutable value have the same symbols, also after it is copied into a slot, a field or an argument. The same expression on the same values has the same symbols, and `==` on a value and itself is true. Two calls of a service have different symbols. So do two items of a list: `xs[i]`, `xs[j]`, `first(xs)` and the item that a macro binds each have symbols of their own, which share only the facts that hold of every item. Only the same index expression gives the same symbols.
-2. The result of a service, a source, a person or a child graph is an arbitrary value of its declared type. The only other premises are the `expect` lines that were tested, the conditions that the host contract gives for the operation, and the `ensures` lines that were proved.
+1. Two reads of one immutable value have the same symbols, also after it is copied into a slot, a field or an argument. The same expression on the same values has the same symbols, and `==` on a value and itself is true. Two calls of a service have different symbols. So do two items of a list: `xs[i]`, `xs[j]`, `first(xs)` and the item that a macro binds each have symbols of their own, which share only the facts that hold of every item. Only the same index expression gives the same symbols. The distinct texts of all literals in one script are numbered together in sorted order, so that joins of literals can be compared.
+2. The result of a service, a source, a person or a child graph is an arbitrary value of its declared type. The only other premises are the `expect` lines that were tested, the conditions that the host contract gives for the operation, and the `ensures` lines that were proved. Two more come from the execution rules of [`map`](#map): a collected result has one item for each unit, so at most `max_items`, and exactly the length of `items value` if there is no batcher. A batch has from 1 to its `max_items` items.
 3. A child graph is checked once, for an arbitrary value of its input type that meets its `requires`. At the state that runs it, the checker uses its result type and its `ensures`. For a `reduce` or `loop` it also uses the constants between which each integer of the result differs from the integer that the child received as `carry`, where such constants can be proved in the child.
 
-**Conditions.** On each route, in each arm, and in each operand that a guard protects, the guard is a premise and so are the negations of the earlier guards.
+**Conditions.** On each route, in each arm, and in each operand that a guard protects, the guard is a premise and so are the negations of the earlier guards. An `err` line carries the facts that held when the state was entered, and nothing about the operation.
 
 **Arithmetic outside the logic.** A product of two variables becomes a fresh variable between the least and greatest products of their bounds. Division by a constant becomes a fresh quotient and remainder with the defining equations. Division by a variable becomes a fresh quotient and remainder, where the quotient has the sign that the operands give and is no larger than the dividend, or one away from zero for a rounding away from it. These replace an exact value by a range that contains it. They can cause a refusal and never an acceptance that is wrong.
 
@@ -2304,7 +2307,7 @@ A dropped fact is not an error in itself. A later goal that needed it fails, and
 A fold, a `reduce` and a `loop` need a fact that holds before every round. The checker finds it in a fixed way. It tries these rules in order for each integer, length, list and text that the accumulator holds. A `bool`, and an alternative of a join, needs no rule, because it can only have the values of its type.
 
 1. **Claimed.** If the seed is `check(e,#T)`, the accumulator has type `T`. For a `loop` or `reduce` it has the declared type of `carry`. The goals are that the seed is in `T` and that the body maps `T` into `T`.
-2. **Counted.** Let `k` be the number of rounds done. If the body adds to the value an amount that the facts put between constants `a` and `b`, for an arbitrary item and an arbitrary value of the accumulator's [kind form](#typing), then the value is between `seed + k·a` and `seed + k·b`, with `k` at most the greatest number of rounds less one when a round begins. The goal is the same as in rule 1, with this fact as a further premise. The same rule applies to the byte length of a text and to the length of a list. Whatever holds of the seed's items and of every item that the body adds holds of every item.
+2. **Counted.** Let `k` be the number of rounds done. If the body adds to the value an amount that the facts put between constants `a` and `b`, for an arbitrary item and an arbitrary value of the accumulator's [kind form](#typing), then the value is between `seed + k·a` and `seed + k·b`, with `k` at most the greatest number of rounds less one when a round begins. The goal is the same as in rule 1, with this fact as a further premise. The same rule applies to the byte length of a text and to the length of a list or dictionary. Whatever holds of the seed's items and of every item that the body adds holds of every item.
 3. **Floating point.** A `float` uses rule 1 only.
 
 If no rule succeeds, the program is refused with `E_UNPROVED`. The author can supply a tighter type with `check`, change the computation or clamp the value.
@@ -2531,7 +2534,7 @@ If a program is admitted and the runtime, the adapters and the host meet their o
 A conforming checker:
 
 1. admits a program only if it satisfies every rule of this specification under the given contract
-2. refuses every other program with the code that this specification assigns
+2. refuses every other program with the code that this specification assigns, apart from the freedom in [What an implementation chooses](#what-an-implementation-chooses)
 3. generates the goals of [Verification](#verification-conditions), sends them to the Z3 build in its identity under the rules of [Determinism](#determinism), and accepts only the stated answers
 4. has no option that accepts a program it would otherwise refuse
 5. names the edition it implements and refuses every other
@@ -2555,6 +2558,20 @@ A conforming runtime:
 ### Hosts
 
 A conforming host keeps the contract where the author cannot write it and has a person [approve](#conditions-on-the-program) it, authenticates people, workers and event sources, and protects stored histories from change.
+
+### What an implementation chooses
+
+This specification fixes what a program means, and when it is right. It leaves the following to an implementation, which must document each choice. A change to one that affects a verdict changes the checker identity.
+
+| Choice | What may differ between two conforming tools |
+| --- | --- |
+| The file format of the [host contract](#the-host-contract) | A contract for one tool must be converted for another |
+| The bytes of an [artifact](#the-compiler), a plan, a history and [evidence](#evidence) | Each belongs to the identity that made it. None is exchanged. |
+| The text of the [scripts](#the-logic) and the search for [certificates](#certificates) | Whether a hard goal is proved within the limits, or is `E_UNPROVED` |
+| The bytes of memory and history that the engine needs for each construct | Whether a program near its limit is `E_WORK`. The [rules for adding them up](#budgets) are fixed. |
+| The steps that checker fuel counts | Whether a very large program is `E_UNPROVED` |
+
+Two conforming checkers that both admit a program agree on its meaning. Two that give different verdicts must differ for a reason in this table, and then one of them refuses with `E_WORK` or `E_UNPROVED`. Any other difference is an error in a checker or in this specification.
 
 ## Compatibility
 
