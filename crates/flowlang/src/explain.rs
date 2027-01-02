@@ -70,7 +70,7 @@ catalog! {
     Trigger: "The trigger is malformed or differs from the host contract.", "trigger event=\"invoice.paid\" while the contract carries trigger manual";
     Secret: "A secret type is used or a sensitive value reaches a forbidden place.", "A sensitive input value is passed to a logging sink.";
     Header: "An HTTP header is forbidden.", "http charge m=post target=ledger hdr={\"Host\":\"other\"}";
-    Token: "**redacted**", "A req-mode callback omits its required callback credential.";
+    Token: "The ticket is missing, misplaced or not allowed in this mode", "task pay mode=req act=charge caps=[write] to=1s hb=none idem=none token=ctx.task.token args=unit";
     Idem: "A mutation can repeat without deduplication or idem is wrong.", "task pay mode=req act=charge idem=false to=1s args=unit retry=none";
     Repeat: "A composite state repeats mutations without permission.", "parallel branches mutate ledger with retry on=[[*]] and no contract permission";
     Errors: "An error list is unknown, hard, overlapping, or cannot match.", "err on=[QueryEval,*] class=ordinary next=failed";
@@ -147,6 +147,14 @@ mod tests {
             assert_eq!(lookup(code.name()), Some(explanation));
         }
         assert_eq!(names.len(), Code::ALL.len());
+    }
+
+    #[test]
+    fn token_explains_the_mode_and_ticket_mismatch() {
+        let explanation = get(Code::Token);
+        assert!(explanation.rule.contains("ticket is missing"));
+        assert!(explanation.example.contains("mode=req"));
+        assert!(explanation.example.contains("token=ctx.task.token"));
     }
 
     #[test]

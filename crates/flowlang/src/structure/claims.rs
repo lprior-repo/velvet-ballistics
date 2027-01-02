@@ -289,7 +289,6 @@ fn push_sink<'a>(sink: &'a crate::ast::Sink, out: &mut Vec<&'a Expr>) {
     }
 }
 
-#[allow(clippy::too_many_lines)]
 fn state_exprs<'a>(state: &'a State, out: &mut Vec<&'a Expr>) {
     push_assertions(&state.asserts, out);
     match &state.kind {

@@ -1,5 +1,3 @@
-#![allow(clippy::indexing_slicing, clippy::unwrap_used)]
-
 use std::collections::BTreeMap;
 
 use crate::ast::*;
@@ -201,10 +199,14 @@ fn handler_back_edges_reach_states_without_making_next_cyclic() {
     let analysis = graphs::analyze(&program);
     assert!(analysis.findings.is_empty(), "{:?}", analysis.findings);
     let structure = analysis.structure(BTreeMap::new());
-    let incoming = &structure.graphs["main"].states["recover"].incoming;
+    let main = structure.graphs.get("main").map(|graph| &graph.states);
+    let incoming = main
+        .and_then(|states| states.get("recover"))
+        .map(|state| &state.incoming);
     assert!(
         incoming
-            .iter()
+            .into_iter()
+            .flatten()
             .any(|edge| edge.handler && edge.from == "work")
     );
 }
@@ -226,11 +228,13 @@ fn missing_ok_target_names_the_ok_field() {
         ],
     )]);
     let found = findings(&program);
-    let target = found
-        .iter()
-        .find(|finding| finding.code == Code::Target)
-        .unwrap();
-    assert_eq!(target.field, "ok");
+    assert_eq!(
+        found
+            .iter()
+            .find(|finding| finding.code == Code::Target)
+            .map(|finding| finding.field.as_str()),
+        Some("ok")
+    );
 }
 
 #[test]
@@ -312,8 +316,21 @@ fn graph_tree_order_and_children_are_canonical() {
     assert!(analysis.findings.is_empty(), "{:?}", analysis.findings);
     let structure = analysis.structure(BTreeMap::new());
     assert_eq!(structure.graph_order, ["main", "child"]);
-    assert_eq!(structure.graphs["main"].children, ["child"]);
-    assert_eq!(structure.graphs["child"].parent.as_deref(), Some("main"));
+    assert_eq!(
+        structure.graphs.get("main").map(|graph| graph
+            .children
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()),
+        Some(vec!["child"])
+    );
+    assert_eq!(
+        structure
+            .graphs
+            .get("child")
+            .and_then(|graph| graph.parent.as_deref()),
+        Some("main")
+    );
 }
 
 #[test]
@@ -346,22 +363,22 @@ fn case_and_macro_bound_names_are_not_free_reads() {
     assert!(!claims::expr_reads(&macro_, "value"));
 }
 
-#[test]
-fn check_accepts_a_minimal_graph_without_running_the_parser() {
-    let mut minimal = program(vec![graph("main", "done", vec![succeed("done")])]);
-    let assertion = |claim, root| Assertion {
+fn assertion(claim: Claim, root: &str) -> Assertion {
+    Assertion {
         claim,
         cond: named(root),
         span: Span::default(),
-    };
-    minimal.graphs[0]
-        .requires
-        .push(assertion(Claim::Requires, "in"));
-    minimal.graphs[0]
-        .ensures
-        .push(assertion(Claim::Ensures, "out"));
-    minimal.graphs[0].states[0]
-        .asserts
+    }
+}
+
+#[test]
+fn check_accepts_a_minimal_graph_without_running_the_parser() {
+    let mut done = succeed("done");
+    done.asserts
         .extend([assertion(Claim::Never, "in"), assertion(Claim::Assert, "v")]);
+    let mut main = graph("main", "done", vec![done]);
+    main.requires.push(assertion(Claim::Requires, "in"));
+    main.ensures.push(assertion(Claim::Ensures, "out"));
+    let minimal = program(vec![main]);
     assert!(super::check(&minimal, &Density::default()).is_ok());
 }

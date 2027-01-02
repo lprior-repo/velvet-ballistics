@@ -221,7 +221,6 @@ pub(super) fn analyze(program: &Program) -> Analysis {
     }
 }
 
-#[allow(clippy::too_many_lines)]
 fn state_facts(graph: &str, state: &State) -> StateFacts {
     let mut facts = StateFacts {
         reads_err: state_reads_err(state),
@@ -666,7 +665,6 @@ fn canonical_graph_order(
     order
 }
 
-#[allow(clippy::too_many_lines)]
 fn build_graph_structures(
     program: &Program,
     graphs: &BTreeMap<String, &Graph>,
