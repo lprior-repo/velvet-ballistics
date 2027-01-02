@@ -2,7 +2,6 @@
 //!
 //! The representation keeps decoding defaults separate from the values admitted by a type.
 //! `Pending` is used only while lowering a meet whose kind has not yet been seen.
-mod automaton;
 mod encoded;
 mod inclusion;
 mod lattice;
