@@ -1,0 +1,9 @@
+[
+  {
+    "file": "base.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "The shared complete canonical base has the minimum assertions for two states."
+  }
+]
