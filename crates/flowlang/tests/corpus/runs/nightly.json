@@ -1,0 +1,39 @@
+{
+  "identity": {"tenant":"corpus","deployment":"nightly","checker_identities":["corpus-checker"]},
+  "runtime": "workflow",
+  "conditions": {"permit_narrowing": true},
+  "names": {"units":[],"assertion_density":0},
+  "types": {
+    "declarations": [
+      {"name":"amount","visibility":"public","type":"int&>=-1000000&<=1000000"},
+      {"name":"balance","visibility":"public","type":"int&>=-1000000000000000&<=1000000000000000"},
+      {"name":"batch","visibility":"public","type":"{input:unit,items:[...#row]&len>=1&len<=50}"},
+      {"name":"entry","visibility":"public","type":"{region:#region,sum_cents:#grand}"},
+      {"name":"grand","visibility":"public","type":"int&>=-5000000000000&<=5000000000000"},
+      {"name":"job","visibility":"public","type":"{day:string&=~\"\\\\d{4}-\\\\d{2}-\\\\d{2}\"}"},
+      {"name":"part","visibility":"public","type":"int&>=-50000000&<=50000000"},
+      {"name":"posting","visibility":"public","type":"{balance_cents:#balance,entry:#entry}"},
+      {"name":"region","visibility":"public","type":"\"apac\"|\"emea\"|\"us\""},
+      {"name":"report","visibility":"public","type":"{balance_cents:#balance,failed_batch_count:int&>=0&<=100000}"},
+      {"name":"row","visibility":"public","type":"{amount_cents@\"amount\":#amount,region:#region}"},
+      {"name":"sums","visibility":"public","type":"{apac_cents:#part,emea_cents:#part,us_cents:#part}"}
+    ],
+    "root": {"input":{"name":"job","graph":"main"},"result":{"name":"report","graph":"main"}}
+  },
+  "trigger": {"kind":"schedule","cron":"30 2 * * *","input_type":"job"},
+  "grants": [],
+  "flows": [],
+  "people": {"roles":[],"events":[]},
+  "permissions": {"observe":[],"exhausted_return":[],"repeat":[]},
+  "error_codes": [],
+  "limits": {
+    "source_bytes":65536,"checker_fuel":10000000,"solver_resource":10000000,
+    "work_units":10000000,"max_bytes":67108864,"memory":67108864,"concurrent_lanes":500,
+    "operations_in_progress":500,"history_records":1000000,"history_bytes":67108864,
+    "kept_events":100,"retention_sensitive_data":0,"physical_sends":1000000,
+    "adapter_operations":1000000,"child_runs":100000,"bytes_of_output":67108864,
+    "run_deadline":14400000,"loop_rounds":1000,"restarts":10,"cleanup_work":10000,
+    "cleanup_time":60000,"accepted_events":1000,"longest_service_requested_delay":60000
+  },
+  "redrive": {"who":["operator"],"within_seconds":86400,"times":3}
+}

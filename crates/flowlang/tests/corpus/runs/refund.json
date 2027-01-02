@@ -1,0 +1,35 @@
+{
+  "identity": {"tenant":"corpus","deployment":"refund","checker_identities":["corpus-checker"]},
+  "runtime": "workflow",
+  "conditions": {"permit_narrowing": true},
+  "names": {"units":[],"assertion_density":0},
+  "types": {
+    "declarations": [
+      {"name":"cents","visibility":"public","type":"int&>=0&<=1000000"},
+      {"name":"line","visibility":"public","type":"{cents:#cents,sku:string&len<=32}"},
+      {"name":"nothing","visibility":"public","type":"unit"},
+      {"name":"order_id","visibility":"public","type":"string&=~\"[A-Z0-9]{1,40}\""},
+      {"name":"outcome","visibility":"public","type":"\"declined\"|\"refunded\""},
+      {"name":"posting","visibility":"public","type":"{cents:#total,order:#order_id}"},
+      {"name":"refund","visibility":"public","type":"{lines:[...#line]&len>=1&len<=100,order:#order_id}"},
+      {"name":"total","visibility":"public","type":"int&>=0&<=100000000"}
+    ],
+    "root": {"input":{"name":"refund","graph":"main"},"result":{"name":"outcome","graph":"main"}}
+  },
+  "trigger": {"kind":"event","event_type":"shop.refund_requested","input_type":"refund"},
+  "grants": [],
+  "flows": [],
+  "people": {"roles":[],"events":[]},
+  "permissions": {"observe":[],"exhausted_return":[],"repeat":[]},
+  "error_codes": [],
+  "limits": {
+    "source_bytes":65536,"checker_fuel":1000000,"solver_resource":1000000,
+    "work_units":1000000,"max_bytes":65536,"memory":16777216,"concurrent_lanes":64,
+    "operations_in_progress":64,"history_records":100000,"history_bytes":16777216,
+    "kept_events":100,"retention_sensitive_data":0,"physical_sends":1000,
+    "adapter_operations":1000,"child_runs":1000,"bytes_of_output":65536,
+    "run_deadline":172800000,"loop_rounds":1000,"restarts":10,"cleanup_work":10000,
+    "cleanup_time":60000,"accepted_events":1000,"longest_service_requested_delay":60000
+  },
+  "redrive": {"who":["operator"],"within_seconds":86400,"times":3}
+}
