@@ -160,3 +160,4 @@ Points that the spec leaves open, decided once for every lane. The evaluator, th
 6. **Codes of built-in duties.** In a "Must be proved" column, "fits" and "finite" are `E_OVERFLOW`, a zero divisor is `E_DIV_ZERO`, an index is `E_INDEX`, and everything else is `E_RANGE`. So `abs` of the smallest `int` is `E_OVERFLOW`.
 7. **Several findings.** Where one change breaks several rules of one phase, `expect` in `cases.json` is a list of codes in source order, as in the Introduction, where a weaker guard gives both `E_ASSERT` and `E_DIV_ZERO`.
 8. **Whole and part.** A state that reads `in` and also `in.a` lists both in `uses`. They are distinct paths.
+9. **Typed evaluation.** A run evaluates `typed::Typed`, through `eval::typed(e: &Typed, env: &Env) -> Result<Value, EvalError>`, which shares its operators, macros and cost with `eval::eval`. For `sum` it passes the static result type as `types[0]`, because an empty list does not say whether its total is `0` or `0.0`.
