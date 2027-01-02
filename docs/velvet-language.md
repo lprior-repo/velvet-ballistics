@@ -2,7 +2,7 @@
 
 Language edition 2.0
 
-This document defines the language. [Flowlang status](flowlang-status.md) records what the tools in this repository implement.
+This document defines the language. [The Formal Foundation](flowlang-formal.md) is its second part. It gives the language a mathematical meaning and proves the guarantees, on paper and not by machine. [Flowlang status](flowlang-status.md) records what the tools in this repository implement.
 
 ## Contents
 
@@ -24,7 +24,7 @@ This document defines the language. [Flowlang status](flowlang-status.md) record
 - [Durability](#durability)<br>[History](#history) · [Late writes](#late-writes) · [Resume](#resume) · [Redrive](#redrive)
 - [The engine](#the-engine)<br>[Engine requirements](#engine-requirements) · [Simulation](#simulation)
 - [The host contract](#the-host-contract)<br>[Limits](#limits) · [Grants](#grants) · [Conditions on the program](#conditions-on-the-program) · [Public data](#public-data) · [Program identity](#program-identity)
-- [Verification](#verification)<br>[Admission](#admission) · [Verification conditions](#verification-conditions) · [Symbolic values](#symbolic-values) · [Facts about results](#facts-about-results) · [Merging facts](#merging-facts) · [Accumulators and carries](#accumulators-and-carries) · [Maps of any size](#maps-of-any-size) · [Budgets](#budgets) · [The logic](#the-logic) · [Certificates](#certificates) · [Determinism](#determinism) · [Evidence](#evidence) · [When the check runs](#when-the-check-runs) · [Diagnostics](#diagnostics)
+- [Verification](#verification)<br>[Admission](#admission) · [Verification conditions](#verification-conditions) · [Symbolic values](#symbolic-values) · [Facts about results](#facts-about-results) · [Merging facts](#merging-facts) · [Accumulators and carries](#accumulators-and-carries) · [Maps of any size](#maps-of-any-size) · [Budgets](#budgets) · [The logic](#the-logic) · [Certificates](#certificates) · [Determinism](#determinism) · [Theorems](#theorems) · [Evidence](#evidence) · [When the check runs](#when-the-check-runs) · [Diagnostics](#diagnostics)
 - [The compiler](#the-compiler)
 - [Strictness](#strictness)<br>[What the guarantee covers](#what-the-guarantee-covers) · [What the guarantee does not cover](#what-the-guarantee-does-not-cover)
 - [Conformance](#conformance)<br>[Checkers](#checkers) · [Runtimes](#runtimes) · [Hosts](#hosts) · [What an implementation chooses](#what-an-implementation-chooses)
@@ -407,11 +407,11 @@ Expect   = "expect" Expr .
 | `never` | First under a state | As an expression of that state | False whenever the state is entered |
 | `expect` | Before the outcomes of `task`, `http`, `call`, `ask` and `event` | Also `res` | True of a result that the program accepts |
 
-All five may read constants.
+All five may read constants. They are evaluated in order, the host's conditions first, and each may rely on those before it. An assertion is an expression like any other, so it must itself be proved to have a value.
 
-1. **`requires`.** Every state that runs the graph, and every call of the function, must prove it for the value it passes. Inside, it is a premise. At the root, the host's input type and [conditions](#conditions-on-the-program) must imply it, or the contract must permit the program to refuse input.
+1. **`requires`.** Every state that runs the graph, and every call of the function, must prove it for the value it passes. Inside, it is a premise. At the root, the host's input type and [conditions](#conditions-on-the-program) must imply it, or the contract must permit the program to refuse input. Then an input that makes it false is refused with `E_INPUT`, and no run starts.
 2. **`ensures`.** Every `end` must prove it. The state that ran the graph may use it as a premise about the result.
-3. **`assert` and `never`.** These are proved from the facts on the paths into the state. Once proved, they are premises for what follows in the state.
+3. **`assert` and `never`.** These are proved on each path into the state, with the facts of that path, before the facts of several paths are [merged](#merging-facts). Once proved, they are premises for what follows in the state. They are how an author says what different paths have in common.
 4. **`expect`.** Nothing about an outside answer can be proved, so this is a test. The runtime makes it when a successful result arrives, after the result has been checked against its type. If it is false, the operation ends in the ordinary error `Unexpected`, which goes to its clause and never to a retry. If it is true, it is a premise on every `Ok` clause. Use `expect` for what the service promised and a [guard](#clauses-and-guards) for what the program decides.
 5. An assertion of the first four kinds that cannot be proved is `E_ASSERT`. If one is false while the program runs, the engine or the machine is broken, and the run ends with the [hard fault](#hard-faults) `AssertFailed`.
 
@@ -592,9 +592,9 @@ Types are ordered by inclusion. `A ⊑ B` holds when every value of `A` is a val
 | Join, or disjunction | `A\|B` | The values in either. The least upper bound. |
 | Literal | `3`, `"us"`, `true` | The one value |
 
-Meet and join are commutative, associative and idempotent, and each distributes over the other. `_` is the identity of meet and `_|_` is the identity of join. The order in which constraints are written or combined never changes the result.
+Meet and join are commutative, associative and idempotent, and each distributes over the other. `_` is the identity of meet and `_|_` is the identity of join. The order in which constraints are written or combined never changes the result. These are laws of the sets of values. Under a [default](#defaults) each of the two operators keeps the first three laws, and neither distributes over the other.
 
-One use of `&` is not an intersection of values. A dictionary type met with a record type [constrains the record's fields](#meet-rules), although a dictionary and a record are values of different kinds. Before anything else is computed, joins are moved outward and every dictionary type in a meet with a record is applied to that record and removed. This step is commutative and associative. The laws above, and absorption (`A|(A&B)` is `A`), then hold of what is left.
+One use of `&` is not an intersection of values. A dictionary type met with a record type [constrains the record's fields](#meet-rules), although a dictionary and a record are values of different kinds. Before anything else is computed, names are replaced by their types and joins are moved outward. Every operand of a meet is then gathered, the host's included. The records among them are met, and after that each dictionary type is applied to the result and removed. So the order does not matter, also when one of the records is open. The laws above, and absorption (`A|(A&B)` is `A`), hold of what is left.
 
 Types are compared by their values. `{a!:T}`, `{a:T}` with a default and `{a:T}` contain the same values. They differ only in what [decoding](#defaults) does when `a` is absent.
 
@@ -678,7 +678,7 @@ Unlike in CUE, `^` and `$` are never needed, because a match is always of the wh
 `*` marks one alternative of a join as the default. `*8080|int&>=1&<=65535` is a port that is 8080 when data does not give one.
 
 1. A marked type is a pair `⟨V,D⟩`, where `V` is the type and `D ⊑ V` its default part. A type with no mark is `⟨V⟩` and has no default part, which is not the same as the empty one, `⟨V,_|_⟩`.
-2. `⟨V,D⟩&⟨W,E⟩ = ⟨V&W,D&E⟩` and `⟨V,D⟩&⟨W⟩ = ⟨V&W,D&W⟩`. `⟨V,D⟩|⟨W,E⟩ = ⟨V|W,D|E⟩` and `⟨V,D⟩|⟨W⟩ = ⟨V|W,D⟩`. `*⟨V⟩` is `⟨V,V⟩` and `*⟨V,D⟩` is `⟨V,D⟩`. In a join where some alternative has a `*`, one without a `*` first loses any default of its own. These are CUE's rules U0–U2, D0–D2 and M0–M3.
+2. `⟨V,D⟩&⟨W,E⟩ = ⟨V&W,D&E⟩` and `⟨V,D⟩&⟨W⟩ = ⟨V&W,D&W⟩`. `⟨V,D⟩|⟨W,E⟩ = ⟨V|W,D|E⟩` and `⟨V,D⟩|⟨W⟩ = ⟨V|W,D⟩`. `*⟨V⟩` is `⟨V,V⟩` and `*⟨V,D⟩` is `⟨V,D⟩`. In a join where some alternative has a `*`, one without a `*` first loses any default of its own. These are CUE's rules U0–U2, D0–D2 and M0–M3. They are applied to the type as written. Joins are moved outward only to compute `V`, because the default part does not distribute: `(*1|2)&(*3|1)` has the empty default, and `(*1|2)&*3|(*1|2)&1` the default 1.
 3. A default applies only if `D` is exactly one value after every meet, the host's included. A marked type whose `D` is empty or has several values is refused with `E_DEFAULT`.
 4. Defaults act in one place, the type of a required field. Anywhere else, as in the items of a list or an optional field, the type `⟨V,D⟩` means `V`, and a `*` written there directly is `E_DEFAULT`. When JSON or adapter data is [decoded](#decoding-json) into a record and a required field is absent, its default is used.
 5. Defaults never act on a program. A record expression must write every field, and a `None` for an optional one. A `null`, an empty text or a value of the wrong type is never replaced.
@@ -719,11 +719,11 @@ A plain `int`, such as the result of `len`, may appear inside an expression. It 
 
 ### Deciding inclusion
 
-`A ⊑ B` is decided, not approximated. Both types expand to finite trees. Joins are moved outward until each side is a union of join-free types, with at most 256 alternatives. The checker then asks whether a value of `A` exists outside every alternative of `B`. Each numeric, length and sibling bound becomes a linear constraint on integers. A list or dictionary needs one arbitrary element for each alternative of `B`, because one bad element is enough to leave a type. Text patterns and orders are decided by automata and floating-point bounds by interval comparison. A length bound on a text is compared with the set of byte lengths that the automaton accepts, and one on a dictionary also with the number of texts in `K` if that is finite, since keys differ. What remains is a [verification condition](#verification-conditions) in linear integer arithmetic. More than 256 alternatives is `E_UNPROVED`. A type is bottom when it is included in `_|_`, which is decided in the same way.
+`A ⊑ B` is decided, not approximated. Both types expand to finite trees. Joins are moved outward until each side is a union of join-free types, with at most 256 alternatives. A join of literals of one kind, and of ranges of one kind, counts as one alternative, so the type of `err.code` on `300..599` is one. The checker then asks whether a value of `A` exists outside every alternative of `B`. Each numeric, length and sibling bound becomes a linear constraint on integers. A list or dictionary needs one arbitrary element for each alternative of `B`, because one bad element is enough to leave a type. Text patterns and orders are decided by automata and floating-point bounds by interval comparison. A length bound on a text is compared with the set of byte lengths that the automaton accepts, and one on a dictionary also with the number of texts in `K` if that is finite, since keys differ. What remains is a [verification condition](#verification-conditions) in linear integer arithmetic. More than 256 alternatives is `E_UNPROVED`. A type is bottom when it is included in `_|_`, which is decided in the same way.
 
 ### Joining control paths
 
-Where control paths meet, a slot's type is the join of its incoming types. The types must be [compatible](#typing), or `E_JOIN` results. [Merging facts](#merging-facts) says what stays known about the value.
+Where control paths meet, a slot's type is the join of its incoming types, taken member by member. It contains every incoming type and may contain more: `{a:1,b:1}` and `{a:2,b:2}` give `{a:1|2,b:1|2}`. A [sibling bound](#records) is kept if every incoming type has it. The types must be [compatible](#typing), or `E_JOIN` results. [Merging facts](#merging-facts) says what stays known about the value.
 
 A type may be a join of several kinds, such as `int|string` or `string|null`. A value of such a type supports `==`, `!=`, [`as`](#general) and a `case` over its [kinds](#patterns), and nothing else.
 
@@ -863,7 +863,7 @@ There is no conditional operator. A `case` over a `bool` is the one way to choos
 {("apac"):1,("emea"):2}
 ```
 
-1. `{..r,a:e}` has the fields of `r`, and `a` with the value `e` whether or not `r` had it. The new type must be [compatible](#typing) with that of a field it replaces. Spreads come first. Two spreads that both have a field are `E_DUPLICATE`.
+1. `{..r,a:e}` has the fields of `r`, and `a` with the value `e` whether or not `r` had it. The new type must be [compatible](#typing) with that of a field it replaces. An optional field of `r` stays optional, and `e` is then an `#option`. Spreads come first. Two spreads that both have a field are `E_DUPLICATE`.
 2. `[..xs,e]` is the items of `xs` followed by `e`. A spread may stand anywhere in a list.
 3. `{(k):e}` is a dictionary. Its keys are texts, and the parentheses are CUE's mark of a computed field. A record's fields are fixed by its type and can never be computed. Keys in one expression that are not distinct literals are `E_KEYS`.
 4. A tuple is taken apart by a pattern. It has no other operation but `==`.
@@ -920,7 +920,8 @@ The checker gives every expression one **static type**. The type decides which o
 **Kind forms.** The kind form `U(T)` of a type is `T` with every literal, bound, length bound and pattern replaced by its kind, every `!` and default dropped and equal alternatives merged. Constructors stay, with the kind forms of their payloads. `U(int&>=0&<=9)` is `int`, `U("a"|"b")` is `string`, `U({xs:[...int8]&len<=9})` is `{xs:[...int]}` and `U(Circle(#radius)|Cash)` is `Cash|Circle(int)`.
 
 - `S` **fits** `T` when `U(S) ⊑ U(T)`. An `int` fits `int|string`, `{a:int}` fits `{a?:int}` and `None` fits `#option(int)`.
-- `S` and `T` are **compatible** when one fits the other. Two joins of constructors are also compatible when the payloads of every constructor that both have are. The join of compatible types is `S|T`, and records, tuples and lists in it are joined member by member, so that they stay one record, tuple or list.
+- `S` and `T` are **compatible** if one is `_|_`, or if all of these hold. The kinds in one are among the kinds in the other, where all constructors are one kind. Records in both have compatible common fields, and a field that one lacks is optional in the other. Tuples in both have one length and compatible members. Lists and dictionaries in both have compatible items. A constructor in both has compatible payloads, or none in either. So `S` and `T` are compatible whenever one fits the other, and `{a:None}` and `{a:Some(1)}` are too.
+- Several types are compatible if every two of them are. The order of clauses or paths never decides it. Their join is the union, in which records, tuples, lists, dictionaries and payloads are joined member by member, so that they stay one.
 
 **Expected types.** Some places say what type they want: a claim, a graph's input or result, a parameter and a field of an operation that the contract types. An expression `e` is checked against an expected type `T` as follows.
 
@@ -940,7 +941,8 @@ The checker gives every expression one **static type**. The type decides which o
 | A constant | The type of its [value](#constants) |
 | `index` | `int`, from 0 to one less than `max` |
 | A slot | The [join](#joining-control-paths) of what the routes write |
-| A bound name | The type of the part of the subject where it stands |
+| A bound name | The type of the part of the subject where it stands. A position that `for` binds is `int&>=0`. |
+| The accumulator of a fold | `T` if the seed is `e&#T`. Otherwise the [kind form](#typing) of the seed's type, which the body must fit. A seed such as `None` or `[]` therefore needs a claim. |
 | Arithmetic | `int` or `float`. Both operands must be of that kind. `a%b` has type `int&>=0`. |
 | A comparison, `!`, `&&`, `\|\|` | `bool`. The operands of `==` and `!=` must be compatible. |
 | `r.name` | The field's type `F`, or `#option(F)` if it is optional. A constructor has no fields until a pattern has opened it. |
@@ -955,7 +957,7 @@ The checker gives every expression one **static type**. The type decides which o
 | `e&T` | `T`, if the type of `e` fits it |
 | A call | As its table or declaration says. A type variable that several operands share is the join of their types, which must be compatible. |
 
-There is no expression whose type depends on where it stands.
+Two expressions depend on the type expected where they stand: a record with a field that is optional there, where `None` leaves the field out, and `{}`. `{a:None}` without an expected type is a record whose field `a` holds `None`. Nothing else depends on its place.
 
 ### Evaluation
 
@@ -993,7 +995,7 @@ Operands, arguments and members are evaluated from left to right. `&&` and `||` 
 | 7 | −3 | −3 | −2 | 1 |
 | −7 | −3 | 2 | 3 | 2 |
 
-Each floating-point operation rounds separately to nearest, ties to even. Results are never fused or computed at higher precision. There is no infinity, no NaN and no floating-point `%`.
+Each floating-point operation rounds separately to nearest, ties to even. Results are never fused or computed at higher precision. A result of negative zero is zero. There is no infinity, no NaN and no floating-point `%`.
 
 Equality compares structure. Text compares by Unicode scalar value, bytes as unsigned numbers, and `false` is before `true`. Integer magnitudes above 2⁶³−1 are invalid, except that `-9223372036854775808` is the smallest `int`.
 
@@ -1106,14 +1108,16 @@ These are decided on types and patterns alone, before any proof, by the algorith
 | A join of literals | The literals | Yes |
 | A join of constructors | One for each constructor, with its payload as the one argument | Yes |
 | A join of kinds | One for each kind, with the value as its argument | Yes |
-| `int` | The pieces into which the ends of all literal and range patterns in the column cut the type's interval | Yes |
+| `int` | The pieces into which the ends of all literal and range patterns in the column cut the type's numbers, which need not be one interval | Yes |
 | A record | One, with the fields as arguments in ASCII order. An optional field is an `#option`. | Yes |
 | A tuple | One, with the members as arguments | Yes |
-| A list, `m` being the longest fixed part among the list patterns of the column | One for each length from 0 through `m`, with the items as arguments, and one for every greater length, with the first `m` items and the rest | Yes, without the parts that the type's length bounds exclude |
+| A list, `m` being the longest fixed part among the list patterns of the column | One for each length from 0 through `m`, with the items as arguments, and one for every greater length, with the first `m` items and the rest | Yes, without the parts that the type's length bounds exclude, and with length 0 only if the item type is bottom |
 | `string` | The literal and template patterns in the column, each a regular language, and the rest | No |
 | `float`, `instant`, `bytes`, dictionary | One, without arguments | Yes |
 
 A literal, range, template or list pattern over a join of kinds stands for the part of its own kind, with itself as the argument.
+
+[Sibling bounds](#records) are not considered: a record's fields count as independent. A part without values is left out.
 
 **Matrix.** Write the clauses without guards as the rows of a matrix `P`, one column for each subject, after every `|` has been split into rows of its own and every `p as x` replaced by `p`. Let `q` be a row of patterns. `useful(P,q)` says whether some value is matched by `q` and by no row of `P`.
 
@@ -1150,7 +1154,9 @@ E_CASE  need: Card(last_digits:_),false
 E_CASE  need: Transfer(_),_
 ```
 
-**Termination and cost.** Each call removes a column or opens one level of a finite type, so the algorithm ends. The checker counts the calls. More than 65,536 for one `case` is `E_UNPROVED`, and the author divides the `case`.
+**Termination and cost.** Each call lowers the number of patterns in the matrix that are not wildcards, or keeps it and removes a column, so the algorithm [ends](flowlang-formal.md#soundness-and-completeness). The checker counts the calls. More than 65,536 for one `case` is `E_UNPROVED`, and the author divides the `case`.
+
+**Types and facts.** Coverage asks what the types allow, and [liveness](#verification-conditions) refuses what the facts exclude. Where the facts exclude a part that the type allows, give the subject a narrower type with a [claim](#claims), as in `case in.n&(int&>=5&<=10)`. For two subjects that depend on each other, match one and claim the other in its clauses. For an operation, write `Ok` alone and match the value in the next state.
 
 Adding a constructor to a type, a code to an error set or a value to a join of literals therefore breaks every `case` that looks at it, in the file and in every module that uses it, until each has said what the new one means.
 
@@ -1215,7 +1221,7 @@ The catalog is closed. A host cannot add to it. Each function is total on operan
 | `average(xs:[...float])` → `#option(float)` | The sum divided by the number of items, or `None` for `[]` | Every partial total is finite | `n` |
 | `min_of(xs:[...N])`, `max_of(xs:[...N])` → `#option(N)` | The least or greatest, or `None` for `[]` | | `n` |
 
-`sort_by`, `sort_desc_by` and `group_by` have the surcharge of `sort` on their keys. `distinct_by` has the surcharge of `unique` on its keys. `sum` of an empty list takes its kind from the item type.
+`sort_by`, `sort_desc_by` and `group_by` have the surcharge of `sort` on their keys. `distinct_by` has the surcharge of `unique` on its keys. `sum` of an empty list takes its kind from the item type, and a list whose item type is `_|_` is `E_TYPE` there.
 
 ### Folds
 
@@ -2520,6 +2526,24 @@ The same program, contract and checker identity give the same verdict everywhere
 
 5. **Resource limit.** The solver is stopped by `rlimit`, which counts its own steps and not time. The same binary with the same script is expected to spend the same count everywhere. The re-check records it, and a different answer is refused. The timeout value above turns the wall-clock timeout off. If a watchdog ends the process because of elapsed time, there is no verdict, and the program is not admitted until the check is run again.
 6. **Fuel.** The checker counts its own steps, goals and bytes against the contract's checker fuel. Running out is `E_UNPROVED`.
+
+### Theorems
+
+[The Formal Foundation](flowlang-formal.md) defines a core calculus, translates every construct of this specification into it, and states and proves these results. The proofs are written for a reader. No machine has checked them. Each carries its status there, and the [assumptions](flowlang-formal.md#trust-assumptions) they rest on are listed.
+
+| Result | What it says |
+| --- | --- |
+| [Lattice laws](flowlang-formal.md#lattice-laws) | Types are a bounded distributive lattice, and the [meet rules](#meet-rules) compute it |
+| [Coverage](flowlang-formal.md#soundness-and-completeness) | A `case` that is accepted has a clause for every value, and the algorithm ends |
+| [Expressions](flowlang-formal.md#meaning-of-expressions) | Every expression has one value, and it is in its type |
+| [Preservation](flowlang-formal.md#preservation) and [progress](flowlang-formal.md#progress) | Every state a run reaches is well typed, and a run that has not ended can always go on |
+| [Termination](flowlang-formal.md#termination) and [resources](flowlang-formal.md#resources) | A run ends after a number of steps that is known before it starts, within its reserves |
+| [Replay](flowlang-formal.md#replay) and [schedules](flowlang-formal.md#schedules) | The history determines the run, and the order of independent work does not change what it gives, with the exceptions named there |
+| [Effects](flowlang-formal.md#effects) and [authority](flowlang-formal.md#authority) | No mutating operation happens twice, and nothing leaves the run without a grant |
+| [Goals](flowlang-formal.md#from-values-to-symbols), [merging](flowlang-formal.md#merging) and [certificates](flowlang-formal.md#certificates) | What the kernel accepts is true of every run. Z3 is not trusted for this. |
+| [Admission](flowlang-formal.md#soundness-of-admission) | An admitted program has all of these properties |
+
+Some things that one would like to be true are not. [Statements that are false](flowlang-formal.md#statements-that-are-false) lists them.
 
 ### Evidence
 
