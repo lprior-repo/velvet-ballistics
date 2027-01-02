@@ -72,7 +72,7 @@ node calculate kind=succeed uses=[in.divisor,in.value] sets=[]
   succeed out=div_floor(in.value,in.divisor)
 ```
 
-The division is legal because the only edge into `calculate` carries the fact `in.divisor>0`. Without the `guard` state the checker refuses the program with `E_DIV_ZERO`. The `requires`, `ensures` and `never` lines are [assertions](#assertions). The checker proves each of them, and a program without them does not compile. The types `#request` and `#quotient` come from the host, whose `#request` never has a negative `value`.
+The division is legal because the only edge into `calculate` carries the fact `in.divisor>0`. If the guard tested `in.divisor<0` instead, the checker would refuse the program with `E_ASSERT` for the `never` line and `E_DIV_ZERO` for the division. The `requires`, `ensures` and `never` lines are [assertions](#assertions). The checker proves each of them, and a program without them does not compile. The types `#request` and `#quotient` come from the host, whose `#request` never has a negative `value`.
 
 ## Notation
 
@@ -2033,7 +2033,7 @@ The **host contract** is the trusted half of a deployment. The host writes it, o
 | Part | Content |
 | --- | --- |
 | Identity | Tenant, deployment and the accepted checker identities |
-| Program | The canonical source bytes that it approves |
+| Program | The canonical source bytes that it approves for running. They may be absent while a program is being written. |
 | Runtime | The [profile](#runtime-profiles) the program may use |
 | Conditions | What the program must require, ensure and keep. See [Conditions on the program](#conditions-on-the-program). |
 | Names | Words added to the [units](#names-and-units), and an assertion density above the least |
@@ -2291,7 +2291,7 @@ At points 2 and 3 the checker generates every goal again, compares the scripts' 
 A refusal produces findings on the standard output. Each is one JSON object on one line, in ASCII, of at most 1,024 bytes, with these keys in this order.
 
 ```json
-{"edition":"1.6","code":"E_DIV_ZERO","at":"main.calculate","line":11,"column":13,"field":"out","rule":"divisor","need":"in.divisor!=0","fix":"add_guard"}
+{"edition":"1.6","code":"E_DIV_ZERO","at":"main.calculate","line":12,"column":34,"field":"out","rule":"divisor","need":"in.divisor!=0","fix":"add_guard"}
 ```
 
 | Key | Content |
@@ -2346,7 +2346,8 @@ A diagnostic never contains a text literal of the source, input data or a secret
 1. An **artifact** holds the canonical source, the digests of the contract and the checker identity, the plan and the [evidence](#evidence). It is written whole or not at all. Any exit code but 0 leaves no artifact.
 2. The commands take the arguments in the table and no others. No option, environment variable or configuration file skips a phase, accepts an unproved goal or changes a severity. Exit code 4 is not a pass.
 3. The contract is an argument because the host chooses it. An engine uses its own copy, so a program built against another contract is refused with `E_EVIDENCE`.
-4. A result depends only on the bytes of the source, the contract and the checker. The same input gives the same output, byte for byte.
+4. A program can be checked and built before anyone approves it. It runs only after the host has put its exact bytes in the contract, as [The host contract](#the-host-contract) requires.
+5. A result depends only on the bytes of the source, the contract and the checker. The same input gives the same output, byte for byte.
 
 [Appendix K](#appendix-k-instructions-for-an-agent) is the loop that an automated author follows.
 
@@ -3445,4 +3446,4 @@ This is the whole procedure for an automated author. It adds no rule.
 4. Run `flow check FILE --contract CONTRACT`. On exit code 1, take the first finding. Go to its `line`, make the fact in `need` true and use the kind of edit in `fix`. Then return to step 3.
 5. If a finding says `ask_host`, or a `need` cannot be made true, stop. Report the finding and the reason. Never remove an assertion, widen a type, catch an error in order to ignore it or split a program to hide a cost. The compiler refuses most of these, and a person sees the rest.
 6. Run `flow build FILE --contract CONTRACT --out ARTIFACT`. The work is done when it exits with 0, and not before. Exit code 4 means that nothing was decided. Run it again, and report it if it stays.
-7. Report what the program does, each `expect` and each handler that gives up. Those are the places where the proof ends and the outside world begins.
+7. Report the result to the person who approves it: what the program does, each `expect` and each handler that gives up. Those are the places where the proof ends and the outside world begins.
