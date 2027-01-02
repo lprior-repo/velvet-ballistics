@@ -50,5 +50,13 @@
     "code": "E_CYCLE",
     "spec": "Graphs",
     "why": "The child's only node has a next edge to itself."
+  },
+  {
+    "file": "refuse-owner.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_OWNER",
+    "spec": "Graphs",
+    "why": "Both parallel branches use child_left, so that non-root graph has two owners."
   }
 ]
