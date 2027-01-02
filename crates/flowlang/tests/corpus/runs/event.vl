@@ -1,0 +1,12 @@
+wf v=1 edition=1.6 name=event runtime=workflow to=10s max_bytes=4096 root=main
+trigger kind=manual
+#input:string&len>=1&len<=40
+#payload:{status:string&len>=1&len<=40}
+#output:string&len>=1&len<=40
+graph main input=#input result=#output start=deployed
+node deployed kind=event uses=[in] sets=[]
+  event name=deploy_finished caps=[read] to=5s since=wait key=in
+  ok set=[] succeed=res.status
+  err on=[*] class=deploy next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause

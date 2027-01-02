@@ -22,6 +22,7 @@
 Events are:
 
 * `{"event":"advance"}`: observe `at_ms`.
+* `{"event":"observe","kind":"time|uuid|random","value":...}`: supply the recorded observation. `value` is a JSON-encoded Flow value, or `{"error":"TaskFailed"}` when the fact cannot be obtained.
 * `{"event":"clock","raw_ms":-1}`: supply a raw clock reading; recorded time never decreases.
 * `{"event":"request","operation":"task|http|call|reader|writer|ask|event|report","path":"main.pay","attempt":1,"args":{},"outcome":{"kind":"ok","value":{}}}`: dispatch a request and record its scripted outcome. `outcome.kind` is `ok`, `error`, `timeout`, `hb_timeout`, `socket`, `pending`, or `none`. `error` has `code` and optional `cause` and `origin`. `none` records intent but no outcome. Requests express JSON arguments, not bytes.
 * `{"event":"reply","operation":"task","path":"main.send","attempt":1,"outcome":{"kind":"ok","value":{}},"duplicate":true}`: deliver a late or duplicate reply. A refused reply changes no state.
@@ -33,6 +34,6 @@ Events are:
 
 `expect.states` lists committed entries in order, each with invocation `path`, source `state`, `kind`, and `ending` (`entered`, `ok`, `error`, `failed`, `succeeded`, `cancelled`, `faulted`, or `suspended`). `expect.requests` is the exact ordered request list, with `operation`, `path`, `attempt`, and JSON `args`; retries appear repeatedly. `expect.result` is `{"status":"running"}`, `{"status":"succeeded","value":...}`, `{"status":"failed","code":...,"cause":...}`, `{"status":"cancelled","code":"Cancelled"}`, `{"status":"faulted","code":...}`, or `{"refuse":"E_..."}`. `origin` is included when different from `code`. A refusal has empty states and requests. Optional `expect.history` lists required record kinds.
 
-A crash before intent is a `crash` followed by `resume` before the corresponding `request`. A crash after intent but before outcome uses a request whose outcome is `none`, then `crash`, `resume`, and settlement or a scripted retry. A crash after outcome places `crash` and `resume` after the request with `ok` or `error`. Duplicate replies are explicit `reply` events and add no expected request. Clock movement uses `clock` and `advance` events. Cancellation uses `cancel`.
+A crash before intent is a `crash` followed by `resume` before the corresponding `request`. A crash after intent but before outcome uses a request whose outcome is `none`, then `crash`, `resume`, and settlement or a scripted retry. A crash after outcome places `crash` and `resume` after the request with `ok` or `error`. Duplicate replies are explicit `reply` events and add no expected request. Clock movement uses `clock` and `advance` events. Observations use `observe`; replay after `crash` and `resume` consumes the recorded observation without a new event. Cancellation uses `cancel`.
 
 Cases the approved sources do not decide are omitted individually and listed in `UNDECIDED.md`. Validate all JSON with `jq empty`; never derive an answer from Rust code.
