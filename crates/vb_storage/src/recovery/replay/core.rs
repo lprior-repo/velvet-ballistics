@@ -87,7 +87,7 @@ pub fn recover_run_for_plan(
     if events.is_empty() {
         return Err(RecoveryError::NoRecoveryData { run });
     }
-    if admitted_without_plan(&events) && journal.run_inputs(run)?.is_none() {
+    if admitted_without_plan(&events) && journal.run_artifact_digest(run)?.is_none() {
         return recover_full_journal(journal, run, tracker, &[], &[]);
     }
     let (plan, digests) = load_run_plan(journal, run)?;
@@ -114,11 +114,11 @@ fn admitted_without_plan(events: &[JournalEvent]) -> bool {
 /// Loads the compiled plan and the action ABI digests of a run's accepted
 /// artifact. Both come from the artifact, never from the caller.
 pub fn load_run_plan(journal: &FjallJournal, run: RunId) -> RecoveryResult<RunPlan> {
-    let inputs = journal
-        .run_inputs(run)?
+    let artifact = journal
+        .run_artifact_digest(run)?
         .ok_or(RecoveryError::NoRecoveryData { run })?;
     let record = journal
-        .compiled_ir(inputs.artifact_digest())?
+        .compiled_ir(artifact)?
         .ok_or(RecoveryError::NoRecoveryData { run })?;
     let artifact: AcceptedArtifact = postcard::from_bytes(&record.ir)
         .map_err(|e| RecoveryError::Journal(JournalError::PostcardDecodeFailed(e)))?;

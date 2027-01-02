@@ -88,7 +88,40 @@ fn decode_for_recovery(
     }
 }
 
+/// The artifact that stored inputs of either kind name. The record must be this run's.
+fn named_artifact(bytes: &[u8], run: RunId) -> Result<WorkflowDigest, JournalError> {
+    let header = codec::decode_record_header(bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
+    let (owner, artifact) = if header.record_kind == RecordKind::RunOwnedInputs.id() {
+        let (_, record): (_, super::wire::Wire) =
+            codec::decode_record(bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
+        (record.body.run, record.body.artifact)
+    } else {
+        let (_, record): (_, RunInputsRecord) =
+            codec::decode_record(bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
+        (record.run(), record.artifact_digest())
+    };
+    if crate::index_identity::same_owner(owner.get(), run.get()) {
+        return Ok(artifact);
+    }
+    Err(JournalError::WrongRun {
+        expected: run,
+        actual: owner,
+    })
+}
+
 impl FjallJournal {
+    /// The accepted artifact of a run, as its stored inputs name it.
+    pub(crate) fn run_artifact_digest(
+        &self,
+        run: RunId,
+    ) -> Result<Option<WorkflowDigest>, JournalError> {
+        let key = crate::keys::run_header_key(run)?;
+        self.run_inputs
+            .get(key)?
+            .map(|bytes| named_artifact(&bytes, run))
+            .transpose()
+    }
+
     pub fn admitted_run_inputs(
         &self,
         run: RunId,
