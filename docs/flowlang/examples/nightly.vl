@@ -1,0 +1,64 @@
+wf v=1 edition=1.6 name=nightly runtime=workflow to=14400s max_bytes=67108864 root=main
+trigger kind=schedule cron="30 2 * * *"
+#amount:int&>=-1000000&<=1000000
+#balance:int&>=-1000000000000000&<=1000000000000000
+#batch:{input:unit,items:[...#row]&len>=1&len<=50}
+#entry:{region:#region,sum_cents:#grand}
+#grand:int&>=-5000000000000&<=5000000000000
+#job:{day:string&=~"\\d{4}-\\d{2}-\\d{2}"}
+#part:int&>=-50000000&<=50000000
+#posting:{balance_cents:#balance,entry:#entry}
+#region:"apac"|"emea"|"us"
+#report:{balance_cents:#balance,failed_batch_count:int&>=0&<=100000}
+#row:{amount_cents@"amount":#amount,region:#region}
+#sums:{apac_cents:#part,emea_cents:#part,us_cents:#part}
+const regions=["apac","emea","us"]
+graph main input=#job result=#report start=import
+  requires cond=(bytes_len(in.day)==10)
+  ensures cond=(out.failed_batch_count<=100000)
+node import kind=map uses=[in.day] sets=[failed_batch_count,parts]
+  map mode=child_run label=rows max_items=100000 conc=500 tol_cnt=100000 tol_pct=1
+  source id=exports caps=[read] to=60s args={key=concat("exports/",in.day,".csv")}
+  decode from=object format=csv header=first delim=comma type=#row
+  selector value=item
+  batcher max_items=50 max_bytes=65536 input=unit
+  processor graph=tally
+  sink collect
+  retry none
+  ok set=[failed_batch_count=res.count(r,!is_ok(r)),parts=res.flat_map(r,case(r,error(e):[],ok(s):[s]))] next=total
+  err on=[*] class=import next=stop
+node total kind=pass uses=[parts] sets=[entries:([...#entry]&len==3)]
+  never cond=(len(v.parts)>100000)
+  pass set=[entries=c.regions.map(g,{region=g,sum_cents=sum(v.parts.map(p,case(g,"apac":p.apac_cents,"emea":p.emea_cents,"us":p.us_cents)))})] next=post
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+node post kind=reduce uses=[entries,failed_batch_count] sets=[]
+  assert cond=(len(v.entries)==3)
+  reduce label=ledger max_items=3 init=0
+  items value=v.entries
+  selector value={balance_cents=carry,entry=item}
+  processor graph=book
+  retry none
+  ok set=[] succeed={balance_cents=res,failed_batch_count=v.failed_batch_count}
+  err on=[*] class=ledger next=halt
+node halt kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph tally input=#batch result=#sums start=add
+  requires cond=(len(in.items)>=1)
+  ensures cond=(out.us_cents<=50000000)
+node add kind=succeed uses=[in.items] sets=[]
+  never cond=(len(in.items)>50)
+  succeed out=let(by,c.regions.map(g,sum(in.items.filter(r,r.region==g).map(r,r.amount_cents))),{apac_cents=by[0],emea_cents=by[1],us_cents=by[2]})
+graph book input=#posting result=#balance start=write
+  requires cond=(in.entry.sum_cents<=5000000000000)
+  ensures cond=(out>=-1000000000000000)
+node write kind=task uses=[in,in.balance_cents,in.entry.sum_cents] sets=[]
+  never cond=(in.balance_cents<-1000000000000000)
+  invoke mode=req act=post_entry caps=[post] to=30s hb=none idem=logical token=none args=in
+  retry on=[Socket,Timeout] max=5 int=1s bo=2 cap=30s jit=full
+  ratelimit none
+  expect cond=(res.balance_cents==in.balance_cents+in.entry.sum_cents)
+  ok set=[] succeed=res.balance_cents
+  err on=[*] class=ledger next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
