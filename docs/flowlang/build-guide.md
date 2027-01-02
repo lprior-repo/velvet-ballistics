@@ -151,3 +151,6 @@ Points that the spec leaves open, decided once for every lane. The evaluator, th
 2. **No overhead.** A literal, a `let` and a `case` cost nothing beyond the parts that are evaluated.
 3. **Conditional.** `p?a:b` is an operator: `1 + W(p) + W(selected) + W(result)`, plus the cost of evaluating `p` and the selected side. The budget reserves the dearer side.
 4. **Short circuit.** `&&` and `||` cost `1 + W` of each operand that was evaluated `+ W(result)`.
+5. **Work of a state.** Work units count evaluated expressions only. A state, a route and a round add none of their own. `cleanup_work` is a separate limit and is never part of the comparison with `work_units`.
+
+**Sources for the corpus.** Authors may use the whole spec, the contract format in `contract.md`, and these rulings. The sections named in a task say where its cases come from, not what may be read. "Undecided" means that none of the three sources gives an answer. Such a point removes one case, never an area. Where only engine bytes or history bytes are open, set those limits generously in the contract and test the others.
