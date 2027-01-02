@@ -3676,6 +3676,7 @@ vl 2.0 refund within:2d bytes:65536 on:manual
 Calling:DataLimit|Socket|TaskFailed|Timeout
 graph main(#refund) -> #outcome fails:Calling|PaymentLost|Unexpected
   requires in.cents>=1
+  ensures out=="declined"||out=="refunded"
   route: case in.cents
     ..5000 -> pay
     5001.. -> approve
@@ -3697,11 +3698,11 @@ graph main(#refund) -> #outcome fails:Calling|PaymentLost|Unexpected
 
 | | Spelled out | This edition |
 | --- | ---: | ---: |
-| Lines | 25 | 21 |
-| Bytes | 1,233 | 949 |
+| Lines | 25 | 22 |
+| Bytes | 1,233 | 992 |
 | Longest line | 129 | 84 |
 | States | 7 | 4 |
-| Assertions | 0 | 3 |
+| Assertions | 0 | 4 |
 | Clauses that catch every error | 2 | 0 |
 
 The first version also leaves open what the second must decide. Its handlers catch `[*]`, so the program does not say that a refused answer and a lost payment are different. Its `else` takes whatever the first condition did not. In the second version each error has a clause, each amount has a range, and the signature says what can come out.
