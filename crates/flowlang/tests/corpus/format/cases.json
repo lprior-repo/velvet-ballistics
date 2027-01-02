@@ -1,0 +1,26 @@
+[
+  {
+    "in": "record-fields.in.vl",
+    "out": "record-fields.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Record fields and contract entries sort by ASCII bytes; route bindings sort with them."
+  },
+  {
+    "in": "type-declarations.in.vl",
+    "out": "type-declarations.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Type declarations sort by strictly increasing ASCII bytes."
+  },
+  {
+    "in": "state-order.in.vl",
+    "out": "state-order.out.vl",
+    "spec": "Canonical form",
+    "why": "The start state is printed first and every edge points down the page."
+  },
+  {
+    "in": "explicit-empty-defaults.in.vl",
+    "out": "explicit-empty-defaults.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Mandatory empty uses and sets fields stay explicit; nothing is left to a default."
+  }
+]
