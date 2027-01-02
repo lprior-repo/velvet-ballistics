@@ -1,52 +1,130 @@
 # The Velvet language specification
 
-**Edition 1.5** · Plans 1.5 · Dense Flow 1 · Flow 1.2 · Manifest `VL1.2`
-
-The offline Velvet 1.5 compiler and proof generator are written in safe Rust. Start with Part P for a combined plan or use the Dense Flow examples for a single workflow. Part D defines the broader proof system. The implementation table near the end lists the supported fragment.
+**Edition 1.5** is what the tools on `main` check today. **Edition 1.6** is specified in [Part E](#part-e--edition-16) and not implemented.
 
 ![A ribbon divides into four lanes as it crosses a bridge, then rejoins on the far side.](velvet-assets/bridge.png)
 
-A Velvet workflow starts with a value. It passes that value through a graph of named steps and ends with a result or a failure. A step can calculate a value, choose a path, wait, or ask a service to do something. The host decides which services the workflow may use and how much work it may do.
+Velvet has one format for writing a workflow. It is **Flow**, spelled out one clause per line, in a `.vl` file that begins with `wf v=1`. The text you read is the text a host approves and the text a run executes.
 
-A `.vl` file contains the workflow. It cannot grant itself permission to run. Before the first step, the compiler checks the workflow against the host's input types, permissions and limits.
+A workflow starts with a value. It passes that value through a graph of named steps and ends with a result or a failure. A step can calculate a value, choose a path, wait, or ask a service to do something. The host decides which services the workflow may use and how much work it may do. A `.vl` file cannot grant itself permission to run. Before the first step, a checker compares the workflow with the host's input types, permissions and limits.
 
-[What runs today](#what-runs-today) · [Planned changes](#part-e--planned-for-edition-16) · [Six models in one plan](#p1-one-workflow-across-six-models) · [A first example](#a-first-example) · [Dense syntax](#writing-a-dense-workflow) · [Proof generation](#proving-a-dense-workflow) · [Workflows](#part-b--workflows) · [Expressions](#b5-pure-expressions) · [Maps](#b7-map-parallel-and-join) · [Proofs](#part-d--symbolic-proofs) · [Manifest](#c1-portable-manifest-and-data) · [Compact programs](#part-a--compact-programs)
+**Start:** [What runs today](#what-runs-today) · [Write this](#write-this) · [Author rules](#author-rules) · [A longer example](#a-longer-example) · [Other formats](#other-formats) · [How to read this specification](#how-to-read-this-specification)
 
-**New in 1.5.** Use a plan for shared dependencies, explicit joins, finite streams, graph traversal, fixed points and supervision. [Part P](#p1-one-workflow-across-six-models) starts with a complete example. For a single workflow with control flow and effects, start here.
+**Flow:** [Grammar](#grammar) · [Graphs and slots](#b3-nested-dag-and-snapshots) · [Values](#b4-values-and-constraints) · [Expressions](#b5-pure-expressions) · [Node behavior](#node-behavior) · [Maps](#b7-map-parallel-and-join) · [Calls and errors](#b8-effects-retries-and-errors) · [Edition 1.6](#part-e--edition-16)
+
+**Checking and recovery:** [Proofs](#part-d--symbolic-proofs) · [Manifest and journal](#part-c--portable-assurance-and-interchange)
+
+**Not for new files:** [Dense Flow](#part-l--legacy-dense-flow) · [Plans](#part-p--plans) · [Compact programs](#part-a--compact-programs)
 
 ## What runs today
 
-This specification describes more than the code does. Check this table before relying on a section.
+This specification describes more than the code does. This table says what `main` does. Check it before relying on a section.
 
-| What you write | What the code does with it today |
+| What you have | What the code does with it today |
 | --- | --- |
-| Compact programs (Part A) | The `velvet` command checks and runs them. |
-| Dense Flow and plan files | `velvet-compiler` checks them and produces evidence. Nothing runs them. |
-| The expanded `wf v=1` form | `velvet-compiler expand` writes it and `structural` checks its grammar and selected rules. The proof commands do not accept it as input. |
-| `velvet-ballistics/v1` YAML | The Velvet Ballistics runtime executes it. It has its [own specification](../velvet-ballistics-MASTER.md). |
-| The Part C manifest, plan and journal formats | Specified only. No compiler or runtime code reads or writes them. A test builds the C7 example bytes. |
-| The edition 1.6 changes in Part E | Not implemented. The current compiler refuses the new syntax. |
+| A spelled-out `wf v=1` file | `velvet-compiler structural` checks its grammar, graph shape, `uses` and `sets`. No tool proves it. Nothing runs it. |
+| A dense `flow` file | `velvet-compiler` proves it against a host contract and writes evidence. `expand` prints its spelled-out form. Nothing runs it. |
+| A plan file | `velvet-compiler` proves it against a host contract and writes evidence. Nothing runs it. |
+| A compact program | The `velvet` command checks it and runs it. |
+| A `velvet-ballistics/v1` YAML file | The runtime runs it. It has its [own specification](../velvet-ballistics-MASTER.md). |
+| The manifest, plan, journal and certificate formats in Part C and D7 | Specified only. No compiler or runtime code reads or writes a C1 manifest or a C5 journal. A test builds the C7 example bytes. |
+| Anything from edition 1.6 | Not implemented. The checker refuses the new syntax. |
 
-The current compiler also differs from this specification in these ways.
+So the format to write is not yet the format a tool can prove. Until the checker reads `wf v=1` for proofs, evidence comes only from a dense source, and a host contract pins the dense bytes.
+
+`structural` prints `PASS` for some files that this specification refuses. It does not check types, ranges, host permissions or cost. It also misses an undefined constant, a `res` or `err` read where none exists, a normal edge into `report_fail`, a repeated error code and a nested collection method that rebinds `x`. Treat `PASS` as a grammar and graph check, never as acceptance.
+
+The proof checker for dense Flow differs from this specification in these ways.
 
 - A rejection prints a bare code such as `E_DIV_ZERO`, without the location line that B10 describes.
-- Only `case` arms narrow a range. A test inside `?:` or `&&` does not, so `in.divisor<=0?0:in.value/in.divisor` is refused as a possible division by zero.
-- For a Dense Flow file the reported `space` is the host's `max_bytes` ceiling rather than a computed total.
-- Static evidence does not record which compiler revision produced it.
+- It demands a proof for every operand, including one that `&&`, `||` or `?:` would skip at run time. [Proving a guarded operation](#proving-a-guarded-operation) shows what to write instead.
+- It refuses any arithmetic that might overflow or divide by zero, even at a node whose handlers would catch the fault.
+- The reported `space` is the host's `max_bytes` ceiling rather than a computed total.
+- Evidence does not record which compiler revision produced it.
 
-## A first example
+## Write this
+
+This is a complete workflow. It divides two numbers and returns zero when the divisor is not positive.
+
+```text
+wf v=1 name=divide to=2s max_bytes=4096 root=main
+graph main input=request result=quotient start=guard
+node guard kind=choice uses=[in.divisor] sets=[]
+  when cond=(in.divisor<=0) set=[] succeed=0
+  else set=[] next=calculate
+node calculate kind=succeed uses=[in.divisor,in.value] sets=[]
+  succeed out=in.value/in.divisor
+```
+
+| Line | Meaning |
+| --- | --- |
+| `wf` | The workflow's name, its deadline, the most bytes any one value may hold, and the graph that runs first. |
+| `graph` | A graph's name, the host types of its input and result, and its first node. |
+| `node` | A node's name and kind, every path it reads (`uses`) and every slot it writes (`sets`). |
+| Indented lines | What the node does, one clause per line, and where control goes next. |
+
+The types `request` and `quotient` come from the host. Here `request` is a record with a `divisor` from −10 through 10 and a `value` from 0 through 100. Only the `else` arm reaches `calculate`, so the divisor there is at least 1.
+
+Check the file from the repository root.
+
+```sh
+cargo run --locked -q -p velvet-compiler -- structural divide.vl
+```
+
+## Author rules
+
+These rules are enough to write a file that fits the grammar. Part B defines each one in full.
+
+1. **Layout.** One header, then constants, then graphs. Each graph is a `graph` line followed by its nodes. Each clause line starts with exactly two spaces. One space separates fields. No tabs, blank lines, trailing spaces or comments. End every line with LF, including the last.
+2. **Field order.** Write every field, in the order shown in the table below. Nothing has a default and nothing may be left out.
+3. **Names.** A name matches `[a-z][a-z0-9_]{0,63}`, does not end in two underscores and is not `true`, `false`, `null` or `unit`. Slots also cannot take a reserved root such as `in`, `v` or `res`.
+4. **Sorting.** Sort the entries of `uses`, `sets`, `set`, `caps`, record literals and constants by ASCII. Keep arms, handlers, retries, branches and list items in the order you mean.
+5. **Reading.** `in` is the graph's input. `v.name` is a slot written by an earlier node. `c.name` is a constant. `res` is a successful result and exists only on an `ok` line. `err.code`, `err.cause` and `err.class` exist only in a node that handlers lead to.
+6. **`uses`.** List every `in` path the node reads, as written, and the bare slot name for every `v` read. Constants, `res`, `err` and the other roots are not listed. The list must be exact.
+7. **`sets`.** List every slot that the node's `next` exits write. Each exit must write all of them. A slot is written once and never changed.
+8. **Edges.** `next` names a node in the same graph. Graphs have no cycles. Repeat work with `loop` or `map`. Every node must be reachable, and every path must end in `succeed`, `fail` or `report_fail`.
+9. **Meeting paths.** When two edges lead to the same node, both must arrive with the same slots. A handler edge arrives with the slots that existed before the failing node.
+10. **Children.** `parallel`, `map` and `loop` run another graph. Each graph other than the root has exactly one caller. A child sees only the value passed to it, as its own `in`.
+11. **Errors.** Every `task`, `http`, `parallel`, `map`, `loop` and `observe` node has one `ok` line and then one or more `err` lines. The last is `err on=[*]`. In edition 1.5 a handler leads only to a `fail` or `report_fail` node.
+12. **Authority.** Types, services, permissions and limits come from the host. Nothing in the file grants them.
+
+Replace capital letters with your own text. `E` is an expression, `N` a node, `G` a graph, `D` whole seconds such as `10s`, and `ROUTE` is one of the three exits in the last row.
+
+| Kind | Clause lines, in order |
+| --- | --- |
+| `pass` | `pass ROUTE` |
+| `choice` | one or more `when cond=(E) ROUTE`, then `else ROUTE` |
+| `wait` | `wait dur=E next=N` or `wait until=E next=N` |
+| `succeed` | `succeed out=E` |
+| `fail` | `fail err=E cause=E` |
+| `task` | `invoke mode=req act=NAME caps=[] to=D hb=none idem=none token=none args=E`, then retry lines, then outcomes |
+| `http` | `http m=GET target=NAME path=E caps=[] secret=none to=D hb=none idem=none hdr={} qry={} body=null`, then retry lines, then outcomes |
+| `parallel` | two or more `branch id=NAME graph=G arg=E`, then outcomes |
+| `map` | `map mode=lane label=NAME max_items=100 conc=10 tol_cnt=0 tol_pct=0`, `items value=E`, `selector value=item`, `batcher none`, `processor graph=G`, `sink collect`, then outcomes |
+| `loop` | `loop max=8 init=E graph=G until=(E) exhausted=fail`, then outcomes |
+| `observe` | `observe kind=time`, `uuid` or `random`, then outcomes |
+| `report_fail` | `report target=NAME caps=[] to=D value=E` |
+| Retry lines | `retry none`, or one or more `retry on=[Timeout] max=2 int=1s bo=2 cap=4s jit=full`. Then at most one `ratelimit on=[429] wait=5s max_waits=2` |
+| Outcomes | `ok ROUTE`, then one or more `err on=[*] class=NAME next=N` |
+| `ROUTE` | `set=[slot=E] next=N`, `set=[] succeed=E` or `set=[] fail=E cause=E` |
+
+## A longer example
 
 Suppose a review contains a list of scores. Discard any score that failed review or fell below the minimum. Add the rest. Return `"ship"` when the sum reaches 80 and `"hold"` otherwise.
 
 ```text
-flow review(5s,65536,main)
-fn main(in:batch)->decision@score
-score[in.limit:(int&>=0&<=100),points:(int&>=0&<=10000)]: let points=in.rows|>filter(x.ok&&x.score>=in.limit)|>map(x.score)|>fold(0,a+x) -> decide
-decide[label:("hold"|"ship")]: case{v.points>=80=>let label="ship" -> finish,_=>let label="hold" -> finish}
-finish: return v.label
+wf v=1 name=review to=5s max_bytes=65536 root=main
+graph main input=batch result=decision start=score
+node score kind=pass uses=[in.limit:(int&>=0&<=100),in.rows] sets=[points:(int&>=0&<=10000)]
+  pass set=[points=fold(in.rows.filter(x,x.ok&&x.score>=in.limit).map(x,x.score),0,a+x)] next=decide
+node decide kind=choice uses=[points] sets=[label:("hold"|"ship")]
+  when cond=(v.points>=80) set=[label="ship"] next=finish
+  else set=[label="hold"] next=finish
+node finish kind=succeed uses=[label] sets=[]
+  succeed out=v.label
 ```
 
-Read the pipeline from left to right. Each `|>` passes the previous result to the next operation. The host defines `batch` as a record containing a minimum score `limit` in 0..100 and up to 100 rows. Each row has a Boolean field `ok` and an integer `score` from 0 through 100. The result type `decision` allows just the two labels in the example.
+The host defines `batch` as a record containing a minimum score `limit` in 0..100 and up to 100 rows. Each row has a Boolean field `ok` and an integer `score` from 0 through 100. The result type `decision` allows just the two labels in the example.
 
 Try the workflow with a minimum of 30 and these four rows.
 
@@ -57,7 +135,7 @@ Try the workflow with a minimum of 30 and these four rows.
 | 2 | true | 25 | Discard the row because 25 is below 30 |
 | 3 | true | 45 | Keep 45 |
 
-The filter keeps rows 0 and 3. The projection produces `[35,45]`. The fold starts at zero and adds 45, then 35. It works from right to left. The `case` expression compares the resulting `v.points` with 80. Equality counts, so the result is `"ship"`. With no rows, the fold returns its seed and the result is `"hold"`.
+The filter keeps rows 0 and 3. The `map` call produces `[35,45]`. The fold starts at zero and adds 45, then 35. It works from right to left. The `choice` node compares the resulting `v.points` with 80. Equality counts, so the result is `"ship"`. With no rows, the fold returns its seed and the result is `"hold"`.
 
 ```mermaid
 flowchart LR
@@ -73,589 +151,44 @@ flowchart LR
     class E choice
 ```
 
-### What the compiler knows
+The refinement `points:(int&>=0&<=10000)` makes a promise about **every** permitted input. The host admits at most 100 rows, each worth at most 100 points. Filtering cannot add a row. That gives a checker a way to prove the promise without trying every list. Change the upper bound to 9,999 and a batch of 100 approved rows worth 100 points each breaks the promise, so the checker must refuse it. Widening it to 10,001 changes the approved bytes. Even if the wider promise is true, the old approval no longer applies.
 
-The declaration `points:(int&>=0&<=10000)` makes a promise about **every** permitted input. The host admits at most 100 rows, each worth at most 100 points. Filtering cannot add a row. That gives the checker a way to prove the promise without trying every list.
+The collection methods use a closed subset of the [CEL expression model](https://github.com/cel-expr/cel-spec/blob/master/doc/langdef.md). Refinements follow [CUE's intersection rules](https://cuelang.org/docs/tour/basics/constraints/). The right fold follows [Dhall's list operations](https://docs.dhall-lang.org/references/Built-in-types.html). Velvet parses each form itself and needs none of those tools.
 
-Change the upper bound to 9,999. A batch of 100 approved rows worth 100 points each breaks the promise, so the compiler must refuse it. Widening the annotation to 10,001 changes the approved bytes. Even if the wider promise is true, the old approval no longer applies.
+## Other formats
 
-### The language features in this example
+Flow is the only format for new workflows. The others exist for the reasons given here, and the rest of this document relies on this table for their status.
 
-| Write this in `.vl` | Meaning |
-| --- | --- |
-| `in.rows.filter(x,x.ok).map(x,x.score)` | Keep approved rows and extract their scores. The two collection operations use the [CEL expression model](https://github.com/cel-expr/cel-spec/blob/master/doc/langdef.md). |
-| `int&>=0&<=100` | Apply all three constraints to the same value. This follows [CUE's intersection rules](https://cuelang.org/docs/tour/basics/constraints/). |
-| `fold(xs,0,a+x)` | Give the accumulator an integer seed. Each step must return an integer. The right-fold rule follows [Dhall's list operations](https://docs.dhall-lang.org/references/Built-in-types.html). |
+| Format | How to recognize it | Standing |
+| --- | --- | --- |
+| Dense Flow, [Part L](#part-l--legacy-dense-flow) | First line begins `flow `, nodes are one line each | Legacy edition 1.5 spelling of Flow. Existing files still check. It gets no edition 1.6 syntax. Write one only to produce proof evidence today. |
+| Plan, [Part P](#part-p--plans) | First line begins `flow `, one `fn` line ends in `@plan` | Frozen. Existing files still check. No new operators. Not part of the one format. |
+| Compact programs, [Part A](#part-a--compact-programs) | First line begins `wf name=`, with no `v=1` | Three fixed test profiles of the `velvet` command. They look like Flow and are not Flow. |
+| YAML | `version: velvet-ballistics/v1`, described in [its own specification](../velvet-ballistics-MASTER.md) | Frozen. It is what runs today and is to be retired once Flow runs. |
 
-Here `xs` stands for a list expression. Velvet parses each form itself. There is no language selector, external expression string or CUE installation. B4 and B5 describe these operations in the expanded graph. The dense syntax below explains how a pipeline becomes that graph.
+Two expressions change meaning between YAML and Flow. YAML integer `/` truncates toward zero, so −7 divided by 3 gives −2. Flow gives −3, because its division is Euclidean. YAML `and` and `or` always evaluate both sides. Flow `&&` and `||` stop as soon as the result is known.
 
 ## How to read this specification
 
-Read **Writing a dense workflow** for the syntax of every operation. **Part B** defines the expanded form and meaning of those operations. B1–B3 describe files, graphs and bindings. B4–B5 cover values, constraints and expressions. B6–B8 explain control flow, concurrency and service calls. B9–B11 cover recovery, compiler checks and safety. B12 follows one job through a million-record Map.
+**Part B** defines Flow. B1–B3 describe files, graphs and bindings. B4–B5 cover values, constraints and expressions. B6–B8 explain control flow, concurrency and service calls. B9–B11 cover recovery, compiler checks and safety. B12 follows one job through a million-record Map. **Part E** adds the edition 1.6 rules to Part B.
 
-**Part D** explains why the checker can reason about a whole collection by considering one arbitrary element. It also specifies the evidence format. **Part C** defines the information tools exchange. **Part A** describes the three smaller file formats already accepted by the compact CLI. The appendices compare Velvet with the [Amazon States Language](https://states-language.net/spec.html) and the [Gleam language](https://tour.gleam.run/flow-control/case-expressions/).
+**Part D** explains why the checker can reason about a whole collection by considering one arbitrary element. It also specifies the evidence format. **Part C** defines the information tools exchange. **Parts L, P and A** describe the formats in the table above. The appendices compare Velvet with the [Amazon States Language](https://states-language.net/spec.html) and the [Gleam language](https://tour.gleam.run/flow-control/case-expressions/).
 
-The dense source rules and the requirements in Parts A–D and P are normative for their respective profiles. Part E lists planned changes. It is not normative and nothing implements it. Examples and comparisons illustrate the rules. An implementation must identify the profiles it supports and reject unsupported forms. The authored file extension is always `.vl`. Natural-language instructions, a model's verdict and an `unsafe_ack` flag confer no authority.
+Parts A–D, L and P are normative for their own formats. Part E is normative for an implementation that claims edition 1.6, and none does. Examples and comparisons illustrate the rules. An implementation must identify what it supports and reject everything else. The authored file extension is always `.vl`. Natural-language instructions, a model's verdict and an `unsafe_ack` flag confer no authority.
 
-## Writing a dense workflow
+Several version numbers appear below. They count different things.
 
-Use one line per node. The name on the left gives other nodes a destination. The operation on the right says what this visit does. A graph starts with `fn`. Its argument and result name two schemas in the host contract. The name after `@` selects the first node.
-
-The compiler expands this notation into B2 Flow. It derives the input and output lists from expressions and bindings. Expansion preserves the order of guards, branches, retries and handlers. It never creates authority. The host pins the authored bytes separately, and the C1 source field contains the exact expanded bytes.
-
-### Quick reference
-
-Letters in these tables are placeholders. Replace `E` with a B2 expression, `G` with a graph name, `N` with a node label and `R` with a route. `D` is a positive integer followed by `s`. Bracketed capability and error lists are literal source syntax.
-
-| Declaration | Form |
+| Number | What it versions |
 | --- | --- |
-| Workflow | `flow name(D,max_bytes,G)` |
-| Constant | `const name=E` |
-| Named graph | `fn G(in:input_type)->result_type@N` |
-| Node | `N: operation` |
-| Refined node | `N[in.field:(int&>0),slot:(bool)]: operation` |
-
-| Node kind | Operation |
-| --- | --- |
-| Pass | `let name=E -> N` or `pass R` |
-| Choice | `case{E=>R,E=>R,_=>R}` |
-| Wait | `wait(E) -> N` or `until(E) -> N` |
-| Succeed | `return E` |
-| Fail | `fail(code,cause)` |
-| Task | `task(mode,action,caps,D,hb,idem,token,args)` |
-| HTTP | `http(method,target,path,caps,secret,D,hb,idem,hdr,qry,body)` |
-| Parallel | `parallel(left=G(E),right=G(E))` |
-| Map | `map(mode,label,max_items,conc,tol_cnt,tol_pct,source,selector,batch,G,sink)` |
-| Loop | `loop(max,init,G,test,exhausted)` |
-| Observe | `observe(kind)` |
-| Report failure | `report(target,caps,D,value)` |
-
-Task, HTTP, Parallel, Map, Loop and Observe require an outcome suffix. Only Task and HTTP allow retry and rate rules before that suffix.
-
-| Clause | Form |
-| --- | --- |
-| Retry | ` retry(errors,max,D,bo,D,jit)` |
-| Rate wait | ` rate(errors,D,max_waits)` |
-| Success | ` ok R` |
-| Error | ` err(errors,class,N)` |
-
-### Declarations and bindings
-
-Use UTF-8 and LF after every line, including the last. Follow the spaces shown. The clause separator is one ASCII space. Quoted strings keep their own whitespace. No comments, indentation, blank lines or trailing whitespace. The file and every expanded line must fit B2. Dense lines also have the 16,384-byte ceiling including LF.
-
-Start with one workflow header. Declare zero or more constants in strictly increasing ASCII name order. Then declare one or more graphs, each with one or more nodes. A new `fn` begins the next graph. The header's last argument selects the root. Each `@` selects a local entry label. The name `in` is fixed. Input and output type names refer to host schemas. A graph is a named unit of ownership under B3. Recursion and arbitrary graph calls remain forbidden.
-
-Read a constant as `c.name` and an earlier slot as `v.name`. An input read contributes its complete path to `uses`. A read of `v.user.name` contributes `user`. All `let` targets contribute to `sets`. Both lists are sorted and deduplicated. The expander examines actual expression references, including lazy arms. A string containing `"in.secret"` contributes no read.
-
-Supply only the refinements needed at this node. Each path can appear once and must name an actual read or write. Annotations accept the B2 integer, string byte-length, Boolean and label-union constraints, including `str&len>0` and `"hold"|"ship"`. Enclose each constraint in parentheses. The expander never invents a grant or infers a proof from a refinement.
-
-### Routes and control flow
-
-A route is `-> N`, `let first=E,second=E -> N`, `return E` or `fail(code,cause)`. List one or more fresh bindings in ASCII order. All read the same entry snapshot. `pass` takes any route. A stand-alone `let` abbreviates `pass let`. A stand-alone `return` or `fail` creates its own terminal node.
-
-`case` requires one or more ordered Boolean arms and one final `_` fallback. Use `=>` followed immediately by the route. For a direct jump, write `case{in.ok=>-> accept,_=>-> reject}`. The first true guard wins. B3 governs the bindings on each outgoing edge. Relative waits take integer seconds. Absolute waits take an Instant.
-
-### Actions and outcomes
-
-Use a nonempty ordered sequence of handlers after exactly one `ok` route. The final handler must catch `[*]`. Other error lists use explicit codes or ascending status ranges, for example `[502..504,Socket]`. Handlers transfer only to local `fail` or `report` nodes. Use `res` on success and `err.code` or `err.cause` at an error destination.
-
-```text
-send: task(token,check,[compute],10s,3s,logical,ctx.task.token,{value=in}) retry([Timeout],1,1s,1,1s,none) ok return res err([*],worker,stop)
-stop: fail(err.code,err.cause)
-```
-
-Modes are `req`, `sync` and `token`. Only `token` uses `ctx.task.token`. Supply `none` otherwise. A heartbeat is `none` or a duration shorter than the timeout. Idempotency is `none` or `logical` under B8. Use sorted capability IDs such as `[read,write]`. An empty list is `[]`. HTTP methods are `GET`, `HEAD`, `OPTIONS`, `PUT`, `POST`, `PATCH` and `DELETE`. Target and credential are manifest aliases. Use `none` for an absent credential. Path, headers, query and body are expressions.
-
-Write zero or more retry clauses and then at most one rate clause. Retry durations are the initial interval and cap. The integer factor is `bo`. Jitter is `none` or `full`. Omission emits `retry none`. The rate rule uses a wait duration and maximum wait count. All B8 and C4 restrictions still apply.
-
-Use `observe(time)`, `observe(uuid)` or `observe(random)` for a permitted recorded fact. A report sends its value once and preserves the original ordinary failure.
-
-### Child graphs
-
-`parallel` takes two or more `label=graph(argument)` branches in declaration order. A loop takes a positive maximum, initial expression, body graph, post-test over `carry` and either `fail` or `return` for exhaustion. B6 requires explicit permission for exhaustion by return.
-
-A Map uses `lane` or `child_run`. Supply all six control fields before the data stages. The selector expression sees `item` and `index`. The processor receives the selected value or batch as `in`.
-
-| Position | Alternatives |
-| --- | --- |
-| Source | `items(E)` or `source(name,caps,D,args)` |
-| Batch | `none` or `batch(max_items,max_bytes,input)` |
-| Sink | `collect` or `sink(name,caps,D)` |
-
-```text
-export: map(child_run,jobs,500,16,2,10,source(records,[read],5s,{}),item,batch(10,4096,unit),child,sink(ledger,[write],20s)) ok return res err([*],export,stop)
-```
-
-The child Map takes up to 500 original items, runs at most 16 processors concurrently and batches at most ten items per unit. A failed full batch would exceed the count tolerance of two even if the percentage limit allowed it. B7 defines ordering and publication.
-
-### Expressions and pipes
-
-All B2 expression forms retain their spelling. A pipe takes the whole preceding conditional expression as its first argument. Pipes associate left. Use parentheses when a pipeline is itself an operand or one arm of a ternary. Inside argument lists, lists, records and parentheses a new expression can contain its own pipeline. Each chain admits at most ten stages. B2 still limits the expanded expression.
-
-| Stage after `xs` | Expansion for a simple receiver |
-| --- | --- |
-| `\|>filter(p)` | `xs.filter(x,p)` |
-| `\|>map(f)` | `xs.map(x,f)` |
-| `\|>all(p)` | `xs.all(x,p)` |
-| `\|>exists(p)` | `xs.exists(x,p)` |
-| `\|>exists_one(p)` | `xs.exists_one(x,p)` |
-| `\|>size()` | `len(xs)` |
-| `\|>fold(seed,body)` | `fold(xs,seed,body)` |
-
-The receiver stages bind `x`. A fold binds `x` and `a` as in B5. Unary and conditional heads keep their grouping. For example, `in.flag?in.left:in.right|>map(x.score)` maps the selected list. A `|>` inside a string is literal text.
-
-## Proving a dense workflow
-
-The offline compiler takes two files. One is a workflow. The other is a contract supplied by the host. The contract fixes which source the host reviewed, which values may enter, which effects are permitted and the maximum cost the host will accept. Never let the author of an untrusted workflow choose both files.
-
-Run the following commands from the repository root with the workspace Rust toolchain.
-
-```sh
-d=docs/velvet-1/general
-f="$d/examples/census.vl"
-m="$d/contracts/census.json"
-tmp=$(mktemp -d)
-cargo run --locked -q -p velvet-compiler -- expand "$f"
-cargo run --locked -q -p velvet-compiler -- explain "$f" "$m"
-cargo run --locked -q -p velvet-compiler -- prove "$f" "$m" > "$tmp/census.proof"
-cargo run --locked -q -p velvet-compiler -- verify "$f" "$m" "$tmp/census.proof"
-```
-
-Use the exit status. A partial output file has no standing. Verification rebuilds the evidence from the two trusted inputs and compares the exact canonical bytes. A missing judgment, changed limit or trailing byte fails. The only success message is `verified static evidence only`.
-
-### From a guard to a safe division
-
-```text
-flow divide(2s,4096,main)
-fn main(in:request)->quotient@guard
-guard: case{in.divisor<=0=>return 0,_=>-> calculate}
-calculate: return in.value/in.divisor
-```
-
-Suppose the host permits a divisor from −10 through 10 and a value from 0 through 100. Only the fallback reaches `calculate`. There the divisor lies in 1..10 and the quotient in 0..100. Change `<=0` to `<0` and zero now reaches the division. Even with the revised source pinned, the checker rejects that program.
-
-The checker visits nodes in dependency order. A guard on an integer path and a literal can narrow that path on either edge. Earlier false guards remain in force. At a join it keeps the smallest interval containing both incoming ranges. An unsupported test keeps the wider type. Every arm is checked. Divergent routes must agree on the types of their shared writes even when they never meet again.
-
-### What multiplies in a nested Map?
-
-```text
-flow census(60s,1048576,root)
-fn root(in:groups)->totals@fan
-fan: map(lane,groups,100,10,0,0,items(in),item,none,inner,collect) ok return res err([*],group,stop)
-stop: fail(err.code,err.cause)
-fn inner(in:row)->counts@cells
-cells: map(lane,cells,200,5,0,0,items(in),item,none,count,collect) ok return res err([*],cell,stop)
-stop: fail(err.code,err.cause)
-fn count(in:seed)->value@progress
-progress: loop(12,in,tick,carry>=12,return) ok return res err([*],limit,stop)
-stop: fail(err.code,err.cause)
-fn tick(in:value)->value@inc
-inc: return in+1
-```
-
-The input holds up to 100 rows of up to 200 zeros. Each counter starts at zero, increments once per round and stops at twelve. The declared result permits 0..12 per cell. This is deliberately a weaker claim than saying every result equals twelve.
-
-```mermaid
-flowchart LR
-    A["100 rows"] --> B["200 cells per row"]
-    B --> C["12 rounds per cell"]
-    C --> D["240,000 body calls"]
-    A -.-> E["10 active rows"]
-    B -.-> F["5 active cells per row"]
-    E --> G["50 workers"]
-    F --> G
-    classDef total fill:#143353,color:#fff,stroke:#143353
-    class D,G total
-```
-
-| Quantity | How to derive the ceiling | Result |
-| --- | --- | ---: |
-| Processor invocations | 100 outer units plus 100 × 200 inner units | 20,100 |
-| Loop rounds | 100 × 200 × 12 | 240,000 |
-| Active worker lanes | 10 × 5 with parked parents | 50 |
-| Reorder positions | 10 outer positions plus 10 × 5 inner positions | 60 |
-
-The checker analyzes one body with a symbolic iteration index. Before round `k`, the counter equals `k` and `0 ≤ k < 12`. Substituting the only body result gives `k+1`. The next rank is `12−(k+1)`, which is nonnegative and one smaller than `12−k`. No graph copies are created for the other 19,999 cells. Lower the worker ceiling to 49 and the checker refuses the workflow even though the arithmetic still fits.
-
-### What goes into the contract?
-
-The development profile is called `vl-proof-1`. It accepts one UTF-8 JSON object with exactly the following keys. Duplicate keys, fractional numbers and unknown fields fail. See the paired files in `general/examples` and `general/contracts` for complete contracts.
-
-| Key | Meaning |
-| --- | --- |
-| `profile`, `approved` | Profile identifier and exact authored text including its final LF |
-| `root`, `post`, `types` | Names of the root input and result types and a dictionary of closed type definitions |
-| `grants` | One entry per authorized `graph.node.role` for task, http, reader, writer or report |
-| `observe`, `returns`, `errors` | A site-to-observation dictionary, sorted sites permitting loop exhaustion by return, sorted additional ordinary error codes |
-| `limits` | Nonnegative integer limits. All fields are required. |
-
-Scalar types are `"unit"`, `"null"`, `"bool"` and `"float"`. Use `["bool_is",false]` to fix a Boolean. Use `["int",lo,hi]` for signed integers. Replace `int` with `instant`, `text` or `bytes` for seconds or byte lengths. A finite string domain is `["labels",["hold","ship"]]`. Use `["list",lo,hi,T]`, `["option",T]`, `["result",T,E]`, `["tuple",T,U]`, `["record",{"x":T}]` or `["variant",{"tag":T}]` for nested shapes. Here T, U and E stand for inline shapes. Bounds are inclusive.
-
-A grant specifies `name`, `contract`, `caps`, `arg`, `result`, `timeout`, `public`, `mutates`, `dedup` and `fence`. The argument and result refer to named schemas. A task also specifies `mode`. HTTP adds `method`, `secret`, `origin` and a `headers` alias dictionary. A reader supplies a bounded list. A writer receives an ordered stream described by a list type. Each staged unit must fit the workflow byte limit. A collected list must fit as a whole. The compiler checks the declarations. The host must establish the actual behavior of services and adapters.
-
-The limits are `seconds`, `max_bytes`, `max_loop`, `recoveries`, `lookups_per_intent`, `heartbeats_per_attempt`, `node_visits`, `loop_iterations`, `processors`, `sends`, `worker_lanes`, `handles`, `scheduling_units` and `fuel`. The first six constrain the workflow and external protocol. The next seven cap the computed counts. Fuel limits evidence generation, including cumulative search work. It is a development meter separate from C2.
-
-### How an arithmetic witness is found
-
-For each implication, the compiler appends the strict negation of the goal and eliminates variables with opposite coefficient signs. It keeps the nonnegative multipliers used to form every row. When all variables cancel, a nonpositive constant containing a positive contribution from the strict row gives a contradiction. The contribution from the goal becomes the scale. The other contributions become the premise weights. For example, proving `x ≥ 0` from `3x ≥ 0` takes scale 3 and weight 1.
-
-The Rust generator eliminates variables with checked 128-bit integer arithmetic and carries the weights that justify each row. It reconstructs an integer assignment to the premises to rule out vacuous proofs. It then checks the D2 residual using the encoded weights and scale. Overflow, an exhausted budget or failure to construct a witness stops compilation. A feasible system can be refused when the chosen partial assignment has no integer extension. The audit gate also asks Z3 for a model of each context and checks that adding the negated goal makes it unsatisfiable. An unknown answer or timeout fails the gate.
-
-For a separate arithmetic check, generate the goal file locally from the pinned inputs. Accepting both files from a prover would let it choose the theorem.
-
-```sh
-cargo run --locked -q -p velvet-compiler -- goals "$f" "$m" > "$tmp/goals.bin"
-cargo run --locked -q -p velvet-compiler -- affine "$f" "$m" > "$tmp/proof.w"
-cargo run --locked -p vb_compile --bin velvet-proof -- affine "$tmp/proof.w" "$tmp/goals.bin"
-```
-
-The `VGO1` file begins with those four ASCII bytes and a big-endian u32 count. Each entry has a u16 column count and u16 premise count, followed by the goal and then the strictly sorted premises. Every coefficient is a big-endian signed i64. The Rust reader checks the paired D7 wire proof, including scales, ordering and exact exhaustion of both streams. The current profile derives its invariants internally and requires the wire invariant table to be empty.
-
-### Where verification stops
-
-The offline generator handles unfamiliar graph names, topology and combinations of all twelve operations. It implements a conservative fragment of Parts B–D. It can reject safe programs when a join loses a correlation, a recurrence needs a stronger invariant, a glob has a dynamic pattern, a variant lacks an expected type or floating-point arithmetic needs a range proof. General user-supplied invariant tables are unsupported.
-
-This profile assumes public payloads and trusted host contracts. The independent Rust reader checks arithmetic against regenerated goals. If the generator omits a necessary judgment, replay alone cannot detect the omission. The evidence is separate from C1 admission and cannot authorize execution.
-
-# Part P · Plans
-
-## P1. One workflow across six models
-
-Suppose each vertex in a dependency graph carries four flags. A flag propagates from a dependency to anything that relies on it. We need two facts. How many vertices can we reach from vertex zero? How many vertices in the whole graph eventually carry a flag?
-
-The two questions can be answered independently. Only the decision needs both answers.
-
-```text
-flow impact(30s,1048576,main)
-fn main(in:graph)->decision@plan
-let edges=stream(in,4)|>map(x.edges)|>collect()
-let seen=edges|>traverse(frontier,0,3,4,8,2)
-let flags=fixpoint(in,union,4,17,2)
-let marked=flags|>supervise(2,2,2,1,one_for_one,x!=0)
-let count=stream(marked,4)|>filter(x)|>reduce(count)
-let facts=barrier(count,seen)
-let result=run(facts,review)
-return result
-```
-
-```mermaid
-flowchart LR
-    A["4 vertices"] --> B["Project edges"]
-    B --> C["Walk from 0"]
-    A --> D["Propagate flags"]
-    D --> E["Mark nonzero flags"]
-    E --> F["Count marks"]
-    C --> G["Join facts"]
-    F --> G
-    G --> H["Review"]
-    classDef final fill:#143353,color:#fff,stroke:#143353
-    classDef test fill:#ffdf99,color:#132a44,stroke:#bd7714
-    class G test
-    class H final
-```
-
-The input is a list of four records. Each has up to two outgoing edges and a mask in 0..15. The child named `review` returns `in.count>=len(in.seen)`. This compares counts. It does not prove that every reachable vertex is marked.
-
-Try edges `[[1],[0],[],[]]` and seeds `[0,1,0,0]`. The walk discovers vertices 0 and 1 once each. The first propagation round changes vertex 0. The next round confirms stability. The supervisor produces two true values followed by two false ones. The child receives `{count=2,seen=[0,1]}` and returns true. This is a worked trace of the rules. The compiler checks bounds without running that trace.
-
-| Model | Where it appears | Obligation |
-| --- | --- | --- |
-| DAG | Shared input and the `facts` barrier | Dependencies point forward and each binding has one producer |
-| Flow | `run(facts,review)` | Prove the child with its pinned contract and fit the argument |
-| Dataflow | Project edges and count marks | Bound positions, lengths and reductions |
-| Traversal | `traverse` | Discover each vertex at most once and bound edge scans |
-| Lattice | `fixpoint` | Bound productive rounds and allow one equality check |
-| Hierarchy | `supervise` | Count nested restarts and bound simultaneous workers |
-
-The compiler expands the eight bindings into eleven operations. With the supplied contract it reserves 708 abstract work units, 14 lane reservations, 6,181 logical bytes and zero external sends. These figures sum the reservations for all stages, even sequential ones. They are conservative ceilings under the plan accounting rules.
-
-## P2. Syntax and identity
-
-A plan has one root function. Its entry marker is `@plan`. A host selecting the plan profile must provide a separate `vl-plan-1.5` contract. A Flow file continues to use `vl-proof-1`. A failed check never switches profiles.
-
-```text
-plan     ::= "flow " id "(" seconds "s," bytes "," id ")" LF
-             "fn " id "(in:" id ")->" id "@plan" LF
-             binding+ "return " id LF
-binding  ::= "let " id "=" pipeline LF
-pipeline ::= (call | id "|>" call) ("|>" call)*
-call     ::= id "(" arguments? ")"
-```
-
-An operation determines its exact argument grammar. A reference is a bare binding name or `in`. Other positions take a B5 expression, a closed keyword, an alias or a canonical unsigned decimal. A pipe inserts the previous value as the first argument of the following operation. Split only at the outermost delimiter and never inside quoted strings. The shorter form `x|>calc(x+1)` uses the first x as a reference. Inside the expression x always denotes the operand.
-
-Use the B2 identifier, UTF-8, string and line-ending rules. Omit all optional whitespace. Keep spaces inside quoted strings. Limit source to 1 MiB, a line including LF to 16,384 bytes, delimiter nesting to 32, each split list to 128 parts and the expanded plan to 1,024 operations. A numeric pipeline suffix such as `stage.0` belongs to the compiler. It may appear in evidence and host grants. Authored references cannot name it.
-
-Each binding is immutable. Declare dependencies before their consumers. The name after `return` must be defined and every operation must contribute to it. Cycles, unused operations, duplicate names, unknown operations and missing or spare grants fail. The plan has no dynamic code construction or arbitrary recursion. Map sizes, traversed inputs and convergence times may vary within their proved ceilings.
-
-## P3. Fan-out and fan-in
-
-```text
-flow diamond(30s,1048576,main)
-fn main(in:arg)->out@plan
-let seed=calc(in,x+1)
-let left=calc(seed,x*2)
-let right=calc(seed,x*3)
-let pair=barrier(left,right)
-let total=calc(pair,x.left+x.right)
-return total
-```
-
-The value of `seed` is computed once per plan invocation. Both consumers read that same immutable value. Each is eligible as soon as its operands are committed. Textual order breaks ties in diagnostic numbering. It creates no extra dependency. A consumer never replays its producer to obtain a second copy.
-
-`calc(value,expr)` checks the pure expression with the value bound to `x`. A barrier takes 2..64 distinct named references and builds a closed record with those field names. It waits for every named result. It can combine values of different types. The ordinary B3 choice merge follows only the selected predecessor. A barrier unconditionally requires all of them.
-
-The compiler assigns input rank zero and every producer one plus the greatest rank among its operands. For each edge from u to v the witness establishes `rank(v)−rank(u) ≥ 1`. A reverse scan from the return value checks coverage. A shared dependency appears once in the cost sum. A repeated operator such as a supervisor accounts for all internal invocations in its own charge.
-
-## P4. Flow calls and selection
-
-```text
-flow diamond(30s,1048576,main)
-fn main(in:arg)->out@plan
-let a=run(in,judge_a)
-let b=run(in,judge_b)
-let c=run(in,judge_c)
-let result=quorum(2,a,b,c)
-return result
-```
-
-The three aliases in this test refer to separately approved calls of a simple identity function. This example demonstrates quorum mechanics. It makes no claim that the three voters are independent or that their answers agree.
-
-A `run(value,alias)` imports one dense Flow workflow. The grant has exactly `alias`, `flow` and `domains`. The flow field contains the complete approved child contract. Domains maps every child effect site to a trusted isolation domain. Rebuild the child proof, check the actual argument against the child input type and import every arithmetic obligation. At most 64 children can appear. A child must be a Flow workflow and cannot import a plan. Its timeout must fit the parent ceiling. At invocation the remaining parent deadline also applies.
-
-Return `Result(T,PublicError)` for the child's success or ordinary failure. Hard stops propagate to the plan. Two distinct sites may share an effect domain only when both are read-only. The compiler checks sites even inside one child. It conservatively refuses an imported child containing both a concurrent Map and a mutation. An adapter must substantiate every isolation claim. Aliases alone cannot prove disjointness.
-
-Selection operators take 2..64 distinct direct invocation results with compatible types. Each invocation contributes at most one final ordinary outcome. Retries do not cast extra votes. The host must preserve the authoritative order of completions for replay. Break simultaneous completions by argument order before recording them.
-
-| Form | Selection and returned value |
-| --- | --- |
-| `settle(a,b)` | Return every Result in argument order. |
-| `all(a,b)` | Return Ok of all values in argument order on universal success. Otherwise return the earliest failing argument in argument order. |
-| `first(a,b)` | Select the first recorded completion, including an ordinary failure. |
-| `any(a,b)` | Select the first recorded success. If none succeeds, use the first argument's failure. |
-| `priority(a,b)` | Select the leftmost success by argument order. If none succeeds, use the first argument's failure. |
-| `quorum(k,a,b,c)` | Require 1 ≤ k ≤ n. Select the first k successes in recorded order. On failure use the first failing argument in argument order. |
-
-A decision can be known before an invocation finishes. Reserve **every** invocation until it settles. The parent publishes the selection only after draining all branches. Later ordinary completions cannot replace a selected result. A hard stop still takes precedence. No fire-and-forget effect is permitted.
-
-Write s for successes, f for ordinary failures and p for pending calls. Each completion moves one unit out of p, preserving `s+f+p=n`. At quorum, `p≤n−k`. When `f≥n−k+1`, even all remaining successes leave `s+p≤k−1`. These arithmetic facts bound selection and settlement. A service that never responds still needs the deadline and recovery rules in Parts B and C.
-
-## P5. Dataflow
-
-A stream is a finite sequence with source ordinals. The window controls the number of unresolved positions. It does not limit the total number of records. In this example 100 receipts can pass through a window of eight.
-
-```text
-flow receipts(60s,1048576,main)
-fn main(in:arg)->out@plan
-let result=stream(in,100)|>window(8)|>partition(x.tenant,4)|>filter(x.ok,4)|>map(x.price,4)|>reduce(sum)
-return result
-```
-
-The input is a list of zero through 100 records. Each has a Boolean `ok`, an integer `tenant` and an integer `price`. Both integers range from zero through 100. The greatest possible total is 10,000, even if all records belong to one tenant.
-
-| Form | Rule |
-| --- | --- |
-| `stream(xs,n)` | Require a list with proved length at most positive n. Give it one credit and one shard. |
-| `window(s,w)` | Start an ordered stage with w credits. Later stages inherit the width unless changed. A width of zero is invalid. |
-| `partition(s,key,k)` | Route each record to its nonnegative integer key modulo k. The key sees only `x`. Shard count is 1..10,000. The credit pool is shared. |
-| `map(s,e,p)` | Produce one result per item. The pure B5 expression sees only `x`. |
-| `filter(s,e,p)` | Require a Boolean predicate. Mark rejected ordinals complete, then compact the surviving sequence in order. |
-| `zip(l,r)` | Require the same exact static length on both inputs. Make one `{left=...,right=...}` record per pair. |
-| `merge(l,r)` | Alternate left then right and append the longer tail. Join compatible element types and add the length bounds. |
-| `reduce(s,op)` | Drain in order using one of the closed reductions below. |
-| `collect(s)` | Finish with a plain list in retirement order. |
-
-At a plan boundary, a stream value is a bounded immutable list. A direct return or a consumer outside Dataflow receives that list in retirement order. Applying `stream` again starts a fresh sequence with one credit and one shard. A named result may feed multiple consumers. Each consumer has its own reservations, charged independently.
-
-Map and filter take an optional worker count p, default one. Require 1 ≤ p ≤ min(w, 10,000). A shard receives the full input in the worst case. A partition tag survives map, filter and window until repartition or collection. Zip and merge start fresh with one shard and the smaller input window. All outputs are bounded values. A consumer can retain a complete immutable input, so neither zip nor merge relies on the producer making progress on a second output while holding credits on its first.
-
-Integer `sum` uses the checked right fold with seed zero. Integer `min` and `max` require a guaranteed nonempty input. Boolean `all` and `any` return true and false respectively on an empty input. `count` works for every element type. No operator uses worker completion order to choose an answer.
-
-### Backpressure proof
-
-Let q be the number of reserved positions, including finished results awaiting their turn. Start at zero. Reserve the next ordinal only when q < w. Completing work transfers a position from pending to ready. Retire only the oldest ready position, including a rejection marker for a filtered item. At q = w the producer must stop. A completion consumes no additional credit.
-
-The generator checks both bounds after each reserve and retire, bounds pending and ready counts by the window, and supplies a decreasing rank for the finite stage work. Filter cannot increase cardinality. Neither skew nor late completions increase the number of reserved positions. A worker that never finishes can still prevent progress.
-
-The compiler charges one stage visit plus one per input, summing both inputs for binary stages. Work here counts orchestration visits. It excludes instruction costs inside a pure expression. Each stage reserves payload slots with 24 logical bytes of metadata per position and 16 per shard. Additional charges cover routing tags, operands and reduction storage. Each list must fit the normal value ceiling even if a future scheduler can fuse adjacent stages. These checks establish logical bounds under the stated protocol. They do not establish physical allocation, service fairness or a completion deadline.
-
-## P6. Traversal
-
-The workflow dependency graph must be acyclic. Its input may describe a cyclic graph. A visited bit belongs to a vertex ID, so two paths reaching the same vertex cannot start a second visit.
-
-```text
-flow graph(60s,1048576,main)
-fn main(in:arg)->out@plan
-let visit=in|>traverse(frontier,0,3,4,8,2)
-return visit
-```
-
-In this example the host supplies four adjacency lists. Each contains at most two destination IDs from 0 through 3. The walk starts at 0, follows up to three edges in depth, allows four vertices and eight edges, and reserves two workers. With `[[1,2],[3],[3],[0]]` it returns `[0,1,2,3]`. The second path to 3 and the edge back to 0 add no visits.
-
-Write `traverse(rows,mode,root,depth,nodes,edges,width)`. The outer list must have an exact positive length N. Row i lists its outgoing edges in order. Each destination must be statically within 0..N−1. Parallel edges count individually. If each row can hold D edges, require nodes ≥ N and edges ≥ N×D. The root and depth lie in 0..N−1. The root has depth zero. Include vertices at the limit but do not expand them. Mark at discovery, including the root. Return IDs in visit order unless a mode says otherwise.
-
-| Mode | Order and result |
-| --- | --- |
-| `bfs` | FIFO by discovery. Process each row left to right. |
-| `dfs` | Preorder. Descend on the first unseen neighbor and resume the parent after that child finishes. Depth follows the discovery tree. A shallow revisit does not reopen a vertex. |
-| `postorder` | The same DFS with output on retirement. |
-| `worklist` | A stack of pending vertices. Mark and push all unseen neighbors from left to right before taking the next vertex. |
-| `frontier` | Breadth-first waves. Read at most width rows concurrently. Commit candidates by parent discovery order and then edge position, suppressing duplicates at commit. |
-| `partition` | The same wave order split into width lists by ID modulo width. Keep empty lists and preserve order within each list. |
-| `topo` | Visit all vertices with Kahn's algorithm. Require root 0 and depth N−1 as canonical placeholders. Seed a FIFO in ascending ID order with zero-indegree vertices. Enqueue on the transition to zero while scanning outgoing edges. Return `Ok(order)` or `Error(blocked)` with all unretired IDs in ascending order. Blocked vertices can include descendants of a cycle. |
-
-Only frontier and partition admit width above 1, up to N. Every vertex is admitted at most once. Charge the full row at admission, even if a depth cutoff skips it. After k admissions the scan charge is at most kD per pass. A topological sort also needs an initial indegree pass. The compiler proves scan, pending, stack, depth-by-discovery and partition capacity bounds using the admission rules and affine inequalities. The charge of `1 + 8N + 4ND` counts control and edge events conservatively. Scratch space reserves `64N + 16×width×(1+D)` logical bytes, separate from the result. The checker assumes commit ordering and mark-once behavior. No scheduler executes in this pass.
-
-## P7. Finite lattices
-
-```text
-flow graph(60s,1048576,main)
-fn main(in:arg)->out@plan
-let visit=fixpoint(in,union,4,17,2)
-return visit
-```
-
-Use `fixpoint(rows,join,height,rounds,width)`. Each input row is a closed record with `edges` as above and an integer `seed`. Begin with the seed vector. During each round every vertex joins its current value with its outgoing neighbors' values from the **previous** vector. Reserve one through N workers. Publish all components together. Stop on equality and return the vector in ID order. A cycle is legal.
-
-The permitted joins are `max` on the chain 0..H, `min` on its reverse, `union` on H-bit sets and `intersect` on reverse-inclusion H-bit sets. Bitsets use nonnegative integer masks with 1 ≤ H ≤ 63. All four updates are monotone, inflationary in their specified order and closed on their domains. The starting vector is a lower bound in that order. Induction against any fixed point above the seeds shows that the stable vector is the least such point.
-
-For max, a component's rank is its value. For min it is H minus its value. For union count set bits. For intersection count unset bits among the H positions. Their sum is at most NH. Each productive round increases that sum by at least one. The checker requires **NH + 1** rounds to allow the final equality check, even for initially stable inputs. It verifies base, strict increase, rank safety and the last check symbolically. The example reserves 17 rounds for four vertices carrying four bits each. Sixteen fails. Rust checks the join laws described in P9. The correspondence between these laws and the implementation remains a trust assumption. User-supplied transfer functions are excluded. The abstract charge is `1 + (1+4N+2ND)×(NH+1)` and scratch reserves `32N + 16×width` logical bytes.
-
-## P8. Hierarchy
-
-A hierarchy groups consecutive input positions under a bounded tree of parents. Every node has one owner. A parent owns up to `fan` children. The last group may be short. The shape is fixed before any child starts.
-
-```text
-flow maintenance(60s,1048576,main)
-fn main(in:arg)->out@plan
-let stage=in|>levels(2,3,2,40)|>supervise(2,6,4,1,one_for_one,x)
-return stage
-```
-
-The sample admits nine runs of at most four records each. Two ternary passes can combine all nine. The second stage places up to 36 retained records under a two-level tree with six children per parent. It gives each child one restart. It returns the same records in the same order.
-
-### Shape and ownership
-
-Both operators take a list, depth 1..32, fan 2..1024 and width 1..10,000. Width caps concurrent leaf workers or merge jobs across the stage. Parked parents do not hold a worker permit. With input ceiling N, set n₀ = N and nᵢ₊₁ = ceil(nᵢ / fan). The last ceiling must be at most one. The compiler checks each ceiling by integer division and proves capacity and contraction inequalities. Empty input gives empty output. Depth decreases each time a child is entered. A unary group still consumes one level.
-
-### Compaction
-
-`levels(runs,depth,fan,width,horizon)` takes a bounded list of bounded lists. A row has exactly four fields, `key` of type Int, `version` a nonnegative Int, `tombstone` a Boolean and `value` of any closed payload type. The horizon is a literal from 0 through 4,294,967,295.
-
-Freeze the input. Assign ordinals in run order and then row order. Sort private copies by ascending key, descending version and ascending original ordinal. Every pass merges sibling groups in that order. For each key retain every row newer than the horizon and the first row at or below it. Keep tombstones under the same rule. Flatten the final run.
-
-For any snapshot s ≥ horizon, a read chooses the first row of the key with version ≤ s. A chosen tombstone means absent. If a row below the horizon is discarded, a preceding row at or below the horizon is visible at s and wins by version or ordinal. That remains true across repeated merges. The affine checks cover the version inequalities. Stable ordering and ordinal tie-breaking are operator requirements. A snapshot below the horizon requires the original input.
-
-For a ceiling of N records and depth d, each pass consumes at most N and retains at most its input. Thus logical merge traffic is at most dN record reads and dN writes. The amplification bound d excludes private leaf sorting, which the work charge covers separately. Scratch reserves two buffers, ordinals, run descriptors and worker cursors. This pure operation produces a candidate value. Durable publication, rollback and physical disk costs require a separate storage contract. It grants no permission to retire old files.
-
-### Supervision
-
-`supervise(items,depth,fan,width,retries,strategy,expr)` applies a pure expression to a leaf bound as `x`. Success returns the ordered list. Infrastructure failures use one of two restart policies.
-
-- `one_for_one` gives each child its own retry counter in the current parent invocation. A failure restarts just that child.
-- `one_for_all` gives each sibling group one retry counter. On failure the parent cancels and drains every child, discards the group's unpublished results and restarts the group from its frozen input.
-
-Retries range from 0 to 100. An exhausted parent fails upward. The root starts once. No retry can overlap the attempt it replaces. Hard stops and policy failures propagate immediately. There are no external side effects inside the expression.
-
-At distance j from the root each logical node starts at most (1 + retries)ʲ times. The checker proves each child start bound by adding initial starts and authorized retries, charging every ancestor factor even for a successful sibling. It sums these bounds across all levels and rejects overflow. Each launch counts one unit of orchestration work. The proof excludes the physical cost of evaluating the expression and the implementation of cancellation.
-
-### Publishing a compacted result
-
-```text
-flow diamond(30s,1048576,main)
-fn main(in:arg)->out@plan
-let compact=in|>levels(2,3,2,40)
-let result=publish(compact,manifest)
-return result
-```
-
-Only a direct result of `levels` carries the required provenance. A plain list of identical shape is insufficient. The host binds exactly `alias`, `domain`, `snapshot`, `atomic`, `dedup`, `fence` and `retain`. All four Boolean promises must be true. Reserve a single conditional publication to the named domain against the expected snapshot. Return `Result(Unit,PublicError)`. A confirmed stale snapshot fails without replacement. An uncertain outcome is a hard stop pending reconciliation. Never delete old snapshots as part of this operation. The offline proof checks these contract requirements. It does not connect to a storage engine.
-
-## P9. Checking a plan
-
-A contract contains exactly `profile`, `approved`, `types`, `grants` and `limits`. The profile is `vl-plan-1.5`. The approved string contains the exact source including the last LF. Types binds exactly the input and output names to the closed shapes defined in the Flow contract section. The grants dictionary is keyed by expanded operation ID. A pure plan has `{}`. Limits contains nonnegative integers for `seconds`, `max_bytes`, `work`, `lanes`, `space`, `sends` and `fuel`. Unknown keys and duplicate fields fail. The host must supply the contract independently.
-
-The compiler retains the input and all outputs in the logical space estimate and adds operator scratch. Lane charges and work charges sum across operations. A scalar calculation costs one abstract visit. A barrier costs one plus its arity. A selection costs one plus three visits per participant and 32 logical scratch bytes per participant. A child adds one visit plus its scheduling units, its worker ceiling, one declared host value reservation and its sends. Publication adds two visits plus the row ceiling and one send. The child value reservation is an interface allowance. It does not cover the child's physical working set. The remaining rules appear with each operator. Every positive addition generates an affine bound. Host ceilings cap the final totals.
-
-Run these commands from the repository root.
-
-```sh
-d=docs/velvet-1/general
-f="$d/examples/impact.vl"
-m="$d/contracts/impact.json"
-tmp=$(mktemp -d)
-cargo run --locked -q -p velvet-compiler -- plan "$f" "$m"
-cargo run --locked -q -p velvet-compiler -- explain "$f" "$m"
-cargo run --locked -q -p velvet-compiler -- prove "$f" "$m" > "$tmp/impact.proof"
-cargo run --locked -q -p velvet-compiler -- verify "$f" "$m" "$tmp/impact.proof"
-cargo run --locked -q -p velvet-compiler -- goals "$f" "$m" > "$tmp/goals.bin"
-cargo run --locked -q -p velvet-compiler -- affine "$f" "$m" > "$tmp/proof.w"
-cargo run --locked -p vb_compile --bin velvet-proof -- affine "$tmp/proof.w" "$tmp/goals.bin"
-```
-
-The plan command checks the source against its host contract and lists stages with dependencies, ranks and costs. Each child must fit the remaining generation budget at entry. Its proof consumes parent fuel. Regenerate goals locally before replay.
-
-The Rust checker tests join laws on order representatives for chains and on one Boolean coordinate for bitsets. It checks snapshot visibility and tie handling separately. The arithmetic reader covers the affine implications. The audit gate checks those same implications with Z3. Both rely on the compiler to select the necessary obligations.
-
-This is a compiler profile. The shapes of plans are static. Streaming values fit finite lists, vertex counts are fixed by schema, join functions are closed, and restartable leaf expressions are pure. Physical allocation, scheduling fairness, service compliance, durability, information flow and execution equivalence still require separate evidence. No command in this section dispatches a workflow.
-### P10. What the Rust compiler signs off on
-
-Start with the program, the host contract and a specific compiler revision. The evidence does not record that revision yet, so keep it beside the evidence. Run `explain` to see the maximum work, parallel lanes, logical space and sends. Two runs can have the same totals and still describe different workflows. That is why verification compares the whole derivation, including the input bytes.
-
-The Rust library in `crates/velvet_compiler` exposes the same compilation path as the command line. It uses the standard library and forbids unsafe code. It never starts a solver or opens a workflow connection. The separate quality gate runs Verus and Z3.
-
-#### Size limits
-
-| Object | Maximum |
-| --- | ---: |
-| Source | 1,048,576 bytes |
-| Host contract | 4,194,304 bytes |
-| Expanded stages | 1,024 |
-| Type depth / type nodes | 16 / 4,096 |
-| Trace / static evidence | 8 MiB / 32 MiB |
-| Affine goals | 65,536 |
-| Premises / columns per goal | 256 / 65 |
-| Affine cells | 1,048,576 |
-| Elimination rows | 4,096 |
-
-These limits bound different objects. Satisfying one does not waive another. A million items in a map do not require a million stages. The compiler checks the body for an arbitrary legal index and charges the full cardinality when it computes work. Child compilation also consumes the parent's budget. Reusing a child name cannot reset that budget.
-
-#### Static evidence
-
-A frame is a big-endian unsigned 32-bit byte count followed by exactly that many bytes. Scalar totals use signed 64-bit big-endian integers. Concatenate the following fields without padding.
-
-| Prefix | Fields in wire order |
-| --- | --- |
-| `VLRS1` | Work, lanes, space, sends, framed authored source, framed host contract, framed trace, framed VGO1 goals, framed W proof |
-| `VLENV1` | Framed static evidence, framed price contract, memory, journal, elapsed microseconds, framed aggregate goals, framed aggregate proof |
-
-The trace contains pairs of framed labels and details. Imported judgments appear in traversal order. A verifier receives the expected source and contracts separately, regenerates the evidence and requires byte equality. A valid proof for a different host fails even when the new totals happen to match. Neither prefix grants authority. The C1 transport rules apply separately.
-
-#### Pricing a plan
-
-A host can supply a closed `vl-envelope-1` object. Use the following commands with the impact example from P9.
-
-```sh
-p=crates/velvet_compiler/tests/fixtures/envelope.json
-cargo run --locked -q -p velvet-compiler -- envelope "$f" "$m" "$p" > "$tmp/env"
-cargo run --locked -q -p velvet-compiler -- envelope-check "$f" "$m" "$p" "$tmp/env"
-```
-
-The object contains the profile, positive limits `memory` and `journal`, and the positive coefficients named below. The workflow supplies the time limit in seconds.
-
-```text
-memory_used = base_bytes + lanes × lane_bytes + space × byte_factor
-            + work × work_bytes + sends × intent_bytes
-journal_used = journal_header + work × journal_per_work + sends × journal_per_send
-elapsed_us = start_stop_us + work × work_us + sends × send_us
-```
-
-Check each total against its own ceiling, converting seconds to microseconds. For the supplied impact contract the upper estimates are 67,786 bytes of memory, 90,752 journal bytes and 80,800 microseconds. These numbers hold only if the host can justify every price. For example, an unbounded remote wait breaks the time premise. A logical space allowance does not by itself constrain allocator overhead. Use `envelope-smt` with the same three inputs to audit the arithmetic.
-
+| Edition 1.5, edition 1.6 | The rules in this document. An author cares only about this one. |
+| `v=1` in the header | The Flow source family. It is the same in both editions. |
+| Flow grammar 1.2 | The revision of the B2 grammar that edition 1.5 uses. |
+| `VL1.2`, `VLP1`, `VLJ1` and similar tags | Part C wire formats. |
+| `vl-proof-1`, `vl-plan-1.5` | The JSON host contracts that today's checker reads for dense Flow and for plans. |
 
 # Part B · Workflows
 
-The chapters below use the general Flow syntax. Read a node from top to bottom. Its header declares the values it reads and writes. Its body describes one operation. The last lines say where control goes next.
+These chapters define edition 1.5 of Flow, the one format for writing a workflow. [Part E](#part-e--edition-16) adds edition 1.6. Read a node from top to bottom. Its header declares the values it reads and writes. Its body describes one operation. The last lines say where control goes next.
 
 ## B1. Program identity and admission
 
@@ -674,13 +207,13 @@ Suppose the host defines `answer` as a Boolean. An input of `true` gives `true`.
 
 ### What identifies a program
 
-Dense and expanded Flow use the `.vl` suffix. Dense files begin with `flow `. The expanded form begins with `wf v=1 `, including the space after `1`. Part A defines three separate compact encodings. Support for those encodings says nothing about support for Flow.
+A Flow file uses the `.vl` suffix and begins with `wf v=1 `, including the space after `1`. The other formats that share the suffix are listed in [Other formats](#other-formats). Support for one of them says nothing about support for Flow.
 
 The application selects one permitted entry point. A file name, a model's suggestion, a failed parse or an untrusted manifest cannot select a profile. The host supplies the trusted manifest separately from the source.
 
 A deployment binds four things together.
 
-1. The exact source bytes.
+1. The exact source bytes. In edition 1.6 these are the bytes without comment lines, as [E3](#e3-comments) defines.
 2. A versioned manifest.
 3. A checker version.
 4. A target execution profile.
@@ -708,7 +241,7 @@ No external effect may occur before admission. A schema match, a judge's verdict
 
 Spaces matter. In the example above, the line beginning with `succeed out=` has two leading spaces. Changing the indentation changes whether the file parses.
 
-Use UTF-8 without a byte order mark. Every line ends with LF, including the last line. No tabs, trailing spaces or raw control characters are allowed except the line terminators. A quoted string may contain spaces. Its only escapes are the ones shown in the grammar for a quote, a backslash, a newline, a carriage return and a tab. Compare decoded strings as sequences of Unicode scalars, without normalization.
+Use UTF-8 without a byte order mark. Every line ends with LF, including the last line. No tabs, blank lines, comments, trailing spaces or raw control characters are allowed except the line terminators. Edition 1.6 allows [whole-line comments](#e3-comments). A quoted string may contain spaces. Its only escapes are the ones shown in the grammar for a quote, a backslash, a newline, a carriage return and a tab. Compare decoded strings as sequences of Unicode scalars, without normalization.
 
 Numbers use ASCII decimal digits. Identifiers are case-sensitive ASCII. An identifier cannot end in two underscores or equal `true`, `false`, `null` or `unit`. The tokens in `ROOT` are reserved at the head of an expression. In a credential position, `none` means no credential. In a sink position, `collect` selects the local sink.
 
@@ -738,10 +271,10 @@ Count each call, field selection, operator and constructor toward expression hei
 
 Read the Flow grammar from the start symbol `start`. Consume the whole file. A named token means its entire match. A quoted literal matches exactly, including spaces. No character is ignored. The Rust parser implements the syntax directly.
 
-A leading `?` on a production affects only the shape of the parse tree. Outside literals, `//` introduces a comment in the grammar. Flow source has no such comments in this edition ([E2](#e2-comments) plans them). A successful parse establishes syntax alone.
+A leading `?` on a production affects only the shape of the parse tree. Outside literals, `//` introduces a comment in the grammar. Those are notes in the grammar and not part of Flow. A successful parse establishes syntax alone. [E1](#e1-grammar) lists the productions that edition 1.6 changes.
 
 ```text
-// Velvet 1.2 Flow. UTF-8, exact spaces, mandatory final LF. No ignored tokens.
+// Flow grammar 1.2, used by edition 1.5. UTF-8, exact spaces, mandatory final LF. No ignored tokens.
 start: header constant* graph+
 header: "wf v=1 name=" ID " to=" duration " max_bytes=" POS " root=" ID LF
 constant: "const " ID "=" expr LF
@@ -869,7 +402,7 @@ Each invocation starts with no variable slots. Input, constants and context fact
 
 For every read, draw a data edge from each definition that could supply its value. Within a graph, these edges must point forward in a valid topological ordering of the control graph.
 
-At an ordinary merge, every incoming edge must offer exactly the same visible slot names and types. The selected predecessor supplies their values. A missing slot never becomes `null`, and arrival order never picks a writer. One internal phi per slot may represent this selection.
+At an ordinary merge, every incoming edge must offer exactly the same visible slot names, and each slot must have the same kind and shape on every edge. Ranges, lengths and labels may differ. After the merge a slot may hold any value that some incoming edge allows. The selected predecessor supplies the values. A missing slot never becomes `null`, and arrival order never picks a writer. One internal phi per slot may represent this selection.
 
 A node reads a snapshot of its environment at entry. The success clause also sees `res`. Evaluate the bindings in written order, then the exit expression, all against that same snapshot. Publish the changes together only if everything succeeds.
 
@@ -888,7 +421,7 @@ The `uses` list must exactly match the reads in all clauses, including lazy arms
 
 Take the longest input path for each occurrence. If a node reads both `in` and `in.user.name`, it needs both entries. If it reads only `in.user.name`, the unique unannotated list is `uses=[in.user.name]`. Reject missing and surplus entries. No slot may have a root token as its name.
 
-The `sets` list accepts only bare slot names. Only a `next` exit may carry nonempty assignments. Every successful `next` alternative must write exactly the declared slots with identical types. A failure writes nothing and has an empty assignment list wherever the syntax includes one. A terminal success requires `sets=[]` for the entire node. Nodes without binding syntax and nodes without a successful exit also require `sets=[]`.
+The `sets` list accepts only bare slot names. Only a `next` exit may carry nonempty assignments. Every successful `next` alternative must write exactly the declared slots, with types that merge under the rule above. A failure writes nothing and has an empty assignment list wherever the syntax includes one. A terminal success requires `sets=[]` for the entire node. Nodes without binding syntax and nodes without a successful exit also require `sets=[]`.
 
 An entry in either list may end in `:(...)` to refine its existing type. Sort and compare entries by path alone. The annotation carries the contract directly. There is no separate schema, precondition or postcondition statement. Leaving off an annotation preserves every host constraint.
 
@@ -898,7 +431,7 @@ Only Part A omits fixed host inputs from `uses`. A `child_run` Map with `uses=[]
 
 Each graph names host-defined input and result types. Validate the root input before starting, a child input before dispatch and each successful return against its result schema. Every successful exit must be assignable to the declared type, including capacity and labels.
 
-Only a handler edge may enter `report_fail`. A `fail` node that reads `err` must receive only handler edges. A handler can never lead to normal success. [E4](#e4-a-typed-fallback) plans a change to this rule.
+A handler edge leads only to a `fail` or `report_fail` node, so a handled failure still ends the graph in failure. Only a handler edge may enter `report_fail`. A node that reads `err` accepts only handler edges. Edition 1.6 also lets a handler lead to a `pass` or `succeed` node that supplies a [typed fallback](#e6-typed-fallbacks).
 
 ## B4. Values and constraints
 
@@ -1012,8 +545,8 @@ Scope is lexical. A reserved root cannot shadow a live binding. A nested collect
 | `err` | Error, available only at an error destination |
 | `item`, `index` | Current item and position, only in a Map selector |
 | `carry` | Current loop value, only in the loop test |
-| `x` | Current collection element or payload of the selected matching arm |
-| `a` | Immutable accumulator in a fold |
+| `x` | Current collection element or payload of the selected matching arm. Edition 1.6 adds [named items](#e5-named-collection-items). |
+| `a` | Immutable accumulator in a three-argument fold |
 | `ctx.run.id`, `ctx.step.name` | Bounded host text |
 | `ctx.step.retry_count` | Ordinary retry count at entry. Arguments are evaluated once per invocation, so the original call sees zero. |
 | `ctx.task.token` | Permitted only in the dedicated token field |
@@ -1024,13 +557,25 @@ Bare `v`, `c` and `ctx` are invalid. Additional context fields require a later l
 
 From strongest to weakest, precedence is field selection and calls, unary operators, products, sums, one comparison, logical AND, logical OR and finally the conditional. Binary operators associate to the left. Unary operators bind to the right. Parentheses never change types.
 
-Evaluate operands, arguments and collection members from left to right. The first fault wins. Boolean AND and OR short-circuit. In `ifelse`, matchers and `or_default`, evaluate only the selected alternative. Type-check and cost every alternative. Reserve the discriminator plus the most expensive possible arm. At execution charge the discriminator and only the arm evaluated. An empty collection or a constructor missing type arguments needs an unambiguous expected type.
+Evaluate operands, arguments and collection members from left to right. The first fault wins. Boolean `&&` and `||` short-circuit. They evaluate the left side first and skip the right side when the left side decides the result. In `p?t:f`, `ifelse`, matchers and `or_default`, evaluate only the selected alternative. A skipped operand cannot fault at run time. It must still type-check, and its cost is still reserved. Reserve the discriminator plus the most expensive possible arm. At execution charge the discriminator and only the arm evaluated. An empty collection or a constructor missing type arguments needs an unambiguous expected type.
+
+### Proving a guarded operation
+
+What runs and what has to be proved are separate questions. A checker may use the guard of a conditional or a short circuit as a premise for the operand it protects, as D2 describes. The current proof checker does not. It narrows a range only on the edges of a `choice` node, and it demands a proof for every operand even where the operand would be skipped.
+
+| Source, with `in.divisor` in −10..10 | At run time | In the current proof checker |
+| --- | --- | --- |
+| `in.divisor<=0?0:in.value/in.divisor` | Never divides by zero | Refused with `E_DIV_ZERO` |
+| `in.divisor>0&&in.value/in.divisor>1` | Never divides by zero | Refused with `E_DIV_ZERO` |
+| A `choice` node that tests `in.divisor<=0`, with the division on the `else` edge | Never divides by zero | Accepted |
+
+So guard with a `choice` node and put the operation on the edge or node it leads to. The checker learns from comparisons between one `in` or `v` integer path and one integer literal, alone or combined with `!`, `&&` and `||`. A true `||`, a false `&&` and a comparison between two paths leave the range as it was. A test for `!=` helps only when the literal is the lowest or highest value in the range, so `in.divisor!=0` does not protect a divisor in −10..10. Every later arm and the `else` arm also know that the earlier guards were false.
 
 ### Arithmetic and comparisons
 
 An unsigned integer token denotes an `Int` magnitude. To write the minimum signed integer, use `-9223372036854775808`. The unary minus must touch the digits. Reject `-(9223372036854775808)` because the intervening parenthesis leaves an out-of-range magnitude. Reject all other out-of-range literals.
 
-Integer addition, subtraction, multiplication and negation trap on overflow. For a nonzero divisor `b`, division and remainder satisfy
+Integer addition, subtraction, multiplication and negation trap on overflow. To trap is to raise an evaluation fault. Integer `/` and `%` are **Euclidean**. The remainder is never negative, whatever the signs. For a nonzero divisor `b`, they satisfy
 
 ```text
 q = a/b
@@ -1039,7 +584,16 @@ a = bq + r
 0 ≤ r < abs(b)
 ```
 
-Compute in mathematical integers and check only the requested result. For example, `-7/3` gives `-3` and `-7%3` gives `2`. Dividing the minimum integer by `-1` overflows. Its remainder by `-1` is zero. A zero divisor traps.
+Compute in mathematical integers and check only the requested result. This is neither truncation nor flooring.
+
+| `a` | `b` | `a/b` | `a%b` |
+| ---: | ---: | ---: | ---: |
+| 7 | 3 | 2 | 1 |
+| −7 | 3 | −3 | 2 |
+| 7 | −3 | −2 | 1 |
+| −7 | −3 | 3 | 2 |
+
+Dividing the minimum integer by `-1` overflows. Its remainder by `-1` is zero. A zero divisor traps.
 
 Round decimal floats to nearest binary64 with ties to even. Round each addition, subtraction, multiplication and division separately. Normalize negative zero to positive zero. Forbid NaN, infinity, a zero divisor, fused evaluation and floating-point remainder. Numeric operators cannot mix types.
 
@@ -1047,7 +601,7 @@ Order comparisons require scalars of the same type. `false` precedes `true`. Tex
 
 ### Intrinsics
 
-The argument names below describe roles and have no special spelling in source. Each operation requires finite bounds on inputs, intermediate storage, work and output. A certain fault in a statically reachable operation prevents admission. A dynamic fault becomes `QueryEval` and publishes no partial state.
+The argument names below describe roles and have no special spelling in source. Each operation requires finite bounds on inputs, intermediate storage, work and output. A fault that is certain in a statically reachable operation prevents admission. A fault that is only possible must have a typed fault edge under D3. At run time it becomes the ordinary error `QueryEval` and publishes no partial state. An operation that exceeds a declared data size raises `DataLimit` instead. The current proof checker is stricter and refuses an arithmetic fault that is merely possible.
 
 | Form | Result and requirements |
 | --- | --- |
@@ -1134,6 +688,7 @@ Given identical source, manifest, input and ordered observations, outcomes, logi
 | `map` | Follow B7 in stage order even when work overlaps. |
 | `loop` | Use the counted rule below. |
 | `observe` | Request one authorized, recorded fact. `time` yields an `Instant`, `uuid` a lowercase hyphenated version-4 UUID string and `random` a uniform `Int` from 0 through 2⁶³−1. Each needs host permission even without a named adapter. |
+| `ask`, `event` | Edition 1.6 only. Suspend until a person [answers](#e7-approval) or an outside [event](#e8-event-waits) arrives. |
 | `report_fail` | Enter only from a handler. Send one bounded report through the named reviewed adapter. Keep the original error for ordinary report outcomes. Hard faults take precedence. Record delivery status separately. Reporting cannot recurse. |
 
 A `next` exit transfers to a local node with the original graph input and updated variables. A `succeed` exit returns a terminal success. A `fail` exit follows the failure rule. Neither terminal arm may update slots.
@@ -1319,9 +874,9 @@ An uncertain mutation without this guarantee ends the run with `Indeterminate`. 
 
 The host fixes a finite set of named public error codes and schemas. Built-ins include `Timeout`, `HbTimeout`, `Socket`, `TaskFailed`, `ReaderFail`, `WriterFail`, `ExceedTol`, `LoopLimit`, `QueryEval`, `DataLimit`, `ChildFailed` and numeric HTTP codes.
 
-Match codes exactly. Numeric ranges are ascending and include both endpoints. Sort each explicit set by ASCII spelling. Reject duplicates, overlaps and wholly shadowed entries within each list of alternatives. A wildcard stands alone and comes last. Every outcomes block requires a final wildcard handler. Rate-limit and retry sets may overlap each other under the precedence rule above.
+Match codes exactly. Numeric ranges are ascending and include both endpoints. Sort each explicit set by ASCII spelling. Reject duplicates, overlaps and wholly shadowed entries within each list of alternatives. A wildcard stands alone and comes last. Every outcomes block requires a final wildcard handler, so every ordinary error has somewhere to go. Rate-limit and retry sets may overlap each other under the precedence rule above.
 
-After permitted retries, try handlers in source order. Bind `err` to `{cause,class,code}` and transfer only to a local `fail` or `report_fail`. The public `class` categorizes an error and grants no permission to clear it. A graph's declared failure reaches its parent as `ChildFailed` with a bounded public cause. Only a host-approved B7 threshold can tolerate a processor failure.
+After permitted retries, try handlers in source order. Bind `err` to `{cause,class,code}` and transfer only to a local `fail` or `report_fail`, or in edition 1.6 also to a [fallback](#e6-typed-fallbacks). All three fields are Text. An HTTP status appears in `err.code` as its three digits. The public `class` is the name written on the matching `err` line. It categorizes an error and grants no permission to clear it. A graph's declared failure reaches its parent as `ChildFailed` with a bounded public cause. Only a host-approved B7 threshold can tolerate a processor failure.
 
 ### When error handling fails
 
@@ -1434,7 +989,7 @@ E@main.fetch:7:3 [E_BOTTOM] field=to_s rule=http_timeout
 
 Here `main.fetch` identifies the graph and node. The error begins on line 7 at byte column 3. Use `-` after `E@` if the location's graph and node are unknown. Line and byte column are one-based decimal numbers. The bracketed code starts with `E_` and contains only uppercase letters, digits and underscores.
 
-Use public schema identifiers or `-` for field and rule. Report an unknown ASCII key exactly when it is a valid identifier. Never echo a source literal, secret, raw payload, credential, normalized URL or untrusted free text. A separate typed witness requires a host-authorized diagnostic channel. No automatic correction may add an effect, change a policy or relax a bound. Compact profiles retain their local diagnostic strings. The current compiler does not produce this line yet. It prints the bare code.
+Use public schema identifiers or `-` for field and rule. Report an unknown ASCII key exactly when it is a valid identifier. Never echo a source literal, secret, raw payload, credential, normalized URL or untrusted free text. A separate typed witness requires a host-authorized diagnostic channel. No automatic correction may add an effect, change a policy or relax a bound. Compact profiles retain their local diagnostic strings. The current compiler prints only the bare code, and some of its codes differ from the ones in the phase table.
 
 ### What acceptance proves
 
@@ -1481,7 +1036,7 @@ Each job contains eight Boolean review outcomes. Stop at the first approval for 
 - `one` runs a counted loop for a single job.
 - `advance` checks one review and advances the index.
 
-This is a Flow conformance fixture. The compact CLI does not execute this source.
+This is a Flow conformance fixture. Nothing executes it.
 
 ```text
 wf v=1 name=reviews to=600s max_bytes=134217728 root=main
@@ -1532,6 +1087,322 @@ For answers `[true,false,true]` the right fold starts at zero, adds one for the 
 The example has six nodes in three ownership scopes. At most 1,000,000 units enter the Map and at most 10,000 lanes remain unresolved at once. The body can visit `step` at most 8,000,000 times. The fold takes at most 1,000,000 steps.
 
 These counts exclude selector, guard, validation, input, result and scheduling costs. Include them before calculating the full admission charge. The compact review profile in A3 uses four-bit rows and returns each record's first approval round. This Flow example uses Boolean evidence and returns one count.
+
+# Part E · Edition 1.6
+
+**Not implemented.** The current checker refuses every form in this part, and nothing runs them. This part is complete so that a checker and a runtime can be built from it.
+
+Edition 1.6 adds to Part B. Every rule in Parts B, C and D still holds unless this part replaces it. A node, graph or expression that is valid in edition 1.5 is valid in 1.6 with the same meaning.
+
+| Addition | Section |
+| --- | --- |
+| A version marker in the header | [E2](#e2-the-header-marker) |
+| Whole-line comments | [E3](#e3-comments) |
+| A line that declares what starts the workflow | [E4](#e4-triggers) |
+| Names for collection items | [E5](#e5-named-collection-items) |
+| Handlers that supply a fallback and carry on | [E6](#e6-typed-fallbacks) |
+| `ask`, a wait for a person's answer | [E7](#e7-approval) |
+| `event`, a wait for an outside event | [E8](#e8-event-waits) |
+
+## E1. Grammar
+
+Remove comment lines first, as E3 describes. Then apply the B2 grammar with these productions. A production here replaces the B2 production of the same name. `...` stands for the unchanged B2 alternatives of that production.
+
+```text
+// Edition 1.6 changes to the B2 grammar.
+start: header trigger? constant* graph+
+header: "wf v=1 edition=1.6 name=" ID " to=" duration " max_bytes=" POS " root=" ID LF
+trigger: "trigger kind=manual" LF
+       | "trigger kind=schedule cron=" STR LF
+       | "trigger kind=event type=" STR LF
+       | "trigger kind=webhook" LF
+?body: ...
+     | "ask" io ask outcomes                                                   -> ask_node
+     | "event" io event outcomes                                               -> event_node
+ask: "  ask role=" ID " caps=" ids " to=" duration " value=" expr LF
+event: "  event name=" ID " caps=" ids " to=" duration " key=" expr LF
+receiver: MACRO ID "," expr ")" | SIZE
+?atom: ... | fold | named
+fold: "fold(" expr "," expr "," ID "," ID "," expr ")"
+named: ID ("." ID)*
+```
+
+A call of `fold` with five arguments is always the `fold` production. With three arguments it is the B5 form. An `ID` followed by `(` is a call. Otherwise it is a `named` reference to an item that E5 brings into scope.
+
+## E2. The header marker
+
+Write `edition=1.6` between `v=1` and `name`.
+
+```text
+wf v=1 edition=1.6 name=reviews to=600s max_bytes=134217728 root=main
+```
+
+1. A header with no marker means edition 1.5, permanently. There is no `edition=1.5` marker, and a file that has one fails.
+2. The marker is exactly `edition=1.6`. A checker refuses any edition it does not implement with `E_PROFILE`, before it reads the next line.
+3. The marker says which rules the file was written for. It does not select a profile. The host still chooses the entry point and lists the editions it accepts.
+4. A tool must not add a marker to an existing file without its author. That changes the bytes, so the old approval no longer applies.
+
+Dense Flow, plans and compact programs have no marker and stay at edition 1.5.
+
+## E3. Comments
+
+A comment is a whole line whose first two bytes are `//`.
+
+```text
+wf v=1 edition=1.6 name=divide to=2s max_bytes=4096 root=main
+// A divisor of zero or less has no quotient here.
+graph main input=request result=quotient start=guard
+node guard kind=choice uses=[in.divisor] sets=[]
+  when cond=(in.divisor<=0) set=[] succeed=0
+// Every divisor that gets here is at least 1.
+  else set=[] next=calculate
+node calculate kind=succeed uses=[in.divisor,in.value] sets=[]
+  succeed out=in.value/in.divisor
+```
+
+1. A comment may appear anywhere after the header, including between the clause lines of one node. The header is always the first line of the file.
+2. Nothing may come before the two slashes. An indented `//` and a `//` after other text on a line are errors. There are no block comments. Blank lines stay forbidden.
+3. Comment text follows the B2 rules for encoding, control characters and trailing spaces. The file with its comments must fit the B2 source limits.
+4. The **canonical source** is the file with every comment line removed, including its LF. Parsing, identity, approval, fuel and the C1 `source` field all use the canonical source. A 1.6 file without comments is its own canonical source.
+5. Diagnostics count lines in the file as written.
+
+A comment can therefore change without a new approval. It is never evidence of what a reviewer approved, and no tool may act on its words. A review tool should show that comments are outside the approval.
+
+## E4. Triggers
+
+One optional line after the header says what starts the workflow by itself.
+
+| Line | What starts a run |
+| --- | --- |
+| `trigger kind=manual` | Nothing automatic. An authorized caller submits each run. |
+| `trigger kind=schedule cron="0 * * * *"` | Each UTC minute that matches the schedule. |
+| `trigger kind=event type="github.pull_request"` | Each accepted event whose type is exactly this text. |
+| `trigger kind=webhook` | Each accepted request at an endpoint that the host assigns. |
+
+1. No line means the same as `trigger kind=manual`. The two files still have different bytes and different identities.
+2. The line is part of the canonical source. Changing it needs a new approval.
+3. The line is a request. The manifest must carry the same trigger with the same text. Otherwise admission fails in phase 4 with `E_TRIGGER`. An authorized caller can always submit an admitted workflow directly, whatever its trigger.
+4. An adapter outside the run receives the schedule tick, event or request. The host's reviewed trigger contract says how that adapter builds the root input. The input is validated like any other. If it is invalid, no run starts.
+5. The adapter gives each occurrence a stable ID, and the host starts at most one run for each ID. For a schedule the ID is the scheduled minute. Separate occurrences are separate runs and may overlap.
+6. Replay starts from the recorded input. It never consults the trigger.
+7. An expression cannot read the trigger. Data the workflow needs must be in its input.
+
+The `type` text is 1 through 256 bytes. The `cron` text has exactly five fields separated by one space.
+
+| Field | Range |
+| --- | --- |
+| Minute | 0–59 |
+| Hour | 0–23 |
+| Day of month | 1–31 |
+| Month | 1–12 |
+| Day of week | 0–6, where 0 is Sunday |
+
+A field is a comma-separated list of parts. A part is `*`, a number, or an ascending range such as `9-17`. A `*` or a range may end in a step such as `/15`, which counts from the start of the range. Names, `L`, `W`, `#` and `@daily` are errors. If neither day field is exactly `*`, a day matches when either field matches. Otherwise both must match. A schedule that can never match, such as February 30, is an error. Times are UTC, and there is no time-zone field. A minute that passes while the adapter is down is skipped and not made up later.
+
+## E5. Named collection items
+
+A collection method can name its item. A fold can name its accumulator and its item. Names let one collection expression sit inside another, which edition 1.5 cannot do because both need `x`.
+
+| Edition 1.5, still valid | Also valid in 1.6 |
+| --- | --- |
+| `xs.filter(x,p)` | `xs.filter(row,p)` |
+| `xs.map(x,e)` | `xs.map(row,e)` |
+| `xs.all(x,p)`, `xs.exists(x,p)`, `xs.exists_one(x,p)` | `xs.all(row,p)`, `xs.exists(row,p)`, `xs.exists_one(row,p)` |
+| `fold(xs,seed,body)`, where the body reads `x` and `a` | `fold(xs,seed,total,row,body)`, which names the accumulator and then the item |
+
+```text
+in.groups.map(group,group.rows.filter(row,row.score>=group.limit))
+```
+
+1. A name is any B2 identifier except a reserved root. The one exception is `x` in a collection method, which is the 1.5 form. The two names in a fold must differ.
+2. A name is in scope only in the body it introduces. The list and the fold's seed are outside it.
+3. A name cannot repeat one that is already in scope. Reject it with `E_SHADOW`. Separate expressions, and bodies that do not contain each other, may use the same name.
+4. In a named form `x` and `a` are not bound. Reading a name that is not in scope fails with `E_SCOPE`.
+5. Write a named item bare, as `row` or `row.score`. It adds nothing to `uses`. A slot with the same name is still `v.row`, so the two never collide.
+6. Evaluation order, results, faults, cost and expression height are those of the matching 1.5 form. A five-argument fold runs from right to left like the three-argument one.
+7. The call forms `map(xs,b)` and `filter(xs,p)`, and the matchers `match_option` and `match_result`, have no named version. They still bind `x`, so they cannot sit inside a body that binds `x`.
+
+In a D7 invariant for a five-argument fold, use the accumulator's own name where D7 says `a`.
+
+## E6. Typed fallbacks
+
+In edition 1.5 a handler leads only to `fail` or `report_fail`, so a workflow cannot carry on after an ordinary failure. In 1.6 a handler may also lead to a `pass` or `succeed` node. That node supplies typed values in place of the result that never came.
+
+```text
+wf v=1 edition=1.6 name=size to=120s max_bytes=65536 root=main
+graph main input=change result=label start=fetch
+node fetch kind=http uses=[in.pr:(int&>0&<=10000000)] sets=[lines:(int&>=0)]
+  http m=GET target=reviews path=concat("/pr/",decimal(in.pr)) caps=[read] secret=bot to=15s hb=none idem=none hdr={} qry={} body=null
+  retry on=[502..504,Socket] max=2 int=1s bo=2 cap=4s jit=full
+  ok set=[lines=res.lines] next=classify
+  err on=[500..599,Socket,Timeout] class=upstream next=assume
+  err on=[*] class=refused next=stop
+// The service is down. Treat the change as large.
+node assume kind=pass uses=[] sets=[lines:(int&>=0)]
+  pass set=[lines=10000] next=classify
+node classify kind=choice uses=[lines] sets=[]
+  when cond=(v.lines<=100) set=[] succeed="size/S"
+  else set=[] succeed="size/L"
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+```
+
+This replaces two rules. In B3, "a handler edge leads only to a `fail` or `report_fail` node" becomes "a handler edge leads only to a `fail`, `report_fail`, `pass` or `succeed` node". In B8, the last handler step gains the same two targets. Everything else about matching, order and the final wildcard is unchanged.
+
+1. **What arrives.** The fallback node sees the slots that the failing node saw at entry, plus `err`. It sees none of the writes on the `ok` line.
+2. **What `err` holds.** `err.code` is the error code as Text. An HTTP status is its three digits, such as `"503"`. `err.cause` is public Text of at most 256 bytes. `err.class` is the class named on the matching `err` line, as Text. Reading `err` adds nothing to `uses`.
+3. **Who may enter.** A node that reads `err` accepts only handler edges. A `pass` or `succeed` node that does not read `err` may accept handler edges and normal edges together.
+4. **What it must supply.** Where the two paths meet, the B3 merge rule applies. The fallback must write the same slots with the same types as the success path. A `succeed` must fit the graph's result type.
+5. **Where it goes.** A `pass` fallback may take any of the three routes. After `next`, control is on an ordinary path. `err` is out of scope, and a later node has its own handlers. The graph stays acyclic, so a fallback cannot lead back to the node that failed.
+6. **When the failure ends.** The failure is handled when the fallback's own route commits. If evaluating that route faults, the graph fails with the original error under B8. No handler catches a fault in a fallback.
+7. **What never reaches it.** Hard faults bypass handlers, as in B8. That includes `Indeterminate`, so a mutation whose outcome is unknown can never be treated as handled. Permitted retries and rate waits are spent first.
+8. **What others see.** A handled failure is not a failure of the graph. The parent receives an ordinary success. A Map does not count the unit against its tolerance. A Parallel branch does not cancel the others.
+9. **What is recorded.** Journal the error, the chosen handler and the fallback's result in that order, in the same commit as the change of node. Replay follows the recorded error to the same fallback and does not repeat the call.
+10. **What it costs.** Reserve the most expensive path through the node. That is every permitted attempt, then the costliest handler, then the rest of the graph from where that handler leads.
+
+## E7. Approval
+
+An `ask` node suspends the run until a person answers or a deadline passes.
+
+```text
+node approve kind=ask uses=[in.number] sets=[approved:(bool)]
+  ask role=release_owner caps=[approve] to=86400s value={pr=in.number}
+  ok set=[approved=res.approved] next=gate
+  err on=[*] class=approval next=stop
+```
+
+| Field | Meaning |
+| --- | --- |
+| `role` | A manifest alias for the people who may answer. |
+| `caps` | The exact capabilities that the host requires at this site, sorted. |
+| `to` | How long to wait, in whole seconds. It is required. |
+| `value` | What the person is shown. |
+| `res` | The answer, in the result type that the grant declares. |
+
+**Opening.** Evaluate `value` once against the entry snapshot and check it against the grant's argument type. Then commit the request. It holds the C4 key, the value, the role and the deadline. The deadline is `to` seconds after that commit, or the earliest ancestor deadline if that is sooner. The run then suspends. It holds no worker lane. It keeps its memory, one outstanding slot and, inside a Map, its place in the window.
+
+**Showing.** The engine sends nothing. An adapter outside the run reads the open request and shows it to people who hold the role. It may show it any number of times. That is why `ask` has no retry line, no heartbeat and no `idem`.
+
+**Answering.** The host authenticates the person. An answer names the request by its key. Accept it only if all of these hold at that moment.
+
+1. The request is open and its deadline has not arrived.
+2. The person holds the role.
+3. The grant and its capabilities are still in force.
+4. The answer fits the declared result type.
+
+Refuse any other answer at the edge. A refused answer changes nothing in the run, and the request stays open. The first accepted answer closes the request. Later answers are refused.
+
+A model's output, a service account and a value computed by the workflow are not a person's answer. The host must not accept them for an `ask`.
+
+**Outcomes.**
+
+| What happened | Where it goes |
+| --- | --- |
+| An answer was accepted | The `ok` line. A "no" is an answer, not an error. The type carries it, for example as `approved=false`. |
+| The deadline passed | A handler, with `Timeout`. |
+| `value` or the `ok` line faulted | A handler, with `QueryEval` or `DataLimit`. |
+| The grant was revoked, the run was cancelled or the root deadline passed | The run stops with a hard fault. No handler runs. |
+
+If an answer and the deadline fall at the same second, the deadline wins under B6.
+
+**Recording and replay.** Record the request before anyone can see it. Record the accepted answer before the `ok` line reads it. The record also holds a public ID that the host assigns to the person, never a name or an address. The workflow cannot read that ID. Replay takes the answer from the journal and never asks again. If the run restarts while the request is open, the request stays open under the same key with its original deadline. Time spent down counts against it.
+
+## E8. Event waits
+
+An `event` node suspends the run until a matching event arrives from outside or a deadline passes. Use a `token` task instead when the workflow itself calls the service that will answer.
+
+```text
+node deployed kind=event uses=[in.sha] sets=[]
+  event name=deploy_finished caps=[read] to=3600s key=in.sha
+  ok set=[] succeed=res.status
+  err on=[*] class=deploy next=stop
+```
+
+| Field | Meaning |
+| --- | --- |
+| `name` | A manifest alias for one kind of event from one reviewed adapter. |
+| `caps` | The exact capabilities that the host requires at this site, sorted. |
+| `to` | How long to wait, in whole seconds. It is required. |
+| `key` | Which event of that kind this run wants. Text of 1 through 256 bytes, or `unit` when the grant's argument type is Unit and any event of that kind will do. |
+| `res` | The event's payload, in the result type that the grant declares. |
+
+An `event` node opens, suspends, records, replays and fails exactly as an `ask` node does, with `key` in place of `value`. These rules differ.
+
+1. **Matching.** An event matches when its tenant and alias are the same and its key has the same bytes. There are no patterns.
+2. **The window.** Only an event that is accepted after the wait is committed can match. An earlier event is not kept. If the event could arrive first, open the wait before the step that causes it, for example in a parallel branch.
+3. **Who receives it.** One event is delivered to every open wait that it matches. Each wait takes its first matching event in arrival order and then closes.
+4. **A bad payload.** Refuse an event whose payload does not fit the declared type. It matches nothing, and the wait stays open.
+5. **Trust.** The adapter authenticates the source. A workflow cannot send an event to itself or to another run.
+
+## E9. What the host and the records need
+
+Edition 1.6 needs new names wherever a format changes, so that an older tool refuses the new files instead of misreading them. Every edition 1.5 name keeps its meaning.
+
+| Edition 1.5 | Edition 1.6 | Change |
+| --- | --- | --- |
+| `vl-proof-1` | `vl-proof-1.6` | The JSON host contract reads spelled-out source. `approved` holds the canonical source. Adds the `ask` and `event` roles and the key `trigger`. |
+| `VL1.2` | `VL1.6` | `source` holds the canonical source. Adds the two roles and a final `trigger` position. |
+| `VLP1`, `VLJ1`, `VLE1`, `VLH1`, `VLS1` | `VLP2`, `VLJ2`, `VLE2`, `VLH2`, `VLS2` | Same layouts. Used for every run of a 1.6 program. Adds the operations and the delivery value below. |
+
+```text
+trigger = ["manual"] | ["schedule",cron:S] | ["event",type:S] | ["webhook"]
+```
+
+An `ask` or `event` grant uses mode `req`, an empty origin, no methods, credential `none`, false for `mutates`, `dedup` and `fence`, and zero for retention and the three heartbeat fields. `arg` is the type of `value` or `key`. `result` is the type of `res`. `name` is the role or event alias. `contract` names the reviewed adapter contract, which fixes who may answer or which source is trusted, and how each delivery is authenticated.
+
+The C4 key uses the operation `ask` or `event`, with ordinal zero. Opening writes one `intent` row with attempt one. It spends one adapter operation and no physical send. An accepted answer or event is a `delivery` in a `seal` row. For `event` its value is the payload. For `ask` its value is `[approver:ID,answer:D]`. A `resolution` row with `Final` closes the request. A passed deadline is a `timeout` arrival, and the `step` row carries `Timeout`. Reserve those rows, one outstanding slot and one ingress event for each visit to the node. Bound refused answers and events at the ingress gate, outside the run's budget.
+
+These are the refusals for the new syntax. B10 gives the phases.
+
+| Code | Phase | Meaning |
+| --- | --- | --- |
+| `E_PROFILE` | 0 | The header names an edition that this checker or host does not accept. |
+| `E_SYNTAX` | 1 | A malformed marker, comment, trigger, `ask` or `event` line. |
+| `E_HANDLER` | 2 | A handler leads to a kind other than the four in E6, or a normal edge enters a node that reads `err`. |
+| `E_SCOPE`, `E_SHADOW` | 3 | A named item is out of scope, or repeats a live name. |
+| `E_TRIGGER` | 4 | The manifest does not carry the same trigger. |
+
+## E10. Worked example
+
+A pull request starts the run. A release owner approves it or a day passes. Then the run waits up to an hour for the deployment to finish.
+
+```text
+wf v=1 edition=1.6 name=release to=172800s max_bytes=65536 root=main
+trigger kind=event type="github.pull_request"
+// A person approves before anything ships.
+graph main input=pull_request result=outcome start=approve
+node approve kind=ask uses=[in.number] sets=[approved:(bool)]
+  ask role=release_owner caps=[approve] to=86400s value={pr=in.number}
+  ok set=[approved=res.approved] next=gate
+// No answer within a day counts as a no.
+  err on=[Timeout] class=expired next=expire
+  err on=[*] class=approval next=stop
+node expire kind=pass uses=[] sets=[approved:(bool)]
+  pass set=[approved=false] next=gate
+node gate kind=choice uses=[approved] sets=[]
+  when cond=(v.approved) set=[] next=deployed
+  else set=[] succeed="held"
+node deployed kind=event uses=[in.sha] sets=[]
+  event name=deploy_finished caps=[read] to=3600s key=in.sha
+  ok set=[] succeed=res.status
+  err on=[*] class=deploy next=lost
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+node lost kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+```
+
+The host defines `outcome` as the labels `"failed"`, `"held"` and `"live"`, and the payload's `status` as `"failed"` or `"live"`. It grants `release_owner` at `main.approve`, `deploy_finished` at `main.deployed` and the same event trigger.
+
+| What happens | How the run ends |
+| --- | --- |
+| The owner answers `approved=true` and the deployment reports `"live"` | Succeeds with `"live"` |
+| The owner answers `approved=false` | Succeeds with `"held"` |
+| Nobody answers in a day | `Timeout` leads to `expire`, and the run succeeds with `"held"` |
+| The deployment event never arrives | `Timeout` leads to `lost`, and the run fails with `Timeout` |
+| The machine restarts while the request is open | The same request stays open with the same deadline |
+
+`stop` and `lost` are separate nodes because the slot `approved` exists on the way to one and not the other. B3 refuses a node whose incoming edges carry different slots.
 
 # Part D · Symbolic proofs
 
@@ -1587,7 +1458,7 @@ For a split on a row, check both the row and its exact integer negation. For a B
 * For `min`, `max`, a conditional or a short circuit, split on the actual guard. Test every reachable arm. Charge only work on the evaluated path, taking the worst path for reservation.
 * For text, compound values and other intrinsics, the structural rules in B4, B5 and C2 determine shape and cost. If a result property depends on an unsupported relation, use a conservative schema bound, an exhaustive finite subproof or refuse. Floating-point arithmetic cannot borrow an integer identity.
 
-The current compiler narrows ranges on `case` arms only, so it does not yet split on a conditional or a short circuit.
+The current proof checker does not split on a conditional or a short circuit. See [Proving a guarded operation](#proving-a-guarded-operation).
 
 A solver may search for weights or counterexamples. The checker verifies the supplied arithmetic independently. A timeout, an unsupported theory or a bare `unsat` string supplies no derivation.
 
@@ -1798,7 +1669,7 @@ A Velvet tool needs three things before it can decide whether to run a workflow.
 
 ## C1. Portable manifest and data
 
-No compiler or runtime code implements these formats yet. The host must explicitly select `VL1.2`. The major source marker stays `wf v=1`. The manifest pins the grammar edition, including the 1.2 collection methods and conditionals. Reject mismatched versions. Never upgrade an older artifact implicitly. Apply Parts B and C together, with C taking precedence on the matters it specializes. The symbolic profile also requires Part D. Compact byte formats are unchanged.
+The host must explicitly select `VL1.2`. Edition 1.6 programs use the formats in [E9](#e9-what-the-host-and-the-records-need). The major source marker stays `wf v=1`. The manifest pins the grammar edition, including the 1.2 collection methods and conditionals. Reject mismatched versions. Never upgrade an older artifact implicitly. Apply Parts B and C together, with C taking precedence on the matters it specializes. The symbolic profile also requires Part D. Compact byte formats are unchanged.
 
 ### Encoding a value
 
@@ -2199,7 +2070,582 @@ A successful mutation enters immutable `Final` under its logical key. A new gene
 
 The accompanying machine checks isolate arithmetic and logical consequences. They do not prove compiler conformance, adapter truthfulness or environmental isolation and progress.
 
+# Part L · Legacy dense Flow
+
+Dense Flow is the older one-line spelling of edition 1.5 Flow. [Other formats](#other-formats) gives its standing. It has the same meaning as the spelled-out form that `expand` prints, and Part B defines that meaning.
+
+## L1. Reading a dense workflow
+
+There is one line per node. The name on the left gives other nodes a destination. The operation on the right says what this visit does. A graph starts with `fn`. Its argument and result name two schemas in the host contract. The name after `@` selects the first node.
+
+The compiler expands this notation into B2 Flow. It derives the `uses` and `sets` lists from expressions and bindings. Expansion preserves the order of guards, branches, retries and handlers. It never creates authority. A `vl-proof-1` contract pins the dense bytes. The C1 source field contains the spelled-out bytes.
+
+This is the review workflow from [A longer example](#a-longer-example) in the dense spelling.
+
+```text
+flow review(5s,65536,main)
+fn main(in:batch)->decision@score
+score[in.limit:(int&>=0&<=100),points:(int&>=0&<=10000)]: let points=in.rows|>filter(x.ok&&x.score>=in.limit)|>map(x.score)|>fold(0,a+x) -> decide
+decide[label:("hold"|"ship")]: case{v.points>=80=>let label="ship" -> finish,_=>let label="hold" -> finish}
+finish: return v.label
+```
+
+### Quick reference
+
+Letters in these tables are placeholders. Replace `E` with a B2 expression, `G` with a graph name, `N` with a node label and `R` with a route. `D` is a positive integer followed by `s`. Bracketed capability and error lists are literal source syntax.
+
+| Declaration | Form |
+| --- | --- |
+| Workflow | `flow name(D,max_bytes,G)` |
+| Constant | `const name=E` |
+| Named graph | `fn G(in:input_type)->result_type@N` |
+| Node | `N: operation` |
+| Refined node | `N[in.field:(int&>0),slot:(bool)]: operation` |
+
+| Node kind | Operation |
+| --- | --- |
+| Pass | `let name=E -> N` or `pass R` |
+| Choice | `case{E=>R,E=>R,_=>R}` |
+| Wait | `wait(E) -> N` or `until(E) -> N` |
+| Succeed | `return E` |
+| Fail | `fail(code,cause)` |
+| Task | `task(mode,action,caps,D,hb,idem,token,args)` |
+| HTTP | `http(method,target,path,caps,secret,D,hb,idem,hdr,qry,body)` |
+| Parallel | `parallel(left=G(E),right=G(E))` |
+| Map | `map(mode,label,max_items,conc,tol_cnt,tol_pct,source,selector,batch,G,sink)` |
+| Loop | `loop(max,init,G,test,exhausted)` |
+| Observe | `observe(kind)` |
+| Report failure | `report(target,caps,D,value)` |
+
+Task, HTTP, Parallel, Map, Loop and Observe require an outcome suffix. Only Task and HTTP allow retry and rate rules before that suffix.
+
+| Clause | Form |
+| --- | --- |
+| Retry | ` retry(errors,max,D,bo,D,jit)` |
+| Rate wait | ` rate(errors,D,max_waits)` |
+| Success | ` ok R` |
+| Error | ` err(errors,class,N)` |
+
+### Declarations and bindings
+
+Use UTF-8 and LF after every line, including the last. Follow the spaces shown. The clause separator is one ASCII space. Quoted strings keep their own whitespace. No comments, indentation, blank lines or trailing whitespace. The file and every expanded line must fit B2. Dense lines have the same 16,384-byte ceiling including LF.
+
+Start with one workflow header. Declare zero or more constants in strictly increasing ASCII name order. Then declare one or more graphs, each with one or more nodes. A new `fn` begins the next graph. The header's last argument selects the root. Each `@` selects a local entry label. The name `in` is fixed. Input and output type names refer to host schemas. A graph is a named unit of ownership under B3. Recursion and arbitrary graph calls remain forbidden.
+
+Read a constant as `c.name` and an earlier slot as `v.name`. An input read contributes its complete path to `uses`. A read of `v.user.name` contributes `user`. All `let` targets contribute to `sets`. Both lists are sorted and deduplicated. The expander examines actual expression references, including lazy arms. A string containing `"in.secret"` contributes no read.
+
+Supply only the refinements needed at this node. Each path can appear once and must name an actual read or write. Annotations accept the B2 integer, string byte-length, Boolean and label-union constraints, including `str&len>0` and `"hold"|"ship"`. Enclose each constraint in parentheses. The expander never invents a grant or infers a proof from a refinement.
+
+### Routes and control flow
+
+A route is `-> N`, `let first=E,second=E -> N`, `return E` or `fail(code,cause)`. List one or more fresh bindings in ASCII order. All read the same entry snapshot. `pass` takes any route. A stand-alone `let` abbreviates `pass let`. A stand-alone `return` or `fail` creates its own terminal node.
+
+`case` requires one or more ordered Boolean arms and one final `_` fallback. Use `=>` followed immediately by the route. For a direct jump, write `case{in.ok=>-> accept,_=>-> reject}`. The first true guard wins. B3 governs the bindings on each outgoing edge. Relative waits take integer seconds. Absolute waits take an Instant.
+
+### Actions and outcomes
+
+Use a nonempty ordered sequence of handlers after exactly one `ok` route. The final handler must catch `[*]`. Other error lists use explicit codes or ascending status ranges, for example `[502..504,Socket]`. Handlers transfer only to local `fail` or `report` nodes. Use `res` on success and `err.code` or `err.cause` at an error destination.
+
+```text
+send: task(token,check,[compute],10s,3s,logical,ctx.task.token,{value=in}) retry([Timeout],1,1s,1,1s,none) ok return res err([*],worker,stop)
+stop: fail(err.code,err.cause)
+```
+
+Modes are `req`, `sync` and `token`. Only `token` uses `ctx.task.token`. Supply `none` otherwise. A heartbeat is `none` or a duration shorter than the timeout. Idempotency is `none` or `logical` under B8. Use sorted capability IDs such as `[read,write]`. An empty list is `[]`. HTTP methods are `GET`, `HEAD`, `OPTIONS`, `PUT`, `POST`, `PATCH` and `DELETE`. Target and credential are manifest aliases. Use `none` for an absent credential. Path, headers, query and body are expressions.
+
+Write zero or more retry clauses and then at most one rate clause. Retry durations are the initial interval and cap. The integer factor is `bo`. Jitter is `none` or `full`. Omission emits `retry none`. The rate rule uses a wait duration and maximum wait count. All B8 and C4 restrictions still apply.
+
+Use `observe(time)`, `observe(uuid)` or `observe(random)` for a permitted recorded fact. A report sends its value once and preserves the original ordinary failure.
+
+### Child graphs
+
+`parallel` takes two or more `label=graph(argument)` branches in declaration order. A loop takes a positive maximum, initial expression, body graph, post-test over `carry` and either `fail` or `return` for exhaustion. B6 requires explicit permission for exhaustion by return.
+
+A Map uses `lane` or `child_run`. Supply all six control fields before the data stages. The selector expression sees `item` and `index`. The processor receives the selected value or batch as `in`.
+
+| Position | Alternatives |
+| --- | --- |
+| Source | `items(E)` or `source(name,caps,D,args)` |
+| Batch | `none` or `batch(max_items,max_bytes,input)` |
+| Sink | `collect` or `sink(name,caps,D)` |
+
+```text
+export: map(child_run,jobs,500,16,2,10,source(records,[read],5s,{}),item,batch(10,4096,unit),child,sink(ledger,[write],20s)) ok return res err([*],export,stop)
+```
+
+The child Map takes up to 500 original items, runs at most 16 processors concurrently and batches at most ten items per unit. A failed full batch would exceed the count tolerance of two even if the percentage limit allowed it. B7 defines ordering and publication.
+
+### Expressions and pipes
+
+All B2 expression forms retain their spelling. A pipe takes the whole preceding conditional expression as its first argument. Pipes associate left. Use parentheses when a pipeline is itself an operand or one arm of a ternary. Inside argument lists, lists, records and parentheses a new expression can contain its own pipeline. Each chain admits at most ten stages. B2 still limits the expanded expression.
+
+| Stage after `xs` | Expansion for a simple receiver |
+| --- | --- |
+| `\|>filter(p)` | `xs.filter(x,p)` |
+| `\|>map(f)` | `xs.map(x,f)` |
+| `\|>all(p)` | `xs.all(x,p)` |
+| `\|>exists(p)` | `xs.exists(x,p)` |
+| `\|>exists_one(p)` | `xs.exists_one(x,p)` |
+| `\|>size()` | `len(xs)` |
+| `\|>fold(seed,body)` | `fold(xs,seed,body)` |
+
+The receiver stages bind `x`. A fold binds `x` and `a` as in B5. Unary and conditional heads keep their grouping. For example, `in.flag?in.left:in.right|>map(x.score)` maps the selected list. A `|>` inside a string is literal text.
+
+## L2. Proving a dense workflow
+
+The offline compiler takes two files. One is a workflow. The other is a contract supplied by the host. The contract fixes which source the host reviewed, which values may enter, which effects are permitted and the maximum cost the host will accept. Never let the author of an untrusted workflow choose both files.
+
+Run the following commands from the repository root with the workspace Rust toolchain.
+
+```sh
+d=docs/velvet-1/general
+f="$d/examples/census.vl"
+m="$d/contracts/census.json"
+tmp=$(mktemp -d)
+cargo run --locked -q -p velvet-compiler -- expand "$f"
+cargo run --locked -q -p velvet-compiler -- explain "$f" "$m"
+cargo run --locked -q -p velvet-compiler -- prove "$f" "$m" > "$tmp/census.proof"
+cargo run --locked -q -p velvet-compiler -- verify "$f" "$m" "$tmp/census.proof"
+```
+
+Use the exit status. A partial output file has no standing. Verification rebuilds the evidence from the two trusted inputs and compares the exact canonical bytes. A missing judgment, changed limit or trailing byte fails. The only success message is `verified static evidence only`.
+
+### From a guard to a safe division
+
+```text
+flow divide(2s,4096,main)
+fn main(in:request)->quotient@guard
+guard: case{in.divisor<=0=>return 0,_=>-> calculate}
+calculate: return in.value/in.divisor
+```
+
+Suppose the host permits a divisor from −10 through 10 and a value from 0 through 100. Only the fallback reaches `calculate`. There the divisor lies in 1..10 and the quotient in 0..100. Change `<=0` to `<0` and zero now reaches the division. Even with the revised source pinned, the checker rejects that program.
+
+The checker visits nodes in dependency order. A guard on an integer path and a literal can narrow that path on either edge. Earlier false guards remain in force. At a join it keeps the smallest interval containing both incoming ranges. An unsupported test keeps the wider type. Every arm is checked. Divergent routes must agree on the types of their shared writes even when they never meet again.
+
+### What multiplies in a nested Map?
+
+```text
+flow census(60s,1048576,root)
+fn root(in:groups)->totals@fan
+fan: map(lane,groups,100,10,0,0,items(in),item,none,inner,collect) ok return res err([*],group,stop)
+stop: fail(err.code,err.cause)
+fn inner(in:row)->counts@cells
+cells: map(lane,cells,200,5,0,0,items(in),item,none,count,collect) ok return res err([*],cell,stop)
+stop: fail(err.code,err.cause)
+fn count(in:seed)->value@progress
+progress: loop(12,in,tick,carry>=12,return) ok return res err([*],limit,stop)
+stop: fail(err.code,err.cause)
+fn tick(in:value)->value@inc
+inc: return in+1
+```
+
+The input holds up to 100 rows of up to 200 zeros. Each counter starts at zero, increments once per round and stops at twelve. The declared result permits 0..12 per cell. This is a weaker claim than saying every result equals twelve.
+
+```mermaid
+flowchart LR
+    A["100 rows"] --> B["200 cells per row"]
+    B --> C["12 rounds per cell"]
+    C --> D["240,000 body calls"]
+    A -.-> E["10 active rows"]
+    B -.-> F["5 active cells per row"]
+    E --> G["50 workers"]
+    F --> G
+    classDef total fill:#143353,color:#fff,stroke:#143353
+    class D,G total
+```
+
+| Quantity | How to derive the ceiling | Result |
+| --- | --- | ---: |
+| Processor invocations | 100 outer units plus 100 × 200 inner units | 20,100 |
+| Loop rounds | 100 × 200 × 12 | 240,000 |
+| Active worker lanes | 10 × 5 with parked parents | 50 |
+| Reorder positions | 10 outer positions plus 10 × 5 inner positions | 60 |
+
+The checker analyzes one body with a symbolic iteration index. Before round `k`, the counter equals `k` and `0 ≤ k < 12`. Substituting the only body result gives `k+1`. The next rank is `12−(k+1)`, which is nonnegative and one smaller than `12−k`. No graph copies are created for the other 19,999 cells. Lower the worker ceiling to 49 and the checker refuses the workflow even though the arithmetic still fits.
+
+### What goes into the contract?
+
+The development profile is called `vl-proof-1`. It accepts one UTF-8 JSON object with exactly the following keys. Duplicate keys, fractional numbers and unknown fields fail. See the paired files in `general/examples` and `general/contracts` for complete contracts.
+
+| Key | Meaning |
+| --- | --- |
+| `profile`, `approved` | Profile identifier and exact authored text including its final LF |
+| `root`, `post`, `types` | Names of the root input and result types and a dictionary of closed type definitions |
+| `grants` | One entry per authorized `graph.node.role` for task, http, reader, writer or report |
+| `observe`, `returns`, `errors` | A site-to-observation dictionary, sorted sites permitting loop exhaustion by return, sorted additional ordinary error codes |
+| `limits` | Nonnegative integer limits. All fields are required. |
+
+Scalar types are `"unit"`, `"null"`, `"bool"` and `"float"`. Use `["bool_is",false]` to fix a Boolean. Use `["int",lo,hi]` for signed integers. Replace `int` with `instant`, `text` or `bytes` for seconds or byte lengths. A finite string domain is `["labels",["hold","ship"]]`. Use `["list",lo,hi,T]`, `["option",T]`, `["result",T,E]`, `["tuple",T,U]`, `["record",{"x":T}]` or `["variant",{"tag":T}]` for nested shapes. Here T, U and E stand for inline shapes. Bounds are inclusive.
+
+A grant specifies `name`, `contract`, `caps`, `arg`, `result`, `timeout`, `public`, `mutates`, `dedup` and `fence`. The argument and result refer to named schemas. A task also specifies `mode`. HTTP adds `method`, `secret`, `origin` and a `headers` alias dictionary. A reader supplies a bounded list. A writer receives an ordered stream described by a list type. Each staged unit must fit the workflow byte limit. A collected list must fit as a whole. The compiler checks the declarations. The host must establish the actual behavior of services and adapters.
+
+The limits are `seconds`, `max_bytes`, `max_loop`, `recoveries`, `lookups_per_intent`, `heartbeats_per_attempt`, `node_visits`, `loop_iterations`, `processors`, `sends`, `worker_lanes`, `handles`, `scheduling_units` and `fuel`. The first six constrain the workflow and external protocol. The next seven cap the computed counts. Fuel limits evidence generation, including cumulative search work. It is a development meter separate from C2.
+
+### How an arithmetic witness is found
+
+For each implication, the compiler appends the strict negation of the goal and eliminates variables with opposite coefficient signs. It keeps the nonnegative multipliers used to form every row. When all variables cancel, a nonpositive constant containing a positive contribution from the strict row gives a contradiction. The contribution from the goal becomes the scale. The other contributions become the premise weights. For example, proving `x ≥ 0` from `3x ≥ 0` takes scale 3 and weight 1.
+
+The Rust generator eliminates variables with checked 128-bit integer arithmetic and carries the weights that justify each row. It reconstructs an integer assignment to the premises to rule out vacuous proofs. It then checks the D2 residual using the encoded weights and scale. Overflow, an exhausted budget or failure to construct a witness stops compilation. A feasible system can be refused when the chosen partial assignment has no integer extension. The audit gate also asks Z3 for a model of each context and checks that adding the negated goal makes it unsatisfiable. An unknown answer or timeout fails the gate.
+
+For a separate arithmetic check, generate the goal file locally from the pinned inputs. Accepting both files from a prover would let it choose the theorem.
+
+```sh
+cargo run --locked -q -p velvet-compiler -- goals "$f" "$m" > "$tmp/goals.bin"
+cargo run --locked -q -p velvet-compiler -- affine "$f" "$m" > "$tmp/proof.w"
+cargo run --locked -p vb_compile --bin velvet-proof -- affine "$tmp/proof.w" "$tmp/goals.bin"
+```
+
+The `VGO1` file begins with those four ASCII bytes and a big-endian u32 count. Each entry has a u16 column count and u16 premise count, followed by the goal and then the strictly sorted premises. Every coefficient is a big-endian signed i64. The Rust reader checks the paired D7 wire proof, including scales, ordering and exact exhaustion of both streams. The current profile derives its invariants internally and requires the wire invariant table to be empty.
+
+### Where verification stops
+
+The offline generator handles unfamiliar graph names, topology and combinations of all twelve operations. It implements a conservative fragment of Parts B–D. It can reject safe programs when a join loses a correlation, a recurrence needs a stronger invariant, a glob has a dynamic pattern, a variant lacks an expected type or floating-point arithmetic needs a range proof. General user-supplied invariant tables are unsupported.
+
+This profile assumes public payloads and trusted host contracts. The independent Rust reader checks arithmetic against regenerated goals. If the generator omits a necessary judgment, replay alone cannot detect the omission. The evidence is separate from C1 admission and cannot authorize execution.
+
+# Part P · Plans
+
+Plans are frozen. [Other formats](#other-formats) gives their standing.
+
+## P1. One workflow across six models
+
+Suppose each vertex in a dependency graph carries four flags. A flag propagates from a dependency to anything that relies on it. We need two facts. How many vertices can we reach from vertex zero? How many vertices in the whole graph eventually carry a flag?
+
+The two questions can be answered independently. Only the decision needs both answers.
+
+```text
+flow impact(30s,1048576,main)
+fn main(in:graph)->decision@plan
+let edges=stream(in,4)|>map(x.edges)|>collect()
+let seen=edges|>traverse(frontier,0,3,4,8,2)
+let flags=fixpoint(in,union,4,17,2)
+let marked=flags|>supervise(2,2,2,1,one_for_one,x!=0)
+let count=stream(marked,4)|>filter(x)|>reduce(count)
+let facts=barrier(count,seen)
+let result=run(facts,review)
+return result
+```
+
+```mermaid
+flowchart LR
+    A["4 vertices"] --> B["Project edges"]
+    B --> C["Walk from 0"]
+    A --> D["Propagate flags"]
+    D --> E["Mark nonzero flags"]
+    E --> F["Count marks"]
+    C --> G["Join facts"]
+    F --> G
+    G --> H["Review"]
+    classDef final fill:#143353,color:#fff,stroke:#143353
+    classDef test fill:#ffdf99,color:#132a44,stroke:#bd7714
+    class G test
+    class H final
+```
+
+The input is a list of four records. Each has up to two outgoing edges and a mask in 0..15. The child named `review` returns `in.count>=len(in.seen)`. This compares counts. It does not prove that every reachable vertex is marked.
+
+Try edges `[[1],[0],[],[]]` and seeds `[0,1,0,0]`. The walk discovers vertices 0 and 1 once each. The first propagation round changes vertex 0. The next round confirms stability. The supervisor produces two true values followed by two false ones. The child receives `{count=2,seen=[0,1]}` and returns true. This is a worked trace of the rules. The compiler checks bounds without running that trace.
+
+| Model | Where it appears | Obligation |
+| --- | --- | --- |
+| DAG | Shared input and the `facts` barrier | Dependencies point forward and each binding has one producer |
+| Flow | `run(facts,review)` | Prove the child with its pinned contract and fit the argument |
+| Dataflow | Project edges and count marks | Bound positions, lengths and reductions |
+| Traversal | `traverse` | Discover each vertex at most once and bound edge scans |
+| Lattice | `fixpoint` | Bound productive rounds and allow one equality check |
+| Hierarchy | `supervise` | Count nested restarts and bound simultaneous workers |
+
+The compiler expands the eight bindings into eleven operations. With the supplied contract it reserves 708 abstract work units, 14 lane reservations, 6,181 logical bytes and zero external sends. These figures sum the reservations for all stages, even sequential ones. They are conservative ceilings under the plan accounting rules.
+
+## P2. Syntax and identity
+
+A plan has one root function. Its entry marker is `@plan`. A host selecting the plan profile must provide a separate `vl-plan-1.5` contract. A Flow file continues to use `vl-proof-1`. A failed check never switches profiles.
+
+```text
+plan     ::= "flow " id "(" seconds "s," bytes "," id ")" LF
+             "fn " id "(in:" id ")->" id "@plan" LF
+             binding+ "return " id LF
+binding  ::= "let " id "=" pipeline LF
+pipeline ::= (call | id "|>" call) ("|>" call)*
+call     ::= id "(" arguments? ")"
+```
+
+An operation determines its exact argument grammar. A reference is a bare binding name or `in`. Other positions take a B5 expression, a closed keyword, an alias or a canonical unsigned decimal. A pipe inserts the previous value as the first argument of the following operation. Split only at the outermost delimiter and never inside quoted strings. The shorter form `x|>calc(x+1)` uses the first x as a reference. Inside the expression x always denotes the operand.
+
+Use the B2 identifier, UTF-8, string and line-ending rules. Omit all optional whitespace. Keep spaces inside quoted strings. Limit source to 1 MiB, a line including LF to 16,384 bytes, delimiter nesting to 32, each split list to 128 parts and the expanded plan to 1,024 operations. A numeric pipeline suffix such as `stage.0` belongs to the compiler. It may appear in evidence and host grants. Authored references cannot name it.
+
+Each binding is immutable. Declare dependencies before their consumers. The name after `return` must be defined and every operation must contribute to it. Cycles, unused operations, duplicate names, unknown operations and missing or spare grants fail. The plan has no dynamic code construction or arbitrary recursion. Map sizes, traversed inputs and convergence times may vary within their proved ceilings.
+
+## P3. Fan-out and fan-in
+
+```text
+flow diamond(30s,1048576,main)
+fn main(in:arg)->out@plan
+let seed=calc(in,x+1)
+let left=calc(seed,x*2)
+let right=calc(seed,x*3)
+let pair=barrier(left,right)
+let total=calc(pair,x.left+x.right)
+return total
+```
+
+The value of `seed` is computed once per plan invocation. Both consumers read that same immutable value. Each is eligible as soon as its operands are committed. Textual order breaks ties in diagnostic numbering. It creates no extra dependency. A consumer never replays its producer to obtain a second copy.
+
+`calc(value,expr)` checks the pure expression with the value bound to `x`. A barrier takes 2..64 distinct named references and builds a closed record with those field names. It waits for every named result. It can combine values of different types. The ordinary B3 choice merge follows only the selected predecessor. A barrier unconditionally requires all of them.
+
+The compiler assigns input rank zero and every producer one plus the greatest rank among its operands. For each edge from u to v the witness establishes `rank(v)−rank(u) ≥ 1`. A reverse scan from the return value checks coverage. A shared dependency appears once in the cost sum. A repeated operator such as a supervisor accounts for all internal invocations in its own charge.
+
+## P4. Flow calls and selection
+
+```text
+flow diamond(30s,1048576,main)
+fn main(in:arg)->out@plan
+let a=run(in,judge_a)
+let b=run(in,judge_b)
+let c=run(in,judge_c)
+let result=quorum(2,a,b,c)
+return result
+```
+
+The three aliases in this test refer to separately approved calls of a simple identity function. This example demonstrates quorum mechanics. It makes no claim that the three voters are independent or that their answers agree.
+
+A `run(value,alias)` imports one dense Flow workflow. The grant has exactly `alias`, `flow` and `domains`. The flow field contains the complete approved child contract. Domains maps every child effect site to a trusted isolation domain. Rebuild the child proof, check the actual argument against the child input type and import every arithmetic obligation. At most 64 children can appear. A child must be a Flow workflow and cannot import a plan. Its timeout must fit the parent ceiling. At invocation the remaining parent deadline also applies.
+
+Return `Result(T,PublicError)` for the child's success or ordinary failure. Hard stops propagate to the plan. Two distinct sites may share an effect domain only when both are read-only. The compiler checks sites even inside one child. It conservatively refuses an imported child containing both a concurrent Map and a mutation. An adapter must substantiate every isolation claim. Aliases alone cannot prove disjointness.
+
+Selection operators take 2..64 distinct direct invocation results with compatible types. Each invocation contributes at most one final ordinary outcome. Retries do not cast extra votes. The host must preserve the authoritative order of completions for replay. Break simultaneous completions by argument order before recording them.
+
+| Form | Selection and returned value |
+| --- | --- |
+| `settle(a,b)` | Return every Result in argument order. |
+| `all(a,b)` | Return Ok of all values in argument order on universal success. Otherwise return the earliest failing argument in argument order. |
+| `first(a,b)` | Select the first recorded completion, including an ordinary failure. |
+| `any(a,b)` | Select the first recorded success. If none succeeds, use the first argument's failure. |
+| `priority(a,b)` | Select the leftmost success by argument order. If none succeeds, use the first argument's failure. |
+| `quorum(k,a,b,c)` | Require 1 ≤ k ≤ n. Select the first k successes in recorded order. On failure use the first failing argument in argument order. |
+
+A decision can be known before an invocation finishes. Reserve **every** invocation until it settles. The parent publishes the selection only after draining all branches. Later ordinary completions cannot replace a selected result. A hard stop still takes precedence. No fire-and-forget effect is permitted.
+
+Write s for successes, f for ordinary failures and p for pending calls. Each completion moves one unit out of p, preserving `s+f+p=n`. At quorum, `p≤n−k`. When `f≥n−k+1`, even all remaining successes leave `s+p≤k−1`. These arithmetic facts bound selection and settlement. A service that never responds still needs the deadline and recovery rules in Parts B and C.
+
+## P5. Dataflow
+
+A stream is a finite sequence with source ordinals. The window controls the number of unresolved positions. It does not limit the total number of records. In this example 100 receipts can pass through a window of eight.
+
+```text
+flow receipts(60s,1048576,main)
+fn main(in:arg)->out@plan
+let result=stream(in,100)|>window(8)|>partition(x.tenant,4)|>filter(x.ok,4)|>map(x.price,4)|>reduce(sum)
+return result
+```
+
+The input is a list of zero through 100 records. Each has a Boolean `ok`, an integer `tenant` and an integer `price`. Both integers range from zero through 100. The greatest possible total is 10,000, even if all records belong to one tenant.
+
+| Form | Rule |
+| --- | --- |
+| `stream(xs,n)` | Require a list with proved length at most positive n. Give it one credit and one shard. |
+| `window(s,w)` | Start an ordered stage with w credits. Later stages inherit the width unless changed. A width of zero is invalid. |
+| `partition(s,key,k)` | Route each record to its nonnegative integer key modulo k. The key sees only `x`. Shard count is 1..10,000. The credit pool is shared. |
+| `map(s,e,p)` | Produce one result per item. The pure B5 expression sees only `x`. |
+| `filter(s,e,p)` | Require a Boolean predicate. Mark rejected ordinals complete, then compact the surviving sequence in order. |
+| `zip(l,r)` | Require the same exact static length on both inputs. Make one `{left=...,right=...}` record per pair. |
+| `merge(l,r)` | Alternate left then right and append the longer tail. Join compatible element types and add the length bounds. |
+| `reduce(s,op)` | Drain in order using one of the closed reductions below. |
+| `collect(s)` | Finish with a plain list in retirement order. |
+
+At a plan boundary, a stream value is a bounded immutable list. A direct return or a consumer outside Dataflow receives that list in retirement order. Applying `stream` again starts a fresh sequence with one credit and one shard. A named result may feed multiple consumers. Each consumer has its own reservations, charged independently.
+
+Map and filter take an optional worker count p, default one. Require 1 ≤ p ≤ min(w, 10,000). A shard receives the full input in the worst case. A partition tag survives map, filter and window until repartition or collection. Zip and merge start fresh with one shard and the smaller input window. All outputs are bounded values. A consumer can retain a complete immutable input, so neither zip nor merge relies on the producer making progress on a second output while holding credits on its first.
+
+Integer `sum` uses the checked right fold with seed zero. Integer `min` and `max` require a guaranteed nonempty input. Boolean `all` and `any` return true and false respectively on an empty input. `count` works for every element type. No operator uses worker completion order to choose an answer.
+
+### Backpressure proof
+
+Let q be the number of reserved positions, including finished results awaiting their turn. Start at zero. Reserve the next ordinal only when q < w. Completing work transfers a position from pending to ready. Retire only the oldest ready position, including a rejection marker for a filtered item. At q = w the producer must stop. A completion consumes no additional credit.
+
+The generator checks both bounds after each reserve and retire, bounds pending and ready counts by the window, and supplies a decreasing rank for the finite stage work. Filter cannot increase cardinality. Neither skew nor late completions increase the number of reserved positions. A worker that never finishes can still prevent progress.
+
+The compiler charges one stage visit plus one per input, summing both inputs for binary stages. Work here counts orchestration visits. It excludes instruction costs inside a pure expression. Each stage reserves payload slots with 24 logical bytes of metadata per position and 16 per shard. Additional charges cover routing tags, operands and reduction storage. Each list must fit the normal value ceiling even if a future scheduler can fuse adjacent stages. These checks establish logical bounds under the stated protocol. They do not establish physical allocation, service fairness or a completion deadline.
+
+## P6. Traversal
+
+The workflow dependency graph must be acyclic. Its input may describe a cyclic graph. A visited bit belongs to a vertex ID, so two paths reaching the same vertex cannot start a second visit.
+
+```text
+flow graph(60s,1048576,main)
+fn main(in:arg)->out@plan
+let visit=in|>traverse(frontier,0,3,4,8,2)
+return visit
+```
+
+In this example the host supplies four adjacency lists. Each contains at most two destination IDs from 0 through 3. The walk starts at 0, follows up to three edges in depth, allows four vertices and eight edges, and reserves two workers. With `[[1,2],[3],[3],[0]]` it returns `[0,1,2,3]`. The second path to 3 and the edge back to 0 add no visits.
+
+Write `traverse(rows,mode,root,depth,nodes,edges,width)`. The outer list must have an exact positive length N. Row i lists its outgoing edges in order. Each destination must be statically within 0..N−1. Parallel edges count individually. If each row can hold D edges, require nodes ≥ N and edges ≥ N×D. The root and depth lie in 0..N−1. The root has depth zero. Include vertices at the limit but do not expand them. Mark at discovery, including the root. Return IDs in visit order unless a mode says otherwise.
+
+| Mode | Order and result |
+| --- | --- |
+| `bfs` | FIFO by discovery. Process each row left to right. |
+| `dfs` | Preorder. Descend on the first unseen neighbor and resume the parent after that child finishes. Depth follows the discovery tree. A shallow revisit does not reopen a vertex. |
+| `postorder` | The same DFS with output on retirement. |
+| `worklist` | A stack of pending vertices. Mark and push all unseen neighbors from left to right before taking the next vertex. |
+| `frontier` | Breadth-first waves. Read at most width rows concurrently. Commit candidates by parent discovery order and then edge position, suppressing duplicates at commit. |
+| `partition` | The same wave order split into width lists by ID modulo width. Keep empty lists and preserve order within each list. |
+| `topo` | Visit all vertices with Kahn's algorithm. Require root 0 and depth N−1 as canonical placeholders. Seed a FIFO in ascending ID order with zero-indegree vertices. Enqueue on the transition to zero while scanning outgoing edges. Return `Ok(order)` or `Error(blocked)` with all unretired IDs in ascending order. Blocked vertices can include descendants of a cycle. |
+
+Only frontier and partition admit width above 1, up to N. Every vertex is admitted at most once. Charge the full row at admission, even if a depth cutoff skips it. After k admissions the scan charge is at most kD per pass. A topological sort also needs an initial indegree pass. The compiler proves scan, pending, stack, depth-by-discovery and partition capacity bounds using the admission rules and affine inequalities. The charge of `1 + 8N + 4ND` counts control and edge events conservatively. Scratch space reserves `64N + 16×width×(1+D)` logical bytes, separate from the result. The checker assumes commit ordering and mark-once behavior. No scheduler executes in this pass.
+
+## P7. Finite lattices
+
+```text
+flow graph(60s,1048576,main)
+fn main(in:arg)->out@plan
+let visit=fixpoint(in,union,4,17,2)
+return visit
+```
+
+Use `fixpoint(rows,join,height,rounds,width)`. Each input row is a closed record with `edges` as above and an integer `seed`. Begin with the seed vector. During each round every vertex joins its current value with its outgoing neighbors' values from the **previous** vector. Reserve one through N workers. Publish all components together. Stop on equality and return the vector in ID order. A cycle is legal.
+
+The permitted joins are `max` on the chain 0..H, `min` on its reverse, `union` on H-bit sets and `intersect` on reverse-inclusion H-bit sets. Bitsets use nonnegative integer masks with 1 ≤ H ≤ 63. All four updates are monotone, inflationary in their specified order and closed on their domains. The starting vector is a lower bound in that order. Induction against any fixed point above the seeds shows that the stable vector is the least such point.
+
+For max, a component's rank is its value. For min it is H minus its value. For union count set bits. For intersection count unset bits among the H positions. Their sum is at most NH. Each productive round increases that sum by at least one. The checker requires **NH + 1** rounds to allow the final equality check, even for initially stable inputs. It verifies base, strict increase, rank safety and the last check symbolically. The example reserves 17 rounds for four vertices carrying four bits each. Sixteen fails. Rust checks the join laws described in P9. The correspondence between these laws and the implementation remains a trust assumption. User-supplied transfer functions are excluded. The abstract charge is `1 + (1+4N+2ND)×(NH+1)` and scratch reserves `32N + 16×width` logical bytes.
+
+## P8. Hierarchy
+
+A hierarchy groups consecutive input positions under a bounded tree of parents. Every node has one owner. A parent owns up to `fan` children. The last group may be short. The shape is fixed before any child starts.
+
+```text
+flow maintenance(60s,1048576,main)
+fn main(in:arg)->out@plan
+let stage=in|>levels(2,3,2,40)|>supervise(2,6,4,1,one_for_one,x)
+return stage
+```
+
+The sample admits nine runs of at most four records each. Two ternary passes can combine all nine. The second stage places up to 36 retained records under a two-level tree with six children per parent. It gives each child one restart. It returns the same records in the same order.
+
+### Shape and ownership
+
+Both operators take a list, depth 1..32, fan 2..1024 and width 1..10,000. Width caps concurrent leaf workers or merge jobs across the stage. Parked parents do not hold a worker permit. With input ceiling N, set n₀ = N and nᵢ₊₁ = ceil(nᵢ / fan). The last ceiling must be at most one. The compiler checks each ceiling by integer division and proves capacity and contraction inequalities. Empty input gives empty output. Depth decreases each time a child is entered. A unary group still consumes one level.
+
+### Compaction
+
+`levels(runs,depth,fan,width,horizon)` takes a bounded list of bounded lists. A row has exactly four fields, `key` of type Int, `version` a nonnegative Int, `tombstone` a Boolean and `value` of any closed payload type. The horizon is a literal from 0 through 4,294,967,295.
+
+Freeze the input. Assign ordinals in run order and then row order. Sort private copies by ascending key, descending version and ascending original ordinal. Every pass merges sibling groups in that order. For each key retain every row newer than the horizon and the first row at or below it. Keep tombstones under the same rule. Flatten the final run.
+
+For any snapshot s ≥ horizon, a read chooses the first row of the key with version ≤ s. A chosen tombstone means absent. If a row below the horizon is discarded, a preceding row at or below the horizon is visible at s and wins by version or ordinal. That remains true across repeated merges. The affine checks cover the version inequalities. Stable ordering and ordinal tie-breaking are operator requirements. A snapshot below the horizon requires the original input.
+
+For a ceiling of N records and depth d, each pass consumes at most N and retains at most its input. Thus logical merge traffic is at most dN record reads and dN writes. The amplification bound d excludes private leaf sorting, which the work charge covers separately. Scratch reserves two buffers, ordinals, run descriptors and worker cursors. This pure operation produces a candidate value. Durable publication, rollback and physical disk costs require a separate storage contract. It grants no permission to retire old files.
+
+### Supervision
+
+`supervise(items,depth,fan,width,retries,strategy,expr)` applies a pure expression to a leaf bound as `x`. Success returns the ordered list. Infrastructure failures use one of two restart policies.
+
+- `one_for_one` gives each child its own retry counter in the current parent invocation. A failure restarts just that child.
+- `one_for_all` gives each sibling group one retry counter. On failure the parent cancels and drains every child, discards the group's unpublished results and restarts the group from its frozen input.
+
+Retries range from 0 to 100. An exhausted parent fails upward. The root starts once. No retry can overlap the attempt it replaces. Hard stops and policy failures propagate immediately. There are no external side effects inside the expression.
+
+At distance j from the root each logical node starts at most (1 + retries)ʲ times. The checker proves each child start bound by adding initial starts and authorized retries, charging every ancestor factor even for a successful sibling. It sums these bounds across all levels and rejects overflow. Each launch counts one unit of orchestration work. The proof excludes the physical cost of evaluating the expression and the implementation of cancellation.
+
+### Publishing a compacted result
+
+```text
+flow diamond(30s,1048576,main)
+fn main(in:arg)->out@plan
+let compact=in|>levels(2,3,2,40)
+let result=publish(compact,manifest)
+return result
+```
+
+Only a direct result of `levels` carries the required provenance. A plain list of identical shape is insufficient. The host binds exactly `alias`, `domain`, `snapshot`, `atomic`, `dedup`, `fence` and `retain`. All four Boolean promises must be true. Reserve a single conditional publication to the named domain against the expected snapshot. Return `Result(Unit,PublicError)`. A confirmed stale snapshot fails without replacement. An uncertain outcome is a hard stop pending reconciliation. Never delete old snapshots as part of this operation. The offline proof checks these contract requirements. It does not connect to a storage engine.
+
+## P9. Checking a plan
+
+A contract contains exactly `profile`, `approved`, `types`, `grants` and `limits`. The profile is `vl-plan-1.5`. The approved string contains the exact source including the last LF. Types binds exactly the input and output names to the closed shapes defined in the Flow contract section. The grants dictionary is keyed by expanded operation ID. A pure plan has `{}`. Limits contains nonnegative integers for `seconds`, `max_bytes`, `work`, `lanes`, `space`, `sends` and `fuel`. Unknown keys and duplicate fields fail. The host must supply the contract independently.
+
+The compiler retains the input and all outputs in the logical space estimate and adds operator scratch. Lane charges and work charges sum across operations. A scalar calculation costs one abstract visit. A barrier costs one plus its arity. A selection costs one plus three visits per participant and 32 logical scratch bytes per participant. A child adds one visit plus its scheduling units, its worker ceiling, one declared host value reservation and its sends. Publication adds two visits plus the row ceiling and one send. The child value reservation is an interface allowance. It does not cover the child's physical working set. The remaining rules appear with each operator. Every positive addition generates an affine bound. Host ceilings cap the final totals.
+
+Run these commands from the repository root.
+
+```sh
+d=docs/velvet-1/general
+f="$d/examples/impact.vl"
+m="$d/contracts/impact.json"
+tmp=$(mktemp -d)
+cargo run --locked -q -p velvet-compiler -- plan "$f" "$m"
+cargo run --locked -q -p velvet-compiler -- explain "$f" "$m"
+cargo run --locked -q -p velvet-compiler -- prove "$f" "$m" > "$tmp/impact.proof"
+cargo run --locked -q -p velvet-compiler -- verify "$f" "$m" "$tmp/impact.proof"
+cargo run --locked -q -p velvet-compiler -- goals "$f" "$m" > "$tmp/goals.bin"
+cargo run --locked -q -p velvet-compiler -- affine "$f" "$m" > "$tmp/proof.w"
+cargo run --locked -p vb_compile --bin velvet-proof -- affine "$tmp/proof.w" "$tmp/goals.bin"
+```
+
+The plan command checks the source against its host contract and lists stages with dependencies, ranks and costs. Each child must fit the remaining generation budget at entry. Its proof consumes parent fuel. Regenerate goals locally before replay.
+
+The Rust checker tests join laws on order representatives for chains and on one Boolean coordinate for bitsets. It checks snapshot visibility and tie handling separately. The arithmetic reader covers the affine implications. The audit gate checks those same implications with Z3. Both rely on the compiler to select the necessary obligations.
+
+This is a compiler profile. The shapes of plans are static. Streaming values fit finite lists, vertex counts are fixed by schema, join functions are closed, and restartable leaf expressions are pure. Physical allocation, scheduling fairness, service compliance, durability, information flow and execution equivalence still require separate evidence. No command in this section dispatches a workflow.
+
+## P10. What the Rust compiler signs off on
+
+Start with the program, the host contract and a specific compiler revision. The evidence does not record that revision yet, so keep it beside the evidence. Run `explain` to see the maximum work, parallel lanes, logical space and sends. Two runs can have the same totals and still describe different workflows. That is why verification compares the whole derivation, including the input bytes.
+
+The Rust library in `crates/velvet_compiler` exposes the same compilation path as the command line. It uses the standard library and forbids unsafe code. It never starts a solver or opens a workflow connection. The separate quality gate runs Verus and Z3.
+
+### Size limits
+
+| Object | Maximum |
+| --- | ---: |
+| Source | 1,048,576 bytes |
+| Host contract | 4,194,304 bytes |
+| Expanded stages | 1,024 |
+| Type depth / type nodes | 16 / 4,096 |
+| Trace / static evidence | 8 MiB / 32 MiB |
+| Affine goals | 65,536 |
+| Premises / columns per goal | 256 / 65 |
+| Affine cells | 1,048,576 |
+| Elimination rows | 4,096 |
+
+These limits bound different objects. Satisfying one does not waive another. A million items in a map do not require a million stages. The compiler checks the body for an arbitrary legal index and charges the full cardinality when it computes work. Child compilation also consumes the parent's budget. Reusing a child name cannot reset that budget.
+
+### Static evidence
+
+A frame is a big-endian unsigned 32-bit byte count followed by exactly that many bytes. Scalar totals use signed 64-bit big-endian integers. Concatenate the following fields without padding.
+
+| Prefix | Fields in wire order |
+| --- | --- |
+| `VLRS1` | Work, lanes, space, sends, framed authored source, framed host contract, framed trace, framed VGO1 goals, framed W proof |
+| `VLENV1` | Framed static evidence, framed price contract, memory, journal, elapsed microseconds, framed aggregate goals, framed aggregate proof |
+
+The trace contains pairs of framed labels and details. Imported judgments appear in traversal order. A verifier receives the expected source and contracts separately, regenerates the evidence and requires byte equality. A valid proof for a different host fails even when the new totals happen to match. Neither prefix grants authority. The C1 transport rules apply separately.
+
+### Pricing a plan
+
+A host can supply a closed `vl-envelope-1` object. Use the following commands with the impact example from P9.
+
+```sh
+p=crates/velvet_compiler/tests/fixtures/envelope.json
+cargo run --locked -q -p velvet-compiler -- envelope "$f" "$m" "$p" > "$tmp/env"
+cargo run --locked -q -p velvet-compiler -- envelope-check "$f" "$m" "$p" "$tmp/env"
+```
+
+The object contains the profile, positive limits `memory` and `journal`, and the positive coefficients named below. The workflow supplies the time limit in seconds.
+
+```text
+memory_used = base_bytes + lanes × lane_bytes + space × byte_factor
+            + work × work_bytes + sends × intent_bytes
+journal_used = journal_header + work × journal_per_work + sends × journal_per_send
+elapsed_us = start_stop_us + work × work_us + sends × send_us
+```
+
+Check each total against its own ceiling, converting seconds to microseconds. For the supplied impact contract the upper estimates are 67,786 bytes of memory, 90,752 journal bytes and 80,800 microseconds. These numbers hold only if the host can justify every price. For example, an unbounded remote wait breaks the time premise. A logical space allowance does not by itself constrain allocator overhead. Use `envelope-smt` with the same three inputs to audit the arithmetic.
+
+
 # Part A · Compact programs
+
+These are test profiles of the `velvet` command. [Other formats](#other-formats) gives their standing.
 
 The compact compiler accepts three small programs. A **gate** makes a decision about four facts. A **review** applies that decision to successive rounds for each record. A **fold** summarizes the results. A host can use one program on its own or pass the review output straight to a fold.
 
@@ -2317,117 +2763,11 @@ The host entry points are `vb_compile::vl::compile`, `compile_batch` and `compil
 
 The compact tests enumerate 166 canonical formulas over all 16 rows and all 65,536 truth tables. They also cover row bytes, malformed inputs and a million denials. The CEL and Dhall reference vectors are fixed test data. To reproduce them separately, run `(cd verification/velvet-fold && go run .) | cmp - crates/vb_compile/examples/dense/fold-vectors.txt`. Neither the compiler nor its test gate needs CUE.
 
-# Part E · Planned for edition 1.6
-
-Nothing in this part is implemented, and none of it is normative yet. The current compiler refuses the new forms shown here. An edition 1.5 file keeps its bytes, its meaning and its identity.
-
-## E1. A version in every header
-
-A file written for edition 1.6 or later names its edition in the header. The marker is `edition=1.6`, placed right after the first keyword.
-
-```text
-flow edition=1.6 name(5s,65536,main)
-wf v=1 edition=1.6 name=reviews to=600s max_bytes=134217728 root=main
-wf edition=1.6 name=review start=batch
-```
-
-A header without a marker means edition 1.5, permanently. A tool must not add a marker to an existing file, because that changes its bytes and voids its approval. A checker refuses an edition it does not implement. The marker selects language rules. It leaves `wf v=1`, `VL1.2` and every wire format unchanged. Contract profiles for 1.6 need new names, so `vl-proof-1` and `vl-plan-1.5` keep their present meaning.
-
-## E2. Comments
-
-A comment is a whole line whose first two bytes are `//`. There are no trailing or block comments. The header stays the first line. Comment text follows the same UTF-8 and control character rules as the rest of the file and counts toward the source limits.
-
-```text
-flow edition=1.6 divide(2s,4096,main)
-// A divisor of zero or less has no quotient here.
-fn main(in:request)->quotient@guard
-guard: case{in.divisor<=0=>return 0,_=>-> calculate}
-calculate: return in.value/in.divisor
-```
-
-The identity of an edition 1.6 file is its canonical source, which is the authored bytes with every comment line removed. The host pins the canonical source. Expansion drops comments, and the C1 source field never carries them. Diagnostics count lines in the authored file. A comment can change without a new approval, so it is never evidence of what a reviewer approved and no tool may act on its words.
-
-## E3. Named loop items
-
-A collection form can name its item. The name follows the B2 identifier rules, cannot be a reserved root and cannot shadow a live binding.
-
-| Edition 1.5 | Also allowed in 1.6 |
-| --- | --- |
-| `xs.filter(x,p)` | `xs.filter(row,p)` |
-| `xs.map(x,e)` | `xs.map(row,e)` |
-| `xs.all(x,p)`, `xs.exists(x,p)`, `xs.exists_one(x,p)` | `xs.all(row,p)`, `xs.exists(row,p)`, `xs.exists_one(row,p)` |
-| `xs\|>filter(p)`, `xs\|>map(f)`, `xs\|>all(p)`, `xs\|>exists(p)`, `xs\|>exists_one(p)` | The same stages with a name first, as in `xs\|>filter(row,p)` |
-| `fold(xs,seed,body)`, where the body reads `x` and `a` | `fold(xs,seed,total,row,body)`, naming the accumulator and then the item |
-
-The existing forms keep their meaning. Names let one collection expression nest inside another, which fails today because both need `x`.
-
-```text
-in.groups.map(group,group.rows.filter(row,row.score>=group.limit))
-```
-
-A named item adds no `uses` entry of its own.
-
-## E4. A typed fallback
-
-Today an error handler may end only at `fail` or `report`, so a workflow cannot carry on after an ordinary failure. In 1.6 a handler may also target a local `pass` node or a stand-alone `return`. That node can read `err.code`, `err.cause` and `err.class`, then supply a substitute.
-
-```text
-flow edition=1.6 stamp(5s,4096,main)
-const prefix="event/"
-fn main(in:empty)->event@stamp
-stamp: observe(uuid) ok return concat(c.prefix,res) err([*],observe,recover)
-recover: return "event/unavailable"
-```
-
-- The substitute supplies exactly what the success route supplies. Where the paths merge, the slot names and types match under B3. At a return, the value fits the graph's result type.
-- Only ordinary failures reach it. Hard faults, including `Indeterminate`, cancellation and deadline expiry, still end the run.
-- Only a handler edge may enter a node that reads `err`.
-- Admission reserves the cost of the recovery path with the node's most expensive handler.
-
-This replaces the B3 rule that a handler never leads to normal success, for 1.6 files only.
-
-## E5. Approval and event waits
-
-Two new operations suspend a run until something outside it answers. The [`velvet-ballistics/v1` specification](../velvet-ballistics-MASTER.md) already defines an `ask` step. The `.vl` language has neither operation today. A `token` mode task covers a callback from a service the workflow called; these cover a person and an outside event.
-
-| Operation | Form |
-| --- | --- |
-| Approval | `ask(role,caps,D,value) ok R err(errors,class,N)` |
-| Event wait | `event(name,caps,D,key) ok R err(errors,class,N)` |
-
-```text
-approve: ask(release_owner,[approve],86400s,{pr=in.pr}) ok let approved=res.approved -> gate err([*],approval,stop)
-gate: case{v.approved=>return "ship",_=>return "hold"}
-stop: fail(err.code,err.cause)
-```
-
-- `role` and `name` are aliases that the host grants at that site. The grant fixes who may answer, the answer's type and the required capabilities. The source grants nothing.
-- `value` is what the approver sees. `key` picks the matching event. Each is evaluated once.
-- `D` is a required deadline in seconds. Expiry raises `Timeout`.
-- `res` is the typed answer. The first authenticated matching delivery wins under a single-use ticket, as in B8. Duplicate and late deliveries are refused.
-- The answer is recorded before anything uses it, so replay never asks twice.
-- A model's output or a value computed by the workflow never counts as a person's approval.
-
-Both operations need new tags in a new manifest and journal version. `VL1.2`, `VLJ1` and `VLE1` keep their present meaning.
-
-## E6. Triggers
-
-A source can declare what starts it with one optional line right after the header.
-
-```text
-trigger manual
-trigger schedule("0 * * * *")
-trigger event("github.pull_request")
-trigger webhook
-```
-
-These match the four triggers of the YAML language. Omitting the line means `manual`. The line is part of the program's identity. Declaring a trigger only asks for it, and the host must grant it. An adapter outside the runtime starts the run, and the input still passes root validation before the first step.
-
 # Implementation notes
 
 The plan compiler covers Part P. Use [P9](#p9-checking-a-plan) to compile and replay a plan. Its evidence profile extends the offline tools and leaves the C1 interchange version unchanged.
 
-For new files use the general compiler described in [Proving a dense workflow](#proving-a-dense-workflow). The older Rust examples in this section use two separate legacy grammars. These commands print the expanded source or check the corresponding policy and bounds. They never start a workflow.
+To prove a Flow workflow today, use the commands in [L2](#l2-proving-a-dense-workflow). The older Rust examples in this section use two separate legacy grammars that are neither Flow nor the dense form in Part L. These commands print the spelled-out source or check the corresponding policy and bounds. They never start a workflow.
 
 ```sh
 d=docs/velvet-1/dense
@@ -2443,7 +2783,7 @@ The general Flow language and its executable subsets have different boundaries. 
 | --- | --- |
 | Dense Flow | All twelve node kinds, B2 expressions, derived contracts and pipelines |
 | General offline generator | Typed graph traversal, path refinements, effect contracts, structural costs, induction, checked affine search and replay |
-| Structural checker | The B2 grammar and selected graph, scope, policy and ordering rules |
+| Structural checker | Spelled-out Flow. The B2 grammar and selected graph, scope, policy and ordering rules. [What runs today](#what-runs-today) lists what it misses |
 | Native Rust expressions | Bounded Boolean, Int and Text expressions, list literals with inferable element types, closed input projections, typed lookup, collection methods, conditionals and selected right folds |
 | Native output contracts | Scalar interval and length containment, Boolean types and literal label alternatives, including conditional branches |
 | Native affine checker | D2 implications and ordered D7 proofs with an empty invariant table under trusted VGO1 goals |
@@ -2466,7 +2806,7 @@ The first prints the inferred interval `Int(0, 10000)`. The second checks the it
 
 ## Amazon States Language
 
-When translating an [ASL state machine](https://states-language.net/spec.html), first establish the maximum number of visits to each state. A back edge that might run forever has no direct Velvet equivalent. A bounded retry or counted loop may express the intended behavior. The tables describe the mapping for the bounded subset.
+When translating an [ASL state machine](https://states-language.net/spec.html), first establish the maximum number of visits to each state. A back edge that might run forever has no direct Velvet equivalent. A bounded retry or counted loop may express the intended behavior. The tables describe the mapping for the bounded subset. In the status column, **live** means that a compact program runs it. No Flow node runs today.
 
 A translator must prove bounds for dynamic timeouts and concurrency and specialize them to permitted constants. Reject a conversion whose meaning depends on an unavailable JSONata operation or service contract. Part B defines the permitted behavior. Any call still requires a host grant.
 
@@ -2550,10 +2890,10 @@ The [Gleam tour](https://tour.gleam.run/) introduces pattern matching, functions
 | 21 | anonymous functions | Exclude | Require a named graph with explicit captures. |
 | 22 | function captures | Plan | Derive capture set, compare to uses, forbid outer child-run slots. |
 | 23 | generic functions | Plan | Specialize finite type instances at compile time with a code-size limit. |
-| 24 | pipelines | Partial | Write `\|>` between bounded collection stages. The compiler inserts the receiver. |
+| 24 | pipelines | Adapt | Chain collection methods, as in `xs.filter(x,p).map(x,e)`. Only legacy dense Flow has `\|>`. |
 | 25 | labelled arguments | Live | Fixed-order named fields with a single spelling. |
 | 26 | label shorthand syntax | Exclude | Require full keys and values on every declaration. |
-| 27 | documentation comments | Adapt | Keep documentation in schema metadata outside the canonical program. |
+| 27 | documentation comments | Plan | Whole-line comments in edition 1.6, outside the canonical source. |
 | 28 | deprecations | Plan | Reject retired versions at admission. Bind active schemas to replay. |
 | 29 | case expressions | Partial | The Boolean choice requires both arms. Add exhaustive tagged unions. |
 | 30 | variable patterns | Plan | Bind fresh immutable names in a selected branch. |
