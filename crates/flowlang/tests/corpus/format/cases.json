@@ -46,5 +46,35 @@
     "out": "clause-indentation.out.vl",
     "spec": "Source code representation",
     "why": "Every clause line has exactly two leading spaces and every other line starts in column one."
+  },
+  {
+    "in": "decimal-trailing-zero.in.vl",
+    "out": "decimal-trailing-zero.out.vl",
+    "spec": "Canonical form",
+    "why": "Decimal trailing zeros are removed, while the zero directly after the point remains."
+  },
+  {
+    "in": "whole-second-span.in.vl",
+    "out": "whole-second-span.out.vl",
+    "spec": "Canonical form",
+    "why": "A span that is a whole number of seconds is written with s rather than ms."
+  },
+  {
+    "in": "text-escapes-preserved.in.vl",
+    "out": "text-escapes-preserved.out.vl",
+    "spec": "Lexical elements",
+    "why": "All five text escapes keep their spelling and meaning while surrounding record layout is canonicalized."
+  },
+  {
+    "in": "list-spacing-order.in.vl",
+    "out": "list-spacing-order.out.vl",
+    "spec": "Ordering and omission",
+    "why": "List item order is retained while loose token spacing is removed."
+  },
+  {
+    "in": "record-literal-spacing.in.vl",
+    "out": "record-literal-spacing.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Record fields sort by ASCII bytes and loose spaces around expression tokens disappear."
   }
 ]
