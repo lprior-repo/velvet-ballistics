@@ -4,6 +4,7 @@ includes:
   - tasks: '.moon/tasks/verus.yml'
   - tasks: '.moon/tasks/loom.yml'
   - tasks: '.moon/tasks/release.yml'
+  - tasks: '.moon/tasks/flowlang.yml'
 
 pipeline:
   - 'fmt'
