@@ -106,5 +106,23 @@
     "out": "conditional-parentheses.out.vl",
     "spec": "Canonical form",
     "why": "Redundant branch and outer parentheses disappear, while parentheses around a conditional used as the next condition remain."
+  },
+  {
+    "in": "comment-spacing.in.vl",
+    "out": "comment-spacing.out.vl",
+    "spec": "Canonical form",
+    "why": "Under Canonical form step 9, comment spacing is normalized without changing its position."
+  },
+  {
+    "in": "comment-positions.in.vl",
+    "out": "comment-positions.out.vl",
+    "spec": "Canonical form",
+    "why": "Whole-line comments may occur between declarations and states and remain attached to the line below."
+  },
+  {
+    "in": "comment-moves-with-state.in.vl",
+    "out": "comment-moves-with-state.out.vl",
+    "spec": "Canonical form",
+    "why": "When state order is canonicalized, each comment moves with the state line below it under Canonical form step 9."
   }
 ]
