@@ -1,0 +1,45 @@
+{
+  "identity": {"tenant": "conform", "deployment": "invariants", "checker_identities": ["flowlang-checker-1.6"]},
+  "runtime": "dag",
+  "conditions": {"requires": [], "ensures": [], "permit_narrowing": false, "kept_assertions": []},
+  "names": {"units": [], "assertion_density": 0},
+  "types": {
+    "declarations": [
+      {"name": "input", "visibility": "public", "type": "int&>=0&<=10"},
+      {"name": "output", "visibility": "public", "type": "int&>=0&<=10"}
+    ],
+    "root": {"input": {"name": "input", "graph": "main"}, "result": {"name": "output", "graph": "main"}}
+  },
+  "trigger": {"kind": "manual"},
+  "grants": [],
+  "flows": [],
+  "people": {"roles": [], "events": []},
+  "permissions": {"observe": [], "exhausted_return": [], "repeat": []},
+  "error_codes": [],
+  "limits": {
+    "source_bytes": 1048576,
+    "checker_fuel": 100000000,
+    "solver_resource": 100000000,
+    "work_units": 1000000000,
+    "max_bytes": 1024,
+    "memory": 1073741824,
+    "concurrent_lanes": 10000,
+    "operations_in_progress": 100000,
+    "history_records": 1000000,
+    "history_bytes": 1073741824,
+    "kept_events": 100000,
+    "retention_sensitive_data": 2592000000,
+    "physical_sends": 1000000,
+    "adapter_operations": 1000000,
+    "child_runs": 1000000,
+    "bytes_of_output": 1024,
+    "run_deadline": 60000,
+    "loop_rounds": 1000000,
+    "restarts": 1000,
+    "cleanup_work": 1000000,
+    "cleanup_time": 60000,
+    "accepted_events": 100000,
+    "longest_service_requested_delay": 60000
+  },
+  "redrive": {"who": ["person:operator@example.test"], "within_seconds": 86400, "times": 0}
+}
