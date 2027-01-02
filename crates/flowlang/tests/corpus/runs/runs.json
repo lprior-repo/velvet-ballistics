@@ -4,6 +4,7 @@
     "program":"divide.vl",
     "contract":"divide.json",
     "input":{"value":7,"divisor":2},
+    "spec":"Choice and Succeed",
     "timeline":[],
     "expect":{
       "states":[
@@ -12,6 +13,36 @@
       ],
       "requests":[],
       "result":{"status":"succeeded","value":3}
+    }
+  },
+  {
+    "name":"divide_guard_zero",
+    "program":"divide.vl",
+    "contract":"divide.json",
+    "input":{"value":7,"divisor":0},
+    "spec":"Choice",
+    "timeline":[],
+    "expect":{
+      "states":[
+        {"path":"main","state":"guard","kind":"choice","ending":"succeeded"}
+      ],
+      "requests":[],
+      "result":{"status":"succeeded","value":0}
+    }
+  },
+  {
+    "name":"divide_input_refused",
+    "program":"divide.vl",
+    "contract":"divide.json",
+    "input":{"value":-1,"divisor":2},
+    "spec":"Admission",
+    "timeline":[
+      {"seq":1,"at_ms":0,"event":{"event":"phase7","code":"E_INPUT"}}
+    ],
+    "expect":{
+      "states":[],
+      "requests":[],
+      "result":{"refuse":"E_INPUT"}
     }
   }
 ]

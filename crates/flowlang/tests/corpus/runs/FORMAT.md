@@ -8,6 +8,7 @@
   "program":"divide.vl",
   "contract":"divide.json",
   "input":{"value":7,"divisor":2},
+  "spec":"Choice and Succeed",
   "timeline":[],
   "expect":{
     "states":[{"path":"main","state":"guard","kind":"choice","ending":"ok"}],
@@ -17,14 +18,14 @@
 }
 ```
 
-`program` and `contract` name files in this directory. `input` is root JSON input. `timeline` is the complete ordered external schedule; there are no implicit events. Each item has an integer `seq`, integer `at_ms` relative to accepted start, and `event`. Every request, reply, timer, clock reading, crash, cancellation, settlement, resume, and redrive is explicit and ordered. Equal `at_ms` values use `seq`, then the spec's same-millisecond priority.
+`program` and `contract` name files in this directory. `input` is root JSON input. `spec` names the deciding specification heading or headings. `timeline` is the complete ordered external schedule; there are no implicit events. Each item has an integer `seq`, integer `at_ms` relative to accepted start, and `event`. Every request, reply, timer, clock reading, crash, cancellation, settlement, resume, and redrive is explicit and ordered. Equal `at_ms` values use `seq`, then the spec's same-millisecond priority.
 
 Events are:
 
 * `{"event":"advance"}`: observe `at_ms`.
 * `{"event":"observe","kind":"time|uuid|random","value":...}`: supply the recorded observation. `value` is a JSON-encoded Flow value, or `{"error":"TaskFailed"}` when the fact cannot be obtained.
 * `{"event":"clock","raw_ms":-1}`: supply a raw clock reading; recorded time never decreases.
-* `{"event":"request","operation":"task|http|call|reader|writer|ask|event|report","path":"main.pay","attempt":1,"args":{},"outcome":{"kind":"ok","value":{}}}`: dispatch a request and record its scripted outcome. `outcome.kind` is `ok`, `error`, `timeout`, `hb_timeout`, `socket`, `pending`, or `none`. `error` has `code` and optional `cause` and `origin`. `none` records intent but no outcome. Requests express JSON arguments, not bytes.
+* `{"event":"request","operation":"task|http|call|reader|writer|ask|event|report","path":"main.pay","attempt":1,"args":{},"key":"...","outcome":{"kind":"ok","value":{}}}`: dispatch a request and record its scripted outcome. `key` is the hexadecimal canonical encoding from "Operation identity" when the effect has one. `outcome.kind` is `ok`, `error`, `timeout`, `hb_timeout`, `socket`, `pending`, or `none`. `error` has `code` and optional `cause` and `origin`. `none` records intent but no outcome. Requests express JSON arguments, not bytes.
 * `{"event":"reply","operation":"task","path":"main.send","attempt":1,"outcome":{"kind":"ok","value":{}},"duplicate":true}`: deliver a late or duplicate reply. A refused reply changes no state.
 * `{"event":"answer","path":"main.approve","value":{},"authenticated":true,"role":true,"grant":true,"fits":true}`: deliver a human answer with all admission facts explicit.
 * `{"event":"external","path":"main.deployed","key":"abc","value":{},"fits":true,"authenticated":true}`: deliver an external event.
