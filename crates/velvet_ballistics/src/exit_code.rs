@@ -4,7 +4,6 @@ use std::process::ExitCode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
-#[allow(dead_code)]
 pub(crate) enum CliExitCode {
     Success = 0,
     RuntimeFailed = 1,

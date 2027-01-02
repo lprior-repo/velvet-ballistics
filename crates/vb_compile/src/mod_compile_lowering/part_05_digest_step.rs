@@ -186,6 +186,7 @@ pub(super) fn digest_step_at(
     )
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn digest_primitive_entry(
     hasher: &mut blake3::Hasher,
     primitive: &crate::StepPrimitive,

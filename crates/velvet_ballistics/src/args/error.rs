@@ -3,7 +3,6 @@
 use super::VALID_COMMANDS;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(dead_code)]
 pub(crate) enum ParseError {
     MissingArgument(&'static str),
     UnknownEmitTarget(String),
@@ -25,7 +24,6 @@ pub(crate) enum ParseError {
     UnknownActionInspectFlag(String),
     UnexpectedActionInspectArgument(String),
     InvalidActionInspectArgument(String),
-    InvalidActionId(String),
     InvalidActionName(String),
     UnknownFlag { command: &'static str, flag: String },
     InvalidArgument(String),
@@ -116,9 +114,6 @@ impl std::fmt::Display for ParseError {
             }
             Self::InvalidActionInspectArgument(reason) => {
                 write!(formatter, "invalid action inspect argument: {reason}")
-            }
-            Self::InvalidActionId(action_id) => {
-                write!(formatter, "invalid action id: {action_id}")
             }
             Self::InvalidActionName(name) => {
                 write!(formatter, "invalid action name: {name}")

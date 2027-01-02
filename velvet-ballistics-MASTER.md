@@ -1148,12 +1148,12 @@ Target structure:
 ```text
 velvet-ballistics/
   Cargo.toml
+  Cargo.lock
   rust-toolchain.toml
-  clippy.toml
-  deny.toml
-  moon.yml
-  supply-chain/
-    config.toml
+  .moon.yml
+  .moon/
+  .config/
+  contracts/
   crates/
     vb_core/
     vb_http/
@@ -1165,9 +1165,17 @@ velvet-ballistics/
     vb_runtime/
     vb_ipc/
     velvet_ballistics/
-  benches/
+    workspace_tests/
+    boundary_inventory/
+    kani_support/
+    reference/
+  docs/
+  examples/
   fuzz/
-  crates/workspace_tests/
+  scripts/
+  specs/
+  verification/
+  velvet-ballistics-MASTER.md
 ```
 
 Current state: the active backend workspace target is the underscore crate contract above (`vb_core`, `vb_http`, `vb_yaml`, `vb_validate`, `vb_expr`, `vb_compile`, `vb_storage`, `vb_runtime`, `vb_ipc`, and `velvet_ballistics`). Any future hyphenated internal crate name is a regression unless it is explicitly labeled as a migration artifact.
@@ -2898,7 +2906,7 @@ This table is the minimum current-scope threat list. Section 77.14 is the expand
 A bead is not closable without an evidence artifact:
 
 ```toml
-# .evidence/<bead-id>.toml
+# evidence artifact (formerly .evidence/<bead-id>.toml; the .evidence/ directory was removed in the 2026-12-28 root cleanup)
 bead = "runtime-engine-setconst"
 phase = 13
 git_commit = "abc123..."
@@ -4450,7 +4458,7 @@ Required commands:
 | `moon run :quality -- ai-plan --bead <id>` | Validate that a plan covers the bead scope and references correct invariants |
 | `moon run :quality -- ai-check --scope <crate>` | Run fmt, clippy, nextest, forbidden-scan, hotpath-scan for a single crate; stop at first failure |
 | `moon run :quality -- ai-evidence --bead <id>` | Generate or validate the evidence bundle for a bead |
-| `moon run :quality -- invariants` | Run all invariant checks from `contracts/invariants.yaml` |
+| `moon run :quality -- invariants` | Run all invariant checks from `contracts/invariants.yaml` (file not yet created) |
 | `moon run :quality -- hotpath-scan [--changed]` | Scan for allocation, formatting, or unbounded patterns in hot-path code |
 | `moon run :quality -- forbidden-scan [--changed]` | Scan for forbidden tokens, macros, patterns, imports |
 | `moon run :quality -- cert-check` | Validate verification certificates for compiled workflows |
@@ -4535,7 +4543,7 @@ The maxperf lane is removed and is not part of current release closure.
 
 ### 76.3 Evidence Bundles
 
-Every AI-authored change produces an evidence bundle at `.evidence/<bead-id>/evidence.yaml`. No evidence bundle means no merge. This extends section 60 (Evidence Artifact Format) with AI-specific fields.
+Every AI-authored change produces an evidence bundle. (Bundles formerly lived at `.evidence/<bead-id>/evidence.yaml`; the `.evidence/` directory was removed in the 2026-12-28 root cleanup and no replacement location is currently in the tree.) No evidence bundle means no merge. This extends section 60 (Evidence Artifact Format) with AI-specific fields.
 
 ```yaml
 kind: AiImplementationEvidence
@@ -4570,7 +4578,7 @@ remaining_risk:
 
 ### 76.4 Machine-Readable Invariants
 
-Invariants live in `contracts/invariants.yaml` as executable rules. `moon run :quality -- invariants` outputs exactly which invariant failed.
+Invariants are specified to live in `contracts/invariants.yaml` as executable rules; that file does not exist yet (`contracts/` currently holds only `proof_obligations.yaml`). Once it exists, `moon run :quality -- invariants` outputs exactly which invariant failed.
 
 ```yaml
 invariants:
@@ -4647,7 +4655,7 @@ commands:
 
 ### 76.7 Spec-to-Test Mapping
 
-Required tests live in `contracts/tests.yaml` as executable metadata. This makes the master document's mandatory test coverage (section 36) queryable.
+Required tests are specified to live in `contracts/tests.yaml` as executable metadata; that file does not exist yet. Once it exists, this makes the master document's mandatory test coverage (section 36) queryable.
 
 ```yaml
 tests:
@@ -4815,7 +4823,7 @@ Tracking metrics: instruction count, allocations, bytes allocated, p50/p95/p99, 
 
 Tools: `iai-callgrind` for stable instruction/cache comparisons, `criterion` for statistical local benchmarking.
 
-Performance budget file at `contracts/perf-budget.yaml`:
+Performance budget file, specified at `contracts/perf-budget.yaml` (not yet created):
 
 ```yaml
 benchmarks:
@@ -4932,7 +4940,7 @@ Effective for AI repair loops — the agent gets the smallest possible failing c
 
 ### 76.21 Contracts as Data
 
-Every stable contract emitted as data in `contracts/`:
+Every stable contract emitted as data in `contracts/`. Current state: `contracts/` contains exactly one file, `proof_obligations.yaml`; the files in the table below are the target set and do not exist yet:
 
 | File | Content |
 |------|---------|

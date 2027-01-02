@@ -26,20 +26,32 @@ pub(crate) mod kind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(dead_code)]
 pub(crate) enum Kind {
+    #[cfg_attr(not(test), allow(dead_code))]
     VerificationReport,
+    #[cfg_attr(not(test), allow(dead_code))]
     DiagnosticReport,
+    #[cfg_attr(not(test), allow(dead_code))]
     WorkflowExplanation,
+    #[cfg_attr(not(test), allow(dead_code))]
     WorkflowGraph,
+    #[cfg_attr(not(test), allow(dead_code))]
     SimulationReport,
+    #[cfg_attr(not(test), allow(dead_code))]
     SubmitRunResult,
+    #[cfg_attr(not(test), allow(dead_code))]
     RunInspection,
+    #[cfg_attr(not(test), allow(dead_code))]
     RunEvents,
+    #[cfg_attr(not(test), allow(dead_code))]
     ReplayReport,
+    #[cfg_attr(not(test), allow(dead_code))]
     IncidentReport,
+    #[cfg_attr(not(test), allow(dead_code))]
     ActionList,
+    #[cfg_attr(not(test), allow(dead_code))]
     ActionDescription,
+    #[cfg_attr(not(test), allow(dead_code))]
     DoctorReport,
     AiContextPacket,
     CliStatus,
@@ -73,7 +85,7 @@ impl Kind {
         }
     }
 
-    #[allow(dead_code)]
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn from_str(s: &str) -> Option<Kind> {
         match s {
             kind::VERIFICATION_REPORT => Some(Kind::VerificationReport),
@@ -111,24 +123,6 @@ pub(crate) fn serialize_with_version(data: &Value, kind: Kind) -> Value {
     );
     envelope.insert("kind".to_string(), Value::String(kind.as_str().to_string()));
     Value::Object(envelope)
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[allow(dead_code)]
-pub(crate) enum EnvelopeError {
-    SerializationFailed,
-    SchemaVersionMissing,
-    UnknownKind(String),
-}
-
-impl std::fmt::Display for EnvelopeError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::SerializationFailed => write!(f, "envelope serialization failed"),
-            Self::SchemaVersionMissing => write!(f, "schema_version field is missing or empty"),
-            Self::UnknownKind(k) => write!(f, "unknown kind: {k}"),
-        }
-    }
 }
 
 #[cfg(test)]
