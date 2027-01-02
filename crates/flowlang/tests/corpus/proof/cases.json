@@ -1,0 +1,9 @@
+[
+  {
+    "file": "base.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "the root input and result satisfy their types, requires, ensures and density"
+  }
+]
