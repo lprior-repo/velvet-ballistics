@@ -1,0 +1,17 @@
+[
+  {
+    "name":"divide_success",
+    "program":"divide.vl",
+    "contract":"divide.json",
+    "input":{"value":7,"divisor":2},
+    "timeline":[],
+    "expect":{
+      "states":[
+        {"path":"main","state":"guard","kind":"choice","ending":"ok"},
+        {"path":"main","state":"calculate","kind":"succeed","ending":"succeeded"}
+      ],
+      "requests":[],
+      "result":{"status":"succeeded","value":3}
+    }
+  }
+]
