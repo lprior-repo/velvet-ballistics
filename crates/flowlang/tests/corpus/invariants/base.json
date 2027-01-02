@@ -1,20 +1,54 @@
 {
-  "identity": {"tenant": "conform", "deployment": "invariants", "checker_identities": ["flowlang-checker-1.6"]},
+  "identity": {
+    "tenant": "conform",
+    "deployment": "invariants",
+    "checker_identities": [
+      "flowlang-checker-1.6"
+    ]
+  },
   "runtime": "dag",
-  "conditions": {"requires": [], "ensures": [], "permit_narrowing": false, "kept_assertions": []},
-  "names": {"units": [], "assertion_density": 0},
+  "conditions": {
+    "requires": [],
+    "ensures": [],
+    "permit_narrowing": false,
+    "kept_assertions": []
+  },
+  "names": {
+    "units": [],
+    "assertion_density": 0
+  },
   "types": {
     "declarations": [
-      {"name": "input", "visibility": "public", "type": "int&>=0&<=10"},
-      {"name": "output", "visibility": "public", "type": "int&>=0&<=10"}
+      {
+        "name": "input",
+        "visibility": "public",
+        "type": "int&>=0&<=10"
+      },
+      {
+        "name": "output",
+        "visibility": "public",
+        "type": "int&>=0&<=10"
+      }
     ],
-    "root": {"input": {"name": "input", "graph": "main"}, "result": {"name": "output", "graph": "main"}}
+    "root": {
+      "input": "input",
+      "result": "output"
+    }
   },
-  "trigger": {"kind": "manual"},
+  "trigger": {
+    "kind": "manual"
+  },
   "grants": [],
   "flows": [],
-  "people": {"roles": [], "events": []},
-  "permissions": {"observe": [], "exhausted_return": [], "repeat": []},
+  "people": {
+    "roles": [],
+    "events": []
+  },
+  "permissions": {
+    "observe": [],
+    "exhausted_return": [],
+    "repeat": []
+  },
   "error_codes": [],
   "limits": {
     "source_bytes": 1048576,
@@ -41,5 +75,11 @@
     "accepted_events": 100000,
     "longest_service_requested_delay": 60000
   },
-  "redrive": {"who": ["person:operator@example.test"], "within_seconds": 86400, "times": 0}
+  "redrive": {
+    "who": [
+      "person:operator@example.test"
+    ],
+    "within_seconds": 86400,
+    "times": 0
+  }
 }
