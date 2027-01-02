@@ -1,8 +1,8 @@
 //! Symbolic values and the facts used to prove things about them.
 //!
 //! A [`Sym`] contains only the part of a value that the proof rules can reason about. Float
-//! intervals and regular languages stay behind the small provider traits below. An absent
-//! provider or an unsupported operation produces [`Sym::Unknown`], never a guessed fact.
+//! intervals and regular languages are concrete provider values. An unsupported operation produces
+//! [`Sym::Unknown`], never a guessed fact.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -10,8 +10,10 @@ use std::sync::Arc;
 
 use crate::ast::{RelOp, Span};
 use crate::diag::Code;
+use crate::pattern::Lang;
 use crate::ty::Ty;
 
+use super::interval::Interval as FloatInterval;
 use super::lia::{Formula, Script, ScriptError, Sort, Term};
 use super::solver::Answer;
 
@@ -102,24 +104,24 @@ pub struct LiteralSym {
     pub values: Vec<Literal>,
 }
 
-/// Opaque, deterministic identity of an interval owned by a [`Store`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct FloatRef(pub u64);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FloatSym {
-    pub interval: FloatRef,
+    pub interval: FloatInterval,
 }
 
-/// Opaque, deterministic identity of a regular language owned by a [`Store`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct TextRef(pub u64);
-
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub struct TextSym {
     pub length: Symbol,
-    pub language: TextRef,
+    pub language: Lang,
 }
+
+impl PartialEq for TextSym {
+    fn eq(&self, other: &Self) -> bool {
+        self.length == other.length && self.language.to_goal() == other.language.to_goal()
+    }
+}
+
+impl Eq for TextSym {}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BytesSym {
@@ -148,26 +150,40 @@ pub enum Sym {
     Int(IntSym),
     Instant(IntSym),
     Bool(BoolSym),
+    /// Exact literal. Its value is fixed; it is not an arbitrary literal union.
+    Exact(Literal),
+    /// A join of literals represented by one integer over a sorted domain.
     Literal(LiteralSym),
     Float(FloatSym),
     Text(TextSym),
     Bytes(BytesSym),
-    Record(BTreeMap<String, Sym>),
+    Record {
+        fields: BTreeMap<String, Sym>,
+        /// Optional fields have an independent presence tag in addition to their payload.
+        present: BTreeMap<String, Symbol>,
+    },
     Tuple(Vec<Sym>),
     List(ListSym),
     Dict(DictSym),
     Option {
-        present: Symbol,
-        payload: Box<Sym>,
+        alternative: Symbol,
+        /// Index 0 is none, index 1 is some.
+        payloads: [Option<Box<Sym>>; 2],
     },
     Result {
-        ok: Symbol,
-        success: Box<Sym>,
-        error: Box<Sym>,
+        alternative: Symbol,
+        /// Index 0 is ok, index 1 is error.
+        payloads: [Box<Sym>; 2],
     },
     Variant {
         alternative: Symbol,
+        /// One payload per alternative; inactive payloads are constrained by their tag implication.
         payloads: BTreeMap<String, Sym>,
+    },
+    /// A general type union. The tag selects exactly one complete alternative.
+    Union {
+        alternative: Symbol,
+        alternatives: Vec<Sym>,
     },
     /// No fact is asserted for this value.
     Unknown,
@@ -187,13 +203,16 @@ impl Sym {
     /// Visit every direct solver symbol in deterministic structural order.
     pub fn visit_symbols(&self, visit: &mut impl FnMut(&Symbol)) {
         match self {
-            Self::Null | Self::Unit | Self::Unknown | Self::Float(_) => {}
+            Self::Null | Self::Unit | Self::Float(_) | Self::Exact(_) | Self::Unknown => {}
             Self::Int(value) | Self::Instant(value) => visit(&value.symbol),
             Self::Bool(value) => visit(&value.symbol),
             Self::Literal(value) => visit(&value.symbol),
             Self::Text(value) => visit(&value.length),
             Self::Bytes(value) => visit(&value.length),
-            Self::Record(fields) => {
+            Self::Record { fields, present } => {
+                for symbol in present.values() {
+                    visit(symbol);
+                }
                 for value in fields.values() {
                     value.visit_symbols(visit);
                 }
@@ -212,14 +231,23 @@ impl Sym {
                 value.key.visit_symbols(visit);
                 value.value.visit_symbols(visit);
             }
-            Self::Option { present, payload } => {
-                visit(present);
-                payload.visit_symbols(visit);
+            Self::Option {
+                alternative,
+                payloads,
+            } => {
+                visit(alternative);
+                for payload in payloads.iter().flatten() {
+                    payload.visit_symbols(visit);
+                }
             }
-            Self::Result { ok, success, error } => {
-                visit(ok);
-                success.visit_symbols(visit);
-                error.visit_symbols(visit);
+            Self::Result {
+                alternative,
+                payloads,
+            } => {
+                visit(alternative);
+                for payload in payloads {
+                    payload.visit_symbols(visit);
+                }
             }
             Self::Variant {
                 alternative,
@@ -227,6 +255,15 @@ impl Sym {
             } => {
                 visit(alternative);
                 for value in payloads.values() {
+                    value.visit_symbols(visit);
+                }
+            }
+            Self::Union {
+                alternative,
+                alternatives,
+            } => {
+                visit(alternative);
+                for value in alternatives {
                     value.visit_symbols(visit);
                 }
             }
@@ -256,22 +293,12 @@ impl Fact {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IntervalCondition {
     /// Endpoints are the exact binary64 bit patterns required by the float goal grammar.
-    Within { lo: u64, hi: u64 },
+    Within {
+        lo: u64,
+        hi: u64,
+    },
     Nonzero,
     Finite,
-}
-
-/// The interface implemented by the float interval lane.
-pub trait Interval {
-    fn goal(&self, condition: IntervalCondition) -> Result<String, FactError>;
-    fn compare(&self, op: RelOp, rhs: &dyn Interval) -> Option<bool>;
-    fn narrow(
-        &self,
-        op: RelOp,
-        rhs: &dyn Interval,
-        when: bool,
-    ) -> Option<Box<dyn Interval>>;
-    fn is_empty(&self) -> Option<bool>;
 }
 
 /// The text constraints needed for a membership decision, independent of `pattern::Lang`.
@@ -283,20 +310,6 @@ pub struct TextConstraint {
     pub matches: Vec<String>,
     pub excludes: Vec<String>,
     pub order: Vec<(RelOp, String)>,
-}
-
-/// The interface implemented by the regular-language lane.
-pub trait RegularLanguage {
-    /// Return the automata goal, or `None` when length alone decides membership.
-    fn membership_goal(&self, expected: &TextConstraint) -> Result<Option<String>, FactError>;
-    fn compare(&self, op: RelOp, rhs: &dyn RegularLanguage) -> Option<bool>;
-    fn narrow(
-        &self,
-        op: RelOp,
-        rhs: &dyn RegularLanguage,
-        when: bool,
-    ) -> Option<Box<dyn RegularLanguage>>;
-    fn is_empty(&self) -> Option<bool>;
 }
 
 /// Input to a registered built-in fact rule.
@@ -374,8 +387,6 @@ pub struct Store {
     symbols: Vec<Symbol>,
     facts: Vec<Fact>,
     goals: Vec<Goal>,
-    intervals: BTreeMap<u64, Box<dyn Interval>>,
-    languages: BTreeMap<u64, Box<dyn RegularLanguage>>,
     builtin_facts: BTreeMap<String, Arc<dyn BuiltinFacts>>,
 }
 
@@ -386,8 +397,6 @@ impl fmt::Debug for Store {
             .field("symbols", &self.symbols)
             .field("facts", &self.facts)
             .field("goals", &self.goals)
-            .field("intervals", &self.intervals.len())
-            .field("languages", &self.languages.len())
             .field("builtin_facts", &self.builtin_facts.keys())
             .finish()
     }
@@ -419,29 +428,18 @@ impl Store {
         Ok(Sym::bool(self.fresh(Sort::Bool)?))
     }
 
-    pub fn add_interval(&mut self, interval: Box<dyn Interval>) -> Result<Sym, FactError> {
-        let id = self.next;
-        self.next = self.next.checked_add(1).ok_or(FactError::Limit)?;
-        self.intervals.insert(id, interval);
-        Ok(Sym::Float(FloatSym {
-            interval: FloatRef(id),
-        }))
+    pub fn add_interval(&mut self, interval: FloatInterval) -> Result<Sym, FactError> {
+        Ok(Sym::Float(FloatSym { interval }))
     }
 
     pub fn add_language(
         &mut self,
         length_bounds: Bounds,
-        language: Box<dyn RegularLanguage>,
+        language: Lang,
     ) -> Result<Sym, FactError> {
-        let id = self.next;
-        self.next = self.next.checked_add(1).ok_or(FactError::Limit)?;
         let length = self.fresh(Sort::Int)?;
         self.assert_bounds(&length, length_bounds)?;
-        self.languages.insert(id, language);
-        Ok(Sym::Text(TextSym {
-            length,
-            language: TextRef(id),
-        }))
+        Ok(Sym::Text(TextSym { length, language }))
     }
 
     pub fn register_builtin(
@@ -486,18 +484,6 @@ impl Store {
             self.assert_formula(Formula::Le(symbol.term(), integer(hi)));
         }
         Ok(())
-    }
-
-    pub fn interval(&self, reference: FloatRef) -> Option<&dyn Interval> {
-        self.intervals
-            .get(&reference.0)
-            .map(std::convert::AsRef::as_ref)
-    }
-
-    pub fn language(&self, reference: TextRef) -> Option<&dyn RegularLanguage> {
-        self.languages
-            .get(&reference.0)
-            .map(std::convert::AsRef::as_ref)
     }
 
     pub fn emit(&mut self, goal: Goal) {
