@@ -1,0 +1,20 @@
+wf v=1 edition=1.6 name=base_map runtime=workflow to=60s max_bytes=1024 root=main
+trigger kind=manual
+#flag:bool
+#flags:[...bool]&len<=4
+graph main input=#flags result=#flag start=convert
+node convert kind=map uses=[in] sets=[]
+  map mode=lane label=convert_flags max_items=4 conc=4 tol_cnt=0 tol_pct=0
+  items value=in
+  selector value=item
+  batcher none
+  processor graph=child
+  sink collect
+  retry none
+  ok set=[] succeed=true
+  err on=[*] class=child next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph child input=#flag result=#flag start=finish
+node finish kind=succeed uses=[in] sets=[]
+  succeed out=in
