@@ -27,7 +27,7 @@ This specification describes more than the code does. This table says what `main
 | A plan file | `velvet-compiler` proves it against a host contract and writes evidence. Nothing runs it. |
 | A compact program | The `velvet` command checks it and runs it. |
 | A `velvet-ballistics/v1` YAML file | The runtime runs it. It has its [own specification](../velvet-ballistics-MASTER.md). |
-| The manifest, plan, journal and certificate formats in Part C and D7 | Specified only. No compiler or runtime code reads or writes a C1 manifest or a C5 journal. A test builds the C7 example bytes. |
+| The manifest, plan and journal formats in Part C | Specified only. No compiler or runtime code reads or writes them. A test builds the C7 example bytes. |
 | Anything from edition 1.6 | Not implemented. The checker refuses the new syntax. |
 
 So the format to write is not yet the format a tool can prove. Until the checker reads `wf v=1` for proofs, evidence comes only from a dense source, and a host contract pins the dense bytes.
