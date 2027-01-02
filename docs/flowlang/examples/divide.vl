@@ -1,0 +1,12 @@
+wf v=1 edition=1.6 name=divide runtime=dag to=2s max_bytes=4096 root=main
+trigger kind=manual
+graph main input=#request result=#quotient start=guard
+  requires cond=(in.value>=0)
+  ensures cond=(out<=in.value)
+node guard kind=choice uses=[in.divisor] sets=[]
+// A divisor of zero or less has no quotient here.
+  when cond=(in.divisor<=0) set=[] succeed=0
+  else set=[] next=calculate
+node calculate kind=succeed uses=[in.divisor,in.value] sets=[]
+  never cond=(in.divisor==0)
+  succeed out=div_floor(in.value,in.divisor)
