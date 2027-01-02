@@ -10,7 +10,7 @@
 4. Input is hostile. Check every limit before allocating, bound recursion, and return a finding instead of crashing.
 5. Tests: at least one accepting and one refusing case for each rule and each diagnostic code in your sections, with the expected values taken from the spec text and not from your output.
 6. Output must be deterministic. Use `BTreeMap`, never iterate a `HashMap`, and read no clock, environment or locale.
-7. Finish with `cargo fmt`, `cargo clippy -p flowlang -p flow-kernel --all-targets -- -D warnings` and `cargo test -p flowlang -p flow-kernel` all passing. Commit on the branch you are on. Do not push, merge, rebase or switch branches, and do not touch `/home/lewis/src/Velvet`.
+7. Finish with `cargo fmt`, `cargo clippy -p flowlang -p flow-kernel --all-targets -- -D warnings` and `cargo test -p flowlang -p flow-kernel` all passing. Commit on the branch you are on. Do not push, merge, rebase or switch branches, and do not touch `~/src/Velvet`.
 8. Final report: public API as built, test count, spec rules not covered, and problems found in the spec.
 
 ## Interfaces between lanes
@@ -132,7 +132,7 @@ The corpus is written from the spec alone, before the checker works, so that it 
 {"file":"guard-removed.vl","contract":"base.json","expect":"E_DIV_ZERO","at":"calculate","line":12,"spec":"Operators","why":"the guard no longer excludes zero"}
 ```
 
-`expect` is `admit` or the one code the spec assigns. `at` and `line` are left out for `admit`. `spec` is the heading that decides the case. Contracts follow the draft in `/home/lewis/src/Velvet-flow/contract/docs/flowlang/contract.md`, which may still change, so share as few contract files as possible between cases.
+`expect` is `admit` or the one code the spec assigns. `at` and `line` are left out for `admit`. `spec` is the heading that decides the case. Contracts follow the draft in `~/src/Velvet-flow/contract/docs/flowlang/contract.md`, which may still change, so share as few contract files as possible between cases.
 
 1. Every refusing program is an accepted program with one small change, and the accepted one is in the corpus too. Nothing else may be wrong with it, or a checker could refuse it for another reason.
 2. Each program is complete, canonical and has the assertions that the density rule asks for, unless the case is about exactly that.
