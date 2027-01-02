@@ -87,6 +87,7 @@ For `collect`, `pages` limits the number of pages and `items` limits the number 
 ## Documentation
 
 - [The Flowlang Specification](docs/velvet-language.md)
+- [The Formal Foundation of Flowlang](docs/flowlang-formal.md), with the proofs on paper
 - [Flowlang status](docs/flowlang-status.md)
 - [Legacy forms](docs/velvet-1/legacy-forms.md)
 - [Runtime architecture and YAML contract](velvet-ballistics-MASTER.md)

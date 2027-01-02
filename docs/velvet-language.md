@@ -73,7 +73,7 @@ graph main(#request) -> #quotient
     never in.divisor==0
 ```
 
-The division is legal because the only way into `calculate` is the clause `1..`, which carries the fact `in.divisor>=1`. If the first pattern were `..-1`, the compiler would refuse the program twice over: with `E_CASE` and the missing pattern `0`, and, once `0` was sent to `calculate`, with `E_DIV_ZERO`. The `requires`, `ensures` and `never` lines are [assertions](#assertions). The checker proves each of them, and a program without them does not compile. The types `#request` and `#quotient` come from the host, whose `#request` never has a negative `value`.
+The division is legal because the only way into `calculate` is the clause `1..`, which carries the fact `in.divisor>=1`. If the first pattern were `..-1`, the compiler would refuse the program twice over: with `E_CASE` and the missing pattern `0`, and, once `0` was sent to `calculate`, with `E_DIV_ZERO`. `E_ASSERT` would join it, because the `never` line would be false. The `requires`, `ensures` and `never` lines are [assertions](#assertions). The checker proves each of them, and a program without them does not compile. The types `#request` and `#quotient` come from the host, whose `#request` never has a negative `value`.
 
 ### Principles
 
@@ -1111,7 +1111,7 @@ These are decided on types and patterns alone, before any proof, by the algorith
 | `int` | The pieces into which the ends of all literal and range patterns in the column cut the type's numbers, which need not be one interval | Yes |
 | A record | One, with the fields as arguments in ASCII order. An optional field is an `#option`. | Yes |
 | A tuple | One, with the members as arguments | Yes |
-| A list, `m` being the longest fixed part among the list patterns of the column | One for each length from 0 through `m`, with the items as arguments, and one for every greater length, with the first `m` items and the rest | Yes, without the parts that the type's length bounds exclude, and with length 0 only if the item type is bottom |
+| A list, `m` being the longest fixed part among the list patterns of the column | One for each length from 0 through `m`, with the items as arguments, and one for every greater length, with the first `m` items and the rest | Yes, without the parts that the type's length bounds exclude, and with only length 0 left if the item type is bottom |
 | `string` | The literal and template patterns in the column, each a regular language, and the rest | No |
 | `float`, `instant`, `bytes`, dictionary | One, without arguments | Yes |
 
@@ -1588,7 +1588,7 @@ In `worker` mode the request joins the action's queue. A worker outside the run 
 
 A ticket works once. It is bound to the run, the state, the attempt and the deadline. Completion, timeout, retry and cancellation each revoke it. A late, repeated or foreign use is refused and changes nothing.
 
-A heartbeat moves the heartbeat deadline only. It never extends `within`.
+A heartbeat moves the heartbeat deadline only. It never extends `within`. At most one in each second is recorded. Another in the same second would change nothing, and it is accepted without a record. So an attempt has at most as many heartbeat records as `within` has seconds, and the [budget](#budgets) reserves them.
 
 **Errors.** `DataLimit`, `Socket`, `TaskFailed`, `Timeout`, `HeartbeatTimeout` if there is a `beat`, `Unexpected` if there is an `expect` line or a condition of the host on the result, and the codes that the contract declares for the action.
 
@@ -1824,12 +1824,12 @@ Loop = "loop" name "(" Expr ")" "until" ":" Expr "max" ":" positive { i2 Check }
 
 The name is a graph that only this state uses, and the argument is the first carried value. `until` is a `bool` that reads `carry`. `max` is the most rounds, 1 through the host's loop ceiling.
 
-**Static rules.** The graph's input and result types must be the same type `A`, which is the type of `carry` and of `res`. The first value must be proved to be in `A`.
+**Static rules.** The graph's input and result types must be the same type `A`, which is the type of `carry` and of `res`. The first value must be proved to be in `A` and to meet the graph's `requires`. So must every value with which another round begins: for an arbitrary result of the graph that meets its `ensures` and fails `until`, the `requires` is a goal.
 
 **Execution.**
 
 1. Evaluate the first value.
-2. Spend one round and run the graph with `carry` as its input. The spent round is recorded first, so a restart cannot win it back.
+2. Spend one round and run the graph with `carry` as its input. The spent round is recorded first, so no restart gives back a round whose effects can have been seen.
 3. Make the result the new `carry` and evaluate `until`. If it is true, succeed with `carry`.
 4. If rounds remain, repeat from step 2. Otherwise the error is `LoopLimit`.
 
@@ -1870,7 +1870,7 @@ Call = "call" ( "sync" | "start" ) name Args [ Needs ] Within
 1. Calls between deployments must not form a cycle, and a chain of `sync` calls is at most 16 deep. The host contract establishes both, or the program is refused with `E_CYCLE`.
 2. With `sync`, `res` has the called workflow's result type. With `start`, `res` is `{run:string&len>=1&len<=128}`, the identity of the new run.
 
-**Execution.** The called run has its own identity, input validation, history, deadline and budget. Its identity is this state's [operation key](#operation-identity) with the number of called runs of this state that have already ended. A lost response, a `Socket` error or a restart therefore finds the same run and never starts a second one. A retry after the called run has ended, or after `Timeout`, starts a new run, which needs the same permission as a [repeat](#retry).
+**Execution.** The called run has its own identity, input validation, history, deadline and budget. Its identity is this state's [operation key](#operation-identity) with the number of called runs of this state that have already ended. A lost response, a `Socket` error or a restart therefore finds the same run and never starts a second one. With `sync`, a retry after the called run has ended starts a new run, which needs the same permission as a [repeat](#retry). `Timeout` of a `sync` call first cancels the called run and waits for its end. With `start`, every attempt has the same identity, so a retry finds the run that an earlier attempt may have started.
 
 | | `sync` | `start` |
 | --- | --- | --- |
@@ -2016,7 +2016,7 @@ Each graph invocation has its own frame, which holds its input, its slots, its c
 
 Execution proceeds in steps. A step reads the frame as it was, checks authority, budget and [assertions](#assertions), computes, and commits its record and its successor state together or not at all. Two steps of different branches or units may run in any order, because neither can see the other.
 
-Given the same program, contract, input and recorded observations, the sequence of states, the values, the charges and the operations requested are the same on every implementation. Elapsed time and the order in which services answer are observations. They are recorded and replayed.
+Given the same program, contract, input and recorded observations, the sequence of states, the values, the charges and the operations requested are the same on every implementation. Elapsed time and the order in which services answer are observations. They are recorded and replayed. [Schedules](flowlang-formal.md#schedules) proves that the order of independent steps does not change the outcome of a `parallel` or a `map`, and names the three ways in which it still can: a hard fault, a mutation that cannot be settled and a deadline.
 
 ### Waiting
 
@@ -2043,13 +2043,13 @@ Waiting works as it does in the Amazon States Language. A run that waits is **su
 
 ### Deadlines
 
-1. Time is counted in whole seconds, and the time that a run records never goes back. If the machine's clock does, the last recorded time is used until the clock has passed it. The run's deadline is `to` seconds after its accepted start.
+1. Time is counted in whole seconds, and the time that a run records never goes back. If the machine's clock does, the last recorded time is used until the clock has passed it. The run's deadline is the header's `within` after its accepted start.
 2. Every other deadline is the sooner of its own and those of everything that encloses it.
 3. A deadline excludes its own instant. A result that arrives at the same second as the deadline has lost.
-4. The run's deadline ends the run as `faulted` with `RunTimeout`. No clause sees it and no retry extends it.
+4. The run's deadline ends the run as `faulted` with `RunTimeout`. No clause sees it and no retry extends it. If the engine is stopped at that second, the first step after the restart records it.
 5. Time spent stopped or restarting counts.
 
-Events that carry the same second are handled in this order: hard fault, cancellation, the run's deadline, attempt timeout, heartbeat expiry, the end of a wait, everything else. Within one rank the recorded order of arrival decides.
+Events that wait to be handled and carry the same second are handled in this order: hard fault, cancellation, the run's deadline, attempt timeout, heartbeat expiry, the end of a wait, everything else. Within one rank the recorded order of arrival decides.
 
 ### Cancellation
 
@@ -2076,13 +2076,17 @@ Every effect has an **operation key**. It is the [canonical encoding](#appendix-
 [tenant, deployment, run, path, state, role, operation, ordinal]
 ```
 
-`path` is the invocation path, which includes the attempt number of every enclosing repeat. `role` tells apart the operations of one state. It is `read`, `write`, `unit` or `main`. `operation` is the kind of effect. `ordinal` counts the staged units of a writer and is otherwise zero. The attempt number of the effect itself is not in the key. Every attempt sends the key and the same argument bytes.
+`path` is the invocation path, which includes the attempt number of every enclosing repeat. `role` tells apart the operations of one state. It is `read`, `write`, `unit` or `main`. `operation` is the kind of effect. `ordinal` counts the staged units of a writer and is otherwise zero. The attempt number of the effect itself is not in the key. Every attempt of a mutation sends the key and the same argument bytes.
+
+An effect that does not mutate is sent without its key. A crash can lose a record that it was computed from, such as a random number that had not been made durable, and the effect is then sent again with [other arguments](flowlang-formal.md#replay). A service that matched the two by their key would answer the wrong question.
 
 ### Intent and outcome
 
 1. Before an attempt is dispatched, its key, arguments and attempt number are recorded as an **intent**, under the rule for [late writes](#late-writes). A recorded intent spends one send, whether or not the request left the machine.
 2. An outcome counts only when it is recorded. The first outcome recorded for an attempt that is still live is the outcome.
-3. An intent without a recorded outcome is **unresolved**. That happens after a crash. It also happens when an attempt ends in `Timeout`, `HeartbeatTimeout` or `Socket`, or is cancelled after its dispatch. It shows that a request may have been sent. It shows nothing about what the service did.
+3. An intent without a recorded outcome is **unresolved**. That happens when an attempt ends in `Timeout`, `HeartbeatTimeout` or `Socket`, or is cancelled after its dispatch. It also happens after a crash, to an attempt that nobody can answer any more. It shows that a request may have been sent. It shows nothing about what the service did.
+4. In the modes `sync`, `token` and `worker`, and for `call sync`, the adapter reports that the request was **accepted**, and that is a record. An accepted attempt, an `ask` and an `event` stay open through a crash, with their deadlines, because their answer can still come.
+5. An attempt of a mutation that was neither accepted nor answered before a crash ends in `Socket`, and a writer's in `WriteFailed`. It is then treated like any other attempt with that error.
 
 ### Repeating an effect
 
@@ -2092,7 +2096,7 @@ Every effect has an **operation key**. It is the [canonical encoding](#appendix-
 | Mutates, and the contract guarantees deduplication by key | Allowed |
 | Mutates, without that guarantee | Not allowed. A `retry` or `rate` line is `E_IDEM`. |
 
-Deduplication means that the service performs the operation at most once for a key, returns the same recorded outcome to every repeat, and keeps that record for as long as the run could still repeat it. An HTTP method proves nothing about it. The author does not claim it. The contract grants it, and `flow show` prints which row applies.
+Deduplication means that the service performs the operation at most once for a key, returns the outcome of that one performance to every repeat, whether it was good or bad, and keeps that record for as long as the run could still repeat it. An answer that says that the operation was not performed is no such outcome, and a later attempt may perform it. An HTTP method proves nothing about deduplication. The author does not claim it. The contract grants it, and `flow show` prints which row applies.
 
 ### Unresolved effects
 
@@ -2103,10 +2107,11 @@ An effect that does not mutate needs no settling. Its error goes to the retry ru
 
 | Answer | Meaning | What follows |
 | --- | --- | --- |
-| `Final(outcome)` | The operation was performed or refused, with this outcome | The outcome is recorded as if it had just arrived |
+| `Final(outcome)` | The operation was performed or refused, with this outcome | The outcome is recorded as if it had arrived in time |
+| `Accepted` | After a crash, in the modes that can be accepted: the work is in progress | The attempt stays open, with its old deadlines |
 | `NoEffect` | No attempt so far has had or can have an effect | The error applies and the retry rules decide |
-| `Pending` | Not settled | Ask again, within the contract's bound |
-| Anything else | Unknown | The run ends as `faulted` with `Indeterminate` |
+| `Pending`, or no answer | Not settled | Ask again, within the contract's bound |
+| Anything else, or the bound is reached | Unknown | The run ends as `faulted` with `Indeterminate` |
 
 A mutation whose outcome is unknown is never treated as handled, and without deduplication it is never sent again. A clause for `Timeout`, `HeartbeatTimeout` or `Socket` after a mutation therefore runs only when it is known that nothing happened.
 
@@ -2174,8 +2179,9 @@ An implementation may store snapshots and may discard records that a snapshot co
 
 An engine may keep records in memory and write them in groups, under one rule. **Before anything outside the run can depend on a record, that record and every earlier record of the run must be durable.** These things outside depend on a record: a mutation that is sent, a ticket, a question or an open wait that someone can answer, a called run, a run that is suspended, and a result or status that is given to anyone.
 
-1. After a crash, a run continues from its last durable record. What came after it is done again. That is only computation, observations and effects that do not mutate, and nobody outside has seen their results.
+1. After a crash, a run continues from its last durable record. What came after it is done again. That is only computation, observations and effects that do not mutate. Nobody outside has seen anything of it, except a request that changes nothing.
 2. An effect that does not mutate may be sent again by a crash, so the checker reserves it once for each start that the contract's restart limit allows.
+3. Charges are a function of the history. Work that a crash makes the engine do again is not charged again. The physical work of a run is at most its proved work, times one plus the limit on restarts.
 
 ### Resume
 
@@ -2186,10 +2192,10 @@ After a restart, an implementation reads the history, [re-checks admission](#whe
 A redrive continues work that ended in `failed`, `cancelled` or `faulted`. A final status never changes, so a redrive starts a **successor run**.
 
 1. The successor has the same program, contract identity and input as its predecessor, and its own identity. `ctx.run.redrives` is one greater.
-2. It begins with the predecessor's history up to the states that did not complete. Completed states, branches, units and rounds keep their results and are not run again.
+2. It begins with the predecessor's history up to the states that did not complete. A state is **complete** if its route committed and was not the `fail` or `raise` through which the run failed. Complete states, branches, units and rounds keep their results and are not run again.
 3. Each state that did not complete is entered again with the slots it had, with fresh attempts and fresh retry counts. In a `reduce` or a `loop` that is the step or round that did not complete.
-4. The successor has a new deadline of `to` seconds and a new budget.
-5. Every mutation the predecessor left unresolved must first be settled under its old key. If the answer is an outcome, the state uses it and sends nothing. If one cannot be settled, the redrive is refused.
+4. The successor has a new deadline, `within` after its own start, and a new budget.
+5. Every mutation that the predecessor sent in a state that is not complete must first be settled under its old key, also if its outcome was recorded. If the answer is an outcome, the state uses it, sends nothing and does not retry. Only `NoEffect` lets it send again. If one cannot be settled, the redrive is refused. So a payment that went through and then failed its `expect` is not made twice.
 6. A state that only moves on gives the same route again. To change what happens, change the program or the input and start a new run.
 
 The contract says who may redrive, within how many seconds and how many times. A redrive outside those limits, or of a `succeeded` run, is refused with `E_REDRIVE`.
@@ -2272,7 +2278,7 @@ Every limit must be present. Zero disables the resource.
 
 1. An operation is matched as a whole against one grant for its state. Parts of two grants never combine. No match is `E_GRANT`.
 2. A grant for a state that does not exist, or that the program does not use, is `E_GRANT` too, so the contract and the program describe the same thing.
-3. Authority is checked when an operation is dispatched, when its result arrives and when a run resumes.
+3. Authority is checked when an operation is dispatched, when its result arrives and when a run resumes. A question to an adapter about a key, and a request to stop, belong to the intent that they concern. They are allowed after its grant is withdrawn, since otherwise nothing could be settled.
 
 ### Conditions on the program
 
@@ -2319,7 +2325,7 @@ The checker applies these phases in order. The first phase that fails decides th
 | 6. Evidence | The plan to be run is the program that was checked | Checker |
 | 7. Start | The input fits its effective type. Grants are still in force. Capacity is available. | Runtime |
 
-In phase 7 an input that does not fit is `E_INPUT`, a withdrawn grant is `E_REVOKED` and missing capacity is `E_CAPACITY`. In each case no run starts.
+In phase 7 an input that does not fit its type, or that a root `requires` excludes, is `E_INPUT`, a withdrawn grant is `E_REVOKED` and missing capacity is `E_CAPACITY`. In each case no run starts.
 
 Phases 0–6 depend only on the canonical source, the contract and the checker identity, apart from the [rules about comments](#comments).
 
@@ -2342,7 +2348,7 @@ The checker visits every state once, in [canonical order](#canonical-form), with
 | Time limits | `beat` is less than `within`, and every limit is within its ceiling | `E_TIMEOUT` |
 | Budget | The [worst case](#budgets) of each resource is within the contract's limit | `E_WORK` |
 | Termination | Every loop and reduce has a counter that starts at its ceiling and falls by one each round | `E_UNPROVED` |
-| Assertion | Every `requires` where the graph or function is used, every `ensures` at each `end`, every `assert` and the negation of every `never` at its state, and every condition of the host | `E_ASSERT` |
+| Assertion | Every `requires` where the graph or function is used, every `ensures` at each `end`, every `assert` and the negation of every `never` on each edge into its state, and every condition of the host | `E_ASSERT` |
 | Substance | Each assertion can be false for some values of the kinds it reads | `E_VACUOUS` |
 | Whole input | Every input that the host allows is in the root's effective input type and meets its `requires` | `E_NARROW` |
 
@@ -2367,15 +2373,19 @@ The checker represents each value by the symbols that matter for the goals.
 2. The result of a service, a source, a person or a child graph is an arbitrary value of its declared type. The only other premises are the `expect` lines that were tested, the conditions that the host contract gives for the operation, and the `ensures` lines that were proved. Two more come from the execution rules of [`map`](#map): a collected result has one item for each unit, so at most `max`, and exactly the length of the list in `from` if there is no `batch` line. A batch has from 1 to its greatest number of items.
 3. A child graph and a function are checked once, for an arbitrary value of their input types that meets their `requires`. Where they are used, the checker uses the result type and the `ensures`. For a `reduce` or `loop` it also uses the constants between which each integer of the result differs from the integer that the child received as `carry`, where such constants can be proved in the child.
 
+**Conditional facts.** Some symbols stand for a thing that need not exist: the arbitrary item of a list that may be empty, the payload of a constructor that may not be the one, and the quotient, remainder or product of an operation that a guard may skip. Every premise about such a symbol is an implication. Its left side says that the thing exists: the length is at least 1, the constructor is that one, the guard holds. Without this, the facts about an item of type `_|_` or about a division that is not made would contradict each other and [prove anything](flowlang-formal.md#from-values-to-symbols).
+
+**No circles.** A goal is never a premise of itself. Its premises are the facts that arise before it in the order of evaluation, and goals at earlier places, which must be proved as well. In particular, that a result fits `int` is not assumed when that is the goal.
+
 **Conditions.** On each clause, and in each operand that a guard protects, what was matched is a premise and so is the fact that no earlier clause matched. A pattern is a condition on the symbols: a constructor fixes the alternative, a literal or a range bounds the integer, a list pattern bounds the length, and a text pattern narrows the language. A clause for an error carries the facts that held when the state was entered, and nothing about the operation.
 
-**Arithmetic outside the logic.** A product of two variables becomes a fresh variable between the least and greatest products of their bounds. Division by a constant becomes a fresh quotient and remainder with the defining equations. Division by a variable becomes a fresh quotient and remainder, where the quotient has the sign that the operands give and is no larger than the dividend, or one away from zero for a rounding away from it. These replace an exact value by a range that contains it. They can cause a refusal and never an acceptance that is wrong.
+**Arithmetic outside the logic.** A product of two variables becomes a fresh variable between the least and greatest products of their bounds. Division by a constant becomes a fresh quotient and remainder with the defining equations. Division by a variable becomes a fresh quotient and remainder, where the quotient is zero or has the sign that the operands give, and its magnitude is at most that of the dividend. These replace an exact value by a range that contains it. They can cause a refusal and never an acceptance that is wrong.
 
 **Floating point.** Goals about `float` values are decided by interval arithmetic with the exact rounding of binary64. They are not sent to Z3. A guard that compares a `float` with a constant narrows the interval where the guard holds. For a total of `k` floats of magnitude at most `m`, every partial total has a magnitude of at most `k·m·(1+2⁻³²)`, for `k` up to 2²⁰. A longer one is `E_RANGE`.
 
 **Text.** A goal that a text is in a type is two goals. One compares byte lengths. The other asks whether the regular language that represents the text is included in the type's patterns and literals, and it is decided by automata. A literal represents itself, a template joins the languages of its parts, an `int` in it represents its spelling, and a built-in without a rule represents every text within its length. A guard that is `matches`, or that compares a text with a literal, narrows the language where it holds.
 
-**Guards on text and floats.** A guard built with `!`, `&&` and `||` narrows a language or an interval by complement, intersection and union. A part that says nothing about the value leaves it as it was. If a route leaves a language or an interval empty, the route is dead, and it is `E_DEAD`. In a script, each test on text or floats is a Boolean variable, fixed to true or false where the language or interval decides it.
+**Guards on text and floats.** In a guard, and in the fact that an earlier clause did not match, every `!` is first moved inward until it stands before single tests. A single test or its negation narrows the language or interval to exactly the values that pass it. `&&` is then intersection and `||` is union. A test that says nothing about the value leaves it as it was, and so does its negation. Complementing the result of several tests instead would be wrong, because that result may be larger than the exact set. If a route leaves a language or an interval empty, the route is dead, and it is `E_DEAD`. In a script, each test on text or floats is a Boolean variable, fixed to true or false where the language or interval decides it.
 
 **Other tests.** A test that none of these rules can express, such as `contains`, becomes a fresh Boolean variable. The same test on the same values has the same variable.
 
@@ -2399,8 +2409,8 @@ These are the facts that a checker uses about the result `r` of a comprehension 
 | `slice` | `max(0,min(to,n)-max(from,0))` items. Item facts are kept. |
 | `range` | With a literal `step`, exactly `max(0,⌈(to-from)/step⌉)` items. Otherwise at most `abs(to-from)`. Every item lies from `from` to `to`, and does not equal `to`. |
 | `sum` of `int` | With every item in `a..b`, from `n·a` to `n·b`. Partial totals lie between `min(0,n·a)` and `max(0,n·b)`. |
-| `min_of`, `max_of`, `average` | `Some` exactly if `n >= 1`. The payload is between the least and the greatest item, and for `average` the interval is rounded outward. |
-| `put`, `without`, `to_dict`, `merge` | `len(d)` or one more; `len(d)` or one fewer; the number of fields; from the greater length to the sum of the lengths |
+| `min_of`, `max_of`, `average` | `Some` exactly if `n >= 1`. The payload is between the least and the greatest item. For `average` it is between `a-m·2⁻³²` and `b+m·2⁻³²`, rounded outward, where the items are in `a..b` and `m` is the greater magnitude, because rounding can carry an average [out of the range](flowlang-formal.md#result-facts) of its items. More than 2²⁰ items is `E_RANGE`. |
+| `put`, `without`, `to_dict`, `merge` | `len(d)` or one more; `len(d)` or one fewer; from the number of required fields to the number of all fields; from the greater length to the sum of the lengths |
 | `as`, `or_default` | The payload of `as` has the facts of `e` and those of `U`. `or_default` is the payload or `e`, one case each. |
 | `abs`, `min`, `max`, `clamp`, `seconds_between`, `add_seconds`, `epoch_seconds`, `from_epoch` | Exact, by cases |
 | `%`, `div_floor`, `div_ceil`, `div_exact` | As [arithmetic outside the logic](#symbolic-values) says |
@@ -2419,7 +2429,7 @@ These are the facts that a checker uses about the result `r` of a comprehension 
 | `utf8`, `text`, `encode64`, `hex` | `\|r\|` is `p`, `p`, `4·⌈p/3⌉` and `2p` |
 | `decode64`, `unhex`, `uri_decode` | `\|r\|` is at most `3·⌊p/4⌋`, exactly half of `p`, and at most `p` |
 | `hash` | `\|r\|` is 32, 40, 64, 96 or 128, by algorithm |
-| `decimal`, `radix`, `fixed`, `float_text`, `instant_text` | The length in the function's own table |
+| `radix`, `fixed`, `float_text`, `instant_text` | The length in the function's own table |
 | `to_json` | `\|r\|` is at most the longest [JSON form](#encoding-json) of any value of the type |
 | `parse_json(s,#T)` | The payload of `Ok` is an arbitrary value of `T` |
 | `date_parts` | `month` in 1..12, `day` in 1..31, `hour` in 0..23, `minute` and `second` in 0..59, `weekday` in 0..6, `year` in 1..9999 |
@@ -2430,15 +2440,16 @@ A state with one incoming edge keeps every fact of that edge. At a state with se
 
 1. **Ranges.** Each integer, length and interval gets the least lower bound and the greatest upper bound that any edge gives. A language becomes the union of the languages.
 2. **Shared facts.** Each fact known on any edge is a candidate, in the order of the edges and then in the order in which the facts arose. Slots in it are replaced by the fresh symbols. It is kept if a goal proves it on every other edge. Otherwise it is dropped.
+3. **Assertions.** Each `assert` and `never` of the state is a goal on **every** edge, with the facts of that edge and the values that its route writes. The start of a graph is an edge into its first state. Once proved on all, it is a fact of the state.
 
-A dropped fact is not an error in itself. A later goal that needed it fails, and the author adds an `assert` in the states before the meeting point, a `case` after it, or a [claim](#claims).
+A dropped fact is not an error in itself. A later goal that needed it fails, and the author states it as an `assert` at the meeting point, adds a `case` after it, or makes a [claim](#claims). In the first [worked program](#a-refund-with-approval) one path reaches `pay` with `approved` false and a small amount, and the other with `approved` true and a large one. No fact of either holds on the other. `assert approved||due_cents<=5000` holds on both, and after it the state knows it.
 
 ### Accumulators and carries
 
 A fold, a `reduce` and a `loop` need a fact that holds before every round. The checker finds it in a fixed way. It tries these rules in order for each integer, length, list and text that the accumulator holds. A `bool`, a constructor, and an alternative of a join of literals need no rule, because they can only have the values of their type.
 
 1. **Claimed.** If the seed is `e&#T`, the accumulator has type `T`. For a `loop` or `reduce` it has the declared type of `carry`. The goals are that the seed is in `T` and that the body maps `T` into `T`.
-2. **Counted.** Let `k` be the number of rounds done. If the body adds to the value an amount that the facts put between constants `a` and `b`, for an arbitrary item and an arbitrary value of the accumulator's [kind form](#typing), then the value is between `seed + k·a` and `seed + k·b`, with `k` at most the greatest number of rounds less one when a round begins. The goal is the same as in rule 1, with this fact as a further premise. The same rule applies to the byte length of a text and to the length of a list or dictionary. Whatever holds of the seed's items and of every item that the body adds holds of every item.
+2. **Counted.** Let `k` be the number of rounds done. If the body adds to the value an amount that the facts put between constants `a` and `b`, for an arbitrary item and an arbitrary value of the accumulator's [kind form](#typing), then the value is between `seed + k·a` and `seed + k·b`, with `k` at most the greatest number of rounds less one when a round begins. The goal is the same as in rule 1, with this fact as a further premise. The same rule applies to the byte length of a text and to the length of a list or dictionary. A fact about the items of a list is kept if it holds of the seed's items and a goal proves it for every item of the body's result, with the premise that it holds for every item of the accumulator.
 3. **Floating point.** A `float` uses rule 1 only.
 
 If no rule succeeds, the program is refused with `E_UNPROVED`. The author can claim a tighter type, change the computation or clamp the value.
@@ -2481,7 +2492,7 @@ To prove a conclusion, the script asserts the premises and the negation of the c
 | Proof | `unsat` | No value breaks the conclusion |
 | Liveness, and the substance of an assertion | `sat` | Some value reaches the route, or makes the assertion false |
 
-A liveness goal is asked about ranges that contain the exact values. It can miss a dead route or an empty assertion and never refuses a good one.
+A liveness goal is asked about ranges that contain the exact values. It can miss a dead route or an empty assertion and never refuses one that can be taken. [Coverage](#coverage) says what to write where the types demand a clause that the facts exclude.
 
 Every other answer refuses the program. That includes `unknown`, a resource limit, a crash, no answer and output that is not exactly one of the two words. For a proof goal, `sat` refuses with the code of its condition and may give a counterexample. `unknown` refuses with `E_UNPROVED`.
 
@@ -2493,12 +2504,12 @@ Z3 is a large program, so its word is not enough. For every goal the compiler al
 
 | Answer | Certificate |
 | --- | --- |
-| `unsat` | A finite tree. Each inner node splits on a Boolean variable or a linear inequality of the script, or on `x <= k` and `x >= k+1` for an integer `x`. Each leaf lists a whole-number weight for each premise, written as `e <= 0` or `e == 0`. A weight on an inequality must not be negative. The premises of that leaf, each multiplied by its weight and added up, give `0 <= -1`. |
+| `unsat` | A finite tree. Each inner node splits on a Boolean variable or a linear inequality `e <= 0` of the script, or on `x <= k` and `x >= k+1` for an integer `x`. An equation counts as two inequalities. A leaf is one of two things. It names an assertion that the choices on the way to it make false. Or it gives a whole-number weight of at least 0 to each inequality that holds there, so that the weighted sum is a constant `c <= 0` with `c` at least 1. |
 | `sat` | A value for every variable of the script |
 
 1. The kernel reads a script and its certificate, does exact integer arithmetic and answers yes or no. It does not search and shares no code with Z3.
 2. A goal is proved only when Z3 gives the accepted answer and the kernel accepts the certificate. A missing or refused certificate is `E_UNPROVED`.
-3. A tree always exists, because every variable in a script has finite bounds, which the script states. One larger than the checker fuel allows is `E_UNPROVED`. How the compiler finds a tree is not specified, because the kernel does not trust it. The method must be deterministic, and it is part of the checker identity.
+3. A tree [always exists](flowlang-formal.md#certificates), because every variable in a script has finite bounds, which the script states. One larger than the checker fuel allows is `E_UNPROVED`. How the compiler finds a tree is not specified, because the kernel does not trust it. The method must be deterministic, and it is part of the checker identity.
 4. Goals about text and floats are decided without Z3 and have no certificate. The kernel contains a second implementation of both decisions and repeats them. The two must agree.
 
 The kernel does not check that the goals are the right ones. The part of the checker that reads the source and generates the goals remains [trusted](#what-the-guarantee-does-not-cover).
@@ -2663,10 +2674,12 @@ This chapter collects what stops an author from getting a program past the rules
 If a program is admitted and the runtime, the adapters and the host meet their obligations, then for every input of the effective type:
 
 - every expression yields a value of its type, with no overflow, division by zero, bad index or missing case
-- every run ends in a final status, within its deadline and its proved budget
+- every run ends in a final status, does no step of its work at or after its deadline, and stays within its proved budget
 - every operation the run performs is one that the contract grants at that state
-- no mutation is sent again without deduplication or proof that it had no effect
-- every ordinary error takes the one clause that names it.
+- no operation that mutates is sent again without deduplication or an answer that it had no effect. A `parallel`, `map`, `reduce` or `loop` that the contract lets repeat performs new operations.
+- every ordinary error that no retry absorbs takes the one clause that names it.
+
+[Soundness of admission](flowlang-formal.md#soundness-of-admission) states this exactly and proves it from the [assumptions](flowlang-formal.md#trust-assumptions). That proof is on paper.
 
 ### What the guarantee does not cover
 
@@ -3069,7 +3082,7 @@ Every code is an error, reported in the phase shown, in whatever order an implem
 | `E_NAME` | 1 | A declared name is too short | `rename` |
 | `E_SPLIT` | 1 | A condition or an assertion makes more than one claim | `split` |
 | `E_TARGET` | 2 | A route or a use of a graph that does not exist | `correct` |
-| `E_CYCLE` | 2 | A cycle of states, graphs, types, constants, functions, error sets or called workflows | `correct` |
+| `E_CYCLE` | 2 | A cycle of states, graphs, error sets or called workflows, or among types, constants and functions together | `correct` |
 | `E_OWNER` | 2 | A graph has more than one user | `correct` |
 | `E_ORPHAN` | 2 | A state or graph cannot be reached | `remove` |
 | `E_DENSITY` | 2 | A graph or function has too few assertions | `add_assertion` |
@@ -3109,13 +3122,13 @@ Every code is an error, reported in the phase shown, in whatever order an implem
 | `E_DIV_ZERO` | 5 | A divisor may be zero | `add_guard` |
 | `E_INDEX` | 5 | An index may be out of range | `add_guard` |
 | `E_RANGE` | 5 | A value may be outside its type or an operand outside its range | `add_guard` |
-| `E_DEAD` | 5 | A clause or a guard can never be taken, or a `requires` contradicts the input type | `remove` |
+| `E_DEAD` | 5 | A clause or a guard can never be taken, or a `requires` contradicts the input type. If [coverage](#coverage) demands the clause, narrow the subject with a claim. | `remove` |
 | `E_LIMIT` | 5 | A value, list or window may exceed its bound | `add_bound` |
 | `E_TIMEOUT` | 5 | A time limit may exceed its ceiling, or `beat` may not be shorter than `within` | `add_bound` |
 | `E_WORK` | 5 | The worst case exceeds the budget | `reduce` |
 | `E_UNPROVED` | 5 | The checker could not decide within its rules and limits | `add_bound` |
 | `E_EVIDENCE` | 6 | The evidence does not match the program, the contract or the check | `ask_host` |
-| `E_INPUT` | 7 | The input is not in its effective type | `fit_contract` |
+| `E_INPUT` | 7 | The input is not in its effective type, or a root `requires` excludes it | `fit_contract` |
 | `E_REVOKED` | 7 | A grant is no longer in force | `ask_host` |
 | `E_CAPACITY` | 7 | The runtime cannot reserve what the run needs | `ask_host` |
 | `E_REDRIVE` | 7 | The run may not be redriven | `ask_host` |
@@ -3581,7 +3594,7 @@ The [CUE specification](https://github.com/cue-lang/cue/blob/master/doc/ref/spec
 | A true assertion as documentation | Rule | Allowed if it could be false for some value of its kinds. `E_VACUOUS`. |
 | Split compound assertions | Rule | `E_SPLIT` |
 | Assert an implication | Rule | `!a\|\|b` |
-| Assert relations of constants | Rule | An assertion may read `c`, and it is proved before anything runs |
+| Assert relations of constants | Rule | An assertion may read constants, and it is proved before anything runs |
 | Assert the positive and the negative space | Rule | A `never` in every graph. `E_DENSITY`. |
 | Test exhaustively, valid and invalid | Engine | [Simulation](#simulation). For the program itself a proof covers every input. |
 | Crash on a broken assertion | Engine | The hard fault `AssertFailed` |
@@ -3659,7 +3672,7 @@ Flow takes the following from three languages that make a compiler the judge of 
 | Lean | `sorry` stands for a missing proof, and a command lists the axioms a theorem rests on | Nothing stands for a missing proof, and an author cannot state an axiom |
 | Lean | For a proof that may mean to deceive, the statement is written separately in a trusted place and compared | The contract is that statement. A program is always treated as if it might deceive. |
 
-Flow's proofs are smaller than those of Rattle or Lean. It has no proof language, and the author writes no proofs. It proves what its [conditions](#verification-conditions) list, in linear arithmetic and regular languages. In return the answer is always found or refused without help.
+Flow's proofs are smaller than those of Rattle or Lean. It has no proof language, and the author writes no proofs. It proves what its [conditions](#verification-conditions) list, in linear arithmetic and regular languages. That the method itself is sound is [proved on paper](flowlang-formal.md#soundness-of-admission) and not in Lean, and [what a mechanization needs](flowlang-formal.md#mechanization) is written down. In return the answer is always found or refused without help.
 
 ## Appendix J: Moving to Flow
 

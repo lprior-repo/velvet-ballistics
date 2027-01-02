@@ -407,6 +407,8 @@ If `Σ` is empty the call removes a column of wildcards: the weight stays and th
 
 *`Σ` not empty.* By (P1), `v̄ = (v₁,v̄')` has `v₁ = c(w̄)` for exactly one part `c` and one `w̄`. By (P2), a row matches `(c(w̄),v̄')` iff its specialization exists and matches `(w̄,v̄')`; for a wildcard entry both sides ask only about `v̄'`. So `U(P,q)` holds iff for some part `c` that `q`'s first entry can match, `U(specialize(c,P),specialize(c,q))`. By (P3) the new columns have nonempty types. The induction hypothesis turns this into what the algorithm computes. ∎
 
+A throwaway program written from the specification's text agreed with a search through all values on about 30,000 small random cases, without texts and sibling bounds. That is a test and adds nothing to the proof, except some trust that the text says what was proved.
+
 **Corollary 6a (soundness of `E_CASE`).** If `useful(P,(_,…,_))` is false for the clauses without guards, then every tuple of values of the subjects' types is matched by a clause without a guard.
 
 *Proof.* `⟦T̄⟧ ⊆ ⟦T̄°⟧`, and by (b) no value of `⟦T̄°⟧` is left. If some `⟦Tᵢ⟧` is empty there is nothing to match. ∎
@@ -954,14 +956,14 @@ The table [Facts about results](velvet-language.md#facts-about-results) is a lis
 | `pow` | For `a ≥ 0`, `0 ≤ aᵇ ≤ max(a,1)^b`, which grows with `b`. In general `\|aᵇ\| = \|a\|^b`. |
 | `sqrt`, `to_float`, `floor`, `ceil`, `round`, `round_to` | Each is a monotonic real function followed by a monotonic rounding. |
 | `text_len`, `bytes_len` | A scalar value has 1 to 4 bytes in UTF-8. |
-| `upper`, `lower` | At most `3p`. This is a property of the Unicode 16.0 tables. **It was not checked here.** |
+| `upper`, `lower` | At most `3p`. This is a property of tables. A script confirmed it for every scalar value with Unicode 15.1. **It was not checked with 16.0**, which the specification names. |
 | `uri_component`, `uri_text` | A byte becomes 1 or 3 bytes. |
 | `replace`, `replace_matches` | At most `min(k,p)` separate nonempty occurrences, each adding at most `u` bytes. |
 | `split`, `split_text`, `split_matches`, `find_all` | At most `p` separate separators or matches, each not empty. |
 | `encode64`, `decode64`, `hex`, `unhex`, `uri_decode` | Counting bytes in groups. Padding only shortens `decode64`. |
 | `join` | `n` items and `n−1` separators. |
 
-**Lemma 17b.** Let `x₁,…,x_k` be binary64 numbers with `\|xᵢ\| ≤ m` and `k ≤ 2²⁰`, and let `ŝⱼ` be the partial totals, each rounded to nearest. If `k·m·(1+2⁻³²)` is at most the greatest finite number, then every `ŝⱼ` is finite with `|ŝⱼ| ≤ j·m·(1+2⁻³²)`. If all `xᵢ` are in `[a,b]` with `m = max(|a|,|b|)`, the average `fl(ŝ_k/k)` is in the interval from `a − m·2⁻³²` to `b + m·2⁻³²`, rounded outward.
+**Lemma 17b.** Let `x₁,…,x_k` be binary64 numbers with `|xᵢ| ≤ m` and `k ≤ 2²⁰`, and let `ŝⱼ` be the partial totals, each rounded to nearest. If `k·m·(1+2⁻³²)` is at most the greatest finite number, then every `ŝⱼ` is finite with `|ŝⱼ| ≤ j·m·(1+2⁻³²)`. If all `xᵢ` are in `[a,b]` with `m = max(|a|,|b|)`, the average `fl(ŝ_k/k)` is in the interval from `a − m·2⁻³²` to `b + m·2⁻³²`, rounded outward.
 
 *Proof.* Let `u = 2⁻⁵³`. An addition that does not overflow satisfies `fl(x+y) = (x+y)(1+δ)` with `|δ| ≤ u`, and this includes subnormal results, which are exact. We claim `|ŝⱼ| ≤ j·m·(1+u)^(j−1)`. For `j = 1`, `ŝ₁ = x₁`. If it holds for `j−1`, the exact sum `ŝⱼ₋₁ + xⱼ` is at most `(j−1)m(1+u)^(j−2) + m ≤ j·m·(1+u)^(j−2)` in magnitude, and the rounding adds one factor. Now `(1+u)^(j−1) ≤ exp(2²⁰·2⁻⁵³) = exp(2⁻³³) < 1 + 2⁻³²`. So every exact sum is below the greatest finite number, and its rounding is finite.
 
@@ -1080,7 +1082,7 @@ Nothing below exists. This is what a Lean 4 development would need, in the order
 | `Incl` | `incl : Ty → Ty → Bool`, over oracles for regular languages and linear arithmetic | `incl a b = true ↔ ⟦a⟧ ⊆ ⟦b⟧` |
 | `Pat` | `matches`, `parts`, `useful`, `named` | `useful P q = true ↔ ∃ v̄, v̄ ∈ ⟦T̄°⟧ ∧ matches q v̄ ∧ ∀ r ∈ P, ¬ matches r v̄` |
 | `Prim` | Each built-in as a total function on its domain, with the table of facts | `v̄ ∈ dom f → ⟦f⟧ v̄ ∈ ⟦τ_f⟧ ∧ facts f v̄ (⟦f⟧ v̄)`, once for each row |
-| `Float` | Lemma 17b over a model of binary64, which exists in published libraries for other provers | `|ŝⱼ| ≤ j·m·(1+2⁻³²)` and the interval of the average |
+| `Float` | Lemma 17b over a model of binary64, which exists in published libraries for other provers | `abs ŝⱼ ≤ j·m·(1+2⁻³²)` and the interval of the average |
 | `Expr` | The core, `⟦·⟧ : Expr → Env → Option Val`, the typing rules | `Γ;Φ ⊢ e : τ → ρ ⊨ Γ → ρ ⊨ Φ → ∃ v, ⟦e⟧ρ = some v ∧ v ∈ ⟦τ⟧` |
 | `Graph` | Well-formed graphs, `codes`, routes | The partition of error codes, and acyclicity as a well-founded order |
 | `Run` | Configurations, records, `apply`, the transition relation | `⊢ S₀`; `⊢ S → S ⟶ S' → ⊢ S'`; `running S → ¬ crashed S → ∃ w ≤ T, enabledAt S w` |
@@ -1094,7 +1096,7 @@ Nothing below exists. This is what a Lean 4 development would need, in the order
 Where the work would be:
 
 1. **`Kernel` is the best first step.** It is small, needs nothing else, and its executable function could be the kernel itself, which would remove most of T2 for integers.
-2. **`Prim` is the largest.** There are about ninety built-ins, and the rows about Unicode case mapping, `float_text` and dates are proofs about tables.
+2. **`Prim` is the largest.** There are about a hundred built-ins, and the rows about Unicode case mapping, `float_text` and dates are proofs about tables.
 3. **`VC` needs care with item symbols.** Lemma 17a quantifies over a choice of item for each list, nested lists included. The proof here treats nesting by repeating the choice and does not spell out the induction.
 4. **T1 would remain** unless the front end were written in Lean as well, or its output were checked against the source for each program. A proof about the core says nothing about a wrong parser.
 5. **T3 would remain.** An engine that is fast will not be the Lean relation. The [simulator](velvet-language.md#simulation) compares one with a reference interpreter, and that interpreter could be extracted from `Run`.

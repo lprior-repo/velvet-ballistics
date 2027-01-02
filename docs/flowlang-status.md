@@ -1,6 +1,6 @@
 # Flowlang status
 
-[The Flowlang Specification](velvet-language.md) defines the language. This page says what `main` does. No tool in this repository is a conforming checker or runtime for edition 2.0 yet. Nothing runs a Flow program. The `flow` command, its compiler, its formatter, its proof kernel and the runtime are specified and not built.
+[The Flowlang Specification](velvet-language.md) defines the language. This page says what `main` does. No tool in this repository is a conforming checker or runtime for edition 2.0 yet. Nothing runs a Flow program. [The Formal Foundation](flowlang-formal.md) proves properties of the language on paper. No machine has checked those proofs, and no code is claimed to follow them. The `flow` command, its compiler, its formatter, its proof kernel and the runtime are specified and not built.
 
 ## By file
 
