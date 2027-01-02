@@ -524,5 +524,163 @@
     "expect": "admit",
     "spec": "Comments",
     "why": "The comment contains Todo, not the specified uppercase word TODO."
+  },
+  {
+    "file": "structure-base.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Ordering and omission",
+    "why": "Accepted canonical source with sorted type, constant, field, uses, sets and assignment entries."
+  },
+  {
+    "file": "ordering-uses.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 11,
+    "spec": "Ordering and omission",
+    "why": "The accepted finish uses list exchanges alpha_value and beta_value; sorted entries are mandatory."
+  },
+  {
+    "file": "ordering-sets.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare sets list exchanges alpha_value and beta_value."
+  },
+  {
+    "file": "ordering-set-bindings.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 10,
+    "spec": "Ordering and omission",
+    "why": "The accepted pass assignments exchange the first two sorted binding names."
+  },
+  {
+    "file": "ordering-record-fields.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 5,
+    "spec": "Ordering and omission",
+    "why": "The accepted pair record exchanges its two sorted fields."
+  },
+  {
+    "file": "ordering-type-declarations.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 4,
+    "spec": "Ordering and omission",
+    "why": "The accepted input and output type declarations are exchanged."
+  },
+  {
+    "file": "ordering-constants.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Ordering and omission",
+    "why": "The accepted first and second constant declarations are exchanged."
+  },
+  {
+    "file": "duplicate-uses.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 11,
+    "spec": "Ordering and omission",
+    "why": "The accepted finish uses list gains a second alpha_value entry."
+  },
+  {
+    "file": "duplicate-sets.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare sets list gains a second alpha_value entry."
+  },
+  {
+    "file": "duplicate-set-bindings.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 10,
+    "spec": "Ordering and omission",
+    "why": "The accepted pass assignment list gains a second alpha_value binding."
+  },
+  {
+    "file": "duplicate-record-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 5,
+    "spec": "Ordering and omission",
+    "why": "The accepted pair record gains a second alpha field."
+  },
+  {
+    "file": "duplicate-type.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 5,
+    "spec": "Ordering and omission",
+    "why": "The accepted source gains a second output type declaration."
+  },
+  {
+    "file": "duplicate-constant.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 7,
+    "spec": "Ordering and omission",
+    "why": "The accepted source gains a second first_unit constant declaration."
+  },
+  {
+    "file": "missing-sets-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare node omits the mandatory sets field."
+  },
+  {
+    "file": "unknown-state-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare node renames its mandatory sets field to unknown set."
+  },
+  {
+    "file": "missing-header-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Ordering and omission",
+    "why": "The accepted header omits the mandatory root field."
+  },
+  {
+    "file": "short-program-name.vl",
+    "contract": "unit-base.json",
+    "expect": "E_NAME",
+    "line": 1,
+    "spec": "Names and units",
+    "why": "The accepted program name becomes the one-character declared name x."
+  },
+  {
+    "file": "units-base.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Names and units",
+    "why": "Accepted numeric slots and constants whose names carry count units and whose values retain them."
+  },
+  {
+    "file": "unit-mismatch.vl",
+    "contract": "unit-base.json",
+    "expect": "E_UNIT",
+    "line": 10,
+    "spec": "Names and units",
+    "why": "The accepted cents assignment instead reads the seconds constant, mixing two units."
+  },
+  {
+    "file": "name-missing-unit.vl",
+    "contract": "unit-base.json",
+    "expect": "E_UNIT",
+    "line": 9,
+    "spec": "Names and units",
+    "why": "The accepted numeric slot total_cents is renamed total everywhere, removing its required unit."
   }
 ]
