@@ -139,5 +139,39 @@
     "why": "an odd numerator has a nonzero remainder",
     "at": "main.finish",
     "line": 10
+  },
+  {
+    "file": "assert_type_bound.vl",
+    "contract": "assert_type_bound.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "a bound already implied by the declared type is redundant but allowed and counts for density"
+  },
+  {
+    "file": "assert_removed.vl",
+    "contract": "assert_removed.json",
+    "expect": "E_ASSERT",
+    "spec": "Assertions",
+    "why": "the input type permits item_count 10, so the assertion may be false",
+    "at": "main.finish",
+    "line": 9
+  },
+  {
+    "file": "vacuous_self.vl",
+    "contract": "vacuous_self.json",
+    "expect": "E_VACUOUS",
+    "spec": "Assertions",
+    "why": "no value of the int kind form makes the self-comparison false",
+    "at": "main.finish",
+    "line": 9
+  },
+  {
+    "file": "vacuous_true.vl",
+    "contract": "vacuous_true.json",
+    "expect": "E_VACUOUS",
+    "spec": "Assertions",
+    "why": "true cannot be false for any values of the kinds it reads",
+    "at": "main.finish",
+    "line": 9
   }
 ]
