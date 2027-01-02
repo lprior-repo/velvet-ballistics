@@ -179,6 +179,8 @@ Tests and the corpus are not enough for a checker that others trust. Every lane 
 
 **Titania.** Before each commit run `titania-check tiger --staged`. It must report nothing for the files you own. Do not change its policy, and do not add exceptions. Code written before this rule is cleaned by the lane that owns it: `flow_kernel` first, then `proof`, `eval` and `builtins`, then the rest. The whole of both crates must be clean before the work is done. Keep decisions in small pure functions and I/O at the edge, because the proofs need that too.
 
+`scripts/check-flowlang-titania.sh` runs the fast checks and then Titania's compiler lints on both crates. The compiler lints stop at the first crate that fails, so `flowlang` is checked only once `flow_kernel` is clean.
+
 **Who proves what.**
 
 | Tool | Subject | Place |

@@ -3,14 +3,11 @@
 
 tasks:
   flowlang-titania:
-    script: |
-      set -euo pipefail
-      files=$(git ls-files 'crates/flowlang/src/**/*.rs' 'crates/flowlang/src/*.rs' 'crates/flow_kernel/src/**/*.rs' 'crates/flow_kernel/src/*.rs' | sort -u)
-      test -n "$files"
-      printf '%s\n' "$files" | xargs -d '\n' titania-check tiger
+    command: 'bash scripts/check-flowlang-titania.sh'
     toolchains:
       - system
     inputs:
+      - 'scripts/check-flowlang-titania.sh'
       - 'crates/flowlang/src/**/*.rs'
       - 'crates/flow_kernel/src/**/*.rs'
     options:
