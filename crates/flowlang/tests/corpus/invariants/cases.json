@@ -1,0 +1,9 @@
+[
+  {
+    "file": "base.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "the input and result are both in 0..10, and the identity result satisfies requires, ensures, and density"
+  }
+]

@@ -1,0 +1,10 @@
+wf v=1 edition=1.6 name=inv_base runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:int&>=0&<=10
+#output:int&>=0&<=10
+graph main input=#input result=#output start=finish
+  requires cond=(in>=0)
+  ensures cond=(out<=10)
+node finish kind=succeed uses=[in] sets=[]
+  never cond=(in<0)
+  succeed out=in
