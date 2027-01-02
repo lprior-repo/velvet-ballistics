@@ -293,14 +293,25 @@ fn a_run_past_its_deadline_does_not_finish() -> Tested {
     let running = start_over(&case, first)?;
     let stored = start_over(&case, first)?;
     let mut runtime = single_step(&case.db())?;
+    runtime.watch_result(running)?;
     runtime.recover_stored_run(running)?;
     runtime.tick_all()?;
+    check_condition!(runtime.take_result(running)?.is_none());
+    check_condition!(
+        runtime.watch_result(stored).is_err(),
+        "a shard keeps one watch while its run is active"
+    );
     std::thread::sleep(std::time::Duration::from_millis(2100));
     for _ in 0..20 {
         runtime.tick_all()?;
     }
     let counters = runtime.counters_snapshot();
     check_assert_eq!((counters.runs_completed, counters.runs_failed), (0, 1));
+    check_condition!(runtime.take_result(running)?.is_none());
+    check_condition!(
+        runtime.watch_result(stored).is_ok(),
+        "a failed run frees it"
+    );
     let late = runtime
         .recover_stored_run(stored)
         .map_err(|e| e.to_string());
