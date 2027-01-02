@@ -1,11 +1,11 @@
-//! Private text-language boundary. The production adapter uses the bounded DFA here;
-//! tests can substitute a `TextLanguage` without touching the pattern lane.
+//! Private text-language boundary. The production adapter uses the pattern lane;
+//! tests can substitute a `TextLanguage` without touching pattern-owned sources.
 use std::collections::BTreeMap;
 
 use crate::ast::RelOp;
 use crate::diag::{Code, Finding};
+use crate::pattern::{Lang, LangError as PatternLangError};
 
-use super::automaton::Lang;
 use super::{Len, Text};
 
 /// The small interface used by semantic text types.
@@ -22,7 +22,15 @@ pub(crate) trait TextLanguage: Clone {
     fn contains(&self, text: &str) -> Result<bool, LangError>;
     fn is_subset(&self, other: &Self) -> Result<bool, LangError>;
     fn byte_lengths(&self) -> Result<Option<(u64, Option<u64>)>, LangError>;
-    fn byte_length_counts(&self) -> Result<Option<BTreeMap<u64, u64>>, LangError>;
+
+    /// Conservative per-length multiplicities until the pattern lane exposes
+    /// longest-text enumeration. One unbounded multiplicity is a safe upper bound.
+    fn byte_length_counts(&self) -> Result<Option<BTreeMap<u64, u64>>, LangError> {
+        let Some((_, greatest)) = self.byte_lengths()? else {
+            return Ok(None);
+        };
+        Ok(greatest.map(|length| BTreeMap::from([(length, u64::MAX)])))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +40,13 @@ pub(crate) enum LangError {
 }
 
 impl LangError {
+    fn from_pattern(error: PatternLangError) -> Self {
+        match error {
+            PatternLangError::Syntax => Self::Syntax,
+            PatternLangError::TooLarge => Self::TooLarge,
+        }
+    }
+
     pub(crate) fn finding(self, span: crate::ast::Span, rule: &str) -> Vec<Finding> {
         let code = match self {
             Self::Syntax => Code::Pattern,
@@ -52,7 +67,7 @@ pub(crate) struct PatternLang(Lang);
 
 impl TextLanguage for PatternLang {
     fn literal(text: &str) -> Result<Self, LangError> {
-        Lang::literal(text).map(Self).map_err(map_error)
+        Ok(Self(Lang::literal(text)))
     }
 
     fn any() -> Self {
@@ -60,52 +75,52 @@ impl TextLanguage for PatternLang {
     }
 
     fn parse(text: &str) -> Result<Self, LangError> {
-        Lang::parse(text).map(Self).map_err(map_error)
+        Lang::parse(text).map(Self).map_err(LangError::from_pattern)
     }
 
     fn order(op: RelOp, text: &str) -> Result<Self, LangError> {
-        Lang::order(op, text).map(Self).map_err(map_error)
+        Ok(Self(Lang::order(op, text)))
     }
 
     fn byte_len(lo: u64, hi: Option<u64>) -> Result<Self, LangError> {
-        Lang::byte_len(lo, hi).map(Self).map_err(map_error)
+        Ok(Self(Lang::byte_len(lo, hi)))
     }
 
     fn and(&self, other: &Self) -> Result<Self, LangError> {
-        self.0.and(&other.0).map(Self).map_err(map_error)
+        self.0
+            .and(&other.0)
+            .map(Self)
+            .map_err(LangError::from_pattern)
     }
 
     fn or(&self, other: &Self) -> Result<Self, LangError> {
-        self.0.or(&other.0).map(Self).map_err(map_error)
+        self.0
+            .or(&other.0)
+            .map(Self)
+            .map_err(LangError::from_pattern)
     }
 
     fn not(&self) -> Result<Self, LangError> {
-        self.0.not().map(Self).map_err(map_error)
+        self.0.not().map(Self).map_err(LangError::from_pattern)
     }
 
     fn is_empty(&self) -> Result<bool, LangError> {
-        self.0.is_empty().map_err(map_error)
+        Ok(self.0.is_empty())
     }
 
     fn contains(&self, text: &str) -> Result<bool, LangError> {
-        self.0.contains(text).map_err(map_error)
+        Ok(self.0.contains(text))
     }
 
     fn is_subset(&self, other: &Self) -> Result<bool, LangError> {
-        self.0.is_subset(&other.0).map_err(map_error)
+        self.0
+            .is_subset(&other.0)
+            .map_err(LangError::from_pattern)
     }
 
     fn byte_lengths(&self) -> Result<Option<(u64, Option<u64>)>, LangError> {
-        self.0.byte_lengths().map_err(map_error)
+        Ok(Some(self.0.byte_lengths()))
     }
-
-    fn byte_length_counts(&self) -> Result<Option<BTreeMap<u64, u64>>, LangError> {
-        self.0.byte_length_counts().map_err(map_error)
-    }
-}
-
-fn map_error(error: LangError) -> LangError {
-    error
 }
 
 /// Compile the syntactic text representation through the private adapter.
@@ -126,8 +141,8 @@ pub(crate) fn language<T: TextLanguage>(text: &Text, len: &Len) -> Result<T, Lan
             for pattern in excludes {
                 language = language.and(&T::parse(pattern)?.not()?)?;
             }
-            for (op, bound) in order {
-                language = language.and(&T::order(*op, bound)?)?;
+            for (operator, literal) in order {
+                language = language.and(&T::order(*operator, literal)?)?;
             }
             for literal in not_literals {
                 language = language.and(&T::literal(literal)?.not()?)?;
@@ -160,43 +175,40 @@ mod tests {
 
     impl TextLanguage for Double {
         fn literal(text: &str) -> Result<Self, LangError> {
-            Lang::literal(text).map(Self).map_err(map_error)
+            Ok(Self(Lang::literal(text)))
         }
         fn any() -> Self {
             Self(Lang::any())
         }
         fn parse(text: &str) -> Result<Self, LangError> {
-            Lang::parse(text).map(Self).map_err(map_error)
+            Lang::parse(text).map(Self).map_err(LangError::from_pattern)
         }
         fn order(op: RelOp, text: &str) -> Result<Self, LangError> {
-            Lang::order(op, text).map(Self).map_err(map_error)
+            Ok(Self(Lang::order(op, text)))
         }
         fn byte_len(lo: u64, hi: Option<u64>) -> Result<Self, LangError> {
-            Lang::byte_len(lo, hi).map(Self).map_err(map_error)
+            Ok(Self(Lang::byte_len(lo, hi)))
         }
         fn and(&self, other: &Self) -> Result<Self, LangError> {
-            self.0.and(&other.0).map(Self).map_err(map_error)
+            self.0.and(&other.0).map(Self).map_err(LangError::from_pattern)
         }
         fn or(&self, other: &Self) -> Result<Self, LangError> {
-            self.0.or(&other.0).map(Self).map_err(map_error)
+            self.0.or(&other.0).map(Self).map_err(LangError::from_pattern)
         }
         fn not(&self) -> Result<Self, LangError> {
-            self.0.not().map(Self).map_err(map_error)
+            self.0.not().map(Self).map_err(LangError::from_pattern)
         }
         fn is_empty(&self) -> Result<bool, LangError> {
-            self.0.is_empty().map_err(map_error)
+            Ok(self.0.is_empty())
         }
         fn contains(&self, text: &str) -> Result<bool, LangError> {
-            self.0.contains(text).map_err(map_error)
+            Ok(self.0.contains(text))
         }
         fn is_subset(&self, other: &Self) -> Result<bool, LangError> {
-            self.0.is_subset(&other.0).map_err(map_error)
+            self.0.is_subset(&other.0).map_err(LangError::from_pattern)
         }
         fn byte_lengths(&self) -> Result<Option<(u64, Option<u64>)>, LangError> {
-            self.0.byte_lengths().map_err(map_error)
-        }
-        fn byte_length_counts(&self) -> Result<Option<BTreeMap<u64, u64>>, LangError> {
-            self.0.byte_length_counts().map_err(map_error)
+            Ok(Some(self.0.byte_lengths()))
         }
     }
 
