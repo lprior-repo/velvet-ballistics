@@ -172,3 +172,29 @@ Points that the spec leaves open, decided once for every lane. The evaluator, th
 17. **Cost of assertions.** Assertions are evaluated in production and are part of `work_units`: every `requires` at the start of its graph, every `ensures` at each success, and every `assert`, `never` and `expect` at its state. The `requires` and `ensures` that the contract states for the root are evaluated too, and are charged even where the program has the same line. So `divide` with its example contract costs at most 166: `requires` 2·22, the guard 22, `never` 22, `div_floor` 32, `ensures` 2·23.
 
 **No false text.** What you read on screen can pass through a secret filter that prints two asterisks, the word redacted and two asterisks in place of a value. That text is never in the spec. Never write it into a file.
+
+## Titania, models and proofs
+
+Tests and the corpus are not enough for a checker that others trust. Every lane works with Titania, and the design and the decisions that matter are modelled or proved.
+
+**Titania.** Before each commit run `titania-check tiger --staged`. It must report nothing for the files you own. Do not change its policy, and do not add exceptions. Code written before this rule is cleaned by the lane that owns it: `flow_kernel` first, then `proof`, `eval` and `builtins`, then the rest. The whole of both crates must be clean before the work is done. Keep decisions in small pure functions and I/O at the edge, because the proofs need that too.
+
+**Who proves what.**
+
+| Tool | Subject | Place |
+| --- | --- | --- |
+| TLA+ (TLC) | Behaviour over time: runs, steps, retries, deadlines, cancellation, effects, crashes, resume, redrive, evidence checks | `specs/flowlang/` |
+| Verus | Correct for all inputs: the kernel accepts no wrong certificate, the worst case of a budget covers every route, merged facts are sound | `verification/verus/flowlang/` |
+| Flux | Bounds in the types: limits, counters, lengths, indexes, fuel | `verification/flux/flowlang/` |
+| Kani | The compiled code for bounded inputs: no panic or overflow, numeric built-ins, codecs, readers | `verification/kani/flowlang/` |
+
+**Rules for a model or a proof.**
+
+1. It is about production code. Verus, Flux and Kani roots include the production file with `#[path]`, as `verification/verus/action_bounds.rs` does. A copy of the code proves nothing. Annotations in production files stand behind `cfg_attr`, as in `crates/vb_core/src/budget/dimension.rs`, and add no dependency.
+2. No `assume`, `admit`, `external_body`, `trusted`, `ignore`, stub or disabled check. If something cannot be proved, say so in the report. Do not weaken the statement until it passes.
+3. State the property from the spec, with its heading, before looking at the code. If the code does not satisfy it, that is a bug in the code: report it to the lane that owns the file, with the counterexample.
+4. Every proof is shown to be able to fail. Keep a few planted faults for each, and a script that checks that the tool refuses every one of them. Kani harnesses have `kani::cover!` for the cases that matter. Every TLA+ action must occur, and every invariant must fail for a planted fault.
+5. Record the bounds. TLC and Kani show a property only within the bounds that were run, and the report says so in those words.
+6. One proof job at a time in a lane, with a limit on memory: `systemd-run --user --scope --collect -p MemoryMax=16G -p MemorySwapMax=0 COMMAND`. The wrappers put jobs in a shared queue, so a quiet tool is usually waiting. Do not kill or go around it. TLC runs with at most 4 workers.
+7. Each lane has one script, `scripts/check-flowlang-NAME.sh`, which runs everything from a clean state and fails if a tool is missing. The main session connects these scripts to Moon.
+8. Lanes that own production code help: when a prover asks for a decision to be moved into a small pure file, do it, with no change in behaviour.
