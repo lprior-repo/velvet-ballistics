@@ -95,6 +95,13 @@ pub fn compare(a: &Value, b: &Value) -> EvalResult<Order> {
     Ok(from_std(ordering))
 }
 
+/// Structural equality for every value, including values of joined types.
+/// Different alternatives are unequal rather than a runtime type error.
+#[must_use]
+pub fn equal(a: &Value, b: &Value) -> bool {
+    a == b
+}
+
 fn from_std(order: std::cmp::Ordering) -> Order {
     match order {
         std::cmp::Ordering::Less => Order::Less,
@@ -142,51 +149,93 @@ pub fn euclid_rem(a: i64, b: i64) -> EvalResult<i64> {
     if b == 0 {
         return Err(EvalError::div_zero());
     }
-    a.checked_rem_euclid(b)
-        .or_else(|| a.checked_rem(b).map(|r| if r < 0 { r.saturating_add(b.abs()) } else { r }))
-        .ok_or_else(EvalError::overflow)
+    let divisor = i128::from(b);
+    let remainder = i128::from(a)
+        .checked_rem(divisor)
+        .ok_or_else(EvalError::overflow)?;
+    let adjusted = if remainder < 0 {
+        remainder
+            .checked_add(divisor.abs())
+            .ok_or_else(EvalError::overflow)?
+    } else {
+        remainder
+    };
+    i64::try_from(adjusted).map_err(|_| EvalError::overflow())
 }
 
 pub fn div_floor(a: i64, b: i64) -> EvalResult<i64> {
     if b == 0 {
         return Err(EvalError::div_zero());
     }
-    a.checked_div_euclid(b)
-        .map(|q| if (a < 0) != (b < 0) && a.checked_rem(b).is_some_and(|r| r != 0) { q.saturating_sub(1) } else { q })
-        .ok_or_else(EvalError::overflow)
+    let dividend = i128::from(a);
+    let divisor = i128::from(b);
+    let quotient = dividend
+        .checked_div(divisor)
+        .ok_or_else(EvalError::overflow)?;
+    let remainder = dividend
+        .checked_rem(divisor)
+        .ok_or_else(EvalError::overflow)?;
+    let adjusted = if remainder != 0 && (dividend < 0) != (divisor < 0) {
+        quotient.checked_sub(1).ok_or_else(EvalError::overflow)?
+    } else {
+        quotient
+    };
+    i64::try_from(adjusted).map_err(|_| EvalError::overflow())
 }
 
 pub fn div_ceil(a: i64, b: i64) -> EvalResult<i64> {
-    div_floor(a, b.checked_neg().ok_or_else(EvalError::overflow)?)
-        .and_then(|q| q.checked_neg().ok_or_else(EvalError::overflow))
+    if b == 0 {
+        return Err(EvalError::div_zero());
+    }
+    let dividend = i128::from(a);
+    let divisor = i128::from(b);
+    let quotient = dividend
+        .checked_div(divisor)
+        .ok_or_else(EvalError::overflow)?;
+    let remainder = dividend
+        .checked_rem(divisor)
+        .ok_or_else(EvalError::overflow)?;
+    let adjusted = if remainder != 0 && (dividend < 0) == (divisor < 0) {
+        quotient.checked_add(1).ok_or_else(EvalError::overflow)?
+    } else {
+        quotient
+    };
+    i64::try_from(adjusted).map_err(|_| EvalError::overflow())
 }
 
-/// Rust's shortest round-tripping binary64 spelling, canonicalized to JSON form.
+/// The shortest fixed or exponent spelling that round-trips to this binary64 value.
 #[must_use]
 pub fn float_text(value: f64) -> String {
-    let mut text = value.to_string();
     if value == 0.0 {
-        return "0.0".to_owned();
+        return "0".to_owned();
     }
-    if let Some((mantissa, exponent)) = text.split_once('e') {
-        let exp = exponent.parse::<i32>().unwrap_or(0);
-        text = scientific(mantissa, exp);
-    } else if !text.contains('.') {
-        text.push_str(".0");
+    let mut shortest = value.to_string();
+    let exponent = format!("{value:e}");
+    if exponent.len() < shortest.len() {
+        shortest = exponent.clone();
     }
-    text
+    if let Some(whole) = whole_mantissa(&exponent)
+        && whole.len() < shortest.len()
+    {
+        shortest = whole;
+    }
+    shortest
 }
 
-fn scientific(mantissa: &str, exponent: i32) -> String {
-    // serde_json uses the same shortest digits; its Display form chooses the
-    // conventional decimal/exponent layout without losing round-trip identity.
-    let mut normalized = String::from(mantissa);
-    if !normalized.contains('.') {
-        normalized.push_str(".0");
-    }
-    normalized.push('e');
-    normalized.push_str(&exponent.to_string());
-    normalized
+/// Move the decimal point behind all significant digits, adjusting the exponent.
+fn whole_mantissa(scientific: &str) -> Option<String> {
+    let (mantissa, exponent) = scientific.split_once('e')?;
+    let exponent = exponent.parse::<i32>().ok()?;
+    let (sign, unsigned) = mantissa
+        .strip_prefix('-')
+        .map_or(("", mantissa), |rest| ("-", rest));
+    let (whole, fraction) = unsigned
+        .split_once('.')
+        .map_or((unsigned, ""), |parts| parts);
+    let digits = whole.to_owned() + fraction;
+    let places = i32::try_from(fraction.len()).ok()?;
+    let adjusted = exponent.checked_sub(places)?;
+    Some(format!("{sign}{digits}e{adjusted}"))
 }
 
 /// Round a binary64 value to decimal places using an exact decimal midpoint rule.
@@ -194,9 +243,52 @@ pub fn round_to(value: f64, digits: i64) -> EvalResult<f64> {
     if !(-15..=15).contains(&digits) {
         return Err(EvalError::range());
     }
-    let factor = 10_f64.powi(i32::try_from(digits).map_err(|_| EvalError::range())?);
-    let scaled = finite(value * factor)?;
-    finite(scaled.round_ties_even() / factor)
+    let value = finite(value)?;
+    if value == 0.0 {
+        return Ok(0.0);
+    }
+    let places = i32::try_from(digits).map_err(|_| EvalError::range())?;
+    if places >= 0 {
+        let precision = usize::try_from(places).map_err(|_| EvalError::range())?;
+        return format!("{value:.precision$}")
+            .parse::<f64>()
+            .map_err(|_| EvalError::overflow())
+            .and_then(finite);
+    }
+
+    let scientific = format!("{value:e}");
+    let exponent = scientific
+        .split_once('e')
+        .ok_or_else(EvalError::overflow)?
+        .1
+        .parse::<i32>()
+        .map_err(|_| EvalError::overflow())?;
+    let precision = exponent
+        .checked_add(places)
+        .ok_or_else(EvalError::overflow)?;
+    if precision < -1 {
+        return Ok(0.0);
+    }
+    if precision == -1 {
+        // Only zero and one unit at the requested decimal place remain.
+        // At the midpoint zero wins because its coefficient is even.
+        let unit = 10_f64.powi(places.checked_neg().ok_or_else(EvalError::overflow)?);
+        let midpoint = unit / 2.0;
+        return if value.abs() > midpoint {
+            finite(if value.is_sign_negative() {
+                -unit
+            } else {
+                unit
+            })
+        } else {
+            Ok(0.0)
+        };
+    }
+    let precision = usize::try_from(precision).map_err(|_| EvalError::range())?;
+    format!("{value:.precision$e}")
+        .parse::<f64>()
+        .map_err(|_| EvalError::overflow())
+        .and_then(finite)
 }
 
 /// Civil calendar conversion, with no dependency on locale or a clock.
@@ -225,7 +317,7 @@ pub fn instant_parts(seconds: i64) -> EvalResult<DateParts> {
         hour: day_seconds.div_euclid(3_600),
         minute: day_seconds.rem_euclid(3_600).div_euclid(60),
         second: day_seconds.rem_euclid(60),
-        weekday: (days + 4).rem_euclid(7),
+        weekday: days.saturating_add(4).rem_euclid(7),
     })
 }
 
@@ -298,7 +390,11 @@ fn days_in_month(year: i64, month: i64) -> i64 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 if year.rem_euclid(400) == 0 || (year.rem_euclid(4) == 0 && year.rem_euclid(100) != 0) => 29,
+        2 if year.rem_euclid(400) == 0
+            || (year.rem_euclid(4) == 0 && year.rem_euclid(100) != 0) =>
+        {
+            29
+        }
         2 => 28,
         _ => 0,
     }
@@ -306,25 +402,155 @@ fn days_in_month(year: i64, month: i64) -> i64 {
 
 // Howard Hinnant's civil calendar algorithms, with the epoch at 1970-01-01.
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let y = year - i64::from(month <= 2);
+    let y = year.saturating_sub(i64::from(month <= 2));
     let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = month + if month > 2 { -3 } else { 9 };
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
+    let yoe = y.saturating_sub(era.saturating_mul(400));
+    let mp = month.saturating_add(if month > 2 { -3 } else { 9 });
+    let doy = mp
+        .saturating_mul(153)
+        .saturating_add(2)
+        .div_euclid(5)
+        .saturating_add(day)
+        .saturating_sub(1);
+    let doe = yoe
+        .saturating_mul(365)
+        .saturating_add(yoe / 4)
+        .saturating_sub(yoe / 100)
+        .saturating_add(doy);
+    era.saturating_mul(146_097)
+        .saturating_add(doe)
+        .saturating_sub(719_468)
 }
 
 fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
+    let z = days.saturating_add(719_468);
     let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let mut year = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = mp + if mp < 10 { 3 } else { -9 };
-    year += i64::from(month <= 2);
+    let doe = z.saturating_sub(era.saturating_mul(146_097));
+    let yoe = doe
+        .saturating_sub(doe / 1_460)
+        .saturating_add(doe / 36_524)
+        .saturating_sub(doe / 146_096)
+        .div_euclid(365);
+    let mut year = yoe.saturating_add(era.saturating_mul(400));
+    let doy = doe.saturating_sub(
+        yoe.saturating_mul(365)
+            .saturating_add(yoe / 4)
+            .saturating_sub(yoe / 100),
+    );
+    let mp = doy.saturating_mul(5).saturating_add(2).div_euclid(153);
+    let day = doy
+        .saturating_sub(mp.saturating_mul(153).saturating_add(2).div_euclid(5))
+        .saturating_add(1);
+    let month = mp.saturating_add(if mp < 10 { 3 } else { -9 });
+    year = year.saturating_add(i64::from(month <= 2));
     (year, month, day)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EvalError, div_ceil, div_floor, equal, euclid_rem, float_text, round_to};
+    use crate::value::Value;
+    use proptest::prelude::*;
+
+    #[test]
+    fn operators_division_table_matches_spec() {
+        for (a, b, floor, ceil, remainder) in [
+            (7, 3, 2, 3, 1),
+            (-7, 3, -3, -2, 2),
+            (7, -3, -3, -2, 1),
+            (-7, -3, 2, 3, 2),
+        ] {
+            assert_eq!(div_floor(a, b), Ok(floor));
+            assert_eq!(div_ceil(a, b), Ok(ceil));
+            assert_eq!(euclid_rem(a, b), Ok(remainder));
+        }
+    }
+
+    #[test]
+    fn division_edges_match_i128_reference() {
+        assert_eq!(div_floor(-7, 2), Ok(-4));
+        assert_eq!(div_floor(-7, -2), Ok(3));
+        assert_eq!(div_ceil(-7, -2), Ok(4));
+        assert_eq!(div_ceil(i64::MIN, 1), Ok(i64::MIN));
+        assert_eq!(div_ceil(5, i64::MIN), Ok(0));
+        assert_eq!(euclid_rem(i64::MIN, -1), Ok(0));
+        assert_eq!(div_floor(0, 0), Err(EvalError::div_zero()));
+        assert_eq!(div_ceil(0, 0), Err(EvalError::div_zero()));
+        assert_eq!(euclid_rem(0, 0), Err(EvalError::div_zero()));
+    }
+
+    #[test]
+    fn exact_rounding_and_shortest_float_text() {
+        assert_eq!(round_to(1.115, 2), Ok(1.11));
+        assert_eq!(round_to(1.125, 2), Ok(1.12));
+        assert_eq!(round_to(1e300, 15), Ok(1e300));
+        assert_eq!(float_text(1e300), "1e300");
+        assert_eq!(float_text(5e-324), "5e-324");
+        assert_eq!(float_text(0.00123), "123e-5");
+        assert_eq!(float_text(1.5e10), "15e9");
+        assert_eq!(float_text(1000.0), "1e3");
+        assert_eq!(float_text(100.0), "100");
+        assert_eq!(float_text(0.1), "0.1");
+        assert_eq!(float_text(0.0), "0");
+        assert!(float_text(1e300).len() <= 32);
+        assert!(float_text(5e-324).len() <= 32);
+        for text in ["0", "1", "0.01", "1.2345678901234567", "1e20", "5e-324"] {
+            let value = text.parse::<f64>().unwrap_or(f64::NAN);
+            assert_eq!(float_text(value).parse::<f64>(), Ok(value));
+            assert!(float_text(value).len() <= 32);
+        }
+    }
+
+    #[test]
+    fn equality_is_total_across_alternatives() {
+        assert!(!equal(&Value::None, &Value::Some(Box::new(Value::Int(1)))));
+        assert!(!equal(
+            &Value::Ok(Box::new(Value::Int(1))),
+            &Value::Error(Box::new(Value::Int(1)))
+        ));
+        assert!(!equal(&Value::Int(1), &Value::Float(1.0)));
+        assert!(equal(&Value::None, &Value::None));
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
+        #[test]
+        fn division_matches_i128_reference(a in any::<i64>(), b in any::<i64>()) {
+            if b == 0 {
+                prop_assert_eq!(div_floor(a, b), Err(EvalError::div_zero()));
+                prop_assert_eq!(div_ceil(a, b), Err(EvalError::div_zero()));
+                prop_assert_eq!(euclid_rem(a, b), Err(EvalError::div_zero()));
+            } else {
+            let wide_a = i128::from(a);
+            let wide_b = i128::from(b);
+            let truncated = wide_a.checked_div(wide_b).unwrap_or(0);
+            let remainder = wide_a.checked_rem(wide_b).unwrap_or(0);
+            let floor = truncated
+                .checked_sub(i128::from(remainder != 0 && (wide_a < 0) != (wide_b < 0)))
+                .unwrap_or(truncated);
+            let ceil = truncated
+                .checked_add(i128::from(remainder != 0 && (wide_a < 0) == (wide_b < 0)))
+                .unwrap_or(truncated);
+            let euclidean = if remainder < 0 {
+                remainder.checked_add(wide_b.abs()).unwrap_or(remainder)
+            } else {
+                remainder
+            };
+            let expected = |value: i128| i64::try_from(value).map_err(|_| EvalError::overflow());
+            prop_assert_eq!(div_floor(a, b), expected(floor));
+            prop_assert_eq!(div_ceil(a, b), expected(ceil));
+            prop_assert_eq!(euclid_rem(a, b), expected(euclidean));
+            }
+        }
+
+        #[test]
+        fn float_text_is_short_and_round_trips(value in any::<f64>()) {
+            if value.is_finite() {
+                let value = if value == 0.0 { 0.0 } else { value };
+                let text = float_text(value);
+                prop_assert!(text.len() <= 32);
+                prop_assert_eq!(text.parse::<f64>(), Ok(value));
+            }
+        }
+    }
 }

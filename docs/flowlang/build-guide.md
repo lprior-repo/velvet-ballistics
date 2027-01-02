@@ -94,8 +94,75 @@ REF  = pN                           the Nth assumption on the path from the root
      | aN.M                         the Mth conjunct of it, after simplification
 ```
 
+Simplification is the same in both programs. It pushes `not` down to the atoms, replaces a Boolean or an atom that the path decides, replaces an atom with no variables by `true` or `false`, drops neutral members, and splices a conjunction inside a conjunction into it, in order. `M` counts the members of that flat conjunction from 0. A `pN` always stands for the inequality of that assumption itself and is never simplified.
+
+Kernel limits: 16 MiB for a script or a certificate, 1,048,576 nodes, 65,536 members in a list, depth 128 for a formula and 4,096 for a tree, and one step counter over the whole check that refuses with `TooLarge`. Reserved words of SMT-LIB, `true` and `false` included, are not names.
+
 At a leaf the kernel simplifies each assertion it refers to under the Boolean assumptions of the path, and an atom that equals a path assumption or its negation counts as true or false. The result must be one inequality `e <= 0`, or `false`, which counts as `1 <= 0`. Weights are natural numbers. The weighted sum must be `c <= 0` with every variable cancelled and `c >= 1`. Anything else is refused.
 
 **Text goal.** `(subset L L)` or `(empty L)`, with `L = (any) | (none) | (lit S) | (pat S) | (len LO HI|inf) | (order OP S) | (and L L...) | (or L L...) | (not L) | (cat L L...)`. `S` is a string in double quotes, and every byte outside printable ASCII, and `"` and `\`, is written `\xHH` over its UTF-8.
 
 **Float goal.** `(within E LO HI)`, `(nonzero E)` or `(finite E)`, with `E = (iv LO HI) | (add E E) | (sub E E) | (mul E E) | (div E E) | (neg E) | (abs E) | (min E E) | (max E E) | (sqrt E) | (sum E COUNT)`. Endpoints are 16 hexadecimal digits of binary64. `sum` uses the bound in "Symbolic values".
+
+## Wave 2
+
+Wave 2 starts when wave 1 is merged. `typed.rs` is the shared interface. Phases 4 to 6 walk `ast::Program` for control flow and find typed expressions by `typed::Place`.
+
+```text
+data::check(p: &Program, s: &Structure, c: &Contract) -> Phase<TypedProgram>              phase 3
+authority::check(p, s, t: &TypedProgram, c) -> Phase<Authority>                           phase 4; Authority maps each operation state to its one grant
+proof::sym::{Sym, Store}                     symbols of a value, one fresh set per read rule 1 of "Symbolic values"
+proof::expr::eval(e: &Typed, st: &mut Store) -> Sym      symbolic evaluation; emits the goals of operators, built-ins and macros
+proof::flow::goals(p, s, t, a: &Authority, c) -> Phase<Vec<Goal>>     walks states in canonical order, merges, child summaries, liveness, substance
+proof::budget::bounds(...) -> Phase<Budget>               worst case of each limit, and its goals
+proof::discharge(goals: Vec<Goal>, how: Build | Recheck(&Evidence)) -> Phase<Vec<Proved>>
+Goal { condition: Code, at, span, field, rule, need, body: Script(Script, Answer) | Text(String) | Float(String) }
+artifact::{Artifact, write, read, verify}                 phase 6, written to a temporary file and renamed
+```
+
+Goal order, symbol names and script bytes depend on nothing but the canonical source and the contract.
+
+## Conformance corpus
+
+The corpus is written from the spec alone, before the checker works, so that it tests the checker and not the reverse. Authors do not read, run or compile any Rust code. Each area owns one directory, `crates/flowlang/tests/corpus/AREA/`, and edits nothing else.
+
+**Programs.** `NAME.vl` files, and a `cases.json` with one entry for each:
+
+```json
+{"file":"guard-removed.vl","contract":"base.json","expect":"E_DIV_ZERO","at":"calculate","line":12,"spec":"Operators","why":"the guard no longer excludes zero"}
+```
+
+`expect` is `admit` or the one code the spec assigns. `at` and `line` are left out for `admit`. `spec` is the heading that decides the case. Contracts follow the draft in `/home/lewis/src/Velvet-flow/contract/docs/flowlang/contract.md`, which may still change, so share as few contract files as possible between cases.
+
+1. Every refusing program is an accepted program with one small change, and the accepted one is in the corpus too. Nothing else may be wrong with it, or a checker could refuse it for another reason.
+2. Each program is complete, canonical and has the assertions that the density rule asks for, unless the case is about exactly that.
+3. Each rule, each row of a table and each stated limit in the area has a case. A limit has two: at the limit, and one past it.
+4. Copy no answer from an implementation. If the spec does not decide a case, leave it out and list it in the final report.
+
+**Values.** Where an area tests expressions, `values.json` holds entries such as `{"expr":"div_floor(in.a,in.b)","in":{"type":"{a:int,b:int}","json":{"a":-7,"b":2}},"type":"int","json":-4,"spec":"Operators"}`. `"refuse":"E_..."` replaces `json` where the checker must refuse. `cost` is added where the spec gives one.
+
+**Runs.** Where an area tests execution, `runs.json` holds the program, the contract, the input, the outcome of each request in order, and the expected states, requests and result.
+
+## Rulings
+
+Points that the spec leaves open, decided once for every lane. The evaluator, the budget and the corpus all follow them.
+
+1. **Items of a result.** In the cost of a macro or fold, "one unit per item of its result" counts the items of a `list` and the entries of a `dict`. Every other result adds 0, including `option`, records and tuples. An item is visited once its body has started, so `all`, `exists` and `exists_one` charge only up to the item where they stop.
+2. **No overhead.** A literal, a `let` and a `case` cost nothing beyond the parts that are evaluated.
+3. **Conditional.** `p?a:b` is an operator: `1 + W(p) + W(selected) + W(result)`, plus the cost of evaluating `p` and the selected side. The budget reserves the dearer side.
+4. **Short circuit.** `&&` and `||` cost `1 + W` of each operand that was evaluated `+ W(result)`.
+5. **Work of a state.** Work units count evaluated expressions only. A state, a route and a round add none of their own. `cleanup_work` is a separate limit and is never part of the comparison with `work_units`.
+
+**Sources for the corpus.** Authors may use the whole spec, the contract format in `contract.md`, and these rulings. The sections named in a task say where its cases come from, not what may be read. "Undecided" means that none of the three sources gives an answer. Such a point removes one case, never an area. Where only engine bytes or history bytes are open, set those limits generously in the contract and test the others.
+
+**More rulings.**
+
+6. **Codes of built-in duties.** In a "Must be proved" column, "fits" and "finite" are `E_OVERFLOW`, a zero divisor is `E_DIV_ZERO`, an index is `E_INDEX`, and everything else is `E_RANGE`. So `abs` of the smallest `int` is `E_OVERFLOW`.
+7. **Several findings.** Where one change breaks several rules of one phase, `expect` in `cases.json` is a list of codes in source order, as in the Introduction, where a weaker guard gives both `E_ASSERT` and `E_DIV_ZERO`.
+8. **Whole and part.** A state that reads `in` and also `in.a` lists both in `uses`. They are distinct paths.
+9. **Typed evaluation.** A run evaluates `typed::Typed`, through `eval::typed(e: &Typed, env: &Env) -> Result<Value, EvalError>`, which shares its operators, macros and cost with `eval::eval`. For `sum` it passes the static result type as `types[0]`, because an empty list does not say whether its total is `0` or `0.0`.
+10. **Pattern positions.** A single-character part is one position. `*`, `+` and `?` add none of their own. `{m}` is `m` copies, `{m,n}` is `n` copies and `{m,}` is `m+1` copies.
+11. **Assertion counts.** After the findings, `flow check` and `flow build` write one more line to standard output once phase 2 has passed: `{"counts":[{"graph":"main","states":3,"requires":1,"ensures":1,"expect":0,"assert":2}]}`, with graphs in canonical order. `states` is the `n` of the density rule, and `assert` includes `never`. Lines that make the same claim count once.
+12. **One automaton.** `pattern::Lang` is the only automaton in `flowlang`. The kernel has its own, and nothing else does.
+
+**No false text.** What you read on screen can pass through a secret filter that prints two asterisks, the word redacted and two asterisks in place of a value. That text is never in the spec. Never write it into a file.

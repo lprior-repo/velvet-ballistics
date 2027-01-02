@@ -6,7 +6,13 @@ const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
 
 #[must_use]
 pub fn encode64(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len().saturating_mul(4).saturating_add(3) / 3 * 4);
+    let capacity = bytes
+        .len()
+        .saturating_add(2)
+        .checked_div(3)
+        .unwrap_or(usize::MAX)
+        .saturating_mul(4);
+    let mut out = String::with_capacity(capacity);
     for chunk in bytes.chunks(3) {
         let a = chunk.first().copied().unwrap_or(0);
         let b = chunk.get(1).copied().unwrap_or(0);
@@ -32,14 +38,15 @@ pub fn encode64(bytes: &[u8]) -> String {
 
 pub fn decode64(text: &str) -> Option<Vec<u8>> {
     let bytes = text.as_bytes();
-    if bytes.len() % 4 != 0 {
+    if !bytes.len().is_multiple_of(4) {
         return None;
     }
-    let mut out = Vec::with_capacity(bytes.len().saturating_mul(3) / 4);
+    let mut out = Vec::with_capacity(bytes.len().checked_div(4)?.saturating_mul(3));
     for (index, chunk) in bytes.chunks(4).enumerate() {
         let last = index.checked_add(1) == Some(bytes.len().checked_div(4)?);
         let pad = chunk.iter().rev().take_while(|b| **b == b'=').count();
-        if pad > 2 || (!last && pad != 0) || chunk[..chunk.len().checked_sub(pad)?].contains(&b'=') {
+        let data_len = chunk.len().checked_sub(pad)?;
+        if pad > 2 || (!last && pad != 0) || chunk.get(..data_len)?.contains(&b'=') {
             return None;
         }
         let mut n: u32 = 0;
@@ -63,7 +70,12 @@ pub fn decode64(text: &str) -> Option<Vec<u8>> {
             return None;
         }
     }
-    Some(out)
+    // Checking the complete spelling also validates every unused pad bit.
+    if encode64(&out) == text {
+        Some(out)
+    } else {
+        None
+    }
 }
 
 #[must_use]
@@ -71,7 +83,12 @@ pub fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len().saturating_mul(2));
     for byte in bytes {
         for nibble in [byte >> 4, byte & 15] {
-            out.push(char::from(b"0123456789abcdef".get(usize::from(nibble)).copied().unwrap_or(b'0')));
+            out.push(char::from(
+                b"0123456789abcdef"
+                    .get(usize::from(nibble))
+                    .copied()
+                    .unwrap_or(b'0'),
+            ));
         }
     }
     out
@@ -79,7 +96,7 @@ pub fn hex(bytes: &[u8]) -> String {
 
 pub fn unhex(text: &str) -> Option<Vec<u8>> {
     let bytes = text.as_bytes();
-    if bytes.len() % 2 != 0 {
+    if !bytes.len().is_multiple_of(2) {
         return None;
     }
     bytes
@@ -87,7 +104,7 @@ pub fn unhex(text: &str) -> Option<Vec<u8>> {
         .map(|pair| {
             let high = digit(*pair.first()?)?;
             let low = digit(*pair.get(1)?)?;
-            u8::try_from(high.checked_mul(16)?.checked_add(low)?).ok()
+            high.checked_mul(16)?.checked_add(low)
         })
         .collect()
 }
@@ -124,8 +141,14 @@ pub fn uri_decode(text: &str) -> EvalResult<String> {
     while at < bytes.len() {
         let byte = bytes.get(at).copied().ok_or_else(EvalError::range)?;
         if byte == b'%' {
-            let pair = bytes.get(at.checked_add(1).ok_or_else(EvalError::range)?..at.checked_add(3).ok_or_else(EvalError::range)?).ok_or_else(EvalError::range)?;
-            let decoded = unhex(std::str::from_utf8(pair).map_err(|_| EvalError::range())?).ok_or_else(EvalError::range)?;
+            let pair = bytes
+                .get(
+                    at.checked_add(1).ok_or_else(EvalError::range)?
+                        ..at.checked_add(3).ok_or_else(EvalError::range)?,
+                )
+                .ok_or_else(EvalError::range)?;
+            let decoded = unhex(std::str::from_utf8(pair).map_err(|_| EvalError::range())?)
+                .ok_or_else(EvalError::range)?;
             out.extend_from_slice(&decoded);
             at = at.checked_add(3).ok_or_else(EvalError::range)?;
         } else {
@@ -138,4 +161,32 @@ pub fn uri_decode(text: &str) -> EvalResult<String> {
 
 pub fn invalid_encoding() -> EvalError {
     EvalError::new("E_ENCODING", "invalid canonical encoding")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode64, encode64};
+
+    #[test]
+    fn rfc4648_vectors_are_canonical() {
+        for (plain, encoded) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(encode64(plain.as_bytes()), encoded);
+            assert_eq!(decode64(encoded), Some(plain.as_bytes().to_vec()));
+        }
+    }
+
+    #[test]
+    fn nonzero_pad_bits_and_bad_padding_are_rejected() {
+        for encoded in ["Zh==", "Zm==", "Zm9=", "Zg=", "Zg===", "=Zg==", "Zg==AAAA"] {
+            assert_eq!(decode64(encoded), None, "{encoded}");
+        }
+    }
 }

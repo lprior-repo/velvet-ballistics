@@ -572,6 +572,7 @@ dependencies = [
  "flow-kernel",
  "md-5",
  "proptest",
+ "serde",
  "serde_json",
  "sha1",
  "sha2",

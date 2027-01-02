@@ -40,3 +40,5 @@ pub mod sim;
 pub mod structure;
 /// Phase 0 and 1: framing, limits, comments, lexer, loose parser.
 pub mod syntax;
+/// Typed program, shared by phases 3 to 6.
+pub mod typed;
