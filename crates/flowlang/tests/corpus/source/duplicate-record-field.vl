@@ -1,0 +1,12 @@
+wf v=1 edition=1.6 name=structure runtime=dag to=2s max_bytes=4096 root=main
+trigger kind=manual
+#input:unit
+#output:unit
+#pair:{alpha:unit,alpha:unit,beta:unit}
+const first_unit=unit
+const second_unit=unit
+graph main input=#input result=#output start=prepare
+node prepare kind=pass uses=[] sets=[alpha_value:(unit),beta_value:(unit),metadata:(#pair)]
+  pass set=[alpha_value=first_unit,beta_value=second_unit,metadata={alpha=first_unit,beta=second_unit}] next=finish
+node finish kind=succeed uses=[alpha_value,beta_value,metadata] sets=[]
+  succeed out=unit

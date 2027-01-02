@@ -1,0 +1,13 @@
+wf v=1 edition=1.6 name=base runtime=dag to=2s max_bytes=4096 root=main
+trigger kind=manual
+#input:int&>=0&<=100
+#output:int&>=0&<=100
+graph main input=#input result=#output start=check
+  requires cond=(in>=0)
+  ensures cond=(out<=100)
+node check kind=pass uses=[in] sets=[]
+  never cond=(in<0)
+  pass set=[] next=finish
+node finish kind=succeed uses=[in] sets=[]
+  assert cond=(in>=0)
+  succeed out=in

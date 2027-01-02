@@ -1,0 +1,9 @@
+wf v=1 edition=1.6 name=aa runtime=dag to=2s max_bytes=4096 root=aa
+trigger kind=manual
+#value:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+graph aa input=#value result=#value start=bb
+  requires cond=(bytes_len(in)>=1)
+  ensures cond=(bytes_len(out)>=1)
+node bb kind=succeed uses=[in] sets=[]
+  never cond=(bytes_len(in)<1)
+  succeed out=in

@@ -1,0 +1,686 @@
+[
+  {
+    "file": "base.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "The shared complete canonical base has the minimum assertions for two states."
+  },
+  {
+    "file": "unit-base.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "Unrestricted input and result exempt this one-state graph from assertion density."
+  },
+  {
+    "file": "utf8-invalid.vl",
+    "contract": "unit-base.json",
+    "expect": "E_UTF8",
+    "spec": "Source code representation",
+    "why": "One invalid UTF-8 byte replaces the final ASCII byte of the program name."
+  },
+  {
+    "file": "line-256.vl",
+    "contract": "line-base.json",
+    "expect": "admit",
+    "spec": "Source limits",
+    "why": "The shared input/result type literal makes line 3 exactly 256 bytes including LF; only one character changes between the pair."
+  },
+  {
+    "file": "line-257.vl",
+    "contract": "line-base.json",
+    "expect": "E_SIZE",
+    "line": 3,
+    "spec": "Source limits",
+    "why": "The shared input/result type literal makes line 3 exactly 257 bytes including LF; only one character changes between the pair."
+  },
+  {
+    "file": "source-1048576.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Source limits",
+    "why": "Canonical comments of at most 100 bytes make the complete file exactly 1048576 bytes; only the final comment length changes between the pair."
+  },
+  {
+    "file": "source-1048577.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SIZE",
+    "line": 3,
+    "spec": "Source limits",
+    "why": "Canonical comments of at most 100 bytes make the complete file exactly 1048577 bytes; only the final comment length changes between the pair."
+  },
+  {
+    "file": "host-source-at.vl",
+    "contract": "host-source-at.json",
+    "expect": "admit",
+    "spec": "Source limits",
+    "why": "The host source_bytes ceiling is 234; the source has the unit-base size and only its program name changes."
+  },
+  {
+    "file": "host-source-over.vl",
+    "contract": "host-source-over.json",
+    "expect": "E_SIZE",
+    "spec": "Source limits",
+    "why": "The host source_bytes ceiling is 233; the source has the unit-base size and only its program name changes."
+  },
+  {
+    "file": "utf8-bom.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Source code representation",
+    "why": "A UTF-8 BOM precedes the required first-line header; only the three BOM bytes change from unit-base.vl."
+  },
+  {
+    "file": "newline-missing.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Source code representation",
+    "why": "The final LF is removed from the otherwise accepted unit-base.vl."
+  },
+  {
+    "file": "newline-cr.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "LF on line 2 becomes CRLF; CR is a forbidden control character."
+  },
+  {
+    "file": "control-tab.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Source code representation",
+    "why": "The two-space clause indentation becomes a forbidden tab."
+  },
+  {
+    "file": "blank-line.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Source code representation",
+    "why": "One blank line is inserted after the trigger."
+  },
+  {
+    "file": "trailing-space.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "One trailing space is added to the trigger line."
+  },
+  {
+    "file": "indent-clause.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Source code representation",
+    "why": "The clause has four leading spaces instead of exactly two."
+  },
+  {
+    "file": "indent-top.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 5,
+    "spec": "Source code representation",
+    "why": "The top-level graph line starts with one space."
+  },
+  {
+    "file": "field-double-space.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "Two spaces separate trigger fields instead of one."
+  },
+  {
+    "file": "comment-indented.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 3,
+    "spec": "Source code representation",
+    "why": "The added comment starts with two spaces, so it is not a whole-line comment."
+  },
+  {
+    "file": "comment-trailing.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "A comment follows other text on the trigger line."
+  },
+  {
+    "file": "comment-block.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 3,
+    "spec": "Source code representation",
+    "why": "A block-comment line replaces the accepted trigger-to-type boundary."
+  },
+  {
+    "file": "literal-00.vl",
+    "contract": "literal-00.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form null in a complete canonical program."
+  },
+  {
+    "file": "literal-01.vl",
+    "contract": "literal-01.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form unit in a complete canonical program."
+  },
+  {
+    "file": "literal-02.vl",
+    "contract": "literal-02.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form false in a complete canonical program."
+  },
+  {
+    "file": "literal-03.vl",
+    "contract": "literal-03.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form true in a complete canonical program."
+  },
+  {
+    "file": "literal-04.vl",
+    "contract": "literal-04.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form 0 in a complete canonical program."
+  },
+  {
+    "file": "literal-05.vl",
+    "contract": "literal-05.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form 42 in a complete canonical program."
+  },
+  {
+    "file": "literal-06.vl",
+    "contract": "literal-06.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form -42 in a complete canonical program."
+  },
+  {
+    "file": "literal-07.vl",
+    "contract": "literal-07.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form 0.0 in a complete canonical program."
+  },
+  {
+    "file": "literal-08.vl",
+    "contract": "literal-08.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form -12.34 in a complete canonical program."
+  },
+  {
+    "file": "literal-09.vl",
+    "contract": "literal-09.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"\" in a complete canonical program."
+  },
+  {
+    "file": "literal-10.vl",
+    "contract": "literal-10.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"plain\" in a complete canonical program."
+  },
+  {
+    "file": "literal-11.vl",
+    "contract": "literal-11.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"quote:\\\" slash:\\\\ line:\\n return:\\r tab:\\t\" in a complete canonical program."
+  },
+  {
+    "file": "literal-12.vl",
+    "contract": "literal-12.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"Unicode: λ 😀\" in a complete canonical program."
+  },
+  {
+    "file": "token-numeric-64-base.vl",
+    "contract": "token-numeric-64-base.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "The accepted decimal has exactly 64 bytes including its point."
+  },
+  {
+    "file": "token-numeric-65.vl",
+    "contract": "token-numeric-65.json",
+    "expect": "E_SIZE",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The otherwise identical decimal has 65 bytes, one past the numeric token limit."
+  },
+  {
+    "file": "token-unsigned-leading-zero.vl",
+    "contract": "literal-05.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted result token 42 gains a leading zero, which unsigned forbids."
+  },
+  {
+    "file": "token-signed-plus.vl",
+    "contract": "literal-05.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted result token 42 gains a plus sign, which no literal production allows."
+  },
+  {
+    "file": "token-numeric-underscore.vl",
+    "contract": "literal-05.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted result token 42 gains an underscore, which numeric tokens forbid."
+  },
+  {
+    "file": "token-decimal-no-fraction.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted decimal 0.0 loses its required digit after the point."
+  },
+  {
+    "file": "token-decimal-no-integer.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted decimal 0.0 loses its required unsigned integer part."
+  },
+  {
+    "file": "token-decimal-leading-zero.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted decimal 0.0 gains a leading zero in its unsigned part."
+  },
+  {
+    "file": "token-decimal-exponent.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "Exponent notation replaces the accepted zero decimal token; the grammar has no exponent form."
+  },
+  {
+    "file": "token-text-unknown-escape.vl",
+    "contract": "literal-10.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted text result gains the unsupported escape \\q."
+  },
+  {
+    "file": "token-text-unterminated.vl",
+    "contract": "literal-10.json",
+    "expect": "E_SYNTAX",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The accepted text result loses its closing quote."
+  },
+  {
+    "file": "token-signed-negative-zero-base.vl",
+    "contract": "token-signed-negative-zero-base.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted zero literal type for the signed-token negative-zero pair."
+  },
+  {
+    "file": "token-signed-negative-zero.vl",
+    "contract": "token-signed-negative-zero-base.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted local slot type 0 becomes -0 in its annotation, which the signed production forbids."
+  },
+  {
+    "file": "name-uppercase.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name becomes Unit_base, outside the name token rules."
+  },
+  {
+    "file": "name-leading-digit.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name becomes 1unit_base, outside the name token rules."
+  },
+  {
+    "file": "name-double-underscore.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name becomes unit_base__, outside the name token rules."
+  },
+  {
+    "file": "name-64.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "The program name is exactly the 64-byte name limit."
+  },
+  {
+    "file": "name-65.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SIZE",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name is 65 bytes, one past the name limit."
+  },
+  {
+    "file": "reserved-program-true.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word true replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-false.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word false replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-null.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word null replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-unit.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word unit replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-none.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word none replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-type-output-base.vl",
+    "contract": "reserved-type-output-base.json",
+    "expect": "admit",
+    "spec": "Reserved names",
+    "why": "Accepted nonreserved result type for the reserved-type pair."
+  },
+  {
+    "file": "reserved-type-problem.vl",
+    "contract": "reserved-type-problem.json",
+    "expect": "E_SYNTAX",
+    "line": 4,
+    "spec": "Reserved names",
+    "why": "The result type uses reserved #problem."
+  },
+  {
+    "file": "comment-100.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Comments",
+    "why": "A canonical comment is exactly 100 bytes excluding LF."
+  },
+  {
+    "file": "comment-101.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The otherwise identical comment is 101 bytes, beyond the canonical 100-byte limit."
+  },
+  {
+    "file": "comment-lowercase.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Canonical form",
+    "why": "The added comment violates canonical comment spelling: lowercase."
+  },
+  {
+    "file": "comment-unterminated.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Canonical form",
+    "why": "The added comment violates canonical comment spelling: unterminated."
+  },
+  {
+    "file": "comment-no-space.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Canonical form",
+    "why": "The added comment violates canonical comment spelling: no-space."
+  },
+  {
+    "file": "debt-todo.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word TODO."
+  },
+  {
+    "file": "debt-fixme.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word FIXME."
+  },
+  {
+    "file": "debt-hack.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word HACK."
+  },
+  {
+    "file": "debt-xxx.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word XXX."
+  },
+  {
+    "file": "comment-lowercase-todo.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Comments",
+    "why": "The comment contains Todo, not the specified uppercase word TODO."
+  },
+  {
+    "file": "structure-base.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Ordering and omission",
+    "why": "Accepted canonical source with sorted type, constant, field, uses, sets and assignment entries."
+  },
+  {
+    "file": "ordering-uses.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 11,
+    "spec": "Ordering and omission",
+    "why": "The accepted finish uses list exchanges alpha_value and beta_value; sorted entries are mandatory."
+  },
+  {
+    "file": "ordering-sets.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare sets list exchanges alpha_value and beta_value."
+  },
+  {
+    "file": "ordering-set-bindings.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 10,
+    "spec": "Ordering and omission",
+    "why": "The accepted pass assignments exchange the first two sorted binding names."
+  },
+  {
+    "file": "ordering-record-fields.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 5,
+    "spec": "Ordering and omission",
+    "why": "The accepted pair record exchanges its two sorted fields."
+  },
+  {
+    "file": "ordering-type-declarations.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 4,
+    "spec": "Ordering and omission",
+    "why": "The accepted input and output type declarations are exchanged."
+  },
+  {
+    "file": "ordering-constants.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Ordering and omission",
+    "why": "The accepted first and second constant declarations are exchanged."
+  },
+  {
+    "file": "duplicate-uses.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 11,
+    "spec": "Ordering and omission",
+    "why": "The accepted finish uses list gains a second alpha_value entry."
+  },
+  {
+    "file": "duplicate-sets.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare sets list gains a second alpha_value entry."
+  },
+  {
+    "file": "duplicate-set-bindings.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 10,
+    "spec": "Ordering and omission",
+    "why": "The accepted pass assignment list gains a second alpha_value binding."
+  },
+  {
+    "file": "duplicate-record-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 5,
+    "spec": "Ordering and omission",
+    "why": "The accepted pair record gains a second alpha field."
+  },
+  {
+    "file": "duplicate-type.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 5,
+    "spec": "Ordering and omission",
+    "why": "The accepted source gains a second output type declaration."
+  },
+  {
+    "file": "duplicate-constant.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DUPLICATE",
+    "line": 7,
+    "spec": "Ordering and omission",
+    "why": "The accepted source gains a second first_unit constant declaration."
+  },
+  {
+    "file": "missing-sets-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare node omits the mandatory sets field."
+  },
+  {
+    "file": "unknown-state-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 9,
+    "spec": "Ordering and omission",
+    "why": "The accepted prepare node renames its mandatory sets field to unknown set."
+  },
+  {
+    "file": "missing-header-field.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Ordering and omission",
+    "why": "The accepted header omits the mandatory root field."
+  },
+  {
+    "file": "short-program-name.vl",
+    "contract": "unit-base.json",
+    "expect": "E_NAME",
+    "line": 1,
+    "spec": "Names and units",
+    "why": "The accepted program name becomes the one-character declared name x."
+  },
+  {
+    "file": "units-base.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Names and units",
+    "why": "Accepted numeric slots and constants whose names carry count units and whose values retain them."
+  },
+  {
+    "file": "unit-mismatch.vl",
+    "contract": "unit-base.json",
+    "expect": "E_UNIT",
+    "line": 10,
+    "spec": "Names and units",
+    "why": "The accepted cents assignment instead reads the seconds constant, mixing two units."
+  },
+  {
+    "file": "name-missing-unit.vl",
+    "contract": "unit-base.json",
+    "expect": "E_UNIT",
+    "line": 9,
+    "spec": "Names and units",
+    "why": "The accepted numeric slot total_cents is renamed total everywhere, removing its required unit."
+  }
+]
