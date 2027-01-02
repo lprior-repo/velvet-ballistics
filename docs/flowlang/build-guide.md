@@ -94,6 +94,10 @@ REF  = pN                           the Nth assumption on the path from the root
      | aN.M                         the Mth conjunct of it, after simplification
 ```
 
+Simplification is the same in both programs. It pushes `not` down to the atoms, replaces a Boolean or an atom that the path decides, replaces an atom with no variables by `true` or `false`, drops neutral members, and splices a conjunction inside a conjunction into it, in order. `M` counts the members of that flat conjunction from 0. A `pN` always stands for the inequality of that assumption itself and is never simplified.
+
+Kernel limits: 16 MiB for a script or a certificate, 1,048,576 nodes, 65,536 members in a list, depth 128 for a formula and 4,096 for a tree, and one step counter over the whole check that refuses with `TooLarge`. Reserved words of SMT-LIB, `true` and `false` included, are not names.
+
 At a leaf the kernel simplifies each assertion it refers to under the Boolean assumptions of the path, and an atom that equals a path assumption or its negation counts as true or false. The result must be one inequality `e <= 0`, or `false`, which counts as `1 <= 0`. Weights are natural numbers. The weighted sum must be `c <= 0` with every variable cancelled and `c >= 1`. Anything else is refused.
 
 **Text goal.** `(subset L L)` or `(empty L)`, with `L = (any) | (none) | (lit S) | (pat S) | (len LO HI|inf) | (order OP S) | (and L L...) | (or L L...) | (not L) | (cat L L...)`. `S` is a string in double quotes, and every byte outside printable ASCII, and `"` and `\`, is written `\xHH` over its UTF-8.
