@@ -76,5 +76,35 @@
     "out": "record-literal-spacing.out.vl",
     "spec": "Ordering and omission",
     "why": "Record fields sort by ASCII bytes and loose spaces around expression tokens disappear."
+  },
+  {
+    "in": "redundant-parentheses.in.vl",
+    "out": "redundant-parentheses.out.vl",
+    "spec": "Canonical form",
+    "why": "Parentheses around a whole expression or one operand do not change its parse and are removed."
+  },
+  {
+    "in": "precedence-parentheses-kept.in.vl",
+    "out": "precedence-parentheses-kept.out.vl",
+    "spec": "Canonical form",
+    "why": "Only the redundant outer parentheses disappear; the sum parentheses remain because multiplication binds more strongly."
+  },
+  {
+    "in": "left-associative-parentheses.in.vl",
+    "out": "left-associative-parentheses.out.vl",
+    "spec": "Canonical form",
+    "why": "Parentheses around the left operand of a left-associative subtraction are redundant."
+  },
+  {
+    "in": "right-associativity-parentheses-kept.in.vl",
+    "out": "right-associativity-parentheses-kept.out.vl",
+    "spec": "Canonical form",
+    "why": "The outer parentheses are redundant, but the inner parentheses remain because subtraction associates to the left."
+  },
+  {
+    "in": "conditional-parentheses.in.vl",
+    "out": "conditional-parentheses.out.vl",
+    "spec": "Canonical form",
+    "why": "Redundant branch and outer parentheses disappear, while parentheses around a conditional used as the next condition remain."
   }
 ]
