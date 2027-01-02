@@ -142,3 +142,27 @@ The corpus is written from the spec alone, before the checker works, so that it 
 **Values.** Where an area tests expressions, `values.json` holds entries such as `{"expr":"div_floor(in.a,in.b)","in":{"type":"{a:int,b:int}","json":{"a":-7,"b":2}},"type":"int","json":-4,"spec":"Operators"}`. `"refuse":"E_..."` replaces `json` where the checker must refuse. `cost` is added where the spec gives one.
 
 **Runs.** Where an area tests execution, `runs.json` holds the program, the contract, the input, the outcome of each request in order, and the expected states, requests and result.
+
+## Rulings
+
+Points that the spec leaves open, decided once for every lane. The evaluator, the budget and the corpus all follow them.
+
+1. **Items of a result.** In the cost of a macro or fold, "one unit per item of its result" counts the items of a `list` and the entries of a `dict`. Every other result adds 0, including `option`, records and tuples. An item is visited once its body has started, so `all`, `exists` and `exists_one` charge only up to the item where they stop.
+2. **No overhead.** A literal, a `let` and a `case` cost nothing beyond the parts that are evaluated.
+3. **Conditional.** `p?a:b` is an operator: `1 + W(p) + W(selected) + W(result)`, plus the cost of evaluating `p` and the selected side. The budget reserves the dearer side.
+4. **Short circuit.** `&&` and `||` cost `1 + W` of each operand that was evaluated `+ W(result)`.
+5. **Work of a state.** Work units count evaluated expressions only. A state, a route and a round add none of their own. `cleanup_work` is a separate limit and is never part of the comparison with `work_units`.
+
+**Sources for the corpus.** Authors may use the whole spec, the contract format in `contract.md`, and these rulings. The sections named in a task say where its cases come from, not what may be read. "Undecided" means that none of the three sources gives an answer. Such a point removes one case, never an area. Where only engine bytes or history bytes are open, set those limits generously in the contract and test the others.
+
+**More rulings.**
+
+6. **Codes of built-in duties.** In a "Must be proved" column, "fits" and "finite" are `E_OVERFLOW`, a zero divisor is `E_DIV_ZERO`, an index is `E_INDEX`, and everything else is `E_RANGE`. So `abs` of the smallest `int` is `E_OVERFLOW`.
+7. **Several findings.** Where one change breaks several rules of one phase, `expect` in `cases.json` is a list of codes in source order, as in the Introduction, where a weaker guard gives both `E_ASSERT` and `E_DIV_ZERO`.
+8. **Whole and part.** A state that reads `in` and also `in.a` lists both in `uses`. They are distinct paths.
+9. **Typed evaluation.** A run evaluates `typed::Typed`, through `eval::typed(e: &Typed, env: &Env) -> Result<Value, EvalError>`, which shares its operators, macros and cost with `eval::eval`. For `sum` it passes the static result type as `types[0]`, because an empty list does not say whether its total is `0` or `0.0`.
+10. **Pattern positions.** A single-character part is one position. `*`, `+` and `?` add none of their own. `{m}` is `m` copies, `{m,n}` is `n` copies and `{m,}` is `m+1` copies.
+11. **Assertion counts.** After the findings, `flow check` and `flow build` write one more line to standard output once phase 2 has passed: `{"counts":[{"graph":"main","states":3,"requires":1,"ensures":1,"expect":0,"assert":2}]}`, with graphs in canonical order. `states` is the `n` of the density rule, and `assert` includes `never`. Lines that make the same claim count once.
+12. **One automaton.** `pattern::Lang` is the only automaton in `flowlang`. The kernel has its own, and nothing else does.
+
+**No false text.** What you read on screen can pass through a secret filter that prints two asterisks, the word redacted and two asterisks in place of a value. That text is never in the spec. Never write it into a file.
