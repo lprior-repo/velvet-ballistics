@@ -5,5 +5,71 @@
     "expect": "admit",
     "spec": "Assertions",
     "why": "The shared complete canonical base has the minimum assertions for two states."
+  },
+  {
+    "file": "unit-base.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "Unrestricted input and result exempt this one-state graph from assertion density."
+  },
+  {
+    "file": "utf8-invalid.vl",
+    "contract": "unit-base.json",
+    "expect": "E_UTF8",
+    "spec": "Source code representation",
+    "why": "One invalid UTF-8 byte replaces the final ASCII byte of the program name."
+  },
+  {
+    "file": "debt-todo.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The only source change is a canonical comment containing TODO."
+  },
+  {
+    "file": "line-256.vl",
+    "contract": "line-base.json",
+    "expect": "admit",
+    "spec": "Source limits",
+    "why": "The shared input/result type literal makes line 3 exactly 256 bytes including LF; only one character changes between the pair."
+  },
+  {
+    "file": "line-257.vl",
+    "contract": "line-base.json",
+    "expect": "E_SIZE",
+    "line": 3,
+    "spec": "Source limits",
+    "why": "The shared input/result type literal makes line 3 exactly 257 bytes including LF; only one character changes between the pair."
+  },
+  {
+    "file": "source-1048576.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Source limits",
+    "why": "Canonical comments of at most 100 bytes make the complete file exactly 1048576 bytes; only the final comment length changes between the pair."
+  },
+  {
+    "file": "source-1048577.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SIZE",
+    "line": 3,
+    "spec": "Source limits",
+    "why": "Canonical comments of at most 100 bytes make the complete file exactly 1048577 bytes; only the final comment length changes between the pair."
+  },
+  {
+    "file": "host-source-at.vl",
+    "contract": "host-source-at.json",
+    "expect": "admit",
+    "spec": "Source limits",
+    "why": "The host source_bytes ceiling is 234; the source has the unit-base size and only its program name changes."
+  },
+  {
+    "file": "host-source-over.vl",
+    "contract": "host-source-over.json",
+    "expect": "E_SIZE",
+    "spec": "Source limits",
+    "why": "The host source_bytes ceiling is 233; the source has the unit-base size and only its program name changes."
   }
 ]
