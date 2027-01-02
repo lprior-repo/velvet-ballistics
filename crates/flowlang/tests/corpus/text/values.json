@@ -1,0 +1,1321 @@
+[
+  {
+    "expr": "concat(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a",
+        "b": "b"
+      }
+    },
+    "type": "string",
+    "json": "ab",
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "concat(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:string,c:string}",
+      "json": {
+        "a": "a",
+        "b": "b",
+        "c": "ç"
+      }
+    },
+    "type": "string",
+    "json": "abç",
+    "spec": "Text",
+    "cost": 32
+  },
+  {
+    "expr": "concat(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "concat(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a"
+      }
+    },
+    "type": "string",
+    "refuse": "E_TYPE",
+    "spec": "Text"
+  },
+  {
+    "expr": "concat()",
+    "in": {
+      "type": "{}",
+      "json": {}
+    },
+    "type": "string",
+    "refuse": "E_TYPE",
+    "spec": "Text"
+  },
+  {
+    "expr": "join(in.a,in.b)",
+    "in": {
+      "type": "{a:[...string],b:string}",
+      "json": {
+        "a": [],
+        "b": ","
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "join(in.a,in.b)",
+    "in": {
+      "type": "{a:[...string],b:string}",
+      "json": {
+        "a": [
+          "a",
+          "b"
+        ],
+        "b": ","
+      }
+    },
+    "type": "string",
+    "json": "a,b",
+    "spec": "Text",
+    "cost": 34
+  },
+  {
+    "expr": "join(in.a,in.b)",
+    "in": {
+      "type": "{a:[...string],b:string}",
+      "json": {
+        "a": [
+          "",
+          ""
+        ],
+        "b": "ç"
+      }
+    },
+    "type": "string",
+    "json": "ç",
+    "spec": "Text",
+    "cost": 32
+  },
+  {
+    "expr": "join(in.a,in.b)",
+    "in": {
+      "type": "{a:[...string],b:string}",
+      "json": {
+        "a": [
+          "a"
+        ],
+        "b": ""
+      }
+    },
+    "type": "string",
+    "json": "a",
+    "spec": "Text",
+    "cost": 25
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "int",
+    "json": 0,
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "abc"
+      }
+    },
+    "type": "int",
+    "json": 3,
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "á"
+      }
+    },
+    "type": "int",
+    "json": 2,
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "é"
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "é"
+      }
+    },
+    "type": "int",
+    "json": 2,
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "😀"
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐐀"
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "text_len(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a😀b"
+      }
+    },
+    "type": "int",
+    "json": 3,
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "substring(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:int,c:int}",
+      "json": {
+        "a": "a😀éb",
+        "b": 1,
+        "c": 3
+      }
+    },
+    "type": "string",
+    "json": "😀e",
+    "spec": "Text",
+    "cost": 46
+  },
+  {
+    "expr": "substring(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:int,c:int}",
+      "json": {
+        "a": "a😀éb",
+        "b": 2,
+        "c": 4
+      }
+    },
+    "type": "string",
+    "json": "é",
+    "spec": "Text",
+    "cost": 44
+  },
+  {
+    "expr": "substring(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:int,c:int}",
+      "json": {
+        "a": "abc",
+        "b": -2,
+        "c": 99
+      }
+    },
+    "type": "string",
+    "json": "abc",
+    "spec": "Text",
+    "cost": 38
+  },
+  {
+    "expr": "substring(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:int,c:int}",
+      "json": {
+        "a": "abc",
+        "b": 2,
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 35
+  },
+  {
+    "expr": "substring(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:int,c:int}",
+      "json": {
+        "a": "",
+        "b": 0,
+        "c": 1
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 32
+  },
+  {
+    "expr": "substring(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:int,c:int}",
+      "json": {
+        "a": "áb",
+        "b": 1,
+        "c": 2
+      }
+    },
+    "type": "string",
+    "json": "́",
+    "spec": "Text",
+    "cost": 38
+  },
+  {
+    "expr": "substring(in.a,in.b,in.c)",
+    "in": {
+      "type": "{a:string,b:int,c:int}",
+      "json": {
+        "a": "abc",
+        "b": 99,
+        "c": 100
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 35
+  },
+  {
+    "expr": "trim(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 12
+  },
+  {
+    "expr": "trim(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " \t\r\n"
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "trim(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " \ta\r\nb "
+      }
+    },
+    "type": "string",
+    "json": "a\r\nb",
+    "spec": "Text",
+    "cost": 23
+  },
+  {
+    "expr": "trim(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " a "
+      }
+    },
+    "type": "string",
+    "json": " a ",
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "trim(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a b"
+      }
+    },
+    "type": "string",
+    "json": "a b",
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "squeeze(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 12
+  },
+  {
+    "expr": "squeeze(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " \t\r\n"
+      }
+    },
+    "type": "string",
+    "json": " ",
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "squeeze(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " a\t\nb "
+      }
+    },
+    "type": "string",
+    "json": " a b ",
+    "spec": "Text",
+    "cost": 23
+  },
+  {
+    "expr": "squeeze(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": " a "
+      }
+    },
+    "type": "string",
+    "json": " a ",
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "squeeze(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a b"
+      }
+    },
+    "type": "string",
+    "json": "a b",
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "squeeze(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a  b"
+      }
+    },
+    "type": "string",
+    "json": "a b",
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "pad_left(in.a,in.b,\"x\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "",
+        "b": 0
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_left(in.a,in.b,\"😀\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "",
+        "b": 3
+      }
+    },
+    "type": "string",
+    "json": "😀😀😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_left(in.a,in.b,\"x\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ab",
+        "b": 1
+      }
+    },
+    "type": "string",
+    "json": "ab",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_left(in.a,in.b,\"ç\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "a",
+        "b": 4
+      }
+    },
+    "type": "string",
+    "json": "ççça",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_left(in.a,in.b,\"x\")",
+    "in": {
+      "type": "{a:string,b:int}",
+      "json": {
+        "a": "a",
+        "b": -1
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_right(in.a,in.b,\"x\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "",
+        "b": 0
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_right(in.a,in.b,\"😀\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "",
+        "b": 3
+      }
+    },
+    "type": "string",
+    "json": "😀😀😀",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_right(in.a,in.b,\"x\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "ab",
+        "b": 1
+      }
+    },
+    "type": "string",
+    "json": "ab",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_right(in.a,in.b,\"ç\")",
+    "in": {
+      "type": "{a:string,b:int&>=0}",
+      "json": {
+        "a": "a",
+        "b": 4
+      }
+    },
+    "type": "string",
+    "json": "aççç",
+    "spec": "Text"
+  },
+  {
+    "expr": "pad_right(in.a,in.b,\"x\")",
+    "in": {
+      "type": "{a:string,b:int}",
+      "json": {
+        "a": "a",
+        "b": -1
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Text"
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 14
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 15
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 25
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "d"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "aaaa",
+        "b": "aa"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 14
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 15
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 25
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "d"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "aaaa",
+        "b": "aa"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 15
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 21
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 59
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 67
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "d"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "aaaa",
+        "b": "aa"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 35
+  },
+  {
+    "expr": "before(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abcabc",
+        "b": "bc"
+      }
+    },
+    "type": "string",
+    "json": "a",
+    "spec": "Text",
+    "cost": 48
+  },
+  {
+    "expr": "before(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 25
+  },
+  {
+    "expr": "before(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "z"
+      }
+    },
+    "type": "string",
+    "json": "abc",
+    "spec": "Text",
+    "cost": 33
+  },
+  {
+    "expr": "before(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "before(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b😀",
+        "b": "😀"
+      }
+    },
+    "type": "string",
+    "json": "a",
+    "spec": "Text",
+    "cost": 88
+  },
+  {
+    "expr": "after(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abcabc",
+        "b": "bc"
+      }
+    },
+    "type": "string",
+    "json": "abc",
+    "spec": "Text",
+    "cost": 50
+  },
+  {
+    "expr": "after(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "string",
+    "json": "abc",
+    "spec": "Text",
+    "cost": 28
+  },
+  {
+    "expr": "after(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "z"
+      }
+    },
+    "type": "string",
+    "json": "abc",
+    "spec": "Text",
+    "cost": 33
+  },
+  {
+    "expr": "after(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "after(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b😀",
+        "b": "😀"
+      }
+    },
+    "type": "string",
+    "json": "b😀",
+    "spec": "Text",
+    "cost": 92
+  },
+  {
+    "expr": "replace(in.a,in.b,in.c,in.d)",
+    "in": {
+      "type": "{a:string,b:string&len>=1,c:string,d:int&>=0}",
+      "json": {
+        "a": "aaaa",
+        "b": "aa",
+        "c": "b",
+        "d": 1
+      }
+    },
+    "type": "string",
+    "json": "baa",
+    "spec": "Text",
+    "cost": 59
+  },
+  {
+    "expr": "replace(in.a,in.b,in.c,in.d)",
+    "in": {
+      "type": "{a:string,b:string&len>=1,c:string,d:int&>=0}",
+      "json": {
+        "a": "aaaa",
+        "b": "aa",
+        "c": "b",
+        "d": 2
+      }
+    },
+    "type": "string",
+    "json": "bb",
+    "spec": "Text",
+    "cost": 58
+  },
+  {
+    "expr": "replace(in.a,in.b,in.c,in.d)",
+    "in": {
+      "type": "{a:string,b:string&len>=1,c:string,d:int&>=0}",
+      "json": {
+        "a": "abc",
+        "b": "z",
+        "c": "x",
+        "d": 2
+      }
+    },
+    "type": "string",
+    "json": "abc",
+    "spec": "Text",
+    "cost": 50
+  },
+  {
+    "expr": "replace(in.a,in.b,in.c,in.d)",
+    "in": {
+      "type": "{a:string,b:string&len>=1,c:string,d:int&>=0}",
+      "json": {
+        "a": "a😀a😀",
+        "b": "😀",
+        "c": "ç",
+        "d": 1
+      }
+    },
+    "type": "string",
+    "json": "aça😀",
+    "spec": "Text",
+    "cost": 113
+  },
+  {
+    "expr": "replace(in.a,in.b,in.c,in.d)",
+    "in": {
+      "type": "{a:string,b:string&len>=1,c:string,d:int&>=0}",
+      "json": {
+        "a": "abc",
+        "b": "a",
+        "c": "x",
+        "d": 0
+      }
+    },
+    "type": "string",
+    "json": "abc",
+    "spec": "Text",
+    "cost": 50
+  },
+  {
+    "expr": "replace(in.a,in.b,in.c,in.d)",
+    "in": {
+      "type": "{a:string,b:string,c:string,d:int}",
+      "json": {
+        "a": "abc",
+        "b": "",
+        "c": "x",
+        "d": 1
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Text"
+  },
+  {
+    "expr": "replace(in.a,in.b,in.c,in.d)",
+    "in": {
+      "type": "{a:string,b:string,c:string,d:int}",
+      "json": {
+        "a": "abc",
+        "b": "a",
+        "c": "x",
+        "d": -1
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Text"
+  },
+  {
+    "expr": "split(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": "a,b;c",
+        "b": ",;"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "a",
+      "b",
+      "c"
+    ],
+    "spec": "Text",
+    "cost": 61
+  },
+  {
+    "expr": "split(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": ",a,",
+        "b": ","
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "a",
+      ""
+    ],
+    "spec": "Text",
+    "cost": 46
+  },
+  {
+    "expr": "split(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": "",
+        "b": ","
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      ""
+    ],
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "split(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "a",
+      "b"
+    ],
+    "spec": "Text",
+    "cost": 75
+  },
+  {
+    "expr": "split(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "[...string]",
+    "refuse": "E_RANGE",
+    "spec": "Text"
+  },
+  {
+    "expr": "split_text(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": "a--b--",
+        "b": "--"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "a",
+      "b",
+      ""
+    ],
+    "spec": "Text",
+    "cost": 64
+  },
+  {
+    "expr": "split_text(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": "",
+        "b": "x"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      ""
+    ],
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "split_text(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": "aaa",
+        "b": "aa"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "",
+      "a"
+    ],
+    "spec": "Text",
+    "cost": 46
+  },
+  {
+    "expr": "split_text(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string&len>=1}",
+      "json": {
+        "a": "a😀b😀",
+        "b": "😀"
+      }
+    },
+    "type": "[...string]",
+    "json": [
+      "a",
+      "b",
+      ""
+    ],
+    "spec": "Text",
+    "cost": 104
+  },
+  {
+    "expr": "split_text(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "[...string]",
+    "refuse": "E_RANGE",
+    "spec": "Text"
+  }
+]
