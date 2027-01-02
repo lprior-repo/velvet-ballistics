@@ -178,9 +178,10 @@ fn query_command_metadata_lists_every_parser_accepted_flag() -> TestResult {
         flag_names(&context, "retry")?,
         ["--db", "--emit", "--from-start", "--step"]
     );
+    // A required flag ends in "!".
     check_assert_eq!(
-        context.pointer("/commands/retry/flags/--step/required"),
-        Some(&json!(false))
+        context.pointer("/commands/retry/flags/--step"),
+        Some(&json!("u16"))
     );
     check_condition!(
         parsed(&[
@@ -257,9 +258,7 @@ fn trace_cmd(extra: &[&str]) -> Result<Command, ParseError> {
 fn query_command_metadata_types_and_status_enum_match_parser() -> TestResult {
     let context = build("test");
     let expected_types = [
-        ("events", "--status", "enum"),
         ("events", "--limit", "i64"),
-        ("trace", "--status", "enum"),
         ("trace", "--step", "u16"),
         ("trace", "--action", "u16"),
         ("trace", "--since-seq", "u64"),
@@ -269,7 +268,7 @@ fn query_command_metadata_types_and_status_enum_match_parser() -> TestResult {
     ];
     for (command, flag, kind) in expected_types {
         check_assert_eq!(
-            context.pointer(&format!("/commands/{command}/flags/{flag}/type")),
+            context.pointer(&format!("/commands/{command}/flags/{flag}")),
             Some(&json!(kind)),
             "{command} {flag}"
         );
@@ -279,8 +278,8 @@ fn query_command_metadata_types_and_status_enum_match_parser() -> TestResult {
     check_assert_eq!(advertised, advertised_trace);
     for command in ["events", "trace"] {
         check_assert_eq!(
-            context.pointer(&format!("/commands/{command}/flags/--status/values")),
-            Some(&json!(advertised)),
+            context.pointer(&format!("/commands/{command}/flags/--status")),
+            Some(&json!(advertised.join("|"))),
             "{command} --status"
         );
     }

@@ -84,24 +84,24 @@ fn describe(verb: Verb) -> Value {
             "Run log",
             serde_json::json!({
                 "--status": event_status_flag(),
-                "--limit": {"type":"i64"}
+                "--limit": "i64"
             }),
         ),
         Verb::Replay => run_id_db_command("Replay"),
         Verb::Trace => run_query_command(
             "Steps",
             serde_json::json!({
-                "--step": {"type":"u16"},
-                "--action": {"type":"u16"},
+                "--step": "u16",
+                "--action": "u16",
                 "--status": event_status_flag(),
-                "--since-seq": {"type":"u64"},
-                "--until-seq": {"type":"u64"},
-                "--limit": {"type":"usize"}
+                "--since-seq": "u64",
+                "--until-seq": "u64",
+                "--limit": "usize"
             }),
         ),
         Verb::Retry => run_query_command(
             "Retry",
-            serde_json::json!({"--step": {"type":"u16","required":false}, "--from-start": "bool"}),
+            serde_json::json!({"--step": "u16", "--from-start": "bool"}),
         ),
         Verb::Resume => run_id_db_command("Continue"),
         Verb::BenchRun => serde_json::json!({
@@ -161,7 +161,7 @@ fn describe(verb: Verb) -> Value {
         ),
         Verb::Kill => run_id_db_command("Kill"),
         Verb::RunFlow => serde_json::json!({
-            "summary": "Run Flow",
+            "summary": "Flow",
             "positionals": ["workflow.vl"],
             "flags": {
                 "--contract": "path!",
@@ -219,5 +219,5 @@ fn run_query_command(summary: &str, extra_flags: Value) -> Value {
 }
 
 fn event_status_flag() -> Value {
-    serde_json::json!({"type":"enum","values":["pending","active","waiting_answer","cancelled","completed","failed"]})
+    serde_json::json!("pending|active|waiting_answer|cancelled|completed|failed")
 }

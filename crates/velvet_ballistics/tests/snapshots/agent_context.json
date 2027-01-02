@@ -193,20 +193,8 @@
       "flags": {
         "--db": "path!",
         "--emit": "text|yaml|postcard",
-        "--limit": {
-          "type": "i64"
-        },
-        "--status": {
-          "type": "enum",
-          "values": [
-            "pending",
-            "active",
-            "waiting_answer",
-            "cancelled",
-            "completed",
-            "failed"
-          ]
-        }
+        "--limit": "i64",
+        "--status": "pending|active|waiting_answer|cancelled|completed|failed"
       },
       "positionals": [
         "run_id"
@@ -338,10 +326,7 @@
         "--db": "path!",
         "--emit": "text|yaml|postcard",
         "--from-start": "bool",
-        "--step": {
-          "required": false,
-          "type": "u16"
-        }
+        "--step": "u16"
       },
       "positionals": [
         "run_id"
@@ -387,7 +372,7 @@
       "positionals": [
         "workflow.vl"
       ],
-      "summary": "Run Flow"
+      "summary": "Flow"
     },
     "simulate": {
       "flags": {
@@ -440,34 +425,14 @@
     },
     "trace": {
       "flags": {
-        "--action": {
-          "type": "u16"
-        },
+        "--action": "u16",
         "--db": "path!",
         "--emit": "text|yaml|postcard",
-        "--limit": {
-          "type": "usize"
-        },
-        "--since-seq": {
-          "type": "u64"
-        },
-        "--status": {
-          "type": "enum",
-          "values": [
-            "pending",
-            "active",
-            "waiting_answer",
-            "cancelled",
-            "completed",
-            "failed"
-          ]
-        },
-        "--step": {
-          "type": "u16"
-        },
-        "--until-seq": {
-          "type": "u64"
-        }
+        "--limit": "usize",
+        "--since-seq": "u64",
+        "--status": "pending|active|waiting_answer|cancelled|completed|failed",
+        "--step": "u16",
+        "--until-seq": "u64"
       },
       "positionals": [
         "run_id"
