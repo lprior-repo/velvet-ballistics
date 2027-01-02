@@ -114,3 +114,9 @@ pub struct Field {
     pub wire: String,
     pub ty: Ty,
 }
+
+/// Resolved declarations. The `types` lane owns its content.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Types {
+    pub effective: BTreeMap<String, Ty>,
+}

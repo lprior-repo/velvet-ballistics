@@ -99,3 +99,21 @@ At a leaf the kernel simplifies each assertion it refers to under the Boolean as
 **Text goal.** `(subset L L)` or `(empty L)`, with `L = (any) | (none) | (lit S) | (pat S) | (len LO HI|inf) | (order OP S) | (and L L...) | (or L L...) | (not L) | (cat L L...)`. `S` is a string in double quotes, and every byte outside printable ASCII, and `"` and `\`, is written `\xHH` over its UTF-8.
 
 **Float goal.** `(within E LO HI)`, `(nonzero E)` or `(finite E)`, with `E = (iv LO HI) | (add E E) | (sub E E) | (mul E E) | (div E E) | (neg E) | (abs E) | (min E E) | (max E E) | (sqrt E) | (sum E COUNT)`. Endpoints are 16 hexadecimal digits of binary64. `sum` uses the bound in "Symbolic values".
+
+## Wave 2
+
+Wave 2 starts when wave 1 is merged. `typed.rs` is the shared interface. Phases 4 to 6 walk `ast::Program` for control flow and find typed expressions by `typed::Place`.
+
+```text
+data::check(p: &Program, s: &Structure, c: &Contract) -> Phase<TypedProgram>              phase 3
+authority::check(p, s, t: &TypedProgram, c) -> Phase<Authority>                           phase 4; Authority maps each operation state to its one grant
+proof::sym::{Sym, Store}                     symbols of a value, one fresh set per read rule 1 of "Symbolic values"
+proof::expr::eval(e: &Typed, st: &mut Store) -> Sym      symbolic evaluation; emits the goals of operators, built-ins and macros
+proof::flow::goals(p, s, t, a: &Authority, c) -> Phase<Vec<Goal>>     walks states in canonical order, merges, child summaries, liveness, substance
+proof::budget::bounds(...) -> Phase<Budget>               worst case of each limit, and its goals
+proof::discharge(goals: Vec<Goal>, how: Build | Recheck(&Evidence)) -> Phase<Vec<Proved>>
+Goal { condition: Code, at, span, field, rule, need, body: Script(Script, Answer) | Text(String) | Float(String) }
+artifact::{Artifact, write, read, verify}                 phase 6, written to a temporary file and renamed
+```
+
+Goal order, symbol names and script bytes depend on nothing but the canonical source and the contract.
