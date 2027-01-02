@@ -2439,7 +2439,7 @@ The first prints the inferred interval `Int(0, 10000)`. The second checks the it
 
 # Gleam index
 
-The [Gleam tour](https://tour.gleam.run/) introduces pattern matching, functions and types through small examples. This index follows the [63 lessons in the referenced edition](https://github.com/gleam-lang/language-tour/tree/c033cc1fd8dbcad321e94011fa8faf5346fb5395/src/content). Look up a familiar idea here, then use the corresponding Velvet rule.
+The [Gleam tour](https://tour.gleam.run/) introduces pattern matching, functions and types through small examples. This index follows the [63 lessons in the referenced edition](https://github.com/gleam-lang/language-tour/tree/c033cc1fd8dbcad321e94011fa8faf5346fb5395/src/content). Look up a familiar idea here, then use the corresponding Velvet rule. It describes edition 1.5 and plans. For the current language, see [Gleam parity](../velvet-language.md#appendix-l-gleam-parity).
 
 **Live** means an executable compact profile implements the concept. **Partial** covers a restricted compiler or execution feature. **Adapt** gives the Velvet spelling or representation. **Plan** identifies a feature that still needs general implementation. **Exclude** marks a deliberate restriction.
 

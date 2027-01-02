@@ -373,9 +373,10 @@ Import = "import" name "sha256" ":" digest .
 ```vl module
 vl 2.0 module shop
 #cents:int&>=0&<=1000000
+#gross:int&>=0&<=1250000
 #line:{cents:#cents,sku:string&len<=32}
 Unavailable:500..599|Socket|Timeout
-fn with_tax(net_cents:#cents,rate_percent:uint8) -> int
+fn with_tax(net_cents:#cents,rate_percent:uint8) -> #gross
   requires rate_percent<=25
   ensures out>=net_cents
   end net_cents+div_ceil(net_cents*rate_percent,by:100)
@@ -551,7 +552,8 @@ A `#order` has an `id` of capital letters, digits and hyphens and 1–100 lines.
 
 The sized integers are names for bounded `int` types, as in CUE. `int8`, `int16`, `int32` and `int64` are signed. `uint8`, `uint16` and `uint32` are not. `rune` is `int&>=0&<=1114111`.
 
-Every value, slot, field, argument and result has a type that is known before the program runs. There is no `any` and no untyped value, and no cast. Kinds are disjoint. An `int` is never a `float`, `null` is not `none()`, and a missing field is neither. No conversion is implicit.
+Every value, slot, field, argument and result has a type that is known before the program runs. There is no `any` and no untyped value, and no cast. Kinds are disjoint. An `int` is never a `float`, `null` is not `None`, and a missing field is neither. No conversion is implicit.
+
 ### Custom types
 
 A custom type is a join of **constructors**, as `#shape` is. A constructor is a name with a capital letter. It carries nothing, one value, or named fields.
@@ -562,10 +564,10 @@ Circle(#radius)                         one value
 Card(last_digits:string&=~"\\d{4}")     a payload that is a record with these fields
 ```
 
-1. A constructor is declared in exactly one type declaration. A second declaration is `E_DUPLICATE` and a use without one is `E_UNKNOWN`. Where the host and the source both declare the type, the two are [met](#host-types-and-effective-types).
+1. A constructor is declared by the type declaration of which it is an alternative. A second declaration is `E_DUPLICATE` and a use without one is `E_UNKNOWN`. Elsewhere in a type it may stand only in a meet with a type that has it, as in `#payment&(Card(_)|Cash)`. Where the host and the source both declare the type, the two are [met](#host-types-and-effective-types).
 2. The value is written as the type is: `Cash`, `Circle(3)`, `Card(last_digits:"4242")`. Two values of a custom type are equal if their constructors and payloads are.
 3. The set of constructors in a type is **closed**. Every [`case`](#matching) over the type must name each of them.
-4. A join may mix constructors with nothing else. `Circle(#radius)|int` is `E_TYPE`. Give the other alternative a constructor.
+4. A join mixes constructors with nothing else, and it has at most one record, one list, one dictionary and one tuple among its alternatives. `Circle(#radius)|int` and `{a:int8}|{b:int8}` are `E_TYPE`. Give each alternative a constructor.
 5. Use constructors for alternatives that the program reasons about, and [literals](#the-value-lattice) such as `"apac"|"emea"` where the text itself is the data.
 
 ### Predeclared types
@@ -597,6 +599,7 @@ One use of `&` is not an intersection of values. A dictionary type met with a re
 Types are compared by their values. `{a!:T}`, `{a:T}` with a default and `{a:T}` contain the same values. They differ only in what [decoding](#defaults) does when `a` is absent.
 
 A declared type, a slot, a graph input or a graph result must not be bottom. A program that makes one is refused with `E_BOTTOM`. An optional field whose type is bottom is a field that must be absent. A list whose element type is bottom is the empty list, if its length allows zero.
+
 A join of constructors is a **closed** type, and so are `bool`, a join of literals, an `int` and a join of kinds. Its members can be listed or divided into finitely many parts, and [coverage](#coverage) uses that.
 
 ### Meet rules
@@ -633,6 +636,7 @@ A record type is **closed** unless it ends in `...`. A closed record has exactly
 | Open and open | Open, with the union of the fields |
 
 An open type and `_` are constraints and never the type of a value. Every input, result and slot must have a closed type once the host's type is met. Otherwise it is `E_TYPE`. An unknown field in data is therefore always an error and never ignored.
+
 **Optional and required fields.** A record value holds a value for each field that is present. `name?:T` is a field that may be absent. Reading it gives an `#option(T)`, which is `Some(x)` if the field is present and `None` if not. Writing `Some(x)` makes it present and `None` makes it absent. `name!:T` is a field that the data itself must supply, so a [default](#defaults) never fills it. A plain `name:T` must have a value, from the data or from a default.
 
 These hold as constraints on data, which is the sense in which CUE orders them.
@@ -643,6 +647,7 @@ These hold as constraints on data, which is the sense in which CUE orders them.
 ```
 
 **Embedding.** `{#money...,sku:string&len<=32}` has every field of `#money` and the field `sku`. As in CUE, `...` after a name takes the fields and not the closedness. An embedded type must be a record. A field that appears twice is met. Embeddings come before fields and are sorted.
+
 **Wire names.** `user_id@"userId":int` is a field called `user_id` in expressions and `userId` in JSON. Without `@` the two are the same. A constructor may have one too, as in `Card@"card"(…)`. Two fields or constructors with one wire name are `E_DUPLICATE`, and types with different wire names for one field have a bottom meet.
 
 **References to siblings.** A name in a bound, such as `>=lo_seconds`, is a field of the innermost record that encloses it, if that record has one, and otherwise a constant. If both exist it is `E_SHADOW`. If neither does it is `E_UNKNOWN`. The name is resolved where the bound is written, and again in a record that embeds it. Neither field may be optional, and both must be `int` or both `instant`. Two fields may bound each other. Nothing is computed from a sibling, so this is a constraint and not a cycle. In `#window` above, `hi_seconds` is at least `lo_seconds` in every value.
@@ -688,7 +693,7 @@ A default can only choose a value that the host already allows, so it cannot gra
 
 ### Host types and effective types
 
-A host contract names types of its own. Where a name is declared by the host and by the source, the two are met. The host contract takes the place of an import.
+A host contract names types of its own. Where a name is declared by the host and by the source, the two are met.
 
 ```text
 effective(T) = host(T) ⊓ source(T)
@@ -706,7 +711,7 @@ The effective type is never larger than the host's type. That is a property of m
 
 Everything has a limit, and the limit is written down.
 
-1. Every `string`, `bytes`, list and dictionary in a declared type or an annotation has a finite greatest length. It comes from a `len` bound, or from a pattern or literals that allow only finitely many texts.
+1. Every `string`, `bytes`, list and dictionary in a declared type or a claim has a finite greatest length. It comes from a `len` bound, or from a pattern or literals that allow only finitely many texts.
 2. Every `int` and `float` has a finite least and greatest value. A sized integer and a literal have both. `instant` has the range of its kind.
 3. The rule applies to the effective type, so the host's bound counts. A type that still lacks a bound is `E_UNBOUNDED`. The header's `bytes` is a ceiling and not a substitute.
 
@@ -915,7 +920,7 @@ The checker gives every expression one **static type**. The type decides which o
 **Kind forms.** The kind form `U(T)` of a type is `T` with every literal, bound, length bound and pattern replaced by its kind, every `!` and default dropped and equal alternatives merged. Constructors stay, with the kind forms of their payloads. `U(int&>=0&<=9)` is `int`, `U("a"|"b")` is `string`, `U({xs:[...int8]&len<=9})` is `{xs:[...int]}` and `U(Circle(#radius)|Cash)` is `Cash|Circle(int)`.
 
 - `S` **fits** `T` when `U(S) ⊑ U(T)`. An `int` fits `int|string`, `{a:int}` fits `{a?:int}` and `None` fits `#option(int)`.
-- `S` and `T` are **compatible** when one fits the other. Two joins of constructors are also compatible when the payloads of every constructor that both have are. The join of compatible types is `S|T`.
+- `S` and `T` are **compatible** when one fits the other. Two joins of constructors are also compatible when the payloads of every constructor that both have are. The join of compatible types is `S|T`, and records, tuples and lists in it are joined member by member, so that they stay one record, tuple or list.
 
 **Expected types.** Some places say what type they want: a claim, a graph's input or result, a parameter and a field of an operation that the contract types. An expression `e` is checked against an expected type `T` as follows.
 
@@ -931,13 +936,14 @@ The checker gives every expression one **static type**. The type decides which o
 | --- | --- |
 | A literal | Its literal type. `null` and `unit` are kinds. |
 | A template | `string` |
-| `in`, `out`, `res`, `err`, `item`, `batch`, `carry`, `ctx.x`, a parameter, a constant | The type declared for it |
+| `in`, `out`, `res`, `err`, `item`, `batch`, `carry`, `ctx.x`, a parameter | The type declared for it |
+| A constant | The type of its [value](#constants) |
 | `index` | `int`, from 0 to one less than `max` |
 | A slot | The [join](#joining-control-paths) of what the routes write |
 | A bound name | The type of the part of the subject where it stands |
-| Arithmetic | `int` or `float`. Both operands must be of that kind. |
+| Arithmetic | `int` or `float`. Both operands must be of that kind. `a%b` has type `int&>=0`. |
 | A comparison, `!`, `&&`, `\|\|` | `bool`. The operands of `==` and `!=` must be compatible. |
-| `r.name` | The field's type `F`, or `#option(F)` if it is optional. If `r` is a join of records, every alternative must have the field, and the types must be compatible. A constructor has no fields until a pattern has opened it. |
+| `r.name` | The field's type `F`, or `#option(F)` if it is optional. A constructor has no fields until a pattern has opened it. |
 | `xs[i]` | The item type |
 | `{a:e,...}`, `#(e,...)` | A closed record or a tuple with the inferred types, no field optional |
 | `C`, `C(e)` | That constructor alone, with the inferred payload, which must fit its declaration |
@@ -1012,7 +1018,8 @@ Let `W(v)` be the length of the [canonical encoding](#appendix-f-canonical-encod
 
 ```text
 cost of an operator, constructor, selection or built-in = 1 + L + surcharge
-cost of a macro or fold = 1 + L + one unit per item visited + each evaluation of the body
+cost of a comprehension, a fold or a function that takes a body =
+                     1 + L + one unit per item visited + each evaluation of the body
 ```
 
 The [built-in tables](#built-in-functions) give the surcharges. A branch that is not evaluated is not charged, but the most expensive one is reserved.
@@ -1106,6 +1113,8 @@ These are decided on types and patterns alone, before any proof, by the algorith
 | `string` | The literal and template patterns in the column, each a regular language, and the rest | No |
 | `float`, `instant`, `bytes`, dictionary | One, without arguments | Yes |
 
+A literal, range, template or list pattern over a join of kinds stands for the part of its own kind, with itself as the argument.
+
 **Matrix.** Write the clauses without guards as the rows of a matrix `P`, one column for each subject, after every `|` has been split into rows of its own and every `p as x` replaced by `p`. Let `q` be a row of patterns. `useful(P,q)` says whether some value is matched by `q` and by no row of `P`.
 
 ```text
@@ -1189,13 +1198,13 @@ The catalog is closed. A host cannot add to it. Each function is total on operan
 
 | Signature | Result | Must be proved | Surcharge |
 | --- | --- | --- | --- |
-| `len(xs)` → `int` | The number of items, or of entries in a dictionary | | — |
+| `len(xs)` → `int&>=0` | The number of items, or of entries in a dictionary | | — |
 | `get(xs:[...T],i:int)` → `#option(T)` | The item at `i`, or `None` outside the list | | — |
 | `last(xs)` → `#option(T)` | The last item | | — |
 | `set_at(xs,index:int,item:T)` → `[...T]` | `xs` with that item replaced | `0 <= index < len(xs)` | — |
 | `slice(xs,from:int,to:int)` → `[...T]` | Items `from` up to but not including `to`. Both are first clamped to `0..len(xs)`. Empty if `to <= from`. | | — |
 | `contains(xs,e:T)` → `bool` | Whether an item equals `e` | | `n·(1+2w)` |
-| `index_of(xs,e:T)` → `#option(int)` | The position of the first item equal to `e` | | `n·(1+2w)` |
+| `index_of(xs,e:T)` → `#option(int&>=0)` | The position of the first item equal to `e` | | `n·(1+2w)` |
 | `reverse(xs)` → `[...T]` | The items in reverse | | `n` |
 | `unique(xs)` → `[...T]` | The first of each group of equal items | | `n·(n−1)/2·(1+2w)` |
 | `sort(xs)` → `[...T]` | Increasing order, stable | | `n·⌈log₂(n+1)⌉·(1+2w)` |
@@ -1237,7 +1246,7 @@ These take a list and an expression with a name for the item. Items are visited 
 | --- | --- | --- |
 | `all(xs,x -> p)` | Whether `p` is true for every item. Stops at the first false. | `true` |
 | `any(xs,x -> p)` | Whether `p` is true for some item. Stops at the first true. | `false` |
-| `count(xs,x -> p)` | The number of items where `p` is true | `0` |
+| `count(xs,x -> p)` | The number of items where `p` is true, an `int&>=0` | `0` |
 | `sort_by(xs,x -> k)` | The items in increasing order of `k`. Equal keys keep their order. | `[]` |
 | `sort_desc_by(xs,x -> k)` | The items in decreasing order of `k`. Equal keys keep their order. | `[]` |
 | `group_by(xs,x -> k)` | A dictionary from each text key `k` to the list of its items, in order | The empty dictionary |
@@ -1265,7 +1274,7 @@ Positions and lengths count Unicode scalar values unless a row says bytes.
 | Signature | Result | Must be proved | Surcharge |
 | --- | --- | --- | --- |
 | `join(xs:[...string],sep:string)` → `string` | The texts with `sep` between them | | — |
-| `text_len(s)` → `int` | The number of scalar values | | — |
+| `text_len(s)` → `int&>=0` | The number of scalar values | | — |
 | `substring(s,from:int,to:int)` → `string` | Scalars `from` up to but not including `to`, clamped like `slice` | | — |
 | `upper(s)`, `lower(s)` → `string&len<=3p` | Unicode 16.0 full case mapping, with no locale | | — |
 | `trim(s)` → `string` | `s` without spaces, tabs, LF and CR at either end | | — |
@@ -1291,7 +1300,7 @@ Positions and lengths count Unicode scalar values unless a row says bytes.
 | --- | --- | --- |
 | `utf8(s:string)` → `bytes` | The UTF-8 bytes of `s` | — |
 | `text(b:bytes)` → `#result(string,string)` | The text, or `Error("InvalidUtf8")` | — |
-| `bytes_len(b)` → `int` | The bytes in a `bytes` or a `string` | — |
+| `bytes_len(b)` → `int&>=0` | The bytes in a `bytes` or a `string` | — |
 | `encode64(b:bytes)` → `string` | Padded standard Base64 | — |
 | `decode64(s:string)` → `#result(bytes,string)` | The bytes, or `Error("InvalidBase64")` for anything but the canonical spelling | — |
 | `hex(b:bytes)` → `string`, `unhex(s:string)` → `#result(bytes,string)` | Lower-case hexadecimal, and its inverse or `Error("InvalidHex")` | — |
@@ -2019,7 +2028,7 @@ Waiting works as it does in the Amazon States Language. A run that waits is **su
 | An outside event | `event` | The first match |
 | The next attempt | `retry`, `rate` | The recorded end of the delay |
 
-1. Every wait has a deadline that is written in the program, its own or the run's. When it comes first, the wait ends in `Timeout`, which a clause handles.
+1. Every wait has a deadline that is written in the program. An operation's own deadline ends it in `Timeout`, which a clause handles. The run's deadline ends the run.
 2. What ends a wait is recorded once. Of two things that could end it, the first recorded one counts and the other changes nothing.
 3. A wait is registered in the history before anything outside can answer it, so no answer is lost between the two.
 4. `beat` watches a `task`. Each accepted heartbeat is recorded and moves the heartbeat deadline.
@@ -2047,7 +2056,7 @@ Branches and units are also cancelled when a sibling fails. In each case the mut
 
 ### Evaluation and commit
 
-A route's assignments and its exit are one step. If the state's operation succeeded and the step has committed, the operation is never performed again.
+The slots of a route and its target are one step. If the state's operation succeeded and the step has committed, the operation is never performed again.
 
 ## Effects
 
@@ -2540,7 +2549,7 @@ At points 2 and 3 the checker generates every goal again, compares the scripts' 
 A refusal produces findings on the standard output. Each is one JSON object on one line, in ASCII, of at most 1,024 bytes, with these keys in this order.
 
 ```json
-{"edition":"2.0","code":"E_DIV_ZERO","at":"main.calculate","line":9,"column":16,"field":"end","rule":"divisor","need":"in.divisor!=0","fix":"add_guard"}
+{"edition":"2.0","code":"E_DIV_ZERO","at":"main.calculate","line":9,"column":20,"field":"end","rule":"divisor","need":"in.divisor!=0","fix":"add_guard"}
 ```
 
 | Key | Content |
@@ -2570,7 +2579,7 @@ An unknown part is `"-"`. The first failing phase decides. Its findings are list
 | `fit_contract` | Change the program to fit the contract. The contract is not the author's to change. |
 | `ask_host` | Nothing. Stop and report. |
 
-A diagnostic never contains a text literal of the source, input data or a secret. It never offers to widen a limit, to weaken an assertion or to remove an obligation, and a checker never edits a program.
+A diagnostic never contains input data, a secret or a text literal of the source, except a literal of a type in a missing pattern. It never offers to widen a limit, to weaken an assertion or to remove an obligation, and a checker never edits a program.
 
 ## The compiler
 
@@ -3133,12 +3142,12 @@ graph main(#refund) -> #outcome fails:PaymentLost|Unexpected
   lost: task req page({code:,order:in.order}) needs:page within:10s
     Ok -> fail PaymentLost "The refund was not confirmed."
     Calling -> fail PaymentLost "The refund was not confirmed, and nobody was told."
-graph post(#posting) -> unit fails:Calling|ChildRefused
+graph post(#posting) -> unit fails:ChildRefused|DataLimit|Socket|Timeout
   requires in.cents<=100000000
   begin: call start ledger(in) needs:run within:10s
     never in.cents<0
     Ok -> end unit
-    Calling|ChildRefused -> raise
+    ChildRefused|DataLimit|Socket|Timeout -> raise
 graph notify(#order_id) -> unit fails:Calling
   requires bytes_len(in)>=1
   send: task req send_mail({order:in}) needs:mail within:10s
@@ -3238,7 +3247,7 @@ graph book(#posting) -> #balance fails:Posting
 | A regional sum in `tally` is a `#part` | At most 50 rows of at most 1,000,000 either way |
 | `tally` cannot fail, so it has no `fails` | It only computes |
 | The sum in `grand_cents` is a `#grand` | At most 100,000 units of at most 50,000,000, which is 5 × 10¹² |
-| The collected results fit the header's `bytes` | At most 100,000 results of at most 332 logical bytes, a `#problem` being the largest |
+| The collected results fit the header's `bytes` | At most 100,000 results of at most 330 logical bytes, a `#problem` being the largest |
 | `entries` has three items | The comprehension has one `for` and no `if`, and `regions` has three items |
 | The `case` in `part_cents` is complete | `#region` has three literals and there are three clauses |
 | The ledger added what it was sent | Not provable. The `expect` in `write_entry` compares the new balance with the old one. |
