@@ -1,0 +1,78 @@
+wf v=1 edition=1.6 name=refund runtime=workflow to=172800s max_bytes=65536 root=main
+trigger kind=event type="shop.refund_requested"
+#cents:int&>=0&<=1000000
+#line:{cents:#cents,sku:string&len<=32}
+#nothing:unit
+#order_id:string&=~"[A-Z0-9]{1,40}"
+#outcome:"declined"|"refunded"
+#posting:{cents:#total,order:#order_id}
+#refund:{lines:[...#line]&len>=1&len<=100,order:#order_id}
+#total:int&>=0&<=100000000
+// The root graph. Each state does one thing.
+graph main input=#refund result=#outcome start=add
+  requires cond=(len(in.lines)>=1)
+  ensures cond=(out=="declined"||out=="refunded")
+node add kind=pass uses=[in.lines] sets=[amount_cents:(#total)]
+  pass set=[amount_cents=sum(in.lines.map(l,l.cents))] next=route
+node route kind=choice uses=[amount_cents] sets=[]
+  when cond=(v.amount_cents<=5000) set=[] next=small
+  else set=[] next=approve
+node small kind=pass uses=[amount_cents] sets=[approved:(bool)]
+  never cond=(v.amount_cents>5000)
+  pass set=[approved=true] next=gate
+node approve kind=ask uses=[amount_cents,in.order] sets=[approved:(bool)]
+  assert cond=(v.amount_cents>5000)
+  ask role=support_lead caps=[approve] to=86400s value={cents=v.amount_cents,order=in.order}
+  expect cond=(res.order==in.order)
+  ok set=[approved=res.approved] next=gate
+  err on=[Timeout] class=expired next=expire
+  err on=[*] class=approval next=stop
+node expire kind=pass uses=[] sets=[approved:(bool)]
+  pass set=[approved=false] next=gate
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+node gate kind=choice uses=[approved] sets=[]
+  when cond=(v.approved) set=[] next=pay
+  else set=[] succeed="declined"
+node pay kind=http uses=[amount_cents,approved,in.order] sets=[]
+  assert cond=(v.approved)
+  http m=POST target=payments path="/refunds" caps=[refund] secret=payments_key to=20s hb=none idem=logical hdr={} qry={} body={cents=v.amount_cents,order=in.order}
+  retry on=[502..504,Socket,Timeout] max=3 int=2s bo=1.5 cap=10s jit=full
+  ratelimit on=[429] wait=5s max_waits=3 jit=full
+  expect cond=(res.cents==v.amount_cents)
+  ok set=[] next=tell
+  err on=[*] class=payments next=alarm
+node tell kind=parallel uses=[amount_cents,in.order] sets=[]
+  branch id=ledger graph=post arg={cents=v.amount_cents,order=in.order}
+  branch id=mail graph=notify arg=in.order
+  join list fail=settle
+  retry none
+  ok set=[] succeed="refunded"
+  err on=[*] class=followup next=alarm
+// The refund or its ledger entry is missing, and a person must look.
+node alarm kind=report_fail uses=[in.order] sets=[]
+  report target=oncall caps=[page] to=10s value={code=err.origin,order=in.order}
+graph post input=#posting result=#nothing start=begin
+  requires cond=(in.cents<=100000000)
+node begin kind=call uses=[in,in.cents] sets=[]
+  never cond=(in.cents<0)
+  call mode=start flow=ledger caps=[run] to=10s args=in
+  retry on=[Socket] max=3 int=2s bo=2 cap=10s jit=full
+  ratelimit none
+  ok set=[] succeed=unit
+  err on=[*] class=ledger next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph notify input=#order_id result=#nothing start=send
+  requires cond=(bytes_len(in)>=1)
+node send kind=task uses=[in] sets=[]
+  never cond=(bytes_len(in)>40)
+  invoke mode=req act=send_mail caps=[mail] to=10s hb=none idem=none token=none args={order=in}
+  retry none
+  ratelimit none
+  ok set=[] succeed=unit
+  err on=[Uncertain] class=mail next=skipped
+  err on=[*] class=mail next=skipped
+// A lost mail does not undo a refund. The history keeps the error.
+node skipped kind=succeed uses=[] sets=[]
+  succeed out=unit
