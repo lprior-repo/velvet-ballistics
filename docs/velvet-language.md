@@ -4,7 +4,7 @@
 
 ![A ribbon divides into four lanes as it crosses a bridge, then rejoins on the far side.](velvet-assets/bridge.png)
 
-Velvet has one format for writing a workflow. It is **Flow**, spelled out one clause per line, in a `.vl` file that begins with `wf v=1`. The text you read is the text a host approves and the text a run executes.
+Velvet has one format for writing a workflow. It is **Flow**, spelled out one clause per line, in a `.vl` file that begins with `wf v=1`. By design, the text you read is the text a host approves and the text a run executes. [What runs today](#what-runs-today) says how much of that exists.
 
 A workflow starts with a value. It passes that value through a graph of named steps and ends with a result or a failure. A step can calculate a value, choose a path, wait, or ask a service to do something. The host decides which services the workflow may use and how much work it may do. A `.vl` file cannot grant itself permission to run. Before the first step, a checker compares the workflow with the host's input types, permissions and limits.
 
@@ -82,7 +82,7 @@ These rules are enough to write a file that fits the grammar. Part B defines eac
 5. **Reading.** `in` is the graph's input. `v.name` is a slot written by an earlier node. `c.name` is a constant. `res` is a successful result and exists only on an `ok` line. `err.code`, `err.cause` and `err.class` exist only in a node that handlers lead to.
 6. **`uses`.** List every `in` path the node reads, as written, and the bare slot name for every `v` read. Constants, `res`, `err` and the other roots are not listed. The list must be exact.
 7. **`sets`.** List every slot that the node's `next` exits write. Each exit must write all of them. A slot is written once and never changed.
-8. **Edges.** `next` names a node in the same graph. Graphs have no cycles. Repeat work with `loop` or `map`. Every node must be reachable, and every path must end in `succeed`, `fail` or `report_fail`.
+8. **Edges.** `next` names a node in the same graph. Graphs have no cycles. Repeat work with `loop` or `map`. Every node must be reachable, and every path must end in a success or a failure.
 9. **Meeting paths.** When two edges lead to the same node, both must arrive with the same slots. A handler edge arrives with the slots that existed before the failing node.
 10. **Children.** `parallel`, `map` and `loop` run another graph. Each graph other than the root has exactly one caller. A child sees only the value passed to it, as its own `in`.
 11. **Errors.** Every `task`, `http`, `parallel`, `map`, `loop` and `observe` node has one `ok` line and then one or more `err` lines. The last is `err on=[*]`. In edition 1.5 a handler leads only to a `fail` or `report_fail` node.
@@ -2777,7 +2777,7 @@ cargo run --locked -p vb_compile --bin velvet-proof -- expand-review "$d/review.
 cargo run --locked -p vb_compile --bin velvet-proof -- dense-review "$d/review.vl"
 ```
 
-The general Flow language and its executable subsets have different boundaries. The compact `velvet` command executes Part A. The Rust `velvet-proof` command keeps the earlier family commands and adds independent arithmetic replay for the general generator.
+The compact `velvet` command executes Part A and nothing else. The Rust `velvet-proof` command keeps the earlier family commands and adds independent arithmetic replay for the general generator.
 
 | Check | What it accepts today |
 | --- | --- |
