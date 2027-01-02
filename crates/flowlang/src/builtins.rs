@@ -492,7 +492,7 @@ mod tests {
             Some("E_UNKNOWN")
         );
         assert_eq!(
-            call("abs", &[Value::Int(1)], &[]).err().map(|e| e.code),
+            call("abs", &[Value::Bool(true)], &[]).err().map(|e| e.code),
             Some("E_TYPE")
         );
         assert_eq!(

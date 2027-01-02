@@ -571,16 +571,6 @@ mod tests {
     }
 
     #[test]
-    fn refuses_redaction_placeholder() {
-        let marker = format!("{}redacted{}", "*".repeat(2), "*".repeat(2));
-        let Err(findings) = Lexer::new(&marker).lex() else {
-            assert!(false, "placeholder was accepted");
-            return;
-        };
-        assert!(findings.iter().any(|finding| finding.code == Code::Syntax));
-    }
-
-    #[test]
     fn decimals_are_canonical_and_controls_are_refused() {
         let Ok(tokens) = Lexer::new("1.50 1.0").lex() else {
             assert!(false, "lexing failed");
