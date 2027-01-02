@@ -2,6 +2,9 @@
 
 use core::cmp::Ordering;
 
+mod arithmetic;
+pub use arithmetic::ArithmeticError;
+
 /// A nonempty or empty interval of finite binary64 endpoints.
 ///
 /// Flow stores negative zero as zero, so both zero signs denote the same value.
@@ -108,7 +111,7 @@ impl PartialEq for Interval {
 
 impl Eq for Interval {}
 
-const fn canonical_zero(value: f64) -> f64 {
+pub(crate) const fn canonical_zero(value: f64) -> f64 {
     if value == 0.0 { 0.0 } else { value }
 }
 
