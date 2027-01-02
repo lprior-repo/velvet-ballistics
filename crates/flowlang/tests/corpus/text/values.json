@@ -11,7 +11,7 @@
     "type": "string",
     "json": "ab",
     "spec": "Text",
-    "cost": 22
+    "cost": 24
   },
   {
     "expr": "concat(in.a,in.b,in.c)",
@@ -26,7 +26,7 @@
     "type": "string",
     "json": "abç",
     "spec": "Text",
-    "cost": 32
+    "cost": 35
   },
   {
     "expr": "concat(in.a,in.b)",
@@ -40,7 +40,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 18
+    "cost": 20
   },
   {
     "expr": "concat(in.a)",
@@ -76,7 +76,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 19
+    "cost": 21
   },
   {
     "expr": "join(in.a,in.b)",
@@ -93,7 +93,7 @@
     "type": "string",
     "json": "a,b",
     "spec": "Text",
-    "cost": 34
+    "cost": 36
   },
   {
     "expr": "join(in.a,in.b)",
@@ -110,7 +110,7 @@
     "type": "string",
     "json": "ç",
     "spec": "Text",
-    "cost": 32
+    "cost": 34
   },
   {
     "expr": "join(in.a,in.b)",
@@ -126,7 +126,7 @@
     "type": "string",
     "json": "a",
     "spec": "Text",
-    "cost": 25
+    "cost": 27
   },
   {
     "expr": "text_len(in.a)",
@@ -139,7 +139,7 @@
     "type": "int",
     "json": 0,
     "spec": "Text",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "text_len(in.a)",
@@ -152,7 +152,7 @@
     "type": "int",
     "json": 3,
     "spec": "Text",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "text_len(in.a)",
@@ -165,7 +165,7 @@
     "type": "int",
     "json": 2,
     "spec": "Text",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "text_len(in.a)",
@@ -178,7 +178,7 @@
     "type": "int",
     "json": 1,
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "text_len(in.a)",
@@ -191,7 +191,7 @@
     "type": "int",
     "json": 2,
     "spec": "Text",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "text_len(in.a)",
@@ -204,7 +204,7 @@
     "type": "int",
     "json": 1,
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "text_len(in.a)",
@@ -217,7 +217,7 @@
     "type": "int",
     "json": 1,
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "text_len(in.a)",
@@ -230,7 +230,7 @@
     "type": "int",
     "json": 3,
     "spec": "Text",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "substring(in.a,in.b,in.c)",
@@ -245,7 +245,7 @@
     "type": "string",
     "json": "😀e",
     "spec": "Text",
-    "cost": 46
+    "cost": 49
   },
   {
     "expr": "substring(in.a,in.b,in.c)",
@@ -260,7 +260,7 @@
     "type": "string",
     "json": "é",
     "spec": "Text",
-    "cost": 44
+    "cost": 47
   },
   {
     "expr": "substring(in.a,in.b,in.c)",
@@ -275,7 +275,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Text",
-    "cost": 38
+    "cost": 41
   },
   {
     "expr": "substring(in.a,in.b,in.c)",
@@ -290,7 +290,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 35
+    "cost": 38
   },
   {
     "expr": "substring(in.a,in.b,in.c)",
@@ -305,7 +305,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 32
+    "cost": 35
   },
   {
     "expr": "substring(in.a,in.b,in.c)",
@@ -320,7 +320,7 @@
     "type": "string",
     "json": "́",
     "spec": "Text",
-    "cost": 38
+    "cost": 41
   },
   {
     "expr": "substring(in.a,in.b,in.c)",
@@ -335,7 +335,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 35
+    "cost": 38
   },
   {
     "expr": "trim(in.a)",
@@ -348,7 +348,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "trim(in.a)",
@@ -361,7 +361,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "trim(in.a)",
@@ -374,7 +374,7 @@
     "type": "string",
     "json": "a\r\nb",
     "spec": "Text",
-    "cost": 23
+    "cost": 24
   },
   {
     "expr": "trim(in.a)",
@@ -387,7 +387,7 @@
     "type": "string",
     "json": " a ",
     "spec": "Text",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "trim(in.a)",
@@ -400,7 +400,7 @@
     "type": "string",
     "json": "a b",
     "spec": "Text",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "squeeze(in.a)",
@@ -413,7 +413,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "squeeze(in.a)",
@@ -426,7 +426,7 @@
     "type": "string",
     "json": " ",
     "spec": "Text",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "squeeze(in.a)",
@@ -439,7 +439,7 @@
     "type": "string",
     "json": " a b ",
     "spec": "Text",
-    "cost": 23
+    "cost": 24
   },
   {
     "expr": "squeeze(in.a)",
@@ -452,7 +452,7 @@
     "type": "string",
     "json": " a ",
     "spec": "Text",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "squeeze(in.a)",
@@ -465,7 +465,7 @@
     "type": "string",
     "json": "a b",
     "spec": "Text",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "squeeze(in.a)",
@@ -478,7 +478,7 @@
     "type": "string",
     "json": "a b",
     "spec": "Text",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "pad_left(in.a,in.b,\"x\")",
@@ -622,7 +622,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 14
+    "cost": 16
   },
   {
     "expr": "starts_with(in.a,in.b)",
@@ -636,7 +636,7 @@
     "type": "bool",
     "json": false,
     "spec": "Text",
-    "cost": 15
+    "cost": 17
   },
   {
     "expr": "starts_with(in.a,in.b)",
@@ -650,7 +650,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 17
+    "cost": 19
   },
   {
     "expr": "starts_with(in.a,in.b)",
@@ -659,230 +659,6 @@
       "json": {
         "a": "a😀b",
         "b": "😀"
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "Text",
-    "cost": 24
-  },
-  {
-    "expr": "starts_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "a😀b",
-        "b": "😀b"
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "Text",
-    "cost": 25
-  },
-  {
-    "expr": "starts_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "abc",
-        "b": "d"
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "Text",
-    "cost": 18
-  },
-  {
-    "expr": "starts_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "aaaa",
-        "b": "aa"
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 20
-  },
-  {
-    "expr": "ends_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "",
-        "b": ""
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 14
-  },
-  {
-    "expr": "ends_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "",
-        "b": "a"
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "Text",
-    "cost": 15
-  },
-  {
-    "expr": "ends_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "abc",
-        "b": ""
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 17
-  },
-  {
-    "expr": "ends_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "a😀b",
-        "b": "😀"
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "Text",
-    "cost": 24
-  },
-  {
-    "expr": "ends_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "a😀b",
-        "b": "😀b"
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 25
-  },
-  {
-    "expr": "ends_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "abc",
-        "b": "d"
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "Text",
-    "cost": 18
-  },
-  {
-    "expr": "ends_with(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "aaaa",
-        "b": "aa"
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 20
-  },
-  {
-    "expr": "includes(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "",
-        "b": ""
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 15
-  },
-  {
-    "expr": "includes(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "",
-        "b": "a"
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "Text",
-    "cost": 17
-  },
-  {
-    "expr": "includes(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "abc",
-        "b": ""
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 21
-  },
-  {
-    "expr": "includes(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "a😀b",
-        "b": "😀"
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 59
-  },
-  {
-    "expr": "includes(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "a😀b",
-        "b": "😀b"
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "Text",
-    "cost": 67
-  },
-  {
-    "expr": "includes(in.a,in.b)",
-    "in": {
-      "type": "{a:string,b:string}",
-      "json": {
-        "a": "abc",
-        "b": "d"
       }
     },
     "type": "bool",
@@ -891,6 +667,230 @@
     "cost": 26
   },
   {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀b"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 27
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "d"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "starts_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "aaaa",
+        "b": "aa"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 27
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "d"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "ends_with(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "aaaa",
+        "b": "aa"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "",
+        "b": "a"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 19
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": ""
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 23
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 61
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "a😀b",
+        "b": "😀b"
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Text",
+    "cost": 69
+  },
+  {
+    "expr": "includes(in.a,in.b)",
+    "in": {
+      "type": "{a:string,b:string}",
+      "json": {
+        "a": "abc",
+        "b": "d"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Text",
+    "cost": 28
+  },
+  {
     "expr": "includes(in.a,in.b)",
     "in": {
       "type": "{a:string,b:string}",
@@ -902,7 +902,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 35
+    "cost": 37
   },
   {
     "expr": "before(in.a,in.b)",
@@ -916,7 +916,7 @@
     "type": "string",
     "json": "a",
     "spec": "Text",
-    "cost": 48
+    "cost": 50
   },
   {
     "expr": "before(in.a,in.b)",
@@ -930,7 +930,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 25
+    "cost": 27
   },
   {
     "expr": "before(in.a,in.b)",
@@ -944,7 +944,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Text",
-    "cost": 33
+    "cost": 35
   },
   {
     "expr": "before(in.a,in.b)",
@@ -958,7 +958,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 19
+    "cost": 21
   },
   {
     "expr": "before(in.a,in.b)",
@@ -972,7 +972,7 @@
     "type": "string",
     "json": "a",
     "spec": "Text",
-    "cost": 88
+    "cost": 90
   },
   {
     "expr": "after(in.a,in.b)",
@@ -986,7 +986,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Text",
-    "cost": 50
+    "cost": 52
   },
   {
     "expr": "after(in.a,in.b)",
@@ -1000,7 +1000,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Text",
-    "cost": 28
+    "cost": 30
   },
   {
     "expr": "after(in.a,in.b)",
@@ -1014,7 +1014,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Text",
-    "cost": 33
+    "cost": 35
   },
   {
     "expr": "after(in.a,in.b)",
@@ -1028,7 +1028,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 19
+    "cost": 21
   },
   {
     "expr": "after(in.a,in.b)",
@@ -1042,7 +1042,7 @@
     "type": "string",
     "json": "b😀",
     "spec": "Text",
-    "cost": 92
+    "cost": 94
   },
   {
     "expr": "replace(in.a,in.b,in.c,in.d)",
@@ -1058,7 +1058,7 @@
     "type": "string",
     "json": "baa",
     "spec": "Text",
-    "cost": 59
+    "cost": 63
   },
   {
     "expr": "replace(in.a,in.b,in.c,in.d)",
@@ -1074,7 +1074,7 @@
     "type": "string",
     "json": "bb",
     "spec": "Text",
-    "cost": 58
+    "cost": 62
   },
   {
     "expr": "replace(in.a,in.b,in.c,in.d)",
@@ -1090,7 +1090,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Text",
-    "cost": 50
+    "cost": 54
   },
   {
     "expr": "replace(in.a,in.b,in.c,in.d)",
@@ -1106,7 +1106,7 @@
     "type": "string",
     "json": "aça😀",
     "spec": "Text",
-    "cost": 113
+    "cost": 117
   },
   {
     "expr": "replace(in.a,in.b,in.c,in.d)",
@@ -1122,7 +1122,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Text",
-    "cost": 50
+    "cost": 54
   },
   {
     "expr": "replace(in.a,in.b,in.c,in.d)",
@@ -1170,7 +1170,7 @@
       "c"
     ],
     "spec": "Text",
-    "cost": 61
+    "cost": 63
   },
   {
     "expr": "split(in.a,in.b)",
@@ -1188,7 +1188,7 @@
       ""
     ],
     "spec": "Text",
-    "cost": 46
+    "cost": 48
   },
   {
     "expr": "split(in.a,in.b)",
@@ -1204,7 +1204,7 @@
       ""
     ],
     "spec": "Text",
-    "cost": 26
+    "cost": 28
   },
   {
     "expr": "split(in.a,in.b)",
@@ -1221,7 +1221,7 @@
       "b"
     ],
     "spec": "Text",
-    "cost": 75
+    "cost": 77
   },
   {
     "expr": "split(in.a,in.b)",
@@ -1252,7 +1252,7 @@
       ""
     ],
     "spec": "Text",
-    "cost": 64
+    "cost": 66
   },
   {
     "expr": "split_text(in.a,in.b)",
@@ -1268,7 +1268,7 @@
       ""
     ],
     "spec": "Text",
-    "cost": 26
+    "cost": 28
   },
   {
     "expr": "split_text(in.a,in.b)",
@@ -1285,7 +1285,7 @@
       "a"
     ],
     "spec": "Text",
-    "cost": 46
+    "cost": 48
   },
   {
     "expr": "split_text(in.a,in.b)",
@@ -1303,7 +1303,7 @@
       ""
     ],
     "spec": "Text",
-    "cost": 104
+    "cost": 106
   },
   {
     "expr": "split_text(in.a,in.b)",
@@ -1330,7 +1330,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 15
+    "cost": 17
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1344,7 +1344,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 17
+    "cost": 19
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1358,7 +1358,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 36
+    "cost": 38
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1372,7 +1372,7 @@
     "type": "bool",
     "json": false,
     "spec": "Text",
-    "cost": 36
+    "cost": 38
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1386,7 +1386,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 41
+    "cost": 43
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1400,7 +1400,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 41
+    "cost": 43
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1414,7 +1414,7 @@
     "type": "bool",
     "json": false,
     "spec": "Text",
-    "cost": 35
+    "cost": 37
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1428,7 +1428,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 39
+    "cost": 41
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1442,7 +1442,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 31
+    "cost": 33
   },
   {
     "expr": "glob(in.a,in.b)",
@@ -1456,7 +1456,7 @@
     "type": "bool",
     "json": true,
     "spec": "Text",
-    "cost": 35
+    "cost": 37
   },
   {
     "expr": "matches(in.a,\"a\")",
@@ -11395,7 +11395,7 @@
     "type": "bytes",
     "json": "",
     "spec": "Encoding, hashing and JSON",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "text(in.a)",
@@ -11410,7 +11410,7 @@
       "ok": ""
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 13
+    "cost": 14
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11423,7 +11423,7 @@
     "type": "int",
     "json": 0,
     "spec": "Encoding, hashing and JSON",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11436,7 +11436,7 @@
     "type": "int",
     "json": 0,
     "spec": "Encoding, hashing and JSON",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "encode64(in.a)",
@@ -11449,7 +11449,7 @@
     "type": "string",
     "json": "",
     "spec": "Encoding, hashing and JSON",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "decode64(in.a)",
@@ -11464,7 +11464,7 @@
       "ok": ""
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 13
+    "cost": 14
   },
   {
     "expr": "hex(in.a)",
@@ -11477,7 +11477,7 @@
     "type": "string",
     "json": "",
     "spec": "Encoding, hashing and JSON",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "unhex(in.a)",
@@ -11492,7 +11492,7 @@
       "ok": ""
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 13
+    "cost": 14
   },
   {
     "expr": "uri_component(in.a)",
@@ -11505,7 +11505,7 @@
     "type": "string",
     "json": "",
     "spec": "Encoding, hashing and JSON",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "uri_text(in.a)",
@@ -11518,7 +11518,7 @@
     "type": "string",
     "json": "",
     "spec": "Encoding, hashing and JSON",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "uri_decode(in.a)",
@@ -11533,7 +11533,7 @@
       "ok": ""
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 13
+    "cost": 14
   },
   {
     "expr": "utf8(in.a)",
@@ -11546,7 +11546,7 @@
     "type": "bytes",
     "json": "YWJj",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "text(in.a)",
@@ -11561,7 +11561,7 @@
       "ok": "abc"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11574,7 +11574,7 @@
     "type": "int",
     "json": 3,
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11587,7 +11587,7 @@
     "type": "int",
     "json": 3,
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "encode64(in.a)",
@@ -11600,7 +11600,7 @@
     "type": "string",
     "json": "YWJj",
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "decode64(in.a)",
@@ -11615,7 +11615,7 @@
       "ok": "YWJj"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "hex(in.a)",
@@ -11628,7 +11628,7 @@
     "type": "string",
     "json": "616263",
     "spec": "Encoding, hashing and JSON",
-    "cost": 21
+    "cost": 22
   },
   {
     "expr": "unhex(in.a)",
@@ -11643,7 +11643,7 @@
       "ok": "YWJj"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "uri_component(in.a)",
@@ -11656,7 +11656,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "uri_text(in.a)",
@@ -11669,7 +11669,7 @@
     "type": "string",
     "json": "abc",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "uri_decode(in.a)",
@@ -11684,7 +11684,7 @@
       "ok": "abc"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "utf8(in.a)",
@@ -11697,7 +11697,7 @@
     "type": "bytes",
     "json": "w6c=",
     "spec": "Encoding, hashing and JSON",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "text(in.a)",
@@ -11712,7 +11712,7 @@
       "ok": "ç"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11725,7 +11725,7 @@
     "type": "int",
     "json": 2,
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11738,7 +11738,7 @@
     "type": "int",
     "json": 2,
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "encode64(in.a)",
@@ -11751,7 +11751,7 @@
     "type": "string",
     "json": "w6c=",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "decode64(in.a)",
@@ -11766,7 +11766,7 @@
       "ok": "w6c="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "hex(in.a)",
@@ -11779,7 +11779,7 @@
     "type": "string",
     "json": "c3a7",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "unhex(in.a)",
@@ -11794,7 +11794,7 @@
       "ok": "w6c="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "uri_component(in.a)",
@@ -11807,7 +11807,7 @@
     "type": "string",
     "json": "%C3%A7",
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "uri_text(in.a)",
@@ -11820,7 +11820,7 @@
     "type": "string",
     "json": "%C3%A7",
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "uri_decode(in.a)",
@@ -11835,7 +11835,7 @@
       "ok": "ç"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 21
+    "cost": 22
   },
   {
     "expr": "utf8(in.a)",
@@ -11848,7 +11848,7 @@
     "type": "bytes",
     "json": "ZcyB",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "text(in.a)",
@@ -11863,7 +11863,7 @@
       "ok": "é"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11876,7 +11876,7 @@
     "type": "int",
     "json": 3,
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "bytes_len(in.a)",
@@ -11889,7 +11889,7 @@
     "type": "int",
     "json": 3,
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "encode64(in.a)",
@@ -11902,7 +11902,7 @@
     "type": "string",
     "json": "ZcyB",
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "decode64(in.a)",
@@ -11917,7 +11917,7 @@
       "ok": "ZcyB"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "hex(in.a)",
@@ -11930,7 +11930,7 @@
     "type": "string",
     "json": "65cc81",
     "spec": "Encoding, hashing and JSON",
-    "cost": 21
+    "cost": 22
   },
   {
     "expr": "unhex(in.a)",
@@ -11945,7 +11945,7 @@
       "ok": "ZcyB"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "uri_component(in.a)",
@@ -11958,7 +11958,7 @@
     "type": "string",
     "json": "e%CC%81",
     "spec": "Encoding, hashing and JSON",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "uri_text(in.a)",
@@ -11971,7 +11971,7 @@
     "type": "string",
     "json": "e%CC%81",
     "spec": "Encoding, hashing and JSON",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "uri_decode(in.a)",
@@ -11986,7 +11986,7 @@
       "ok": "é"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 23
+    "cost": 24
   },
   {
     "expr": "utf8(in.a)",
@@ -11999,7 +11999,7 @@
     "type": "bytes",
     "json": "8J+YgA==",
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "text(in.a)",
@@ -12014,7 +12014,7 @@
       "ok": "😀"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 21
+    "cost": 22
   },
   {
     "expr": "bytes_len(in.a)",
@@ -12027,7 +12027,7 @@
     "type": "int",
     "json": 4,
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "bytes_len(in.a)",
@@ -12040,7 +12040,7 @@
     "type": "int",
     "json": 4,
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "encode64(in.a)",
@@ -12053,7 +12053,7 @@
     "type": "string",
     "json": "8J+YgA==",
     "spec": "Encoding, hashing and JSON",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "decode64(in.a)",
@@ -12068,7 +12068,7 @@
       "ok": "8J+YgA=="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 25
+    "cost": 26
   },
   {
     "expr": "hex(in.a)",
@@ -12081,7 +12081,7 @@
     "type": "string",
     "json": "f09f9880",
     "spec": "Encoding, hashing and JSON",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "unhex(in.a)",
@@ -12096,7 +12096,7 @@
       "ok": "8J+YgA=="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 25
+    "cost": 26
   },
   {
     "expr": "uri_component(in.a)",
@@ -12109,7 +12109,7 @@
     "type": "string",
     "json": "%F0%9F%98%80",
     "spec": "Encoding, hashing and JSON",
-    "cost": 28
+    "cost": 29
   },
   {
     "expr": "uri_text(in.a)",
@@ -12122,7 +12122,7 @@
     "type": "string",
     "json": "%F0%9F%98%80",
     "spec": "Encoding, hashing and JSON",
-    "cost": 28
+    "cost": 29
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12137,7 +12137,7 @@
       "ok": "😀"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 29
+    "cost": 30
   },
   {
     "expr": "utf8(in.a)",
@@ -12150,7 +12150,7 @@
     "type": "bytes",
     "json": "AAo=",
     "spec": "Encoding, hashing and JSON",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "text(in.a)",
@@ -12165,7 +12165,7 @@
       "ok": "\u0000\n"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "bytes_len(in.a)",
@@ -12178,7 +12178,7 @@
     "type": "int",
     "json": 2,
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "bytes_len(in.a)",
@@ -12191,7 +12191,7 @@
     "type": "int",
     "json": 2,
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "encode64(in.a)",
@@ -12204,7 +12204,7 @@
     "type": "string",
     "json": "AAo=",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "decode64(in.a)",
@@ -12219,7 +12219,7 @@
       "ok": "AAo="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "hex(in.a)",
@@ -12232,7 +12232,7 @@
     "type": "string",
     "json": "000a",
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "unhex(in.a)",
@@ -12247,7 +12247,7 @@
       "ok": "AAo="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "uri_component(in.a)",
@@ -12260,7 +12260,7 @@
     "type": "string",
     "json": "%00%0A",
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "uri_text(in.a)",
@@ -12273,7 +12273,7 @@
     "type": "string",
     "json": "%00%0A",
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12288,7 +12288,7 @@
       "ok": "\u0000\n"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 21
+    "cost": 22
   },
   {
     "expr": "utf8(in.a)",
@@ -12301,7 +12301,7 @@
     "type": "bytes",
     "json": "QSBaOy8/OkAmPSskLCMl",
     "spec": "Encoding, hashing and JSON",
-    "cost": 42
+    "cost": 43
   },
   {
     "expr": "text(in.a)",
@@ -12316,7 +12316,7 @@
       "ok": "A Z;/?:@&=+$,#%"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 43
+    "cost": 44
   },
   {
     "expr": "bytes_len(in.a)",
@@ -12329,7 +12329,7 @@
     "type": "int",
     "json": 15,
     "spec": "Encoding, hashing and JSON",
-    "cost": 31
+    "cost": 32
   },
   {
     "expr": "bytes_len(in.a)",
@@ -12342,7 +12342,7 @@
     "type": "int",
     "json": 15,
     "spec": "Encoding, hashing and JSON",
-    "cost": 31
+    "cost": 32
   },
   {
     "expr": "encode64(in.a)",
@@ -12355,7 +12355,7 @@
     "type": "string",
     "json": "QSBaOy8/OkAmPSskLCMl",
     "spec": "Encoding, hashing and JSON",
-    "cost": 47
+    "cost": 48
   },
   {
     "expr": "decode64(in.a)",
@@ -12370,7 +12370,7 @@
       "ok": "QSBaOy8/OkAmPSskLCMl"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 48
+    "cost": 49
   },
   {
     "expr": "hex(in.a)",
@@ -12383,7 +12383,7 @@
     "type": "string",
     "json": "41205a3b2f3f3a40263d2b242c2325",
     "spec": "Encoding, hashing and JSON",
-    "cost": 57
+    "cost": 58
   },
   {
     "expr": "unhex(in.a)",
@@ -12398,7 +12398,7 @@
       "ok": "QSBaOy8/OkAmPSskLCMl"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 58
+    "cost": 59
   },
   {
     "expr": "uri_component(in.a)",
@@ -12411,7 +12411,7 @@
     "type": "string",
     "json": "A%20Z%3B%2F%3F%3A%40%26%3D%2B%24%2C%23%25",
     "spec": "Encoding, hashing and JSON",
-    "cost": 68
+    "cost": 69
   },
   {
     "expr": "uri_text(in.a)",
@@ -12424,7 +12424,7 @@
     "type": "string",
     "json": "A%20Z;/?:@&=+$,#%25",
     "spec": "Encoding, hashing and JSON",
-    "cost": 46
+    "cost": 47
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12439,7 +12439,7 @@
       "ok": "A Z;/?:@&=+$,#%"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 47
+    "cost": 48
   },
   {
     "expr": "text(in.a)",
@@ -12454,7 +12454,7 @@
       "error": "InvalidUtf8"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 25
+    "cost": 26
   },
   {
     "expr": "text(in.a)",
@@ -12469,7 +12469,7 @@
       "error": "InvalidUtf8"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "text(in.a)",
@@ -12484,7 +12484,7 @@
       "error": "InvalidUtf8"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 27
+    "cost": 28
   },
   {
     "expr": "text(in.a)",
@@ -12499,7 +12499,7 @@
       "error": "InvalidUtf8"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 28
+    "cost": 29
   },
   {
     "expr": "text(in.a)",
@@ -12514,7 +12514,7 @@
       "error": "InvalidUtf8"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 28
+    "cost": 29
   },
   {
     "expr": "decode64(in.a)",
@@ -12529,7 +12529,7 @@
       "error": "InvalidBase64"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 28
+    "cost": 29
   },
   {
     "expr": "decode64(in.a)",
@@ -12544,7 +12544,7 @@
       "error": "InvalidBase64"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 29
+    "cost": 30
   },
   {
     "expr": "decode64(in.a)",
@@ -12559,7 +12559,7 @@
       "error": "InvalidBase64"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 31
+    "cost": 32
   },
   {
     "expr": "decode64(in.a)",
@@ -12574,7 +12574,7 @@
       "error": "InvalidBase64"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 30
+    "cost": 31
   },
   {
     "expr": "decode64(in.a)",
@@ -12589,7 +12589,7 @@
       "error": "InvalidBase64"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 31
+    "cost": 32
   },
   {
     "expr": "decode64(in.a)",
@@ -12604,7 +12604,7 @@
       "error": "InvalidBase64"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 30
+    "cost": 31
   },
   {
     "expr": "decode64(in.a)",
@@ -12619,7 +12619,7 @@
       "error": "InvalidBase64"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 30
+    "cost": 31
   },
   {
     "expr": "decode64(in.a)",
@@ -12634,7 +12634,7 @@
       "ok": ""
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 13
+    "cost": 14
   },
   {
     "expr": "decode64(in.a)",
@@ -12649,7 +12649,7 @@
       "ok": "AA=="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "decode64(in.a)",
@@ -12664,7 +12664,7 @@
       "ok": "AAA="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "decode64(in.a)",
@@ -12679,7 +12679,7 @@
       "ok": "AAAA"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "unhex(in.a)",
@@ -12694,7 +12694,7 @@
       "error": "InvalidHex"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "unhex(in.a)",
@@ -12709,7 +12709,7 @@
       "error": "InvalidHex"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 25
+    "cost": 26
   },
   {
     "expr": "unhex(in.a)",
@@ -12724,7 +12724,7 @@
       "error": "InvalidHex"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "unhex(in.a)",
@@ -12739,7 +12739,7 @@
       "error": "InvalidHex"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 25
+    "cost": 26
   },
   {
     "expr": "unhex(in.a)",
@@ -12754,7 +12754,7 @@
       "error": "InvalidHex"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "unhex(in.a)",
@@ -12769,7 +12769,7 @@
       "error": "InvalidHex"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 27
+    "cost": 28
   },
   {
     "expr": "unhex(in.a)",
@@ -12784,7 +12784,7 @@
       "ok": ""
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 13
+    "cost": 14
   },
   {
     "expr": "unhex(in.a)",
@@ -12799,7 +12799,7 @@
       "ok": "AA=="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "unhex(in.a)",
@@ -12814,7 +12814,7 @@
       "ok": "ASNFZ4mrze8="
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 37
+    "cost": 38
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12829,7 +12829,7 @@
       "error": "InvalidUri"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12844,7 +12844,7 @@
       "error": "InvalidUri"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 25
+    "cost": 26
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12859,7 +12859,7 @@
       "error": "InvalidUri"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12874,7 +12874,7 @@
       "error": "InvalidUri"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12889,7 +12889,7 @@
       "error": "InvalidUri"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 29
+    "cost": 30
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12904,7 +12904,7 @@
       "error": "InvalidUri"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12919,7 +12919,7 @@
       "ok": "\u0000"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12934,7 +12934,7 @@
       "ok": "a+b"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 19
+    "cost": 20
   },
   {
     "expr": "uri_decode(in.a)",
@@ -12949,7 +12949,7 @@
       "ok": "/"
     },
     "spec": "Encoding, hashing and JSON",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -12963,7 +12963,7 @@
     "type": "string",
     "json": "d41d8cd98f00b204e9800998ecf8427e",
     "spec": "Encoding, hashing and JSON",
-    "cost": 53
+    "cost": 55
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -12977,7 +12977,7 @@
     "type": "string",
     "json": "900150983cd24fb0d6963f7d28e17f72",
     "spec": "Encoding, hashing and JSON",
-    "cost": 80
+    "cost": 82
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -12991,7 +12991,7 @@
     "type": "string",
     "json": "e2c865db4162bed963bfaa9ef6ac18f0",
     "spec": "Encoding, hashing and JSON",
-    "cost": 2357
+    "cost": 2359
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13005,7 +13005,7 @@
     "type": "string",
     "json": "da39a3ee5e6b4b0d3255bfef95601890afd80709",
     "spec": "Encoding, hashing and JSON",
-    "cost": 62
+    "cost": 64
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13019,7 +13019,7 @@
     "type": "string",
     "json": "a9993e364706816aba3e25717850c26c9cd0d89d",
     "spec": "Encoding, hashing and JSON",
-    "cost": 89
+    "cost": 91
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13033,7 +13033,7 @@
     "type": "string",
     "json": "4916d6bdb7f78e6803698cab32d1586ea457dfc8",
     "spec": "Encoding, hashing and JSON",
-    "cost": 2366
+    "cost": 2368
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13047,7 +13047,7 @@
     "type": "string",
     "json": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "spec": "Encoding, hashing and JSON",
-    "cost": 88
+    "cost": 90
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13061,7 +13061,7 @@
     "type": "string",
     "json": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     "spec": "Encoding, hashing and JSON",
-    "cost": 115
+    "cost": 117
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13075,7 +13075,7 @@
     "type": "string",
     "json": "40aff2e9d2d8922e47afd4648e6967497158785fbd1da870e7110266bf944880",
     "spec": "Encoding, hashing and JSON",
-    "cost": 2392
+    "cost": 2394
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13089,7 +13089,7 @@
     "type": "string",
     "json": "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
     "spec": "Encoding, hashing and JSON",
-    "cost": 120
+    "cost": 122
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13103,7 +13103,7 @@
     "type": "string",
     "json": "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7",
     "spec": "Encoding, hashing and JSON",
-    "cost": 147
+    "cost": 149
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13117,7 +13117,7 @@
     "type": "string",
     "json": "ffdaebff65ed05cf400f0221c4ccfb4b2104fb6a51f87e40be6c4309386bfdec2892e9179b34632331a59592737db5c5",
     "spec": "Encoding, hashing and JSON",
-    "cost": 2424
+    "cost": 2426
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13131,7 +13131,7 @@
     "type": "string",
     "json": "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
     "spec": "Encoding, hashing and JSON",
-    "cost": 152
+    "cost": 154
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13145,7 +13145,7 @@
     "type": "string",
     "json": "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
     "spec": "Encoding, hashing and JSON",
-    "cost": 179
+    "cost": 181
   },
   {
     "expr": "hash(in.a,in.b)",
@@ -13159,7 +13159,7 @@
     "type": "string",
     "json": "1e7b80bc8edc552c8feeb2780e111477e5bc70465fac1a77b29b35980c3f0ce4a036a6c9462036824bd56801e62af7e9feba5c22ed8a5af877bf7de117dcac6d",
     "spec": "Encoding, hashing and JSON",
-    "cost": 2456
+    "cost": 2458
   },
   {
     "expr": "upper(in.a)",
@@ -13172,7 +13172,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "lower(in.a)",
@@ -13185,7 +13185,7 @@
     "type": "string",
     "json": "",
     "spec": "Text",
-    "cost": 12
+    "cost": 13
   },
   {
     "expr": "upper(in.a)",
@@ -13198,7 +13198,7 @@
     "type": "string",
     "json": "ABC XYZ",
     "spec": "Text",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "lower(in.a)",
@@ -13211,7 +13211,7 @@
     "type": "string",
     "json": "abc xyz",
     "spec": "Text",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "upper(in.a)",
@@ -13224,7 +13224,7 @@
     "type": "string",
     "json": "A😀B",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "lower(in.a)",
@@ -13237,7 +13237,7 @@
     "type": "string",
     "json": "a😀b",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "upper(in.a)",
@@ -13250,7 +13250,7 @@
     "type": "string",
     "json": "STRASSE",
     "spec": "Text",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "lower(in.a)",
@@ -13263,7 +13263,7 @@
     "type": "string",
     "json": "straße",
     "spec": "Text",
-    "cost": 26
+    "cost": 27
   },
   {
     "expr": "upper(in.a)",
@@ -13276,7 +13276,7 @@
     "type": "string",
     "json": "İ",
     "spec": "Text",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "lower(in.a)",
@@ -13289,7 +13289,7 @@
     "type": "string",
     "json": "i̇",
     "spec": "Text",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "upper(in.a)",
@@ -13302,7 +13302,7 @@
     "type": "string",
     "json": "FFI",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "lower(in.a)",
@@ -13315,7 +13315,7 @@
     "type": "string",
     "json": "ﬃ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "upper(in.a)",
@@ -13328,7 +13328,7 @@
     "type": "string",
     "json": "J̌",
     "spec": "Text",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "lower(in.a)",
@@ -13341,7 +13341,7 @@
     "type": "string",
     "json": "ǰ",
     "spec": "Text",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "upper(in.a)",
@@ -13354,7 +13354,7 @@
     "type": "string",
     "json": "Ϊ́",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "lower(in.a)",
@@ -13367,7 +13367,7 @@
     "type": "string",
     "json": "ΐ",
     "spec": "Text",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "upper(in.a)",
@@ -13380,7 +13380,7 @@
     "type": "string",
     "json": "ἈΙ",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "lower(in.a)",
@@ -13393,7 +13393,7 @@
     "type": "string",
     "json": "ᾀ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "upper(in.a)",
@@ -13406,7 +13406,7 @@
     "type": "string",
     "json": "ΟΣ",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "lower(in.a)",
@@ -13419,7 +13419,7 @@
     "type": "string",
     "json": "ος",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "upper(in.a)",
@@ -13432,7 +13432,7 @@
     "type": "string",
     "json": "ΟΣΑ",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "lower(in.a)",
@@ -13445,7 +13445,7 @@
     "type": "string",
     "json": "οσα",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "upper(in.a)",
@@ -13458,7 +13458,7 @@
     "type": "string",
     "json": "AΣ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "lower(in.a)",
@@ -13471,7 +13471,7 @@
     "type": "string",
     "json": "aς",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "upper(in.a)",
@@ -13484,7 +13484,7 @@
     "type": "string",
     "json": "AΣ́",
     "spec": "Text",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "lower(in.a)",
@@ -13497,7 +13497,7 @@
     "type": "string",
     "json": "aς́",
     "spec": "Text",
-    "cost": 22
+    "cost": 23
   },
   {
     "expr": "upper(in.a)",
@@ -13510,7 +13510,7 @@
     "type": "string",
     "json": "AΣ́B",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "lower(in.a)",
@@ -13523,7 +13523,7 @@
     "type": "string",
     "json": "aσ́b",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "upper(in.a)",
@@ -13536,7 +13536,7 @@
     "type": "string",
     "json": "AΣ́!",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "lower(in.a)",
@@ -13549,7 +13549,7 @@
     "type": "string",
     "json": "aς́!",
     "spec": "Text",
-    "cost": 24
+    "cost": 25
   },
   {
     "expr": "upper(in.a)",
@@ -13562,7 +13562,7 @@
     "type": "string",
     "json": "Σ",
     "spec": "Text",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "lower(in.a)",
@@ -13575,7 +13575,7 @@
     "type": "string",
     "json": "σ",
     "spec": "Text",
-    "cost": 16
+    "cost": 17
   },
   {
     "expr": "upper(in.a)",
@@ -13588,7 +13588,7 @@
     "type": "string",
     "json": "AΣB",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "lower(in.a)",
@@ -13601,7 +13601,7 @@
     "type": "string",
     "json": "aσb",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "upper(in.a)",
@@ -13614,7 +13614,7 @@
     "type": "string",
     "json": "Ᲊ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "lower(in.a)",
@@ -13627,7 +13627,7 @@
     "type": "string",
     "json": "ᲊ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "upper(in.a)",
@@ -13640,7 +13640,7 @@
     "type": "string",
     "json": "𐵐",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "lower(in.a)",
@@ -13653,7 +13653,7 @@
     "type": "string",
     "json": "𐵰",
     "spec": "Text",
-    "cost": 20
+    "cost": 21
   },
   {
     "expr": "upper(in.a)",
@@ -13666,7 +13666,7 @@
     "type": "string",
     "json": "Ɤ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "lower(in.a)",
@@ -13679,7 +13679,7 @@
     "type": "string",
     "json": "ɤ",
     "spec": "Text",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "upper(in.a)",
@@ -13692,7 +13692,7 @@
     "type": "string",
     "json": "Ƛ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "lower(in.a)",
@@ -13705,7 +13705,7 @@
     "type": "string",
     "json": "ƛ",
     "spec": "Text",
-    "cost": 17
+    "cost": 18
   },
   {
     "expr": "upper(in.a)",
@@ -13718,7 +13718,7 @@
     "type": "string",
     "json": "IIIİ",
     "spec": "Text",
-    "cost": 23
+    "cost": 24
   },
   {
     "expr": "lower(in.a)",
@@ -13731,7 +13731,7 @@
     "type": "string",
     "json": "iiıi̇",
     "spec": "Text",
-    "cost": 25
+    "cost": 26
   },
   {
     "expr": "upper(in.a)",
@@ -13744,7 +13744,7 @@
     "type": "string",
     "json": "İ",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "lower(in.a)",
@@ -13757,7 +13757,7 @@
     "type": "string",
     "json": "i̇",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "upper(in.a)",
@@ -13770,7 +13770,7 @@
     "type": "string",
     "json": "Í",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   },
   {
     "expr": "lower(in.a)",
@@ -13783,6 +13783,6 @@
     "type": "string",
     "json": "í",
     "spec": "Text",
-    "cost": 18
+    "cost": 19
   }
 ]
