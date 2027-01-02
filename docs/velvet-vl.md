@@ -1,6 +1,6 @@
 # Velvet qa1 gate design note
 
-This note covers the first compact program, the qa1 gate. It is a test profile of the `velvet` command and not the format for new workflows. The [language specification](velvet-language.md) defines that format and gives the [standing of each other one](velvet-language.md#other-formats). Where the two differ, the specification wins.
+This note covers the first compact program, the qa1 gate. It is a test profile of the `velvet` command and is not Flow. [The Flowlang Specification](velvet-language.md) defines the language for new workflows. [Legacy forms](velvet-1/legacy-forms.md#part-a--compact-programs) defines the compact programs. Where this note differs from it, that document wins.
 
 The qa1 profile has a closed Boolean input schema and a fixed host contract.
 

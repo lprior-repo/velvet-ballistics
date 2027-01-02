@@ -1,8 +1,8 @@
 # Proving dense Flow and plans
 
-The files here are legacy dense Flow and frozen plans. They are the only sources that the proof commands read today. Write new workflows in the spelled-out `wf v=1` form, which [the specification](../../velvet-language.md#write-this) shows first. `expand` prints that form for a dense file. No command turns it back into the dense form.
+The files here are legacy dense Flow and frozen plans. They are the only sources that the proof commands read today. Write new workflows in Flow, which [the Flowlang Specification](../../velvet-language.md) defines. `expand` prints the edition 1.5 form of a dense file. No command turns it back into the dense form.
 
-See [Part L](../../velvet-language.md#part-l--legacy-dense-flow) for dense Flow, [Part P](../../velvet-language.md#part-p--plans) for plans and [Part D](../../velvet-language.md#part-d--symbolic-proofs) for the proof rules. From the repository root run
+See [Part L](../legacy-forms.md#part-l--legacy-dense-flow) for dense Flow, [Part P](../legacy-forms.md#part-p--plans) for plans and [Part D](../legacy-forms.md#part-d--symbolic-proofs) for the proof rules. From the repository root run
 
 ```sh
 d=docs/velvet-1/general

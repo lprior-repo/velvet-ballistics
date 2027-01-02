@@ -1,18 +1,19 @@
 # Velvet
 
-Velvet is a workflow language with one format. Write Flow, spelled out one clause per line, in a `.vl` file that begins with `wf v=1`. The [language specification](docs/velvet-language.md) starts with an example and the rules for authors.
+Velvet is a durable workflow engine with a language of its own. The language is Flowlang, or Flow for short. [The Flowlang Specification](docs/velvet-language.md) defines it. Programs are `.vl` files.
 
-Nothing runs Flow yet. This is what the code does today.
+Nothing runs Flow yet. This is what the code does today. [Flowlang status](docs/flowlang-status.md) has the details.
 
 | Format | Today | Standing |
 | --- | --- | --- |
-| Flow, `wf v=1` | Grammar and graph checks only | The format for new workflows |
+| Flow, edition 1.6 | Specified only | The language for new workflows |
+| Flow, edition 1.5 | Grammar and graph checks only | [Legacy](docs/velvet-1/legacy-forms.md) |
 | Dense Flow | Proved offline against a host contract | Legacy spelling |
 | Plan | Proved offline against a host contract | Frozen |
 | Compact programs | Checked and run by the `velvet` command | Test profiles |
 | YAML | Run by the runtime below | Frozen, to be retired once Flow runs |
 
-Check a Flow file.
+Check an edition 1.5 file.
 
 ```bash
 cargo run --locked -q -p velvet-compiler -- structural docs/velvet-1/valid/label.vl
@@ -85,7 +86,9 @@ For `collect`, `pages` limits the number of pages and `items` limits the number 
 
 ## Documentation
 
-- [Velvet language specification](docs/velvet-language.md)
+- [The Flowlang Specification](docs/velvet-language.md)
+- [Flowlang status](docs/flowlang-status.md)
+- [Legacy forms](docs/velvet-1/legacy-forms.md)
 - [Runtime architecture and YAML contract](velvet-ballistics-MASTER.md)
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
