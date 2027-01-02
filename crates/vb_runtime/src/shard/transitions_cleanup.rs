@@ -46,7 +46,6 @@ impl crate::shard::Shard {
         state: RunState,
         trace: TraceEvent,
     ) -> RuntimeResult<()> {
-        self.control.result_watch.abandon(run);
         let _removed_timer = self.pending_timer_remove(run);
         let _removed_action = self.pending_action_remove(run);
         self.clear_pending_ask_authority(run);

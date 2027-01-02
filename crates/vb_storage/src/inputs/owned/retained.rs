@@ -100,7 +100,7 @@ fn named_artifact(bytes: &[u8], run: RunId) -> Result<WorkflowDigest, JournalErr
             codec::decode_record(bytes, MAGIC_INDEX_RECORD, MAX_RUN_INPUT_BYTES)?;
         (record.run(), record.artifact_digest())
     };
-    if crate::index_identity::same_owner(owner.get(), run.get()) {
+    if owner == run {
         return Ok(artifact);
     }
     Err(JournalError::WrongRun {

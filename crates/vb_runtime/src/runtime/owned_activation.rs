@@ -42,13 +42,20 @@ impl Runtime {
         })
     }
 
-    /// The result of a watched run, once. Nothing while it runs, and nothing when it
-    /// ended without finishing.
+    /// The result of a watched run, once. Nothing while the run is active. Asking when it
+    /// is not active ends the watch, also when it failed, was stopped or never started.
     pub fn take_result(
         &mut self,
         run: RunId,
     ) -> RuntimeResult<Option<crate::runtime::FinishedResult>> {
-        Ok(self.shard_for_mut(run)?.control.result_watch.take(run))
+        let shard = self.shard_for_mut(run)?;
+        if shard.run_state_get(run).is_some() {
+            return Ok(None);
+        }
+        let watch = &mut shard.control.result_watch;
+        let result = watch.take(run);
+        watch.abandon(run);
+        Ok(result)
     }
 
     pub fn inspect_run_state(&self, run: RunId) -> RuntimeResult<&crate::shard::types::RunState> {

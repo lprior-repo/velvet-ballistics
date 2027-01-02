@@ -56,7 +56,7 @@ impl<T> Watch<T> {
         }
     }
 
-    /// The run ended without a result.
+    /// Stop waiting for `run`, which has no result to give.
     pub(crate) fn abandon(&mut self, run: RunId) {
         if matches!(self, Self::Waiting(watched) if *watched == run) {
             *self = Self::Idle;
