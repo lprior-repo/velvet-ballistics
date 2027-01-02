@@ -2360,7 +2360,7 @@ The compiler expands the eight bindings into eleven operations. With the supplie
 
 ## P2. Syntax and identity
 
-A plan has one root function. Its entry marker is `@plan`. A host selecting the plan profile must provide a separate `vl-plan-1.5` contract. A Flow file continues to use `vl-proof-1`. A failed check never switches profiles.
+A plan has one root function. Its entry marker is `@plan`. A host selecting the plan profile must provide a separate `vl-plan-1.5` contract. A dense Flow file uses `vl-proof-1`. A failed check never switches profiles.
 
 ```text
 plan     ::= "flow " id "(" seconds "s," bytes "," id ")" LF

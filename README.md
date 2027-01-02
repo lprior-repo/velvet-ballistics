@@ -1,12 +1,32 @@
 # Velvet
 
-Velvet compiles agent workflows. The Velvet 1.5 compiler and proof generator run offline in safe Rust. The older compact command below runs a smaller set of workflows.
+Velvet is a workflow language with one format. Write Flow, spelled out one clause per line, in a `.vl` file that begins with `wf v=1`. The [language specification](docs/velvet-language.md) starts with an example and the rules for authors.
+
+Nothing runs Flow yet. This is what the code does today.
+
+| Format | Today | Standing |
+| --- | --- | --- |
+| Flow, `wf v=1` | Grammar and graph checks only | The format for new workflows |
+| Dense Flow | Proved offline against a host contract | Legacy spelling |
+| Plan | Proved offline against a host contract | Frozen |
+| Compact programs | Checked and run by the `velvet` command | Test profiles |
+| YAML | Run by the runtime below | Frozen, to be retired once Flow runs |
+
+Check a Flow file.
+
+```bash
+cargo run --locked -q -p velvet-compiler -- structural docs/velvet-1/valid/label.vl
+```
+
+Prove a legacy dense file or a plan against its host contract.
 
 ```bash
 d=docs/velvet-1/general
 cargo run --locked -q -p velvet-compiler -- explain "$d/examples/impact.vl" "$d/contracts/impact.json"
 bash scripts/check-velvet-native.sh
 ```
+
+Run the compact programs.
 
 ```bash
 cargo build --locked -p vb_compile --bin velvet
@@ -16,11 +36,11 @@ d=crates/vb_compile/examples/dense
 target/debug/velvet run "$d/count.vl" "$d/decisions.rows"
 ```
 
-See the [Velvet 1.5 specification](docs/velvet-language.md), [conformance kit](docs/velvet-1/README.md) and [review record](docs/velvet-1/REVIEW.md). The [general dense compiler](docs/velvet-1/general/README.md) checks all twelve Flow operations and the six-model plan profile offline. See the [combined plan](docs/velvet-1/general/examples/impact.vl). The velvet-proof command replays arithmetic certificates and retains the earlier family commands. The velvet command executes the three compact profiles. General Flow execution remains under development.
+See also the [conformance kit](docs/velvet-1/README.md), [review record](docs/velvet-1/REVIEW.md) and [proof compiler guide](docs/velvet-1/general/README.md). The `velvet-proof` command replays arithmetic certificates and keeps the earlier family commands.
 
 ## Existing YAML runtime
 
-A synchronous workflow runtime. Strict YAML compiles to validated numeric IR. Shards execute bounded steps, dispatch actions and suspend for external inputs. Fjall stores the journal; Unix sockets carry control commands.
+This is what runs workflows today. Its YAML language is frozen. Strict YAML compiles to validated numeric IR. Shards execute bounded steps, dispatch actions and suspend for external inputs. Fjall stores the journal; Unix sockets carry control commands.
 
 ### YAML quickstart
 
@@ -42,7 +62,7 @@ rm -f "$input"
 
 - `--input-bin` takes a file, not stdin. Use an empty file for no required inputs or a Postcard-encoded `SlotValue` slice.
 - Use `--db <path>` with `--durability strict` or `journaled` for persistence.
-- `diff` returns 0 for equivalent workflows (`1s` vs `1000ms`), 1 for semantic changes including executable strings or required capabilities, and 2 on error. Use `--db <path>` for a stored baseline.
+- `diff` returns 0 for equivalent workflows (`1s` vs `1000ms`), 1 for semantic changes including executable strings or required capabilities, and 2 on error. It does not compare triggers, so a changed `when` still returns 0. Use `--db <path>` for a stored baseline.
 
 ## Workflow inputs and collection limits
 
@@ -65,6 +85,7 @@ For `collect`, `pages` limits the number of pages and `items` limits the number 
 
 ## Documentation
 
-- [Architecture contract](velvet-ballistics-MASTER.md)
+- [Velvet language specification](docs/velvet-language.md)
+- [Runtime architecture and YAML contract](velvet-ballistics-MASTER.md)
 
 Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
