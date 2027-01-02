@@ -12,9 +12,9 @@ This document defines the language. [Flowlang status](flowlang-status.md) record
 - [Lexical elements](#lexical-elements)<br>[Comments](#comments) · [Tokens](#tokens) · [Reserved names](#reserved-names)
 - [Program structure](#program-structure)<br>[Ordering and omission](#ordering-and-omission) · [Graphs](#graphs) · [Slots](#slots) · [Declared reads and writes](#declared-reads-and-writes) · [Names and units](#names-and-units) · [Assertions](#assertions) · [Routes](#routes) · [Triggers](#triggers)
 - [Canonical form](#canonical-form)
-- [Types](#types)<br>[Kinds and their values](#kinds-and-their-values) · [The value lattice](#the-value-lattice) · [Meet rules](#meet-rules) · [Records](#records) · [Patterns](#patterns) · [Defaults](#defaults) · [Type declarations](#type-declarations) · [Host types and effective types](#host-types-and-effective-types) · [Explicit bounds](#explicit-bounds) · [Deciding inclusion](#deciding-inclusion) · [Joining control paths](#joining-control-paths) · [Logical size](#logical-size) · [Decoding JSON](#decoding-json)
+- [Types](#types)<br>[Kinds and their values](#kinds-and-their-values) · [The value lattice](#the-value-lattice) · [Meet rules](#meet-rules) · [Records](#records) · [Patterns](#patterns) · [Defaults](#defaults) · [Type declarations](#type-declarations) · [Host types and effective types](#host-types-and-effective-types) · [Explicit bounds](#explicit-bounds) · [Deciding inclusion](#deciding-inclusion) · [Joining control paths](#joining-control-paths) · [Logical size](#logical-size) · [Decoding JSON](#decoding-json) · [Encoding JSON](#encoding-json)
 - [Constants](#constants)
-- [Expressions](#expressions)<br>[Grammar of expressions](#grammar-of-expressions) · [Names in scope](#names-in-scope) · [Evaluation](#evaluation) · [Operators](#operators) · [Case](#case) · [Folds](#folds) · [Macros](#macros) · [Context values](#context-values) · [Cost](#cost)
+- [Expressions](#expressions)<br>[Grammar of expressions](#grammar-of-expressions) · [Names in scope](#names-in-scope) · [Typing](#typing) · [Evaluation](#evaluation) · [Operators](#operators) · [Case](#case) · [Folds](#folds) · [Macros](#macros) · [Context values](#context-values) · [Cost](#cost)
 - [Built-in functions](#built-in-functions)<br>[General](#general) · [Numbers](#numbers) · [Lists](#lists) · [Dictionaries and records](#dictionaries-and-records) · [Text](#text) · [Encoding, hashing and JSON](#encoding-hashing-and-json) · [Time functions](#time-functions) · [Transformations](#transformations)
 - [States](#states)<br>[Common clauses](#common-clauses) · [Pass](#pass) · [Choice](#choice) · [Wait](#wait) · [Succeed](#succeed) · [Fail](#fail) · [Task](#task) · [HTTP](#http) · [Parallel](#parallel) · [Map](#map) · [Reduce](#reduce) · [Loop](#loop) · [Call](#call) · [Ask](#ask) · [Event](#event) · [Observe](#observe) · [Report_fail](#report_fail)
 - [Execution](#execution)<br>[Runs](#runs) · [Steps](#steps) · [Deadlines](#deadlines) · [Cancellation](#cancellation) · [Evaluation and commit](#evaluation-and-commit)
@@ -23,7 +23,7 @@ This document defines the language. [Flowlang status](flowlang-status.md) record
 - [Durability](#durability)<br>[History](#history) · [Resume](#resume) · [Redrive](#redrive)
 - [Runtime profiles](#runtime-profiles)<br>[The workflow runtime](#the-workflow-runtime) · [The DAG runtime](#the-dag-runtime) · [Engine requirements](#engine-requirements) · [Simulation](#simulation)
 - [The host contract](#the-host-contract)<br>[Limits](#limits) · [Grants](#grants) · [Conditions on the program](#conditions-on-the-program) · [Public data](#public-data) · [Program identity](#program-identity)
-- [Verification](#verification)<br>[Admission](#admission) · [Verification conditions](#verification-conditions) · [Symbolic values](#symbolic-values) · [Accumulators and carries](#accumulators-and-carries) · [Maps of any size](#maps-of-any-size) · [Budgets](#budgets) · [The logic](#the-logic) · [Certificates](#certificates) · [Determinism](#determinism) · [Evidence](#evidence) · [When the check runs](#when-the-check-runs) · [Diagnostics](#diagnostics)
+- [Verification](#verification)<br>[Admission](#admission) · [Verification conditions](#verification-conditions) · [Symbolic values](#symbolic-values) · [Facts about results](#facts-about-results) · [Merging facts](#merging-facts) · [Accumulators and carries](#accumulators-and-carries) · [Maps of any size](#maps-of-any-size) · [Budgets](#budgets) · [The logic](#the-logic) · [Certificates](#certificates) · [Determinism](#determinism) · [Evidence](#evidence) · [When the check runs](#when-the-check-runs) · [Diagnostics](#diagnostics)
 - [The compiler](#the-compiler)
 - [Strictness](#strictness)<br>[What the guarantee covers](#what-the-guarantee-covers) · [What the guarantee does not cover](#what-the-guarantee-does-not-cover)
 - [Conformance](#conformance)<br>[Checkers](#checkers) · [Runtimes](#runtimes) · [Hosts](#hosts)
@@ -113,7 +113,7 @@ nonzero      = "1" … "9" .
 3. Indentation is part of the syntax. A clause line starts with exactly two spaces. Every other line starts in the first column.
 4. One space separates fields. No other space may appear outside a string literal or a comment.
 
-Each rule gives one spelling for one meaning, so a reviewer and a checker read the same program. Text that breaks one of them and can still be read is `E_FORMAT`, and [Canonical form](#canonical-form) says how to repair it. Anything else that does not match the grammar is `E_SYNTAX`. Bytes that are not UTF-8 are `E_UTF8`.
+Each rule leaves one layout for one sequence of tokens, so a reviewer and a checker read the same program. Text that breaks one of them and can still be read is `E_FORMAT`, and [Canonical form](#canonical-form) says how to repair it. Anything else that does not match the grammar is `E_SYNTAX`. Bytes that are not UTF-8 are `E_UTF8`.
 
 ### Source limits
 
@@ -148,7 +148,6 @@ A comment is a whole line whose first two bytes are `//`.
 2. An indented `//`, a `//` after other text and a block comment are errors.
 3. The **canonical source** is the file with every comment line removed, LF included. Parsing, [identity](#program-identity), approval and proof all use the canonical source.
 4. Diagnostics count lines in the file as written.
-
 5. The rules about comments apply to the file as written, when `flow check` or `flow build` reads it. A later re-check uses the canonical source, which has none.
 6. A comment that contains the word `TODO`, `FIXME`, `HACK` or `XXX` is `E_DEBT`. Unfinished work does not compile.
 
@@ -242,7 +241,7 @@ A **slot** is an immutable variable of one graph invocation, read as `v.name`.
 1. A state writes slots through `set=[...]` on an exit that ends in `next`. Each slot is written once on any path. Writing a slot that exists is `E_SETS`.
 2. Every expression in a state reads the slots as they were when the state was entered. `set=[seen_count=in.count,total_count=v.seen_count+1]` cannot read the new `seen_count`.
 3. All assignments of an exit become visible together when the exit commits.
-4. Where two edges meet, each must carry the same slot names, and each slot must have compatible types on every edge. The slot's type after the meeting point is the [join](#joining-control-paths) of the incoming types. A mismatch is `E_JOIN`. A missing slot never becomes `null`.
+4. Where two edges meet, each must carry the same slot names, and each slot must have compatible types on every edge. The slot's type after the meeting point is the [join](#joining-control-paths) of the incoming types. To bring an `int` and a `string` together, annotate the slot as `int|string` on both. A mismatch is `E_JOIN`. A missing slot never becomes `null`.
 
 ### Declared reads and writes
 
@@ -304,16 +303,19 @@ Expect    = "  expect cond=(" Expr ")" newline .
 4. **`expect`.** Nothing about an outside answer can be proved, so this is a test. The runtime makes it when a successful result arrives, after the result has been checked against its type. If it is false, the operation ends in the ordinary error `Unexpected`, which goes to the handlers and never to a retry. If it is true, it is a premise on the `ok` line.
 5. An assertion of the first four kinds that cannot be proved is `E_ASSERT`. If one is false while the program runs, the engine or the machine is broken, and the run ends with the [hard fault](#hard-faults) `AssertFailed`.
 
-**Density.** These counts are the least that compiles. A host may ask for more. Too few is `E_DENSITY`.
+**Density.** These counts are the least that compiles. A host may ask for more. Too few is `E_DENSITY`. A type is **unrestricted** if it equals its [kind form](#typing), as `unit`, `bool` and a record of those do. Nothing that can be false is true of all its values, so nothing is asked about it.
 
-- Every graph has at least one `requires`. It has at least one `ensures`, unless its result type is `unit`.
-- Every graph has at least one `never` in one of its states. Both the space that is expected and the space that is not are asserted.
-- A graph with `n` states has at least `n/2` assertions of all kinds, rounded up, and never fewer than two.
-- An `ok` line that reads `res` needs an `expect` that reads `res`, in the five kinds of state that accept one.
+1. Every graph has at least one `requires`, unless its input type is unrestricted. It has at least one `ensures`, unless its result type is unrestricted.
+2. Every graph has at least one `never` in one of its states. Both the space that is expected and the space that is not are asserted.
+3. A graph with `n` states has at least `n/2` assertions of all kinds, rounded up, and never fewer than two.
+4. A graph whose input type is unrestricted is exempt from rule 2. For rule 3, its `n` counts only the states whose `uses` is not empty, `n/2` is rounded down and there is no least number.
+5. An `ok` line that reads `res` needs an `expect` that reads `res`, in the five kinds of state that accept one.
 
-**Substance.** An assertion that cannot be false says nothing. The checker asks for values of the same kinds, with every bound removed, that would make it false. If there are none, as for `true`, `in.n_count==in.n_count` or `len(in.rows)>=0`, it is `E_VACUOUS`. Repeating a bound that the type already gives is allowed, because the runtime's second test has a use.
+**What counts.** Only the program's own lines count, and only these: a `requires` that reads `in`, an `ensures` that reads `out`, an `expect` that reads `res`, and an `assert` or `never` that reads `in` or a slot. Lines of one graph that make the same claim count once. Two claims are the same if they are equal in this form: `never` is written as the `assert` of its negation, `a>b` as `b<a`, `a>=b` as `b<=a`, and the operands of `==`, `!=`, `&&`, `||`, `+` and `*` are in ASCII order.
 
-**One claim on each line.** `&&` at the top of an assertion and `||` at the top of a `never` are `E_SPLIT`. Write two lines, so that a refusal names the part that failed. Write an implication as `!a||b`.
+**Substance.** An assertion that cannot be false says nothing. The checker asks for values of the [kind forms](#typing) of everything it reads that would make it false. If there are none, as for `true`, `in.n_count==in.n_count` or `len(in.rows)>=0`, it is `E_VACUOUS`. Repeating a bound that the type already gives is allowed, because the runtime's second test has a use.
+
+**One claim on each line.** `&&` at the top of an assertion and `||` at the top of a `never` are `E_SPLIT`. So is a conditional with a `bool` result at the top of either, since it can spell both. The top of `let(x,a,b)` is the top of `b`. Write two lines, so that a refusal names the part that failed. Write an implication as `!a||b`.
 
 ```vl state
 node charge kind=pass uses=[in.limit_cents,total_cents] sets=[left_cents:(int&>=0&<=1000000)]
@@ -366,7 +368,7 @@ A `cron` text has five fields separated by one space, for minute (0–59), hour 
 
 ## Canonical form
 
-A program has one spelling. `flow fmt` computes it, and the checker refuses every other with `E_FORMAT`. A source is canonical when formatting it gives the same bytes.
+A sequence of tokens has one layout. `flow fmt` computes it, and the checker refuses every other with `E_FORMAT`. A source is canonical when formatting it gives the same bytes.
 
 The formatter reads a **loose** text. In it, spaces, tabs and blank lines may appear between tokens, sorted parts may be in any order and redundant parentheses are allowed. Every other rule of the grammar holds. The formatter then applies these steps in order.
 
@@ -376,7 +378,7 @@ The formatter reads a **loose** text. In it, spaces, tabs and blank lines may ap
 4. **States.** The start state is first. Each later place goes to a state all of whose incoming edges come from states already placed. Among several, the one that became ready first goes first. States that one state makes ready are taken in the order of its exits. Every edge therefore points down the page.
 5. **Types.** In a meet the order is the kind or name, then `==`, `>=`, `>`, `<=`, `<` and `!=` bounds, then `len` bounds in the same order, then patterns. Equal operators and the alternatives of a join are sorted by ASCII bytes, without regard to `*`.
 6. **Parentheses.** Inside an expression or a type it keeps only those that change the parse.
-7. **Conditions.** `!` is not applied to a comparison or to another `!`, so `!(a<b)` becomes `a>=b`. Nothing is compared with `true` or `false`.
+7. **Conditions.** `!` is not applied to a comparison, to another `!`, to `&&` or to `||`. `!(a<b)` becomes `a>=b`, and `!(a||b)` becomes `!a&&!b`. Nothing is compared with `true` or `false`.
 8. **Numbers.** A decimal has no trailing zero except directly after the point, so `1.50` becomes `1.5`.
 9. **Comments.** A comment is `//`, one space and a sentence that begins with a capital letter or a digit and ends with `.`, `:` or `?`, in at most 100 bytes. The formatter changes its spacing only, and a comment moves with the line below it.
 
@@ -469,6 +471,10 @@ Types are ordered by inclusion. `A ⊑ B` holds when every value of `A` is a val
 
 Meet and join are commutative, associative and idempotent, and each distributes over the other. `_` is the identity of meet and `_|_` is the identity of join. The order in which constraints are written or combined never changes the result.
 
+One use of `&` is not an intersection of values. A dictionary type met with a record type [constrains the record's fields](#meet-rules), although a dictionary and a record are values of different kinds. Before anything else is computed, joins are moved outward and every dictionary type in a meet with a record is applied to that record and removed. This step is commutative and associative. The laws above, and absorption (`A|(A&B)` is `A`), then hold of what is left.
+
+Types are compared by their values. `{a!:T}`, `{a:T}` with a default and `{a:T}` contain the same values. They differ only in what [decoding](#defaults) does when `a` is absent.
+
 A declared type, a slot, a graph input or a graph result must not be bottom. A program that makes one is refused with `E_BOTTOM`. An optional field whose type is bottom is a field that must be absent. A list whose element type is bottom is the empty list, if its length allows zero.
 
 ### Meet rules
@@ -481,14 +487,14 @@ A declared type, a slot, a graph input or a graph result must not be bottom. A p
 | Literal and any type | The literal if it is a member, otherwise bottom |
 | Two lists | The meet of the element types and of the lengths |
 | Two dictionaries | The meet of the key types, of the value types and of the lengths |
-| A record and a dictionary type `{[K]:T}` | The record with `T` met into every field. Bottom if the name of a required field is not in `K`. This is CUE's pattern constraint. |
+| A record and a dictionary type `{[K]:T}` | The record with `T` met into every field. Bottom if the name of a required field is not in `K`. An optional field whose name is not in `K` is dropped. A length bound counts the fields that are present, and must hold for every choice of optional fields. This is CUE's pattern constraint on a closed struct. |
 | Two tuples of one length | The meet position by position |
 | Two options, or two results | The meet of the payloads. An impossible payload removes that alternative. |
 | Two variants | The common alternatives, with their payloads met |
 | Two [records](#records) | Field by field, as that section defines |
 | Different kinds | Bottom |
 
-A bound applies to the kind it is met with. `int&>=0` is an integer bound and `instant&>="2027-01-01T00:00:00Z"` a time bound. A bound, length bound or pattern on a kind it cannot apply to is `E_TYPE`. A length bound applies to `string` and `bytes` (bytes), `list` (items) and `dict` (entries).
+A bound applies to the kind it is met with. `int&>=0` is an integer bound and `instant&>="2027-01-01T00:00:00Z"` a time bound. A bound, length bound or pattern on a kind it cannot apply to is `E_TYPE`. A length bound applies to `string` and `bytes` (bytes), `list` (items) and `dict` (entries). `<`, `<=`, `>` and `>=` on a `string` use the order of Unicode scalar values, so the texts that satisfy one form a regular language.
 
 ### Records
 
@@ -502,7 +508,9 @@ A record type is **closed** unless it ends in `...`. A closed record has exactly
 
 An open type and `_` are constraints and never the type of a value. Every input, result and slot must have a closed type once the host's type is met. Otherwise it is `E_TYPE`. An unknown field in data is therefore always an error and never ignored.
 
-**Optional and required fields.** `name?:T` is a field that may be absent. Its value in an expression has type `option(T)`. `name!:T` is a field that the data itself must supply, so a [default](#defaults) never fills it. A plain `name:T` must have a value, from the data or from a default.
+**Optional and required fields.** A record value holds a value for each field that is present. `name?:T` is a field that may be absent. Reading it gives an `option(T)`, which is `some(x)` if the field is present and `none()` if not. Writing `some(x)` makes it present and `none()` makes it absent. `name!:T` is a field that the data itself must supply, so a [default](#defaults) never fills it. A plain `name:T` must have a value, from the data or from a default.
+
+These hold as constraints on data, which is the sense in which CUE orders them.
 
 ```text
 {a!:T} ⊑ {a:T} ⊑ {a?:T}
@@ -513,7 +521,7 @@ An open type and `_` are constraints and never the type of a value. Every input,
 
 **Wire names.** `user_id@"userId":int` is a field called `user_id` in expressions and `userId` in JSON. Without `@` the two are the same. Two fields with one wire name are `E_DUPLICATE`, and records with different wire names for a field have a bottom meet.
 
-**References to siblings.** A name in a bound, such as `>=lo_seconds`, is a field of the innermost record that encloses it. Neither field may be optional, and both must be `int` or both `instant`. In `#window` above, `hi_seconds` is at least `lo_seconds` in every value.
+**References to siblings.** A name in a bound, such as `>=lo_seconds`, is a field of the innermost record that encloses it. The name is resolved where the bound is written, and again in a record that embeds it. A type whose bound names a field that no enclosing record has is `E_UNKNOWN`. Neither field may be optional, and both must be `int` or both `instant`. Two fields may bound each other. Nothing is computed from a sibling, so this is a constraint and not a cycle. In `#window` above, `hi_seconds` is at least `lo_seconds` in every value.
 
 ### Patterns
 
@@ -532,18 +540,18 @@ pattern_char = /* any unicode_char except . * + ? ( ) [ ] { } | \ */ .
 class_char   = /* any unicode_char except ] \ ^ - */ .
 ```
 
-`\d` is an ASCII digit, `\w` an ASCII letter, digit or underscore, and `\s` a space, tab, LF or CR. Repetition counts are at most 1,000. Inside a Flow text literal a backslash is written `\\`.
+`.` is any one Unicode scalar value, LF included. A class is any one of its items, or with `^` any one scalar that is not among them. `a-z` is every scalar from `a` to `z`, and a range that descends is `E_PATTERN`. `\d` is an ASCII digit, `\w` an ASCII letter, digit or underscore, and `\s` a space, tab, LF or CR. `{m}` is exactly `m` repetitions, `{m,}` at least `m` and `{m,n}` from `m` to `n`, with `m <= n`. Repetition counts are at most 1,000. Text that does not match `pattern` is `E_PATTERN`. Inside a Flow text literal a backslash is written `\\`.
 
-Unlike in CUE, `^` and `$` are never needed, because a match is always of the whole text. There are no anchors, back references, look-around, capture groups or flags. Because every pattern denotes a regular language, emptiness, intersection and inclusion are decidable, and a checker decides them by automaton construction. A pattern whose minimal automaton needs more than 4,096 states is `E_PATTERN`.
+Unlike in CUE, `^` and `$` are never needed, because a match is always of the whole text. There are no anchors, back references, look-around, capture groups or flags. Because every pattern denotes a regular language, emptiness, intersection and inclusion are decidable, and a checker decides them by automaton construction. Two limits keep that work small. A pattern has at most 4,096 positions, which are its single-character parts after every counted repetition is written out. Its subset construction reaches at most 4,096 states, before any minimization. More is `E_PATTERN`. A meet or union of patterns that passes the second limit is `E_UNPROVED`.
 
 ### Defaults
 
 `*` marks one alternative of a join as the default. `*8080|int&>=1&<=65535` is a port that is 8080 when data does not give one.
 
-1. A type with defaults is a pair `⟨V,D⟩`, where `V` is the type and `D ⊑ V` its default part. A type with no mark has `D = _|_`.
-2. `⟨V,D⟩ & ⟨W,E⟩ = ⟨V&W, D&E⟩`. In a meet, a side with no mark counts as `⟨V,V⟩`, unless neither side has one. `⟨V,D⟩ | ⟨W,E⟩ = ⟨V|W, D|E⟩`. In a join where some alternative is marked, an alternative without a mark first loses any default of its own. These are CUE's rules U0–U2, D0–D2 and M0–M3.
+1. A marked type is a pair `⟨V,D⟩`, where `V` is the type and `D ⊑ V` its default part. A type with no mark is `⟨V⟩` and has no default part, which is not the same as the empty one, `⟨V,_|_⟩`.
+2. `⟨V,D⟩&⟨W,E⟩ = ⟨V&W,D&E⟩` and `⟨V,D⟩&⟨W⟩ = ⟨V&W,D&W⟩`. `⟨V,D⟩|⟨W,E⟩ = ⟨V|W,D|E⟩` and `⟨V,D⟩|⟨W⟩ = ⟨V|W,D⟩`. `*⟨V⟩` is `⟨V,V⟩` and `*⟨V,D⟩` is `⟨V,D⟩`. In a join where some alternative has a `*`, one without a `*` first loses any default of its own. These are CUE's rules U0–U2, D0–D2 and M0–M3.
 3. A default applies only if `D` is exactly one value after every meet, the host's included. A marked type whose `D` is empty or has several values is refused with `E_DEFAULT`.
-4. Defaults act in one place. When JSON or adapter data is [decoded](#decoding-json) into a record and a required field is absent, its default is used.
+4. Defaults act in one place, the type of a required field. Anywhere else, as in the items of a list or an optional field, the type `⟨V,D⟩` means `V`, and a `*` written there directly is `E_DEFAULT`. When JSON or adapter data is [decoded](#decoding-json) into a record and a required field is absent, its default is used.
 5. Defaults never act on a program. A record expression must write every field, and a `none()` for an optional one. A `null`, an empty text or a value of the wrong type is never replaced.
 
 A default can only choose a value that the host already allows, so it cannot grant anything.
@@ -586,11 +594,11 @@ A plain `int`, such as the result of `len`, may appear inside an expression. It 
 
 ### Deciding inclusion
 
-`A ⊑ B` is decided, not approximated. Both types expand to finite trees. Joins are moved outward until each side is a union of join-free types, with at most 256 alternatives. The checker then asks whether a value of `A` exists outside every alternative of `B`. Each numeric, length and sibling bound becomes a linear constraint on integers. A list or dictionary needs one arbitrary element for each alternative of `B`, because one bad element is enough to leave a type. Text patterns are decided by automata and floating-point bounds by interval comparison. What remains is a [verification condition](#verification-conditions) in linear integer arithmetic. More than 256 alternatives is `E_UNPROVED`.
+`A ⊑ B` is decided, not approximated. Both types expand to finite trees. Joins are moved outward until each side is a union of join-free types, with at most 256 alternatives. The checker then asks whether a value of `A` exists outside every alternative of `B`. Each numeric, length and sibling bound becomes a linear constraint on integers. A list or dictionary needs one arbitrary element for each alternative of `B`, because one bad element is enough to leave a type. Text patterns and orders are decided by automata and floating-point bounds by interval comparison. A length bound on a text is compared with the set of byte lengths that the automaton accepts, and one on a dictionary also with the number of texts in `K` if that is finite, since keys differ. What remains is a [verification condition](#verification-conditions) in linear integer arithmetic. More than 256 alternatives is `E_UNPROVED`. A type is bottom when it is included in `_|_`, which is decided in the same way.
 
 ### Joining control paths
 
-Where control paths meet, a slot's type is the join of its incoming types. The join must be of one kind, or `E_JOIN` results. Facts that hold on every incoming path are kept. Facts that hold on some are dropped.
+Where control paths meet, a slot's type is the join of its incoming types. The types must be [compatible](#typing), or `E_JOIN` results. [Merging facts](#merging-facts) says what stays known about the value.
 
 A declared type may be a join of several kinds, such as `int|string` or `string|null`. A value of such a type supports `==`, `!=`, [`kind`](#general) and [`as`](#general) and nothing else. Use `as` to recover one kind.
 
@@ -626,7 +634,16 @@ Decoding turns JSON text into a value of a declared type. It happens for a run's
 | `option(T)` | `null` for `none()`, otherwise `T`. For an optional field, absence is `none()` and a `null` must be allowed by `T`. |
 | `result`, `variant` | An object with exactly one key, the alternative's name |
 
-For a join of kinds the JSON value's own kind selects the alternative. If two alternatives accept one JSON value with different meanings, such as `string|instant`, decoding into the type is `E_TYPE`. Data that does not fit is rejected whole. It is never repaired, truncated or partly accepted.
+For a join of kinds the JSON value's own kind selects the alternative. If two alternatives accept one JSON value with different meanings, such as `string|instant`, decoding into the type is `E_TYPE`. Data that does not fit is rejected whole. It is never repaired, truncated or partly accepted. `option(T)` where `T` itself accepts `null` is ambiguous in the same way and is refused with `E_TYPE` where it would be decoded or encoded.
+
+### Encoding JSON
+
+Encoding is the inverse of decoding and gives one text for one value. [`to_json`](#encoding-hashing-and-json), the adapters and the writers use it.
+
+1. There is no space outside strings. Keys are wire names, in ASCII order. An absent optional field is left out.
+2. In a string, `"` and `\` are escaped with a backslash, and LF, CR and tab are written `\n`, `\r` and `\t`. Every other character below U+0020 is `\u` and four lower-case hexadecimal digits. Nothing else is escaped.
+3. An `int` is its shortest decimal spelling. A `float` is the spelling of [`float_text`](#numbers).
+4. The longest form of a type is computed from its bounds. A text of `p` bytes has at most `6p+2`.
 
 ## Constants
 
@@ -634,7 +651,7 @@ For a join of kinds the JSON value's own kind selects the alternative. If two al
 ConstDecl = "const " name "=" Expr newline .
 ```
 
-A constant is a pure expression over literals and earlier constants. It is evaluated by the checker, and its type is the literal type of its value. Read it as `c.name`. An undefined constant is `E_UNKNOWN`.
+A constant is a pure expression over literals and other constants, written before or after it. A constant that needs its own value is `E_CYCLE`. The checker evaluates it, and the cost counts toward the [checker fuel](#determinism). Every proof that its operations need is made on the values themselves. Its type is the one that [Typing](#typing) infers for the value written out as literals, so `["apac","emea"]` has type `[..."apac"|"emea"]&len==2`. Read it as `c.name`. An undefined constant is `E_UNKNOWN`.
 
 ## Expressions
 
@@ -680,15 +697,16 @@ ListExpr    = "[" [ Expr { "," Expr } ] "]" .
 
 From strongest to weakest, precedence is postfix, unary, product, sum, one comparison, `&&`, `||` and the conditional. Binary operators associate to the left and the conditional to the right. Comparisons do not chain.
 
-A `name` directly followed by `(` is a [built-in function](#built-in-functions). An unknown one is `E_UNKNOWN`. `let`, `fold`, `foldl` and `case` are syntax and not functions. A `TypeArg` may appear only where a built-in's signature has one.
+`.` and a `macro_name` directly followed by `(` is a macro. Without the `(` it is a field of that name. A `name` directly followed by `(` is a [built-in function](#built-in-functions). An unknown one is `E_UNKNOWN`. `let`, `fold`, `foldl` and `case` are syntax and not functions. A `TypeArg` may appear only where a built-in's signature has one.
 
 ### Names in scope
 
 | Name | Meaning | Where |
 | --- | --- | --- |
-| `in` | The input of this graph | Everywhere in a state |
+| `in` | The input of this graph | Everywhere in a state, and in `requires` and `ensures` |
 | `v.name` | A slot | Everywhere in a state. `v` alone is invalid. |
 | `c.name` | A constant | Everywhere. `c` alone is invalid. |
+| `out` | The result of this graph | In `ensures` |
 | `res` | The successful result of the state's operation | On the `ok` line |
 | `err` | The [error](#error-values) being handled | In a state that only handlers lead to |
 | `item`, `index` | The current item and its zero-based position | In the selector of [`map`](#map) and [`reduce`](#reduce) |
@@ -704,6 +722,45 @@ A `name` directly followed by `(` is a [built-in function](#built-in-functions).
 in.groups.map(group,group.rows.filter(row,row.score>=group.limit))
 let(net,in.gross-in.tax,net>0?net:0)
 ```
+
+### Typing
+
+The checker gives every expression one **static type**. The type decides which operators and functions apply, and a mistake is `E_TYPE`. Beside the type the checker carries [facts](#facts-about-results), such as the range of an integer, and the facts decide the proofs.
+
+**Kind forms.** The kind form `U(T)` of a type is `T` with every literal, bound, length bound and pattern replaced by its kind, every `!` and default dropped and equal alternatives merged. `U(int&>=0&<=9)` is `int`, `U("a"|"b")` is `string` and `U({xs:[...int8]&len<=9})` is `{xs:[...int]}`.
+
+- `S` **fits** `T` when `U(S) ⊑ U(T)`. An `int` fits `int|string`, and `{a:int}` fits `{a?:int}`.
+- `S` and `T` are **compatible** when one fits the other. Their join is `S|T`.
+
+**Expected types.** Some places say what type they want: an annotated slot, a graph's input or result, a field of an operation that the contract types, and the second argument of `check`. An expression `e` is checked against an expected type `T` as follows.
+
+1. A record expression must have exactly the fields of `T`, and each member is checked against its field. Against an optional field `a?:F` the member is checked against `option(F)`. A missing field is `E_TYPE` and an unknown one `E_UNKNOWN`.
+2. The items of a list expression are checked against the item type of `T`. The payload of `some`, `ok`, `error` and `variant` is checked against the payload type.
+3. A conditional, a `case` and a `let` pass `T` on to their branches, arms and body. A `map` macro whose expected type is `[...F]` checks its body against `F`.
+4. If `T` is a join, rules 1–3 use the one alternative whose kind, and for a record whose field names, agree with `e`. With none or several, rule 5 applies.
+5. Any other expression has its type inferred. The inferred type must fit `T`, and the [type goal](#verification-conditions) proves that the value is in `T`.
+
+**Inference.** Without an expected type, the type comes from the parts.
+
+| Expression | Static type |
+| --- | --- |
+| A literal | Its literal type. `null` and `unit` are kinds. |
+| `in`, `out`, `res`, `err`, `item`, `carry`, `c.x`, `ctx.x` | The type declared for it |
+| `v.x` | The annotation where the slot was written, or else the inferred type of what was written |
+| A bound name | The type of the item, payload or value it is bound to |
+| Arithmetic | `int` or `float`. Both operands must be of that kind. |
+| A comparison, `!`, `&&`, `\|\|` | `bool`. The operands of `==` and `!=` must be compatible. |
+| `r.name` | The field's type `F`, or `option(F)` if it is optional. If `r` is a join of records, every alternative must have the field, and the types must be compatible. |
+| `xs[i]`, `t[0]` | The item type, or the type at that position |
+| `{a=e,...}` | A closed record with the inferred types, no field optional |
+| `[e1,...,en]` with `n >= 1` | `[...T]&len==n`, where `T` is the join of the item types, which must be compatible |
+| `p?a:b`, `case(...)` | The join of the branches, which must be compatible. If some branch has no type without context, it is checked against the join of the others. |
+| `let(x,a,b)` | The type of `b` |
+| A built-in, macro or fold | As its table says. A type variable that several operands share is the join of their types, which must be compatible. |
+
+`[]`, `none()`, `ok`, `error` and `variant` have no type of their own. Where no rule gives them one, they are `E_TYPE`.
+
+An annotation changes the static type and loses no fact. After `sets=[total_cents:(#total)]` the slot has type `#total`, and a closer range that was proved stays known.
 
 ### Evaluation
 
@@ -811,12 +868,12 @@ A macro takes the list on its left, binds each item to a name and evaluates a bo
 
 | Name | Type | Meaning |
 | --- | --- | --- |
-| `ctx.run.id` | `string` | The run's identity |
-| `ctx.run.redrives` | `int` | How many [redrives](#redrive) led to this run |
-| `ctx.flow.name` | `string` | The `name` in the header |
-| `ctx.flow.deployment` | `string` | The [deployment's](#program-identity) identity |
-| `ctx.step.name` | `string` | The name of the current state |
-| `ctx.step.retry_count` | `int` | On an `ok` line, the number of retries that the operation used. Elsewhere 0. |
+| `ctx.run.id` | `string&len>=1&len<=128` | The run's identity |
+| `ctx.run.redrives` | `int&>=0&<=65535` | How many [redrives](#redrive) led to this run |
+| `ctx.flow.name` | `string&len>=2&len<=64` | The `name` in the header |
+| `ctx.flow.deployment` | `string&len>=1&len<=128` | The [deployment's](#program-identity) identity |
+| `ctx.step.name` | `string&len>=2&len<=64` | The name of the current state |
+| `ctx.step.retry_count` | `int&>=0&<=6500` | On an `ok` line, the number of retries that the operation used. Elsewhere 0. |
 | `ctx.task.token` | | Permitted only in the `token` field of [`task`](#task) |
 
 There are no other context values. In particular there is no start time or entry time. Use [`observe`](#observe).
@@ -846,7 +903,7 @@ The catalog is closed. A host cannot add to it. Each function is total on operan
 | --- | --- | --- | --- |
 | `check(e:T,#U)` → `U` | `e`, unchanged | `e` is in `U` | — |
 | `as(e:T,#U)` → `option(U)` | `some(e)` if `e` is in `U`, otherwise `none()` | | `W(e)` |
-| `kind(e:T)` → `string` | The kind's name, such as `"int"`, `"list"` or `"record"` | | — |
+| `kind(e:T)` → `string` | The name of its kind: a `Kind` token, or `"record"`, `"list"`, `"dict"`, `"tuple"`, `"option"`, `"result"` or `"variant"` | | — |
 | `format(t,e1,...)` → `string` | The literal `t` with each `{}` replaced in order. `{{` and `}}` are braces. Operands are `string`, `int` or `bool`, and there must be one for each `{}`, or it is `E_TYPE`. | | — |
 | `some(e:T)` → `option(T)` | `e` as a present value | | — |
 | `none()` → `option(T)` | The absent value. `T` comes from the context. | | — |
@@ -859,7 +916,7 @@ The catalog is closed. A host cannot add to it. Each function is total on operan
 
 `check` is a claim and never a conversion. It gives a seed, a slot or an argument a smaller type than inference finds.
 
-`none()`, `[]`, `ok`, `error` and `variant` need a context that fixes their type. The context is a declared type, the other arm of a conditional or `case`, or another operand. Without one they are `E_TYPE`.
+`none()`, `ok`, `error` and `variant` take their type from the context, as [Typing](#typing) says.
 
 ### Numbers
 
@@ -969,7 +1026,7 @@ Positions and lengths count Unicode scalar values unless a row says bytes.
 | `uri_text(s:string)` → `string` | The same, also leaving `; / ? : @ & = + $ , #` | — |
 | `uri_decode(s:string)` → `result(string,string)` | The decoded text, or `error("InvalidUri")` | — |
 | `hash(a,b:bytes)` → `string` | The digest in lower-case hexadecimal. `a` is one of the literals `"md5"`, `"sha1"`, `"sha256"`, `"sha384"` and `"sha512"`. | `8·len(b)` |
-| `to_json(e:T)` → `string` | Canonical JSON. Keys by wire name in ASCII order, no spaces, shortest numbers. | — |
+| `to_json(e:T)` → `string` | The [JSON form](#encoding-json) of `e` | — |
 | `parse_json(s:string,#T)` → `result(T,string)` | The [decoded](#decoding-json) value, or `error("InvalidJson")` if `s` is not JSON, or `error("InvalidValue")` if it does not fit `T` | `W(T)` at its maximum |
 
 None of these has anything to prove. `md5` and `sha1` exist for interoperability and give no security.
@@ -1066,7 +1123,7 @@ Errors = "[*]" | "[" error_code { "," error_code } "]" .
 
 1. A code matches exactly. `502..504` matches the HTTP statuses from 502 through 504.
 2. `*` matches every ordinary error. It stands alone in its list.
-3. Codes in a list are sorted in ASCII order. They must not repeat or overlap. Each must be a [built-in name](#error-names), an HTTP status or a code that the host contract declares for this operation.
+3. Codes in a list are sorted in ASCII order. They must not repeat or overlap. Each must be a code that the **Errors** paragraph of this state's kind lists or that the host contract declares for this operation.
 4. In one list of retriers or handlers, an entry that an earlier entry fully covers can never match and is `E_ERRORS`.
 
 #### Retry
@@ -1166,7 +1223,7 @@ When   = "  when cond=(" Expr ")" Route newline .
 
 1. Every route, the `else` route included, must be reachable for some input the types allow. A route that can never be taken is `E_DEAD`.
 2. A route's target and expressions are checked under the facts that its condition is true and every earlier condition is false.
-3. `&&` or `||` at the top of a condition is `E_SPLIT`. Two arms may lead to one state, and an arm may lead to another `choice`, so nothing is lost. In return, rule 1 shows for each simple condition that it can be true and can be false.
+3. `&&`, `||` or a conditional at the [top](#assertions) of a condition is `E_SPLIT`. Two arms may lead to one state, and an arm may lead to another `choice`, so nothing is lost. In return, rule 1 shows for each simple condition that it can be true and can be false.
 
 **Execution.** Evaluate the conditions in order and take the route of the first that is true. Otherwise take `else`.
 
@@ -1312,7 +1369,7 @@ A ticket works once. It is bound to the run, the state, the attempt and the dead
 
 A heartbeat moves the heartbeat deadline only. It never extends `to`.
 
-**Errors.** `Timeout`, `HbTimeout`, `Socket`, `TaskFailed`, `DataLimit` and the codes that the contract declares for the action.
+**Errors.** `Timeout`, `HbTimeout`, `Socket`, `TaskFailed`, `DataLimit`, `Unexpected` and the codes that the contract declares for the action.
 
 **Example.**
 
@@ -1364,7 +1421,7 @@ Http = "http" Uses "  http m=" ( "GET" | "HEAD" | "OPTIONS" | "PUT" | "POST" | "
 
 **Execution.** The adapter adds the credential, sends the request and follows no redirect. The program never sees the credential. Statuses 200–299 succeed, and `res` is the decoded response in the contract's result type. Every other final status is an error whose code is the status.
 
-**Errors.** HTTP statuses 100–599 other than 200–299, `Socket`, `Timeout`, `TaskFailed` and `DataLimit`.
+**Errors.** HTTP statuses 100–599 other than 200–299, `Socket`, `Timeout`, `TaskFailed`, `DataLimit` and `Unexpected`.
 
 **Example.**
 
@@ -1489,7 +1546,7 @@ For `json`, `pointer` is an RFC 6901 pointer to an array or an object in the doc
 3. **Batch.** Fill each batch in order while both limits allow. An item that exceeds `max_bytes` alone is `DataLimit`. A batch is never empty and never split. A batch or an unbatched item is a **unit**.
 4. **Dispatch.** Start units in order, with at most `conc` units started and not yet committed.
 5. **Commit.** Commit results in order, whatever the order of completion. A finished unit waits for the units before it and keeps its place in `conc`.
-6. **Tolerate.** When a unit fails, add its item count to `F`. With `N` items in all, the map stops with `ExceedTol` as soon as the following holds. Equality is tolerated.
+6. **Tolerate.** When a failed unit commits, add its item count to `F`. Units commit in order, so the unit at which a map stops does not depend on which finished first. With `N` items in all, the map stops with `ExceedTol` as soon as the following holds. Equality is tolerated. To use one test alone, set the other to its greatest value.
 
    ```text
    F > tol_cnt  or  100 × F > tol_pct × N
@@ -1507,7 +1564,7 @@ When the map stops, no unit starts, running units are cancelled and nothing is p
 
 With `encode none` the writer receives `compact` values and its contract fixes the format.
 
-**Errors.** `ReaderFail`, `WriterFail`, `ExceedTol`, `DataLimit` and, for failures in `child_run` creation, `ChildRefused`. With zero tolerance the first failed unit is `ExceedTol`, and `err.origin` is the unit's own code.
+**Errors.** `ReaderFail`, `WriterFail`, `ExceedTol` and `DataLimit`. A unit whose run is not accepted is a failed unit with the code `ChildRefused`. With zero tolerance the first failed unit is `ExceedTol`, and `err.origin` is the unit's own code.
 
 **Example.**
 
@@ -1636,17 +1693,18 @@ Call = "call" Uses "  call mode=" ( "wait" | "start" ) " flow=" name " caps=" Na
 **Static rules.**
 
 1. Calls between deployments must not form a cycle, and a chain of `wait` calls is at most 16 deep. The host contract establishes both, or the program is refused with `E_CYCLE`.
-2. With `wait`, `res` has the called workflow's result type. With `start`, `res` is `{run:string}`, the identity of the new run.
+2. With `wait`, `res` has the called workflow's result type. With `start`, `res` is `{run:string&len>=1&len<=128}`, the identity of the new run.
 
-**Execution.** The called run has its own identity, input validation, history, deadline and budget. Its identity derives from this state's [operation key](#effects), so a lost response or a restart finds the same run and never starts a second one. An ordinary retry starts a new run, which needs the same permission as a [repeat](#retry).
+**Execution.** The called run has its own identity, input validation, history, deadline and budget. Its identity is this state's [operation key](#operation-identity) with the number of called runs of this state that have already ended. A lost response, a `Socket` error or a restart therefore finds the same run and never starts a second one. A retry after `ChildFailed` or `Timeout` starts a new run, which needs the same permission as a [repeat](#retry).
 
 | | `wait` | `start` |
 | --- | --- | --- |
 | Succeeds when | The called run succeeds | The called run is accepted |
 | If this run is cancelled or times out | The called run is cancelled | The called run continues |
-| If the called run fails | `ChildFailed`, with its code as `err.origin` | No effect here |
+| If the called run ends as `failed` | `ChildFailed`, with its code as `err.origin` | No effect here |
+| If it ends as `cancelled` or `faulted` | As [Propagation](#propagation) says | No effect here |
 
-**Errors.** `ChildRefused` if the called workflow does not accept the run, `ChildFailed`, `Timeout` and `Socket`.
+**Errors.** `ChildRefused` if the called workflow does not accept the run, `ChildFailed`, `Timeout`, `Socket`, `DataLimit` and `Unexpected`.
 
 **Example.**
 
@@ -1690,7 +1748,7 @@ Any other answer is refused and changes nothing. The first accepted answer close
 
 The record holds a public identity for the person who answered. The program cannot read it. Replay uses the recorded answer and never asks again. A restart leaves an open request open, with its deadline unchanged.
 
-**Errors.** `Timeout`.
+**Errors.** `Timeout` and `Unexpected`.
 
 **Example.**
 
@@ -1729,7 +1787,7 @@ Event = "event" Uses "  event name=" name " caps=" Names " to=" Duration " key="
 4. An event whose payload does not fit the payload type is refused at the edge and matches nothing.
 5. The adapter authenticates the source. A workflow cannot send an event to itself or to another run.
 
-**Errors.** `Timeout`.
+**Errors.** `Timeout` and `Unexpected`.
 
 **Example.**
 
@@ -1813,7 +1871,7 @@ A **run** is one execution of one admitted program on one input. It is in exactl
 | --- | --- | --- |
 | `running` | It has work in progress or is suspended | |
 | `succeeded` | The root graph returned a result | Yes |
-| `failed` | The root graph ended in a declared failure or an unhandled ordinary error | Yes |
+| `failed` | The root graph ended in a `fail` or `report_fail` state or a `fail=` exit | Yes |
 | `cancelled` | An authorized caller cancelled it | Yes |
 | `faulted` | A [hard fault](#hard-faults) ended it | Yes |
 
@@ -1841,6 +1899,11 @@ Events that carry the same second are handled in this order: hard fault, cancell
 
 Cancelling a run revokes its tickets, closes its open waits and requests, and cancels its branches, its units and the runs it started with `mode=wait`. Jobs started in `sync` mode are asked to stop, within a bound. Cancelling cannot undo an effect that has happened.
 
+Branches and units are also cancelled when a sibling fails. In each case the mutations they had in flight are [settled](#unresolved-effects) within the contract's limit for cleanup.
+
+- **The run goes on.** The error of the `parallel` or `map` is not offered to a retrier or a handler until every cancelled child is settled. If one cannot be, the run ends as `faulted` with `Indeterminate`.
+- **The run has ended.** Its status does not change. What could not be settled stays in the history as unresolved, and a [redrive](#redrive) must settle it first.
+
 ### Evaluation and commit
 
 A route's assignments and its exit are one step. If the state's operation succeeded and the step has committed, the operation is never performed again.
@@ -1863,7 +1926,7 @@ Every effect has an **operation key**. It is the [canonical encoding](#appendix-
 
 1. Before an attempt is dispatched, its key, arguments and attempt number are recorded as an **intent**. The record is durable before the dispatch, except as the [`dag` runtime](#the-dag-runtime) allows for effects that do not mutate. A recorded intent spends one send, whether or not the request left the machine.
 2. An outcome counts only when it is recorded. The first outcome recorded for an attempt that is still live is the outcome.
-3. After a crash, an intent without an outcome is **unresolved**. It shows that a request may have been sent. It shows nothing about what the service did.
+3. An intent without a recorded outcome is **unresolved**. That happens after a crash. It also happens when an attempt ends in `Timeout`, `HbTimeout` or `Socket`, or is cancelled after its dispatch. It shows that a request may have been sent. It shows nothing about what the service did.
 
 ### Repeating an effect
 
@@ -1877,7 +1940,10 @@ Deduplication means that the service performs the operation at most once for a k
 
 ### Unresolved effects
 
-An unresolved mutation is settled by asking the adapter about its key.
+An effect that does not mutate needs no settling. Its error goes to the retry rules at once, and it may be sent again within its allowance. For a mutation:
+
+1. With `idem=logical`, a matching retrier may send it again without asking, because the service returns the first outcome for the key.
+2. In every other case, and when the retries are spent, the mutation is **settled** before its error reaches a handler. The runtime asks the adapter about the key.
 
 | Answer | Meaning | What follows |
 | --- | --- | --- |
@@ -1886,7 +1952,9 @@ An unresolved mutation is settled by asking the adapter about its key.
 | `Pending` | Not settled | Ask again, within the contract's bound |
 | Anything else | Unknown | The run ends as `faulted` with `Indeterminate` |
 
-A mutation whose outcome is unknown is never sent again and never treated as handled. An effect that does not mutate may be sent again within its retry allowance.
+A mutation whose outcome is unknown is never treated as handled, and without deduplication it is never sent again. A handler for `Timeout` after a mutation therefore runs only when it is known that nothing happened.
+
+An outcome that is known is not unresolved, even if it is bad. If a mutation succeeded and its answer then fails its type or an `expect`, the error is `TaskFailed` or `Unexpected`. It happened, it is not sent again, and the handler is told so by the code. A retrier on `TaskFailed` for a mutation is therefore allowed only with `idem=logical`, like every other.
 
 ## Errors
 
@@ -1901,8 +1969,8 @@ These are the built-in ordinary errors.
 | `Socket` | The connection failed or broke before a final status |
 | `TaskFailed` | The service reported a failure that has no declared code, or returned data that does not fit its declared type |
 | `DataLimit` | External data, or an item alone in its batch, exceeded its size bound |
-| `ReaderFail` | A source could not be pinned, was too long or held an invalid row |
-| `WriterFail` | A writer confirmed that it published nothing |
+| `ReaderFail` | A source could not be pinned or read within its `to`, was too long or held an invalid row |
+| `WriterFail` | A writer failed or reached its `to`, and it is settled that it published nothing |
 | `ExceedTol` | A `map` exceeded its tolerated failures |
 | `LoopLimit` | A `loop` with `exhausted=fail` used every round |
 | `Unexpected` | A result failed an `expect` line or a condition of the host |
@@ -1934,8 +2002,9 @@ Naming a hard fault in an `on=` list is `E_ERRORS`. So is `Unexpected` on a `ret
 
 1. An ordinary error is offered to `ratelimit`, then to the retriers, then to the handlers of the state where it happened.
 2. The state a handler leads to ends the graph in failure, or supplies a fallback and goes on.
-3. A graph that ends in failure raises `ChildFailed` at the state that ran it. In a `map`, it counts as a failed unit.
-4. At the root, the run ends as `failed`, with the last `code` and `cause`.
+3. A graph that ends in failure raises `ChildFailed` at the state that ran it, with the child's `code` as `origin` and the child's `cause`. In a `map`, it counts as a failed unit.
+4. A hard fault in a child graph is a hard fault of the run that holds it. A unit of a `child_run` map and a called run are runs of their own. If one ends as `cancelled`, or as `faulted` with `RunTimeout`, `Revoked` or `BudgetSpent`, its parent sees `ChildFailed` with the name of the fault as `origin`. If it ends with `Indeterminate`, `Diverged` or `AssertFailed`, the parent ends with the same fault, because what the child did is not known.
+5. At the root, the run ends as `failed`, with the last `code` and `cause`.
 
 ## Durability
 
@@ -1957,7 +2026,7 @@ A redrive continues work that ended in `failed`, `cancelled` or `faulted` on the
 2. It begins with the predecessor's history up to the states that did not complete. Completed states, branches, units and rounds keep their results and are not run again.
 3. Each state that did not complete is entered again with the slots it had, with fresh attempts and fresh retry counts. In a `reduce` or a `loop` that is the step or round that did not complete.
 4. The successor has a new deadline of `to` seconds and a new budget.
-5. Every mutation the predecessor left unresolved must first be settled. If one cannot be, the redrive is refused.
+5. Every mutation the predecessor left unresolved must first be settled under its old key. If the answer is an outcome, the state uses it and sends nothing. If one cannot be settled, the redrive is refused.
 6. A `fail` state fails again. To change what happens, change the program or the input and start a new run.
 
 The contract says who may redrive, within how many seconds and how many times. A redrive outside those limits, or of a `succeeded` run, is refused with `E_REDRIVE`.
@@ -2105,8 +2174,8 @@ The checker applies these phases in order. The first phase that fails decides th
 
 | Phase | Decides | By |
 | --- | --- | --- |
-| 0. Framing | Size, encoding, edition and checker identity | Checker |
-| 1. Grammar | The whole file matches `SourceFile`. Duplicates, names and single claims. | Checker |
+| 0. Framing | Bytes in the file and on a line, encoding, edition and checker identity | Checker |
+| 1. Grammar | The file as a [loose text](#canonical-form) matches `SourceFile`. The other source limits, duplicates, names and single claims. | Checker |
 | 2. Structure | Targets, acyclic graphs, ownership, reachability, handlers, assertion density and [canonical form](#canonical-form) | Checker |
 | 3. Data | Scope, types, bounds, units, records, patterns, `uses`, `sets`, unused names and `case` coverage | Checker |
 | 4. Authority | Grants, capabilities, triggers, tokens, repeats, error lists and public data | Checker |
@@ -2120,7 +2189,7 @@ Phases 0–6 depend only on the canonical source, the contract and the checker i
 
 ### Verification conditions
 
-The checker walks every graph along every path, carrying the facts that hold there. At each point below it emits one **goal**: a set of premises and a conclusion.
+The checker visits every state once, in [canonical order](#canonical-form), with the facts that hold on entry. Where edges meet it [merges](#merging-facts) their facts, so the work grows with the size of the program and not with the number of paths. At each point below it emits one **goal**: a set of premises and a conclusion. A conclusion with `&&` at the top is one goal for each side.
 
 | Condition | Goal at each place | Refusal |
 | --- | --- | --- |
@@ -2128,11 +2197,11 @@ The checker walks every graph along every path, carrying the facts that hold the
 | Division | Every divisor is not zero. The remainder of every `div_exact` is zero, which is `E_RANGE`. | `E_DIV_ZERO` |
 | Index | `0 <= i < len(xs)` for every `xs[i]` and `set_at` | `E_INDEX` |
 | Operand | The "Must be proved" column of every other built-in | `E_RANGE` |
-| Type | Every value is in the type of the place that receives it: a slot, an annotated read, an argument, an input, a result, a `check` and a configured limit | `E_RANGE` |
-| Merge | Where paths meet, the slot names and kinds agree, which the checker decides from the types. Every fact kept after the meeting point holds on each path into it. | `E_JOIN` |
+| Type | Every value is in the type of the place that receives it: an annotated slot or read, an argument, an input, a result, a `check` and a configured limit | `E_RANGE` |
+| Merge | Where paths meet, the slot names agree and the types are compatible, which the checker decides from the types | `E_JOIN` |
 | Exhaustiveness | Every alternative that the type of a `case` subject allows has an arm. The checker decides this from the type. | `E_CASE` |
-| Liveness | Every route of a `choice` can be taken | `E_DEAD` |
-| Size | Every value fits `max_bytes` | `E_LIMIT` |
+| Liveness | The `requires` and the input type of each graph can hold together. Every route of a `choice`, each side of a conditional and every `ok` line after its `expect` lines can be reached. | `E_DEAD` |
+| Size | Every value, intermediate ones included, fits `max_bytes` | `E_LIMIT` |
 | Count | Every list fits `max_items`. Every window fits `conc`. | `E_LIMIT` |
 | Time limits | `hb < to`, and every limit is within its ceiling | `E_TIMEOUT` |
 | Budget | The [worst case](#budgets) of each resource is within the contract's limit | `E_WORK` |
@@ -2158,28 +2227,87 @@ The checker represents each value by the symbols that matter for the goals.
 | `list`, `dict` | One integer variable for the length, and the symbols of one arbitrary item |
 | `option`, `result`, `variant` | One integer variable for the alternative, and the symbols of each payload |
 
-1. Two reads of one immutable value have the same symbols, also after it is copied into a slot, a field or an argument. The same expression on the same values has the same symbols, and `==` on a value and itself is true. Two calls of a service have different symbols.
+1. Two reads of one immutable value have the same symbols, also after it is copied into a slot, a field or an argument. The same expression on the same values has the same symbols, and `==` on a value and itself is true. Two calls of a service have different symbols. So do two items of a list: `xs[i]`, `xs[j]`, `first(xs)` and the item that a macro binds each have symbols of their own, which share only the facts that hold of every item. Only the same index expression gives the same symbols.
 2. The result of a service, a source, a person or a child graph is an arbitrary value of its declared type. The only other premises are the `expect` lines that were tested, the conditions that the host contract gives for the operation, and the `ensures` lines that were proved.
-3. A child graph is checked once, for an arbitrary value of its input type that meets its `requires`. At the state that runs it, the checker uses its result type and, for accumulators, the change in each integer field along each path.
+3. A child graph is checked once, for an arbitrary value of its input type that meets its `requires`. At the state that runs it, the checker uses its result type and its `ensures`. For a `reduce` or `loop` it also uses the constants between which each integer of the result differs from the integer that the child received as `carry`, where such constants can be proved in the child.
 
 **Conditions.** On each route, in each arm, and in each operand that a guard protects, the guard is a premise and so are the negations of the earlier guards.
 
 **Arithmetic outside the logic.** A product of two variables becomes a fresh variable between the least and greatest products of their bounds. Division by a constant becomes a fresh quotient and remainder with the defining equations. Division by a variable becomes a fresh quotient and remainder, where the quotient has the sign that the operands give and is no larger than the dividend, or one away from zero for a rounding away from it. These replace an exact value by a range that contains it. They can cause a refusal and never an acceptance that is wrong.
 
-**Floating point.** Goals about `float` values are decided by interval arithmetic with the exact rounding of binary64. They are not sent to Z3. A guard that compares a `float` with a constant narrows the interval where the guard holds.
+**Floating point.** Goals about `float` values are decided by interval arithmetic with the exact rounding of binary64. They are not sent to Z3. A guard that compares a `float` with a constant narrows the interval where the guard holds. For a total of `k` floats of magnitude at most `m`, every partial total has a magnitude of at most `k·m·(1+2⁻³²)`, for `k` up to 2²⁰. A longer one is `E_RANGE`.
 
 **Text.** A goal that a text is in a type is two goals. One compares byte lengths. The other asks whether the regular language that represents the text is included in the type's patterns and literals, and it is decided by automata. A literal represents itself, `decimal` represents its spelling, `concat` joins languages, and a built-in without a rule represents every text within its length. A guard that is `matches`, or that compares a text with a literal, narrows the language where it holds.
 
+**Guards on text and floats.** A guard built with `!`, `&&` and `||` narrows a language or an interval by complement, intersection and union. A part that says nothing about the value leaves it as it was. If a route leaves a language or an interval empty, the route is dead, and it is `E_DEAD`. In a script, each test on text or floats is a Boolean variable, fixed to true or false where the language or interval decides it.
+
 **Other tests.** A test that none of these rules can express, such as `contains`, becomes a fresh Boolean variable. The same test on the same values has the same variable.
+
+### Facts about results
+
+These are the facts that a checker uses about the result `r` of a macro or a built-in function. It uses no others, so that two checkers accept the same programs. `n` is `len(xs)`, `p`, `q` and `u` are the byte lengths of the first, second and third text, `k` is the last integer operand, and `|r|` is the length of `r` in bytes. Where a product has two unknown factors, the rule for [arithmetic outside the logic](#symbolic-values) applies. "Item facts" are the type, bounds and lengths known of every item.
+
+| Expression | Facts |
+| --- | --- |
+| `filter`, `partition`, `unique`, `distinct_by` | At most `n` items, and at least one if `n >= 1`, which `filter` does not promise. Item facts are kept. After `filter(x,p)`, `p` holds of every item. Chunks have 1 to `k` items. If `k` is a literal, there are `⌈n/k⌉` chunks. |
+| `map`, `enumerate` | `n` items. The item is the body at an arbitrary item. `index` is in `0..n-1`. |
+| `flat_map`, `flatten` | From `n` times the least inner length to `n` times the greatest. Item facts of the inner lists are kept. |
+| `sort`, `sort_by`, `sort_desc_by`, `reverse` | `n` items. Item facts are kept. |
+| `all`, `exists`, `exists_one` | `bool`. Where `xs.all(x,p)` is true, or `xs.exists(x,!p)` is false, `p` holds of every item of `xs`. |
+| `count` | `0..n` |
+| `group_by` | At most `n` entries, and at least one if `n >= 1`. Each list has 1 to `n` items. Item facts are kept. |
+| `min_by`, `max_by`, `first`, `last` | `some` exactly if `n >= 1`. The payload has the item facts. |
+| `get(xs,i)`, `only`, `index_of` | `some` exactly if `0 <= i < n`; exactly if `n == 1`; with a payload in `0..n-1` |
+| `append`, `extend`, `set_at`, `zip` | `n+1`, the sum of the lengths, `n`, and the lesser length. An item fact is kept if it holds of everything that went in. |
+| `slice(xs,lo,hi)` | `max(0,min(hi,n)-max(lo,0))` items. Item facts are kept. |
+| `range(lo,hi,step)` | With a literal `step`, exactly `max(0,⌈(hi-lo)/step⌉)` items. Otherwise at most `abs(hi-lo)`. Every item lies from `lo` to `hi`, and does not equal `hi`. |
+| `sum` of `int` | With every item in `a..b`, from `n·a` to `n·b`. Partial totals lie between `min(0,n·a)` and `max(0,n·b)`. |
+| `min_of`, `max_of`, `average` | `some` exactly if `n >= 1`. The payload is between the least and the greatest item, and for `average` the interval is rounded outward. |
+| `get(d,k)`, `has`, `keys`, `values`, `entries` | `get` is `some` exactly if `has` is true. The lists have `len(d)` items. |
+| `from_entries`, `put`, `without`, `to_dict` | At most `n` entries; `len(d)` or one more; `len(d)` or one fewer; the number of fields |
+| `merge` of dictionaries | From the greater length to the sum of the lengths |
+| `check`, `as`, `or_default` | `check` keeps the facts of `e`. The payload of `as` has the facts of `e` and those of `U`. `or_default` is the payload or `e`, one case each. |
+| `abs`, `min`, `max`, `clamp`, `seconds_between`, `add_seconds`, `epoch_seconds`, `from_epoch` | Exact, by cases |
+| `%`, `div_floor`, `div_ceil`, `div_exact` | As [arithmetic outside the logic](#symbolic-values) says |
+| `pow(a,b)` | Exact for literals. Otherwise `0..M` if `a >= 0` and `-M..M` if not, where `M` is the greatest magnitude of `a`, at least 1, to the greatest `b`. |
+| `sqrt`, `to_float`, `floor`, `ceil`, `round`, `round_to` | The function at both ends of the interval. Each is monotonic. |
+| `parse_int`, `parse_float`, `mix` | The range of the result type |
+| `concat`, `format` | `\|r\|` is the sum of the parts. An `int` has 1–20 bytes and a `bool` 4–5. |
+| `join(xs,sep)` | `\|r\|` is at most `n` times the longest item, plus `n` times `q` |
+| `text_len`, `bytes_len` | From `⌈p/4⌉` to `p`; exactly `p` |
+| `substring`, `trim`, `squeeze`, `before`, `after` | `\|r\|` is at most `p` |
+| `upper`, `lower`, `uri_component`, `uri_text` | `\|r\|` is at most `3p` |
+| `pad_left`, `pad_right` | `\|r\|` is from `p` to `p+4k` |
+| `replace`, `replace_matches` | `\|r\|` is at most `p+u·min(k,p)` |
+| `split`, `split_text`, `split_matches` | From 1 to `p+1` items, each of at most `p` bytes |
+| `find_all` | At most `min(k,p)` items, with `0 <= start < end <= p` and a text of at most `p` bytes |
+| `utf8`, `text`, `encode64`, `hex` | `\|r\|` is `p`, `p`, `4·⌈p/3⌉` and `2p` |
+| `decode64`, `unhex`, `uri_decode` | `\|r\|` is at most `3·⌊p/4⌋`, exactly half of `p`, and at most `p` |
+| `hash` | `\|r\|` is 32, 40, 64, 96 or 128, by algorithm |
+| `decimal`, `radix`, `fixed`, `float_text`, `instant_text` | The length in the function's own table |
+| `to_json` | `\|r\|` is at most the longest [JSON form](#encoding-json) of any value of the type |
+| `parse_json(s,#T)` | The payload of `ok` is an arbitrary value of `T` |
+| `date_parts` | `month` in 1..12, `day` in 1..31, `hour` in 0..23, `minute` and `second` in 0..59, `weekday` in 0..6, `year` in 1..9999 |
+| `is_some`, `is_ok`, `kind` | Decided by the alternative |
+
+### Merging facts
+
+A state with one incoming edge keeps every fact of that edge. At a state with several, each slot gets fresh symbols, and the checker finds what is known about them in this order.
+
+1. **Ranges.** Each integer, length and interval gets the least lower bound and the greatest upper bound that any edge gives. A language becomes the union of the languages.
+2. **Shared facts.** Each fact known on any edge is a candidate, in the order of the edges and then in the order in which the facts arose. Slots in it are replaced by the fresh symbols. It is kept if a goal proves it on every other edge. Otherwise it is dropped.
+
+A dropped fact is not an error in itself. A later goal that needed it fails, and the author adds an `assert` in the states before the meeting point, a `choice` after it, or an annotation.
 
 ### Accumulators and carries
 
-A fold, a `reduce` and a `loop` need a fact that holds before every round. The checker finds it in a fixed way. It tries these rules in order for each integer, each length and each list that the accumulator holds.
+A fold, a `reduce` and a `loop` need a fact that holds before every round. The checker finds it in a fixed way. It tries these rules in order for each integer, length, list and text that the accumulator holds. A `bool`, and an alternative of a join, needs no rule, because it can only have the values of its type.
 
 1. **Claimed.** If the seed is `check(e,#T)`, the accumulator has type `T`. For a `loop` or `reduce` it has the declared type of `carry`. The goals are that the seed is in `T` and that the body maps `T` into `T`.
-2. **Counted.** Let `k` be the number of rounds done. If on every path the body adds to the value an amount between constants `a` and `b`, then the value is between `seed + k·a` and `seed + k·b`, with `k` at most the greatest number of rounds less one when a round begins. The goal is the same as in rule 1, with this fact as a further premise.
+2. **Counted.** Let `k` be the number of rounds done. If the body adds to the value an amount that the facts put between constants `a` and `b`, for an arbitrary item and an arbitrary value of the accumulator's [kind form](#typing), then the value is between `seed + k·a` and `seed + k·b`, with `k` at most the greatest number of rounds less one when a round begins. The goal is the same as in rule 1, with this fact as a further premise. The same rule applies to the byte length of a text and to the length of a list. Whatever holds of the seed's items and of every item that the body adds holds of every item.
+3. **Floating point.** A `float` uses rule 1 only.
 
-If neither rule succeeds, the program is refused with `E_UNPROVED`. The author can supply a tighter type with `check`, change the computation or clamp the value.
+If no rule succeeds, the program is refused with `E_UNPROVED`. The author can supply a tighter type with `check`, change the computation or clamp the value.
 
 For example, `foldl(xs,0,total,x,total+x.score)` with at most 100 scores in 0..100 satisfies rule 2 with `a = 0` and `b = 100`. The total is within 0..10000, and no sample was run to learn that.
 
@@ -2223,7 +2351,7 @@ A liveness goal is asked about ranges that contain the exact values. It can miss
 
 Every other answer refuses the program. That includes `unknown`, a resource limit, a crash, no answer and output that is not exactly one of the two words. For a proof goal, `sat` refuses with the code of its condition and may give a counterexample. `unknown` refuses with `E_UNPROVED`.
 
-Premises that contradict each other prove anything. Before it relies on a path, the checker asks a liveness goal for the types at the start of each graph. Bottom there is `E_BOTTOM`.
+Premises that contradict each other prove anything. That is why [liveness](#verification-conditions) is asked where an author could introduce a contradiction: in a `requires`, a condition or an `expect`. Without it, `expect cond=(res.count<0)` on a count would make every claim after it provable.
 
 ### Certificates
 
@@ -2231,12 +2359,12 @@ Z3 is a large program, so its word is not enough. For every goal the compiler al
 
 | Answer | Certificate |
 | --- | --- |
-| `unsat` | A finite tree. Each inner node splits on a Boolean variable or a linear inequality of the script, or on `x <= k` and `x >= k+1` for an integer `x`. Each leaf lists whole-number weights. The premises of that leaf, each multiplied by its weight and added up, give `0 <= -1`. |
+| `unsat` | A finite tree. Each inner node splits on a Boolean variable or a linear inequality of the script, or on `x <= k` and `x >= k+1` for an integer `x`. Each leaf lists a whole-number weight for each premise, written as `e <= 0` or `e == 0`. A weight on an inequality must not be negative. The premises of that leaf, each multiplied by its weight and added up, give `0 <= -1`. |
 | `sat` | A value for every variable of the script |
 
 1. The kernel reads a script and its certificate, does exact integer arithmetic and answers yes or no. It does not search and shares no code with Z3.
 2. A goal is proved only when Z3 gives the accepted answer and the kernel accepts the certificate. A missing or refused certificate is `E_UNPROVED`.
-3. A tree always exists, because every variable in a script has finite bounds. One larger than the checker fuel allows is `E_UNPROVED`.
+3. A tree always exists, because every variable in a script has finite bounds, which the script states. One larger than the checker fuel allows is `E_UNPROVED`. How the compiler finds a tree is not specified, because the kernel does not trust it. The method must be deterministic, and it is part of the checker identity.
 4. Goals about text and floats are decided without Z3 and have no certificate. The kernel contains a second implementation of both decisions and repeats them. The two must agree.
 
 The kernel does not check that the goals are the right ones. The part of the checker that reads the source and generates the goals remains [trusted](#what-the-guarantee-does-not-cover).
@@ -2260,7 +2388,9 @@ The same program, contract and checker identity give the same verdict everywhere
    (set-logic QF_LIA)
    ```
 
-5. **Resource limit.** The solver is stopped by `rlimit`, which counts its own steps and is the same on every machine. The timeout value above turns the wall-clock timeout off. If a watchdog ends the process because of elapsed time, there is no verdict, and the program is not admitted until the check is run again.
+   The script then declares its symbols, asserts the premises and the negated conclusion, and ends with one `(check-sat)`. The values for a `sat` certificate come from a second script, which adds `(set-option :produce-models true)` and asks for every variable. Its output is not trusted and decides nothing by itself.
+
+5. **Resource limit.** The solver is stopped by `rlimit`, which counts its own steps and not time. The same binary with the same script is expected to spend the same count everywhere. The re-check records it, and a different answer is refused. The timeout value above turns the wall-clock timeout off. If a watchdog ends the process because of elapsed time, there is no verdict, and the program is not admitted until the check is run again.
 6. **Fuel.** The checker counts its own steps, goals and bytes against the contract's checker fuel. Running out is `E_UNPROVED`.
 
 ### Evidence
@@ -2366,9 +2496,9 @@ This chapter collects what stops an author from getting a program past the rules
 9. **Checked again, every time.** The check runs before every start, resume and redrive. A stored verdict is never enough.
 10. **Nothing runs without passing.** There is no mode, environment or entry point that executes a program that has not been admitted under its contract. That includes test runs, previews and dry runs.
 11. **Doubt refuses.** An unknown answer, a limit, a missing file or a mismatch is a refusal. There is no fallback to a weaker check.
-12. **Every path is covered.** Errors must have handlers, `case` must cover every alternative and every route must be reachable. Code that cannot run is an error, so it cannot hide.
+12. **Every path is covered.** Errors must have handlers and `case` must cover every alternative. A route that the checker can show to be dead is an error. Since [liveness](#the-logic) is asked about ranges, a dead route can escape it.
 13. **Effects are visible.** Everything that leaves the run is a state of its own, with its capabilities written out. An expression cannot perform an effect.
-14. **Silence is detected.** `uses` and `sets` must match exactly, and every slot, type and constant must be read, so an unused input or a forgotten result is an error.
+14. **Silence is detected.** `uses` and `sets` must match exactly, and every slot, type and constant must be read, so a forgotten value is an error. An input field that no state reads is not an error. It shows in the `uses` lists.
 15. **Diagnostics do not teach evasion.** A finding gives the missing fact and the kind of edit that can supply it. It never offers a way to remove the rule.
 16. **Contracts are out of reach.** Conditions, approved assertions and the whole input come from the [host contract](#conditions-on-the-program). Weakening what is proved is refused like failing to prove it.
 17. **Two checkers.** A proof counts when Z3 finds it and the [kernel](#certificates) confirms it.
@@ -2386,6 +2516,8 @@ If a program is admitted and the runtime, the adapters and the host meet their o
 ### What the guarantee does not cover
 
 - **Intent.** The checker proves that a program is safe under its contract. It does not prove that the program does what someone wanted. A program that returns `"declined"` for every request can be admitted. A stronger contract narrows this gap. Review closes more of it.
+- **Weak assertions.** The density rules count claims and refuse empty and repeated ones. They cannot tell a useful claim from one that restates a type. Root conditions, kept assertions and review do that.
+- **Refusal by failure.** A program may send any input to a `fail` state, with a code that the contract lists. `E_NARROW` covers types and `requires` only. A host that wants an answer for some input must say so in a root `ensures`, and limit the codes.
 - **A weak contract.** If the host grants too much or declares a type that is too wide, the checker enforces the host's mistake.
 - **The world outside.** A service can break its contract, a person can answer wrongly and a credential can be stolen. Responses are checked against their types and not against the truth.
 - **The trusted base.** The guarantee rests on the part of the checker that generates goals, on the kernel, on the runtime, on the adapters and on the machines they run on. An error in one of them can break it. An error in Z3 alone cannot, for the goals that have certificates. Re-checking detects changed files and does not detect an error in the checker itself.
@@ -2586,7 +2718,7 @@ These tables list every state, field, error name, context field and intrinsic fu
 | `ExecutionType` `EXPRESS` | `mode=lane`. See [Exclusions](#exclusions). |
 | `MaxConcurrency`, `MaxConcurrencyPath` | `conc`. There is no value for "unlimited". |
 | `ToleratedFailureCount`, `ToleratedFailureCountPath` | `tol_cnt` |
-| `ToleratedFailurePercentage`, `ToleratedFailurePercentagePath` | `tol_pct` |
+| `ToleratedFailurePercentage`, `ToleratedFailurePercentagePath` | `tol_pct`. Both tests always apply. Where a state machine sets one only, give the other its greatest value, `max_items` or `100`. |
 | `ResultWriter`, its `Resource`, `Arguments` and `Parameters` | `sink` |
 | `WriterConfig`, `Transformation` `NONE`, `COMPACT`, `FLATTEN` | `encode shape=full`, `compact`, `flat` |
 | `OutputType` `JSON`, `JSONL` | `encode format=` |
@@ -2744,7 +2876,7 @@ These tables list every function of [JSONata](https://docs.jsonata.org/overview.
 | `$toMillis` | `parse_instant`, `epoch_seconds`, `from_parts` |
 | `$map`, `$filter`, `$reduce` | `.map`, `.filter`, `foldl`. For the index, use `enumerate`. |
 | `$single` | `only(xs.filter(x,p))` |
-| `$partition`, `$range`, `$hash`, `$uuid` | `partition`, `range`, `hash`, `observe kind=uuid` |
+| `$partition`, `$range`, `$hash`, `$uuid` | `partition`, `range` with an end that is not included, `hash`, `observe kind=uuid` |
 
 ### Operators
 
@@ -2774,68 +2906,68 @@ These tables list every function of [JSONata](https://docs.jsonata.org/overview.
 
 ## Appendix C: Diagnostic codes
 
-Every code is an error. The last column is the `fix` that a [finding](#diagnostics) gives.
+Every code is an error, reported in the phase shown, in whatever order an implementation computes. The last column is the `fix` that a [finding](#diagnostics) gives.
 
 | Code | Phase | Meaning | Fix |
 | --- | ---: | --- | --- |
-| `E_PROFILE` | 0 | The edition or the checker identity is not accepted  `correct` |
-| `E_SIZE` | 0 | A source limit is exceeded  `split` |
-| `E_UTF8` | 0 | The bytes are not valid UTF-8  `correct` |
-| `E_DEBT` | 0 | A comment marks unfinished work  `remove` |
-| `E_SYNTAX` | 1 | The text does not match the grammar  `correct` |
-| `E_DUPLICATE` | 1 | A name, field or entry appears twice  `correct` |
-| `E_NAME` | 1 | A declared name is too short  `rename` |
-| `E_SPLIT` | 1 | A condition or an assertion makes more than one claim  `split` |
-| `E_TARGET` | 2 | A reference to a state or graph that does not exist  `correct` |
-| `E_CYCLE` | 2 | A cycle of states, graphs, types or called workflows  `correct` |
-| `E_OWNER` | 2 | A graph has more than one user  `correct` |
-| `E_ORPHAN` | 2 | A state or graph cannot be reached  `remove` |
-| `E_HANDLER` | 2 | No final `err on=[*]`, or a handler leads to a kind that cannot receive it, or a normal edge leads to a state that reads `err`  `add_handler` |
-| `E_DENSITY` | 2 | A graph has too few assertions  `add_assertion` |
-| `E_FORMAT` | 2 | The text is not in canonical form  `format` |
-| `E_UNKNOWN` | 3 | An unknown type, constant, field or function  `correct` |
-| `E_SCOPE` | 3 | A name is read where it is not in scope  `correct` |
-| `E_SHADOW` | 3 | A bound name repeats a live one  `rename` |
-| `E_TYPE` | 3 | A value or type of the wrong kind, an open type where a closed one is needed, or a type that cannot be determined  `correct` |
-| `E_BOTTOM` | 3 | A type has no values  `add_bound` |
-| `E_UNBOUNDED` | 3 | A declared type has no written limit  `add_bound` |
-| `E_UNIT` | 3 | A numeric name has no unit  `rename` |
-| `E_UNUSED` | 3 | A type, constant, slot or `let` name is never read  `remove` |
-| `E_WIDEN` | 3 | The source asks for more than the host's type allows  `fit_contract` |
-| `E_PATTERN` | 3 | A pattern is malformed, too large or matches the empty text where it must not  `correct` |
-| `E_DEFAULT` | 3 | A default is missing or ambiguous after meet  `correct` |
-| `E_CASE` | 3 | The arms of a `case` do not cover its subject exactly  `correct` |
-| `E_USES` | 3 | `uses` differs from what the state reads  `correct` |
-| `E_SETS` | 3 | `sets` differs from what the state writes, or a slot is written twice  `correct` |
-| `E_JOIN` | 3 | Paths that meet carry different slots or kinds  `correct` |
-| `E_GRANT` | 4 | No single grant covers the operation, or a grant has no use  `fit_contract` |
-| `E_TRIGGER` | 4 | The contract does not carry the same trigger  `fit_contract` |
-| `E_SECRET` | 4 | A program uses a type that is not public  `fit_contract` |
-| `E_HEADER` | 4 | A forbidden HTTP header  `correct` |
-| `E_TOKEN` | 4 | The ticket is missing, misplaced or not allowed in this mode  `correct` |
-| `E_IDEM` | 4 | A mutation could be repeated without deduplication, or `idem` is wrong  `fit_contract` |
-| `E_REPEAT` | 4 | A composite state repeats mutations without permission  `fit_contract` |
-| `E_ERRORS` | 4 | An error list names an unknown code or a hard fault, overlaps, or has an entry that can never match  `correct` |
-| `E_UNHANDLED` | 4 | An error that the contract declares is not named by a handler  `add_handler` |
-| `E_RUNTIME` | 4 | The program and the contract name different runtimes, or the runtime does not allow a state  `fit_contract` |
-| `E_RATCHET` | 4 | An assertion that the contract keeps is missing  `restore` |
-| `E_ASSERT` | 5 | An assertion may be false  `add_guard` |
-| `E_VACUOUS` | 5 | An assertion cannot be false  `add_assertion` |
-| `E_NARROW` | 5 | The program refuses an input that the host allows  `restore` |
-| `E_OVERFLOW` | 5 | A number may not fit  `add_guard` |
-| `E_DIV_ZERO` | 5 | A divisor may be zero  `add_guard` |
-| `E_INDEX` | 5 | An index may be out of range  `add_guard` |
-| `E_RANGE` | 5 | A value may be outside its type or an operand outside its range  `add_guard` |
-| `E_DEAD` | 5 | A route can never be taken  `remove` |
-| `E_LIMIT` | 5 | A value, list or window may exceed its bound  `add_bound` |
-| `E_TIMEOUT` | 5 | A time limit may exceed its ceiling, or `hb` may not be shorter than `to`  `add_bound` |
-| `E_WORK` | 5 | The worst case exceeds the budget  `reduce` |
-| `E_UNPROVED` | 5 | The checker could not decide within its rules and limits  `add_bound` |
-| `E_EVIDENCE` | 6 | The evidence does not match the program, the contract or the check  `ask_host` |
-| `E_INPUT` | 7 | The input is not in its effective type  `fit_contract` |
-| `E_REVOKED` | 7 | A grant is no longer in force  `ask_host` |
-| `E_CAPACITY` | 7 | The runtime cannot reserve what the run needs  `ask_host` |
-| `E_REDRIVE` | 7 | The run may not be redriven  `ask_host` |
+| `E_PROFILE` | 0 | The edition or the checker identity is not accepted | `correct` |
+| `E_SIZE` | 0, 1 | A source limit is exceeded | `split` |
+| `E_UTF8` | 0 | The bytes are not valid UTF-8 | `correct` |
+| `E_DEBT` | 0 | A comment marks unfinished work | `remove` |
+| `E_SYNTAX` | 1 | The text does not match the grammar | `correct` |
+| `E_DUPLICATE` | 1 | A name, field or entry appears twice | `correct` |
+| `E_NAME` | 1 | A declared name is too short | `rename` |
+| `E_SPLIT` | 1 | A condition or an assertion makes more than one claim | `split` |
+| `E_TARGET` | 2 | A reference to a state or graph that does not exist | `correct` |
+| `E_CYCLE` | 2 | A cycle of states, graphs, types, constants or called workflows | `correct` |
+| `E_OWNER` | 2 | A graph has more than one user | `correct` |
+| `E_ORPHAN` | 2 | A state or graph cannot be reached | `remove` |
+| `E_HANDLER` | 2 | No final `err on=[*]`, or a handler leads to a kind that cannot receive it, or a normal edge leads to a state that reads `err` | `add_handler` |
+| `E_DENSITY` | 2 | A graph has too few assertions | `add_assertion` |
+| `E_FORMAT` | 2 | The text is not in canonical form | `format` |
+| `E_UNKNOWN` | 3 | An unknown type, constant, field, sibling or function | `correct` |
+| `E_SCOPE` | 3 | A name is read where it is not in scope | `correct` |
+| `E_SHADOW` | 3 | A bound name repeats a live one | `rename` |
+| `E_TYPE` | 3 | A value or type of the wrong kind, an open type where a closed one is needed, or a type that cannot be determined | `correct` |
+| `E_BOTTOM` | 3 | A type has no values | `add_bound` |
+| `E_UNBOUNDED` | 3 | A declared type has no written limit | `add_bound` |
+| `E_UNIT` | 3 | A numeric name has no unit | `rename` |
+| `E_UNUSED` | 3 | A type, constant, slot or `let` name is never read | `remove` |
+| `E_WIDEN` | 3 | The source asks for more than the host's type allows | `fit_contract` |
+| `E_PATTERN` | 3 | A pattern is malformed, too large or matches the empty text where it must not | `correct` |
+| `E_DEFAULT` | 3 | A default is missing or ambiguous after meet, or stands where none can act | `correct` |
+| `E_CASE` | 3 | The arms of a `case` do not cover its subject exactly | `correct` |
+| `E_USES` | 3 | `uses` differs from what the state reads | `correct` |
+| `E_SETS` | 3 | `sets` differs from what the state writes, or a slot is written twice | `correct` |
+| `E_JOIN` | 3 | Paths that meet carry different slots or kinds | `correct` |
+| `E_GRANT` | 4 | No single grant covers the operation, or a grant has no use | `fit_contract` |
+| `E_TRIGGER` | 4 | The trigger is malformed, or the contract does not carry the same one | `fit_contract` |
+| `E_SECRET` | 4 | A program uses a type that is not public | `fit_contract` |
+| `E_HEADER` | 4 | A forbidden HTTP header | `correct` |
+| `E_TOKEN` | 4 | The ticket is missing, misplaced or not allowed in this mode | `correct` |
+| `E_IDEM` | 4 | A mutation could be repeated without deduplication, or `idem` is wrong | `fit_contract` |
+| `E_REPEAT` | 4 | A composite state repeats mutations without permission | `fit_contract` |
+| `E_ERRORS` | 4 | An error list names an unknown code or a hard fault, overlaps, or has an entry that can never match | `correct` |
+| `E_UNHANDLED` | 4 | An error that the contract declares is not named by a handler | `add_handler` |
+| `E_RUNTIME` | 4 | The program and the contract name different runtimes, or the runtime does not allow a state | `fit_contract` |
+| `E_RATCHET` | 4 | An assertion that the contract keeps is missing | `restore` |
+| `E_ASSERT` | 5 | An assertion may be false | `add_guard` |
+| `E_VACUOUS` | 5 | An assertion cannot be false | `add_assertion` |
+| `E_NARROW` | 5 | The program refuses an input that the host allows | `restore` |
+| `E_OVERFLOW` | 5 | A number may not fit | `add_guard` |
+| `E_DIV_ZERO` | 5 | A divisor may be zero | `add_guard` |
+| `E_INDEX` | 5 | An index may be out of range | `add_guard` |
+| `E_RANGE` | 5 | A value may be outside its type or an operand outside its range | `add_guard` |
+| `E_DEAD` | 5 | A route, an `ok` line or a side of a conditional can never be taken, or a `requires` contradicts the input type | `remove` |
+| `E_LIMIT` | 5 | A value, list or window may exceed its bound | `add_bound` |
+| `E_TIMEOUT` | 5 | A time limit may exceed its ceiling, or `hb` may not be shorter than `to` | `add_bound` |
+| `E_WORK` | 5 | The worst case exceeds the budget | `reduce` |
+| `E_UNPROVED` | 5 | The checker could not decide within its rules and limits | `add_bound` |
+| `E_EVIDENCE` | 6 | The evidence does not match the program, the contract or the check | `ask_host` |
+| `E_INPUT` | 7 | The input is not in its effective type | `fit_contract` |
+| `E_REVOKED` | 7 | A grant is no longer in force | `ask_host` |
+| `E_CAPACITY` | 7 | The runtime cannot reserve what the run needs | `ask_host` |
+| `E_REDRIVE` | 7 | The run may not be redriven | `ask_host` |
 
 ## Appendix D: Worked programs
 
@@ -3023,7 +3155,7 @@ node stop kind=fail uses=[] sets=[]
 | The ledger added what it was sent | Not provable. The `expect` in `write` compares the new balance with the old one. |
 | The import is bounded | At most 100,000 units, 500 at once, whatever the export holds |
 
-An invalid row fails the read with `ReaderFail`, because it means the export is not what was agreed. A batch whose run fails adds its rows to the failure count. The `clamp` in `total` is the author's decision to make. Without it, `#grand` would need a wider bound, and the checker would say so.
+An invalid row fails the read with `ReaderFail`, because it means the export is not what was agreed. A batch whose run fails adds its rows to the count that `tol_pct` is tested on. `failed_count` in the report is the number of such batches. The `clamp` in `total` is the author's decision to make. Without it, `#grand` would need a wider bound, and the checker would say so.
 
 ## Appendix E: Complete grammar
 
