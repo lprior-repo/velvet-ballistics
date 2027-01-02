@@ -44,7 +44,13 @@ pub(crate) fn syntax(span: Span, rule: &str) -> Finding {
 }
 
 pub(crate) fn size(span: Span, rule: &str) -> Finding {
-    finding(Code::Size, span, "-", rule, "source is within the stated limit")
+    finding(
+        Code::Size,
+        span,
+        "-",
+        rule,
+        "source is within the stated limit",
+    )
 }
 
 pub(crate) fn add(findings: &mut Vec<Finding>, finding: Finding) {
@@ -160,7 +166,10 @@ impl<'a> Cursor<'a> {
 
     pub(crate) fn finish(&mut self) -> Result<(), ()> {
         if let Some(token) = self.peek() {
-            add(&mut self.findings, syntax(token.span, "unexpected trailing token"));
+            add(
+                &mut self.findings,
+                syntax(token.span, "unexpected trailing token"),
+            );
             Err(())
         } else {
             Ok(())
@@ -297,7 +306,10 @@ impl<'a> Lexer<'a> {
             self.bump_char();
             let name = self.take_name(start)?;
             if name.is_empty() {
-                add(&mut self.findings, syntax(start, "type name requires a lowercase name"));
+                add(
+                    &mut self.findings,
+                    syntax(start, "type name requires a lowercase name"),
+                );
                 return Err(());
             }
             self.tokens.push(Token {
@@ -455,11 +467,17 @@ impl<'a> Lexer<'a> {
             text.push(self.bump_char().ok_or(())?);
         }
         if text.len() > 64 {
-            add(&mut self.findings, size(start, "numeric token is at most 64 bytes"));
+            add(
+                &mut self.findings,
+                size(start, "numeric token is at most 64 bytes"),
+            );
             return Err(());
         }
         if digits > 1 && text.starts_with('0') {
-            add(&mut self.findings, syntax(start, "unsigned has no leading zero"));
+            add(
+                &mut self.findings,
+                syntax(start, "unsigned has no leading zero"),
+            );
             return Err(());
         }
         if kind == TokenKind::Duration && text.starts_with('0') {
@@ -521,7 +539,11 @@ impl<'a> Lexer<'a> {
     }
 
     fn skip_invalid(&mut self, start: Span) {
-        if self.findings.last().is_none_or(|finding| finding.span != start) {
+        if self
+            .findings
+            .last()
+            .is_none_or(|finding| finding.span != start)
+        {
             add(&mut self.findings, syntax(start, "invalid token"));
         }
         if let Some(ch) = self.bump_char() {
@@ -576,14 +598,8 @@ mod tests {
             assert!(false, "lexing failed");
             return;
         };
-        assert_eq!(
-            tokens.first().map(|token| token.text.as_str()),
-            Some("1.5")
-        );
-        assert_eq!(
-            tokens.get(1).map(|token| token.text.as_str()),
-            Some("1.0")
-        );
+        assert_eq!(tokens.first().map(|token| token.text.as_str()), Some("1.5"));
+        assert_eq!(tokens.get(1).map(|token| token.text.as_str()), Some("1.0"));
         assert!(Lexer::new("\"a\0b\"").lex().is_err());
         assert!(Lexer::new("01").lex().is_err());
         assert!(Lexer::new("0s").lex().is_err());

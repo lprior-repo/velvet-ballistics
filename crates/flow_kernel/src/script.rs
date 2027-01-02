@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use crate::linear::{name, Formula, Linear, Sort};
-use crate::reader::{expect_list, read_all, SExpr};
+use crate::linear::{Formula, Linear, Sort, name};
+use crate::reader::{SExpr, expect_list, read_all};
 use crate::{Budget, Refusal};
 
 const OPTIONS: [&str; 6] = [
@@ -60,7 +60,10 @@ pub(crate) fn parse(text: &str, budget: &mut Budget) -> Result<Script, Refusal> 
         bools: BTreeMap::new(),
     };
     let mut seen_assert = false;
-    for form in forms.get(7..forms.len().saturating_sub(1)).ok_or(Refusal::Syntax)? {
+    for form in forms
+        .get(7..forms.len().saturating_sub(1))
+        .ok_or(Refusal::Syntax)?
+    {
         let items = form.list()?;
         match items.first().map(SExpr::atom).transpose()? {
             Some("declare-const") if items.len() == 3 && !seen_assert => {
@@ -88,14 +91,12 @@ pub(crate) fn parse(text: &str, budget: &mut Budget) -> Result<Script, Refusal> 
             }
             Some("assert") if items.len() == 2 => {
                 seen_assert = true;
-                script
-                    .assertions
-                    .push(parse_formula(
-                        items.get(1).ok_or(Refusal::Syntax)?,
-                        &script,
-                        0,
-                        budget,
-                    )?);
+                script.assertions.push(parse_formula(
+                    items.get(1).ok_or(Refusal::Syntax)?,
+                    &script,
+                    0,
+                    budget,
+                )?);
             }
             _ => return Err(Refusal::Syntax),
         }
@@ -154,7 +155,12 @@ fn parse_formula(
                 next_depth,
                 budget,
             )?)),
-            parse_formula(args.get(1).ok_or(Refusal::Syntax)?, script, next_depth, budget)?,
+            parse_formula(
+                args.get(1).ok_or(Refusal::Syntax)?,
+                script,
+                next_depth,
+                budget,
+            )?,
         ])),
         "<=" | "<" | ">=" | ">" | "=" if args.len() == 2 => {
             let left = parse_term(args.first().ok_or(Refusal::Syntax)?, script, 0, budget)?;
@@ -224,8 +230,13 @@ pub(crate) fn parse_term(
         )?),
         "*" if args.len() == 2 => {
             let factor = crate::linear::integer(args.first().ok_or(Refusal::Syntax)?)?;
-            parse_term(args.get(1).ok_or(Refusal::Syntax)?, script, next_depth, budget)?
-                .scale(factor)
+            parse_term(
+                args.get(1).ok_or(Refusal::Syntax)?,
+                script,
+                next_depth,
+                budget,
+            )?
+            .scale(factor)
         }
         _ => Err(Refusal::Syntax),
     }

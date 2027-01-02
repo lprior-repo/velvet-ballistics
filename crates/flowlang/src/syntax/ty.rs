@@ -5,7 +5,7 @@ use crate::ast::{
 use crate::diag::Phase;
 
 use super::expr::rel_op;
-use super::lexer::{add, size, syntax, Cursor, Lexer, Token, TokenKind};
+use super::lexer::{Cursor, Lexer, Token, TokenKind, add, size, syntax};
 
 const MAX_DEPTH: usize = 16;
 const MAX_MEMBERS: usize = 64;
@@ -119,10 +119,16 @@ fn term(cursor: &mut Cursor<'_>, depth: usize) -> Result<Type, ()> {
         TokenKind::Symbol if text == "-" => {
             let value = cursor.bump().ok_or_else(|| {
                 let span = cursor.span();
-                add(&mut cursor.findings, syntax(span, "expected signed literal"));
+                add(
+                    &mut cursor.findings,
+                    syntax(span, "expected signed literal"),
+                );
             })?;
             if !matches!(value.kind, TokenKind::Number | TokenKind::Decimal) {
-                add(&mut cursor.findings, syntax(value.span, "expected signed number"));
+                add(
+                    &mut cursor.findings,
+                    syntax(value.span, "expected signed number"),
+                );
                 return Err(());
             }
             let scalar = scalar_token(value, true)?;
@@ -156,10 +162,7 @@ fn named_term(
         return Ok(typed(TypeNode::Len(op, value), span));
     }
     if matches!(text, "true" | "false") {
-        return Ok(typed(
-            TypeNode::Literal(Scalar::Bool(text == "true")),
-            span,
-        ));
+        return Ok(typed(TypeNode::Literal(Scalar::Bool(text == "true")), span));
     }
     if let Some(kind) = kind(text) {
         return Ok(typed(TypeNode::Kind(kind), span));
@@ -174,12 +177,7 @@ fn named_term(
     Err(())
 }
 
-fn composite(
-    cursor: &mut Cursor<'_>,
-    name: &str,
-    span: Span,
-    depth: usize,
-) -> Result<Type, ()> {
+fn composite(cursor: &mut Cursor<'_>, name: &str, span: Span, depth: usize) -> Result<Type, ()> {
     let next = depth.saturating_add(1);
     let node = match name {
         "option" => {
@@ -202,7 +200,10 @@ fn composite(
                 let ty = parse_from(cursor, next)?;
                 variants.push((name, ty));
                 if variants.len() > MAX_MEMBERS {
-                    add(&mut cursor.findings, size(span, "variant has at most 64 alternatives"));
+                    add(
+                        &mut cursor.findings,
+                        size(span, "variant has at most 64 alternatives"),
+                    );
                     return Err(());
                 }
                 if cursor.eat(",").is_none() {
@@ -228,7 +229,10 @@ fn bracket(cursor: &mut Cursor<'_>, span: Span, depth: usize) -> Result<Type, ()
     loop {
         members.push(parse_from(cursor, depth.saturating_add(1))?);
         if members.len() > MAX_MEMBERS {
-            add(&mut cursor.findings, size(span, "tuple has at most 64 members"));
+            add(
+                &mut cursor.findings,
+                size(span, "tuple has at most 64 members"),
+            );
             return Err(());
         }
         if cursor.eat(",").is_none() {
@@ -247,10 +251,7 @@ fn brace(cursor: &mut Cursor<'_>, span: Span, depth: usize) -> Result<Type, ()> 
         cursor.expect(":")?;
         let value = parse_from(cursor, depth.saturating_add(1))?;
         cursor.expect("}")?;
-        return Ok(typed(
-            TypeNode::Dict(Box::new(key), Box::new(value)),
-            span,
-        ));
+        return Ok(typed(TypeNode::Dict(Box::new(key), Box::new(value)), span));
     }
     let mut members = Vec::new();
     let mut open = false;
@@ -263,7 +264,10 @@ fn brace(cursor: &mut Cursor<'_>, span: Span, depth: usize) -> Result<Type, ()> 
         loop {
             members.push(member(cursor, depth.saturating_add(1))?);
             if members.len() > MAX_MEMBERS {
-                add(&mut cursor.findings, size(span, "record has at most 64 fields"));
+                add(
+                    &mut cursor.findings,
+                    size(span, "record has at most 64 fields"),
+                );
                 return Err(());
             }
             if cursor.eat(",").is_none() {
@@ -309,10 +313,7 @@ fn member(cursor: &mut Cursor<'_>, depth: usize) -> Result<Member, ()> {
 }
 
 fn bound_value(cursor: &mut Cursor<'_>) -> Result<BoundValue, ()> {
-    if cursor.peek_kind(TokenKind::Name)
-        && !cursor.peek_is("true")
-        && !cursor.peek_is("false")
-    {
+    if cursor.peek_kind(TokenKind::Name) && !cursor.peek_is("true") && !cursor.peek_is("false") {
         return cursor.expect_name().map(BoundValue::Sibling);
     }
     let negative = cursor.eat("-").is_some();
@@ -320,9 +321,14 @@ fn bound_value(cursor: &mut Cursor<'_>) -> Result<BoundValue, ()> {
         let span = cursor.span();
         add(&mut cursor.findings, syntax(span, "expected bound value"));
     })?;
-    scalar_token(token, negative).map(BoundValue::Scalar).map_err(|_| {
-        add(&mut cursor.findings, syntax(token.span, "invalid bound value"));
-    })
+    scalar_token(token, negative)
+        .map(BoundValue::Scalar)
+        .map_err(|_| {
+            add(
+                &mut cursor.findings,
+                syntax(token.span, "invalid bound value"),
+            );
+        })
 }
 
 fn scalar_token(token: &Token, negative: bool) -> Result<Scalar, ()> {
@@ -369,14 +375,23 @@ fn take_text(cursor: &mut Cursor<'_>) -> Result<String, ()> {
 fn take_unsigned(cursor: &mut Cursor<'_>) -> Result<u64, ()> {
     let token = cursor.bump().ok_or_else(|| {
         let span = cursor.span();
-        add(&mut cursor.findings, syntax(span, "expected unsigned integer"));
+        add(
+            &mut cursor.findings,
+            syntax(span, "expected unsigned integer"),
+        );
     })?;
     if token.kind != TokenKind::Number {
-        add(&mut cursor.findings, syntax(token.span, "expected unsigned integer"));
+        add(
+            &mut cursor.findings,
+            syntax(token.span, "expected unsigned integer"),
+        );
         return Err(());
     }
     super::expr::parse_u64(&token.text).map_err(|_| {
-        add(&mut cursor.findings, syntax(token.span, "integer is out of range"));
+        add(
+            &mut cursor.findings,
+            syntax(token.span, "integer is out of range"),
+        );
     })
 }
 
@@ -439,7 +454,9 @@ mod tests {
 
     #[test]
     fn accepts_composite_types_and_signed_literals() -> Result<(), ()> {
-        let ty = parse("{id:string&len<=40,note?:string,#base...,values:[...int&>=0],pair:[int,string],maybe:option(int),out:result(int,string),kind:variant(circle:#shape,square:#shape),...}");
+        let ty = parse(
+            "{id:string&len<=40,note?:string,#base...,values:[...int&>=0],pair:[int,string],maybe:option(int),out:result(int,string),kind:variant(circle:#shape,square:#shape),...}",
+        );
         assert!(ty.is_ok());
         assert!(matches!(
             parse("-9223372036854775808").map(|ty| ty.node),
@@ -464,7 +481,16 @@ mod tests {
 
     #[test]
     fn refuses_malformed_and_excessively_nested_types() -> Result<(), ()> {
-        for text in ["", "[]", "option()", "variant()", "{a:int,}", "01", "1s", "#"] {
+        for text in [
+            "",
+            "[]",
+            "option()",
+            "variant()",
+            "{a:int,}",
+            "01",
+            "1s",
+            "#",
+        ] {
             assert!(parse(text).is_err(), "accepted {text}");
         }
         let nested = "option(".repeat(17) + &"int".to_owned() + &")".repeat(17);

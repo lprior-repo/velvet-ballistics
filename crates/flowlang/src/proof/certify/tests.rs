@@ -549,7 +549,9 @@ fn check_leaf(script: &Script, weights: &[(usize, i128)], path: &Path) -> Result
     if sum.coefficients.is_empty() && sum.constant > 0 {
         Ok(())
     } else {
-        eprintln!("checker path: {path:?}; rows: {rows:?}; weighted sum: {sum:?}; weights: {weights:?}");
+        eprintln!(
+            "checker path: {path:?}; rows: {rows:?}; weighted sum: {sum:?}; weights: {weights:?}"
+        );
         Err(())
     }
 }

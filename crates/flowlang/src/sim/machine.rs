@@ -3,8 +3,8 @@
 //! Production engines consume the checked artifact's numeric tables.  This
 //! interpreter deliberately resolves declarations only while loading a program;
 //! it is the independent reference used by deterministic simulation.
-use crate::ast::Program;
 use super::runtime::{Fault, Refusal};
+use crate::ast::Program;
 
 /// A loaded reference program. Execution state is kept per run, not here.
 #[derive(Clone, Debug)]

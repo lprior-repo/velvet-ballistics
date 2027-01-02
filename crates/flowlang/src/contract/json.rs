@@ -297,13 +297,7 @@ impl Decoder<'_> {
             self.space();
             let value = self.value()?;
             if values
-                .insert(
-                    key.clone(),
-                    Member {
-                        key_span,
-                        value,
-                    },
-                )
+                .insert(key.clone(), Member { key_span, value })
                 .is_some()
             {
                 return Err(error(

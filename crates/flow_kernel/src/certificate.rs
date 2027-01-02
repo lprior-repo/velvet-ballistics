@@ -1,6 +1,6 @@
-use crate::linear::{integer, natural, Formula, Linear};
-use crate::reader::{expect_list, read, SExpr};
-use crate::script::{parse_term, Script};
+use crate::linear::{Formula, Linear, integer, natural};
+use crate::reader::{SExpr, expect_list, read};
+use crate::script::{Script, parse_term};
 use crate::{Budget, Refusal};
 
 pub(crate) fn check_sat(
@@ -17,9 +17,7 @@ pub(crate) fn check_sat(
     let mut bools = vec![false; script.bools.len()];
     for (entry, (expected_name, sort)) in entries.iter().zip(&script.declarations) {
         let pair = entry.list()?;
-        if pair.len() != 2
-            || pair.first().ok_or(Refusal::Syntax)?.atom()? != expected_name
-        {
+        if pair.len() != 2 || pair.first().ok_or(Refusal::Syntax)?.atom()? != expected_name {
             return Err(Refusal::InvalidCertificate);
         }
         let value = pair.get(1).ok_or(Refusal::Syntax)?;
@@ -91,26 +89,43 @@ pub(crate) fn check_unsat(
                     )?,
                     "bool" if items.len() == 4 => {
                         let symbol = items.get(1).ok_or(Refusal::Syntax)?.atom()?;
-                        let index = script.bools.get(symbol).copied().ok_or(Refusal::Undeclared)?;
+                        let index = script
+                            .bools
+                            .get(symbol)
+                            .copied()
+                            .ok_or(Refusal::Undeclared)?;
                         work.push(Visit::Pop);
-                        work.push(Visit::Node(items.get(3).ok_or(Refusal::Syntax)?, child_depth));
+                        work.push(Visit::Node(
+                            items.get(3).ok_or(Refusal::Syntax)?,
+                            child_depth,
+                        ));
                         work.push(Visit::Push(Assumption::Bool(index, false)));
                         work.push(Visit::Pop);
-                        work.push(Visit::Node(items.get(2).ok_or(Refusal::Syntax)?, child_depth));
+                        work.push(Visit::Node(
+                            items.get(2).ok_or(Refusal::Syntax)?,
+                            child_depth,
+                        ));
                         work.push(Visit::Push(Assumption::Bool(index, true)));
                     }
                     "le" if items.len() == 5 => {
-                        let term = parse_term(items.get(1).ok_or(Refusal::Syntax)?, script, 0, budget)?;
+                        let term =
+                            parse_term(items.get(1).ok_or(Refusal::Syntax)?, script, 0, budget)?;
                         let bound = integer(items.get(2).ok_or(Refusal::Syntax)?)?;
                         let left_linear = term.sub(&Linear::constant(bound))?;
                         let right_linear = Linear::constant(bound)
                             .add(&Linear::constant(1))?
                             .sub(&term)?;
                         work.push(Visit::Pop);
-                        work.push(Visit::Node(items.get(4).ok_or(Refusal::Syntax)?, child_depth));
+                        work.push(Visit::Node(
+                            items.get(4).ok_or(Refusal::Syntax)?,
+                            child_depth,
+                        ));
                         work.push(Visit::Push(Assumption::Le(right_linear)));
                         work.push(Visit::Pop);
-                        work.push(Visit::Node(items.get(3).ok_or(Refusal::Syntax)?, child_depth));
+                        work.push(Visit::Node(
+                            items.get(3).ok_or(Refusal::Syntax)?,
+                            child_depth,
+                        ));
                         work.push(Visit::Push(Assumption::Le(left_linear)));
                     }
                     _ => return Err(Refusal::Syntax),
@@ -188,7 +203,10 @@ fn referenced_linear(
         };
     } else if let Some(rest) = kind.strip_prefix('a') {
         let index = parse_index(rest)?;
-        let original = script.assertions.get(index).ok_or(Refusal::InvalidCertificate)?;
+        let original = script
+            .assertions
+            .get(index)
+            .ok_or(Refusal::InvalidCertificate)?;
         if !simplify_references {
             if numbers.is_some() {
                 return Err(Refusal::InvalidCertificate);
@@ -219,7 +237,10 @@ fn referenced_linear(
         if let Some(conjunct) = numbers {
             let conjunct = parse_index(conjunct)?;
             match simplified {
-                Formula::And(items) => items.get(conjunct).cloned().ok_or(Refusal::InvalidCertificate)?,
+                Formula::And(items) => items
+                    .get(conjunct)
+                    .cloned()
+                    .ok_or(Refusal::InvalidCertificate)?,
                 _ => return Err(Refusal::InvalidCertificate),
             }
         } else {
@@ -319,7 +340,9 @@ fn simplify(
             }
             Step::Visit(current, negated) => {
                 let next = match current {
-                    Formula::Constant(value) => Formula::Constant(if negated { !value } else { *value }),
+                    Formula::Constant(value) => {
+                        Formula::Constant(if negated { !value } else { *value })
+                    }
                     Formula::Le(linear) => {
                         let linear = if negated {
                             Linear::constant(1).sub(linear)?
@@ -378,7 +401,7 @@ fn simplify(
                         let and = matches!(current, Formula::And(_)) != negated;
                         work.push(Step::Join(items.len(), and));
                         for item in items.iter().rev() {
-                        work.push(Step::Visit(item, negated));
+                            work.push(Step::Visit(item, negated));
                         }
                         continue;
                     }

@@ -26,15 +26,15 @@ impl Linear {
     pub(crate) fn variable(index: usize) -> Self {
         let mut terms = BTreeMap::new();
         terms.insert(index, 1);
-        Self {
-            constant: 0,
-            terms,
-        }
+        Self { constant: 0, terms }
     }
 
     pub(crate) fn add(&self, other: &Self) -> Result<Self, Refusal> {
         let mut result = self.clone();
-        result.constant = result.constant.checked_add(other.constant).ok_or(Refusal::Overflow)?;
+        result.constant = result
+            .constant
+            .checked_add(other.constant)
+            .ok_or(Refusal::Overflow)?;
         for (&index, &coefficient) in &other.terms {
             let old = result.terms.get(&index).copied().unwrap_or(0);
             let new = old.checked_add(coefficient).ok_or(Refusal::Overflow)?;
@@ -130,9 +130,16 @@ impl Formula {
                     }
                 },
                 Step::Combine(count, and) => {
-                    let split = values.len().checked_sub(count).ok_or(Refusal::InvalidCertificate)?;
+                    let split = values
+                        .len()
+                        .checked_sub(count)
+                        .ok_or(Refusal::InvalidCertificate)?;
                     let children = values.split_off(split);
-                    values.push(if and { children.into_iter().all(|v| v) } else { children.into_iter().any(|v| v) });
+                    values.push(if and {
+                        children.into_iter().all(|v| v)
+                    } else {
+                        children.into_iter().any(|v| v)
+                    });
                 }
             }
         }
@@ -173,14 +180,57 @@ pub(crate) fn name(text: &str) -> Result<(), Refusal> {
         return Err(Refusal::Syntax);
     }
     const RESERVED: &[&str] = &[
-        "Bool", "Int", "Real", "true", "false", "and", "or", "not", "distinct", "ite",
-        "let", "forall", "exists", "match", "par", "as", "assert", "check-sat",
-        "declare-const", "declare-fun", "declare-sort", "define-fun", "define-fun-rec",
-        "define-funs-rec", "define-sort", "echo", "exit", "get-assertions", "get-assignment",
-        "get-info", "get-model", "get-option", "get-proof", "get-unsat-assumptions",
-        "get-unsat-core", "get-value", "pop", "push", "reset", "reset-assertions",
-        "set-info", "set-logic", "set-option", "QF_LIA", "to_real", "to_int", "is_int",
-        "div", "mod", "abs", "divisible",
+        "Bool",
+        "Int",
+        "Real",
+        "true",
+        "false",
+        "and",
+        "or",
+        "not",
+        "distinct",
+        "ite",
+        "let",
+        "forall",
+        "exists",
+        "match",
+        "par",
+        "as",
+        "assert",
+        "check-sat",
+        "declare-const",
+        "declare-fun",
+        "declare-sort",
+        "define-fun",
+        "define-fun-rec",
+        "define-funs-rec",
+        "define-sort",
+        "echo",
+        "exit",
+        "get-assertions",
+        "get-assignment",
+        "get-info",
+        "get-model",
+        "get-option",
+        "get-proof",
+        "get-unsat-assumptions",
+        "get-unsat-core",
+        "get-value",
+        "pop",
+        "push",
+        "reset",
+        "reset-assertions",
+        "set-info",
+        "set-logic",
+        "set-option",
+        "QF_LIA",
+        "to_real",
+        "to_int",
+        "is_int",
+        "div",
+        "mod",
+        "abs",
+        "divisible",
     ];
     if RESERVED.contains(&text) {
         return Err(Refusal::Syntax);

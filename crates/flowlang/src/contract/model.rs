@@ -138,9 +138,17 @@ impl<T> Text<T> {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Trigger {
     Manual,
-    Webhook { input_type: String },
-    Event { event_type: String, input_type: String },
-    Schedule { cron: String, input_type: String },
+    Webhook {
+        input_type: String,
+    },
+    Event {
+        event_type: String,
+        input_type: String,
+    },
+    Schedule {
+        cron: String,
+        input_type: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -343,7 +351,11 @@ struct Object {
 impl Object {
     fn new(value: Json, path: &str) -> Result<Self, Finding> {
         match value {
-            Json::Object(span, values) => Ok(Self { span, values, path: path.to_owned() }),
+            Json::Object(span, values) => Ok(Self {
+                span,
+                values,
+                path: path.to_owned(),
+            }),
             other => Err(error(other.span(), path, "type", "object")),
         }
     }
@@ -353,7 +365,8 @@ impl Object {
     }
 
     fn required(&mut self, key: &str) -> Result<Json, Finding> {
-        self.take(key).ok_or_else(|| error(self.span, &self.path, "missing", key))
+        self.take(key)
+            .ok_or_else(|| error(self.span, &self.path, "missing", key))
     }
 
     fn optional(&mut self, key: &str) -> Option<Json> {
@@ -362,7 +375,12 @@ impl Object {
 
     fn finish(self) -> Result<(), Finding> {
         if let Some((key, member)) = self.values.into_iter().next() {
-            Err(error(member.key_span, &join(&self.path, &key), "unknown", "no such contract member"))
+            Err(error(
+                member.key_span,
+                &join(&self.path, &key),
+                "unknown",
+                "no such contract member",
+            ))
         } else {
             Ok(())
         }
@@ -371,7 +389,12 @@ impl Object {
     fn allow(self, allowed: &[&str]) -> Result<(), Finding> {
         for (key, member) in self.values {
             if !allowed.contains(&key.as_str()) {
-                return Err(error(member.key_span, &join(&self.path, &key), "unknown", "not valid for this operation kind"));
+                return Err(error(
+                    member.key_span,
+                    &join(&self.path, &key),
+                    "unknown",
+                    "not valid for this operation kind",
+                ));
             }
         }
         Ok(())
@@ -379,7 +402,11 @@ impl Object {
 }
 
 fn join(path: &str, key: &str) -> String {
-    if path.is_empty() { key.to_owned() } else { format!("{path}.{key}") }
+    if path.is_empty() {
+        key.to_owned()
+    } else {
+        format!("{path}.{key}")
+    }
 }
 
 fn indexed(path: &str, index: usize) -> String {
@@ -424,7 +451,12 @@ fn null(value: Json, path: &str) -> Result<(), Finding> {
 fn strings(value: Json, path: &str, nonempty: bool) -> Result<Vec<String>, Finding> {
     let values = array(value, path)?;
     if nonempty && values.is_empty() {
-        return Err(error(values_span(&values, path), path, "empty", "at least one string"));
+        return Err(error(
+            values_span(&values, path),
+            path,
+            "empty",
+            "at least one string",
+        ));
     }
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.into_iter().enumerate() {
@@ -434,7 +466,9 @@ fn strings(value: Json, path: &str, nonempty: bool) -> Result<Vec<String>, Findi
 }
 
 fn values_span(values: &[Json], path: &str) -> Span {
-    values.first().map_or_else(|| Span::default(), Json::span)
+    values
+        .first()
+        .map_or_else(|| Span::default(), Json::span)
         // The array's own location is more useful for an empty array; callers replace this
         // fallback when they have the value. This helper is only used for a nonempty check.
         .max_span(at(path, 0))
@@ -445,7 +479,11 @@ trait MaxSpan {
 }
 impl MaxSpan for Span {
     fn max_span(self, other: Span) -> Span {
-        if (self.line, self.column) >= (other.line, other.column) { self } else { other }
+        if (self.line, self.column) >= (other.line, other.column) {
+            self
+        } else {
+            other
+        }
     }
 }
 
@@ -453,7 +491,12 @@ fn unique(values: Vec<String>, path: &str) -> Result<Vec<String>, Finding> {
     let mut seen = BTreeMap::<String, ()>::new();
     for value in values {
         if seen.insert(value.clone(), ()).is_some() {
-            return Err(error(Span::default(), path, "repeated", "no repeated entry"));
+            return Err(error(
+                Span::default(),
+                path,
+                "repeated",
+                "no repeated entry",
+            ));
         }
     }
     Ok(seen.into_keys().collect())
@@ -521,7 +564,14 @@ fn required_condition(object: &mut Object, key: &str) -> Result<Condition, Findi
     let value = object.required(key)?;
     let (text, span) = match &value {
         Json::Text(span, text) => (text.clone(), *span),
-        other => return Err(error(other.span(), &path, "type", "condition object or string")),
+        other => {
+            return Err(error(
+                other.span(),
+                &path,
+                "type",
+                "condition object or string",
+            ));
+        }
     };
     let node = syntax_text::expr_from_text(&text, span, &path)?;
     Ok(Condition { text, span, node })
@@ -538,7 +588,14 @@ fn optional_condition(object: &mut Object, key: &str) -> Result<Option<Condition
 fn required_condition_value(value: Json, path: &str) -> Result<Condition, Finding> {
     let (text, span) = match value {
         Json::Text(span, text) => (text, span),
-        other => return Err(error(other.span(), path, "type", "condition object or string")),
+        other => {
+            return Err(error(
+                other.span(),
+                path,
+                "type",
+                "condition object or string",
+            ));
+        }
     };
     let node = syntax_text::expr_from_text(&text, span, path)?;
     Ok(Condition { text, span, node })
@@ -561,8 +618,33 @@ pub(crate) fn decode(value: Json, digest: String, source: &str) -> Result<Contra
     let limits = limits(root.required("limits")?)?;
     let redrive = redrive(root.required("redrive")?)?;
     root.finish()?;
-    validate(&types, &trigger, &grants, &flows, &people, &permissions, &error_codes, runtime, &redrive)?;
-    Ok(Contract { identity, runtime, conditions, names, types, trigger, grants, flows, people, permissions, error_codes, limits, redrive, digest })
+    validate(
+        &types,
+        &trigger,
+        &grants,
+        &flows,
+        &people,
+        &permissions,
+        &error_codes,
+        runtime,
+        &redrive,
+    )?;
+    Ok(Contract {
+        identity,
+        runtime,
+        conditions,
+        names,
+        types,
+        trigger,
+        grants,
+        flows,
+        people,
+        permissions,
+        error_codes,
+        limits,
+        redrive,
+        digest,
+    })
 }
 
 fn identity(value: Json) -> Result<Identity, Finding> {
@@ -570,17 +652,26 @@ fn identity(value: Json) -> Result<Identity, Finding> {
     let result = Identity {
         tenant: required_string(&mut object, "tenant")?,
         deployment: required_string(&mut object, "deployment")?,
-        checker_identities: strings(object.required("checker_identities")?, "identity.checker_identities", true)?,
+        checker_identities: strings(
+            object.required("checker_identities")?,
+            "identity.checker_identities",
+            true,
+        )?,
     };
     object.finish()?;
     Ok(result)
 }
 
 fn runtime(value: Json) -> Result<RuntimeProfile, Finding> {
-    match string(value, "runtime")? .as_str() {
+    match string(value, "runtime")?.as_str() {
         "dag" => Ok(RuntimeProfile::Dag),
         "workflow" => Ok(RuntimeProfile::Workflow),
-        _ => Err(error(Span::default(), "runtime", "value", "dag or workflow")),
+        _ => Err(error(
+            Span::default(),
+            "runtime",
+            "value",
+            "dag or workflow",
+        )),
     }
 }
 
@@ -591,7 +682,12 @@ fn conditions(value: Json) -> Result<Conditions, Finding> {
     let permit_narrowing = optional_bool(&mut object, "permit_narrowing", false)?;
     let kept_assertions = kept_assertions(object.optional("kept_assertions"))?;
     object.finish()?;
-    Ok(Conditions { requires, ensures, permit_narrowing, kept_assertions })
+    Ok(Conditions {
+        requires,
+        ensures,
+        permit_narrowing,
+        kept_assertions,
+    })
 }
 
 fn condition_list(value: Option<Json>, path: &str) -> Result<Vec<Condition>, Finding> {
@@ -609,7 +705,9 @@ fn condition_list(value: Option<Json>, path: &str) -> Result<Vec<Condition>, Fin
 }
 
 fn kept_assertions(value: Option<Json>) -> Result<Vec<KeptAssertion>, Finding> {
-    let Some(value) = value else { return Ok(Vec::new()); };
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
     let values = array(value, "conditions.kept_assertions")?;
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.into_iter().enumerate() {
@@ -624,11 +722,25 @@ fn kept_assertions(value: Option<Json>) -> Result<Vec<KeptAssertion>, Finding> {
             "assert" => AssertionKind::Assert,
             "never" => AssertionKind::Never,
             "expect" => AssertionKind::Expect,
-            _ => return Err(error(object.span, &kind_path, "value", "requires, ensures, assert, never or expect")),
+            _ => {
+                return Err(error(
+                    object.span,
+                    &kind_path,
+                    "value",
+                    "requires, ensures, assert, never or expect",
+                ));
+            }
         };
         let condition = required_condition(&mut object, "text")?;
         object.finish()?;
-        output.push(KeptAssertion { graph, state, kind, text: condition.text, span: condition.span, node: condition.node });
+        output.push(KeptAssertion {
+            graph,
+            state,
+            kind,
+            text: condition.text,
+            span: condition.span,
+            node: condition.node,
+        });
     }
     Ok(output)
 }
@@ -657,11 +769,29 @@ fn types(value: Json) -> Result<Types, Finding> {
             "public" => Visibility::Public,
             "sensitive" => Visibility::Sensitive,
             "secret" => Visibility::Secret,
-            _ => return Err(error(declaration.span, &visibility_path, "value", "public, sensitive or secret")),
+            _ => {
+                return Err(error(
+                    declaration.span,
+                    &visibility_path,
+                    "value",
+                    "public, sensitive or secret",
+                ));
+            }
         };
-        let ty = required_type(&mut declaration, "type")?.ok_or_else(|| error(declaration.span, &join(&path, "type"), "type", "Flow type, not null"))?;
+        let ty = required_type(&mut declaration, "type")?.ok_or_else(|| {
+            error(
+                declaration.span,
+                &join(&path, "type"),
+                "type",
+                "Flow type, not null",
+            )
+        })?;
         declaration.finish()?;
-        declarations.push(TypeDecl { name, visibility, ty });
+        declarations.push(TypeDecl {
+            name,
+            visibility,
+            ty,
+        });
     }
     let root_value = object.required("root")?;
     let mut root = Object::new(root_value, "types.root")?;
@@ -669,7 +799,10 @@ fn types(value: Json) -> Result<Types, Finding> {
     let result = required_string(&mut root, "result")?;
     root.finish()?;
     object.finish()?;
-    Ok(Types { declarations, root: RootTypes { input, result } })
+    Ok(Types {
+        declarations,
+        root: RootTypes { input, result },
+    })
 }
 
 fn trigger(value: Json) -> Result<Trigger, Finding> {
@@ -677,7 +810,9 @@ fn trigger(value: Json) -> Result<Trigger, Finding> {
     let kind = required_string(&mut object, "kind")?;
     let result = match kind.as_str() {
         "manual" => Trigger::Manual,
-        "webhook" => Trigger::Webhook { input_type: required_string(&mut object, "input_type")? },
+        "webhook" => Trigger::Webhook {
+            input_type: required_string(&mut object, "input_type")?,
+        },
         "event" => Trigger::Event {
             event_type: required_string(&mut object, "event_type")?,
             input_type: required_string(&mut object, "input_type")?,
@@ -686,7 +821,14 @@ fn trigger(value: Json) -> Result<Trigger, Finding> {
             cron: required_string(&mut object, "cron")?,
             input_type: required_string(&mut object, "input_type")?,
         },
-        _ => return Err(error(object.span, "trigger.kind", "value", "manual, webhook, event or schedule")),
+        _ => {
+            return Err(error(
+                object.span,
+                "trigger.kind",
+                "value",
+                "manual, webhook, event or schedule",
+            ));
+        }
     };
     object.finish()?;
     Ok(result)
@@ -698,7 +840,10 @@ fn grants(value: Json) -> Result<Vec<Grant>, Finding> {
     for (index, value) in values.into_iter().enumerate() {
         output.push(grant(value, &indexed("grants", index))?);
     }
-    unique_aliases(output.iter().map(|grant| grant.alias.clone()).collect(), "grants")?;
+    unique_aliases(
+        output.iter().map(|grant| grant.alias.clone()).collect(),
+        "grants",
+    )?;
     Ok(output)
 }
 
@@ -716,11 +861,22 @@ fn grant(value: Json, path: &str) -> Result<Grant, Finding> {
         "ask" => OperationKind::Ask,
         "event" => OperationKind::Event,
         "report" => OperationKind::Report,
-        _ => return Err(error(object.span, &kind_path, "value", "one of the eight operation kinds")),
+        _ => {
+            return Err(error(
+                object.span,
+                &kind_path,
+                "value",
+                "one of the eight operation kinds",
+            ));
+        }
     };
     let states = states(object.required("states")?, &join(path, "states"))?;
     let modes = modes(object.optional("modes"), &join(path, "modes"), kind)?;
-    let capabilities = strings(object.required("capabilities")?, &join(path, "capabilities"), false)?;
+    let capabilities = strings(
+        object.required("capabilities")?,
+        &join(path, "capabilities"),
+        false,
+    )?;
     let args_type = required_type(&mut object, "args_type")?;
     let result_type = required_type(&mut object, "result_type")?;
     let errors = strings(object.required("errors")?, &join(path, "errors"), false)?;
@@ -744,28 +900,213 @@ fn grant(value: Json, path: &str) -> Result<Grant, Finding> {
     let ensures = optional_condition(&mut object, "ensures")?;
     let accepts_sensitive = optional_bool(&mut object, "accepts_sensitive", false)?;
     let allowed: &[&str] = match kind {
-        OperationKind::Task => &["alias", "kind", "states", "modes", "capabilities", "args_type", "result_type", "errors", "to", "hb", "mutates", "uncertain", "deduplicates", "undeclared", "requires", "ensures", "accepts_sensitive"],
-        OperationKind::Http => &["alias", "kind", "states", "capabilities", "args_type", "result_type", "errors", "credential", "origin", "methods", "path_type", "to", "mutates", "uncertain", "deduplicates", "statuses", "headers", "undeclared", "requires", "ensures", "accepts_sensitive"],
-        OperationKind::Call => &["alias", "kind", "states", "modes", "capabilities", "args_type", "result_type", "errors", "to", "mutates", "uncertain", "deduplicates", "requires", "ensures", "accepts_sensitive"],
-        OperationKind::Reader | OperationKind::Writer => &["alias", "kind", "states", "capabilities", "args_type", "result_type", "errors", "to", "conc", "mutates", "uncertain", "deduplicates", "undeclared", "requires", "ensures", "accepts_sensitive"],
-        OperationKind::Ask | OperationKind::Event | OperationKind::Report => &["alias", "kind", "states", "capabilities", "args_type", "result_type", "errors", "to", "mutates", "uncertain", "undeclared", "requires", "ensures", "accepts_sensitive"],
+        OperationKind::Task => &[
+            "alias",
+            "kind",
+            "states",
+            "modes",
+            "capabilities",
+            "args_type",
+            "result_type",
+            "errors",
+            "to",
+            "hb",
+            "mutates",
+            "uncertain",
+            "deduplicates",
+            "undeclared",
+            "requires",
+            "ensures",
+            "accepts_sensitive",
+        ],
+        OperationKind::Http => &[
+            "alias",
+            "kind",
+            "states",
+            "capabilities",
+            "args_type",
+            "result_type",
+            "errors",
+            "credential",
+            "origin",
+            "methods",
+            "path_type",
+            "to",
+            "mutates",
+            "uncertain",
+            "deduplicates",
+            "statuses",
+            "headers",
+            "undeclared",
+            "requires",
+            "ensures",
+            "accepts_sensitive",
+        ],
+        OperationKind::Call => &[
+            "alias",
+            "kind",
+            "states",
+            "modes",
+            "capabilities",
+            "args_type",
+            "result_type",
+            "errors",
+            "to",
+            "mutates",
+            "uncertain",
+            "deduplicates",
+            "requires",
+            "ensures",
+            "accepts_sensitive",
+        ],
+        OperationKind::Reader | OperationKind::Writer => &[
+            "alias",
+            "kind",
+            "states",
+            "capabilities",
+            "args_type",
+            "result_type",
+            "errors",
+            "to",
+            "conc",
+            "mutates",
+            "uncertain",
+            "deduplicates",
+            "undeclared",
+            "requires",
+            "ensures",
+            "accepts_sensitive",
+        ],
+        OperationKind::Ask | OperationKind::Event | OperationKind::Report => &[
+            "alias",
+            "kind",
+            "states",
+            "capabilities",
+            "args_type",
+            "result_type",
+            "errors",
+            "to",
+            "mutates",
+            "uncertain",
+            "undeclared",
+            "requires",
+            "ensures",
+            "accepts_sensitive",
+        ],
     };
     object.allow(allowed)?;
-    validate_grant(&kind, &modes, &credential, &origin, &methods, &path_type, &to, &hb, &conc, mutates, deduplicates, &statuses, &undeclared, span, path)?;
-    Ok(Grant { alias, kind, states, modes, capabilities, args_type, result_type, errors, credential, origin, methods, path_type, to, hb, conc, mutates, uncertain, deduplicates, statuses, headers, undeclared, requires, ensures, accepts_sensitive, span })
+    validate_grant(
+        &kind,
+        &modes,
+        &credential,
+        &origin,
+        &methods,
+        &path_type,
+        &to,
+        &hb,
+        &conc,
+        mutates,
+        deduplicates,
+        &statuses,
+        &undeclared,
+        span,
+        path,
+    )?;
+    Ok(Grant {
+        alias,
+        kind,
+        states,
+        modes,
+        capabilities,
+        args_type,
+        result_type,
+        errors,
+        credential,
+        origin,
+        methods,
+        path_type,
+        to,
+        hb,
+        conc,
+        mutates,
+        uncertain,
+        deduplicates,
+        statuses,
+        headers,
+        undeclared,
+        requires,
+        ensures,
+        accepts_sensitive,
+        span,
+    })
 }
 
 #[allow(clippy::too_many_arguments)]
-fn validate_grant(kind: &OperationKind, modes: &[Mode], credential: &Option<String>, origin: &Option<String>, methods: &[HttpMethod], path_type: &Option<Text<Type>>, to: &Option<u64>, hb: &Option<u64>, conc: &Option<u64>, mutates: bool, deduplicates: Option<bool>, statuses: &[Status], undeclared: &Option<Undeclared>, span: Span, path: &str) -> Result<(), Finding> {
+fn validate_grant(
+    kind: &OperationKind,
+    modes: &[Mode],
+    credential: &Option<String>,
+    origin: &Option<String>,
+    methods: &[HttpMethod],
+    path_type: &Option<Text<Type>>,
+    to: &Option<u64>,
+    hb: &Option<u64>,
+    conc: &Option<u64>,
+    mutates: bool,
+    deduplicates: Option<bool>,
+    statuses: &[Status],
+    undeclared: &Option<Undeclared>,
+    span: Span,
+    path: &str,
+) -> Result<(), Finding> {
     match kind {
-        OperationKind::Task if modes.is_empty() || to.is_none() || hb.is_none() => Err(error(span, path, "missing", "task modes, to and hb")),
-        OperationKind::Http if credential.is_none() || origin.is_none() || methods.is_empty() || path_type.is_none() => Err(error(span, path, "missing", "HTTP credential, origin, methods and path_type")),
-        OperationKind::Call if modes.is_empty() || to.is_none() => Err(error(span, path, "missing", "call modes and to")),
-        OperationKind::Reader | OperationKind::Writer if to.is_none() => Err(error(span, path, "missing", "reader or writer deadline")),
-        OperationKind::Http if statuses.iter().any(|status| (200..=299).contains(&status.status)) => Err(error(span, path, "status", "statuses outside 200-299")),
-        OperationKind::Http if !statuses.is_empty() && undeclared.is_none() => Err(error(span, path, "missing", "undeclared policy for HTTP data")),
-        _ if mutates && deduplicates.is_none() => Err(error(span, path, "missing", "deduplicates for a mutating operation")),
-        _ if *conc == Some(0) => Err(error(span, path, "limit", "conc must be positive when present")),
+        OperationKind::Task if modes.is_empty() || to.is_none() || hb.is_none() => {
+            Err(error(span, path, "missing", "task modes, to and hb"))
+        }
+        OperationKind::Http
+            if credential.is_none()
+                || origin.is_none()
+                || methods.is_empty()
+                || path_type.is_none() =>
+        {
+            Err(error(
+                span,
+                path,
+                "missing",
+                "HTTP credential, origin, methods and path_type",
+            ))
+        }
+        OperationKind::Call if modes.is_empty() || to.is_none() => {
+            Err(error(span, path, "missing", "call modes and to"))
+        }
+        OperationKind::Reader | OperationKind::Writer if to.is_none() => {
+            Err(error(span, path, "missing", "reader or writer deadline"))
+        }
+        OperationKind::Http
+            if statuses
+                .iter()
+                .any(|status| (200..=299).contains(&status.status)) =>
+        {
+            Err(error(span, path, "status", "statuses outside 200-299"))
+        }
+        OperationKind::Http if !statuses.is_empty() && undeclared.is_none() => Err(error(
+            span,
+            path,
+            "missing",
+            "undeclared policy for HTTP data",
+        )),
+        _ if mutates && deduplicates.is_none() => Err(error(
+            span,
+            path,
+            "missing",
+            "deduplicates for a mutating operation",
+        )),
+        _ if *conc == Some(0) => Err(error(
+            span,
+            path,
+            "limit",
+            "conc must be positive when present",
+        )),
         _ => Ok(()),
     }
 }
@@ -773,11 +1114,18 @@ fn validate_grant(kind: &OperationKind, modes: &[Mode], credential: &Option<Stri
 fn states(value: Json, path: &str) -> Result<States, Finding> {
     match value {
         Json::Text(_span, text) if text == "*" => Ok(States::AnyState),
-        Json::Text(span, _) => Err(error(span, path, "value", "* or an array of graph.state strings")),
+        Json::Text(span, _) => Err(error(
+            span,
+            path,
+            "value",
+            "* or an array of graph.state strings",
+        )),
         value => {
             let value_span = value.span();
             let values = array(value, path)?;
-            if values.is_empty() { return Err(error(value_span, path, "empty", "at least one state")); }
+            if values.is_empty() {
+                return Err(error(value_span, path, "empty", "at least one state"));
+            }
             let mut output = Vec::with_capacity(values.len());
             for (index, value) in values.into_iter().enumerate() {
                 let text = string(value, &indexed(path, index))?;
@@ -793,8 +1141,18 @@ fn validate_state(state: &str, path: &str) -> Result<(), Finding> {
     let mut parts = state.split('.');
     let graph = parts.next().unwrap_or_default();
     let state = parts.next().unwrap_or_default();
-    if graph.is_empty() || state.is_empty() || parts.next().is_some() || !valid_name(graph) || !valid_name(state) {
-        Err(error(Span::default(), path, "state", "graph.state with Flow names"))
+    if graph.is_empty()
+        || state.is_empty()
+        || parts.next().is_some()
+        || !valid_name(graph)
+        || !valid_name(state)
+    {
+        Err(error(
+            Span::default(),
+            path,
+            "state",
+            "graph.state with Flow names",
+        ))
     } else {
         Ok(())
     }
@@ -802,67 +1160,131 @@ fn validate_state(state: &str, path: &str) -> Result<(), Finding> {
 
 fn valid_name(text: &str) -> bool {
     let mut chars = text.chars();
-    let Some(first) = chars.next() else { return false; };
-    (first == '_' || first.is_ascii_alphabetic()) && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first == '_' || first.is_ascii_alphabetic())
+        && chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
 }
 
 fn modes(value: Option<Json>, path: &str, kind: OperationKind) -> Result<Vec<Mode>, Finding> {
-    let Some(value) = value else { return Ok(Vec::new()); };
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
     let values = array(value, path)?;
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.into_iter().enumerate() {
         let span = value.span();
         let text = string(value, &indexed(path, index))?;
         let mode = match text.as_str() {
-            "req" => Mode::Req, "sync" => Mode::Sync, "token" => Mode::Token,
-            "worker" => Mode::Worker, "wait" => Mode::Wait, "start" => Mode::Start,
-            "lane" => Mode::Lane, "child_run" => Mode::ChildRun,
-            _ => return Err(error(span, &indexed(path, index), "value", "unknown operation mode")),
+            "req" => Mode::Req,
+            "sync" => Mode::Sync,
+            "token" => Mode::Token,
+            "worker" => Mode::Worker,
+            "wait" => Mode::Wait,
+            "start" => Mode::Start,
+            "lane" => Mode::Lane,
+            "child_run" => Mode::ChildRun,
+            _ => {
+                return Err(error(
+                    span,
+                    &indexed(path, index),
+                    "value",
+                    "unknown operation mode",
+                ));
+            }
         };
         let legal = match kind {
-            OperationKind::Task => matches!(mode, Mode::Req | Mode::Sync | Mode::Token | Mode::Worker),
+            OperationKind::Task => {
+                matches!(mode, Mode::Req | Mode::Sync | Mode::Token | Mode::Worker)
+            }
             OperationKind::Call => matches!(mode, Mode::Wait | Mode::Start),
-            OperationKind::Reader | OperationKind::Writer => matches!(mode, Mode::Lane | Mode::ChildRun),
+            OperationKind::Reader | OperationKind::Writer => {
+                matches!(mode, Mode::Lane | Mode::ChildRun)
+            }
             _ => false,
         };
-        if !legal { return Err(error(span, &indexed(path, index), "mode", "mode not valid for this operation kind")); }
+        if !legal {
+            return Err(error(
+                span,
+                &indexed(path, index),
+                "mode",
+                "mode not valid for this operation kind",
+            ));
+        }
         output.push(mode);
     }
     Ok(output)
 }
 
 fn http_methods(value: Option<Json>, path: &str) -> Result<Vec<HttpMethod>, Finding> {
-    let Some(value) = value else { return Ok(Vec::new()); };
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
     let values = array(value, path)?;
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.into_iter().enumerate() {
         let span = value.span();
         let text = string(value, &indexed(path, index))?;
         let method = match text.as_str() {
-            "GET" => HttpMethod::Get, "POST" => HttpMethod::Post, "PUT" => HttpMethod::Put,
-            "PATCH" => HttpMethod::Patch, "DELETE" => HttpMethod::Delete, "HEAD" => HttpMethod::Head,
+            "GET" => HttpMethod::Get,
+            "POST" => HttpMethod::Post,
+            "PUT" => HttpMethod::Put,
+            "PATCH" => HttpMethod::Patch,
+            "DELETE" => HttpMethod::Delete,
+            "HEAD" => HttpMethod::Head,
             "OPTIONS" => HttpMethod::Options,
-            _ => return Err(error(span, &indexed(path, index), "method", "an HTTP method")),
+            _ => {
+                return Err(error(
+                    span,
+                    &indexed(path, index),
+                    "method",
+                    "an HTTP method",
+                ));
+            }
         };
-        if output.contains(&method) { return Err(error(span, path, "repeated", "no repeated HTTP method")); }
+        if output.contains(&method) {
+            return Err(error(span, path, "repeated", "no repeated HTTP method"));
+        }
         output.push(method);
     }
     Ok(output)
 }
 
 fn statuses(value: Option<Json>, path: &str) -> Result<Vec<Status>, Finding> {
-    let Some(value) = value else { return Ok(Vec::new()); };
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
     let values = array(value, path)?;
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.into_iter().enumerate() {
         let path = indexed(path, index);
         let mut object = Object::new(value, &path)?;
         let status = required_u64(&mut object, "status")?;
-        let status = u16::try_from(status).map_err(|_| error(object.span, &join(&path, "status"), "range", "100 through 599"))?;
+        let status = u16::try_from(status).map_err(|_| {
+            error(
+                object.span,
+                &join(&path, "status"),
+                "range",
+                "100 through 599",
+            )
+        })?;
         if !(100..=599).contains(&status) || (200..=299).contains(&status) {
-            return Err(error(object.span, &join(&path, "status"), "status", "100-199 or 300-599"));
+            return Err(error(
+                object.span,
+                &join(&path, "status"),
+                "status",
+                "100-199 or 300-599",
+            ));
         }
-        let body_type = required_type(&mut object, "body_type")?.ok_or_else(|| error(object.span, &join(&path, "body_type"), "type", "Flow type, not null"))?;
+        let body_type = required_type(&mut object, "body_type")?.ok_or_else(|| {
+            error(
+                object.span,
+                &join(&path, "body_type"),
+                "type",
+                "Flow type, not null",
+            )
+        })?;
         object.finish()?;
         output.push(Status { status, body_type });
     }
@@ -870,7 +1292,9 @@ fn statuses(value: Option<Json>, path: &str) -> Result<Vec<Status>, Finding> {
 }
 
 fn headers(value: Option<Json>, path: &str) -> Result<Vec<Header>, Finding> {
-    let Some(value) = value else { return Ok(Vec::new()); };
+    let Some(value) = value else {
+        return Ok(Vec::new());
+    };
     let values = array(value, path)?;
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.into_iter().enumerate() {
@@ -878,7 +1302,14 @@ fn headers(value: Option<Json>, path: &str) -> Result<Vec<Header>, Finding> {
         let mut object = Object::new(value, &path)?;
         let name = required_string(&mut object, "name")?;
         let field = required_string(&mut object, "field")?;
-        if !valid_name(&field) { return Err(error(object.span, &join(&path, "field"), "field", "Flow field name")); }
+        if !valid_name(&field) {
+            return Err(error(
+                object.span,
+                &join(&path, "field"),
+                "field",
+                "Flow field name",
+            ));
+        }
         object.finish()?;
         output.push(Header { name, field });
     }
@@ -886,7 +1317,9 @@ fn headers(value: Option<Json>, path: &str) -> Result<Vec<Header>, Finding> {
 }
 
 fn undeclared(value: Option<Json>, path: &str) -> Result<Option<Undeclared>, Finding> {
-    let Some(value) = value else { return Ok(None); };
+    let Some(value) = value else {
+        return Ok(None);
+    };
     match string(value, path)?.as_str() {
         "drop" => Ok(Some(Undeclared::Drop)),
         "refuse" => Ok(Some(Undeclared::Refuse)),
@@ -895,7 +1328,8 @@ fn undeclared(value: Option<Json>, path: &str) -> Result<Option<Undeclared>, Fin
 }
 
 fn required_undeclared(value: Json, path: &str) -> Result<Undeclared, Finding> {
-    undeclared(Some(value), path)?.ok_or_else(|| error(Span::default(), path, "type", "drop or refuse"))
+    undeclared(Some(value), path)?
+        .ok_or_else(|| error(Span::default(), path, "type", "drop or refuse"))
 }
 
 fn flows(value: Json) -> Result<Vec<FlowGrant>, Finding> {
@@ -908,16 +1342,25 @@ fn flows(value: Json) -> Result<Vec<FlowGrant>, Finding> {
         let deployment = required_string(&mut object, "deployment")?;
         let modes = flow_modes(object.required("modes")?, &join(&path, "modes"))?;
         object.finish()?;
-        output.push(FlowGrant { alias, deployment, modes });
+        output.push(FlowGrant {
+            alias,
+            deployment,
+            modes,
+        });
     }
-    unique_aliases(output.iter().map(|flow| flow.alias.clone()).collect(), "flows")?;
+    unique_aliases(
+        output.iter().map(|flow| flow.alias.clone()).collect(),
+        "flows",
+    )?;
     Ok(output)
 }
 
 fn flow_modes(value: Json, path: &str) -> Result<Vec<FlowMode>, Finding> {
     let value_span = value.span();
     let values = array(value, path)?;
-    if values.is_empty() { return Err(error(value_span, path, "empty", "at least one flow mode")); }
+    if values.is_empty() {
+        return Err(error(value_span, path, "empty", "at least one flow mode"));
+    }
     let mut output = Vec::with_capacity(values.len());
     for (index, value) in values.into_iter().enumerate() {
         let span = value.span();
@@ -926,7 +1369,9 @@ fn flow_modes(value: Json, path: &str) -> Result<Vec<FlowMode>, Finding> {
             "start" => FlowMode::Start,
             _ => return Err(error(span, &indexed(path, index), "mode", "wait or start")),
         };
-        if output.contains(&mode) { return Err(error(span, path, "repeated", "no repeated flow mode")); }
+        if output.contains(&mode) {
+            return Err(error(span, path, "repeated", "no repeated flow mode"));
+        }
         output.push(mode);
     }
     Ok(output)
@@ -942,14 +1387,39 @@ fn people(value: Json) -> Result<People, Finding> {
         let mut role = Object::new(value, &path)?;
         let alias = required_string(&mut role, "alias")?;
         let who = strings(role.required("who")?, &join(&path, "who"), true)?;
-        let answer_type = required_type(&mut role, "answer_type")?.ok_or_else(|| error(role.span, &join(&path, "answer_type"), "type", "Flow type, not null"))?;
-        let question_type = required_type(&mut role, "question_type")?.ok_or_else(|| error(role.span, &join(&path, "question_type"), "type", "Flow type, not null"))?;
+        let answer_type = required_type(&mut role, "answer_type")?.ok_or_else(|| {
+            error(
+                role.span,
+                &join(&path, "answer_type"),
+                "type",
+                "Flow type, not null",
+            )
+        })?;
+        let question_type = required_type(&mut role, "question_type")?.ok_or_else(|| {
+            error(
+                role.span,
+                &join(&path, "question_type"),
+                "type",
+                "Flow type, not null",
+            )
+        })?;
         let accepts_sensitive = required_bool(&mut role, "accepts_sensitive")?;
-        let undeclared = required_undeclared(role.required("undeclared")?, &join(&path, "undeclared"))?;
+        let undeclared =
+            required_undeclared(role.required("undeclared")?, &join(&path, "undeclared"))?;
         role.finish()?;
-        roles.push(Role { alias, who, answer_type, question_type, accepts_sensitive, undeclared });
+        roles.push(Role {
+            alias,
+            who,
+            answer_type,
+            question_type,
+            accepts_sensitive,
+            undeclared,
+        });
     }
-    unique_aliases(roles.iter().map(|role| role.alias.clone()).collect(), "people.roles")?;
+    unique_aliases(
+        roles.iter().map(|role| role.alias.clone()).collect(),
+        "people.roles",
+    )?;
     let events_value = object.required("events")?;
     let event_values = array(events_value, "people.events")?;
     let mut events = Vec::with_capacity(event_values.len());
@@ -958,14 +1428,32 @@ fn people(value: Json) -> Result<People, Finding> {
         let mut event = Object::new(value, &path)?;
         let alias = required_string(&mut event, "alias")?;
         let source = required_string(&mut event, "source")?;
-        let payload_type = required_type(&mut event, "payload_type")?.ok_or_else(|| error(event.span, &join(&path, "payload_type"), "type", "Flow type, not null"))?;
+        let payload_type = required_type(&mut event, "payload_type")?.ok_or_else(|| {
+            error(
+                event.span,
+                &join(&path, "payload_type"),
+                "type",
+                "Flow type, not null",
+            )
+        })?;
         let keeping_time = required_u64(&mut event, "keeping_time")?;
         let greatest_count = required_u64(&mut event, "greatest_count")?;
-        let undeclared = required_undeclared(event.required("undeclared")?, &join(&path, "undeclared"))?;
+        let undeclared =
+            required_undeclared(event.required("undeclared")?, &join(&path, "undeclared"))?;
         event.finish()?;
-        events.push(Event { alias, source, payload_type, keeping_time, greatest_count, undeclared });
+        events.push(Event {
+            alias,
+            source,
+            payload_type,
+            keeping_time,
+            greatest_count,
+            undeclared,
+        });
     }
-    unique_aliases(events.iter().map(|event| event.alias.clone()).collect(), "people.events")?;
+    unique_aliases(
+        events.iter().map(|event| event.alias.clone()).collect(),
+        "people.events",
+    )?;
     object.finish()?;
     Ok(People { roles, events })
 }
@@ -984,15 +1472,29 @@ fn permissions(value: Json) -> Result<Permissions, Finding> {
             "time" => ObserveKind::Time,
             "uuid" => ObserveKind::Uuid,
             "random" => ObserveKind::Random,
-            _ => return Err(error(entry.span, &join(&path, "kind"), "kind", "time, uuid or random")),
+            _ => {
+                return Err(error(
+                    entry.span,
+                    &join(&path, "kind"),
+                    "kind",
+                    "time, uuid or random",
+                ));
+            }
         };
         entry.finish()?;
         observe.push(ObservePermission { state, kind });
     }
-    let exhausted_return = state_list(object.required("exhausted_return")?, "permissions.exhausted_return")?;
+    let exhausted_return = state_list(
+        object.required("exhausted_return")?,
+        "permissions.exhausted_return",
+    )?;
     let repeat = state_list(object.required("repeat")?, "permissions.repeat")?;
     object.finish()?;
-    Ok(Permissions { observe, exhausted_return, repeat })
+    Ok(Permissions {
+        observe,
+        exhausted_return,
+        repeat,
+    })
 }
 
 fn state_list(value: Json, path: &str) -> Result<Vec<String>, Finding> {
@@ -1009,20 +1511,34 @@ fn state_list(value: Json, path: &str) -> Result<Vec<String>, Finding> {
 fn limits(value: Json) -> Result<Limits, Finding> {
     let mut object = Object::new(value, "limits")?;
     macro_rules! limit {
-        ($name:ident) => { required_u64(&mut object, stringify!($name))? };
+        ($name:ident) => {
+            required_u64(&mut object, stringify!($name))?
+        };
     }
     let result = Limits {
-        source_bytes: limit!(source_bytes), checker_fuel: limit!(checker_fuel),
-        solver_resource: limit!(solver_resource), work_units: limit!(work_units),
-        max_bytes: limit!(max_bytes), memory: limit!(memory),
-        concurrent_lanes: limit!(concurrent_lanes), operations_in_progress: limit!(operations_in_progress),
-        history_records: limit!(history_records), history_bytes: limit!(history_bytes),
-        kept_events: limit!(kept_events), retention_sensitive_data: limit!(retention_sensitive_data),
-        physical_sends: limit!(physical_sends), adapter_operations: limit!(adapter_operations),
-        child_runs: limit!(child_runs), bytes_of_output: limit!(bytes_of_output),
-        run_deadline: limit!(run_deadline), loop_rounds: limit!(loop_rounds),
-        restarts: limit!(restarts), cleanup_work: limit!(cleanup_work), cleanup_time: limit!(cleanup_time),
-        accepted_events: limit!(accepted_events), longest_service_requested_delay: limit!(longest_service_requested_delay),
+        source_bytes: limit!(source_bytes),
+        checker_fuel: limit!(checker_fuel),
+        solver_resource: limit!(solver_resource),
+        work_units: limit!(work_units),
+        max_bytes: limit!(max_bytes),
+        memory: limit!(memory),
+        concurrent_lanes: limit!(concurrent_lanes),
+        operations_in_progress: limit!(operations_in_progress),
+        history_records: limit!(history_records),
+        history_bytes: limit!(history_bytes),
+        kept_events: limit!(kept_events),
+        retention_sensitive_data: limit!(retention_sensitive_data),
+        physical_sends: limit!(physical_sends),
+        adapter_operations: limit!(adapter_operations),
+        child_runs: limit!(child_runs),
+        bytes_of_output: limit!(bytes_of_output),
+        run_deadline: limit!(run_deadline),
+        loop_rounds: limit!(loop_rounds),
+        restarts: limit!(restarts),
+        cleanup_work: limit!(cleanup_work),
+        cleanup_time: limit!(cleanup_time),
+        accepted_events: limit!(accepted_events),
+        longest_service_requested_delay: limit!(longest_service_requested_delay),
     };
     object.finish()?;
     Ok(result)
@@ -1043,15 +1559,52 @@ fn unique_aliases(values: Vec<String>, path: &str) -> Result<(), Finding> {
     unique(values, path).map(|_| ())
 }
 
-fn validate(types: &Types, trigger: &Trigger, grants: &[Grant], flows: &[FlowGrant], people: &People, permissions: &Permissions, error_codes: &[String], runtime: RuntimeProfile, redrive: &Redrive) -> Result<(), Finding> {
-    let declared: BTreeMap<&str, Visibility> = types.declarations.iter().map(|declaration| (declaration.name.as_str(), declaration.visibility)).collect();
-    if declared.len() != types.declarations.len() { return Err(error(Span::default(), "types.declarations", "repeated", "unique type names")); }
+fn validate(
+    types: &Types,
+    trigger: &Trigger,
+    grants: &[Grant],
+    flows: &[FlowGrant],
+    people: &People,
+    permissions: &Permissions,
+    error_codes: &[String],
+    runtime: RuntimeProfile,
+    redrive: &Redrive,
+) -> Result<(), Finding> {
+    let declared: BTreeMap<&str, Visibility> = types
+        .declarations
+        .iter()
+        .map(|declaration| (declaration.name.as_str(), declaration.visibility))
+        .collect();
+    if declared.len() != types.declarations.len() {
+        return Err(error(
+            Span::default(),
+            "types.declarations",
+            "repeated",
+            "unique type names",
+        ));
+    }
     for name in [&types.root.input, &types.root.result] {
-        if !declared.contains_key(name.as_str()) { return Err(error(Span::default(), "types.root", "unknown", "declared root type")); }
+        if !declared.contains_key(name.as_str()) {
+            return Err(error(
+                Span::default(),
+                "types.root",
+                "unknown",
+                "declared root type",
+            ));
+        }
     }
     match trigger {
-        Trigger::Webhook { input_type } | Trigger::Event { input_type, .. } | Trigger::Schedule { input_type, .. } => {
-            if !declared.contains_key(input_type.as_str()) { return Err(error(Span::default(), "trigger.input_type", "unknown", "declared input type")); }
+        Trigger::Webhook { input_type }
+        | Trigger::Event { input_type, .. }
+        | Trigger::Schedule { input_type, .. } => {
+            if !declared.contains_key(input_type.as_str()) {
+                return Err(error(
+                    Span::default(),
+                    "trigger.input_type",
+                    "unknown",
+                    "declared input type",
+                ));
+            }
         }
         Trigger::Manual => {}
     }
@@ -1059,33 +1612,86 @@ fn validate(types: &Types, trigger: &Trigger, grants: &[Grant], flows: &[FlowGra
         validate_cron(cron)?;
     }
     for grant in grants {
-        for error in &grant.errors { validate_error(error, "grants.errors")?; }
-        if grant.mutates && grant.deduplicates == Some(false) && grant.uncertain { /* uncertainty never authorizes retry; no extra grant rule here. */ }
+        for error in &grant.errors {
+            validate_error(error, "grants.errors")?;
+        }
+        if grant.mutates && grant.deduplicates == Some(false) && grant.uncertain { /* uncertainty never authorizes retry; no extra grant rule here. */
+        }
     }
     for flow in flows {
-        if !valid_name(&flow.alias) || flow.deployment.is_empty() { return Err(error(Span::default(), "flows", "name", "Flow alias and deployment")); }
+        if !valid_name(&flow.alias) || flow.deployment.is_empty() {
+            return Err(error(
+                Span::default(),
+                "flows",
+                "name",
+                "Flow alias and deployment",
+            ));
+        }
     }
-    for code in error_codes { validate_error(code, "error_codes")?; }
-    for permission in &permissions.observe { let _ = permission; }
-    if runtime == RuntimeProfile::Dag && redrive.times != 0 { return Err(error(Span::default(), "redrive.times", "runtime", "zero for DAG")); }
+    for code in error_codes {
+        validate_error(code, "error_codes")?;
+    }
+    for permission in &permissions.observe {
+        let _ = permission;
+    }
+    if runtime == RuntimeProfile::Dag && redrive.times != 0 {
+        return Err(error(
+            Span::default(),
+            "redrive.times",
+            "runtime",
+            "zero for DAG",
+        ));
+    }
     let _ = people;
     Ok(())
 }
 
 fn validate_cron(cron: &str) -> Result<(), Finding> {
     let fields: Vec<&str> = cron.split_whitespace().collect();
-    if fields.len() != 5 { return Err(error(Span::default(), "trigger.cron", "cron", "five fields")); }
+    if fields.len() != 5 {
+        return Err(error(
+            Span::default(),
+            "trigger.cron",
+            "cron",
+            "five fields",
+        ));
+    }
     for (index, field) in fields.iter().enumerate() {
-        let (low, high) = match index { 0 => (0, 59), 1 => (0, 59), 2 => (1, 31), 3 => (1, 12), _ => (0, 6) };
-        if field.is_empty() || field.contains("..") || field.split(',').any(|part| part.is_empty()) {
-            return Err(error(Span::default(), "trigger.cron", "cron", "valid cron field"));
+        let (low, high) = match index {
+            0 => (0, 59),
+            1 => (0, 59),
+            2 => (1, 31),
+            3 => (1, 12),
+            _ => (0, 6),
+        };
+        if field.is_empty() || field.contains("..") || field.split(',').any(|part| part.is_empty())
+        {
+            return Err(error(
+                Span::default(),
+                "trigger.cron",
+                "cron",
+                "valid cron field",
+            ));
         }
         for part in field.split(',') {
             let base = part.split('/').next().unwrap_or_default();
-            if base == "*" { continue; }
+            if base == "*" {
+                continue;
+            }
             let bounds: Vec<&str> = base.split('-').collect();
-            if bounds.len() > 2 || bounds.iter().any(|number| number.parse::<u64>().map_or(true, |number| number < low || number > high)) {
-                return Err(error(Span::default(), "trigger.cron", "cron", "field range"));
+            if bounds.len() > 2
+                || bounds.iter().any(|number| {
+                    number
+                        .parse::<u64>()
+                        .map_or(true, |number| number < low || number > high)
+                })
+            {
+                return Err(error(
+                    Span::default(),
+                    "trigger.cron",
+                    "cron",
+                    "field range",
+                ));
             }
         }
     }
@@ -1093,21 +1699,67 @@ fn validate_cron(cron: &str) -> Result<(), Finding> {
 }
 
 fn validate_error(code: &str, path: &str) -> Result<(), Finding> {
-    const BUILTINS: &[&str] = &["Timeout", "HbTimeout", "Socket", "Uncertain", "TaskFailed", "DataLimit", "ReaderFail", "WriterFail", "ExceedTol", "LoopLimit", "Unexpected", "ChildFailed", "ChildRefused"];
-    const FAULTS: &[&str] = &["RunTimeout", "Cancelled", "Revoked", "BudgetSpent", "Indeterminate", "Diverged", "AssertFailed"];
-    if BUILTINS.contains(&code) || FAULTS.contains(&code) { return Err(error(Span::default(), path, "error", "host error codes must not repeat built-ins or faults")); }
+    const BUILTINS: &[&str] = &[
+        "Timeout",
+        "HbTimeout",
+        "Socket",
+        "Uncertain",
+        "TaskFailed",
+        "DataLimit",
+        "ReaderFail",
+        "WriterFail",
+        "ExceedTol",
+        "LoopLimit",
+        "Unexpected",
+        "ChildFailed",
+        "ChildRefused",
+    ];
+    const FAULTS: &[&str] = &[
+        "RunTimeout",
+        "Cancelled",
+        "Revoked",
+        "BudgetSpent",
+        "Indeterminate",
+        "Diverged",
+        "AssertFailed",
+    ];
+    if BUILTINS.contains(&code) || FAULTS.contains(&code) {
+        return Err(error(
+            Span::default(),
+            path,
+            "error",
+            "host error codes must not repeat built-ins or faults",
+        ));
+    }
     if code.contains("..") {
         let mut bounds = code.split("..");
         let low = bounds.next().unwrap_or_default().parse::<u16>();
         let high = bounds.next().unwrap_or_default().parse::<u16>();
-        if bounds.next().is_some() || low.as_ref().map_or(true, |value| !(100..=599).contains(value)) || high.as_ref().map_or(true, |value| !(100..=599).contains(value)) || matches!((&low, &high), (Ok(low), Ok(high)) if low > high) {
-            return Err(error(Span::default(), path, "error", "HTTP status range 100..599"));
+        if bounds.next().is_some()
+            || low
+                .as_ref()
+                .map_or(true, |value| !(100..=599).contains(value))
+            || high
+                .as_ref()
+                .map_or(true, |value| !(100..=599).contains(value))
+            || matches!((&low, &high), (Ok(low), Ok(high)) if low > high)
+        {
+            return Err(error(
+                Span::default(),
+                path,
+                "error",
+                "HTTP status range 100..599",
+            ));
         }
         return Ok(());
     }
     let mut chars = code.chars();
-    let Some(first) = chars.next() else { return Err(error(Span::default(), path, "error", "error_code")); };
-    if !(first.is_ascii_uppercase() || first.is_ascii_digit()) || !chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric()) {
+    let Some(first) = chars.next() else {
+        return Err(error(Span::default(), path, "error", "error_code"));
+    };
+    if !(first.is_ascii_uppercase() || first.is_ascii_digit())
+        || !chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
+    {
         return Err(error(Span::default(), path, "error", "error_code"));
     }
     Ok(())
@@ -1115,4 +1767,6 @@ fn validate_error(code: &str, path: &str) -> Result<(), Finding> {
 
 // Keep the location helper used by diagnostics and the JSON reader in one place.
 #[allow(dead_code)]
-fn location(source: &str, offset: usize) -> Span { at(source, offset) }
+fn location(source: &str, offset: usize) -> Span {
+    at(source, offset)
+}

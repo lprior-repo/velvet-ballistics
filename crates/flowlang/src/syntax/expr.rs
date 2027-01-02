@@ -1,11 +1,9 @@
 use crate::{
-    ast::{
-        Arm, BinOp, Binding, CasePattern, Expr, ExprNode, MacroOp, Name, RelOp, Span,
-    },
+    ast::{Arm, BinOp, Binding, CasePattern, Expr, ExprNode, MacroOp, Name, RelOp, Span},
     diag::{Code, Phase},
 };
 
-use super::lexer::{finding, size, syntax, Cursor, Lexer, TokenKind};
+use super::lexer::{Cursor, Lexer, TokenKind, finding, size, syntax};
 
 const MAX_DEPTH: usize = 32;
 const MAX_TOKENS: usize = 128;
@@ -29,7 +27,9 @@ impl<'a, 'b> ExprParser<'a, 'b> {
         self.tokens = self.tokens.saturating_add(1);
         if self.tokens > MAX_TOKENS {
             let span = self.cursor.span();
-            self.cursor.findings.push(size(span, "expression has at most 128 tokens"));
+            self.cursor
+                .findings
+                .push(size(span, "expression has at most 128 tokens"));
             return Err(());
         }
         Ok(())
@@ -45,11 +45,7 @@ impl<'a, 'b> ExprParser<'a, 'b> {
             let no = self.expr(depth.saturating_add(1), parens)?;
             let span = condition.span;
             condition = Expr {
-                node: ExprNode::If(
-                    Box::new(condition),
-                    Box::new(yes),
-                    Box::new(no),
-                ),
+                node: ExprNode::If(Box::new(condition), Box::new(yes), Box::new(no)),
                 span,
             };
         }
@@ -59,7 +55,9 @@ impl<'a, 'b> ExprParser<'a, 'b> {
     fn guard(&mut self, depth: usize, parens: usize) -> Result<(), ()> {
         if depth > MAX_DEPTH || parens > MAX_PARENS {
             let span = self.cursor.span();
-            self.cursor.findings.push(size(span, "expression nesting is within its limit"));
+            self.cursor
+                .findings
+                .push(size(span, "expression nesting is within its limit"));
             Err(())
         } else {
             Ok(())
@@ -91,7 +89,9 @@ impl<'a, 'b> ExprParser<'a, 'b> {
             self.cursor.bump();
             let right = self.sum(depth.saturating_add(1), parens)?;
             if rel_op(self.cursor.peek().map(|token| token.text.as_str())).is_some() {
-                self.cursor.findings.push(syntax(self.cursor.span(), "comparisons do not chain"));
+                self.cursor
+                    .findings
+                    .push(syntax(self.cursor.span(), "comparisons do not chain"));
                 return Err(());
             }
             Ok(binary(BinOp::Rel(op), left, right))
@@ -139,12 +139,18 @@ impl<'a, 'b> ExprParser<'a, 'b> {
         if self.cursor.eat("!").is_some() {
             let value = self.unary(depth.saturating_add(1), parens)?;
             let span = value.span;
-            return Ok(Expr { node: ExprNode::Not(Box::new(value)), span });
+            return Ok(Expr {
+                node: ExprNode::Not(Box::new(value)),
+                span,
+            });
         }
         if self.cursor.eat("-").is_some() {
             let value = self.unary(depth.saturating_add(1), parens)?;
             let span = value.span;
-            return Ok(Expr { node: ExprNode::Neg(Box::new(value)), span });
+            return Ok(Expr {
+                node: ExprNode::Neg(Box::new(value)),
+                span,
+            });
         }
         self.postfix(depth, parens)
     }
@@ -156,7 +162,9 @@ impl<'a, 'b> ExprParser<'a, 'b> {
                 let name = self.cursor.expect_name()?;
                 if self.cursor.eat("(").is_some() {
                     let op = macro_op(&name.text).ok_or_else(|| {
-                        self.cursor.findings.push(syntax(name.span, "unknown macro"));
+                        self.cursor
+                            .findings
+                            .push(syntax(name.span, "unknown macro"));
                     })?;
                     let bind = self.cursor.expect_name()?;
                     self.cursor.expect(",")?;
@@ -197,38 +205,50 @@ impl<'a, 'b> ExprParser<'a, 'b> {
     fn primary(&mut self, depth: usize, parens: usize) -> Result<Expr, ()> {
         self.guard(depth, parens)?;
         let token = self.cursor.bump().ok_or_else(|| {
-            self.cursor.findings.push(syntax(self.cursor.span(), "expected expression"));
+            self.cursor
+                .findings
+                .push(syntax(self.cursor.span(), "expected expression"));
         })?;
         let span = token.span;
         let text = token.text.clone();
         let kind = token.kind;
-        let simple = match (kind, text.as_str()) {
-            (TokenKind::Number, _) => parse_u64(&text).map(|value| ExprNode::Int(value)).map_err(|_| {
-                self.cursor.findings.push(syntax(span, "integer is out of range"));
-            })?,
-            (TokenKind::Decimal, _) => ExprNode::Decimal(text.clone()),
-            (TokenKind::Text, _) => ExprNode::Text(text.clone()),
-            (TokenKind::Name, "true") => ExprNode::Bool(true),
-            (TokenKind::Name, "false") => ExprNode::Bool(false),
-            (TokenKind::Name, "null") => ExprNode::Null,
-            (TokenKind::Name, "unit") => ExprNode::Unit,
-            (TokenKind::TypeName, _) => {
-                let name = Name { text: text.strip_prefix('#').unwrap_or(&text).to_owned(), span };
-                ExprNode::TypeArg(name)
-            }
-            (TokenKind::Name, _) => return self.named(text, span, depth, parens),
-            (TokenKind::Symbol, "(") => {
-                let value = self.expr(depth.saturating_add(1), parens.saturating_add(1))?;
-                self.cursor.expect(")")?;
-                return Ok(value);
-            }
-            (TokenKind::Symbol, "[") => return self.list(span, depth, parens),
-            (TokenKind::Symbol, "{") => return self.record(span, depth, parens),
-            _ => {
-                self.cursor.findings.push(syntax(span, "invalid primary expression"));
-                return Err(());
-            }
-        };
+        let simple =
+            match (kind, text.as_str()) {
+                (TokenKind::Number, _) => parse_u64(&text)
+                    .map(|value| ExprNode::Int(value))
+                    .map_err(|_| {
+                        self.cursor
+                            .findings
+                            .push(syntax(span, "integer is out of range"));
+                    })?,
+                (TokenKind::Decimal, _) => ExprNode::Decimal(text.clone()),
+                (TokenKind::Text, _) => ExprNode::Text(text.clone()),
+                (TokenKind::Name, "true") => ExprNode::Bool(true),
+                (TokenKind::Name, "false") => ExprNode::Bool(false),
+                (TokenKind::Name, "null") => ExprNode::Null,
+                (TokenKind::Name, "unit") => ExprNode::Unit,
+                (TokenKind::TypeName, _) => {
+                    let name = Name {
+                        text: text.strip_prefix('#').unwrap_or(&text).to_owned(),
+                        span,
+                    };
+                    ExprNode::TypeArg(name)
+                }
+                (TokenKind::Name, _) => return self.named(text, span, depth, parens),
+                (TokenKind::Symbol, "(") => {
+                    let value = self.expr(depth.saturating_add(1), parens.saturating_add(1))?;
+                    self.cursor.expect(")")?;
+                    return Ok(value);
+                }
+                (TokenKind::Symbol, "[") => return self.list(span, depth, parens),
+                (TokenKind::Symbol, "{") => return self.record(span, depth, parens),
+                _ => {
+                    self.cursor
+                        .findings
+                        .push(syntax(span, "invalid primary expression"));
+                    return Err(());
+                }
+            };
         Ok(Expr { node: simple, span })
     }
 
@@ -241,7 +261,10 @@ impl<'a, 'b> ExprParser<'a, 'b> {
                 _ => self.call_expr(text, span, depth, parens),
             };
         }
-        Ok(Expr { node: ExprNode::Name(text), span })
+        Ok(Expr {
+            node: ExprNode::Name(text),
+            span,
+        })
     }
 
     fn let_expr(&mut self, span: Span, depth: usize, parens: usize) -> Result<Expr, ()> {
@@ -251,10 +274,23 @@ impl<'a, 'b> ExprParser<'a, 'b> {
         self.cursor.expect(",")?;
         let body = self.expr(depth.saturating_add(1), parens)?;
         self.cursor.expect(")")?;
-        Ok(Expr { node: ExprNode::Let { bind, value: Box::new(value), body: Box::new(body) }, span })
+        Ok(Expr {
+            node: ExprNode::Let {
+                bind,
+                value: Box::new(value),
+                body: Box::new(body),
+            },
+            span,
+        })
     }
 
-    fn fold_expr(&mut self, left: bool, span: Span, depth: usize, parens: usize) -> Result<Expr, ()> {
+    fn fold_expr(
+        &mut self,
+        left: bool,
+        span: Span,
+        depth: usize,
+        parens: usize,
+    ) -> Result<Expr, ()> {
         let list = self.expr(depth.saturating_add(1), parens)?;
         self.cursor.expect(",")?;
         let seed = self.expr(depth.saturating_add(1), parens)?;
@@ -265,7 +301,17 @@ impl<'a, 'b> ExprParser<'a, 'b> {
         self.cursor.expect(",")?;
         let body = self.expr(depth.saturating_add(1), parens)?;
         self.cursor.expect(")")?;
-        Ok(Expr { node: ExprNode::Fold { left, list: Box::new(list), seed: Box::new(seed), acc, item, body: Box::new(body) }, span })
+        Ok(Expr {
+            node: ExprNode::Fold {
+                left,
+                list: Box::new(list),
+                seed: Box::new(seed),
+                acc,
+                item,
+                body: Box::new(body),
+            },
+            span,
+        })
     }
 
     fn case_expr(&mut self, span: Span, depth: usize, parens: usize) -> Result<Expr, ()> {
@@ -275,7 +321,9 @@ impl<'a, 'b> ExprParser<'a, 'b> {
         loop {
             arms.push(self.arm(depth.saturating_add(1), parens)?);
             if arms.len() > 64 {
-                self.cursor.findings.push(size(span, "case has at most 64 arms"));
+                self.cursor
+                    .findings
+                    .push(size(span, "case has at most 64 arms"));
                 return Err(());
             }
             if self.cursor.eat(",").is_none() {
@@ -283,17 +331,28 @@ impl<'a, 'b> ExprParser<'a, 'b> {
             }
         }
         self.cursor.expect(")")?;
-        Ok(Expr { node: ExprNode::Case { subject: Box::new(subject), arms }, span })
+        Ok(Expr {
+            node: ExprNode::Case {
+                subject: Box::new(subject),
+                arms,
+            },
+            span,
+        })
     }
 
     fn arm(&mut self, depth: usize, parens: usize) -> Result<Arm, ()> {
         let token = self.cursor.bump().ok_or_else(|| {
-            self.cursor.findings.push(syntax(self.cursor.span(), "expected case arm"));
+            self.cursor
+                .findings
+                .push(syntax(self.cursor.span(), "expected case arm"));
         })?;
         let pattern = if token.kind == TokenKind::Text {
             CasePattern::Text(token.text.clone(), token.span)
         } else if token.kind == TokenKind::Name {
-            let name = Name { text: token.text.clone(), span: token.span };
+            let name = Name {
+                text: token.text.clone(),
+                span: token.span,
+            };
             let bind = if self.cursor.eat("(").is_some() {
                 let bind = self.cursor.expect_name()?;
                 self.cursor.expect(")")?;
@@ -303,7 +362,9 @@ impl<'a, 'b> ExprParser<'a, 'b> {
             };
             CasePattern::Alternative { name, bind }
         } else {
-            self.cursor.findings.push(syntax(token.span, "invalid case pattern"));
+            self.cursor
+                .findings
+                .push(syntax(token.span, "invalid case pattern"));
             return Err(());
         };
         self.cursor.expect(":")?;
@@ -311,7 +372,13 @@ impl<'a, 'b> ExprParser<'a, 'b> {
         Ok(Arm { pattern, value })
     }
 
-    fn call_expr(&mut self, text: String, span: Span, depth: usize, parens: usize) -> Result<Expr, ()> {
+    fn call_expr(
+        &mut self,
+        text: String,
+        span: Span,
+        depth: usize,
+        parens: usize,
+    ) -> Result<Expr, ()> {
         let name = Name { text, span };
         let mut args = Vec::new();
         if self.cursor.eat(")").is_none() {
@@ -323,7 +390,10 @@ impl<'a, 'b> ExprParser<'a, 'b> {
             }
             self.cursor.expect(")")?;
         }
-        Ok(Expr { node: ExprNode::Call { name, args }, span })
+        Ok(Expr {
+            node: ExprNode::Call { name, args },
+            span,
+        })
     }
 
     fn list(&mut self, span: Span, depth: usize, parens: usize) -> Result<Expr, ()> {
@@ -337,7 +407,10 @@ impl<'a, 'b> ExprParser<'a, 'b> {
             }
             self.cursor.expect("]")?;
         }
-        Ok(Expr { node: ExprNode::List(values), span })
+        Ok(Expr {
+            node: ExprNode::List(values),
+            span,
+        })
     }
 
     fn record(&mut self, span: Span, depth: usize, parens: usize) -> Result<Expr, ()> {
@@ -352,10 +425,15 @@ impl<'a, 'b> ExprParser<'a, 'b> {
             self.cursor.expect("}")?;
         }
         if values.len() > 64 {
-            self.cursor.findings.push(size(span, "record has at most 64 fields"));
+            self.cursor
+                .findings
+                .push(size(span, "record has at most 64 fields"));
             return Err(());
         }
-        Ok(Expr { node: ExprNode::Record(values), span })
+        Ok(Expr {
+            node: ExprNode::Record(values),
+            span,
+        })
     }
 }
 
@@ -370,7 +448,10 @@ pub(crate) fn binding(cursor: &mut Cursor<'_>, depth: usize, parens: usize) -> R
 
 pub(crate) fn binary(op: BinOp, left: Expr, right: Expr) -> Expr {
     let span = left.span;
-    Expr { node: ExprNode::Binary(op, Box::new(left), Box::new(right)), span }
+    Expr {
+        node: ExprNode::Binary(op, Box::new(left), Box::new(right)),
+        span,
+    }
 }
 
 pub(crate) fn rel_op(text: Option<&str>) -> Option<RelOp> {
@@ -411,7 +492,10 @@ pub(crate) fn parse_u64(text: &str) -> Result<u64, ()> {
 pub(crate) fn parse(text: &str) -> Phase<Expr> {
     let tokens = Lexer::new(text).lex()?;
     if tokens.len() > MAX_TOKENS {
-        return Err(vec![size(tokens.first().map_or(Span::default(), |token| token.span), "expression has at most 128 tokens")]);
+        return Err(vec![size(
+            tokens.first().map_or(Span::default(), |token| token.span),
+            "expression has at most 128 tokens",
+        )]);
     }
     let mut cursor = Cursor::new(&tokens);
     let value = ExprParser::new(&mut cursor).parse();
@@ -446,7 +530,9 @@ fn parse_error_list(cursor: &mut Cursor<'_>) -> Result<crate::ast::Errors, ()> {
     let mut codes = Vec::new();
     if cursor.peek_is("]") {
         let span = cursor.span();
-        cursor.findings.push(syntax(span, "error list has at least one code"));
+        cursor
+            .findings
+            .push(syntax(span, "error list has at least one code"));
         return Err(());
     }
     loop {
@@ -461,7 +547,9 @@ fn parse_error_list(cursor: &mut Cursor<'_>) -> Result<crate::ast::Errors, ()> {
             }),
             TokenKind::Number if token.text.len() == 3 => {
                 let status = parse_status(token).map_err(|_| {
-                    cursor.findings.push(syntax(token.span, "invalid HTTP status"));
+                    cursor
+                        .findings
+                        .push(syntax(token.span, "invalid HTTP status"));
                 })?;
                 if cursor.eat("..").is_some() {
                     let end_token = cursor.bump().ok_or_else(|| {
@@ -469,14 +557,20 @@ fn parse_error_list(cursor: &mut Cursor<'_>) -> Result<crate::ast::Errors, ()> {
                         cursor.findings.push(syntax(span, "expected status"));
                     })?;
                     if end_token.kind != TokenKind::Number || end_token.text.len() != 3 {
-                        cursor.findings.push(syntax(end_token.span, "invalid HTTP status"));
+                        cursor
+                            .findings
+                            .push(syntax(end_token.span, "invalid HTTP status"));
                         return Err(());
                     }
                     let end = parse_status(end_token).map_err(|_| {
-                        cursor.findings.push(syntax(end_token.span, "invalid HTTP status"));
+                        cursor
+                            .findings
+                            .push(syntax(end_token.span, "invalid HTTP status"));
                     })?;
                     if end < status {
-                        cursor.findings.push(syntax(end_token.span, "status range is ascending"));
+                        cursor
+                            .findings
+                            .push(syntax(end_token.span, "status range is ascending"));
                         return Err(());
                     }
                     crate::ast::ErrorCode::StatusRange(status, end, token.span)
@@ -485,13 +579,17 @@ fn parse_error_list(cursor: &mut Cursor<'_>) -> Result<crate::ast::Errors, ()> {
                 }
             }
             _ => {
-                cursor.findings.push(syntax(token.span, "invalid error code"));
+                cursor
+                    .findings
+                    .push(syntax(token.span, "invalid error code"));
                 return Err(());
             }
         };
         codes.push(code);
         if codes.len() > 64 {
-            cursor.findings.push(size(token.span, "error list has at most 64 codes"));
+            cursor
+                .findings
+                .push(size(token.span, "error list has at most 64 codes"));
             return Err(());
         }
         if cursor.eat(",").is_none() {
@@ -573,7 +671,13 @@ pub(crate) fn split_check(expr: &Expr, never: bool) -> Vec<crate::diag::Finding>
         _ => false,
     };
     if split {
-        vec![finding(Code::Split, expr.span, "cond", "one claim on each line", "one claim")]
+        vec![finding(
+            Code::Split,
+            expr.span,
+            "cond",
+            "one claim on each line",
+            "one claim",
+        )]
     } else {
         Vec::new()
     }

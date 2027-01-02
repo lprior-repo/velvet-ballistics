@@ -113,9 +113,7 @@ impl TextLanguage for PatternLang {
     }
 
     fn is_subset(&self, other: &Self) -> Result<bool, LangError> {
-        self.0
-            .is_subset(&other.0)
-            .map_err(LangError::from_pattern)
+        self.0.is_subset(&other.0).map_err(LangError::from_pattern)
     }
 
     fn byte_lengths(&self) -> Result<Option<(u64, Option<u64>)>, LangError> {
@@ -190,10 +188,16 @@ mod tests {
             Ok(Self(Lang::byte_len(lo, hi)))
         }
         fn and(&self, other: &Self) -> Result<Self, LangError> {
-            self.0.and(&other.0).map(Self).map_err(LangError::from_pattern)
+            self.0
+                .and(&other.0)
+                .map(Self)
+                .map_err(LangError::from_pattern)
         }
         fn or(&self, other: &Self) -> Result<Self, LangError> {
-            self.0.or(&other.0).map(Self).map_err(LangError::from_pattern)
+            self.0
+                .or(&other.0)
+                .map(Self)
+                .map_err(LangError::from_pattern)
         }
         fn not(&self) -> Result<Self, LangError> {
             self.0.not().map(Self).map_err(LangError::from_pattern)

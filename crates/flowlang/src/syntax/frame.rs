@@ -4,8 +4,8 @@ use crate::{
 };
 
 use super::{
-    lexer::{add, finding, size, sorted, syntax},
     Source,
+    lexer::{add, finding, size, sorted, syntax},
 };
 
 const MAX_SOURCE_BYTES: usize = 1_048_576;
@@ -15,7 +15,10 @@ const MAX_FINDINGS: usize = 64;
 pub(crate) fn frame_impl(bytes: &[u8]) -> Phase<Source> {
     let mut findings = Vec::new();
     if bytes.len() > MAX_SOURCE_BYTES {
-        findings.push(size(Span { line: 1, column: 1 }, "source is at most 1048576 bytes"));
+        findings.push(size(
+            Span { line: 1, column: 1 },
+            "source is at most 1048576 bytes",
+        ));
         return Err(findings);
     }
     let text = match std::str::from_utf8(bytes) {
@@ -51,7 +54,10 @@ pub(crate) fn frame_impl(bytes: &[u8]) -> Phase<Source> {
             add(
                 &mut findings,
                 size(
-                    Span { line: line_number, column: 1 },
+                    Span {
+                        line: line_number,
+                        column: 1,
+                    },
                     "line including LF is at most 256 bytes",
                 ),
             );
@@ -62,7 +68,10 @@ pub(crate) fn frame_impl(bytes: &[u8]) -> Phase<Source> {
                 add(
                     &mut findings,
                     syntax(
-                        Span { line: line_number, column },
+                        Span {
+                            line: line_number,
+                            column,
+                        },
                         "control characters are forbidden outside escapes",
                     ),
                 );
@@ -82,7 +91,10 @@ pub(crate) fn frame_impl(bytes: &[u8]) -> Phase<Source> {
                     &mut findings,
                     finding(
                         Code::Debt,
-                        Span { line: line_number, column: 1 },
+                        Span {
+                            line: line_number,
+                            column: 1,
+                        },
                         "comment",
                         "unfinished work marker",
                         "comment contains no debt marker",
@@ -100,7 +112,10 @@ pub(crate) fn frame_impl(bytes: &[u8]) -> Phase<Source> {
             add(
                 &mut findings,
                 syntax(
-                    Span { line: line_number, column },
+                    Span {
+                        line: line_number,
+                        column,
+                    },
                     "comment is a whole line beginning in column one",
                 ),
             );
@@ -110,7 +125,10 @@ pub(crate) fn frame_impl(bytes: &[u8]) -> Phase<Source> {
 
     check_edition(text, &mut findings);
     if findings.is_empty() {
-        Ok(Source { text: canonical, comments })
+        Ok(Source {
+            text: canonical,
+            comments,
+        })
     } else {
         sorted(&mut findings);
         findings.truncate(MAX_FINDINGS);
@@ -173,7 +191,8 @@ fn position(bytes: &[u8], offset: usize) -> (u32, u32) {
 mod tests {
     use super::*;
 
-    const HEADER: &str = "wf v=1 edition=1.6 name=demo runtime=workflow to=1s max_bytes=1024 root=main\n";
+    const HEADER: &str =
+        "wf v=1 edition=1.6 name=demo runtime=workflow to=1s max_bytes=1024 root=main\n";
 
     #[test]
     fn accepts_loose_layout_and_strips_comments() {
@@ -201,7 +220,11 @@ mod tests {
     fn refuses_wrong_or_missing_edition() {
         let wrong = HEADER.replacen("edition=1.6", "edition=1.5", 1);
         let errors = frame_impl(wrong.as_bytes());
-        assert!(errors.is_err_and(|findings| findings.iter().any(|finding| finding.code == Code::Profile)));
+        assert!(
+            errors.is_err_and(|findings| findings
+                .iter()
+                .any(|finding| finding.code == Code::Profile))
+        );
         assert!(frame_impl(b"trigger kind=manual\n").is_err());
     }
 }

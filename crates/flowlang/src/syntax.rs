@@ -7,7 +7,7 @@ mod program;
 mod ty;
 
 use crate::{
-    ast::{Comment, Expr, Errors, Program, Type},
+    ast::{Comment, Errors, Expr, Program, Type},
     diag::Phase,
 };
 

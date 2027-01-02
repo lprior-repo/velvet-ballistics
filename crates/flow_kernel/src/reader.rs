@@ -92,7 +92,10 @@ pub(crate) fn read_all(
                 if nodes > MAX_NODES {
                     return Err(Refusal::TooLarge);
                 }
-                (SExpr::List(frame.items), pos.checked_add(1).ok_or(Refusal::TooLarge)?)
+                (
+                    SExpr::List(frame.items),
+                    pos.checked_add(1).ok_or(Refusal::TooLarge)?,
+                )
             }
             b'"' => {
                 let (value, next) = read_string(bytes, pos, budget)?;
@@ -105,9 +108,7 @@ pub(crate) fn read_all(
             _ => {
                 let start = pos;
                 while let Some(&current) = bytes.get(pos) {
-                    if current.is_ascii_whitespace()
-                        || matches!(current, b'(' | b')' | b'"')
-                    {
+                    if current.is_ascii_whitespace() || matches!(current, b'(' | b')' | b'"') {
                         break;
                     }
                     if !current.is_ascii() || current.is_ascii_control() {
@@ -146,11 +147,7 @@ pub(crate) fn read_all(
     Ok(roots)
 }
 
-pub(crate) fn read(
-    bytes: &[u8],
-    max_depth: usize,
-    budget: &mut Budget,
-) -> Result<SExpr, Refusal> {
+pub(crate) fn read(bytes: &[u8], max_depth: usize, budget: &mut Budget) -> Result<SExpr, Refusal> {
     let mut values = read_all(bytes, max_depth, budget)?;
     if values.len() != 1 {
         return Err(Refusal::Syntax);
@@ -158,11 +155,7 @@ pub(crate) fn read(
     values.pop().ok_or(Refusal::Syntax)
 }
 
-fn read_string(
-    bytes: &[u8],
-    start: usize,
-    budget: &mut Budget,
-) -> Result<(SExpr, usize), Refusal> {
+fn read_string(bytes: &[u8], start: usize, budget: &mut Budget) -> Result<(SExpr, usize), Refusal> {
     let mut out = Vec::new();
     let mut pos = start.checked_add(1).ok_or(Refusal::TooLarge)?;
     loop {
@@ -173,16 +166,21 @@ fn read_string(
                 return Ok((SExpr::String(out), pos));
             }
             b'\\' => {
-                let &escape = bytes.get(pos.checked_add(1).ok_or(Refusal::TooLarge)?)
+                let &escape = bytes
+                    .get(pos.checked_add(1).ok_or(Refusal::TooLarge)?)
                     .ok_or(Refusal::Syntax)?;
                 if escape != b'x' {
                     return Err(Refusal::Syntax);
                 }
-                let high = hex(bytes.get(pos.checked_add(2).ok_or(Refusal::TooLarge)?)
+                let high = hex(bytes
+                    .get(pos.checked_add(2).ok_or(Refusal::TooLarge)?)
                     .ok_or(Refusal::Syntax)?)?;
-                let low = hex(bytes.get(pos.checked_add(3).ok_or(Refusal::TooLarge)?)
+                let low = hex(bytes
+                    .get(pos.checked_add(3).ok_or(Refusal::TooLarge)?)
                     .ok_or(Refusal::Syntax)?)?;
-                let decoded = high.checked_mul(16).and_then(|v| v.checked_add(low))
+                let decoded = high
+                    .checked_mul(16)
+                    .and_then(|v| v.checked_add(low))
                     .ok_or(Refusal::Overflow)?;
                 if !matches!(decoded, 0x22 | 0x5c) && (0x20..=0x7e).contains(&decoded) {
                     return Err(Refusal::Syntax);
@@ -202,15 +200,23 @@ fn read_string(
 fn hex(byte: &u8) -> Result<u8, Refusal> {
     match byte {
         b'0'..=b'9' => byte.checked_sub(b'0').ok_or(Refusal::Syntax),
-        b'a'..=b'f' => byte.checked_sub(b'a').and_then(|v| v.checked_add(10))
+        b'a'..=b'f' => byte
+            .checked_sub(b'a')
+            .and_then(|v| v.checked_add(10))
             .ok_or(Refusal::Syntax),
-        b'A'..=b'F' => byte.checked_sub(b'A').and_then(|v| v.checked_add(10))
+        b'A'..=b'F' => byte
+            .checked_sub(b'A')
+            .and_then(|v| v.checked_add(10))
             .ok_or(Refusal::Syntax),
         _ => Err(Refusal::Syntax),
     }
 }
 
-pub(crate) fn expect_list<'a>(value: &'a SExpr, head: &str, len: usize) -> Result<&'a [SExpr], Refusal> {
+pub(crate) fn expect_list<'a>(
+    value: &'a SExpr,
+    head: &str,
+    len: usize,
+) -> Result<&'a [SExpr], Refusal> {
     let items = value.list()?;
     if items.len() != len || !items.first().is_some_and(|v| v.is_atom(head)) {
         return Err(Refusal::Syntax);
