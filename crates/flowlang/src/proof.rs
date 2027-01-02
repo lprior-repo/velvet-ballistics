@@ -3,3 +3,4 @@
 pub mod certify;
 pub mod lia;
 pub mod solver;
+pub mod sym;
