@@ -1,8 +1,8 @@
-name:fmt	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	38	f532d455f3057c40
+name:fmt	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	38	cefb63c3db1a21da
 name:expecting	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	2	ff98f4e59d68adac
 name:write_fraction	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	1	dac0a540975be2fc
 vb_runtime/error/	excluded	-	-	rendering: formatting and deserializer diagnostics with no state transition	11	70e5d184b5fe082f
-vb_compile/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	202	cbb5fc013d4627de
+vb_compile/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	291	20acdd1bbe0041ab
 vb_validate/	excluded	-	-	analysis over immutable inputs that runs at compile time, admission and recovery and changes no run state	9	381011a3fe6059e1
 vb_yaml/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	24	741fd2858fc45fb3
 vb_expr/expr_bytecode/	excluded	-	-	compile-time analysis over immutable inputs with no journal, IPC, timer or clock effect	11	efe05105715d2fcc
@@ -887,7 +887,7 @@ vb_core/value_store/transport/budget.rs	excluded	-	-	Preflight cursor and decodi
 vb_core/value_store/transport/cursor.rs	excluded	-	-	Preflight cursor and decoding work budget only. No run store is restored during scanning.	6	2c17ab03bdd5ab82
 vb_core/value_store/transport/scan.rs	excluded	-	-	Preflight cursor and decoding work budget only. No run store is restored during scanning.	6	aab40ccf80386488
 vb_expr/expr_eval/environment.rs	excluded	-	-	Evaluator-local stack, operands and taint only. ValueLedger.Insert covers delegated list and object writes.	2	41b341a51ba181db
-vb_expr/expr_eval/evaluate.rs	excluded	-	-	Evaluator-local stack, operands and taint only. ValueLedger.Insert covers delegated list and object writes.	9	7f1689a9790e837b
+vb_expr/expr_eval/evaluate.rs	excluded	-	-	Evaluator-local stack, operands and taint only. ValueLedger.Insert covers delegated list and object writes.	10	1cf2e440324d0662
 vb_expr/expr_eval/helper_store.rs	excluded	-	-	Helper dispatch and temporary operands only. Public eval_helper_with_store is called by vb_f3_helper_domains. ValueLedger.Insert covers delegated writes.	5	76e816ece67eb700
 vb_expr/expr_eval/helper_store_lists.rs	excluded	-	-	Local list construction only. The sole arena transition is ValueLedger.Insert via insert_list_with_taint.	4	b7d231e2188c85b2
 vb_expr/expr_eval/helper_store_values.rs	excluded	-	-	Reads and local computations. Only Merge delegates a write to insert_object covered by ValueLedger.Insert.	10	1c8f90e60f5d6dc8
@@ -965,3 +965,7 @@ vb_runtime/shard/lifecycle/chunk_001/recover.rs::recover_phases::Shard::restore_
 vb_runtime/shard/lifecycle/chunk_002_run_control.rs::Shard::finish_stopped_run	bound	RunIsolation	runtime::tests::scenarios::run_isolation_model::run_isolation_replays_every_tlc_path	-	1	beaf6bb33a297189
 vb_runtime/shard/lifecycle/chunk_005.rs::Shard::finish_awaiting_schedule	bound	DriveCommit	shard::lifecycle::tests::drive_commit_model::drive_commit_replays_every_tlc_row	-	1	4102901fc93f5a34
 vb_runtime/shard/lifecycle/chunk_005_drive_apply.rs::Shard::apply_drive_action	bound	ActionCalls	runtime::tests::scenarios::action_calls_model::action_calls_replay_every_tlc_path	-	1	f06095508081de15
+vb_runtime/runtime/result_watch.rs	excluded	-	-	no TLA+ model: a copy of a finished result for the caller that no run reads; the Kani proofs in runtime/result_watch.rs cover every transition	4	1cff7d0842e8bbf7
+vb_runtime/runtime/owned_activation.rs::Runtime::take_result	excluded	-	-	no TLA+ model: a copy of a finished result for the caller that no run reads; the Kani proofs in runtime/result_watch.rs cover every transition	1	59af45e8139096da
+vb_runtime/runtime/owned_activation.rs::Runtime::watch_result	excluded	-	-	no TLA+ model: a copy of a finished result for the caller that no run reads; the Kani proofs in runtime/result_watch.rs cover every transition	1	8ad6f2941f355803
+velvet_ballistics/run_flow.rs	excluded	-	-	drives the bound runtime tick for the command line and reads the copy of the result; run_flow.rs covers it	2	43e57dc6d362adbc
