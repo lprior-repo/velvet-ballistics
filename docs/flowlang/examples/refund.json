@@ -1,0 +1,364 @@
+{
+  "identity": {
+    "tenant": "shop",
+    "deployment": "refund-v1",
+    "checker_identities": [
+      "flowlang-checker-1.6"
+    ]
+  },
+  "runtime": "workflow",
+  "conditions": {
+    "requires": [
+      {
+        "text": "len(in.lines)>=1"
+      }
+    ],
+    "ensures": [
+      {
+        "text": "out==\"declined\"||out==\"refunded\""
+      }
+    ],
+    "permit_narrowing": false,
+    "kept_assertions": [
+      {
+        "graph": "main",
+        "state": "small",
+        "kind": "never",
+        "text": "v.amount_cents>5000"
+      },
+      {
+        "graph": "main",
+        "state": "approve",
+        "kind": "assert",
+        "text": "v.amount_cents>5000"
+      },
+      {
+        "graph": "main",
+        "state": "pay",
+        "kind": "assert",
+        "text": "v.approved"
+      },
+      {
+        "graph": "post",
+        "state": "begin",
+        "kind": "never",
+        "text": "in.cents<0"
+      },
+      {
+        "graph": "notify",
+        "state": "send",
+        "kind": "never",
+        "text": "bytes_len(in)>40"
+      }
+    ]
+  },
+  "names": {
+    "units": [],
+    "assertion_density": 0
+  },
+  "types": {
+    "declarations": [
+      {
+        "name": "cents",
+        "visibility": "public",
+        "type": "int&>=0&<=1000000"
+      },
+      {
+        "name": "line",
+        "visibility": "public",
+        "type": "{cents:#cents,sku:string&len<=32}"
+      },
+      {
+        "name": "nothing",
+        "visibility": "public",
+        "type": "unit"
+      },
+      {
+        "name": "order_id",
+        "visibility": "public",
+        "type": "string&=~\"[A-Z0-9]{1,40}\""
+      },
+      {
+        "name": "outcome",
+        "visibility": "public",
+        "type": "\"declined\"|\"refunded\""
+      },
+      {
+        "name": "total",
+        "visibility": "public",
+        "type": "int&>=0&<=100000000"
+      },
+      {
+        "name": "posting",
+        "visibility": "public",
+        "type": "{cents:#total,order:#order_id}"
+      },
+      {
+        "name": "refund",
+        "visibility": "public",
+        "type": "{lines:[...#line]&len>=1&len<=100,order:#order_id}"
+      },
+      {
+        "name": "approval_question",
+        "visibility": "public",
+        "type": "{cents:#total,order:#order_id}"
+      },
+      {
+        "name": "approval_answer",
+        "visibility": "public",
+        "type": "{approved:bool,order:#order_id}"
+      },
+      {
+        "name": "payment_args",
+        "visibility": "public",
+        "type": "{cents:#total,order:#order_id}"
+      },
+      {
+        "name": "payment_result",
+        "visibility": "public",
+        "type": "{cents:#total}"
+      },
+      {
+        "name": "mail_args",
+        "visibility": "public",
+        "type": "{order:#order_id}"
+      },
+      {
+        "name": "run_identity",
+        "visibility": "public",
+        "type": "{run:string&len>=1&len<=128}"
+      },
+      {
+        "name": "alarm",
+        "visibility": "public",
+        "type": "{code:string,order:#order_id}"
+      }
+    ],
+    "root": {
+      "input": "refund",
+      "result": "outcome"
+    }
+  },
+  "trigger": {
+    "kind": "event",
+    "event_type": "shop.refund_requested",
+    "input_type": "refund"
+  },
+  "grants": [
+    {
+      "alias": "support_lead",
+      "kind": "ask",
+      "states": [
+        "main.approve"
+      ],
+      "capabilities": [
+        "approve"
+      ],
+      "args_type": "#approval_question",
+      "result_type": "#approval_answer",
+      "errors": [],
+      "to": 86400000,
+      "mutates": false,
+      "uncertain": false,
+      "undeclared": "refuse",
+      "requires": null,
+      "ensures": {
+        "text": "res.order==args.order"
+      },
+      "accepts_sensitive": false
+    },
+    {
+      "alias": "payments",
+      "kind": "http",
+      "states": [
+        "main.pay"
+      ],
+      "capabilities": [
+        "refund"
+      ],
+      "args_type": "#payment_args",
+      "result_type": "#payment_result",
+      "errors": [],
+      "credential": "payments_key",
+      "origin": "https://payments.example",
+      "methods": [
+        "POST"
+      ],
+      "path_type": "string&=~\"/refunds\"",
+      "to": 20000,
+      "mutates": true,
+      "uncertain": false,
+      "deduplicates": true,
+      "statuses": [
+        {
+          "status": 429,
+          "body_type": "unit"
+        },
+        {
+          "status": 502,
+          "body_type": "unit"
+        },
+        {
+          "status": 503,
+          "body_type": "unit"
+        },
+        {
+          "status": 504,
+          "body_type": "unit"
+        }
+      ],
+      "headers": [],
+      "undeclared": "refuse",
+      "requires": {
+        "text": "args.cents<=100000000"
+      },
+      "ensures": {
+        "text": "res.cents==args.cents"
+      },
+      "accepts_sensitive": false
+    },
+    {
+      "alias": "ledger",
+      "kind": "call",
+      "states": [
+        "post.begin"
+      ],
+      "modes": [
+        "start"
+      ],
+      "capabilities": [
+        "run"
+      ],
+      "args_type": "#posting",
+      "result_type": "#run_identity",
+      "errors": [],
+      "to": 10000,
+      "mutates": true,
+      "uncertain": false,
+      "deduplicates": true,
+      "undeclared": "refuse",
+      "requires": {
+        "text": "args.cents<=100000000"
+      },
+      "ensures": null,
+      "accepts_sensitive": false
+    },
+    {
+      "alias": "send_mail",
+      "kind": "task",
+      "states": [
+        "notify.send"
+      ],
+      "modes": [
+        "req"
+      ],
+      "capabilities": [
+        "mail"
+      ],
+      "args_type": "#mail_args",
+      "result_type": "unit",
+      "errors": [],
+      "to": 10000,
+      "hb": null,
+      "mutates": true,
+      "uncertain": true,
+      "deduplicates": false,
+      "undeclared": "refuse",
+      "requires": {
+        "text": "bytes_len(args.order)<=40"
+      },
+      "ensures": null,
+      "accepts_sensitive": false
+    },
+    {
+      "alias": "oncall",
+      "kind": "report",
+      "states": [
+        "main.alarm"
+      ],
+      "capabilities": [
+        "page"
+      ],
+      "args_type": "#alarm",
+      "result_type": null,
+      "errors": [],
+      "to": 10000,
+      "mutates": false,
+      "uncertain": false,
+      "requires": null,
+      "ensures": null,
+      "accepts_sensitive": false
+    }
+  ],
+  "flows": [
+    {
+      "alias": "ledger",
+      "deployment": "shop-ledger-v1",
+      "modes": [
+        "start"
+      ]
+    },
+    {
+      "alias": "notify",
+      "deployment": "shop-notify-v1",
+      "modes": [
+        "wait"
+      ]
+    }
+  ],
+  "people": {
+    "roles": [
+      {
+        "alias": "support_lead",
+        "who": [
+          "person:support-lead@example.test"
+        ],
+        "answer_type": "#approval_answer",
+        "question_type": "#approval_question",
+        "accepts_sensitive": false,
+        "undeclared": "refuse"
+      }
+    ],
+    "events": []
+  },
+  "permissions": {
+    "observe": [],
+    "exhausted_return": [],
+    "repeat": [
+      "main.tell"
+    ]
+  },
+  "error_codes": [],
+  "limits": {
+    "source_bytes": 1048576,
+    "checker_fuel": 10000000,
+    "solver_resource": 10000000,
+    "work_units": 1000000,
+    "max_bytes": 65536,
+    "memory": 134217728,
+    "concurrent_lanes": 16,
+    "operations_in_progress": 64,
+    "history_records": 100000,
+    "history_bytes": 10485760,
+    "kept_events": 1000,
+    "retention_sensitive_data": 2592000000,
+    "physical_sends": 100,
+    "adapter_operations": 1000,
+    "child_runs": 10,
+    "bytes_of_output": 65536,
+    "run_deadline": 172800000,
+    "loop_rounds": 1000,
+    "restarts": 10,
+    "cleanup_work": 10000,
+    "cleanup_time": 60000,
+    "accepted_events": 10000,
+    "longest_service_requested_delay": 10000
+  },
+  "redrive": {
+    "who": [
+      "person:operator@example.test"
+    ],
+    "within_seconds": 86400,
+    "times": 1
+  }
+}
