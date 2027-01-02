@@ -1,0 +1,91 @@
+{
+  "identity": {
+    "tenant": "corpus",
+    "deployment": "narrow_type_ok",
+    "checker_identities": [
+      "flowlang-1.6"
+    ]
+  },
+  "runtime": "dag",
+  "conditions": {
+    "requires": [],
+    "ensures": [],
+    "permit_narrowing": false,
+    "kept_assertions": []
+  },
+  "names": {
+    "units": [],
+    "assertion_density": 0
+  },
+  "types": {
+    "declarations": [
+      {
+        "name": "input",
+        "visibility": "public",
+        "type": "{item_count:int&>=0&<=10}"
+      },
+      {
+        "name": "output",
+        "visibility": "public",
+        "type": "{item_count:int&>=0&<=10}"
+      }
+    ],
+    "root": {
+      "input": {
+        "name": "input",
+        "graph": "main"
+      },
+      "result": {
+        "name": "output",
+        "graph": "main"
+      }
+    }
+  },
+  "trigger": {
+    "kind": "manual"
+  },
+  "grants": [],
+  "flows": [],
+  "people": {
+    "roles": [],
+    "events": []
+  },
+  "permissions": {
+    "observe": [],
+    "exhausted_return": [],
+    "repeat": []
+  },
+  "error_codes": [],
+  "limits": {
+    "source_bytes": 1048576,
+    "checker_fuel": 1000000,
+    "solver_resource": 1000000,
+    "work_units": 1000000,
+    "max_bytes": 1024,
+    "memory": 1048576,
+    "concurrent_lanes": 100,
+    "operations_in_progress": 100,
+    "history_records": 1000,
+    "history_bytes": 1048576,
+    "kept_events": 100,
+    "retention_sensitive_data": 0,
+    "physical_sends": 1000,
+    "adapter_operations": 1000,
+    "child_runs": 100,
+    "bytes_of_output": 1024,
+    "run_deadline": 60000,
+    "loop_rounds": 1000,
+    "restarts": 0,
+    "cleanup_work": 1000,
+    "cleanup_time": 1000,
+    "accepted_events": 100,
+    "longest_service_requested_delay": 60000
+  },
+  "redrive": {
+    "who": [
+      "corpus"
+    ],
+    "within_seconds": 60,
+    "times": 0
+  }
+}

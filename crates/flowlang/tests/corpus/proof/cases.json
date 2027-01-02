@@ -173,5 +173,87 @@
     "why": "true cannot be false for any values of the kinds it reads",
     "at": "main.finish",
     "line": 9
+  },
+  {
+    "file": "narrow_type_ok.vl",
+    "contract": "narrow_type_ok.json",
+    "expect": "admit",
+    "spec": "Host types and effective types",
+    "why": "the root requires accepts every input allowed by the host type"
+  },
+  {
+    "file": "narrow_type_refused.vl",
+    "contract": "narrow_type_refused.json",
+    "expect": "E_NARROW",
+    "spec": "Host types and effective types",
+    "why": "the root requires excludes host-valid zero without narrowing permission",
+    "at": "main",
+    "line": 6
+  },
+  {
+    "file": "dead_requires.vl",
+    "contract": "dead_requires.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the root requires contradicts the input type; the contract permits narrowing so only liveness is refused",
+    "at": "main",
+    "line": 6
+  },
+  {
+    "file": "dead_route_ok.vl",
+    "contract": "dead_route_ok.json",
+    "expect": "admit",
+    "spec": "Verification conditions",
+    "why": "both the when route and the else route are reachable"
+  },
+  {
+    "file": "dead_route_refused.vl",
+    "contract": "dead_route_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the when route contradicts the input lower bound",
+    "at": "main.route",
+    "line": 10
+  },
+  {
+    "file": "dead_else_refused.vl",
+    "contract": "dead_else_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the else route is unreachable because the when condition covers the input type",
+    "at": "main.route",
+    "line": 11
+  },
+  {
+    "file": "dead_conditional_ok.vl",
+    "contract": "dead_conditional_ok.json",
+    "expect": "admit",
+    "spec": "Verification conditions",
+    "why": "both conditional sides are reachable for the input type"
+  },
+  {
+    "file": "dead_conditional_refused.vl",
+    "contract": "dead_conditional_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the true side of the conditional contradicts the input type",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "dead_ok_ok.vl",
+    "contract": "dead_ok_ok.json",
+    "expect": "admit",
+    "spec": "Verification conditions",
+    "why": "the result type allows the expect condition and the ok route"
+  },
+  {
+    "file": "dead_ok_refused.vl",
+    "contract": "dead_ok_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the expect condition contradicts the declared service result type",
+    "at": "main.call",
+    "line": 13
   }
 ]
