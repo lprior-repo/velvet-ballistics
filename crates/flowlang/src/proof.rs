@@ -4,3 +4,4 @@ pub mod certify;
 pub mod interval;
 pub mod lia;
 pub mod solver;
+pub mod sym;
