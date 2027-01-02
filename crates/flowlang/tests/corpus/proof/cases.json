@@ -1,0 +1,259 @@
+[
+  {
+    "file": "base.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "the root input and result satisfy their types, requires, ensures and density"
+  },
+  {
+    "file": "div_guard.vl",
+    "contract": "div_contract.json",
+    "expect": "admit",
+    "spec": "Operators",
+    "why": "the zero arm avoids division and the other arm proves the divisor nonzero"
+  },
+  {
+    "file": "div_removed.vl",
+    "contract": "div_contract.json",
+    "expect": "E_DIV_ZERO",
+    "spec": "Verification conditions",
+    "why": "the divisor type includes zero",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "div_reversed.vl",
+    "contract": "div_contract.json",
+    "expect": "E_DIV_ZERO",
+    "spec": "Evaluation",
+    "why": "the reversed conditional evaluates division exactly when the divisor is zero",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "overflow_guard.vl",
+    "contract": "overflow_contract.json",
+    "expect": "admit",
+    "spec": "Operators",
+    "why": "the minimum-int arm avoids the unrepresentable absolute value"
+  },
+  {
+    "file": "overflow_removed.vl",
+    "contract": "overflow_contract.json",
+    "expect": "E_OVERFLOW",
+    "spec": "Operators",
+    "why": "abs of the minimum signed integer does not fit int",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "overflow_reversed.vl",
+    "contract": "overflow_contract.json",
+    "expect": "E_OVERFLOW",
+    "spec": "Evaluation",
+    "why": "the reversed conditional evaluates abs only for the minimum integer",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "index_guard.vl",
+    "contract": "index_contract.json",
+    "expect": "admit",
+    "spec": "Operators",
+    "why": "the conditional proves the index is below the list length"
+  },
+  {
+    "file": "index_removed.vl",
+    "contract": "index_contract.json",
+    "expect": "E_INDEX",
+    "spec": "Verification conditions",
+    "why": "the list may be empty or shorter than the index",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "index_reversed.vl",
+    "contract": "index_contract.json",
+    "expect": "E_INDEX",
+    "spec": "Evaluation",
+    "why": "the reversed conditional indexes only when the index is outside the list",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "index_off_by_one.vl",
+    "contract": "index_contract.json",
+    "expect": "E_INDEX",
+    "spec": "Operators",
+    "why": "the off-by-one guard permits index equal to length",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "range_guard.vl",
+    "contract": "range_contract.json",
+    "expect": "admit",
+    "spec": "Numbers",
+    "why": "the exponent 64 arm avoids the operand outside 0 through 63"
+  },
+  {
+    "file": "range_removed.vl",
+    "contract": "range_contract.json",
+    "expect": "E_RANGE",
+    "spec": "Numbers",
+    "why": "the exponent type includes 64",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "range_reversed.vl",
+    "contract": "range_contract.json",
+    "expect": "E_RANGE",
+    "spec": "Evaluation",
+    "why": "the reversed conditional calls pow only for exponent 64",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "range_off_by_one.vl",
+    "contract": "range_contract.json",
+    "expect": "E_RANGE",
+    "spec": "Numbers",
+    "why": "the off-by-one guard includes exponent 64",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "exact_guard.vl",
+    "contract": "exact_contract.json",
+    "expect": "admit",
+    "spec": "Numbers",
+    "why": "the guard proves the remainder is zero"
+  },
+  {
+    "file": "exact_removed.vl",
+    "contract": "exact_contract.json",
+    "expect": "E_RANGE",
+    "spec": "Verification conditions",
+    "why": "an odd numerator has a nonzero remainder",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "assert_type_bound.vl",
+    "contract": "assert_type_bound.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "a bound already implied by the declared type is redundant but allowed and counts for density"
+  },
+  {
+    "file": "assert_removed.vl",
+    "contract": "assert_removed.json",
+    "expect": "E_ASSERT",
+    "spec": "Assertions",
+    "why": "the input type permits item_count 10, so the assertion may be false",
+    "at": "main.finish",
+    "line": 9
+  },
+  {
+    "file": "vacuous_self.vl",
+    "contract": "vacuous_self.json",
+    "expect": "E_VACUOUS",
+    "spec": "Assertions",
+    "why": "no value of the int kind form makes the self-comparison false",
+    "at": "main.finish",
+    "line": 9
+  },
+  {
+    "file": "vacuous_true.vl",
+    "contract": "vacuous_true.json",
+    "expect": "E_VACUOUS",
+    "spec": "Assertions",
+    "why": "true cannot be false for any values of the kinds it reads",
+    "at": "main.finish",
+    "line": 9
+  },
+  {
+    "file": "narrow_type_ok.vl",
+    "contract": "narrow_type_ok.json",
+    "expect": "admit",
+    "spec": "Host types and effective types",
+    "why": "the root requires accepts every input allowed by the host type"
+  },
+  {
+    "file": "narrow_type_refused.vl",
+    "contract": "narrow_type_refused.json",
+    "expect": "E_NARROW",
+    "spec": "Host types and effective types",
+    "why": "the root requires excludes host-valid zero without narrowing permission",
+    "at": "main",
+    "line": 6
+  },
+  {
+    "file": "dead_requires.vl",
+    "contract": "dead_requires.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the root requires contradicts the input type; the contract permits narrowing so only liveness is refused",
+    "at": "main",
+    "line": 6
+  },
+  {
+    "file": "dead_route_ok.vl",
+    "contract": "dead_route_ok.json",
+    "expect": "admit",
+    "spec": "Verification conditions",
+    "why": "both the when route and the else route are reachable"
+  },
+  {
+    "file": "dead_route_refused.vl",
+    "contract": "dead_route_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the when route contradicts the input lower bound",
+    "at": "main.route",
+    "line": 10
+  },
+  {
+    "file": "dead_else_refused.vl",
+    "contract": "dead_else_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the else route is unreachable because the when condition covers the input type",
+    "at": "main.route",
+    "line": 11
+  },
+  {
+    "file": "dead_conditional_ok.vl",
+    "contract": "dead_conditional_ok.json",
+    "expect": "admit",
+    "spec": "Verification conditions",
+    "why": "both conditional sides are reachable for the input type"
+  },
+  {
+    "file": "dead_conditional_refused.vl",
+    "contract": "dead_conditional_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the true side of the conditional contradicts the input type",
+    "at": "main.finish",
+    "line": 10
+  },
+  {
+    "file": "dead_ok_ok.vl",
+    "contract": "dead_ok_ok.json",
+    "expect": "admit",
+    "spec": "Verification conditions",
+    "why": "the result type allows the expect condition and the ok route"
+  },
+  {
+    "file": "dead_ok_refused.vl",
+    "contract": "dead_ok_refused.json",
+    "expect": "E_DEAD",
+    "spec": "Verification conditions",
+    "why": "the expect condition contradicts the declared service result type",
+    "at": "main.call",
+    "line": 13
+  }
+]
