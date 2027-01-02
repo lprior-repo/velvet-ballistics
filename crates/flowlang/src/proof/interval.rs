@@ -3,7 +3,9 @@
 use core::cmp::Ordering;
 
 mod arithmetic;
+mod builtins;
 pub use arithmetic::ArithmeticError;
+pub use builtins::BuiltinError;
 
 /// A nonempty or empty interval of finite binary64 endpoints.
 ///
