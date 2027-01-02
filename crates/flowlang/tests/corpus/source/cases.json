@@ -252,10 +252,25 @@
     "why": "Accepted literal form \"Unicode: λ 😀\" in a complete canonical program."
   },
   {
+    "file": "token-numeric-64-base.vl",
+    "contract": "token-numeric-64-base.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "The accepted decimal has exactly 64 bytes including its point."
+  },
+  {
+    "file": "token-numeric-65.vl",
+    "contract": "token-numeric-65.json",
+    "expect": "E_SIZE",
+    "line": 8,
+    "spec": "Tokens",
+    "why": "The otherwise identical decimal has 65 bytes, one past the numeric token limit."
+  },
+  {
     "file": "token-unsigned-leading-zero.vl",
     "contract": "literal-05.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted result token 42 gains a leading zero, which unsigned forbids."
   },
@@ -263,7 +278,7 @@
     "file": "token-signed-plus.vl",
     "contract": "literal-05.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted result token 42 gains a plus sign, which no literal production allows."
   },
@@ -271,7 +286,7 @@
     "file": "token-numeric-underscore.vl",
     "contract": "literal-05.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted result token 42 gains an underscore, which numeric tokens forbid."
   },
@@ -279,7 +294,7 @@
     "file": "token-decimal-no-fraction.vl",
     "contract": "literal-07.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted decimal 0.0 loses its required digit after the point."
   },
@@ -287,7 +302,7 @@
     "file": "token-decimal-no-integer.vl",
     "contract": "literal-07.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted decimal 0.0 loses its required unsigned integer part."
   },
@@ -295,7 +310,7 @@
     "file": "token-decimal-leading-zero.vl",
     "contract": "literal-07.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted decimal 0.0 gains a leading zero in its unsigned part."
   },
@@ -303,7 +318,7 @@
     "file": "token-decimal-exponent.vl",
     "contract": "literal-07.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "Exponent notation replaces the accepted zero decimal token; the grammar has no exponent form."
   },
@@ -311,7 +326,7 @@
     "file": "token-text-unknown-escape.vl",
     "contract": "literal-10.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted text result gains the unsupported escape \\q."
   },
@@ -319,7 +334,7 @@
     "file": "token-text-unterminated.vl",
     "contract": "literal-10.json",
     "expect": "E_SYNTAX",
-    "line": 7,
+    "line": 8,
     "spec": "Tokens",
     "why": "The accepted text result loses its closing quote."
   },
