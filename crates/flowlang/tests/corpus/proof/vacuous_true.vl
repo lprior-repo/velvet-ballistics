@@ -1,0 +1,11 @@
+wf v=1 edition=1.6 name=vacuous_true runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{item_count:int&>=0&<=10}
+#output:{item_count:int&>=0&<=10}
+graph main input=#input result=#output start=finish
+  requires cond=(in.item_count>=0)
+  ensures cond=(out.item_count>=0)
+node finish kind=succeed uses=[in,in.item_count] sets=[]
+  assert cond=(true)
+  never cond=(in.item_count<0)
+  succeed out=in

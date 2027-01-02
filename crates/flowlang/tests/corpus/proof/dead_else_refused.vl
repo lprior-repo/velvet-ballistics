@@ -1,0 +1,11 @@
+wf v=1 edition=1.6 name=dead_else_refused runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{item_count:int&>=0&<=10}
+#output:"small"|"large"
+graph main input=#input result=#output start=route
+  requires cond=(in.item_count>=0)
+  ensures cond=(out=="small"||out=="large")
+node route kind=choice uses=[in.item_count] sets=[]
+  never cond=(in.item_count<0)
+  when cond=(in.item_count>=0) set=[] succeed="small"
+  else set=[] succeed="large"
