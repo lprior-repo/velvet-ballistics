@@ -121,3 +121,24 @@ artifact::{Artifact, write, read, verify}                 phase 6, written to a 
 ```
 
 Goal order, symbol names and script bytes depend on nothing but the canonical source and the contract.
+
+## Conformance corpus
+
+The corpus is written from the spec alone, before the checker works, so that it tests the checker and not the reverse. Authors do not read, run or compile any Rust code. Each area owns one directory, `crates/flowlang/tests/corpus/AREA/`, and edits nothing else.
+
+**Programs.** `NAME.vl` files, and a `cases.json` with one entry for each:
+
+```json
+{"file":"guard-removed.vl","contract":"base.json","expect":"E_DIV_ZERO","at":"calculate","line":12,"spec":"Operators","why":"the guard no longer excludes zero"}
+```
+
+`expect` is `admit` or the one code the spec assigns. `at` and `line` are left out for `admit`. `spec` is the heading that decides the case. Contracts follow the draft in `/home/lewis/src/Velvet-flow/contract/docs/flowlang/contract.md`, which may still change, so share as few contract files as possible between cases.
+
+1. Every refusing program is an accepted program with one small change, and the accepted one is in the corpus too. Nothing else may be wrong with it, or a checker could refuse it for another reason.
+2. Each program is complete, canonical and has the assertions that the density rule asks for, unless the case is about exactly that.
+3. Each rule, each row of a table and each stated limit in the area has a case. A limit has two: at the limit, and one past it.
+4. Copy no answer from an implementation. If the spec does not decide a case, leave it out and list it in the final report.
+
+**Values.** Where an area tests expressions, `values.json` holds entries such as `{"expr":"div_floor(in.a,in.b)","in":{"type":"{a:int,b:int}","json":{"a":-7,"b":2}},"type":"int","json":-4,"spec":"Operators"}`. `"refuse":"E_..."` replaces `json` where the checker must refuse. `cost` is added where the spec gives one.
+
+**Runs.** Where an area tests execution, `runs.json` holds the program, the contract, the input, the outcome of each request in order, and the expected states, requests and result.
