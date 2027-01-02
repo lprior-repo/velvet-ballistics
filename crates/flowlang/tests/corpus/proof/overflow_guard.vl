@@ -1,0 +1,10 @@
+wf v=1 edition=1.6 name=overflow_guard runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{value_cents:int64}
+#output:{magnitude_cents:int&>=0&<=9223372036854775807}
+graph main input=#input result=#output start=finish
+  requires cond=(in.value_cents<=9223372036854775807)
+  ensures cond=(out.magnitude_cents>=0)
+node finish kind=succeed uses=[in.value_cents] sets=[]
+  never cond=(in.value_cents>9223372036854775807)
+  succeed out={magnitude_cents=in.value_cents==-9223372036854775808?0:abs(in.value_cents)}

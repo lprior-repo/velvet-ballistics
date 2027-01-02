@@ -1,0 +1,17 @@
+wf v=1 edition=1.6 name=dead_ok_ok runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{item_count:int&>=0&<=10}
+#output:{item_count:int&>=0&<=10}
+graph main input=#input result=#output start=call
+  requires cond=(in.item_count>=0)
+  ensures cond=(out.item_count>=0)
+node call kind=task uses=[in.item_count] sets=[]
+  never cond=(in.item_count<0)
+  invoke mode=req act=echo caps=[read] to=60s hb=none idem=none token=none args={item_count=in.item_count}
+  retry none
+  ratelimit none
+  expect cond=(res>=0)
+  ok set=[] succeed={item_count=res}
+  err on=[*] class=ordinary next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
