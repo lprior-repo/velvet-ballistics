@@ -5,7 +5,7 @@ trigger kind=manual
 graph main input=#input result=#output start=finish
   requires cond=(in.item_count>=0)
   ensures cond=(out.item_count>=0)
-node finish kind=succeed uses=[in.item_count] sets=[]
+node finish kind=succeed uses=[in,in.item_count] sets=[]
   assert cond=(in.item_count==in.item_count)
   never cond=(in.item_count<0)
   succeed out=in
