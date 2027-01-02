@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 pub mod encoding;
-pub mod pattern;
 pub mod scalar;
 
 /// A value of a Flow type. Map keys are in byte order, which is the spec's ASCII order.
