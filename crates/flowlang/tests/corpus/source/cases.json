@@ -161,6 +161,278 @@
     "why": "A block-comment line replaces the accepted trigger-to-type boundary."
   },
   {
+    "file": "literal-00.vl",
+    "contract": "literal-00.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form null in a complete canonical program."
+  },
+  {
+    "file": "literal-01.vl",
+    "contract": "literal-01.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form unit in a complete canonical program."
+  },
+  {
+    "file": "literal-02.vl",
+    "contract": "literal-02.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form false in a complete canonical program."
+  },
+  {
+    "file": "literal-03.vl",
+    "contract": "literal-03.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form true in a complete canonical program."
+  },
+  {
+    "file": "literal-04.vl",
+    "contract": "literal-04.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form 0 in a complete canonical program."
+  },
+  {
+    "file": "literal-05.vl",
+    "contract": "literal-05.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form 42 in a complete canonical program."
+  },
+  {
+    "file": "literal-06.vl",
+    "contract": "literal-06.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form -42 in a complete canonical program."
+  },
+  {
+    "file": "literal-07.vl",
+    "contract": "literal-07.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form 0.0 in a complete canonical program."
+  },
+  {
+    "file": "literal-08.vl",
+    "contract": "literal-08.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form -12.34 in a complete canonical program."
+  },
+  {
+    "file": "literal-09.vl",
+    "contract": "literal-09.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"\" in a complete canonical program."
+  },
+  {
+    "file": "literal-10.vl",
+    "contract": "literal-10.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"plain\" in a complete canonical program."
+  },
+  {
+    "file": "literal-11.vl",
+    "contract": "literal-11.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"quote:\\\" slash:\\\\ line:\\n return:\\r tab:\\t\" in a complete canonical program."
+  },
+  {
+    "file": "literal-12.vl",
+    "contract": "literal-12.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted literal form \"Unicode: λ 😀\" in a complete canonical program."
+  },
+  {
+    "file": "token-unsigned-leading-zero.vl",
+    "contract": "literal-05.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted result token 42 gains a leading zero, which unsigned forbids."
+  },
+  {
+    "file": "token-signed-plus.vl",
+    "contract": "literal-05.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted result token 42 gains a plus sign, which no literal production allows."
+  },
+  {
+    "file": "token-numeric-underscore.vl",
+    "contract": "literal-05.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted result token 42 gains an underscore, which numeric tokens forbid."
+  },
+  {
+    "file": "token-decimal-no-fraction.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted decimal 0.0 loses its required digit after the point."
+  },
+  {
+    "file": "token-decimal-no-integer.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted decimal 0.0 loses its required unsigned integer part."
+  },
+  {
+    "file": "token-decimal-leading-zero.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted decimal 0.0 gains a leading zero in its unsigned part."
+  },
+  {
+    "file": "token-decimal-exponent.vl",
+    "contract": "literal-07.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "Exponent notation replaces the accepted zero decimal token; the grammar has no exponent form."
+  },
+  {
+    "file": "token-text-unknown-escape.vl",
+    "contract": "literal-10.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted text result gains the unsupported escape \\q."
+  },
+  {
+    "file": "token-text-unterminated.vl",
+    "contract": "literal-10.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted text result loses its closing quote."
+  },
+  {
+    "file": "token-signed-negative-zero-base.vl",
+    "contract": "token-signed-negative-zero-base.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "Accepted zero literal type for the signed-token negative-zero pair."
+  },
+  {
+    "file": "token-signed-negative-zero.vl",
+    "contract": "token-signed-negative-zero-base.json",
+    "expect": "E_SYNTAX",
+    "line": 7,
+    "spec": "Tokens",
+    "why": "The accepted local slot type 0 becomes -0 in its annotation, which the signed production forbids."
+  },
+  {
+    "file": "name-uppercase.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name becomes Unit_base, outside the name token rules."
+  },
+  {
+    "file": "name-leading-digit.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name becomes 1unit_base, outside the name token rules."
+  },
+  {
+    "file": "name-double-underscore.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name becomes unit_base__, outside the name token rules."
+  },
+  {
+    "file": "name-64.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Tokens",
+    "why": "The program name is exactly the 64-byte name limit."
+  },
+  {
+    "file": "name-65.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SIZE",
+    "line": 1,
+    "spec": "Tokens",
+    "why": "The program name is 65 bytes, one past the name limit."
+  },
+  {
+    "file": "reserved-program-true.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word true replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-false.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word false replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-null.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word null replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-unit.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word unit replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-program-none.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Reserved names",
+    "why": "The reserved word none replaces the accepted declared program name."
+  },
+  {
+    "file": "reserved-type-output-base.vl",
+    "contract": "reserved-type-output-base.json",
+    "expect": "admit",
+    "spec": "Reserved names",
+    "why": "Accepted nonreserved result type for the reserved-type pair."
+  },
+  {
+    "file": "reserved-type-problem.vl",
+    "contract": "reserved-type-problem.json",
+    "expect": "E_SYNTAX",
+    "line": 4,
+    "spec": "Reserved names",
+    "why": "The result type uses reserved #problem."
+  },
+  {
     "file": "comment-100.vl",
     "contract": "unit-base.json",
     "expect": "admit",
