@@ -1,0 +1,128 @@
+[
+  {
+    "in": "record-fields.in.vl",
+    "out": "record-fields.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Record fields and contract entries sort by ASCII bytes; route bindings sort with them."
+  },
+  {
+    "in": "type-declarations.in.vl",
+    "out": "type-declarations.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Type declarations sort by strictly increasing ASCII bytes."
+  },
+  {
+    "in": "state-order.in.vl",
+    "out": "state-order.out.vl",
+    "spec": "Canonical form",
+    "why": "The start state is printed first and every edge points down the page."
+  },
+  {
+    "in": "explicit-empty-defaults.in.vl",
+    "out": "explicit-empty-defaults.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Mandatory empty uses and sets fields stay explicit; nothing is left to a default."
+  },
+  {
+    "in": "token-spacing.in.vl",
+    "out": "token-spacing.out.vl",
+    "spec": "Source code representation",
+    "why": "Loose repeated spaces between tokens collapse to the one layout fixed by the grammar."
+  },
+  {
+    "in": "line-breaks-and-wrapping.in.vl",
+    "out": "line-breaks-and-wrapping.out.vl",
+    "spec": "Canonical form",
+    "why": "Loose line breaks between tokens are replaced by the grammar's single-line clauses."
+  },
+  {
+    "in": "blank-lines.in.vl",
+    "out": "blank-lines.out.vl",
+    "spec": "Source code representation",
+    "why": "Blank lines accepted in loose text are absent from canonical text."
+  },
+  {
+    "in": "clause-indentation.in.vl",
+    "out": "clause-indentation.out.vl",
+    "spec": "Source code representation",
+    "why": "Every clause line has exactly two leading spaces and every other line starts in column one."
+  },
+  {
+    "in": "decimal-trailing-zero.in.vl",
+    "out": "decimal-trailing-zero.out.vl",
+    "spec": "Canonical form",
+    "why": "Decimal trailing zeros are removed, while the zero directly after the point remains."
+  },
+  {
+    "in": "whole-second-span.in.vl",
+    "out": "whole-second-span.out.vl",
+    "spec": "Canonical form",
+    "why": "A span that is a whole number of seconds is written with s rather than ms."
+  },
+  {
+    "in": "text-escapes-preserved.in.vl",
+    "out": "text-escapes-preserved.out.vl",
+    "spec": "Lexical elements",
+    "why": "All five text escapes keep their spelling and meaning while surrounding record layout is canonicalized."
+  },
+  {
+    "in": "list-spacing-order.in.vl",
+    "out": "list-spacing-order.out.vl",
+    "spec": "Ordering and omission",
+    "why": "List item order is retained while loose token spacing is removed."
+  },
+  {
+    "in": "record-literal-spacing.in.vl",
+    "out": "record-literal-spacing.out.vl",
+    "spec": "Ordering and omission",
+    "why": "Record fields sort by ASCII bytes and loose spaces around expression tokens disappear."
+  },
+  {
+    "in": "redundant-parentheses.in.vl",
+    "out": "redundant-parentheses.out.vl",
+    "spec": "Canonical form",
+    "why": "Parentheses around a whole expression or one operand do not change its parse and are removed."
+  },
+  {
+    "in": "precedence-parentheses-kept.in.vl",
+    "out": "precedence-parentheses-kept.out.vl",
+    "spec": "Canonical form",
+    "why": "Only the redundant outer parentheses disappear; the sum parentheses remain because multiplication binds more strongly."
+  },
+  {
+    "in": "left-associative-parentheses.in.vl",
+    "out": "left-associative-parentheses.out.vl",
+    "spec": "Canonical form",
+    "why": "Parentheses around the left operand of a left-associative subtraction are redundant."
+  },
+  {
+    "in": "right-associativity-parentheses-kept.in.vl",
+    "out": "right-associativity-parentheses-kept.out.vl",
+    "spec": "Canonical form",
+    "why": "The outer parentheses are redundant, but the inner parentheses remain because subtraction associates to the left."
+  },
+  {
+    "in": "conditional-parentheses.in.vl",
+    "out": "conditional-parentheses.out.vl",
+    "spec": "Canonical form",
+    "why": "Redundant branch and outer parentheses disappear, while parentheses around a conditional used as the next condition remain."
+  },
+  {
+    "in": "comment-spacing.in.vl",
+    "out": "comment-spacing.out.vl",
+    "spec": "Canonical form",
+    "why": "Under Canonical form step 9, comment spacing is normalized without changing its position."
+  },
+  {
+    "in": "comment-positions.in.vl",
+    "out": "comment-positions.out.vl",
+    "spec": "Canonical form",
+    "why": "Whole-line comments may occur between declarations and states and remain attached to the line below."
+  },
+  {
+    "in": "comment-moves-with-state.in.vl",
+    "out": "comment-moves-with-state.out.vl",
+    "spec": "Canonical form",
+    "why": "When state order is canonicalized, each comment moves with the state line below it under Canonical form step 9."
+  }
+]
