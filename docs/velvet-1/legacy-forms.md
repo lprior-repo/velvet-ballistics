@@ -10,7 +10,7 @@ This document keeps the notations that came before [the Flowlang Specification](
 | [Compact programs](#part-a--compact-programs) | First line begins `wf name=`, with no `v=1` | Three fixed test profiles of the `velvet` command. |
 | YAML | `version: velvet-ballistics/v1`, described in [its own document](../../velvet-ballistics-MASTER.md) | Frozen. |
 
-Two more parts belong to edition 1.5. [Part D](#part-d--symbolic-proofs) gives the proof rules that the dense checker follows, and [Part C](#part-c--portable-assurance-and-interchange) the formats for its manifests, certificates and journals. Neither governs edition 1.6, whose proofs and evidence are defined in [Verification](../velvet-language.md#verification). Where this document says "Velvet" or "Flow" without an edition, it means edition 1.5.
+Two more parts belong to edition 1.5. [Part D](#part-d--symbolic-proofs) gives the proof rules that the dense checker follows, and [Part C](#part-c--portable-assurance-and-interchange) the formats for its manifests, certificates and journals. Neither governs edition 2.0, whose proofs and evidence are defined in [Verification](../velvet-language.md#verification). Where this document says "Velvet" or "Flow" without an edition, it means edition 1.5.
 
 Two expressions change meaning between YAML and Flow. YAML integer `/` truncates toward zero, so −7 divided by 3 gives −2. Flow gives −3, because its division is Euclidean. YAML `and` and `or` always evaluate both sides. Flow `&&` and `||` stop as soon as the result is known.
 
@@ -2471,7 +2471,7 @@ The [Gleam tour](https://tour.gleam.run/) introduces pattern matching, functions
 | 24 | pipelines | Adapt | Chain collection methods, as in `xs.filter(x,p).map(x,e)`. Only legacy dense Flow has `\|>`. |
 | 25 | labelled arguments | Live | Fixed-order named fields with a single spelling. |
 | 26 | label shorthand syntax | Exclude | Require full keys and values on every declaration. |
-| 27 | documentation comments | Plan | Added in edition 1.6. |
+| 27 | documentation comments | Plan | Added in edition 2.0. |
 | 28 | deprecations | Plan | Reject retired versions at admission. Bind active schemas to replay. |
 | 29 | case expressions | Partial | The Boolean choice requires both arms. Add exhaustive tagged unions. |
 | 30 | variable patterns | Plan | Bind fresh immutable names in a selected branch. |

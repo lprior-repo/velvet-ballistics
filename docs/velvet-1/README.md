@@ -11,4 +11,4 @@ Run `bash scripts/check-velvet-native.sh` from the repository root. The script c
 | `dense` | Two earlier legacy grammars for `velvet-proof`. |
 | `evidence` | The worked C7 files. |
 
-Nothing here runs a workflow. [Flowlang status](../flowlang-status.md) says what each tool does. [The Flowlang Specification](../velvet-language.md) defines edition 1.6, the language for new workflows.
+Nothing here runs a workflow. [Flowlang status](../flowlang-status.md) says what each tool does. [The Flowlang Specification](../velvet-language.md) defines edition 2.0, the language for new workflows.

@@ -6,7 +6,7 @@ Nothing runs Flow yet. This is what the code does today. [Flowlang status](docs/
 
 | Format | Today | Standing |
 | --- | --- | --- |
-| Flow, edition 1.6 | Specified only | The language for new workflows |
+| Flow, edition 2.0 | Specified only | The language for new workflows |
 | Flow, edition 1.5 | Grammar and graph checks only | [Legacy](docs/velvet-1/legacy-forms.md) |
 | Dense Flow | Proved offline against a host contract | Legacy spelling |
 | Plan | Proved offline against a host contract | Frozen |
