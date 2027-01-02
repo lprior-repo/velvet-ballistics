@@ -293,9 +293,6 @@ impl<'a> Lexer<'a> {
 
     fn next_token(&mut self, start: Span) -> Result<(), ()> {
         let rest = self.rest().ok_or(())?;
-        if rest.starts_with("**redacted**") {
-            return self.take_symbol(start, "**redacted**");
-        }
         if rest.starts_with('#') {
             self.bump_char();
             let name = self.take_name(start)?;
@@ -571,6 +568,16 @@ mod tests {
             return;
         };
         assert_eq!(tokens.get(1).map(|token| token.span.line), Some(4));
+    }
+
+    #[test]
+    fn refuses_redaction_placeholder() {
+        let marker = format!("{}redacted{}", "*".repeat(2), "*".repeat(2));
+        let Err(findings) = Lexer::new(&marker).lex() else {
+            assert!(false, "placeholder was accepted");
+            return;
+        };
+        assert!(findings.iter().any(|finding| finding.code == Code::Syntax));
     }
 
     #[test]
