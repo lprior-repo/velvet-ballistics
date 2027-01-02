@@ -22,5 +22,29 @@
     "out": "explicit-empty-defaults.out.vl",
     "spec": "Ordering and omission",
     "why": "Mandatory empty uses and sets fields stay explicit; nothing is left to a default."
+  },
+  {
+    "in": "token-spacing.in.vl",
+    "out": "token-spacing.out.vl",
+    "spec": "Source code representation",
+    "why": "Loose repeated spaces between tokens collapse to the one layout fixed by the grammar."
+  },
+  {
+    "in": "line-breaks-and-wrapping.in.vl",
+    "out": "line-breaks-and-wrapping.out.vl",
+    "spec": "Canonical form",
+    "why": "Loose line breaks between tokens are replaced by the grammar's single-line clauses."
+  },
+  {
+    "in": "blank-lines.in.vl",
+    "out": "blank-lines.out.vl",
+    "spec": "Source code representation",
+    "why": "Blank lines accepted in loose text are absent from canonical text."
+  },
+  {
+    "in": "clause-indentation.in.vl",
+    "out": "clause-indentation.out.vl",
+    "spec": "Source code representation",
+    "why": "Every clause line has exactly two leading spaces and every other line starts in column one."
   }
 ]
