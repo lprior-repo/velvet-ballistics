@@ -1,0 +1,70 @@
+[
+  {
+    "file": "accepted-parallel.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Graphs",
+    "why": "Two owned child graphs feed a parallel join and every path ends."
+  },
+  {
+    "file": "accepted-map.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Map",
+    "why": "A bounded literal list feeds one owned child graph and every path ends."
+  },
+  {
+    "file": "accepted-reduce.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Reduce",
+    "why": "A bounded literal list feeds one owned child graph with a matching carry type."
+  },
+  {
+    "file": "accepted-loop.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Loop",
+    "why": "One owned child graph has matching input and result types and every path ends."
+  },
+  {
+    "file": "refuse-target.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_TARGET",
+    "spec": "Graphs",
+    "why": "The err transition targets missing, which is not a node in the same graph."
+  },
+  {
+    "file": "refuse-orphan.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_ORPHAN",
+    "spec": "Graphs",
+    "why": "The added orphan graph is unreachable from root and has no owner."
+  },
+  {
+    "file": "refuse-cycle.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_CYCLE",
+    "spec": "Graphs",
+    "why": "The child's only node has a next edge to itself."
+  },
+  {
+    "file": "refuse-owner.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_OWNER",
+    "spec": "Graphs",
+    "why": "Both parallel branches use child_left, so that non-root graph has two owners."
+  },
+  {
+    "file": "refuse-handler.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_HANDLER",
+    "spec": "Outcomes",
+    "why": "The final handler names Socket instead of the required on=[*]."
+  }
+]
