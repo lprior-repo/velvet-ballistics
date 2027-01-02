@@ -1,0 +1,1190 @@
+[
+  {
+    "name": "len_list",
+    "expr": "len(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "type": "int",
+    "json": 3,
+    "spec": "Lists"
+  },
+  {
+    "name": "len_empty_list",
+    "expr": "len(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "int",
+    "json": 0,
+    "spec": "Lists"
+  },
+  {
+    "name": "get_first",
+    "expr": "or_default(get(in.xs,in.i),-1)",
+    "in": {
+      "type": "{xs:[...int],i:int}",
+      "json": {
+        "xs": [
+          4,
+          5
+        ],
+        "i": 0
+      }
+    },
+    "type": "int",
+    "json": 4,
+    "spec": "Lists"
+  },
+  {
+    "name": "get_last",
+    "expr": "or_default(get(in.xs,in.i),-1)",
+    "in": {
+      "type": "{xs:[...int],i:int}",
+      "json": {
+        "xs": [
+          4,
+          5
+        ],
+        "i": 1
+      }
+    },
+    "type": "int",
+    "json": 5,
+    "spec": "Lists"
+  },
+  {
+    "name": "get_negative",
+    "expr": "is_some(get(in.xs,in.i))",
+    "in": {
+      "type": "{xs:[...int],i:int}",
+      "json": {
+        "xs": [
+          4,
+          5
+        ],
+        "i": -1
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "get_at_length",
+    "expr": "is_some(get(in.xs,in.i))",
+    "in": {
+      "type": "{xs:[...int],i:int}",
+      "json": {
+        "xs": [
+          4,
+          5
+        ],
+        "i": 2
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "get_empty",
+    "expr": "is_some(get(in.xs,0))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "first_nonempty",
+    "expr": "or_default(first(in.xs),-1)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          4,
+          5
+        ]
+      }
+    },
+    "type": "int",
+    "json": 4,
+    "spec": "Lists"
+  },
+  {
+    "name": "first_empty",
+    "expr": "is_some(first(in.xs))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "last_nonempty",
+    "expr": "or_default(last(in.xs),-1)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          4,
+          5
+        ]
+      }
+    },
+    "type": "int",
+    "json": 5,
+    "spec": "Lists"
+  },
+  {
+    "name": "last_empty",
+    "expr": "is_some(last(in.xs))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "only_singleton",
+    "expr": "or_default(only(in.xs),-1)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          4
+        ]
+      }
+    },
+    "type": "int",
+    "json": 4,
+    "spec": "Lists"
+  },
+  {
+    "name": "only_empty",
+    "expr": "is_some(only(in.xs))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "only_multiple",
+    "expr": "is_some(only(in.xs))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          4,
+          5
+        ]
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "append",
+    "expr": "append(in.xs,in.x)",
+    "in": {
+      "type": "{xs:[...int],x:int}",
+      "json": {
+        "xs": [
+          1,
+          2
+        ],
+        "x": 3
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      2,
+      3
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "append_empty",
+    "expr": "append(in.xs,in.x)",
+    "in": {
+      "type": "{xs:[...int],x:int}",
+      "json": {
+        "xs": [],
+        "x": 3
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      3
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "extend",
+    "expr": "extend(in.xs,in.ys)",
+    "in": {
+      "type": "{xs:[...int],ys:[...int]}",
+      "json": {
+        "xs": [
+          1,
+          2
+        ],
+        "ys": [
+          3,
+          4
+        ]
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "extend_both_empty",
+    "expr": "extend(in.xs,in.ys)",
+    "in": {
+      "type": "{xs:[...int],ys:[...int]}",
+      "json": {
+        "xs": [],
+        "ys": []
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "set_at_first",
+    "expr": "set_at(in.xs,in.i,in.x)",
+    "in": {
+      "type": "{xs:[...int],i:int,x:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ],
+        "i": 0,
+        "x": 9
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      9,
+      2,
+      3
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "set_at_last",
+    "expr": "set_at(in.xs,in.i,in.x)",
+    "in": {
+      "type": "{xs:[...int],i:int,x:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ],
+        "i": 2,
+        "x": 9
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      2,
+      9
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "set_at_negative",
+    "expr": "set_at(in.xs,in.i,in.x)",
+    "in": {
+      "type": "{xs:[...int],i:int,x:int}",
+      "json": {
+        "xs": [
+          1,
+          2
+        ],
+        "i": -1,
+        "x": 9
+      }
+    },
+    "type": "[...int]",
+    "refuse": "E_INDEX",
+    "spec": "Lists"
+  },
+  {
+    "name": "set_at_at_length",
+    "expr": "set_at(in.xs,in.i,in.x)",
+    "in": {
+      "type": "{xs:[...int],i:int,x:int}",
+      "json": {
+        "xs": [
+          1,
+          2
+        ],
+        "i": 2,
+        "x": 9
+      }
+    },
+    "type": "[...int]",
+    "refuse": "E_INDEX",
+    "spec": "Lists"
+  },
+  {
+    "name": "slice_middle",
+    "expr": "slice(in.xs,in.lo,in.hi)",
+    "in": {
+      "type": "{xs:[...int],lo:int,hi:int}",
+      "json": {
+        "xs": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "lo": 1,
+        "hi": 3
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      2
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "slice_clamps_negative_low",
+    "expr": "slice(in.xs,in.lo,in.hi)",
+    "in": {
+      "type": "{xs:[...int],lo:int,hi:int}",
+      "json": {
+        "xs": [
+          0,
+          1,
+          2
+        ],
+        "lo": -5,
+        "hi": 2
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      0,
+      1
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "slice_clamps_high",
+    "expr": "slice(in.xs,in.lo,in.hi)",
+    "in": {
+      "type": "{xs:[...int],lo:int,hi:int}",
+      "json": {
+        "xs": [
+          0,
+          1,
+          2
+        ],
+        "lo": 1,
+        "hi": 99
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      2
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "slice_empty_when_reversed",
+    "expr": "slice(in.xs,in.lo,in.hi)",
+    "in": {
+      "type": "{xs:[...int],lo:int,hi:int}",
+      "json": {
+        "xs": [
+          0,
+          1,
+          2
+        ],
+        "lo": 2,
+        "hi": 1
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "slice_empty_when_equal",
+    "expr": "slice(in.xs,in.lo,in.hi)",
+    "in": {
+      "type": "{xs:[...int],lo:int,hi:int}",
+      "json": {
+        "xs": [
+          0,
+          1,
+          2
+        ],
+        "lo": 1,
+        "hi": 1
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "slice_empty_list",
+    "expr": "slice(in.xs,-10,10)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "contains_present",
+    "expr": "contains(in.xs,in.x)",
+    "in": {
+      "type": "{xs:[...int],x:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ],
+        "x": 2
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "Lists"
+  },
+  {
+    "name": "contains_absent",
+    "expr": "contains(in.xs,in.x)",
+    "in": {
+      "type": "{xs:[...int],x:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ],
+        "x": 4
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "contains_empty",
+    "expr": "contains(in.xs,1)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "index_of_first_equal",
+    "expr": "or_default(index_of(in.xs,in.x),-1)",
+    "in": {
+      "type": "{xs:[...int],x:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          2
+        ],
+        "x": 2
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Lists"
+  },
+  {
+    "name": "index_of_absent",
+    "expr": "is_some(index_of(in.xs,in.x))",
+    "in": {
+      "type": "{xs:[...int],x:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ],
+        "x": 4
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "index_of_empty",
+    "expr": "is_some(index_of(in.xs,1))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "reverse",
+    "expr": "reverse(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      3,
+      2,
+      1
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "reverse_empty",
+    "expr": "reverse(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "flatten",
+    "expr": "flatten(in.xs)",
+    "in": {
+      "type": "{xs:[...[...int]]}",
+      "json": {
+        "xs": [
+          [
+            1,
+            2
+          ],
+          [],
+          [
+            3
+          ]
+        ]
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      2,
+      3
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "flatten_empty_outer",
+    "expr": "flatten(in.xs)",
+    "in": {
+      "type": "{xs:[...[...int]]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "unique_first_of_each_group",
+    "expr": "unique(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          2,
+          1,
+          2,
+          3,
+          1
+        ]
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      2,
+      1,
+      3
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "unique_empty",
+    "expr": "unique(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "sort_increasing",
+    "expr": "sort(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          3,
+          1,
+          2,
+          1
+        ]
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      1,
+      2,
+      3
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "sort_empty",
+    "expr": "sort(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "zip_equal_lengths_first",
+    "expr": "zip(in.xs,in.ys)[0][0]",
+    "in": {
+      "type": "{xs:[...int],ys:[...string]}",
+      "json": {
+        "xs": [
+          1,
+          2
+        ],
+        "ys": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Lists"
+  },
+  {
+    "name": "zip_equal_lengths_second",
+    "expr": "zip(in.xs,in.ys)[1][1]",
+    "in": {
+      "type": "{xs:[...int],ys:[...string]}",
+      "json": {
+        "xs": [
+          1,
+          2
+        ],
+        "ys": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    "type": "string",
+    "json": "b",
+    "spec": "Lists"
+  },
+  {
+    "name": "zip_stops_at_shorter",
+    "expr": "len(zip(in.xs,in.ys))",
+    "in": {
+      "type": "{xs:[...int],ys:[...string]}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ],
+        "ys": [
+          "a"
+        ]
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Lists"
+  },
+  {
+    "name": "zip_empty",
+    "expr": "len(zip(in.xs,in.ys))",
+    "in": {
+      "type": "{xs:[...int],ys:[...string]}",
+      "json": {
+        "xs": [],
+        "ys": [
+          "a"
+        ]
+      }
+    },
+    "type": "int",
+    "json": 0,
+    "spec": "Lists"
+  },
+  {
+    "name": "enumerate",
+    "expr": "enumerate(in.xs)",
+    "in": {
+      "type": "{xs:[...string]}",
+      "json": {
+        "xs": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    "type": "[...{index:int,item:string}]",
+    "json": [
+      {
+        "index": 0,
+        "item": "a"
+      },
+      {
+        "index": 1,
+        "item": "b"
+      }
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "enumerate_empty",
+    "expr": "enumerate(in.xs)",
+    "in": {
+      "type": "{xs:[...string]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "[...{index:int,item:string}]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "range_positive",
+    "expr": "range(in.lo,in.hi,in.step)",
+    "in": {
+      "type": "{lo:int,hi:int,step:int}",
+      "json": {
+        "lo": 1,
+        "hi": 7,
+        "step": 2
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      1,
+      3,
+      5
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "range_negative",
+    "expr": "range(in.lo,in.hi,in.step)",
+    "in": {
+      "type": "{lo:int,hi:int,step:int}",
+      "json": {
+        "lo": 5,
+        "hi": 0,
+        "step": -2
+      }
+    },
+    "type": "[...int]",
+    "json": [
+      5,
+      3,
+      1
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "range_points_away_positive",
+    "expr": "range(in.lo,in.hi,in.step)",
+    "in": {
+      "type": "{lo:int,hi:int,step:int}",
+      "json": {
+        "lo": 5,
+        "hi": 1,
+        "step": 1
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "range_points_away_negative",
+    "expr": "range(in.lo,in.hi,in.step)",
+    "in": {
+      "type": "{lo:int,hi:int,step:int}",
+      "json": {
+        "lo": 1,
+        "hi": 5,
+        "step": -1
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "range_empty_at_endpoint",
+    "expr": "range(in.lo,in.hi,in.step)",
+    "in": {
+      "type": "{lo:int,hi:int,step:int}",
+      "json": {
+        "lo": 1,
+        "hi": 1,
+        "step": 1
+      }
+    },
+    "type": "[...int]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "partition_exact",
+    "expr": "partition(in.xs,in.k)",
+    "in": {
+      "type": "{xs:[...int],k:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "k": 2
+      }
+    },
+    "type": "[...[...int]]",
+    "json": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ]
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "partition_short_last",
+    "expr": "partition(in.xs,in.k)",
+    "in": {
+      "type": "{xs:[...int],k:int}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "k": 2
+      }
+    },
+    "type": "[...[...int]]",
+    "json": [
+      [
+        1,
+        2
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        5
+      ]
+    ],
+    "spec": "Lists"
+  },
+  {
+    "name": "partition_empty",
+    "expr": "partition(in.xs,in.k)",
+    "in": {
+      "type": "{xs:[...int],k:int}",
+      "json": {
+        "xs": [],
+        "k": 2
+      }
+    },
+    "type": "[...[...int]]",
+    "json": [],
+    "spec": "Lists"
+  },
+  {
+    "name": "partition_zero",
+    "expr": "partition(in.xs,in.k)",
+    "in": {
+      "type": "{xs:[...int],k:int}",
+      "json": {
+        "xs": [
+          1
+        ],
+        "k": 0
+      }
+    },
+    "type": "[...[...int]]",
+    "refuse": "E_RANGE",
+    "spec": "Lists"
+  },
+  {
+    "name": "sum_ints",
+    "expr": "sum(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    "type": "int",
+    "json": 6,
+    "spec": "Lists"
+  },
+  {
+    "name": "sum_empty_ints",
+    "expr": "sum(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "int",
+    "json": 0,
+    "spec": "Lists"
+  },
+  {
+    "name": "sum_partial_overflow",
+    "expr": "sum(in.xs)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          9223372036854775807,
+          1,
+          -1
+        ]
+      }
+    },
+    "type": "int",
+    "refuse": "E_OVERFLOW",
+    "spec": "Lists"
+  },
+  {
+    "name": "sum_floats_left_to_right",
+    "expr": "sum(in.xs)",
+    "in": {
+      "type": "{xs:[...float]}",
+      "json": {
+        "xs": [
+          1e+16,
+          1.0,
+          -1e+16
+        ]
+      }
+    },
+    "type": "float",
+    "json": 0.0,
+    "spec": "Lists"
+  },
+  {
+    "name": "average",
+    "expr": "or_default(average(in.xs),-1.0)",
+    "in": {
+      "type": "{xs:[...float]}",
+      "json": {
+        "xs": [
+          1.0,
+          2.0,
+          4.0
+        ]
+      }
+    },
+    "type": "float",
+    "json": 2.3333333333333335,
+    "spec": "Lists"
+  },
+  {
+    "name": "average_empty",
+    "expr": "is_some(average(in.xs))",
+    "in": {
+      "type": "{xs:[...float]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "min_of",
+    "expr": "or_default(min_of(in.xs),-1)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          3,
+          1,
+          2
+        ]
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Lists"
+  },
+  {
+    "name": "min_of_empty",
+    "expr": "is_some(min_of(in.xs))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "max_of",
+    "expr": "or_default(max_of(in.xs),-1)",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": [
+          3,
+          1,
+          2
+        ]
+      }
+    },
+    "type": "int",
+    "json": 3,
+    "spec": "Lists"
+  },
+  {
+    "name": "max_of_empty",
+    "expr": "is_some(max_of(in.xs))",
+    "in": {
+      "type": "{xs:[...int]}",
+      "json": {
+        "xs": []
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Lists"
+  },
+  {
+    "name": "range_zero_step",
+    "expr": "range(in.lo,in.hi,in.step)",
+    "in": {
+      "type": "{lo:int,hi:int,step:int}",
+      "json": {
+        "lo": 1,
+        "hi": 5,
+        "step": 0
+      }
+    },
+    "type": "[...int]",
+    "refuse": "E_DIV_ZERO",
+    "spec": "Lists"
+  }
+]

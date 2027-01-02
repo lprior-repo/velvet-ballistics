@@ -1,0 +1,10 @@
+wf v=1 edition=1.6 name=exact_guard runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{numerator_cents:int&>=-100&<=100}
+#output:{quotient_cents:int&>=-50&<=50}
+graph main input=#input result=#output start=finish
+  requires cond=(in.numerator_cents>=-100)
+  ensures cond=(out.quotient_cents>=-50)
+node finish kind=succeed uses=[in.numerator_cents] sets=[]
+  never cond=(in.numerator_cents<-100)
+  succeed out={quotient_cents=in.numerator_cents%2==0?div_exact(in.numerator_cents,2):0}

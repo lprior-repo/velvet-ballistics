@@ -1,0 +1,16 @@
+[
+  {
+    "file": "base.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Assertions",
+    "why": "Unrestricted unit input and result need no graph assertions, and the only state has empty uses."
+  },
+  {
+    "file": "data-base.vl",
+    "contract": "data-base.json",
+    "expect": "admit",
+    "spec": "Declared reads and writes",
+    "why": "The input read, slot write, slot read, annotations, units and assertions all match their declarations."
+  }
+]

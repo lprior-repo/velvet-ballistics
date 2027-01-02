@@ -1,0 +1,27 @@
+wf v=1 edition=1.6 name=base_parallel runtime=workflow to=60s max_bytes=1024 root=main
+trigger kind=manual
+#flag:true
+#input:unit
+#output:bool
+graph main input=#input result=#output start=split
+node split kind=parallel uses=[] sets=[]
+  branch id=left graph=child_left arg=true
+  branch id=right graph=child_right arg=true
+  join first fail=settle
+  retry none
+  ok set=[] succeed=res
+  err on=[*] class=child next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause
+graph child_left input=#flag result=#flag start=finish_left
+  requires cond=(in)
+  ensures cond=(out)
+node finish_left kind=succeed uses=[in] sets=[]
+  never cond=(!in)
+  succeed out=true
+graph child_right input=#flag result=#flag start=finish_right
+  requires cond=(in)
+  ensures cond=(out)
+node finish_right kind=succeed uses=[in] sets=[]
+  never cond=(!in)
+  succeed out=true

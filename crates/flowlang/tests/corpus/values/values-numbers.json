@@ -1,0 +1,1118 @@
+[
+  {
+    "name": "abs_int_positive",
+    "expr": "abs(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "int",
+    "json": 7,
+    "spec": "Numbers"
+  },
+  {
+    "name": "abs_int_negative",
+    "expr": "abs(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": -7
+      }
+    },
+    "type": "int",
+    "json": 7,
+    "spec": "Numbers"
+  },
+  {
+    "name": "abs_int_minimum",
+    "expr": "abs(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": -9223372036854775808
+      }
+    },
+    "type": "int",
+    "refuse": "E_OVERFLOW",
+    "spec": "Numbers"
+  },
+  {
+    "name": "abs_float",
+    "expr": "abs(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": -1.25
+      }
+    },
+    "type": "float",
+    "json": 1.25,
+    "spec": "Numbers"
+  },
+  {
+    "name": "min_int_first",
+    "expr": "min(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 2,
+        "b": 3
+      }
+    },
+    "type": "int",
+    "json": 2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "min_int_second",
+    "expr": "min(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 3,
+        "b": 2
+      }
+    },
+    "type": "int",
+    "json": 2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "max_int",
+    "expr": "max(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 2,
+        "b": 3
+      }
+    },
+    "type": "int",
+    "json": 3,
+    "spec": "Numbers"
+  },
+  {
+    "name": "min_float",
+    "expr": "min(in.a,in.b)",
+    "in": {
+      "type": "{a:float,b:float}",
+      "json": {
+        "a": 2.5,
+        "b": -1.5
+      }
+    },
+    "type": "float",
+    "json": -1.5,
+    "spec": "Numbers"
+  },
+  {
+    "name": "max_float",
+    "expr": "max(in.a,in.b)",
+    "in": {
+      "type": "{a:float,b:float}",
+      "json": {
+        "a": 2.5,
+        "b": -1.5
+      }
+    },
+    "type": "float",
+    "json": 2.5,
+    "spec": "Numbers"
+  },
+  {
+    "name": "clamp_below",
+    "expr": "clamp(in.x,in.lo,in.hi)",
+    "in": {
+      "type": "{x:int,lo:int,hi:int}",
+      "json": {
+        "x": -1,
+        "lo": 0,
+        "hi": 10
+      }
+    },
+    "type": "int",
+    "json": 0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "clamp_inside",
+    "expr": "clamp(in.x,in.lo,in.hi)",
+    "in": {
+      "type": "{x:int,lo:int,hi:int}",
+      "json": {
+        "x": 5,
+        "lo": 0,
+        "hi": 10
+      }
+    },
+    "type": "int",
+    "json": 5,
+    "spec": "Numbers"
+  },
+  {
+    "name": "clamp_above",
+    "expr": "clamp(in.x,in.lo,in.hi)",
+    "in": {
+      "type": "{x:int,lo:int,hi:int}",
+      "json": {
+        "x": 11,
+        "lo": 0,
+        "hi": 10
+      }
+    },
+    "type": "int",
+    "json": 10,
+    "spec": "Numbers"
+  },
+  {
+    "name": "clamp_equal_bounds",
+    "expr": "clamp(in.x,in.lo,in.hi)",
+    "in": {
+      "type": "{x:int,lo:int,hi:int}",
+      "json": {
+        "x": 5,
+        "lo": 5,
+        "hi": 5
+      }
+    },
+    "type": "int",
+    "json": 5,
+    "spec": "Numbers"
+  },
+  {
+    "name": "clamp_reversed_bounds",
+    "expr": "clamp(in.x,in.lo,in.hi)",
+    "in": {
+      "type": "{x:int,lo:int,hi:int}",
+      "json": {
+        "x": 5,
+        "lo": 10,
+        "hi": 0
+      }
+    },
+    "type": "int",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "div_exact_positive",
+    "expr": "div_exact(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 7,
+        "b": 7
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Numbers"
+  },
+  {
+    "name": "div_exact_negative",
+    "expr": "div_exact(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": -8,
+        "b": 2
+      }
+    },
+    "type": "int",
+    "json": -4,
+    "spec": "Numbers"
+  },
+  {
+    "name": "div_exact_zero_divisor",
+    "expr": "div_exact(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 8,
+        "b": 0
+      }
+    },
+    "type": "int",
+    "refuse": "E_DIV_ZERO",
+    "spec": "Numbers"
+  },
+  {
+    "name": "div_exact_overflow",
+    "expr": "div_exact(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": -9223372036854775808,
+        "b": -1
+      }
+    },
+    "type": "int",
+    "refuse": "E_OVERFLOW",
+    "spec": "Numbers"
+  },
+  {
+    "name": "div_floor_negative",
+    "expr": "div_floor(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": -7,
+        "b": 3
+      }
+    },
+    "type": "int",
+    "json": -3,
+    "spec": "Numbers"
+  },
+  {
+    "name": "div_ceil_negative",
+    "expr": "div_ceil(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": -7,
+        "b": 3
+      }
+    },
+    "type": "int",
+    "json": -2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "pow_zero_exponent",
+    "expr": "pow(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 99,
+        "b": 0
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Numbers"
+  },
+  {
+    "name": "pow_positive",
+    "expr": "pow(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 2,
+        "b": 10
+      }
+    },
+    "type": "int",
+    "json": 1024,
+    "spec": "Numbers"
+  },
+  {
+    "name": "pow_negative_base",
+    "expr": "pow(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": -2,
+        "b": 3
+      }
+    },
+    "type": "int",
+    "json": -8,
+    "spec": "Numbers"
+  },
+  {
+    "name": "pow_max_exponent_that_fits",
+    "expr": "pow(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 1,
+        "b": 63
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Numbers"
+  },
+  {
+    "name": "pow_negative_exponent",
+    "expr": "pow(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 2,
+        "b": -1
+      }
+    },
+    "type": "int",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "pow_exponent_64",
+    "expr": "pow(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 1,
+        "b": 64
+      }
+    },
+    "type": "int",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "pow_overflow",
+    "expr": "pow(in.a,in.b)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 2,
+        "b": 63
+      }
+    },
+    "type": "int",
+    "refuse": "E_OVERFLOW",
+    "spec": "Numbers"
+  },
+  {
+    "name": "sqrt_two",
+    "expr": "sqrt(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 2.0
+      }
+    },
+    "type": "float",
+    "json": 1.4142135623730951,
+    "spec": "Numbers"
+  },
+  {
+    "name": "sqrt_quarter",
+    "expr": "sqrt(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 0.25
+      }
+    },
+    "type": "float",
+    "json": 0.5,
+    "spec": "Numbers"
+  },
+  {
+    "name": "sqrt_zero",
+    "expr": "sqrt(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 0.0
+      }
+    },
+    "type": "float",
+    "json": 0.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "sqrt_negative",
+    "expr": "sqrt(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": -1.0
+      }
+    },
+    "type": "float",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "to_float_exact",
+    "expr": "to_float(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 42
+      }
+    },
+    "type": "float",
+    "json": 42.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "to_float_tie_down",
+    "expr": "to_float(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 9007199254740993
+      }
+    },
+    "type": "float",
+    "json": 9007199254740992.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "to_float_tie_up",
+    "expr": "to_float(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 9007199254740995
+      }
+    },
+    "type": "float",
+    "json": 9007199254740996.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "floor_positive",
+    "expr": "floor(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 1.9
+      }
+    },
+    "type": "int",
+    "json": 1,
+    "spec": "Numbers"
+  },
+  {
+    "name": "floor_negative",
+    "expr": "floor(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": -1.1
+      }
+    },
+    "type": "int",
+    "json": -2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "ceil_positive",
+    "expr": "ceil(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 1.1
+      }
+    },
+    "type": "int",
+    "json": 2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "ceil_negative",
+    "expr": "ceil(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": -1.9
+      }
+    },
+    "type": "int",
+    "json": -1,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_tie_to_even_zero",
+    "expr": "round(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 0.5
+      }
+    },
+    "type": "int",
+    "json": 0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_tie_to_even_up",
+    "expr": "round(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 1.5
+      }
+    },
+    "type": "int",
+    "json": 2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_tie_to_even_down",
+    "expr": "round(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 2.5
+      }
+    },
+    "type": "int",
+    "json": 2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_negative_tie",
+    "expr": "round(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": -1.5
+      }
+    },
+    "type": "int",
+    "json": -2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_tie_even_down",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 2.5,
+        "d": 0
+      }
+    },
+    "type": "float",
+    "json": 2.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_tie_even_up",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 3.5,
+        "d": 0
+      }
+    },
+    "type": "float",
+    "json": 4.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_exact_float_tie",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.25,
+        "d": 1
+      }
+    },
+    "type": "float",
+    "json": 1.2,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_above_decimal_tie",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.35,
+        "d": 1
+      }
+    },
+    "type": "float",
+    "json": 1.4,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_below_decimal_tie",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.005,
+        "d": 2
+      }
+    },
+    "type": "float",
+    "json": 1.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_negative_places",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1350.0,
+        "d": -2
+      }
+    },
+    "type": "float",
+    "json": 1400.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_min_places",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": -15
+      }
+    },
+    "type": "float",
+    "json": 0.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_max_places",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": 15
+      }
+    },
+    "type": "float",
+    "json": 1.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_below_min_places",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": -16
+      }
+    },
+    "type": "float",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "round_to_above_max_places",
+    "expr": "round_to(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": 16
+      }
+    },
+    "type": "float",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "decimal_zero",
+    "expr": "decimal(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 0
+      }
+    },
+    "type": "string",
+    "json": "0",
+    "spec": "Numbers"
+  },
+  {
+    "name": "decimal_negative",
+    "expr": "decimal(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": -42
+      }
+    },
+    "type": "string",
+    "json": "-42",
+    "spec": "Numbers"
+  },
+  {
+    "name": "decimal_minimum",
+    "expr": "decimal(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": -9223372036854775808
+      }
+    },
+    "type": "string",
+    "json": "-9223372036854775808",
+    "spec": "Numbers"
+  },
+  {
+    "name": "radix_hex",
+    "expr": "radix(in.x,in.b)",
+    "in": {
+      "type": "{x:int,b:int}",
+      "json": {
+        "x": 255,
+        "b": 16
+      }
+    },
+    "type": "string",
+    "json": "ff",
+    "spec": "Numbers"
+  },
+  {
+    "name": "radix_negative",
+    "expr": "radix(in.x,in.b)",
+    "in": {
+      "type": "{x:int,b:int}",
+      "json": {
+        "x": -255,
+        "b": 16
+      }
+    },
+    "type": "string",
+    "json": "-ff",
+    "spec": "Numbers"
+  },
+  {
+    "name": "radix_base_2",
+    "expr": "radix(in.x,in.b)",
+    "in": {
+      "type": "{x:int,b:int}",
+      "json": {
+        "x": 5,
+        "b": 2
+      }
+    },
+    "type": "string",
+    "json": "101",
+    "spec": "Numbers"
+  },
+  {
+    "name": "radix_base_36",
+    "expr": "radix(in.x,in.b)",
+    "in": {
+      "type": "{x:int,b:int}",
+      "json": {
+        "x": 35,
+        "b": 36
+      }
+    },
+    "type": "string",
+    "json": "z",
+    "spec": "Numbers"
+  },
+  {
+    "name": "radix_minimum_int_base_2",
+    "expr": "radix(in.x,in.b)",
+    "in": {
+      "type": "{x:int,b:int}",
+      "json": {
+        "x": -9223372036854775808,
+        "b": 2
+      }
+    },
+    "type": "string",
+    "json": "-1000000000000000000000000000000000000000000000000000000000000000",
+    "spec": "Numbers"
+  },
+  {
+    "name": "radix_base_too_small",
+    "expr": "radix(in.x,in.b)",
+    "in": {
+      "type": "{x:int,b:int}",
+      "json": {
+        "x": 5,
+        "b": 1
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "radix_base_too_large",
+    "expr": "radix(in.x,in.b)",
+    "in": {
+      "type": "{x:int,b:int}",
+      "json": {
+        "x": 5,
+        "b": 37
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "fixed_zero_places",
+    "expr": "fixed(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": 0
+      }
+    },
+    "type": "string",
+    "json": "1",
+    "spec": "Numbers"
+  },
+  {
+    "name": "fixed_exact_places",
+    "expr": "fixed(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.25,
+        "d": 2
+      }
+    },
+    "type": "string",
+    "json": "1.25",
+    "spec": "Numbers"
+  },
+  {
+    "name": "fixed_max_places",
+    "expr": "fixed(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": 15
+      }
+    },
+    "type": "string",
+    "json": "1.000000000000000",
+    "spec": "Numbers"
+  },
+  {
+    "name": "fixed_negative_places",
+    "expr": "fixed(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": -1
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "fixed_too_many_places",
+    "expr": "fixed(in.x,in.d)",
+    "in": {
+      "type": "{x:float,d:int}",
+      "json": {
+        "x": 1.0,
+        "d": 16
+      }
+    },
+    "type": "string",
+    "refuse": "E_RANGE",
+    "spec": "Numbers"
+  },
+  {
+    "name": "float_text_fraction",
+    "expr": "float_text(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 0.5
+      }
+    },
+    "type": "string",
+    "json": "0.5",
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_int_valid",
+    "expr": "or_default(parse_int(in.s),-1)",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "-42"
+      }
+    },
+    "type": "int",
+    "json": -42,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_int_zero",
+    "expr": "or_default(parse_int(in.s),-1)",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "0"
+      }
+    },
+    "type": "int",
+    "json": 0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_int_leading_zero",
+    "expr": "is_some(parse_int(in.s))",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "01"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_int_plus",
+    "expr": "is_some(parse_int(in.s))",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "+1"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_int_maximum",
+    "expr": "or_default(parse_int(in.s),-1)",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "9223372036854775807"
+      }
+    },
+    "type": "int",
+    "json": 9223372036854775807,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_int_overflow",
+    "expr": "is_some(parse_int(in.s))",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "9223372036854775808"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_int_minimum",
+    "expr": "or_default(parse_int(in.s),0)",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "-9223372036854775808"
+      }
+    },
+    "type": "int",
+    "json": -9223372036854775808,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_float_valid",
+    "expr": "or_default(parse_float(in.s),-1.0)",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "1.5"
+      }
+    },
+    "type": "float",
+    "json": 1.5,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_float_exponent",
+    "expr": "or_default(parse_float(in.s),-1.0)",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "1e2"
+      }
+    },
+    "type": "float",
+    "json": 100.0,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_float_leading_zero",
+    "expr": "is_some(parse_float(in.s))",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "01"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_float_not_finite",
+    "expr": "is_some(parse_float(in.s))",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "1e9999"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Numbers"
+  },
+  {
+    "name": "parse_float_nan",
+    "expr": "is_some(parse_float(in.s))",
+    "in": {
+      "type": "{s:string}",
+      "json": {
+        "s": "NaN"
+      }
+    },
+    "type": "bool",
+    "json": false,
+    "spec": "Numbers"
+  },
+  {
+    "name": "bare_int",
+    "expr": "bare(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": -42
+      }
+    },
+    "type": "int",
+    "json": -42,
+    "spec": "Numbers"
+  },
+  {
+    "name": "bare_float",
+    "expr": "bare(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 1.25
+      }
+    },
+    "type": "float",
+    "json": 1.25,
+    "spec": "Numbers"
+  }
+]

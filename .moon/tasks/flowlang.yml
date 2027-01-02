@@ -1,0 +1,52 @@
+# Flowlang 1.6: Titania, lints, tests, models and proofs.
+# Each proof lane adds its own script here when its work is merged.
+
+tasks:
+  flowlang-titania:
+    command: 'bash scripts/check-flowlang-titania.sh'
+    toolchains:
+      - system
+    inputs:
+      - 'scripts/check-flowlang-titania.sh'
+      - 'crates/flowlang/src/**/*.rs'
+      - 'crates/flow_kernel/src/**/*.rs'
+    options:
+      cache: false
+      runInCI: true
+
+  flowlang-lint:
+    script: |
+      set -euo pipefail
+      cargo fmt -p flowlang -p flow-kernel --check
+      cargo clippy --quiet -p flowlang -p flow-kernel --all-targets -- -D warnings
+    toolchains:
+      - system
+    inputs:
+      - 'crates/flowlang/**/*'
+      - 'crates/flow_kernel/**/*'
+    options:
+      cache: false
+      runInCI: true
+
+  flowlang-test:
+    script: |
+      set -euo pipefail
+      cargo test --quiet -p flowlang -p flow-kernel --no-fail-fast
+    toolchains:
+      - system
+    inputs:
+      - 'crates/flowlang/**/*'
+      - 'crates/flow_kernel/**/*'
+      - 'docs/flowlang/examples/*'
+    options:
+      cache: false
+      runInCI: true
+
+  flowlang:
+    deps:
+      - 'flowlang-titania'
+      - 'flowlang-lint'
+      - 'flowlang-test'
+    options:
+      cache: false
+      runInCI: false

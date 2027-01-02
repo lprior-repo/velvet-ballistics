@@ -1,0 +1,10 @@
+wf v=1 edition=1.6 name=div_removed runtime=dag to=60s max_bytes=1024 root=main
+trigger kind=manual
+#input:{divisor_cents:int&>=-10&<=10,numerator_cents:int&>=-100&<=100}
+#output:{quotient_cents:int&>=-100&<=100}
+graph main input=#input result=#output start=finish
+  requires cond=(in.numerator_cents>=-100)
+  ensures cond=(out.quotient_cents>=-100)
+node finish kind=succeed uses=[in.divisor_cents,in.numerator_cents] sets=[]
+  never cond=(in.numerator_cents<-100)
+  succeed out={quotient_cents=div_floor(in.numerator_cents,in.divisor_cents)}

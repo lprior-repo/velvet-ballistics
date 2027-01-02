@@ -8,6 +8,8 @@ members = [
     "crates/vb_expr",
     "crates/vb_compile",
     "crates/velvet_compiler",
+    "crates/flow_kernel",
+    "crates/flowlang",
     "crates/vb_storage",
     "crates/vb_runtime",
     "crates/vb_ipc",

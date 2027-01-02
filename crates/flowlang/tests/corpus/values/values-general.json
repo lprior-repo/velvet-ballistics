@@ -1,0 +1,309 @@
+[
+  {
+    "name": "kind_int",
+    "expr": "kind(in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 1
+      }
+    },
+    "type": "string",
+    "json": "int",
+    "spec": "General"
+  },
+  {
+    "name": "kind_float",
+    "expr": "kind(in.x)",
+    "in": {
+      "type": "{x:float}",
+      "json": {
+        "x": 1.5
+      }
+    },
+    "type": "string",
+    "json": "float",
+    "spec": "General"
+  },
+  {
+    "name": "kind_string",
+    "expr": "kind(in.x)",
+    "in": {
+      "type": "{x:string}",
+      "json": {
+        "x": "a"
+      }
+    },
+    "type": "string",
+    "json": "string",
+    "spec": "General"
+  },
+  {
+    "name": "kind_bool",
+    "expr": "kind(in.x)",
+    "in": {
+      "type": "{x:bool}",
+      "json": {
+        "x": true
+      }
+    },
+    "type": "string",
+    "json": "bool",
+    "spec": "General"
+  },
+  {
+    "name": "kind_list",
+    "expr": "kind(in.x)",
+    "in": {
+      "type": "{x:[...int]}",
+      "json": {
+        "x": [
+          1
+        ]
+      }
+    },
+    "type": "string",
+    "json": "list",
+    "spec": "General"
+  },
+  {
+    "name": "kind_record",
+    "expr": "kind(in.x)",
+    "in": {
+      "type": "{x:{a:int}}",
+      "json": {
+        "x": {
+          "a": 1
+        }
+      }
+    },
+    "type": "string",
+    "json": "record",
+    "spec": "General"
+  },
+  {
+    "name": "kind_dict",
+    "expr": "kind(in.x)",
+    "in": {
+      "type": "{x:{[string]:int}}",
+      "json": {
+        "x": {
+          "a": 1
+        }
+      }
+    },
+    "type": "string",
+    "json": "dict",
+    "spec": "General"
+  },
+  {
+    "name": "kind_tuple",
+    "expr": "kind(tuple(in.x,\"a\"))",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 1
+      }
+    },
+    "type": "string",
+    "json": "tuple",
+    "spec": "General"
+  },
+  {
+    "name": "kind_option",
+    "expr": "kind(some(in.x))",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 1
+      }
+    },
+    "type": "string",
+    "json": "option",
+    "spec": "General"
+  },
+  {
+    "name": "format_numbers",
+    "expr": "format(\"{} + {} = {}\",in.a,in.b,3)",
+    "in": {
+      "type": "{a:int,b:int}",
+      "json": {
+        "a": 1,
+        "b": 2
+      }
+    },
+    "type": "string",
+    "json": "1 + 2 = 3",
+    "spec": "General"
+  },
+  {
+    "name": "format_bool",
+    "expr": "format(\"{}\",in.x)",
+    "in": {
+      "type": "{x:bool}",
+      "json": {
+        "x": true
+      }
+    },
+    "type": "string",
+    "json": "true",
+    "spec": "General"
+  },
+  {
+    "name": "format_escaped_braces",
+    "expr": "format(\"{{{}}}\",in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "string",
+    "json": "{7}",
+    "spec": "General"
+  },
+  {
+    "name": "format_missing_operand",
+    "expr": "format(\"{} {}\",in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "string",
+    "refuse": "E_TYPE",
+    "spec": "General"
+  },
+  {
+    "name": "format_extra_operand",
+    "expr": "format(\"{}\",in.x,in.y)",
+    "in": {
+      "type": "{x:int,y:int}",
+      "json": {
+        "x": 7,
+        "y": 8
+      }
+    },
+    "type": "string",
+    "refuse": "E_TYPE",
+    "spec": "General"
+  },
+  {
+    "name": "some_present",
+    "expr": "is_some(some(in.x))",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "General"
+  },
+  {
+    "name": "some_payload",
+    "expr": "or_default(some(in.x),0)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "int",
+    "json": 7,
+    "spec": "General"
+  },
+  {
+    "name": "none_context_payload_type",
+    "expr": "or_default(none(),in.x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "int",
+    "json": 7,
+    "spec": "General"
+  },
+  {
+    "name": "is_some_present",
+    "expr": "is_some(some(in.x))",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "bool",
+    "json": true,
+    "spec": "General"
+  },
+  {
+    "name": "ok_payload",
+    "expr": "case(ok(in.x),error(y):y,ok(x):x)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "int",
+    "json": 7,
+    "spec": "General"
+  },
+  {
+    "name": "error_payload",
+    "expr": "case(error(in.x),error(y):y,ok(x):0)",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "int",
+    "json": 7,
+    "spec": "General"
+  },
+  {
+    "name": "tuple_one",
+    "expr": "tuple(in.x)[0]",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "int",
+    "json": 7,
+    "spec": "General"
+  },
+  {
+    "name": "tuple_multiple",
+    "expr": "tuple(in.x,\"a\",true)[1]",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "string",
+    "json": "a",
+    "spec": "General"
+  },
+  {
+    "name": "tuple_empty_rejected",
+    "expr": "tuple()",
+    "in": {
+      "type": "{x:int}",
+      "json": {
+        "x": 7
+      }
+    },
+    "type": "[int]",
+    "refuse": "E_TYPE",
+    "spec": "General"
+  }
+]

@@ -1,0 +1,8 @@
+wf v=1 edition=1.6 name=literal runtime=dag to=2s max_bytes=4096 root=main
+trigger kind=manual
+#input:unit
+#output:float&>=-100.0&<=100.0
+graph main input=#input result=#output start=finish
+  ensures cond=(out>=-100.0)
+node finish kind=succeed uses=[] sets=[]
+  succeed out=.0

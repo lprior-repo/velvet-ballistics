@@ -1,0 +1,14 @@
+wf v=1 edition=1.6 name=task runtime=workflow to=10s max_bytes=4096 root=main
+trigger kind=manual
+#input:int&>=0&<=100
+#args:{value:#input}
+#result:int&>=0&<=100
+graph main input=#input result=#result start=work
+node work kind=task uses=[in] sets=[]
+  invoke mode=req act=double caps=[run] to=2s hb=none idem=none token=none args={value=in}
+  retry on=[Socket] max=1 int=1s bo=1 cap=1s jit=none
+  ratelimit none
+  ok set=[] succeed=res
+  err on=[*] class=task next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause

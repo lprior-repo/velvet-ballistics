@@ -1,0 +1,27 @@
+[package]
+name = "flowlang"
+version = "1.6.0"
+description = "Flowlang 1.6 compiler, checker and simulator"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "flow"
+path = "src/main.rs"
+
+[dependencies]
+flow-kernel = { path = "../flow_kernel" }
+md-5 = "0.10"
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha1 = "0.10"
+sha2 = "0.10"
+
+[dev-dependencies]
+proptest = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

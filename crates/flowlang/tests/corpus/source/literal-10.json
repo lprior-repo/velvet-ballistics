@@ -1,0 +1,89 @@
+{
+  "identity": {
+    "tenant": "corpus",
+    "deployment": "source",
+    "checker_identities": [
+      "corpus-checker"
+    ]
+  },
+  "runtime": "dag",
+  "conditions": {
+    "permit_narrowing": true,
+    "kept_assertions": []
+  },
+  "names": {
+    "units": [],
+    "assertion_density": 0
+  },
+  "types": {
+    "declarations": [
+      {
+        "name": "input",
+        "visibility": "public",
+        "type": "unit"
+      },
+      {
+        "name": "output",
+        "visibility": "public",
+        "type": "string&len<=100"
+      }
+    ],
+    "root": {
+      "input": {
+        "name": "input",
+        "graph": "main"
+      },
+      "result": {
+        "name": "output",
+        "graph": "main"
+      }
+    }
+  },
+  "trigger": {
+    "kind": "manual"
+  },
+  "grants": [],
+  "flows": [],
+  "people": {
+    "roles": [],
+    "events": []
+  },
+  "permissions": {
+    "observe": [],
+    "exhausted_return": [],
+    "repeat": []
+  },
+  "error_codes": [],
+  "limits": {
+    "source_bytes": 1048576,
+    "checker_fuel": 1000000,
+    "solver_resource": 1000000,
+    "work_units": 1000000,
+    "max_bytes": 4096,
+    "memory": 1073741824,
+    "concurrent_lanes": 10000,
+    "operations_in_progress": 10000,
+    "history_records": 1000000,
+    "history_bytes": 1073741824,
+    "kept_events": 1000,
+    "retention_sensitive_data": 1000,
+    "physical_sends": 1000,
+    "adapter_operations": 1000,
+    "child_runs": 1000,
+    "bytes_of_output": 1048576,
+    "run_deadline": 2000,
+    "loop_rounds": 100,
+    "restarts": 100,
+    "cleanup_work": 1000,
+    "cleanup_time": 1000,
+    "accepted_events": 1000,
+    "longest_service_requested_delay": 1000
+  },
+  "redrive": {
+    "who": [
+      "corpus-admin"
+    ],
+    "within_seconds": 60,
+    "times": 0
+  }
+}

@@ -1,0 +1,11 @@
+wf v=1 edition=1.6 name=units runtime=dag to=2s max_bytes=4096 root=main
+trigger kind=manual
+#input:unit
+#output:unit
+const initial_cents=0
+const initial_seconds=0
+graph main input=#input result=#output start=prepare
+node prepare kind=pass uses=[] sets=[total_cents:(int&>=0&<=100),total_seconds:(int&>=0&<=100)]
+  pass set=[total_cents=initial_cents,total_seconds=initial_seconds] next=finish
+node finish kind=succeed uses=[total_cents,total_seconds] sets=[]
+  succeed out=unit

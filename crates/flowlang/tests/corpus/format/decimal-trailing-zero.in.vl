@@ -1,0 +1,12 @@
+wf v=1 edition=1.6 name=format runtime=dag to=60s max_bytes=65536 root=main
+trigger kind=manual
+#input:{alpha:string&len<=8,zeta:int&>=0&<=10}
+#output:{answer:string&len<=16,ratio:float&>=0.00&<=1.00,total_count:int&>=0&<=10}
+graph main input=#input result=#output start=begin
+  requires cond=(bytes_len(in.alpha)>=1)
+  ensures cond=(bytes_len(out.answer)>=1)
+node begin kind=pass uses=[in.alpha,in.zeta] sets=[answer,ratio,total_count]
+  never cond=(in.zeta<0)
+  pass set=[answer=in.alpha,ratio=0.50,total_count=in.zeta] next=finish
+node finish kind=succeed uses=[answer,ratio,total_count] sets=[]
+  succeed out={answer=v.answer,ratio=v.ratio,total_count=v.total_count}

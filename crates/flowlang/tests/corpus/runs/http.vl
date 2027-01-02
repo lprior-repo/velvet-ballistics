@@ -1,0 +1,13 @@
+wf v=1 edition=1.6 name=http runtime=dag to=10s max_bytes=4096 root=main
+trigger kind=manual
+#input:int&>=0&<=100
+#result:int&>=0&<=100
+graph main input=#input result=#result start=fetch
+node fetch kind=http uses=[in] sets=[]
+  http m=GET target=service path="/value" caps=[read] secret=none to=2s hb=none idem=none hdr={} qry={} body=null
+  retry on=[502..504,Socket] max=1 int=1s bo=1 cap=1s jit=none
+  ratelimit on=[429] wait=1s max_waits=1 jit=none
+  ok set=[] succeed=res
+  err on=[*] class=http next=stop
+node stop kind=fail uses=[] sets=[]
+  fail err=err.code cause=err.cause

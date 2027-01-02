@@ -1,0 +1,7 @@
+wf v=1 edition=1.6 name=unit_base runtime=dag to=2s max_bytes=4096 root=main
+trigger  kind=manual
+#input:unit
+#output:unit
+graph main input=#input result=#output start=finish
+node finish kind=succeed uses=[] sets=[]
+  succeed out=unit
