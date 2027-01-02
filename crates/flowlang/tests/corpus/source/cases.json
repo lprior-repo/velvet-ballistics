@@ -71,5 +71,101 @@
     "expect": "E_SIZE",
     "spec": "Source limits",
     "why": "The host source_bytes ceiling is 233; the source has the unit-base size and only its program name changes."
+  },
+  {
+    "file": "utf8-bom.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 1,
+    "spec": "Source code representation",
+    "why": "A UTF-8 BOM precedes the required first-line header; only the three BOM bytes change from unit-base.vl."
+  },
+  {
+    "file": "newline-missing.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Source code representation",
+    "why": "The final LF is removed from the otherwise accepted unit-base.vl."
+  },
+  {
+    "file": "newline-cr.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "LF on line 2 becomes CRLF; CR is a forbidden control character."
+  },
+  {
+    "file": "control-tab.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Source code representation",
+    "why": "The two-space clause indentation becomes a forbidden tab."
+  },
+  {
+    "file": "blank-line.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Source code representation",
+    "why": "One blank line is inserted after the trigger."
+  },
+  {
+    "file": "trailing-space.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "One trailing space is added to the trigger line."
+  },
+  {
+    "file": "indent-clause.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 7,
+    "spec": "Source code representation",
+    "why": "The clause has four leading spaces instead of exactly two."
+  },
+  {
+    "file": "indent-top.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 5,
+    "spec": "Source code representation",
+    "why": "The top-level graph line starts with one space."
+  },
+  {
+    "file": "field-double-space.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "Two spaces separate trigger fields instead of one."
+  },
+  {
+    "file": "comment-indented.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 3,
+    "spec": "Source code representation",
+    "why": "The added comment starts with two spaces, so it is not a whole-line comment."
+  },
+  {
+    "file": "comment-trailing.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 2,
+    "spec": "Source code representation",
+    "why": "A comment follows other text on the trigger line."
+  },
+  {
+    "file": "comment-block.vl",
+    "contract": "unit-base.json",
+    "expect": "E_SYNTAX",
+    "line": 3,
+    "spec": "Source code representation",
+    "why": "A block-comment line replaces the accepted trigger-to-type boundary."
   }
 ]
