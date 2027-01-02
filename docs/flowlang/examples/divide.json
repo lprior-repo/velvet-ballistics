@@ -1,0 +1,56 @@
+{
+  "identity": {
+    "tenant": "example",
+    "deployment": "divide-v1",
+    "checker_identities": ["flowlang-checker-1.6"]
+  },
+  "runtime": "dag",
+  "conditions": {
+    "requires": [{"text": "in.value>=0"}],
+    "ensures": [{"text": "out<=in.value"}],
+    "permit_narrowing": false,
+    "kept_assertions": [
+      {"graph": "main", "state": "calculate", "kind": "never", "text": "in.divisor==0"}
+    ]
+  },
+  "names": {"units": [], "assertion_density": 0},
+  "types": {
+    "declarations": [
+      {"name": "request", "visibility": "public", "type": "{value:int&>=0,divisor:int}"},
+      {"name": "quotient", "visibility": "public", "type": "int&>=0"}
+    ],
+    "root": {"input": "request", "result": "quotient"}
+  },
+  "trigger": {"kind": "manual"},
+  "grants": [],
+  "flows": [],
+  "people": {"roles": [], "events": []},
+  "permissions": {"observe": [], "exhausted_return": [], "repeat": []},
+  "error_codes": [],
+  "limits": {
+    "source_bytes": 1048576,
+    "checker_fuel": 1000000,
+    "solver_resource": 1000000,
+    "work_units": 100000,
+    "max_bytes": 4096,
+    "memory": 67108864,
+    "concurrent_lanes": 16,
+    "operations_in_progress": 64,
+    "history_records": 10000,
+    "history_bytes": 1048576,
+    "kept_events": 0,
+    "retention_sensitive_data": 0,
+    "physical_sends": 0,
+    "adapter_operations": 0,
+    "child_runs": 0,
+    "bytes_of_output": 4096,
+    "run_deadline": 2000,
+    "loop_rounds": 0,
+    "restarts": 0,
+    "cleanup_work": 1000,
+    "cleanup_time": 1000,
+    "accepted_events": 0,
+    "longest_service_requested_delay": 0
+  },
+  "redrive": {"who": ["operator"], "within_seconds": 0, "times": 0}
+}

@@ -150,7 +150,7 @@ Points that the spec leaves open, decided once for every lane. The evaluator, th
 1. **Items of a result.** In the cost of a macro or fold, "one unit per item of its result" counts the items of a `list` and the entries of a `dict`. Every other result adds 0, including `option`, records and tuples. An item is visited once its body has started, so `all`, `exists` and `exists_one` charge only up to the item where they stop.
 2. **No overhead.** A literal, a `let` and a `case` cost nothing beyond the parts that are evaluated.
 3. **Conditional.** `p?a:b` is an operator: `1 + W(p) + W(selected) + W(result)`, plus the cost of evaluating `p` and the selected side. The budget reserves the dearer side.
-4. **Short circuit.** `&&` and `||` cost `1 + W` of each operand that was evaluated `+ W(result)`.
+4. **Short circuit.** `&&` and `||` cost `1 + W` of each operand that was evaluated `+ W(result)`. `or_default` follows the same rule: `W(e)` counts only if `e` was evaluated.
 5. **Work of a state.** Work units count evaluated expressions only. A state, a route and a round add none of their own. `cleanup_work` is a separate limit and is never part of the comparison with `work_units`.
 
 **Sources for the corpus.** Authors may use the whole spec, the contract format in `contract.md`, and these rulings. The sections named in a task say where its cases come from, not what may be read. "Undecided" means that none of the three sources gives an answer. Such a point removes one case, never an area. Where only engine bytes or history bytes are open, set those limits generously in the contract and test the others.
@@ -164,5 +164,9 @@ Points that the spec leaves open, decided once for every lane. The evaluator, th
 10. **Pattern positions.** A single-character part is one position. `*`, `+` and `?` add none of their own. `{m}` is `m` copies, `{m,n}` is `n` copies and `{m,}` is `m+1` copies.
 11. **Assertion counts.** After the findings, `flow check` and `flow build` write one more line to standard output once phase 2 has passed: `{"counts":[{"graph":"main","states":3,"requires":1,"ensures":1,"expect":0,"assert":2}]}`, with graphs in canonical order. `states` is the `n` of the density rule, and `assert` includes `never`. Lines that make the same claim count once.
 12. **One automaton.** `pattern::Lang` is the only automaton in `flowlang`. The kernel has its own, and nothing else does.
+
+13. **Three sizes.** They are different and must not be mixed. The logical size (spec "Logical size") serves `max_bytes` and the byte limits. The size of `W` (Appendix F) serves cost. The longest JSON form (spec "Encoding JSON") serves `to_json`. In `relations.json` the operations are `size_logical`, `size_w` and `size`, in that order. Each gives the greatest size of any value of the type in `left`, or null if there is none.
+14. **JSON form of a float.** The checker uses 32 bytes, the bound that `float_text` declares. Whether a float reaches it is not decided by the spec, so the corpus has no exact JSON size for a type that contains a float.
+15. **Open types in inclusion.** Inclusion compares sets of values, and an open record may hold other fields. So `{a:int,...}` is not included in `{a:int}`, and `{a:int}` is included in `{a:int,...}`. That an open type cannot be the type of a slot, input or result is a separate rule, `E_TYPE`. In `relations.json`, `includes` means `left` is included in `right`.
 
 **No false text.** What you read on screen can pass through a secret filter that prints two asterisks, the word redacted and two asterisks in place of a value. That text is never in the spec. Never write it into a file.
