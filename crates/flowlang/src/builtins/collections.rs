@@ -7,6 +7,7 @@ use crate::value::Value;
 use crate::value::scalar::{EvalError, EvalResult, Order, compare, equal, finite};
 
 const MAX_TUPLE: usize = 64;
+const MAX_RANGE_ITEMS: u128 = 1_000_000;
 
 pub(crate) fn call(name: &str, args: &[Value], types: &[Ty]) -> Option<Result<Value, EvalError>> {
     let result = match (name, args) {
@@ -355,15 +356,31 @@ fn range(lo: i64, hi: i64, step: i64) -> EvalResult<Value> {
     if step == 0 {
         return Err(EvalError::div_zero());
     }
-    let mut result = Vec::new();
-    let mut current = i128::from(lo);
     let end = i128::from(hi);
+    let start = i128::from(lo);
     let increment = i128::from(step);
+    let count = if (step > 0 && start < end) || (step < 0 && start > end) {
+        let distance = (end - start).abs();
+        let stride = increment.abs();
+        distance
+            .checked_add(stride - 1)
+            .ok_or_else(EvalError::overflow)?
+            .checked_div(stride)
+            .ok_or_else(EvalError::overflow)? as u128
+    } else {
+        0
+    };
+    if count > MAX_RANGE_ITEMS {
+        return Err(EvalError::new("E_LIMIT", "range is too large"));
+    }
+    let capacity = usize::try_from(count).map_err(|_| EvalError::range())?;
+    let mut result = Vec::new();
+    result
+        .try_reserve_exact(capacity)
+        .map_err(|_| EvalError::new("E_LIMIT", "range is too large"))?;
+    let mut current = start;
     while (step > 0 && current < end) || (step < 0 && current > end) {
         let value = i64::try_from(current).map_err(|_| EvalError::overflow())?;
-        result
-            .try_reserve(1)
-            .map_err(|_| EvalError::new("E_LIMIT", "range is too large"))?;
         result.push(Value::Int(value));
         current = current
             .checked_add(increment)
@@ -817,6 +834,31 @@ mod tests {
                 &[Value::Int(0), Value::Int(1), Value::Int(0)]
             )),
             Some("E_DIV_ZERO")
+        );
+        assert_eq!(
+            error_code(eval(
+                "range",
+                &[Value::Int(i64::MIN), Value::Int(i64::MAX), Value::Int(1)]
+            )),
+            Some("E_LIMIT")
+        );
+        assert_eq!(
+            error_code(eval(
+                "range",
+                &[Value::Int(0), Value::Int(1_000_001), Value::Int(1)]
+            )),
+            Some("E_LIMIT")
+        );
+        assert_eq!(
+            eval(
+                "range",
+                &[
+                    Value::Int(i64::MIN),
+                    Value::Int(i64::MIN),
+                    Value::Int(i64::MIN)
+                ]
+            ),
+            Ok(ints(&[]))
         );
     }
 
