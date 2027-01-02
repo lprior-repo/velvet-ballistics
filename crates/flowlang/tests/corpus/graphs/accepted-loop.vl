@@ -1,15 +1,19 @@
 wf v=1 edition=1.6 name=base_loop runtime=workflow to=60s max_bytes=1024 root=main
 trigger kind=manual
-#flag:bool
-#flags:[...bool]&len<=4
-graph main input=#flags result=#flag start=repeat
+#flag:true
+#input:unit
+#output:bool
+graph main input=#input result=#output start=repeat
 node repeat kind=loop uses=[] sets=[]
-  loop max=4 init=false graph=child until=(carry) exhausted=fail
+  loop max=4 init=true graph=child until=(carry) exhausted=fail
   retry none
-  ok set=[] succeed=res
+  ok set=[] succeed=true
   err on=[*] class=child next=stop
 node stop kind=fail uses=[] sets=[]
   fail err=err.code cause=err.cause
 graph child input=#flag result=#flag start=finish
+  requires cond=(in)
+  ensures cond=(out)
 node finish kind=succeed uses=[in] sets=[]
+  never cond=(!in)
   succeed out=in

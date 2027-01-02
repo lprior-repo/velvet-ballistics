@@ -1,19 +1,23 @@
 wf v=1 edition=1.6 name=base_reduce runtime=workflow to=60s max_bytes=1024 root=main
 trigger kind=manual
-#flag:bool
-#flags:[...bool]&len<=4
-#pair:{left:bool,right:bool}
-graph main input=#flags result=#flag start=combine
-node combine kind=reduce uses=[in] sets=[]
-  reduce label=combine_flags max_items=4 init=false
-  items value=in
+#flag:true
+#input:unit
+#output:bool
+#pair:{left:true,right:true}
+graph main input=#input result=#output start=combine
+node combine kind=reduce uses=[] sets=[]
+  reduce label=combine_flags max_items=1 init=true
+  items value=[true]
   selector value={left=carry,right=item}
   processor graph=child
   retry none
-  ok set=[] succeed=res
+  ok set=[] succeed=true
   err on=[*] class=child next=stop
 node stop kind=fail uses=[] sets=[]
   fail err=err.code cause=err.cause
 graph child input=#pair result=#flag start=finish
-node finish kind=succeed uses=[in.left,in.right] sets=[]
-  succeed out=in.left||in.right
+  requires cond=(in.left)
+  ensures cond=(out)
+node finish kind=succeed uses=[in.left] sets=[]
+  never cond=(!in.left)
+  succeed out=in.left

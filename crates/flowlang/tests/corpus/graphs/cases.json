@@ -1,0 +1,30 @@
+[
+  {
+    "file": "accepted-parallel.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Graphs",
+    "why": "Two owned child graphs feed a parallel join and every path ends."
+  },
+  {
+    "file": "accepted-map.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Map",
+    "why": "A bounded literal list feeds one owned child graph and every path ends."
+  },
+  {
+    "file": "accepted-reduce.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Reduce",
+    "why": "A bounded literal list feeds one owned child graph with a matching carry type."
+  },
+  {
+    "file": "accepted-loop.vl",
+    "contract": "base.json",
+    "expect": "admit",
+    "spec": "Loop",
+    "why": "One owned child graph has matching input and result types and every path ends."
+  }
+]
