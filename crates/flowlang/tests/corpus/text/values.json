@@ -1317,5 +1317,629 @@
     "type": "[...string]",
     "refuse": "E_RANGE",
     "spec": "Text"
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 12
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": ""
+      }
+    },
+    "type": "string",
+    "json": "",
+    "spec": "Text",
+    "cost": 12
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Abc XYZ"
+      }
+    },
+    "type": "string",
+    "json": "ABC XYZ",
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Abc XYZ"
+      }
+    },
+    "type": "string",
+    "json": "abc xyz",
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a😀b"
+      }
+    },
+    "type": "string",
+    "json": "A😀B",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "a😀b"
+      }
+    },
+    "type": "string",
+    "json": "a😀b",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Straße"
+      }
+    },
+    "type": "string",
+    "json": "STRASSE",
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Straße"
+      }
+    },
+    "type": "string",
+    "json": "straße",
+    "spec": "Text",
+    "cost": 26
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "İ"
+      }
+    },
+    "type": "string",
+    "json": "İ",
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "İ"
+      }
+    },
+    "type": "string",
+    "json": "i̇",
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ﬃ"
+      }
+    },
+    "type": "string",
+    "json": "FFI",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ﬃ"
+      }
+    },
+    "type": "string",
+    "json": "ﬃ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ǰ"
+      }
+    },
+    "type": "string",
+    "json": "J̌",
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ǰ"
+      }
+    },
+    "type": "string",
+    "json": "ǰ",
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ΐ"
+      }
+    },
+    "type": "string",
+    "json": "Ϊ́",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ΐ"
+      }
+    },
+    "type": "string",
+    "json": "ΐ",
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ᾈ"
+      }
+    },
+    "type": "string",
+    "json": "ἈΙ",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ᾈ"
+      }
+    },
+    "type": "string",
+    "json": "ᾀ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ΟΣ"
+      }
+    },
+    "type": "string",
+    "json": "ΟΣ",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ΟΣ"
+      }
+    },
+    "type": "string",
+    "json": "ος",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ΟΣΑ"
+      }
+    },
+    "type": "string",
+    "json": "ΟΣΑ",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "ΟΣΑ"
+      }
+    },
+    "type": "string",
+    "json": "οσα",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ"
+      }
+    },
+    "type": "string",
+    "json": "AΣ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ"
+      }
+    },
+    "type": "string",
+    "json": "aς",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ́"
+      }
+    },
+    "type": "string",
+    "json": "AΣ́",
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ́"
+      }
+    },
+    "type": "string",
+    "json": "aς́",
+    "spec": "Text",
+    "cost": 22
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ́B"
+      }
+    },
+    "type": "string",
+    "json": "AΣ́B",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ́B"
+      }
+    },
+    "type": "string",
+    "json": "aσ́b",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ́!"
+      }
+    },
+    "type": "string",
+    "json": "AΣ́!",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣ́!"
+      }
+    },
+    "type": "string",
+    "json": "aς́!",
+    "spec": "Text",
+    "cost": 24
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Σ"
+      }
+    },
+    "type": "string",
+    "json": "Σ",
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Σ"
+      }
+    },
+    "type": "string",
+    "json": "σ",
+    "spec": "Text",
+    "cost": 16
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣB"
+      }
+    },
+    "type": "string",
+    "json": "AΣB",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "AΣB"
+      }
+    },
+    "type": "string",
+    "json": "aσb",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Ᲊ"
+      }
+    },
+    "type": "string",
+    "json": "Ᲊ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Ᲊ"
+      }
+    },
+    "type": "string",
+    "json": "ᲊ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐵐"
+      }
+    },
+    "type": "string",
+    "json": "𐵐",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "𐵐"
+      }
+    },
+    "type": "string",
+    "json": "𐵰",
+    "spec": "Text",
+    "cost": 20
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Ɤ"
+      }
+    },
+    "type": "string",
+    "json": "Ɤ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Ɤ"
+      }
+    },
+    "type": "string",
+    "json": "ɤ",
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Ƛ"
+      }
+    },
+    "type": "string",
+    "json": "Ƛ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Ƛ"
+      }
+    },
+    "type": "string",
+    "json": "ƛ",
+    "spec": "Text",
+    "cost": 17
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "iIıİ"
+      }
+    },
+    "type": "string",
+    "json": "IIIİ",
+    "spec": "Text",
+    "cost": 23
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "iIıİ"
+      }
+    },
+    "type": "string",
+    "json": "iiıi̇",
+    "spec": "Text",
+    "cost": 25
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "İ"
+      }
+    },
+    "type": "string",
+    "json": "İ",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "İ"
+      }
+    },
+    "type": "string",
+    "json": "i̇",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "upper(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Í"
+      }
+    },
+    "type": "string",
+    "json": "Í",
+    "spec": "Text",
+    "cost": 18
+  },
+  {
+    "expr": "lower(in.a)",
+    "in": {
+      "type": "{a:string}",
+      "json": {
+        "a": "Í"
+      }
+    },
+    "type": "string",
+    "json": "í",
+    "spec": "Text",
+    "cost": 18
   }
 ]
