@@ -31,7 +31,7 @@
     "source_bytes": 1048576,
     "checker_fuel": 1000000,
     "solver_resource": 1000000,
-    "work_units": 157,
+    "work_units": 166,
     "max_bytes": 4096,
     "memory": 67108864,
     "concurrent_lanes": 16,

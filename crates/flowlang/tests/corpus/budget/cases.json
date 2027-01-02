@@ -1,12 +1,12 @@
 [
   {
     "file": "divide.vl",
-    "contract": "divide_158.json",
+    "contract": "divide_166.json",
     "expect": "admit",
     "spec": "Budgets",
-    "why": "W(int)=9 and W(bool)=1. Each selection costs 1. Host requires: comparison operator (1+9+9+1) plus one selection = 21. Program requires: 21. Choice guard: (1+9+9+1) plus one selection = 21. Never: (1+9+9+1) plus one selection = 21. div_floor: two operand selections (1+1) plus operator (1+9+9+9) = 30. Program ensures: operator (1+9+9+1) plus two selections (1+1) = 22. Host ensures: 22. Route sum: 21+21+21+21+30+22+22=158, equal to work_units=158. States, routes and literals add 0; cleanup_work is separate.",
+    "why": "W(int)=9 and W(bool)=1. A name costs 1 and each .field costs 1, so in.value costs 2 and out costs 1. Each int/bool comparison is 1+9+9+1=20 before evaluation charges. Host requires: 20+2=22. Program requires: 22. Choice guard: 20+2=22. Never: 20+2=22. div_floor: 1+9+9+9 plus two 2-unit operand paths = 28+4=32. Program ensures: 20+1+2=23. Host ensures: 23. Route sum: 2*22+22+22+32+2*23=166, equal to work_units=166. States, routes and literals add 0; cleanup_work is separate.",
     "worst": {
-      "work_units": 158,
+      "work_units": 166,
       "physical_sends": 0,
       "adapter_operations": 0,
       "child_runs": 0,
@@ -17,14 +17,14 @@
   },
   {
     "file": "divide.vl",
-    "contract": "divide_157.json",
+    "contract": "divide_165.json",
     "expect": "E_WORK",
     "at": "main.calculate",
     "line": 12,
     "spec": "Budgets",
-    "why": "W(int)=9 and W(bool)=1. Host requires: comparison operator (1+9+9+1) plus one selection = 21. Program requires: 21. Choice guard: (1+9+9+1) plus one selection = 21. Never: (1+9+9+1) plus one selection = 21. div_floor: two operand selections (1+1) plus operator (1+9+9+9) = 30. Program ensures: operator (1+9+9+1) plus two selections (1+1) = 22. Host ensures: 22. Route sum: 21+21+21+21+30+22+22=158, one above work_units=157. States, routes and literals add 0; cleanup_work is separate.",
+    "why": "W(int)=9 and W(bool)=1. A name costs 1 and each .field costs 1, so in.value costs 2 and out costs 1. Each int/bool comparison is 1+9+9+1=20 before evaluation charges. Host requires: 20+2=22. Program requires: 22. Choice guard: 20+2=22. Never: 20+2=22. div_floor: 1+9+9+9 plus two 2-unit operand paths = 28+4=32. Program ensures: 20+1+2=23. Host ensures: 23. Route sum: 2*22+22+22+32+2*23=166, one above work_units=165. States, routes and literals add 0; cleanup_work is separate.",
     "worst": {
-      "work_units": 158,
+      "work_units": 166,
       "physical_sends": 0,
       "adapter_operations": 0,
       "child_runs": 0,
