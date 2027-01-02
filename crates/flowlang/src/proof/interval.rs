@@ -4,8 +4,10 @@ use core::cmp::Ordering;
 
 mod arithmetic;
 mod builtins;
+mod totals;
 pub use arithmetic::ArithmeticError;
 pub use builtins::BuiltinError;
+pub use totals::{MAX_TOTAL_COUNT, TotalError};
 
 /// A nonempty or empty interval of finite binary64 endpoints.
 ///
