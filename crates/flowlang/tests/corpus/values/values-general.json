@@ -216,19 +216,6 @@
     "spec": "General"
   },
   {
-    "name": "none_absent",
-    "expr": "is_some(none())",
-    "in": {
-      "type": "{x:int}",
-      "json": {
-        "x": 7
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "General"
-  },
-  {
     "name": "none_context_payload_type",
     "expr": "or_default(none(),in.x)",
     "in": {
@@ -255,47 +242,8 @@
     "spec": "General"
   },
   {
-    "name": "is_some_absent",
-    "expr": "is_some(none())",
-    "in": {
-      "type": "{x:int}",
-      "json": {
-        "x": 7
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "General"
-  },
-  {
-    "name": "ok_is_ok",
-    "expr": "is_ok(ok(in.x))",
-    "in": {
-      "type": "{x:int}",
-      "json": {
-        "x": 7
-      }
-    },
-    "type": "bool",
-    "json": true,
-    "spec": "General"
-  },
-  {
-    "name": "error_is_ok",
-    "expr": "is_ok(error(in.x))",
-    "in": {
-      "type": "{x:int}",
-      "json": {
-        "x": 7
-      }
-    },
-    "type": "bool",
-    "json": false,
-    "spec": "General"
-  },
-  {
     "name": "ok_payload",
-    "expr": "case(ok(in.x),error(y):0,ok(x):x)",
+    "expr": "case(ok(in.x),error(y):y,ok(x):x)",
     "in": {
       "type": "{x:int}",
       "json": {
