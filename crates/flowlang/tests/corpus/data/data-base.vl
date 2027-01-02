@@ -1,0 +1,11 @@
+wf v=1 edition=1.6 name=data_base runtime=dag to=60s max_bytes=4096 root=main
+trigger kind=manual
+graph main input=#input result=#result start=calculate
+  requires cond=(in.value_count>=0)
+  ensures cond=(out.value_count>=0)
+node calculate kind=pass uses=[in.value_count] sets=[total_count:(int&>=0&<=100)]
+  assert cond=(in.value_count<=100)
+  never cond=(in.value_count<0)
+  pass set=[total_count=in.value_count] next=finish
+node finish kind=succeed uses=[total_count] sets=[]
+  succeed out={value_count=v.total_count}
