@@ -154,3 +154,9 @@ Points that the spec leaves open, decided once for every lane. The evaluator, th
 5. **Work of a state.** Work units count evaluated expressions only. A state, a route and a round add none of their own. `cleanup_work` is a separate limit and is never part of the comparison with `work_units`.
 
 **Sources for the corpus.** Authors may use the whole spec, the contract format in `contract.md`, and these rulings. The sections named in a task say where its cases come from, not what may be read. "Undecided" means that none of the three sources gives an answer. Such a point removes one case, never an area. Where only engine bytes or history bytes are open, set those limits generously in the contract and test the others.
+
+**More rulings.**
+
+6. **Codes of built-in duties.** In a "Must be proved" column, "fits" and "finite" are `E_OVERFLOW`, a zero divisor is `E_DIV_ZERO`, an index is `E_INDEX`, and everything else is `E_RANGE`. So `abs` of the smallest `int` is `E_OVERFLOW`.
+7. **Several findings.** Where one change breaks several rules of one phase, `expect` in `cases.json` is a list of codes in source order, as in the Introduction, where a weaker guard gives both `E_ASSERT` and `E_DIV_ZERO`.
+8. **Whole and part.** A state that reads `in` and also `in.a` lists both in `uses`. They are distinct paths.
