@@ -1,8 +1,8 @@
 //! The closed built-in catalog and runtime dispatcher.
 
 mod collections;
+mod numbers;
 pub(crate) mod typing;
-// mod numbers;
 // mod text;
 // mod encoding;
 // mod time;
@@ -333,7 +333,9 @@ pub fn call(name: &str, args: &[Value], types: &[Ty]) -> Result<Value, EvalError
     if let Some(result) = collections::call(name, args, types) {
         return result;
     }
-    // numbers::call(name, args, types)
+    if let Some(result) = numbers::call(name, args, types) {
+        return result;
+    }
     //     .or_else(|| text::call(name, args, types))
     //     .or_else(|| encoding::call(name, args, types))
     //     .or_else(|| time::call(name, args, types))
