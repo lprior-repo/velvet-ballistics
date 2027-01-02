@@ -58,5 +58,13 @@
     "code": "E_OWNER",
     "spec": "Graphs",
     "why": "Both parallel branches use child_left, so that non-root graph has two owners."
+  },
+  {
+    "file": "refuse-handler.vl",
+    "contract": "base.json",
+    "expect": "refuse",
+    "code": "E_HANDLER",
+    "spec": "Outcomes",
+    "why": "The final handler names Socket instead of the required on=[*]."
   }
 ]
