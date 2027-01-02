@@ -21,14 +21,6 @@
     "why": "One invalid UTF-8 byte replaces the final ASCII byte of the program name."
   },
   {
-    "file": "debt-todo.vl",
-    "contract": "unit-base.json",
-    "expect": "E_DEBT",
-    "line": 3,
-    "spec": "Comments",
-    "why": "The only source change is a canonical comment containing TODO."
-  },
-  {
     "file": "line-256.vl",
     "contract": "line-base.json",
     "expect": "admit",
@@ -167,5 +159,83 @@
     "line": 3,
     "spec": "Source code representation",
     "why": "A block-comment line replaces the accepted trigger-to-type boundary."
+  },
+  {
+    "file": "comment-100.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Comments",
+    "why": "A canonical comment is exactly 100 bytes excluding LF."
+  },
+  {
+    "file": "comment-101.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The otherwise identical comment is 101 bytes, beyond the canonical 100-byte limit."
+  },
+  {
+    "file": "comment-lowercase.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Canonical form",
+    "why": "The added comment violates canonical comment spelling: lowercase."
+  },
+  {
+    "file": "comment-unterminated.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Canonical form",
+    "why": "The added comment violates canonical comment spelling: unterminated."
+  },
+  {
+    "file": "comment-no-space.vl",
+    "contract": "unit-base.json",
+    "expect": "E_FORMAT",
+    "line": 3,
+    "spec": "Canonical form",
+    "why": "The added comment violates canonical comment spelling: no-space."
+  },
+  {
+    "file": "debt-todo.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word TODO."
+  },
+  {
+    "file": "debt-fixme.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word FIXME."
+  },
+  {
+    "file": "debt-hack.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word HACK."
+  },
+  {
+    "file": "debt-xxx.vl",
+    "contract": "unit-base.json",
+    "expect": "E_DEBT",
+    "line": 3,
+    "spec": "Comments",
+    "why": "The canonical comment contains the debt word XXX."
+  },
+  {
+    "file": "comment-lowercase-todo.vl",
+    "contract": "unit-base.json",
+    "expect": "admit",
+    "spec": "Comments",
+    "why": "The comment contains Todo, not the specified uppercase word TODO."
   }
 ]
