@@ -38,7 +38,7 @@ Flowlang, or Flow for short, is a language for durable workflows. A program is o
 
 Flow has three parts.
 
-- **States** control execution. They cover everything the [Amazon States Language](https://states-language.net/spec.html) can express, and each has an exact bound.
+- **States** control execution. They cover the work of every state in the [Amazon States Language](https://states-language.net/spec.html), and each has an exact bound. [Appendix A](#appendix-a-step-functions-parity) maps every ASL construct and lists the few that Flow leaves out.
 - **[Flow expressions](#expressions)** compute on data. They are pure and total. Types form a lattice in the manner of [CUE](https://cuelang.org/docs/concept/the-logic-of-cue/), operators and macros follow [CEL](https://github.com/cel-expr/cel-spec/blob/master/doc/langdef.md), and folds follow [Dhall](https://docs.dhall-lang.org/references/Built-in-types.html).
 - **[Verification](#verification)** decides whether a program may run. A checker generates proof obligations from the program and discharges them with a pinned build of Z3. A program with one undischarged obligation does not run.
 
@@ -196,7 +196,7 @@ Declarations appear in the order of the `SourceFile` production. Nothing is impo
 ### Ordering and omission
 
 1. `uses`, `sets`, `set` and `caps` entries, record fields, type declarations and constant declarations must be sorted by strictly increasing ASCII bytes. A duplicate is `E_DUPLICATE`. A wrong order is `E_ORDER`.
-2. Arms, branches, retriers, handlers and list items keep the order the author wrote, and that order has meaning. [Case arms](#case) and [error lists](#matching-errors) are sorted.
+2. Arms, branches, retriers, handlers and list items keep the order the author wrote, and that order has meaning. [Case arms](#case) and [error lists](#matching-errors) are sorted, and a wrong order there is `E_CASE` and `E_ORDER`.
 3. Fields appear in the order of the grammar. Every field of a clause line is mandatory. A missing or unknown field is `E_SYNTAX`.
 4. The grammar marks a few whole lines as optional. The section that defines the line says what its absence means. Absence never grants anything.
 
@@ -280,7 +280,7 @@ Trigger = "trigger kind=manual" newline
 4. Occurrences are independent and their runs may overlap. A minute that passes while the adapter is down is skipped.
 5. An expression cannot read the trigger. An authorized caller may start any admitted program directly, whatever its trigger.
 
-A `cron` text has five fields separated by one space, for minute (0–59), hour (0–23), day of month (1–31), month (1–12) and day of week (0–6, Sunday is 0). A field is a comma-separated list of parts. A part is `*`, a number or an ascending range such as `9-17`. A `*` or a range may end in a step such as `/15`, counted from the start of the range. If neither day field is exactly `*`, a day matches when either does. Otherwise both must. A schedule that can never match is an error.
+A `cron` text has five fields separated by one space, for minute (0–59), hour (0–23), day of month (1–31), month (1–12) and day of week (0–6, Sunday is 0). A field is a comma-separated list of parts. A part is `*`, a number or an ascending range such as `9-17`. A `*` or a range may end in a step such as `/15`, counted from the start of the range. If neither day field is exactly `*`, a day matches when either does. Otherwise both must. A malformed schedule, or one that can never match, is `E_TRIGGER`.
 
 ## Types
 
@@ -567,7 +567,7 @@ A `name` directly followed by `(` is a [built-in function](#built-in-functions).
 | `err` | The [error](#error-values) being handled | In a state that only handlers lead to |
 | `item`, `index` | The current item and its zero-based position | In the selector of [`map`](#map) and [`reduce`](#reduce) |
 | `carry` | The value carried between rounds | In the `until` of [`loop`](#loop) and the selector of `reduce` |
-| `ctx` | [Context values](#context-values) | Where that section allows |
+| `ctx` | [Context values](#context-values) | Everywhere in a state |
 | Any other name | A name bound by a macro, `let`, a fold or a case arm | In the body it introduces |
 
 1. A bound name must not repeat a name already in scope, or it is `E_SHADOW`. Separate bodies may reuse a name.
@@ -721,7 +721,7 @@ The catalog is closed. A host cannot add to it. Each function is total on operan
 | `check(e:T,type.U)` → `U` | `e`, unchanged | `e` is in `U` | — |
 | `as(e:T,type.U)` → `option(U)` | `some(e)` if `e` is in `U`, otherwise `none()` | | `W(e)` |
 | `kind(e:T)` → `str` | The kind's name, such as `"int"`, `"list"` or `"record"` | | — |
-| `format(t,e1,...)` → `str` | The literal `t` with each `{}` replaced in order. `{{` and `}}` are braces. Operands are `str`, `int` or `bool`, and there must be one for each `{}`. | | — |
+| `format(t,e1,...)` → `str` | The literal `t` with each `{}` replaced in order. `{{` and `}}` are braces. Operands are `str`, `int` or `bool`, and there must be one for each `{}`, or it is `E_TYPE`. | | — |
 | `some(e:T)` → `option(T)` | `e` as a present value | | — |
 | `none()` → `option(T)` | The absent value. `T` comes from the context. | | — |
 | `is_some(o)` → `bool` | Whether `o` is present | | — |
@@ -927,7 +927,7 @@ An **ordinary error** is a value of type `problem`.
 | --- | --- |
 | `code` | The [error name](#error-names). An HTTP status is its three digits. |
 | `origin` | The code that a child graph or called run declared. Otherwise the same as `code`. |
-| `cause` | Public text of at most 256 bytes |
+| `cause` | Public text. The runtime cuts a longer one after the last whole character within 256 bytes. |
 | `class` | The `class` on the handler line that matched. `ordinary` before one matches. |
 
 #### Matching errors
@@ -1907,7 +1907,7 @@ The checker walks every graph along every path, carrying the facts that hold the
 | Index | `0 <= i < len(xs)` for every `xs[i]` and `set_at` | `E_INDEX` |
 | Operand | The "Must be proved" column of every other built-in | `E_RANGE` |
 | Type | Every value is in the type of the place that receives it: a slot, an annotated read, an argument, an input, a result, a `check` and a configured limit | `E_RANGE` |
-| Merge | Where paths meet, each incoming value is in the joined type | `E_JOIN` |
+| Merge | Where paths meet, the slot names and kinds agree, which the checker decides from the types. Every fact kept after the meeting point holds on each path into it. | `E_JOIN` |
 | Exhaustiveness | Every alternative that the type of a `case` subject allows has an arm. The checker decides this from the type. | `E_CASE` |
 | Liveness | Every route of a `choice` can be taken | `E_DEAD` |
 | Size | Every value fits `max_bytes` | `E_LIMIT` |
@@ -1941,9 +1941,11 @@ The checker represents each value by the symbols that matter for the goals.
 
 **Arithmetic outside the logic.** A product of two variables becomes a fresh variable between the least and greatest products of their bounds. Division by a constant becomes a fresh quotient and remainder with the defining equations. Division by a variable becomes a fresh quotient and remainder bounded by the operands. These replace an exact value by a range that contains it. They can cause a refusal and never an acceptance that is wrong.
 
-**Floating point.** Goals about `float` values are decided by interval arithmetic with the exact rounding of binary64. They are not sent to Z3.
+**Floating point.** Goals about `float` values are decided by interval arithmetic with the exact rounding of binary64. They are not sent to Z3. A guard that compares a `float` with a constant narrows the interval where the guard holds.
 
-**Text.** A goal that a text is in a type is two goals. One compares byte lengths. The other asks whether the regular language that represents the text is included in the type's patterns and literals, and it is decided by automata. A literal represents itself, `decimal` represents its spelling, `concat` joins languages, and a built-in without a rule represents every text within its length.
+**Text.** A goal that a text is in a type is two goals. One compares byte lengths. The other asks whether the regular language that represents the text is included in the type's patterns and literals, and it is decided by automata. A literal represents itself, `decimal` represents its spelling, `concat` joins languages, and a built-in without a rule represents every text within its length. A guard that is `matches`, or that compares a text with a literal, narrows the language where it holds.
+
+**Other tests.** A test that none of these rules can express, such as `contains`, becomes a fresh Boolean variable. The same test on the same values has the same variable.
 
 ### Accumulators and carries
 
@@ -2068,7 +2070,7 @@ This chapter collects what stops an author from getting a program past the rules
 7. **The author supplies one file.** The contract, grants, limits, credentials, checker identity and evidence come from the host. A program cannot name, include or influence them. Evidence that comes with a program is ignored.
 8. **Exact bytes.** Approval is for the canonical source bytes. Any change, however small, needs approval and a check again.
 9. **Checked again, every time.** The check runs before every start, resume and redrive. A stored verdict is never enough.
-10. **Nothing runs without passing.** There is no mode, environment or entry point that executes a program that has not been admitted under its contract. That includes tests, previews and dry runs against real services.
+10. **Nothing runs without passing.** There is no mode, environment or entry point that executes a program that has not been admitted under its contract. That includes test runs, previews and dry runs.
 11. **Doubt refuses.** An unknown answer, a limit, a missing file or a mismatch is a refusal. There is no fallback to a weaker check.
 12. **Every path is covered.** Errors must have handlers, `case` must cover every alternative and every route must be reachable. Code that cannot run is an error, so it cannot hide.
 13. **Effects are visible.** Everything that leaves the run is a state of its own, with its capabilities written out. An expression cannot perform an effect.
@@ -2136,10 +2138,13 @@ To move a 1.5 file to this edition, add ` edition=1.6` after `v=1`, make the cha
 | `ifelse(p,a,b)` | `p?a:b` |
 | `match_option(o,n,s)`, `match_result(r,s,f)` | `case` |
 | `xs.size()` | `len(xs)` |
-| `at(t,0)` | `t[0]` |
 | `tag(t)`, `payload(t,k)` | `case` |
 | An arithmetic fault at run time raises `QueryEval` | The checker proves that it cannot happen |
-| Two Boolean arms that can never be taken are allowed | `E_DEAD` |
+| `at(t,i)` | `t[i]` |
+| A route that can never be taken is allowed | `E_DEAD` |
+| `hb` on `http` may be a time | `hb=none` |
+| At most 10 operators on one path of an expression | At most 32 |
+| `err` has `cause`, `class` and `code` | Also `origin` |
 | A `sink id=...` line without `args` | `args` is required |
 | A `child_run` map cannot read its parent | The selector, the batch input and the arguments are values from the parent |
 | No comments, types, triggers, `reduce`, `call`, `ask`, `event` or `worker` mode | Added |

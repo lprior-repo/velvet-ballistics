@@ -19,7 +19,7 @@
 | --- | --- |
 | [Source](velvet-language.md#source-code-representation) and [grammar](velvet-language.md#appendix-e-complete-grammar) | Edition 1.5 only. No comments, types, triggers or edition field. |
 | [Types](velvet-language.md#types) | No `type` declarations. The dense checker knows intervals, lengths, label unions and closed records from the contract. No patterns, open records, defaults or `dict`. |
-| [Expressions](velvet-language.md#expressions) and [built-ins](velvet-language.md#built-in-functions) | Checked and never evaluated for Flow. The edition 1.5 operators, collection methods and about 30 functions. None of the 1.6 additions. |
+| [Expressions](velvet-language.md#expressions) and [built-ins](velvet-language.md#built-in-functions) | Checked and never evaluated for Flow. The checker knows the edition 1.5 operators, collection methods and functions, and none of the 1.6 additions. |
 | [States](velvet-language.md#states) | The checker knows the twelve edition 1.5 kinds. `reduce`, `call`, `ask` and `event` do not exist, nor does `worker` mode or a fallback handler. No kind runs. |
 | [Execution](velvet-language.md#execution), [effects](velvet-language.md#effects) and [durability](velvet-language.md#durability) | Nothing for Flow. The YAML runtime has its own journal and recovery. |
 | [Host contract](velvet-language.md#the-host-contract) | The JSON formats `vl-proof-1` for dense Flow and `vl-plan-1.5` for plans. |
